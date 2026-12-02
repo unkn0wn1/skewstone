@@ -136,18 +136,21 @@ describe('nginx config', () => {
   it('passes only /s/ to the builder on the preview host, without credentials, and keeps the secret out of the log', () => {
     const builderBlock = template.slice(template.indexOf('# Builder'), template.indexOf('# Preview links'))
     const preview = template.slice(template.indexOf('# Preview links'))
-    expect(builderBlock).toContain('location ^~ /s/ {\n    return 404;\n  }')
+    expect(builderBlock).toContain('location ^~ /s/ {\n    access_log /dev/stdout preview_redacted;\n    return 404;\n  }')
     expect(builderBlock).toContain('proxy_set_header X-Skewstone-Surface "";')
     expect(preview).toContain('server_name ${PREVIEW_HOST};')
     expect(preview.match(/proxy_pass /g)).toHaveLength(1)
-    expect(preview).toMatch(/location \^~ \/s\/ \{[^}]*limit_except GET HEAD \{\s*deny all;\s*\}[^}]*proxy_pass http:\/\/builder:3000;/)
+    expect(preview).toContain('if ($request_method !~ ^(GET|HEAD)$) {\n      return 405;\n    }')
+    expect(preview).not.toContain('limit_except')
+    // The log format comes before anything that uses it.
+    expect(template.indexOf('log_format preview_redacted')).toBeLessThan(template.indexOf('preview_redacted;'))
     for (const line of ['proxy_set_header Cookie "";', 'proxy_set_header Authorization "";', 'proxy_set_header Cf-Access-Jwt-Assertion "";', 'proxy_set_header X-Skewstone-Surface preview;', 'proxy_hide_header Set-Cookie;', 'proxy_set_header X-Forwarded-For $remote_addr;']) {
       expect(preview, line).toContain(line)
     }
     expect(preview).toContain('location / {\n    return 404;\n  }')
     expect(preview).toContain('Disallow: /')
     expect(preview).toContain('access_log /dev/stdout preview_redacted;')
-    expect(preview).toContain('"/s/<link>$preview_rest"')
+    expect(template).toContain('"/s/<link>$preview_rest"')
     const entry = readFileSync(join(root, 'deploy/nginx-entrypoint.sh'), 'utf8')
     expect(entry).toContain("envsubst '${PUBLIC_HOST} ${BUILDER_HOST} ${PREVIEW_HOST}'")
   })
