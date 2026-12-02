@@ -176,6 +176,8 @@ export function shareHtml(html: string, csp: string, opts: ShareHtmlOptions): Re
   for (const m of html.matchAll(/\/media\/(med_[0-9A-Za-z]{26}(?:-[0-9A-Za-z]+)*\.[a-z0-9]+)/g)) media.add(m[1]!)
 
   let out = html
+    // Head links the preview has no use for: icons and canonical point at the live site, which the CSP blocks.
+    .replace(/<link\b(?![^>]*\brel="(?:preload|stylesheet)")[^>]*>/g, '')
     // Links first, while /media/ and /fonts/ are still recognisable.
     .replace(/href="(\/(?!\/)[^"]*)"/g, (whole, href: string) => {
       if (href.startsWith('/media/') || href.startsWith('/fonts/')) return whole

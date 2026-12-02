@@ -87,6 +87,9 @@ describe('the shared page', () => {
     expect(html).toContain(`/s/${secret}/m/med_00000000000000000000000001-`)
     // A link to a page outside the share goes to the live site, in a new tab.
     expect(html).toContain('href="https://charity.example/events" target="_blank" rel="noopener noreferrer"')
+    // No head links to the live site: no favicon or canonical (the CSP would block them), only preloads.
+    for (const tag of html.match(/<link\b[^>]*>/g) ?? []) expect(tag).toMatch(/rel="(preload|stylesheet)"/)
+    expect(html).not.toContain('rel="canonical"')
     const metaCsp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html)![1]!
     expect(metaCsp).toContain("connect-src 'none'")
     expect(metaCsp).toContain("frame-src 'none'")
