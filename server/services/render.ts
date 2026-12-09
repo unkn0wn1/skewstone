@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -948,6 +948,28 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderStoryBeforeAfter(p, site, bag)
     case 'TrustStrip':
       return renderTrustStrip(p, site, bag)
+    case 'ContactDetails': {
+      const hours = (p.hours as { day: string; hours: string }[] | undefined) ?? []
+      const hasContact = !!(p.address || p.email || p.phone)
+      return wrapSection([
+        p.heading ? h('h2', String(p.heading)) : null,
+        h('div', { class: 'contact' }, [
+          hasContact
+            ? h('address', [
+                p.address ? h('div', String(p.address)) : null,
+                p.phone ? h('div', [h('a', { href: 'tel:' + String(p.phone).replace(/ /g, '') }, String(p.phone))]) : null,
+                p.email ? h('div', [h('a', { href: 'mailto:' + String(p.email) }, String(p.email))]) : null,
+              ])
+            : null,
+          hours.length
+            ? h('table', { class: 'hours' }, [
+                h('caption', 'Opening hours'),
+                h('tbody', hours.map((row) => h('tr', [h('th', { scope: 'row' }, row.day), h('td', row.hours)]))),
+              ])
+            : null,
+        ]),
+      ], p)
+    }
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -2271,6 +2293,7 @@ export async function renderPageHtml(input: {
   const pickerCss = doc.blocks.some((block) => block.type === 'ImpactTiers' && block.props.layout === 'picker') ? PICKER_CSS : ''
   const donateCss = doc.blocks.some((block) => block.type === 'DonationEmbed') ? DONATE_PREVIEW_CSS : ''
   const rhythmCss = doc.blocks.some((block) => block.props.background === 'card' || block.props.background === 'warm') ? RHYTHM_CSS : ''
+  const contactCss = doc.blocks.some((block) => block.type === 'ContactDetails') ? CONTACT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2281,7 +2304,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

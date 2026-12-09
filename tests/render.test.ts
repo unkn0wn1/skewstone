@@ -621,6 +621,83 @@ http {
     expect(withNote.html).toContain('Editor note')
   })
 
+  it('renders contact details with an address block and an opening-hours table', async () => {
+    const doc = emptyPageDoc('Visit us')
+    doc.blocks = [
+      {
+        id: 'b_contact1',
+        type: 'ContactDetails',
+        v: 1,
+        props: {
+          heading: 'Visit us',
+          address: '12 High Street, Anytown AB1 2CD',
+          phone: '01234 567890',
+          email: 'hello@example.org',
+          hours: [
+            { day: 'Monday to Friday', hours: '9am to 5pm' },
+            { day: 'Saturday', hours: '10am to 2pm' },
+            { day: 'Sunday', hours: 'Closed' },
+          ],
+        },
+      },
+    ]
+    const rendered = await renderPageHtml({ doc, pageId: 'pg_visit', versionId: 'ver_1', path: '/visit-us', site: site() })
+    expect(rendered.html).toContain('<h2>Visit us</h2>')
+    expect(rendered.html).toContain('<address>')
+    expect(rendered.html).toContain('12 High Street, Anytown AB1 2CD')
+    expect(rendered.html).toContain('href="tel:01234567890"')
+    expect(rendered.html).toContain('01234 567890')
+    expect(rendered.html).toContain('href="mailto:hello@example.org"')
+    expect(rendered.html).toContain('<table class="hours">')
+    expect(rendered.html).toContain('<caption>Opening hours</caption>')
+    expect(rendered.html).toContain('<th scope="row">Monday to Friday</th>')
+    expect(rendered.html).toContain('<td>9am to 5pm</td>')
+    expect(rendered.html).toContain('<td>Closed</td>')
+
+    const hoursOnly = emptyPageDoc('Opening hours')
+    hoursOnly.blocks = [
+      {
+        id: 'b_hours1',
+        type: 'ContactDetails',
+        v: 1,
+        props: {
+          hours: [{ day: 'Monday to Friday', hours: '9am to 5pm' }],
+        },
+      },
+    ]
+    const hoursRendered = await renderPageHtml({ doc: hoursOnly, pageId: 'pg_hours', versionId: 'ver_1', path: '/opening-hours', site: site() })
+    expect(hoursRendered.html).toContain('<table class="hours">')
+    expect(hoursRendered.html).not.toContain('<address>')
+  })
+
+  it('renders contact details without opening hours, and escapes what people type', async () => {
+    const doc = emptyPageDoc('Contact')
+    doc.blocks = [
+      {
+        id: 'b_contact2',
+        type: 'ContactDetails',
+        v: 1,
+        props: {
+          heading: 'Fish <b>&</b> chips',
+          address: '1 <High> & Low Street',
+          hours: [{ day: 'Sat & Sun', hours: '<9am>' }],
+        },
+      },
+      { id: 'b_contact3', type: 'ContactDetails', v: 1, props: { heading: 'Call us', phone: '01234 567890' } },
+    ]
+    const rendered = await renderPageHtml({ doc, pageId: 'pg_contact', versionId: 'ver_1', path: '/contact', site: site() })
+    expect(rendered.html).toContain('<h2>Fish &lt;b&gt;&amp;&lt;/b&gt; chips</h2>')
+    expect(rendered.html).toContain('1 &lt;High&gt; &amp; Low Street')
+    expect(rendered.html).toContain('<th scope="row">Sat &amp; Sun</th>')
+    expect(rendered.html).toContain('<td>&lt;9am&gt;</td>')
+    expect(rendered.html).not.toContain('<b>&</b>')
+    expect(rendered.html).not.toContain('<High>')
+    // The second block has no hours at all, so it has no table.
+    const second = rendered.html.slice(rendered.html.indexOf('Call us'))
+    expect(second).toContain('href="tel:01234567890"')
+    expect(second).not.toContain('<table')
+  })
+
   it('hides a match banner after its end date and renders a before-and-after story', async () => {
     const doc = emptyPageDoc('Story')
     doc.blocks = [
@@ -788,7 +865,7 @@ describe('custom CSS in rendered HTML', () => {
       props: { heading: 'Big', image: IMG },
       css: rule,
     }))
-    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow('This page CSS is over the 99,383 byte limit.')
+    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow('This page CSS is over the 99,895 byte limit.')
   })
 
   it('throws on hostile stored CSS and does not return HTML', async () => {

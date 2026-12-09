@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedPickerCss, scopedRhythmCss, scopedThermometerCss } from '../app/utils/theme-css'
-import { DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, PICKER_CSS, RHYTHM_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
+import { scopeThemeCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedPickerCss, scopedRhythmCss, scopedThermometerCss } from '../app/utils/theme-css'
+import { CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, PICKER_CSS, RHYTHM_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -61,5 +61,14 @@ describe('theme canvas scope', () => {
     expect(donate).toContain('.sb-canvas .donate-preview')
     expect(rhythm).toContain('.sb-canvas .bg-card')
     expect(rhythm).toContain('.sb-canvas .bg-warm')
+  })
+
+  it('scopes the contact details sheet, with no keyframes', () => {
+    expect(CONTACT_CSS).not.toContain('@keyframes')
+    const scoped = scopedContactCss()
+    expect(scoped).toBe(scopeThemeCss(CONTACT_CSS))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .contact address')
+    expect(scoped).toContain('.sb-canvas table.hours td')
   })
 })

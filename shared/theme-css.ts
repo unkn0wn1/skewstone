@@ -540,6 +540,16 @@ export const RHYTHM_CSS = `
 .bg-warm{background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)))}
 `
 
+/** Contact details block: the address (not italic) and the opening-hours table. Appended only when a page has a ContactDetails block. */
+export const CONTACT_CSS = `
+.contact{display:grid;gap:1.5rem}
+.contact address{font-style:normal;display:grid;gap:.25rem}
+table.hours{width:100%;max-width:28rem;border-collapse:collapse}
+table.hours caption{padding-bottom:.5rem;text-align:left;font-weight:800}
+table.hours th,table.hours td{padding:.4rem 0;border-bottom:1px solid var(--line);text-align:left}
+table.hours th{padding-right:1.5rem;font-weight:600}
+`
+
 /** Static donation form picture. Appended only when a page has a DonationEmbed. Hidden once the provider script loads. */
 export const DONATE_PREVIEW_CSS = `
 .is-provider .donate-preview{display:none}

@@ -38,6 +38,7 @@ const BLOCK_IDS: Record<string, string> = {
   MatchThermometer: 'b_matchthermo',
   StoryBeforeAfter: 'b_storybeforeafter',
   TrustStrip: 'b_truststrip',
+  ContactDetails: 'b_contactdetails',
 }
 
 const image: MediaCatalogEntry = {
