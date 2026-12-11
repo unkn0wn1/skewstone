@@ -233,6 +233,260 @@
         ]
       }
     },
+    "/checks": {
+      "get": {
+        "operationId": "run_checks",
+        "summary": "Speed, accessibility and SEO checks on a draft page (or every page in a change).",
+        "description": "Speed, accessibility and SEO checks on a draft page (or every page in a change). Runs the same draft checks the builder uses before publish. Pass change_id after an agent edit to check that change's pages, or page_id/path for one page. Needs page.read. Nothing is published.\nUse when: After you change a draft, before telling the person it is ready. When preview_change or the person asks what is wrong with a draft.\nNot when: You only want the textual diff: use preview_change. You want a picture of the draft: use preview_screenshot.\nFirst: An open change_id from an edit tool, or a page id/address (or a chat session bound to a page).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocking` and `warnings` (path + message). With only change_id: also `pages[]` and `change_id`. With one page: `page_id`, `path`.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`blocking` and `warnings` (path + message). With only change_id: also `pages[]` and `change_id`. With one page: `page_id`, `path`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_id": "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "change_id",
+            "in": "query",
+            "required": false,
+            "description": "An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to.",
+            "schema": {
+              "description": "An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to.",
+              "examples": [
+                "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ],
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "page_id",
+            "in": "query",
+            "required": false,
+            "description": "The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.",
+            "schema": {
+              "description": "The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.",
+              "examples": [
+                "pg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ],
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "description": "The page address on the site, for example \"/privacy\". Give this or `page_id`.",
+            "schema": {
+              "description": "The page address on the site, for example \"/privacy\". Give this or `page_id`.",
+              "examples": [
+                "/privacy"
+              ],
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        ]
+      }
+    },
+    "/preview-screenshot": {
+      "get": {
+        "operationId": "preview_screenshot",
+        "summary": "Render a schematic preview image of a draft (desktop/mobile or chosen widths).",
+        "description": "Render a schematic preview image of a draft (desktop/mobile or chosen widths). Returns WebP wireframe image(s) of the draft page (or page type / brand in chat). Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page; the real Chromium renderer is not used yet.\nUse when: After you change a draft, to spot empty sections, overflow or awkward order before publish.\nNot when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.\nFirst: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"device\":\"desktop\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_id": "chg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "device": "desktop"
+        },
+        "parameters": [
+          {
+            "name": "change_id",
+            "in": "query",
+            "required": false,
+            "description": "An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to.",
+            "schema": {
+              "description": "An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to.",
+              "examples": [
+                "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ],
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "page_id",
+            "in": "query",
+            "required": false,
+            "description": "The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.",
+            "schema": {
+              "description": "The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.",
+              "examples": [
+                "pg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ],
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "description": "The page address on the site, for example \"/privacy\". Give this or `page_id`.",
+            "schema": {
+              "description": "The page address on the site, for example \"/privacy\". Give this or `page_id`.",
+              "examples": [
+                "/privacy"
+              ],
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "description": "A named width: mobile 390, tablet 768, desktop 1280. Leave out with no widths for desktop and mobile.",
+            "schema": {
+              "description": "A named width: mobile 390, tablet 768, desktop 1280. Leave out with no widths for desktop and mobile.",
+              "examples": [
+                "desktop"
+              ],
+              "type": "string",
+              "enum": [
+                "mobile",
+                "tablet",
+                "desktop"
+              ]
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "One custom width in CSS pixels (320–1920).",
+            "schema": {
+              "description": "One custom width in CSS pixels (320–1920).",
+              "examples": [
+                1024
+              ],
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 1920
+            }
+          },
+          {
+            "name": "widths",
+            "in": "query",
+            "required": false,
+            "description": "Up to three widths in CSS pixels. Prefer device when one of the named sizes fits.",
+            "schema": {
+              "description": "Up to three widths in CSS pixels. Prefer device when one of the named sizes fits.",
+              "examples": [
+                [
+                  1280,
+                  390
+                ]
+              ],
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 320,
+                "maximum": 1920
+              }
+            }
+          }
+        ]
+      }
+    },
     "/pages": {
       "get": {
         "operationId": "list_pages",

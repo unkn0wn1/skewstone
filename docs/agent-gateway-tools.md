@@ -36,6 +36,7 @@ START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul`. It never changes what the token may do. update_soul changes it and install_plugin installs a declarative plugin, both as your owner, at once.
 - DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). Call list_ops for the names this token may use (role- and deny-filtered), then describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all. Listing is not a permission.
+- SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
 FINDING THINGS
@@ -74,6 +75,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`get_site`](#get_site) | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
 | [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
+| [`run_checks`](#run_checks) | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
+| [`preview_screenshot`](#preview_screenshot) | content | read | `GET /agent/v1/preview-screenshot` | Render a schematic preview image of a draft (desktop/mobile or chosen widths). |
 | [`list_pages`](#list_pages) | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | [`get_page`](#get_page) | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | [`get_site_part`](#get_site_part) | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
@@ -246,6 +249,63 @@ Who: Read-only tokens too.
 Returns: `name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).
 Errors: not_found: No tool has that name. Use list_ops.
 Example: {"name":"edit_text"}
+```
+
+## run_checks
+
+**Speed, accessibility and SEO checks on a draft page (or every page in a change).**
+
+Group: content. Kind: read. REST: `GET /agent/v1/checks`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
+| `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
+| `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
+
+### Description sent to the AI
+
+```text
+Speed, accessibility and SEO checks on a draft page (or every page in a change). Runs the same draft checks the builder uses before publish. Pass change_id after an agent edit to check that change's pages, or page_id/path for one page. Needs page.read. Nothing is published.
+Use when: After you change a draft, before telling the person it is ready. When preview_change or the person asks what is wrong with a draft.
+Not when: You only want the textual diff: use preview_change. You want a picture of the draft: use preview_screenshot.
+First: An open change_id from an edit tool, or a page id/address (or a chat session bound to a page).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `blocking` and `warnings` (path + message). With only change_id: also `pages[]` and `change_id`. With one page: `page_id`, `path`.
+Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## preview_screenshot
+
+**Render a schematic preview image of a draft (desktop/mobile or chosen widths).**
+
+Group: content. Kind: read. REST: `GET /agent/v1/preview-screenshot`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
+| `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
+| `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
+| `device` | one of "mobile", "tablet", "desktop" | no | A named width: mobile 390, tablet 768, desktop 1280. Leave out with no widths for desktop and mobile. |
+| `width` | integer (320..1920) | no | One custom width in CSS pixels (320–1920). |
+| `widths` | array | no | Up to three widths in CSS pixels. Prefer device when one of the named sizes fits. |
+
+### Description sent to the AI
+
+```text
+Render a schematic preview image of a draft (desktop/mobile or chosen widths). Returns WebP wireframe image(s) of the draft page (or page type / brand in chat). Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page; the real Chromium renderer is not used yet.
+Use when: After you change a draft, to spot empty sections, overflow or awkward order before publish.
+Not when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.
+First: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
+Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0","device":"desktop"}
 ```
 
 ## list_pages

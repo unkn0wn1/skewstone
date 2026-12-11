@@ -4,13 +4,15 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **106** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
 | `GET` | `/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
 | `GET` | `/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | `GET` | `/ops/describe` | Full input schema, description and example for one tool. |
+| `GET` | `/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
+| `GET` | `/preview-screenshot` | Render a schematic preview image of a draft (desktop/mobile or chosen widths). |
 | `GET` | `/pages` | List the pages of the site, with their address, type and state. |
 | `GET` | `/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `GET` | `/site-part` | Read the header, footer, a menu, or the banner. |

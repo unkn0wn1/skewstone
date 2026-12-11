@@ -27,6 +27,11 @@ export function agentPrincipal(agent: SignedInAgent, via: 'mcp' | 'rest'): Princ
   return { actor: agent.actor, via, tokenId: agent.token.id }
 }
 
+/** Builder chat adapter helper. Rights still come only from actor. */
+export function chatPrincipal(actor: ActingAs, sessionId: string): Principal {
+  return { actor: { ...actor, aiSessionId: sessionId }, via: 'chat', sessionId }
+}
+
 export function actorOf(principal: Principal): ActingAs {
   return principal.actor
 }

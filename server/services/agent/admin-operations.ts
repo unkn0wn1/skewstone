@@ -42,7 +42,6 @@ import { addMemory, deleteMemory, listMemory, MEMORY_MAX_CHARS } from '../memory
 import { sendTestEmail } from '../email'
 import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
-import { testAiConnection } from '../ai-loop'
 import { systemStatus } from '../system'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
@@ -339,7 +338,12 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'test_ai_connection', action: 'manage_settings', path: '/manage/ai/test', input: withReason,
-    run: (ctx, agent) => { need(agent, 'settings.manage', 'manage settings'); return testAiConnection(ctx) },
+    run: async (ctx, agent) => {
+      need(agent, 'settings.manage', 'manage settings')
+      // Lazy: ai-loop imports ai, which may import operations (avoid ADMIN_OPERATIONS init cycle).
+      const { testAiConnection } = await import('../ai-loop')
+      return testAiConnection(ctx)
+    },
     summary: 'Check that the AI provider settings work.',
     what: 'Makes one small request to the configured AI provider and reports the model and token counts.',
     use: 'The person changed AI settings or a key and wants to check them.', not: 'You want to change the AI settings (update_settings, write_secret).',

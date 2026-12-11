@@ -191,11 +191,13 @@ Two ways to load full schemas up front:
 
 Listing is not a permission. A hidden tool is callable, and a listed one still checks the owner's access, deny rules and rate limits. REST and the OpenAPI file always have every tool.
 
+**Self-check (11 Dec 2026):** `run_checks` and `preview_screenshot` are registry ops (content group). After a draft edit, pass `change_id` to get findings and schematic WebP previews. The builder chat uses the same ops through `invoke()` (no chat-only copies).
+
 ### What the AI is told
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 104 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 106 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
 - `get_site.personality` and `sitebuilder://soul` are the tone of voice. `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.

@@ -4,13 +4,15 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **104** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **106** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
 | `get_site` | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
 | `list_ops` | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | `describe_op` | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
+| `run_checks` | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
+| `preview_screenshot` | content | read | `GET /agent/v1/preview-screenshot` | Render a schematic preview image of a draft (desktop/mobile or chosen widths). |
 | `list_pages` | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | `get_page` | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `get_site_part` | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
