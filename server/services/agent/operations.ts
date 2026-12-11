@@ -24,6 +24,7 @@ import * as Gui from './gui-ops'
 import { enableGuiOnAdmin, GuiAdmin, GuiI } from './gui-admin'
 import { GuiBrand, GuiBrandI } from './gui-brand'
 import { GuiPluginI, GuiPlugins } from './gui-plugins'
+import { GuiSite, GuiSiteI } from './gui-site-ops'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
@@ -1174,6 +1175,27 @@ gui('remove_plugin_data', GuiPlugins.removeData as Operation['runGui'], GuiPlugi
 gui('decide_plugin', GuiPlugins.decide as Operation['runGui'], GuiPluginI.decide)
 gui('set_component_style', GuiPlugins.setComponentStyle as Operation['runGui'], GuiPluginI.setComponentStyle)
 
+// Site ops (PR7d): redirects, pages/media manage, memory, audit, backups, jobs, system.
+gui('list_redirects', GuiSite.listRedirects as Operation['runGui'], GuiSiteI.listRedirects)
+gui('create_redirect', GuiSite.createRedirect as Operation['runGui'], GuiSiteI.createRedirect)
+gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.deleteRedirect)
+gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
+gui('delete_media', GuiSite.deleteMedia as Operation['runGui'], GuiSiteI.deleteMedia)
+gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
+gui('list_deleted_pages', GuiSite.listDeletedPages as Operation['runGui'], GuiSiteI.listDeletedPages)
+gui('restore_deleted_page', GuiSite.restoreDeletedPage as Operation['runGui'], GuiSiteI.restoreDeletedPage)
+gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
+gui('list_page_versions', GuiSite.listPageVersions as Operation['runGui'], GuiSiteI.listPageVersions)
+gui('restore_page_version', GuiSite.restorePageVersion as Operation['runGui'], GuiSiteI.restorePageVersion)
+gui('list_memory', GuiSite.listMemory as Operation['runGui'], GuiSiteI.listMemory)
+gui('add_memory', GuiSite.addMemory as Operation['runGui'], GuiSiteI.addMemory)
+gui('delete_memory', GuiSite.deleteMemory as Operation['runGui'], GuiSiteI.deleteMemory)
+gui('read_audit_log', GuiSite.readAudit as Operation['runGui'], GuiSiteI.readAudit)
+gui('list_backups', GuiSite.listBackups as Operation['runGui'], GuiSiteI.listBackups)
+gui('create_backup', GuiSite.createBackup as Operation['runGui'], GuiSiteI.createBackup)
+gui('get_job', GuiSite.getJob as Operation['runGui'], GuiSiteI.getJob)
+gui('get_system_status', GuiSite.getSystem as Operation['runGui'], GuiSiteI.getSystem)
+
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
@@ -1367,6 +1389,61 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiPlugins.pluginCatalog,
     summary: 'Section picker catalog for signed-in builders.',
     what: 'Plugin blocks plus site defaults for new sections.',
+  }),
+  guiOnly({
+    name: 'embed_screen',
+    level: 'read',
+    action: 'manage_redirects',
+    method: 'GET',
+    path: '/gui/embeds',
+    input: GuiSiteI.embedScreen,
+    runGui: GuiSite.embedScreen,
+    summary: 'Forms screen: embeds plus allowed providers.',
+    what: 'Builder embed list with policy fields.',
+  }),
+  guiOnly({
+    name: 'archive_embed',
+    level: 'manage',
+    action: 'manage_redirects',
+    method: 'POST',
+    path: '/gui/embeds/archive',
+    input: GuiSiteI.archiveEmbed,
+    runGui: GuiSite.archiveEmbed,
+    summary: 'Archive an embed.',
+    what: 'Soft-deletes a registered embed.',
+  }),
+  guiOnly({
+    name: 'accept_memory',
+    level: 'manage',
+    action: 'manage_memory',
+    method: 'POST',
+    path: '/gui/memory/accept',
+    input: GuiSiteI.acceptMemory,
+    runGui: GuiSite.acceptMemory,
+    summary: 'Accept a proposed memory note.',
+    what: 'Marks a memory proposal accepted.',
+  }),
+  guiOnly({
+    name: 'create_backup_key',
+    level: 'manage',
+    action: 'manage_backups',
+    method: 'POST',
+    path: '/gui/backups/key',
+    input: GuiSiteI.backupKey,
+    runGui: GuiSite.backupKey,
+    summary: 'Create or replace the backup encryption key.',
+    what: 'Returns the key once; stored copy is encrypted.',
+  }),
+  guiOnly({
+    name: 'update_backup_settings',
+    level: 'manage',
+    action: 'manage_backups',
+    method: 'POST',
+    path: '/gui/backups/settings',
+    input: GuiSiteI.backupSettings,
+    runGui: GuiSite.backupSettings,
+    summary: 'Update backup folder and encryption settings.',
+    what: 'Saves backup settings for the install.',
   }),
   op({
     name: 'apply_page_ops',

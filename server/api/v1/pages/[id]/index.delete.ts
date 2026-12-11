@@ -1,7 +1,6 @@
-import { binPage } from '../../../../services/pages'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  binPage(ctx, requireActor(event), param(event, 'id'))
-  return { ok: true }
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'delete_page', { page_id: param(event, 'id') }),
+)

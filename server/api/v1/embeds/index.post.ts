@@ -1,15 +1,8 @@
-import { z } from 'zod'
-import { EMBED_VALUE_MAX } from '../../../../shared/embeds'
-import { createEmbed } from '../../../services/site'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
-
-const schema = z.object({
-  provider: z.string().min(1).max(40),
-  name: z.string().trim().min(1).max(100),
-  config: z.record(z.string().max(40), z.string().max(EMBED_VALUE_MAX)),
-})
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return createEmbed(ctx, actor, await parseBody(event, schema))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'create_embed', body)
 })

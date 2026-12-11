@@ -126,6 +126,10 @@ Builder `/api/v1/brand` and `/templates` routes call `invoke(guiPrincipal(actor)
 
 Builder `/api/v1/plugins` (except multipart archive `POST /plugins`) and `/components` call `invoke(guiPrincipal(actor), …)` on matching `ADMIN_OPERATIONS` with camelCase `guiInput`. `list_component_styles` and `plugin_catalog` are `GUI_ONLY_OPERATIONS`. Archive upload stays HTTP.
 
+## Amendment, 11 December 2026: GUI site ops as thin adapters
+
+Builder redirects, embeds, media delete, page bin/unpublish/versions, memory, audit, backups, jobs and system routes call `invoke(guiPrincipal(actor), …)`. `embed_screen`, `archive_embed`, `accept_memory`, `create_backup_key` and `update_backup_settings` are `GUI_ONLY_OPERATIONS`. Binary media upload/view, auth, preview and multipart plugin install stay HTTP.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

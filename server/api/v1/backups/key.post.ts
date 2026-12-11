@@ -1,12 +1,9 @@
-import { setResponseHeader } from 'h3'
-import { z } from 'zod'
-import { createBackupKey } from '../../../services/site-admin'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { setResponseHeader, readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-const schema = z.object({ replace: z.boolean().optional() })
-
-// The key is in this one response only. It is never logged; the stored copy is encrypted under SITEBUILDER_SECRET_KEY.
 export default defineApi(async (event, ctx) => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
-  return createBackupKey(ctx, requireActor(event), await parseBody(event, schema))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'create_backup_key', body)
 })

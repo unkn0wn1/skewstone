@@ -1,4 +1,6 @@
-import { acceptMemory } from '../../../../services/memory'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => ({ entry: acceptMemory(ctx, requireActor(event), param(event, 'id')) }))
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'accept_memory', { memory_id: param(event, 'id') }),
+)

@@ -1,4 +1,6 @@
-import { restoreFromBin } from '../../../../services/pages'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => restoreFromBin(ctx, requireActor(event), param(event, 'id')))
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'restore_deleted_page', { page_id: param(event, 'id') }),
+)

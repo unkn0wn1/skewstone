@@ -1,11 +1,8 @@
-import { z } from 'zod'
-import { updateBackupSettings } from '../../../services/site-admin'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-const schema = z.object({
-  /** Absolute folder, or null for the default. */
-  dir: z.string().max(500).nullable().optional(),
-  encrypt: z.boolean().optional(),
+export default defineApi(async (event, ctx) => {
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'update_backup_settings', body)
 })
-
-export default defineApi(async (event, ctx) => updateBackupSettings(ctx, requireActor(event), await parseBody(event, schema)))

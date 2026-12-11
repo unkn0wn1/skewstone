@@ -1,9 +1,8 @@
 import { getQuery } from 'h3'
-import { listBackups } from '../../../services/site-admin'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../utils/api'
 
-// `?banner=1` returns only the warning the builder shell shows (no folder listing).
-export default defineApi(async (event, ctx) => {
-  const status = await listBackups(ctx, requireActor(event))
-  return getQuery(event).banner ? { banner: status.banner } : status
+export default defineApi((event, ctx) => {
+  const banner = getQuery(event).banner
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'list_backups', banner ? { banner: true } : {})
 })
