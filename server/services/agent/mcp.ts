@@ -6,7 +6,7 @@ import { AppError } from '../errors'
 import { getSite } from './gateway'
 import { strippedSoul } from '../soul'
 import { PROMPTS, RESOURCES, SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_TITLE } from './mcp-docs'
-import { ERROR_CATALOG, OPERATIONS, callOperation, inputJsonSchema, operationAnnotations, toolDescription, type Operation } from './operations'
+import { ERROR_CATALOG, OPERATIONS, agentPrincipal, invoke, inputJsonSchema, operationAnnotations, toolDescription, type Operation } from './operations'
 import type { SignedInAgent } from './tokens'
 import { DEFAULT_TOOL_GROUPS, MANAGE_ACTION_GROUP, TOOL_GROUPS, TOOL_GROUP_LABELS, type ToolGroup } from '../../../shared/agent/toolsets'
 
@@ -107,7 +107,7 @@ function toolResult(ctx: ServiceCtx, agent: SignedInAgent, params: Record<string
       if ((META_TOOLS as readonly string[]).includes(name)) throw new AppError('validation_failed', 'call_tool runs gateway tools, not load_tools or call_tool.', [{ path: 'name', message: 'Not a gateway tool.' }])
       args = inner.arguments ?? {}
     }
-    const result = callOperation(ctx, agent, name, args)
+    const result = invoke(ctx, agentPrincipal(agent), name, args)
     if (result instanceof Promise) {
       return result.then(toolBody, (error: unknown) => {
         if (error instanceof AppError) return { content: [{ type: 'text', text: errorText(error) }], structuredContent: error.toBody(), isError: true as const }
