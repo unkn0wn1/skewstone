@@ -1,5 +1,6 @@
-import { revokePreviewLink } from '../../../services/preview-links'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../utils/api'
 
-// End one preview link now. The person who made it, or an admin.
-export default defineApi((event, ctx) => ({ link: revokePreviewLink(ctx, requireActor(event), param(event, 'id')) }))
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'revoke_preview_link', { link_id: param(event, 'id') }),
+)

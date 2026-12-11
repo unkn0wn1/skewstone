@@ -1,9 +1,8 @@
-import { z } from 'zod'
-import { addReviewComment } from '../../../../services/reviews'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { z } from 'zod'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  const { body, blockId } = await parseBody(event, z.object({ body: z.string().trim().min(1).max(2000), blockId: z.string().max(32).optional() }))
-  return addReviewComment(ctx, actor, param(event, 'id'), body, blockId)
+  const body = await parseBody(event, z.object({ body: z.string().trim().min(1).max(2000), blockId: z.string().max(32).optional() }))
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'add_review_comment', { review_id: param(event, 'id'), ...body })
 })

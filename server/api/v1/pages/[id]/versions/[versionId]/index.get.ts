@@ -1,7 +1,9 @@
-import { getVersion } from '../../../../../../services/pages'
-import { defineApi, param, requireCan } from '../../../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'page.read')
-  return getVersion(ctx, param(event, 'id'), param(event, 'versionId'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'get_page_version', {
+    page_id: param(event, 'id'),
+    version_id: param(event, 'versionId'),
+  }),
+)

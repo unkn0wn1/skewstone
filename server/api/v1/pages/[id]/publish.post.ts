@@ -1,10 +1,9 @@
-import { z } from 'zod'
-import { publishPage } from '../../../../services/publish-now'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { z } from 'zod'
 
 const schema = z.object({ note: z.string().trim().max(1000).optional(), overrideReason: z.string().trim().min(5).max(500).optional() })
 
-export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return publishPage(ctx, actor, param(event, 'id'), await parseBody(event, schema))
-})
+export default defineApi(async (event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'publish_page', { page_id: param(event, 'id'), ...(await parseBody(event, schema)) }),
+)
