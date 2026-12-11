@@ -1,11 +1,8 @@
-import { z } from 'zod'
-import { sendTestEmail } from '../../../../services/email'
-import { defineApi, parseBody, requireCan } from '../../../../utils/api'
-
-const schema = z.object({ to: z.string().trim().toLowerCase().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Use a full email address.').optional() }).strict()
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireCan(event, 'settings.manage')
-  const body = await parseBody(event, schema)
-  return sendTestEmail(ctx, actor, body.to)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'send_test_email', body)
 })

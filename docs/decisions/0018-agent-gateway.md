@@ -114,6 +114,10 @@ Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts
 
 `/api/v1/pages/:id/ops` (GET/POST) and `/undo` call `invoke(guiPrincipal(actor), …)` only. Registry ops `apply_page_ops`, `list_page_ops`, `undo_page_op` (`GUI_ONLY_OPERATIONS`, `surfaces: ['gui']`) wrap the same `applyPageOps` / `listOps` / `undoOp` OT path. No route-level `can()` or Zod beyond the registry input. Client optimistic `applyOps` in `page-editor.ts` stays; the server result is authoritative.
 
+## Amendment, 11 December 2026: GUI settings / users / tokens as thin adapters
+
+Builder `/api/v1/settings`, `/users`, and `/agent` (tokens, pause, webhook) routes call `invoke(guiPrincipal(actor), …)` with `allowGui` / `runGui` / optional `guiInput` on the matching `ADMIN_OPERATIONS`. GUI bodies stay camelCase and omit `reason`; agent MCP/REST keep snake_case + reason. Builder-only extras (get soul, soul proposals, get/test agent alerts, AI models, per-user tokens, TOTP reset) live in `GUI_ONLY_OPERATIONS` so they do not inflate the MCP tool list. OAuth/device browser flows (Google callback, xAI device login) stay HTTP.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

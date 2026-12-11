@@ -1,5 +1,8 @@
-import { settingsPatchSchema } from '../../../../shared/settings'
-import { updateSettings } from '../../../services/settings'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi(async (event, ctx) => updateSettings(ctx, requireActor(event), await parseBody(event, settingsPatchSchema)))
+export default defineApi(async (event, ctx) => {
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'update_settings', body)
+})

@@ -1,7 +1,4 @@
-import { listSoulProposals } from '../../../../../services/soul-proposals'
-import { defineApi, requireCan } from '../../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  const actor = requireCan(event, 'settings.manage')
-  return listSoulProposals(ctx, actor)
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_soul_proposals', {}))

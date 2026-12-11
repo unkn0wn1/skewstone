@@ -1,11 +1,8 @@
-import { z } from 'zod'
-import { saveSoul } from '../../../../services/soul'
-import { defineApi, parseBody, requireCan } from '../../../../utils/api'
-
-const bodySchema = z.object({ text: z.string() }).strict()
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireCan(event, 'settings.manage')
-  const body = await parseBody(event, bodySchema)
-  return saveSoul(ctx, actor, body.text)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'update_soul', body)
 })
