@@ -1,6 +1,6 @@
 # Security
 
-**Draft, v1 baseline.** How the builder and the public site are protected. Principle 3 in [01-principles.md](01-principles.md) ("guardrails by design, not by policy") applies throughout: prefer designs that make a mistake impossible over rules people must remember.
+**Draft, v1 baseline.** How the builder and the public site are protected. Principle 4 in [01-principles.md](01-principles.md) ("guardrails by design, not by policy") applies throughout: prefer designs that make a mistake hard over rules people must remember. AI–user parity is principle 1 ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
 ## Threats we design for
 

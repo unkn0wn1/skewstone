@@ -1,6 +1,6 @@
-# 0018: Agent gateway: one REST API and one MCP server, drafts first, rules decide what goes live
+# 0018: Agent gateway: one REST API and one MCP server; a token acts as its owner
 
-- **Status:** Accepted, updated 2026-11-20 (phases 0 to 3 built, see [agent-gateway-plan.md](../agent-gateway-plan.md))
+- **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built, see [agent-gateway-plan.md](../agent-gateway-plan.md)).
 - **Date:** 2026-11-20
 
 ## Context

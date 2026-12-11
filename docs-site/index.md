@@ -4,7 +4,7 @@ title: Skewstone docs
 
 # Skewstone docs
 
-Skewstone is the AI-first CMS, for organisations that want a fast website they own. Connect a chat AI over MCP, ask for a page, and it drafts it from your site's approved blocks and brand. You check it and publish it. The published site is static HTML.
+Skewstone is the AI-first CMS: the AI can do everything a user can do, with the same rights as the person who issued the token. Connect a chat AI over MCP, ask for a page, and it builds from your site's blocks and brand through the same checks as the UI. The published site is static HTML.
 
 - [Get started](/guide/getting-started)
 - [Connect an AI by MCP](/guide/connect-ai)

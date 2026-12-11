@@ -53,8 +53,8 @@ Try:
 > three short reasons to come, and a button to the booking form. Draft only, don't publish yet.
 
 The AI reads the page types (`list_page_types`), the blocks it may use (`list_components`) and builds a draft in
-one **change** (`create_page` or `create_pages`). It never writes HTML or JavaScript; every section is one of your
-site's approved blocks, in your brand.
+one **change** (`create_page` or `create_pages`). Every section is one of your site's blocks, validated the same
+way as in the editor, in your brand.
 
 ## 5. Check it
 

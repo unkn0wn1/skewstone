@@ -51,16 +51,16 @@ The agent can only act through these. Each call is validated against the block s
 | `run_checks` | Speed, accessibility and SEO checks on the draft |
 | `publish` | Publish this session's target, as the person you act for, with their own rights and the same checks as the Publish button |
 
-The reference list, with the agent loop and limits, is in [12-ai-harness.md](12-ai-harness.md#tools). There is deliberately no tool to run code, change the brand, write HTML or CSS, or load an arbitrary script.
+The reference list, with the agent loop and limits, is in [12-ai-harness.md](12-ai-harness.md#tools). There is deliberately no tool to run arbitrary code on the server, fetch an arbitrary URL, or send arbitrary email.
 
 ## Guardrails
 
-- **Blocks only.** The model never produces markup. Output is JSON props, checked against schemas.
-- **Brand locked.** Colours, fonts and spacing come from tokens. The agent picks options, not values.
-- **Acts as its user.** The assistant publishes as the person who started the session, through the same core and the same permission check as a click. It never has more access than that person, and there are no approvers ([ADR 0005](decisions/0005-rollback-and-approval.md), second amendment 2 Dec 2026). Process is hinted in its prompt and tool descriptions (show a preview and get a yes before a big change), never enforced. Responsibility sits with the user.
-- **Versions.** Every agent change lands in a draft version and can be undone one step at a time.
-- **Embeds by name.** The agent picks a registered donation form, it never pastes embed code.
-- **Copy checks.** Length limits from the schemas, plus a check for placeholder text before review.
+- **Same ops as the UI.** Block and page edits are validated against schemas (`validatePageDoc`). Custom HTML is a core block when the site setting allows it; section CSS uses the same sanitiser as a person.
+- **Brand locked.** Colours, fonts and spacing come from tokens. The agent picks options, not free values, except where a person could (section or brand CSS).
+- **Acts as its user.** The assistant publishes as the person who started the session, through the same core and the same `can()` check as a click. It never has more access than that person ([ADR 0005](decisions/0005-rollback-and-approval.md)). Process is hinted in its prompt and tool descriptions (show a preview and get a yes before a big change), never enforced. Responsibility sits with the user.
+- **Versions.** Every change lands in a draft version or sealed release and can be undone.
+- **Embeds by name** when using registered forms; Custom HTML is available only when the site setting allows it, same as for people.
+- **Copy checks.** Length limits from the schemas, plus a check for placeholder text before publish.
 - **Human crop approval** for images that do not fit their slot.
 - **Audit log** of every tool call: who asked, what changed.
 
@@ -93,7 +93,7 @@ This is the one place the agent produces code, and it never reaches the live sit
 
 ## Personality
 
-Admins edit the assistant's voice in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 48,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text or the connection test. A connected agent can propose a new personality, and it appears on this page until an admin approves or rejects it.
+Admins edit the assistant's voice in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 48,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text or the connection test. An agent token whose owner may manage settings updates it with `update_soul`, which applies at once like a save in the builder.
 
 ## Model and cost
 

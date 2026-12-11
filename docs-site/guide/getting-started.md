@@ -4,7 +4,7 @@ title: Get started
 
 # Get started
 
-Skewstone is an AI-first CMS. Connect ChatGPT, Claude or Grok to your site over MCP and ask for the page you need. It builds a draft from your site's page types, approved blocks and brand. You check it and publish it, and the site goes live as static HTML. The in-app assistant and the editor work on the same drafts.
+Skewstone is an AI-first CMS. The AI can do everything a user can do, authorized only by that user's role. Connect ChatGPT, Claude or Grok over MCP and ask for the page you need. It builds from your page types, blocks and brand through the same validation and publish path as the UI. The site goes live as static HTML. The in-app assistant and the editor work on the same drafts.
 
 You need Node 22 or newer.
 

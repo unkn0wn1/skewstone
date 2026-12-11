@@ -66,7 +66,7 @@ Because pages hold content only, never styling, the look of the whole site comes
 
 ### Chat agent
 
-Talks to the AI model and can only act through a fixed set of tools (`list_blocks`, `add_block`, `update_props` and so on), scoped to one task and one target. Every tool call goes through the same services and validation as the GUI. The agent cannot publish. See [07-ai-agent.md](07-ai-agent.md).
+Talks to the AI model and acts through tools (`list_blocks`, `add_block`, `update_props`, `publish` and so on). The in-app assistant is scoped to one task and one target; an agent token has the owner's tools. Every tool call goes through the same services, validation and `can()` checks as the GUI. See [07-ai-agent.md](07-ai-agent.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
 
 ### Nitro API
 
