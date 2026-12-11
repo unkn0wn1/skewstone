@@ -1,5 +1,4 @@
-import { revokeAllPreviewLinks } from '../../../services/preview-links'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../utils/api'
 
-// Admins: end every preview link on the site.
-export default defineApi((event, ctx) => revokeAllPreviewLinks(ctx, requireActor(event)))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'revoke_all_preview_links', {}))

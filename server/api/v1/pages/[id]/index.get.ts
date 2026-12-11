@@ -1,7 +1,6 @@
-import { getPage } from '../../../../services/pages'
-import { defineApi, param, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'page.read')
-  return getPage(ctx, param(event, 'id'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'get_page', { page_id: param(event, 'id') }),
+)
