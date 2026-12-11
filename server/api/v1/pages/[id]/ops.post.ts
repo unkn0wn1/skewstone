@@ -1,9 +1,9 @@
-import { opsRequestSchema } from '../../../../../shared/ops'
-import { applyPageOps } from '../../../../services/pages'
-import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
   const actor = requireActor(event)
-  const { baseRevision, ops } = await parseBody(event, opsRequestSchema)
-  return applyPageOps(ctx, actor, param(event, 'id'), baseRevision, ops)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(actor), 'apply_page_ops', { ...body, page_id: param(event, 'id') })
 })

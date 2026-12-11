@@ -1,9 +1,9 @@
-import { z } from 'zod'
-import { undoOp } from '../../../../services/pages'
-import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
   const actor = requireActor(event)
-  const { opId } = await parseBody(event, z.object({ opId: z.string().min(1).max(64) }))
-  return undoOp(ctx, actor, param(event, 'id'), opId)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(actor), 'undo_page_op', { ...body, page_id: param(event, 'id') })
 })

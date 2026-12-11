@@ -32,6 +32,11 @@ export function chatPrincipal(actor: ActingAs, sessionId: string): Principal {
   return { actor: { ...actor, aiSessionId: sessionId }, via: 'chat', sessionId }
 }
 
+/** Builder GUI adapter helper. Rights still come only from actor. */
+export function guiPrincipal(actor: ActingAs): Principal {
+  return { actor, via: 'gui' }
+}
+
 export function actorOf(principal: Principal): ActingAs {
   return principal.actor
 }
@@ -42,7 +47,7 @@ export function actorOf(principal: Principal): ActingAs {
  */
 export function requireAgentToken(ctx: ServiceCtx, principal: Principal): SignedInAgent {
   if (!principal.tokenId) {
-    throw new AppError('internal', 'invoke() requires tokenId until GUI/chat adapters are wired.')
+    throw new AppError('internal', 'invoke() requires tokenId for agent adapters.')
   }
   const token = ctx.db
     .select()
