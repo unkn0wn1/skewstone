@@ -55,7 +55,7 @@ network.
 The AI builds it from your page types and blocks, in one change. Ask it to preview the change, adjust in plain
 words, then say "publish it". "Undo that change" puts things back.
 
-Every edit is a draft until it is published. The AI never writes HTML or JavaScript.
+Every edit is a draft until it is published. The AI uses the same blocks, validation and rights as the person the token acts for — including Custom HTML when that site setting is on.
 
 Full details, including rules, limits and the safety model, are in the repository:
 [agent-gateway.md](https://github.com/unkn0wn1/skewstone/blob/main/docs/agent-gateway.md).

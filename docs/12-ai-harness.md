@@ -2,18 +2,18 @@
 
 **Draft.** How the AI model is wrapped so it stays useful, safe and on task. The conversation design and tool list are in [07-ai-agent.md](07-ai-agent.md).
 
-## Core principle: one remit
+## Core principle: AI–user parity, stay on the product
 
-**The AI has one job: building and editing this site's pages and content inside the builder. It is not a general-purpose chatbot.**
+**The AI acts as its user.** Rights are only that person's role (`can()`). The in-app assistant is not a general-purpose chatbot; an agent token has that owner's full site tools ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
-- In scope: creating and editing pages, blocks, copy, SEO text, alt text, choosing media and registered embeds, explaining how to do something in the builder, and suggesting improvements to the site's pages.
-- Out of scope: everything else. General knowledge questions, writing emails or social posts, coding help, personal advice, other websites or systems, and chatting for its own sake.
-- **Off-remit requests are politely declined and redirected**, for example: "I can only help with this website's pages and content. Want me to turn that into a news post or update a page instead?"
-- **Enforced twice, not trusted once:**
-  1. The **system prompt** states the remit, the decline-and-redirect behaviour and the guardrails.
-  2. The **tool set** only contains site content tools. With no tools for email, the web at large, files or code, the model cannot act outside its remit even if it is talked into trying.
+- In scope for the assistant: creating and editing the session's target (page, template, brand), through the same ops a person has on that screen.
+- Out of scope: general knowledge questions, writing emails or social posts unrelated to the site, personal advice, other websites, chatting for its own sake.
+- **Off-remit requests are politely declined and redirected**, for example: "I can only help with this website. Want me to update a page instead?"
+- **Enforced for the assistant by tools and prompt; for tokens by `can()` and deny rules:**
+  1. The **system prompt** states the remit, the decline-and-redirect behaviour and the access rule.
+  2. The **assistant tool set** is task-scoped. An **agent token** uses the gateway tools, still checked with the owner's actor.
 
-Keep it simple: one agent, one remit, one small tool set.
+Site management beyond the panel goes through an agent token, not a wider in-app chat.
 
 ## Contextual, not global
 
@@ -75,7 +75,7 @@ flowchart LR
 | --- | --- |
 | System prompt | Remit, tone of voice from the brand pack, guardrails, how to ask questions, and that the person is responsible for what goes live (so show a preview and confirm before a big change; a hint, not a rule) |
 | Context | Only what the task needs: current page JSON, schemas for the blocks allowed in this template, brand tokens by name, registered embeds |
-| Tools | The fixed list in [07-ai-agent.md](07-ai-agent.md). `publish` acts as the user. No raw HTML or CSS, no arbitrary fetch (the reference URL feature fetches only a URL the user gave, and treats its content as data) |
+| Tools | The fixed list in [07-ai-agent.md](07-ai-agent.md). `publish` acts as the user. No arbitrary server fetch (the reference URL feature fetches only a URL the user gave, and treats its content as data). Custom HTML and CSS use the same paths a person has |
 | Validator | Every tool call is checked against block schemas, template rules and the brand pack before it touches a draft. Rejections go back to the model with a reason |
 | Draft sandbox | All changes land in a draft version, with per-change undo |
 | Audit log | Every tool call logged against its draft (see Observability) |
@@ -194,7 +194,7 @@ Rules:
 
 ## Agent profile
 
-Each site has one **default agent profile**: the base instructions on top of the fixed system prompt (for example "warm, hopeful, never graphic about injuries; UK English"). Admins edit it in **Settings > AI personality**. It cannot override the remit, guardrails or tool scoping, which live in the fixed system prompt and the API.
+Each site has one **default agent profile**: the base instructions on top of the fixed system prompt (for example "warm, hopeful, never graphic about injuries; UK English"). Admins edit it in **Settings > AI personality**. It cannot override the remit, access checks or tool scoping, which live in the fixed system prompt and the API.
 
 ## Observability
 

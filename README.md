@@ -1,13 +1,13 @@
 # Skewstone
 
-**The AI-first CMS.** Connect it to ChatGPT, Claude or Grok over MCP and ask for the page you need. It builds the
-page from your own page types, blocks and brand, as a draft you check and publish. The admin screens are there to
-check and adjust; the chat does the building.
+**The AI-first CMS.** The AI can do everything a user can do. Connect ChatGPT, Claude or Grok over MCP and work on
+your site in plain words. Every AI operation is the same as a user operation: same validated blocks and page types,
+same publish, same undo. Rights come only from the role of the person who issued the token. There is no separate
+rulebook for AI ([ADR 0005](docs/decisions/0005-rollback-and-approval.md)).
 
-For organisations that want a beautiful, very fast website they own, without a developer for every new page. Each
-person's AI token acts as that person, with exactly their role (publisher, editor, site admin, admin), and every
-edit is a draft until someone with the right to publish says so. The public site is static HTML served by nginx,
-behind Cloudflare or Caddy (automatic HTTPS) on any VPS: see [Deploy on a $6 VPS](docs-site/guide/vps.md).
+For organisations that want a beautiful, very fast website they own, without a developer for every new page. The
+admin screens are there to check and adjust; the chat does the building. The public site is static HTML served by
+nginx, behind Cloudflare or Caddy (automatic HTTPS) on any VPS: see [Deploy on a $6 VPS](docs-site/guide/vps.md).
 
 (The npm package, the plugin format and the plugin signature comment still say `sitebuilder`.)
 
@@ -21,13 +21,13 @@ Open source under the [MIT licence](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING
 
 Skewstone does one job: build and update fast, beautiful websites. General-purpose CMS platforms try to do everything (third-party plugin marketplaces, shops, forums, memberships) and pay for it in speed, security and complexity. We deliberately do not.
 
-Not in core: a payments engine, ecommerce, memberships or visitor accounts, forums or comments, a built-in CRM or email marketing. Core stays small and fast; plugins, embeds and Stripe Payment Links cover the rest. Official plugins are signed by the Skewstone maintainers, anyone can build Self-installed ones, and nothing is installed unless an admin (or an agent acting for one) chooses it. See [docs/00-vision.md](docs/00-vision.md#not-in-core).
+Not in core: a payments engine, ecommerce, memberships or visitor accounts, forums or comments, a built-in CRM or email marketing. Core stays small and fast; plugins, embeds and Stripe Payment Links cover the rest. Official plugins are signed by the Skewstone maintainers; anyone can build Self-installed ones; install needs a role that may install plugins (editor and up), same for a person or their agent. See [docs/00-vision.md](docs/00-vision.md#not-in-core).
 
 ## Core ideas
 
 - **Simple as possible.** Fewest moving parts that do the job well.
 - **Speed first.** Static output, tiny pages, images resized automatically, a built-in speed advisor.
-- **Guardrails by design.** The AI can only assemble approved blocks and cannot write its own HTML or JavaScript; nothing goes live until a person (or their own token, acting as them) publishes it. See [docs/15-security.md](docs/15-security.md).
+- **AI–user parity.** The AI acts as the token's user, through the same `can()` checks, validation and publish path. See [docs/01-principles.md](docs/01-principles.md) and [docs/15-security.md](docs/15-security.md).
 - **Own your site.** Self-hostable on one small server, with no platform lock-in.
 - **Payments.** [Stripe Payment Links](docs-site/guide/stripe-donations.md).
 

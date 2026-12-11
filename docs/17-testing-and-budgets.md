@@ -1,6 +1,6 @@
 # Testing and performance budgets
 
-**Draft, v1 baseline.** What is tested, where, and the numbers a page must stay within. Principle 2 says budgets are part of the design; this is where they are written down.
+**Draft, v1 baseline.** What is tested, where, and the numbers a page must stay within. Principle 3 says budgets are part of the design; this is where they are written down.
 
 ## Test layers
 

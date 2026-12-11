@@ -4,9 +4,9 @@ title: Editing overview
 
 # Editing overview
 
-Pages are drafts until someone publishes them. The editor and the assistant change the same page model: a list of approved blocks, such as a hero, text, a gallery, or an embed (a donation form, a video, a map).
+Pages are drafts until someone publishes them. The editor and the assistant change the same page model: a list of blocks, such as a hero, text, a gallery, an embed, or Custom HTML when that site setting is on.
 
-The assistant does not write HTML or JavaScript. It assembles blocks the site already allows. Custom CSS on a section, when it is offered, needs an admin, the same as for a person: the assistant acts as the person it works for.
+The assistant uses the same blocks and checks as the person it acts for. Section CSS follows the same edit right as the section (`page.edit`).
 
 A new page starts from a page type. The page type says which blocks are allowed and which ones the page must include. Images come from the media library. The builder makes smaller copies when you upload, so the published page does not serve the original file.
 

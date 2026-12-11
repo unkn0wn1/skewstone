@@ -76,8 +76,8 @@ Locked-in decisions are short records in [decisions/](decisions/README.md). The 
 
 - Static output served by nginx, Cloudflare mandatory: [0002](decisions/0002-no-varnish-cloudflare-mandatory.md), [0003](decisions/0003-static-output.md)
 - Publish is the last gate; access is the only rule (no approvers): [0005](decisions/0005-rollback-and-approval.md)
-- Agent gateway: REST and MCP, drafts first, a token acts as its owner: [0018](decisions/0018-agent-gateway.md)
-- Declarative, signed plugins, installed per site: [0020](decisions/0020-plugins.md)
+- Agent gateway: REST and MCP; a token acts as its owner (access is the only rule): [0018](decisions/0018-agent-gateway.md)
+- Declarative plugins (official signed or self-installed), installed per site: [0020](decisions/0020-plugins.md)
 - Multisite is core (stages 1 to 6 built and live on the internal install, 7 and 8 planned): [0021](decisions/0021-multisite.md) and [0025](decisions/0025-multisite-delivery-plan.md), superseding part of [0007](decisions/0007-single-site-install.md)
 - Preview links: [0022](decisions/0022-preview-links.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)
 - skewstone.com runs as its own install until multisite can host it: [0024](decisions/0024-skewstone-com-own-install.md)

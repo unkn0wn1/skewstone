@@ -15,7 +15,7 @@ Let an AI assistant read this site and change it, safely. It can fix a phone num
 4. It then **publishes**. There is no approver, no review queue and no "ask a person" outcome. The API enforces access and nothing else.
 5. Everything is in the **audit log** (actor, and `via: "token"`), and any change can be **undone in one call**.
 6. **Process is hinted, never enforced.** The tool descriptions and the server instructions suggest good practice (show the person a preview and get a yes before publishing several pages, a delete or a bulk edit). They are suggestions. The responsibility sits with the person the token acts for.
-7. Some things are **never** open to an agent: donation forms and embeds, form bindings, the theme, code, and settings other than the AI personality. A draft token may propose a new personality, and a person approves it. Section CSS needs the same right as editing the section (`page.edit`). Site-wide CSS is `edit_brand` (`customCss`) and needs `brand.edit`.
+7. **Access is the only rule.** Section CSS needs the same right as editing the section (`page.edit`). Site-wide CSS is `edit_brand` (`customCss`) and needs `brand.edit`. Custom HTML is available when the site setting allows it, same as for a person. Deny rules and rate limits can narrow a token; nothing else.
 
 ## Turn it on
 
@@ -209,7 +209,7 @@ Proposals made before 2 December 2026 can still be approved or rejected on Setti
 
 ## Plugins
 
-Plugin rights follow the owner's role (ADR 0005, fourth amendment). A token whose owner is an editor or up lists plugins with `list_plugins`, edits their settings with `save_plugin_settings` and the site's plugin CSS with `set_plugin_css`. A token whose owner is an admin also installs a declarative plugin with `install_plugin` (`POST /agent/v1/manage/plugins/install`) or `install_plugin_from_repository`, switches it on or off with `set_plugin_enabled`, and removes it with `remove_plugin`. Files are text only (json, html, css, svg, js), at most 32 files and 512 KiB. The install goes through the same check as a person's upload and is marked "Self-installed". A self-installed package that ships scripts returns `needs_trust` until `trust_scripts` is true. With the site default, the installer confirms external addresses with `confirm_origins`. When that setting is off, a plugin that asks for outside origins waits for an operator, as it does for a person (`decide_plugin` decides it, for an operator owner). Plugin blocks are ordinary sections for a token. `propose_plugin` no longer exists.
+Plugin rights follow the owner's role (ADR 0005). A token whose owner is an editor or up lists plugins with `list_plugins`, edits settings with `save_plugin_settings` and site plugin CSS with `set_plugin_css`, and installs with `install_plugin` (`POST /agent/v1/manage/plugins/install`) or `install_plugin_from_repository`, switches on or off with `set_plugin_enabled`, and removes with `remove_plugin`. Files are text only (json, html, css, svg, js), at most 32 files and 512 KiB. The install goes through the same check as a person's upload: signed official packages are trust `official`; unsigned installs are trust `self`. A self-installed package that ships scripts returns `needs_trust` until `trust_scripts` is true. With the site default, the installer confirms external addresses with `confirm_origins`. When that setting is off, a plugin that asks for outside origins waits for an operator, as it does for a person (`decide_plugin` decides it, for an operator owner). Plugin blocks are ordinary sections for a token.
 
 ## Managing the site
 
@@ -265,7 +265,7 @@ An agent will not edit a page that is **being published** (wait a moment and ret
 
 ## Audit, notifications and undo
 
-- Everything an agent does is an audit event with actor type `agent` and the token's name: edits (`agent.change.edited`), publishes (`agent.change.published`, and `publish.requested` with `via: "token"`), discards, undo, blocked attempts (`agent.call.blocked`), token changes (`agent.token.*`), personality proposals (`agent.soul.proposed`, then `agent.soul.approved` or `agent.soul.rejected` by an admin), and automatic pauses. Applying a proposal also writes `settings.soul.updated`.
+- Everything an agent does is an audit event with actor type `agent` and the token's name: edits (`agent.change.edited`), publishes (`agent.change.published`, and `publish.requested` with `via: "token"`), discards, undo, blocked attempts (`agent.call.blocked`), token changes (`agent.token.*`), personality updates (`settings.soul.updated` via `update_soul`), and automatic pauses.
 - The agent's `reason` is saved on the change and the audit entry. It is **the agent's words, not proof of what a person said**: the builder cannot see the chat.
 - When a change is **published**, the token's owner and all admins are notified (in the app, and by email with the diff and how to undo it).
 - Admin API: `GET /api/v1/agent/changes` (all agent changes), `GET /api/v1/agent/changes/:id`, and **`POST /api/v1/agent/changes/:id/undo` with `{ "reason" }`**: restores the earlier content and publishes it now. Pages the change created are taken offline (the reply lists them in `pagesTakenOffline`). A menu or footer that had never been published is put back to its draft from before the change. It is refused if the page was published again since; use the whole-site rollback ([ADR 0005](decisions/0005-rollback-and-approval.md)) then.
@@ -309,7 +309,7 @@ Some clients cut text shorter than this. Claude Code keeps 2,048 characters of e
 ## Safety model
 
 - **The server is the control, not the model.** Content the AI reads (a page, a message) can try to instruct it. It can still only do what its owner's access and its token's deny rules allow.
-- Tokens are hashed at rest (a lost secret is regenerated, not shown again), scoped, expiring if you set it, revocable, and tied to an address list if you set one. A token cannot manage tokens, users or settings. It may propose the AI personality, and a person approves that.
+- Tokens are hashed at rest (a lost secret is regenerated, not shown again), scoped, expiring if you set it, revocable, and tied to an address list if you set one. What the owner may do, the token may do (deny rules can narrow it). A token cannot loosen its own access, rules, limits, expiry or address list, or un-pause itself.
 - The gateway ignores cookies, so a signed-in browser cannot be used to reach it, and a token cannot be used to reach the builder.
 - Keep rules narrow. Put legal pages on the `drafts` preset unless you have decided otherwise. Prefer short expiry.
 - Nothing is closed to a token that its owner can do. A token has its owner's access, so keep the owner's role no higher than the job needs, and use deny rules and short expiries to narrow a token.

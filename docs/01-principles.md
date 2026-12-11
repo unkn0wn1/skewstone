@@ -2,14 +2,20 @@
 
 Every design decision is checked against these. When two pull in different directions, the earlier one usually wins.
 
-## 1. As simple as possible
+## 1. AI-first, AI–user parity
+
+- Skewstone is an AI-first CMS. That is the main point: the usual way to build and change the site is to ask an AI.
+- The AI can do everything a user can do. Every AI operation is the same as a user operation: same services, same Zod block and page-type checks (`validatePageDoc`), same publish, same undo.
+- Rights come only from the role of the person who issued the token (`can()` in `shared/roles.ts`). Token minting cannot exceed the maker's role. There is no separate rulebook for AI. Source of truth: [ADR 0005](decisions/0005-rollback-and-approval.md).
+
+## 2. As simple as possible
 
 - Fewest moving parts that do the job well. Every new service, dependency or layer has to earn its place.
 - Prefer one way of doing a thing over a configurable choice of three.
 - If a feature can wait, it waits. Ship a small thing that works.
 - Example: no Varnish, because nginx serving static files behind Cloudflare is already fast (see [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md)).
 
-## 2. Speed is a feature
+## 3. Speed is a feature
 
 - Published pages are static HTML. No server rendering on each request.
 - No client-side JavaScript on a page unless a block genuinely needs it (for example a donation form embed), and then only on that page.
@@ -17,34 +23,33 @@ Every design decision is checked against these. When two pull in different direc
 - The speed advisor tells people, in plain English, what is slowing a page down before it goes live.
 - Performance budgets are part of the design, not an afterthought.
 
-## 3. Guardrails by design, not by policy
+## 4. Guardrails by design, not by policy
 
-- The AI never writes HTML or JavaScript. It may draft section CSS through the same sanitiser and scope as a person, and a person must approve it. It does not write site-wide CSS. It can only call tools that add, edit or move approved blocks, or draft that section CSS. It may propose a declarative plugin, which a person approves before it exists.
-- Every change is validated against the block schemas and the locked brand.
-- Nothing is published without a human approving it.
-- Every change is recorded and can be undone, and history is kept as versions. Anything can be rolled back.
-- Third-party scripts only load from an allow-list of domains.
+- Prefer designs that make a mistake hard over rules people must remember. Access is checked with `can()` for every principal (person, assistant, or agent token).
+- Content edits go through the same validated block and page-type ops as the UI.
+- Every publish is a sealed version or release and can be undone (`undo_change`; site rollback in `server/services/publish.ts`).
+- Third-party scripts only load from an allow-list of domains (or from Custom HTML when that site setting is on).
+- Plugins: signed official packages are trust `official`; unsigned installs are allowed as trust `self` for roles that may install plugins. Same rule for AI and humans.
 
-## 4. The AI has one remit
+## 5. Stay on the product
 
-- The AI builds and edits this site's pages and content inside the builder. Nothing else.
-- It is **not a general-purpose chatbot**. Off-remit requests (general questions, writing emails, coding help, anything unrelated to the site) are politely declined and redirected back to what it can do.
-- Scope is enforced by the system prompt **and** the tool set: it only has tools for site content, so it cannot do anything else even if asked cleverly.
-- See [12-ai-harness.md](12-ai-harness.md).
+- The in-app assistant is not a general-purpose chatbot. Off-remit requests (general questions, writing emails, coding help unrelated to the site) are declined and redirected.
+- Its sessions are task-scoped (one page, template, brand or image) for focus ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)). An agent token has the owner's full tools, still through the same `can()` check.
+- See [12-ai-harness.md](12-ai-harness.md) and [agent-gateway.md](agent-gateway.md).
 
-## 5. Own your site
+## 6. Own your site
 
 - Self-hostable on one small server.
 - Content is plain JSON that can be exported at any time.
 - Bring your own AI model key, so the organisation controls cost and provider.
 - No lock-in to a hosted platform, a page builder vendor or a single agency.
 
-## 6. Beautiful by default
+## 7. Beautiful by default
 
 - The starter blocks and templates should look modern and polished out of the box.
 - The brand wizard should make it hard to produce something ugly or off-brand.
 
-## 7. Borrow good ideas
+## 8. Borrow good ideas
 
 - Reuse proven open-source parts for the hard bits (Nuxt, sharp, Lighthouse).
 - Borrow good designs (for example Puck's `{ type, props }` block shape) rather than inventing new ones.

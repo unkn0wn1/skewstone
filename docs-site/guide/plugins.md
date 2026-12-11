@@ -4,7 +4,7 @@ title: Plugins
 
 # Plugins
 
-There is no open plugin marketplace. The in-app catalogue is a small set of official packages, each signed by the Skewstone maintainers. Nothing third-party, and nothing is installed unless an admin chooses it.
+There is no open plugin marketplace. The in-app catalogue is a small set of official packages, each signed by the Skewstone maintainers (trust `official`). Unsigned packages can be installed as trust `self`. Nothing is installed unless someone whose role may install plugins (editor and up, or an agent acting for them) chooses it.
 
 A plugin is a declarative package: a manifest, logic-less templates, CSS, static assets and, when you choose, same-origin visitor scripts. The server does not run package code. Templates stay logic-less: they cannot embed a script, a style attribute or an event handler. [ADR 0020](https://github.com/unkn0wn1/skewstone/blob/main/docs/decisions/0020-plugins.md) is the decision. This page is how to write, pack and sign one.
 

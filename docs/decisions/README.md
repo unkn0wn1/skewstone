@@ -20,7 +20,7 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0014](0014-first-party-vue-editor.md) | Build our own Vue editor, do not depend on Gissen or Page Composer in v1 | Accepted |
 | [0015](0015-gmail-workspace-mail.md) | Send mail through Google Workspace and the Gmail API | Accepted |
 | [0016](0016-xai-oauth.md) | Optional Sign in with xAI (device code, off by default) | Accepted |
-| [0018](0018-agent-gateway.md) | Agent gateway: one REST API and one MCP server, drafts first, a token acts as its owner (rules only narrow) | Accepted |
+| [0018](0018-agent-gateway.md) | Agent gateway: one REST API and one MCP server; a token acts as its owner (rules only narrow) | Accepted |
 | [0019](0019-custom-css.md) | Custom CSS: author text, a sanitiser, prefix at render, and CSS is gated at edit time (admin) | Accepted |
 | [0020](0020-plugins.md) | Declarative plugins an admin installs, with no public marketplace | Accepted |
 | [0020 addendum](0020-addendum-public-demo.md) | Public demo: one sandbox per visitor, reset of the caller only | Accepted |

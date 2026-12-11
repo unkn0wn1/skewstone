@@ -12,7 +12,7 @@ Hosted builders (Wix, Framer, Webflow) are easier, but you rent the site rather 
 
 A site builder where the main way to make changes is a conversation.
 
-A member of staff says "I need a donation page for the winter appeal". The agent asks five or six questions (headline, story, hero image, which donation form, call to action, publish date), builds a draft from the site's approved blocks, and shows a preview. They go back and forth until it looks right. Someone with approval rights checks it and clicks Approve. The page is live a few seconds later, fast and on-brand.
+A member of staff says "I need a donation page for the winter appeal". The agent asks five or six questions (headline, story, hero image, which donation form, call to action, publish date), builds a draft from the site's blocks and page types, and shows a preview. They go back and forth until it looks right, then publish — as themselves or through their AI token, with the same rights either way. The page is live a few seconds later, fast and on-brand.
 
 Underneath, it is an ordinary, very fast static website that the organisation owns outright and can host on one small server.
 
@@ -21,7 +21,7 @@ Underneath, it is an ordinary, very fast static website that the organisation ow
 - A brand-first setup wizard that locks in colours, fonts, logo, menus and the allowed page templates.
 - A library of well-built, fast blocks (hero, story, stats, gallery, donation embed and so on).
 - A visual editor and a chat agent that both work on the same strict JSON page model.
-- An approval flow with preview, versions and one-click rollback.
+- Preview, sealed versions, publish and one-click undo or site rollback.
 - A publisher that outputs static HTML and purges the Cloudflare cache.
 - A speed advisor that flags anything slowing the site down.
 
@@ -35,13 +35,13 @@ Skewstone does one thing: lets people build and update fast, beautiful websites 
 
 These are kept out of core so core stays small and fast. They are not bans: plugins, embeds and your own code are welcome, and the owner decides (no-nanny, 7 Dec 2026).
 
-- **No marketplace run by us.** Official plugins are signed by the Skewstone maintainers. Anyone can build and install their own Self-installed plugins, and an admin decides what goes on their site.
+- **No marketplace run by us.** Official plugins are signed by the Skewstone maintainers. Anyone can build and install their own Self-installed plugins. Install needs a role that may install plugins (editor and up), same for a person or their AI.
 - **No payments engine.** A Stripe donation section may link to the owner's own Stripe Payment Links (one-time, a customer-chosen amount, or monthly). Skewstone does not call Stripe, hold keys, or take the payment. Embedded forms such as Virtuous stay as they are. Shops, carts and checkout are still out.
 - **No ecommerce in core.** No shop, cart, stock or checkout. Embed a dedicated shop if needed.
 - **No visitor accounts or memberships in core.** No logins, paywalls or member areas on the public site.
 - **No comments or forums in core.** Embed a tool such as giscus if you want them.
 - **No built-in CRM or email marketing.** Use dedicated tools and embed their forms.
-- **The AI builds from blocks.** The assistant assembles sections; it does not write free-form code. Admins can still allow custom HTML for people (Settings › Checks and code).
+- **The AI uses the same blocks as people.** Including Custom HTML when that site setting is on (Settings › Checks and code). Same role check for AI and humans.
 - **No server-side rendering per request.** Published sites are static.
 - **Not a hosted service you rent.** It is software you run (or pay someone to run for you).
 
