@@ -110,6 +110,10 @@ Default `tools/list` is now the core set (`get_site`, `list_ops`, `describe_op`,
 
 Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts`. Every chat tool call goes through `invoke(chatPrincipal(actor, sessionId))` after ADR 0012 `checkToolCall` (one task, one bound target). Chat tool names (`add_block`, `update_props`, …) map to registry ops via `CHAT_ALIASES`; handlers share `applyPageOps` with the agent gateway. Chat-only UX (`create_draft`, `request_upload`, `crop_media`, session `publish`) lives in `CHAT_ONLY_OPERATIONS` (`surfaces: ['chat']`). Renames land in a later naming PR.
 
+## Amendment, 11 December 2026: GUI page ops as thin adapter
+
+`/api/v1/pages/:id/ops` (GET/POST) and `/undo` call `invoke(guiPrincipal(actor), …)` only. Registry ops `apply_page_ops`, `list_page_ops`, `undo_page_op` (`GUI_ONLY_OPERATIONS`, `surfaces: ['gui']`) wrap the same `applyPageOps` / `listOps` / `undoOp` OT path. No route-level `can()` or Zod beyond the registry input. Client optimistic `applyOps` in `page-editor.ts` stays; the server result is authoritative.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

@@ -18,13 +18,14 @@ import { ADMIN_OPERATIONS } from './admin-operations'
 import { canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
-import { agentPrincipal, chatPrincipal, requireAgentToken, type Principal } from './principal'
+import { agentPrincipal, chatPrincipal, guiPrincipal, requireAgentToken, type Principal } from './principal'
 import * as Chat from './chat-ops'
+import * as Gui from './gui-ops'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
 export type { Principal, PrincipalVia } from './principal'
-export { agentPrincipal, chatPrincipal, actorOf, requireAgentToken } from './principal'
+export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
 export type { ErrorDoc, StructuredError } from './error-catalog'
 export { ERROR_CATALOG, structuredError } from './error-catalog'
 
@@ -65,6 +66,12 @@ export interface Operation {
    */
   allowChat?: boolean
   runChat?: (ctx: ServiceCtx, principal: Principal, input: never) => unknown
+  /**
+   * When set, the builder GUI may call this op through invoke() with via: 'gui' and no tokenId.
+   * Must use principal.actor only — same rights as the logged-in person.
+   */
+  allowGui?: boolean
+  runGui?: (ctx: ServiceCtx, principal: Principal, input: never) => unknown
   /** Adapters that may expose this op. Omit = every surface (mcp, rest, gui, chat). */
   surfaces?: OperationSurface[]
   /** When set, the chat path of invoke() parses with this instead of `input` (chat field names / no token-only fields). */
@@ -80,11 +87,12 @@ export function onSurface(o: Operation, surface: OperationSurface): boolean {
 }
 
 const op = <T extends z.ZodType, C extends z.ZodType = T>(
-  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput'> & {
+  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui'> & {
     input: T
     run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown
     runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<C>) => unknown
     chatInput?: C
+    runGui?: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
   },
 ): Operation => o as unknown as Operation
 
@@ -1116,8 +1124,86 @@ enableChatOnAdmin('get_brand', (ctx, principal) => {
   return { revision: b.revision, doc: b.doc, checks: b.checks, state: b.pack.workflowState, has_unpublished_changes: b.pack.draftVersionId !== b.pack.publishedVersionId }
 })
 
-/** Every op invoke() can run, including chat-only ones. OPERATIONS stays the MCP / REST / docs set. */
-export const OPERATION_BY_NAME = new Map([...OPERATIONS, ...CHAT_ONLY_OPERATIONS].map((o) => [o.name, o]))
+// GUI-only (surfaces: ['gui']): builder OT batch / undo / list. Not in OPERATIONS (MCP/REST/docs).
+const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
+
+export const GUI_ONLY_OPERATIONS: Operation[] = [
+  op({
+    name: 'apply_page_ops',
+    level: 'draft',
+    action: 'edit_sections',
+    method: 'POST',
+    path: '/gui/pages/ops',
+    input: Gui.applyPageOpsInput,
+    surfaces: ['gui'],
+    allowGui: true,
+    run: () => {
+      throw new AppError('internal', 'apply_page_ops is GUI-only.')
+    },
+    runGui: Gui.guiApplyPageOps,
+    doc: {
+      summary: 'Apply a batch of page draft operations (OT) from the builder.',
+      what: 'Applies 1–50 page ops at a base revision. Same OT, conflict and undo semantics as the builder always used.',
+      useWhen: ['The page editor flushes a queued save.'],
+      dontUseWhen: ['You are an agent token: use add_component / edit_component / …'],
+      before: [],
+      effect: 'DRAFT only. ' + GUI_ONLY_EFFECT,
+      returns: '`revision`, `doc`, `meta`, `opIds`, `reviewWithdrawn`.',
+      errors: { conflict: 'Someone else changed overlapping fields; `current` holds the server draft.' },
+      example: { input: { page_id: 'pg_01K…', baseRevision: 0, ops: [{ op: 'set_meta', title: 'Winter appeal' }] }, note: 'Builder autosave.' },
+    },
+  }),
+  op({
+    name: 'undo_page_op',
+    level: 'draft',
+    action: 'edit_sections',
+    method: 'POST',
+    path: '/gui/pages/undo',
+    input: Gui.undoPageOpInput,
+    surfaces: ['gui'],
+    allowGui: true,
+    run: () => {
+      throw new AppError('internal', 'undo_page_op is GUI-only.')
+    },
+    runGui: Gui.guiUndoPageOp,
+    doc: {
+      summary: 'Undo one page draft operation by id.',
+      what: 'Applies the stored inverse of that op, with the same conflict rules as before.',
+      useWhen: ['The person clicks Undo in the builder.'],
+      dontUseWhen: ['You are an agent token: use discard_change / undo_change.'],
+      before: ['An opId from apply_page_ops.'],
+      effect: 'DRAFT only. ' + GUI_ONLY_EFFECT,
+      returns: '`revision`, `doc`, `meta`, `opIds`.',
+      example: { input: { page_id: 'pg_01K…', opId: 'op_01K…' }, note: 'Undo the last save.' },
+    },
+  }),
+  op({
+    name: 'list_page_ops',
+    level: 'read',
+    method: 'GET',
+    path: '/gui/pages/ops',
+    input: Gui.listPageOpsInput,
+    surfaces: ['gui'],
+    allowGui: true,
+    run: () => {
+      throw new AppError('internal', 'list_page_ops is GUI-only.')
+    },
+    runGui: Gui.guiListPageOps,
+    doc: {
+      summary: 'List page draft ops since a revision.',
+      what: 'Returns draft op rows after `since` for the builder history rail.',
+      useWhen: ['The editor loads or refreshes op history.'],
+      dontUseWhen: ['You want the live page: use get_page.'],
+      before: [],
+      effect: READ_EFFECT + ' ' + GUI_ONLY_EFFECT,
+      returns: '`items` (op rows).',
+      example: { input: { page_id: 'pg_01K…', since: 0 }, note: 'All ops on the draft.' },
+    },
+  }),
+]
+
+/** Every op invoke() can run, including chat-only and GUI-only. OPERATIONS stays the MCP / REST / docs set. */
+export const OPERATION_BY_NAME = new Map([...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS].map((o) => [o.name, o]))
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Rendering the documentation
@@ -1233,14 +1319,22 @@ function finishInvoke(name: string, result: unknown): unknown {
 
 /**
  * Middle-tier entry: Zod validate → access / rate limits / deny rules → handler → audit envelope.
- * Adapters (MCP, agent REST, chat for allowChat ops) must call this and nothing else for gateway ops.
+ * Adapters (MCP, agent REST, chat, GUI) must call this and nothing else for gateway ops.
  * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
-  // Chat path: session principal, no agent token.
+  // Non-token adapters: chat (session) and GUI (cookie session).
   if (!principal.tokenId) {
+    if (principal.via === 'gui') {
+      if (!o.allowGui || !o.runGui || !onSurface(o, 'gui')) {
+        throw new AppError('internal', `invoke() GUI path does not support "${name}".`)
+      }
+      const guiParsed = o.input.safeParse(raw ?? {})
+      if (!guiParsed.success) throw zodToApp(guiParsed.error, name)
+      return (o.runGui as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, guiParsed.data)
+    }
     if (!o.allowChat || !o.runChat || !principal.sessionId || !onSurface(o, 'chat')) {
       throw new AppError('internal', 'invoke() requires tokenId until this op supports chat.')
     }
