@@ -19,6 +19,9 @@ import { canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
 import { agentPrincipal, chatPrincipal, requireAgentToken, type Principal } from './principal'
+import * as Chat from './chat-ops'
+import { getBrand } from '../brand'
+import { can } from '../../../shared/roles'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, actorOf, requireAgentToken } from './principal'
@@ -62,10 +65,28 @@ export interface Operation {
    */
   allowChat?: boolean
   runChat?: (ctx: ServiceCtx, principal: Principal, input: never) => unknown
+  /** Adapters that may expose this op. Omit = every surface (mcp, rest, gui, chat). */
+  surfaces?: OperationSurface[]
+  /** When set, the chat path of invoke() parses with this instead of `input` (chat field names / no token-only fields). */
+  chatInput?: z.ZodType
   doc: OperationDoc
 }
 
-const op = <T extends z.ZodType>(o: Omit<Operation, 'run' | 'input'> & { input: T; run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown; runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown }): Operation => o as unknown as Operation
+export type OperationSurface = 'mcp' | 'rest' | 'gui' | 'chat'
+
+/** Is the op exposed on this adapter? Ops with no `surfaces` are on all of them. */
+export function onSurface(o: Operation, surface: OperationSurface): boolean {
+  return !o.surfaces || o.surfaces.includes(surface)
+}
+
+const op = <T extends z.ZodType, C extends z.ZodType = T>(
+  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput'> & {
+    input: T
+    run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown
+    runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<C>) => unknown
+    chatInput?: C
+  },
+): Operation => o as unknown as Operation
 
 // Errors: ERROR_CATALOG + structuredError live in ./error-catalog (re-exported above) so the AI
 // harness can format failures without importing the operation table.
@@ -135,7 +156,7 @@ export const OPERATIONS: Operation[] = [
     input: S.describeOpInput,
     run: (_ctx, agent, input) => {
       const o = OPERATION_BY_NAME.get(input.name)
-      if (!o) throw new AppError('not_found', `There is no tool called "${input.name}". Use list_ops for names this token may call.`)
+      if (!o || !(onSurface(o, 'mcp') || onSurface(o, 'rest'))) throw new AppError('not_found', `There is no tool called "${input.name}". Use list_ops for names this token may call.`)
       const callable = canCallOperation(agent, o)
       return {
         name: o.name,
@@ -226,6 +247,9 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/page',
     input: S.getPageInput,
+    allowChat: true,
+    chatInput: z.object({}),
+    runChat: Chat.chatGetPage,
     run: (ctx, _a, input) => G.getPageFor(ctx, input),
     doc: {
       summary: 'Read one page: every section with its id, text, rich text as markdown and links.',
@@ -263,6 +287,8 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/components',
     input: S.listComponentsInput,
+    allowChat: true,
+    runChat: Chat.chatListComponents,
     run: (ctx, _a, input) => G.listComponents(ctx, input),
     doc: {
       summary: 'The section types a page can be built from, with guidance and the exact props of each.',
@@ -281,6 +307,8 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/page-types',
     input: S.listPageTypesInput,
+    allowChat: true,
+    runChat: Chat.chatListPageTypes,
     run: (ctx) => G.listPageTypes(ctx),
     doc: {
       summary: 'The page types (templates) and which sections each allows or requires.',
@@ -473,6 +501,8 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/component',
     input: S.editComponentInput,
+    allowChat: true,
+    runChat: Chat.chatEditComponent,
     run: (ctx, agent, input) => G.editComponent(ctx, agent, input),
     doc: {
       summary: 'Change props of one section, for example a heading, button or list of cards.',
@@ -520,6 +550,8 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/add-component',
     input: S.addComponentInput,
+    allowChat: true,
+    runChat: Chat.chatAddComponent,
     run: (ctx, agent, input) => G.addComponent(ctx, agent, input),
     doc: {
       summary: 'Add a section to a page.',
@@ -539,6 +571,8 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/remove-component',
     input: S.removeComponentInput,
+    allowChat: true,
+    runChat: Chat.chatRemoveComponent,
     run: (ctx, agent, input) => G.removeComponent(ctx, agent, input),
     doc: {
       summary: 'Remove one section from a page.',
@@ -558,6 +592,8 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/move-component',
     input: S.moveComponentInput,
+    allowChat: true,
+    runChat: Chat.chatMoveComponent,
     run: (ctx, agent, input) => G.moveComponent(ctx, agent, input),
     doc: {
       summary: 'Move a section up or down a page.',
@@ -577,6 +613,22 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/page-details',
     input: S.setPageDetailsInput,
+    allowChat: true,
+    chatInput: z
+      .object({
+        page_id: z.string().trim().max(80).optional(),
+        title: z.string().trim().min(1).max(120).optional(),
+        slug: z.string().trim().max(80).optional(),
+        parentId: z.string().trim().max(80).nullable().optional(),
+        seo_title: z.string().trim().max(70).nullable().optional(),
+        seo_description: z.string().trim().max(160).nullable().optional(),
+        noindex: z.boolean().optional(),
+        image: z.string().trim().max(2048).nullable().optional(),
+        canonical: z.string().trim().max(2048).nullable().optional(),
+        reason: z.string().trim().max(500).optional(),
+      })
+      .strict(),
+    runChat: Chat.chatSetPageDetails,
     run: (ctx, agent, input) => G.setPageDetails(ctx, agent, input),
     doc: {
       summary: 'Change a page\'s title, address, or search-engine title and description.',
@@ -780,6 +832,9 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/media',
     input: S.listMediaInput,
+    allowChat: true,
+    chatInput: z.object({ search: z.string().trim().max(200).optional(), query: z.string().trim().max(200).optional() }),
+    runChat: (ctx, _principal, input) => Chat.chatListMedia(ctx, input),
     run: (ctx, _a, input) => M.listMediaFor(ctx, input),
     doc: {
       summary: 'List photos, videos, documents and fonts in the media library, newest first.',
@@ -948,7 +1003,121 @@ export const OPERATIONS: Operation[] = [
   ...ADMIN_OPERATIONS,
 ]
 
-export const OPERATION_BY_NAME = new Map(OPERATIONS.map((o) => [o.name, o]))
+// Chat-only (surfaces: ['chat']): not in OPERATIONS, so MCP, REST, OpenAPI and generated docs never see them. Builder chat needs these; MCP / agent REST do not (agents publish with publish_change, create_page, import_media).
+const CHAT_ONLY_EFFECT = 'Builder chat only (bound AI session). Not available to agent tokens.'
+
+export const CHAT_ONLY_OPERATIONS: Operation[] = [
+  op({
+    name: 'publish',
+    level: 'decide',
+    method: 'POST',
+    path: '/chat/publish',
+    input: z.object({ summary: z.string().trim().max(1000).optional(), note: z.string().trim().max(1000).optional() }),
+    surfaces: ['chat'],
+    allowChat: true,
+    run: () => {
+      throw new AppError('internal', 'publish is chat-only.')
+    },
+    runChat: Chat.chatPublish,
+    doc: {
+      summary: 'Publish what the chat session is working on (page, page type or brand).',
+      what: 'Queues the bound draft to go live. Needs the same publish right the builder button needs.',
+      useWhen: ['The person asked to publish the thing being edited in chat.'],
+      dontUseWhen: ['You are an agent token: use publish_change.'],
+      before: [],
+      effect: 'LIVE in about a minute.',
+      returns: '`publishing`, `publishId`, `summary`, `warnings`.',
+      example: { input: { summary: 'Updated opening hours' }, note: 'Chat session bound to a page.' },
+    },
+  }),
+  op({
+    name: 'create_draft',
+    level: 'draft',
+    method: 'POST',
+    path: '/chat/create-draft',
+    input: z.object({ title: z.string().trim().max(120).optional(), template: z.string().trim().max(60).optional(), slug: z.string().trim().max(80).optional(), parentId: z.string().trim().max(80).nullable().optional() }),
+    surfaces: ['chat'],
+    allowChat: true,
+    run: () => {
+      throw new AppError('internal', 'create_draft is chat-only.')
+    },
+    runChat: Chat.chatCreateDraft,
+    doc: {
+      summary: 'Name and set up the new draft page the chat session is bound to.',
+      what: 'Sets title, optional page type, slug and parent on the bound new draft page.',
+      useWhen: ['The person is creating a new page in chat.'],
+      dontUseWhen: ['You are an agent token: use create_page.'],
+      before: [],
+      effect: 'DRAFT only. ' + CHAT_ONLY_EFFECT,
+      returns: '`pageId`, `title`, `template`, `path`, `revision`.',
+      example: { input: { title: 'Our volunteers' }, note: 'Chat session bound to a new page.' },
+    },
+  }),
+  op({
+    name: 'request_upload',
+    level: 'read',
+    method: 'POST',
+    path: '/chat/request-upload',
+    input: z.object({}).passthrough(),
+    surfaces: ['chat'],
+    allowChat: true,
+    run: () => {
+      throw new AppError('internal', 'request_upload is chat-only.')
+    },
+    runChat: Chat.chatRequestUpload,
+    doc: {
+      summary: 'Ask the person to upload a photo for a section slot.',
+      what: 'Shows an upload prompt in the builder. Nothing changes until they upload.',
+      useWhen: ['A section needs a photo the person has not provided.'],
+      dontUseWhen: ['You are an agent token: use import_media.'],
+      before: [],
+      effect: READ_EFFECT + ' ' + CHAT_ONLY_EFFECT,
+      returns: '`needsYou`, `requestId`, `ratio`, `blockId`, `slot`.',
+      example: { input: { purpose: 'Hero photo', blockId: 'b_k3j9x2ab' }, note: 'Chat only.' },
+    },
+  }),
+  op({
+    name: 'crop_media',
+    level: 'read',
+    method: 'POST',
+    path: '/chat/crop-media',
+    input: z.object({}).passthrough(),
+    surfaces: ['chat'],
+    allowChat: true,
+    run: () => {
+      throw new AppError('internal', 'crop_media is chat-only.')
+    },
+    runChat: Chat.chatCropMedia,
+    doc: {
+      summary: 'Propose a crop of a photo for the person to approve.',
+      what: 'Resolves a crop rectangle for a ratio or section slot and shows it for approval. Not applied until approved.',
+      useWhen: ['A photo needs a different aspect ratio for a section.'],
+      dontUseWhen: ['You are an agent token: use set_media_focal_point.'],
+      before: [],
+      effect: READ_EFFECT + ' ' + CHAT_ONLY_EFFECT,
+      returns: '`needsYou`, `requestId`, `mediaId`, `ratio`, `rect`.',
+      example: { input: { mediaId: 'med_01K...', ratio: '16:9' }, note: 'Chat only.' },
+    },
+  }),
+]
+
+function enableChatOnAdmin(name: string, runChat: Operation['runChat']): void {
+  const o = OPERATIONS.find((x) => x.name === name)
+  if (!o) throw new Error(`enableChatOnAdmin: no operation ${name}`)
+  o.allowChat = true
+  o.runChat = runChat
+}
+
+enableChatOnAdmin('list_embeds', (ctx) => Chat.chatListEmbeds(ctx))
+enableChatOnAdmin('add_memory', Chat.chatAddMemory as Operation['runChat'])
+enableChatOnAdmin('get_brand', (ctx, principal) => {
+  if (!can(principal.actor, 'page.read')) throw new AppError('forbidden', 'You do not have access to read the brand.')
+  const b = getBrand(ctx)
+  return { revision: b.revision, doc: b.doc, checks: b.checks, state: b.pack.workflowState, has_unpublished_changes: b.pack.draftVersionId !== b.pack.publishedVersionId }
+})
+
+/** Every op invoke() can run, including chat-only ones. OPERATIONS stays the MCP / REST / docs set. */
+export const OPERATION_BY_NAME = new Map([...OPERATIONS, ...CHAT_ONLY_OPERATIONS].map((o) => [o.name, o]))
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Rendering the documentation
@@ -1070,20 +1239,20 @@ function finishInvoke(name: string, result: unknown): unknown {
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
-  const parsed = o.input.safeParse(raw ?? {})
-  if (!parsed.success) throw zodToApp(parsed.error, name)
-
-  // Chat path: session principal, no agent token (self-verify ops today).
+  // Chat path: session principal, no agent token.
   if (!principal.tokenId) {
-    if (!o.allowChat || !o.runChat || !principal.sessionId) {
+    if (!o.allowChat || !o.runChat || !principal.sessionId || !onSurface(o, 'chat')) {
       throw new AppError('internal', 'invoke() requires tokenId until this op supports chat.')
     }
-    try {
-      return finishInvoke(name, (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, parsed.data))
-    } catch (error) {
-      throw error
-    }
+    const chatParsed = (o.chatInput ?? o.input).safeParse(raw ?? {})
+    if (!chatParsed.success) throw zodToApp(chatParsed.error, name)
+    // Chat keeps harness-shaped replies (no MCP site_content_notice wrapper).
+    return (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, chatParsed.data)
   }
+
+  if (!onSurface(o, principal.via === 'rest' ? 'rest' : 'mcp')) throw new AppError('not_found', `There is no tool called "${name}".`)
+  const parsed = o.input.safeParse(raw ?? {})
+  if (!parsed.success) throw zodToApp(parsed.error, name)
 
   const agent = requireAgentToken(ctx, principal)
   if (o.level !== 'read' && agent.token.access !== 'draft') throw new AppError('forbidden', 'This token is read-only. Ask the site owner for a token that can make drafts.')

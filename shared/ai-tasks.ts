@@ -1,6 +1,6 @@
-// Task-scoped AI tools. Every AI session is one task bound to one target; each task type has its own
-// small tool set, filtered by role. Admins can start every task type, but each session stays bound.
-// See docs/12-ai-harness.md#task-scoped-tools and ADR 0012.
+// ADR 0012 session binding: each AI session is one task bound to one target.
+// `tools` lists chat tool names (aliases into OPERATIONS — see server/services/agent/chat-ops.ts).
+// This is only a filter/view over the registry, not a second dispatcher.
 import { atLeast, type Role } from './roles'
 
 export const TASK_TYPES = ['new_page', 'page_edit', 'template', 'brand_design', 'alt_text'] as const
@@ -8,7 +8,8 @@ export type TaskType = (typeof TASK_TYPES)[number]
 
 export type TargetType = 'page' | 'template' | 'brand' | 'media'
 
-const PAGE_TOOLS = [
+/** Chat names for page-edit sessions (alias → registry ops in chat-ops CHAT_ALIASES). */
+const PAGE_EDIT_TOOLS = [
   'list_blocks',
   'get_page',
   'add_block',
@@ -27,8 +28,8 @@ const PAGE_TOOLS = [
 ] as const
 
 export const TASKS: Record<TaskType, { targetType: TargetType; minRole: Role; tools: readonly string[] }> = {
-  new_page: { targetType: 'page', minRole: 'publisher', tools: [...PAGE_TOOLS, 'list_templates', 'create_draft', 'set_meta'] },
-  page_edit: { targetType: 'page', minRole: 'publisher', tools: [...PAGE_TOOLS, 'set_meta'] },
+  new_page: { targetType: 'page', minRole: 'publisher', tools: [...PAGE_EDIT_TOOLS, 'list_templates', 'create_draft', 'set_meta'] },
+  page_edit: { targetType: 'page', minRole: 'publisher', tools: [...PAGE_EDIT_TOOLS, 'set_meta'] },
   template: { targetType: 'template', minRole: 'editor', tools: ['get_template', 'list_blocks', 'set_template_rules', 'preview_screenshot', 'publish', 'remember'] },
   brand_design: { targetType: 'brand', minRole: 'editor', tools: ['get_brand', 'set_brand_tokens', 'list_themes', 'preview_screenshot', 'run_contrast_checks', 'publish', 'remember'] },
   alt_text: { targetType: 'media', minRole: 'publisher', tools: [] },
@@ -63,7 +64,7 @@ export interface ToolCallCheck {
 
 export type ToolCallDecision = { ok: true } | { ok: false; reason: string }
 
-/** The one check every AI tool call goes through on the server: session owner, state, task, role and bound target. */
+/** Adapter-level ADR 0012 check: session owner, state, task allowlist, bound target. Rights still come from can() via invoke. */
 export function checkToolCall(c: ToolCallCheck): ToolCallDecision {
   if (c.session.userId !== c.userId) return { ok: false, reason: 'This assistant session belongs to someone else.' }
   if (c.session.state !== 'active') return { ok: false, reason: 'This assistant session has ended.' }
