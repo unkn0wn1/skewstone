@@ -84,6 +84,155 @@
         "parameters": []
       }
     },
+    "/ops": {
+      "get": {
+        "operationId": "list_ops",
+        "summary": "Cheap index: every tool this token may call (name, one-line summary, group).",
+        "description": "Cheap index: every tool this token may call (name, one-line summary, group). Returns the tools your owner's role and this token's deny rules allow, each with name, summary, group and level. Optional group filter. Much smaller than tools/list of every schema.\nUse when: After get_site, to see what you can call. When looking for a tool by job (\"settings\", \"menu\") without loading every schema.\nNot when: You already know the tool name and need its schema: use describe_op. You need full schemas for a whole group: use load_tools with groups.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `ops[]` (name, summary, group, level), `total`, `next_steps`.\nExample: {\"group\":\"content\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ops[]` (name, summary, group, level), `total`, `next_steps`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "group": "content"
+        },
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "Only tools in this MCP group. Leave out for every tool this token may call.",
+            "schema": {
+              "description": "Only tools in this MCP group. Leave out for every tool this token may call.",
+              "examples": [
+                "content"
+              ],
+              "type": "string",
+              "enum": [
+                "content",
+                "site_admin",
+                "design",
+                "plugins",
+                "site_ops"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/ops/describe": {
+      "get": {
+        "operationId": "describe_op",
+        "summary": "Full input schema, description and example for one tool.",
+        "description": "Full input schema, description and example for one tool. Returns everything tools/list would for one operation: description, JSON Schema, annotations and the documented example. Says whether this token may call it.\nUse when: list_ops named a tool and you need its arguments before calling it.\nNot when: You want every callable name: use list_ops. You want schemas for a whole group: use load_tools with groups.\nFirst: A tool name from list_ops (or one you already know).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).\nErrors: not_found: No tool has that name. Use list_ops.\nExample: {\"name\":\"edit_text\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "name": "edit_text"
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "description": "The tool name from list_ops, like \"edit_text\" or \"update_settings\".",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The tool name from list_ops, like \"edit_text\" or \"update_settings\".",
+              "examples": [
+                "edit_text"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/pages": {
       "get": {
         "operationId": "list_pages",

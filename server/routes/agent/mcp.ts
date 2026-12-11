@@ -30,12 +30,12 @@ export default defineEventHandler(async (event) => {
       setResponseStatus(event, 400)
       return parsed.error
     }
-    // ?tools=content,site_admin or ?tools=all picks what tools/list shows. Unknown names are ignored; every tool stays callable.
-    const { groups } = parseToolGroups(getQuery(event).tools)
+    // ?tools=content,site_admin or ?tools=all picks what tools/list shows. Empty = core discovery set. Every tool stays callable.
+    const selection = parseToolGroups(getQuery(event).tools)
     const replies: RpcReply[] = []
     for (const m of parsed.messages) {
       try {
-        const r = await handleRpc(ctx, agent, m, { groups })
+        const r = await handleRpc(ctx, agent, m, { selection })
         if (r) replies.push(r)
       } catch (error) {
         const ref = randomBytes(4).toString('hex')

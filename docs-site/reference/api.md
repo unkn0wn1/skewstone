@@ -4,11 +4,13 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **102** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
 | `GET` | `/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| `GET` | `/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
+| `GET` | `/ops/describe` | Full input schema, description and example for one tool. |
 | `GET` | `/pages` | List the pages of the site, with their address, type and state. |
 | `GET` | `/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `GET` | `/site-part` | Read the header, footer, a menu, or the banner. |
@@ -91,7 +93,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **102** o
 | `POST` | `/manage/redirects/create` | Add a redirect from an old address to a new one. |
 | `POST` | `/manage/redirects/delete` | Delete a redirect. |
 | `GET` | `/manage/embeds` | List registered donation forms and embeds. |
-| `POST` | `/manage/embeds/create` | Register a donation form or embed. |
+| `POST` | `/manage/embeds/create` | Register an embed or donation form. |
 | `POST` | `/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
 | `GET` | `/manage/pages/deleted` | List pages in the bin. |
 | `POST` | `/manage/pages/restore` | Bring a page back from the bin as a draft. |

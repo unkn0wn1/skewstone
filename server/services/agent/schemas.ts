@@ -3,6 +3,7 @@
 // JSON Schema in MCP tools/list and in the OpenAPI file, so they are the documentation the model reads.
 import { z } from 'zod'
 import { AGENT_ACTIONS } from '../../../shared/agent/rules'
+import { TOOL_GROUPS } from '../../../shared/agent/toolsets'
 import { SECTION_CSS_MAX_BYTES } from '../../../shared/css/limits'
 import { HEADER_STYLES, HEADER_STYLE_HELP, SITE_PART_KINDS, SOCIAL_NETWORKS } from '../../../shared/site-parts'
 
@@ -68,6 +69,24 @@ const empty = z.object({}).strict()
 // Read
 
 export const getSiteInput = empty
+export const listOpsInput = z
+  .object({
+    group: z
+      .enum(TOOL_GROUPS)
+      .optional()
+      .meta({ description: 'Only tools in this MCP group. Leave out for every tool this token may call.', examples: ['content'] }),
+  })
+  .strict()
+export const describeOpInput = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(64)
+      .meta({ description: 'The tool name from list_ops, like "edit_text" or "update_settings".', examples: ['edit_text'] }),
+  })
+  .strict()
 export const listPagesInput = z
   .object({
     query: z.string().trim().max(200).optional().meta({ description: 'Only pages whose title or address contains this text.', examples: ['privacy'] }),

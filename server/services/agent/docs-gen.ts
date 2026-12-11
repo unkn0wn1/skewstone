@@ -4,7 +4,7 @@ import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, toolDescription } from './o
 import { RECIPES, SERVER_INSTRUCTIONS } from './mcp-docs'
 import { buildOpenApi } from './openapi'
 import { toolGroup } from './mcp'
-import { DEFAULT_TOOL_GROUPS, TOOL_GROUPS, TOOL_GROUP_LABELS } from '../../../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES, TOOL_GROUPS, TOOL_GROUP_LABELS } from '../../../shared/agent/toolsets'
 
 export const TOOLS_DOC_PATH = 'docs/agent-gateway-tools.md'
 export const OPENAPI_PATH = 'docs/agent-gateway-openapi.json'
@@ -52,7 +52,7 @@ export function renderToolsDoc(): string {
     '',
     '## Tool groups (MCP)',
     '',
-    `MCP \`tools/list\` shows the ${DEFAULT_TOOL_GROUPS.join(', ')} group by default, plus \`load_tools\` (full descriptions and schemas of other groups) and \`call_tool\` (run any tool by name). Connect with \`/agent/mcp?tools=all\` or \`?tools=site_admin,design\` to list more. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.`,
+    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. Use \`list_ops\` for the role-filtered name index and \`describe_op\` for one full schema. Connect with \`/agent/mcp?tools=all\` or \`?tools=content,site_admin\` to list more schemas up front. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.`,
     '',
     '| Group | What it has |',
     '| --- | --- |',

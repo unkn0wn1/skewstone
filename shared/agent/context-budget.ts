@@ -3,6 +3,8 @@
 // from headroom (14k) and the unbuilt behaviours (4k). The total is unchanged.
 // Revised 3 Dec 2026: the plugin starter and per-type component tools took 2k tokens from headroom (6k to 4k).
 // Revised 7 Dec 2026: create_token and rotate_token took 2k tokens from headroom (4k to 2k).
+// Revised 11 Dec 2026: default tools/list shrank to core discovery (get_site, list_ops, describe_op + helpers);
+// DEFAULT_TOOL_LIST_TOKENS dropped from 40k to 8k (still a slice of toolList, not extra). Full ?tools=all unchanged.
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,
 // leaving the other half for the conversation and tool results. tests/agent-mcp.test.ts holds the real text to these.
@@ -22,7 +24,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 4_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 70_000,
+  toolList: 71_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
   guides: 18_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
@@ -32,14 +34,18 @@ export const AGENT_BUDGET_TOKENS = {
   /** soul.md, the admin-edited AI personality (shared/soul; comments stripped before counting). */
   soul: 16_000,
   /** Unallocated, so one item can grow without re-planning. */
-  headroom: 2_000,
+  headroom: 1_000,
 } as const
 
 /**
- * The tools/list reply a client gets by default (the content group plus load_tools and call_tool). Part of toolList,
- * not extra. Tool groups (shared/agent/toolsets.ts, 2 Dec 2026) keep the common case at about half the full list.
+ * The tools/list reply a client gets by default (core: get_site, list_ops, describe_op + load_tools/call_tool).
+ * Part of toolList, not extra. Measured ~3–4k tokens after cheap discovery (11 Dec 2026); budget leaves room.
+ * Role-filtered name index is list_ops (~1–2k tokens), not this list.
  */
-export const DEFAULT_TOOL_LIST_TOKENS = 40_000
+export const DEFAULT_TOOL_LIST_TOKENS = 8_000
+
+/** Soft target for list_ops JSON (names + one-line summaries + group), role-filtered. Admin index is ~4–5k tokens. */
+export const LIST_OPS_TOKENS = 5_000
 
 export const budgetChars = (tokens: number) => tokens * CHARS_PER_TOKEN
 

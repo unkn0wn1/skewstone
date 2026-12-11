@@ -7,9 +7,10 @@ import { getSite } from './gateway'
 import { strippedSoul } from '../soul'
 import { PROMPTS, RESOURCES, SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_TITLE } from './mcp-docs'
 import { structuredError } from './error-catalog'
+import { canCallOperation, toolGroupOf } from './discovery'
 import { OPERATIONS, agentPrincipal, invoke, inputJsonSchema, operationAnnotations, toolDescription, type Operation } from './operations'
 import type { SignedInAgent } from './tokens'
-import { DEFAULT_TOOL_GROUPS, MANAGE_ACTION_GROUP, TOOL_GROUPS, TOOL_GROUP_LABELS, type ToolGroup } from '../../../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES, TOOL_GROUPS, TOOL_GROUP_LABELS, type ToolGroup, type ToolListSelection } from '../../../shared/agent/toolsets'
 
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
 export const SERVER_VERSION = '1.0.0'
@@ -28,7 +29,7 @@ const fail = (id: Id, code: number, message: string, data?: unknown): RpcReply =
 
 /** The group a tool belongs to (shared/agent/toolsets.ts). Site-management tools by their rule action; the rest are content. */
 export function toolGroup(o: Operation): ToolGroup {
-  return (o.action && MANAGE_ACTION_GROUP[o.action]) || 'content'
+  return toolGroupOf(o)
 }
 
 function toolEntry(o: Operation) {
@@ -43,41 +44,56 @@ function metaTools(hidden: ToolGroup[]) {
   return [
     {
       name: 'load_tools',
-      title: 'Load more tools (site admin, design, plugins, site operations).',
-      description: `Only the content tools are listed by default, to keep your context small. This returns the full description and input schema of every tool in the groups you name, so you can use them with call_tool (or your client may let you call them by name). Groups not listed now: ${groupList} Call it with no groups to see each group's tool names. The person can also connect with /agent/mcp?tools=all (or ?tools=site_admin,design) to list them all from the start. Loading changes nothing on the site and is not a permission: what a tool may do is still your owner's access and deny rules.`,
-      inputSchema: { type: 'object', properties: { groups: { type: 'array', items: { type: 'string', enum: [...TOOL_GROUPS] }, maxItems: TOOL_GROUPS.length, description: 'Groups to load, like ["site_admin"]. Leave out to list the groups and their tool names only.', examples: [['site_admin']] } }, additionalProperties: false },
+      title: 'Load full schemas for tool groups (site admin, design, plugins, site operations, content).',
+      description: `Default tools/list is small (get_site, list_ops, describe_op). Use list_ops for the role-filtered name index. This returns the full description and input schema of every tool in the groups you name that you may call, so you can use them with call_tool (or your client may let you call them by name). Groups not listed now: ${groupList} Call it with no groups to see each group's about text. The person can also connect with /agent/mcp?tools=all (or ?tools=site_admin,design) to list full schemas from the start. Loading changes nothing on the site and is not a permission: what a tool may do is still your owner's access and deny rules.`,
+      inputSchema: { type: 'object', properties: { groups: { type: 'array', items: { type: 'string', enum: [...TOOL_GROUPS] }, maxItems: TOOL_GROUPS.length, description: 'Groups to load, like ["site_admin"]. Leave out to list the groups only (names: use list_ops).', examples: [['site_admin']] } }, additionalProperties: false },
       annotations: { title: 'Load more tools', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     {
       name: 'call_tool',
       title: 'Call any gateway tool by name, including ones load_tools described.',
       description: 'Runs one tool by name with its arguments, exactly as if you had called it directly: same access check, deny rules, rate limits and audit. Use it for tools that load_tools described but your client does not list. Returns that tool\'s reply.',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', maxLength: 64, description: 'The tool name, like "update_settings".', examples: ['update_settings'] }, arguments: { type: 'object', description: 'The tool input, as its schema in load_tools says.', examples: [{ patch: { name: 'Riverside Community Pantry' }, reason: 'The owner asked to rename the site.' }] } }, required: ['name'], additionalProperties: false },
+      inputSchema: { type: 'object', properties: { name: { type: 'string', maxLength: 64, description: 'The tool name, like "update_settings".', examples: ['update_settings'] }, arguments: { type: 'object', description: 'The tool input, as its schema in load_tools or describe_op says.', examples: [{ patch: { name: 'Riverside Community Pantry' }, reason: 'The owner asked to rename the site.' }] } }, required: ['name'], additionalProperties: false },
       annotations: { title: 'Call a tool by name', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
   ]
 }
 
-/** tools/list for the chosen groups. With every group shown there are no helper tools. */
-export function toolList(groups: readonly ToolGroup[] = TOOL_GROUPS) {
+function coreToolList() {
+  const listed = CORE_MCP_TOOL_NAMES.map((name) => OPERATIONS.find((o) => o.name === name)).filter((o): o is Operation => !!o).map(toolEntry)
+  return [...listed, ...metaTools([...TOOL_GROUPS])]
+}
+
+function groupsToolList(groups: readonly ToolGroup[]) {
   const shown = new Set(groups)
   const listed = OPERATIONS.filter((o) => shown.has(toolGroup(o))).map(toolEntry)
   const hidden = TOOL_GROUPS.filter((g) => !shown.has(g))
   return hidden.length ? [...listed, ...metaTools(hidden)] : listed
 }
 
-/** The reply of load_tools. */
-export function loadTools(input: unknown) {
+/** tools/list for the chosen selection. Core is the default; with every group shown there are no helper tools. */
+export function toolList(selection: ToolListSelection | readonly ToolGroup[] = { mode: 'core', groups: [], unknown: [] }) {
+  if (!selection || typeof selection !== 'object' || !('mode' in selection)) return groupsToolList(selection as readonly ToolGroup[])
+  if (selection.mode === 'core') return coreToolList()
+  return groupsToolList(selection.groups)
+}
+
+/** The reply of load_tools. Empty groups → group labels only (use list_ops for names). With groups → callable schemas. */
+export function loadTools(input: unknown, agent?: SignedInAgent) {
   const raw = (input && typeof input === 'object' ? (input as Record<string, unknown>).groups : undefined) ?? []
   if (!Array.isArray(raw) || raw.some((g) => typeof g !== 'string' || !(TOOL_GROUPS as readonly string[]).includes(g))) {
     throw new AppError('validation_failed', `groups must be a list of: ${TOOL_GROUPS.join(', ')}.`, [{ path: 'groups', message: 'Unknown group.' }])
   }
   const wanted = raw as ToolGroup[]
   if (!wanted.length) {
-    return { groups: TOOL_GROUPS.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g], tools: OPERATIONS.filter((o) => toolGroup(o) === g).map((o) => o.name) })), next_steps: 'Call load_tools with the groups you need to get their full descriptions and schemas.' }
+    return {
+      groups: TOOL_GROUPS.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g] })),
+      next_steps: 'Call list_ops for the names this token may use (role- and deny-filtered). Call load_tools with groups to get full schemas, or describe_op for one tool. Then call_tool { name, arguments }.',
+    }
   }
+  const inGroup = (g: ToolGroup) => OPERATIONS.filter((o) => toolGroup(o) === g).filter((o) => !agent || canCallOperation(agent, o))
   return {
-    groups: wanted.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g], tools: OPERATIONS.filter((o) => toolGroup(o) === g).map(toolEntry) })),
+    groups: wanted.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g], tools: inGroup(g).map(toolEntry) })),
     next_steps: 'Call these with call_tool { name, arguments }, or by name if your client allows it. Each still checks your owner\'s access and deny rules.',
   }
 }
@@ -105,7 +121,7 @@ function toolResult(ctx: ServiceCtx, agent: SignedInAgent, params: Record<string
   let name = typeof params.name === 'string' ? params.name : ''
   let args: unknown = params.arguments ?? {}
   try {
-    if (name === 'load_tools') return toolBody(loadTools(args))
+    if (name === 'load_tools') return toolBody(loadTools(args, agent))
     if (name === 'call_tool') {
       const inner = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>
       name = typeof inner.name === 'string' ? inner.name : ''
@@ -127,7 +143,7 @@ function toolResult(ctx: ServiceCtx, agent: SignedInAgent, params: Record<string
 }
 
 /** Handle one JSON-RPC message. Returns null for notifications (the HTTP layer answers 202). */
-export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest, opts: { groups?: readonly ToolGroup[] } = {}): RpcReply | Promise<RpcReply> | null {
+export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest, opts: { selection?: ToolListSelection; groups?: readonly ToolGroup[] } = {}): RpcReply | Promise<RpcReply> | null {
   const id = msg.id ?? null
   const isNotification = msg.id === undefined
   const params = msg.params ?? {}
@@ -145,8 +161,10 @@ export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest
     }
     case 'ping':
       return ok(id, {})
-    case 'tools/list':
-      return ok(id, { tools: toolList(opts.groups ?? DEFAULT_TOOL_GROUPS) })
+    case 'tools/list': {
+      const selection = opts.selection ?? (opts.groups ? { mode: 'groups' as const, groups: [...opts.groups], unknown: [] } : { mode: 'core' as const, groups: [], unknown: [] })
+      return ok(id, { tools: toolList(selection) })
+    }
     case 'tools/call': {
       const produced = toolResult(ctx, agent, params)
       if (produced instanceof Promise) return produced.then((value) => ok(id, value))
