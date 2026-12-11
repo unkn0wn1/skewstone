@@ -164,16 +164,37 @@ describe('the GUI uses the same table', () => {
     expect(page).toMatch(/v-if="actions\.install"/)
     const shell = readFileSync(new URL('../app/components/builder/AppShell.vue', import.meta.url), 'utf8')
     expect(shell).toContain('SETTINGS_AREAS.some(')
-    for (const route of ['index.post.ts', 'repository/install.post.ts', '[id]/enable.post.ts', '[id]/disable.post.ts', '[id]/index.delete.ts', '[id]/reject.post.ts', '[id]/remove-data.post.ts']) {
-      const src = readFileSync(new URL(`../server/api/v1/plugins/${route}`, import.meta.url), 'utf8')
-      expect(src, route).toContain("'plugin.install'")
+    // Multipart archive install still checks plugin.install in the route.
+    expect(readFileSync(new URL('../server/api/v1/plugins/index.post.ts', import.meta.url), 'utf8')).toContain("'plugin.install'")
+    // Thin adapters: rights are enforced in GuiPlugins / ADMIN ops, not route-level requireCan.
+    const installOps: Record<string, string> = {
+      'repository/install.post.ts': 'install_plugin_from_repository',
+      '[id]/enable.post.ts': 'set_plugin_enabled',
+      '[id]/disable.post.ts': 'set_plugin_enabled',
+      '[id]/index.delete.ts': 'remove_plugin',
+      '[id]/reject.post.ts': 'decide_plugin',
+      '[id]/remove-data.post.ts': 'remove_plugin_data',
     }
-    for (const route of ['index.get.ts', '[id]/settings.put.ts', '[id]/css.put.ts']) {
+    for (const [route, op] of Object.entries(installOps)) {
       const src = readFileSync(new URL(`../server/api/v1/plugins/${route}`, import.meta.url), 'utf8')
-      expect(src, route).toContain("'plugin.configure'")
+      expect(src, route).toContain(`'${op}'`)
+      expect(src, route).toContain('guiPrincipal')
     }
+    const configureOps: Record<string, string> = {
+      'index.get.ts': 'list_plugins',
+      '[id]/settings.put.ts': 'save_plugin_settings',
+      '[id]/css.put.ts': 'set_plugin_css',
+    }
+    for (const [route, op] of Object.entries(configureOps)) {
+      const src = readFileSync(new URL(`../server/api/v1/plugins/${route}`, import.meta.url), 'utf8')
+      expect(src, route).toContain(`'${op}'`)
+    }
+    const gui = readFileSync(new URL('../server/services/agent/gui-plugins.ts', import.meta.url), 'utf8')
+    expect(gui).toContain("'plugin.install'")
+    expect(gui).toContain("'plugin.configure'")
   })
 })
+
 
 describe('manifest agent fields are deprecated and ignored', () => {
   it('still parses the official plugins and an old manifest with writable and agentNever', () => {

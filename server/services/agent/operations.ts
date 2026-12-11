@@ -23,6 +23,7 @@ import * as Chat from './chat-ops'
 import * as Gui from './gui-ops'
 import { enableGuiOnAdmin, GuiAdmin, GuiI } from './gui-admin'
 import { GuiBrand, GuiBrandI } from './gui-brand'
+import { GuiPluginI, GuiPlugins } from './gui-plugins'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
@@ -1161,6 +1162,18 @@ gui('define_page_type', GuiBrand.createTemplate as Operation['runGui'], GuiBrand
 gui('update_page_type', GuiBrand.applyTemplateOps as Operation['runGui'], GuiBrandI.applyTemplateOps)
 gui('make_page_type_live', GuiBrand.publishTemplate as Operation['runGui'], GuiBrandI.publishTemplate)
 
+// Plugins + section styles (PR7c). Multipart archive install stays HTTP.
+gui('list_plugins', GuiPlugins.listPlugins as Operation['runGui'], GuiPluginI.listPlugins)
+gui('list_plugin_repository', GuiPlugins.listRepository as Operation['runGui'], GuiPluginI.listRepository)
+gui('install_plugin_from_repository', GuiPlugins.installFromRepo as Operation['runGui'], GuiPluginI.installFromRepo)
+gui('set_plugin_enabled', GuiPlugins.setEnabled as Operation['runGui'], GuiPluginI.setEnabled)
+gui('remove_plugin', GuiPlugins.removePlugin as Operation['runGui'], GuiPluginI.removePlugin)
+gui('save_plugin_settings', GuiPlugins.saveSettings as Operation['runGui'], GuiPluginI.saveSettings)
+gui('set_plugin_css', GuiPlugins.setCss as Operation['runGui'], GuiPluginI.setCss)
+gui('remove_plugin_data', GuiPlugins.removeData as Operation['runGui'], GuiPluginI.removeData)
+gui('decide_plugin', GuiPlugins.decide as Operation['runGui'], GuiPluginI.decide)
+gui('set_component_style', GuiPlugins.setComponentStyle as Operation['runGui'], GuiPluginI.setComponentStyle)
+
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
@@ -1333,6 +1346,27 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiBrand.listTemplateVersions,
     summary: 'List saved versions of a page type.',
     what: 'Version rows for the builder history rail.',
+  }),
+  guiOnly({
+    name: 'list_component_styles',
+    level: 'read',
+    action: 'manage_brand',
+    method: 'GET',
+    path: '/gui/components',
+    input: GuiPluginI.listComponents,
+    runGui: GuiPlugins.listComponents,
+    summary: 'List section types with site CSS and defaults.',
+    what: 'Builder Sections screen catalogue.',
+  }),
+  guiOnly({
+    name: 'plugin_catalog',
+    level: 'read',
+    method: 'GET',
+    path: '/gui/plugins/catalog',
+    input: GuiPluginI.pluginCatalog,
+    runGui: GuiPlugins.pluginCatalog,
+    summary: 'Section picker catalog for signed-in builders.',
+    what: 'Plugin blocks plus site defaults for new sections.',
   }),
   op({
     name: 'apply_page_ops',
