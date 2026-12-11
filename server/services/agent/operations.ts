@@ -1108,7 +1108,7 @@ function enableChatOnAdmin(name: string, runChat: Operation['runChat']): void {
   o.runChat = runChat
 }
 
-enableChatOnAdmin('list_embeds', (ctx) => ({ items: Chat.chatListEmbeds(ctx) }))
+enableChatOnAdmin('list_embeds', (ctx) => Chat.chatListEmbeds(ctx))
 enableChatOnAdmin('add_memory', Chat.chatAddMemory as Operation['runChat'])
 enableChatOnAdmin('get_brand', (ctx, principal) => {
   if (!can(principal.actor, 'page.read')) throw new AppError('forbidden', 'You do not have access to read the brand.')
@@ -1246,7 +1246,8 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
     }
     const chatParsed = (o.chatInput ?? o.input).safeParse(raw ?? {})
     if (!chatParsed.success) throw zodToApp(chatParsed.error, name)
-    return finishInvoke(name, (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, chatParsed.data))
+    // Chat keeps harness-shaped replies (no MCP site_content_notice wrapper).
+    return (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, chatParsed.data)
   }
 
   if (!onSurface(o, principal.via === 'rest' ? 'rest' : 'mcp')) throw new AppError('not_found', `There is no tool called "${name}".`)

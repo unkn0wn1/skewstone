@@ -1,11 +1,10 @@
 // One agent, one loop: plan, tools, observe, self-check, answer. Caps and a cancel flag stop it cleanly.
 // See docs/12-ai-harness.md#agent-loop.
-import { toolsFor } from '../../shared/ai-tasks'
 import { costMicrosFor, penceToMicros } from '../../shared/ai-pricing'
 import { readSettings, type SiteSettings } from '../../shared/settings'
 import { sites } from '../db/schema'
 import { eq } from 'drizzle-orm'
-import { addAiUsage, appendAiMessage, cancelAiSession, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession, type ToolResult } from './ai'
+import { addAiUsage, appendAiMessage, cancelAiSession, chatToolsAvailable, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession, type ToolResult } from './ai'
 import { buildTurnMessages, type ChatHistoryItem } from './ai-context'
 import { extraHeadersFor, mockProvider, openAiCompatibleProvider, ProviderError, defaultBaseUrl, providerFromEnvMock, type ChatMessage, type ModelProvider } from './ai-provider'
 import { chatToolsFor } from './ai-tools-schema'
@@ -240,7 +239,7 @@ export async function* runAiTurn(
 
   appendAiMessage(ctx, session.id, 'user', { text: userText })
   const provider = resolveProvider(ctx, resolved, opts.provider)
-  const tools = chatToolsFor(toolsFor(actor.role, session.taskType))
+  const tools = chatToolsFor(await chatToolsAvailable(ctx, actor, session))
   const messages: ChatMessage[] = buildTurnMessages(ctx, actor, session, historyFromStore(listAiMessages(ctx, session.id).slice(0, -1)), userText)
 
   let steps = 0
