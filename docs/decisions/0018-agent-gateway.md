@@ -102,6 +102,10 @@ The full tool list (94 tools, about 62k tokens) is too much to load by default. 
 
 Default `tools/list` is now the core set (`get_site`, `list_ops`, `describe_op`, plus `load_tools` / `call_tool`, about 2k tokens). `list_ops` returns the name index filtered by the principal's `can()` rights and unscoped deny rules; `describe_op` returns one full schema. Empty `load_tools` no longer dumps every tool name (use `list_ops`). `?tools=content` still lists the content group. Invoke still re-checks access.
 
+## Amendment, 11 December 2026: self-verification ops
+
+`run_checks` and `preview_screenshot` are OPERATIONS (read, `page.read` / draft view rights). Agents pass `change_id` (optional page). Chat calls the same ops through `invoke(chatPrincipal(...))` (`allowChat` + `runChat`); the old chat-only switch arms are gone. Schematic previews remain until the real renderer lands.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

@@ -87,6 +87,36 @@ export const describeOpInput = z
       .meta({ description: 'The tool name from list_ops, like "edit_text" or "update_settings".', examples: ['edit_text'] }),
   })
   .strict()
+export const runChecksInput = z
+  .object({
+    change_id: changeId,
+    page_id: pageRef.page_id,
+    path: pageRef.path,
+  })
+  .strict()
+export const previewScreenshotInput = z
+  .object({
+    change_id: changeId,
+    page_id: pageRef.page_id,
+    path: pageRef.path,
+    device: z
+      .enum(['mobile', 'tablet', 'desktop'])
+      .optional()
+      .meta({ description: 'A named width: mobile 390, tablet 768, desktop 1280. Leave out with no widths for desktop and mobile.', examples: ['desktop'] }),
+    width: z
+      .number()
+      .int()
+      .min(320)
+      .max(1920)
+      .optional()
+      .meta({ description: 'One custom width in CSS pixels (320–1920).', examples: [1024] }),
+    widths: z
+      .array(z.number().int().min(320).max(1920))
+      .max(3)
+      .optional()
+      .meta({ description: 'Up to three widths in CSS pixels. Prefer device when one of the named sizes fits.', examples: [[1280, 390]] }),
+  })
+  .strict()
 export const listPagesInput = z
   .object({
     query: z.string().trim().max(200).optional().meta({ description: 'Only pages whose title or address contains this text.', examples: ['privacy'] }),

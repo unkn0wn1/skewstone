@@ -24,13 +24,13 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 4_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 71_000,
+  toolList: 73_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
   guides: 18_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
   rules: 10_000,
   /** Ready-made behaviours (not built yet; reserved). */
-  behaviours: 8_000,
+  behaviours: 6_000,
   /** soul.md, the admin-edited AI personality (shared/soul; comments stripped before counting). */
   soul: 16_000,
   /** Unallocated, so one item can grow without re-planning. */

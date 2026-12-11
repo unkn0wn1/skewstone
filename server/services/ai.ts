@@ -3,7 +3,6 @@
 // The model loop lives in ai-loop.ts. See docs/12-ai-harness.md#task-scoped-tools.
 import { and, asc, eq, gte, isNull, like, sql } from 'drizzle-orm'
 import { checkToolCall, canStartTask, TASKS, type TaskType } from '../../shared/ai-tasks'
-import { runChecks } from '../../shared/checks'
 import { ratioFromSize } from '../../shared/crop'
 import { newId } from '../../shared/ids'
 import { opSchema, type Op } from '../../shared/ops'
@@ -16,9 +15,8 @@ import { ERROR_CATALOG, structuredError, type StructuredError } from './agent/er
 import { addMemory } from './memory'
 import { resolveCrop } from './media'
 import { applyPageOps, createPage, getPage, requirePage, sealDraft, slugify } from './pages'
-import { renderSessionPreview } from './preview'
 import { publishBrand, publishPage, publishTemplate } from './publish-now'
-import { getTemplateRules, siteCheckLevels } from './templates'
+import { getTemplateRules } from './templates'
 
 export type AiSession = typeof aiSessions.$inferSelect
 
@@ -206,9 +204,11 @@ async function dispatch(ctx: ServiceCtx, actor: ActingAs, session: AiSession, to
         .limit(20)
         .all()
     }
-    case 'run_checks': {
-      const { page, doc } = getPage(ctx, pageId)
-      return runChecks(doc, ctx.registry, getTemplateRules(ctx, page.template), siteCheckLevels(ctx))
+    case 'run_checks':
+    case 'preview_screenshot': {
+      // Same OPERATIONS as MCP/REST (self-verify). Dynamic import avoids ai ↔ operations ↔ ai-loop cycle.
+      const { chatPrincipal, invoke } = await import('./agent/operations')
+      return invoke(ctx, chatPrincipal(actor, session.id), tool, args)
     }
     case 'publish': {
       // The same core call the Publish button makes, as the user, held to the user's own rights.
@@ -234,8 +234,6 @@ async function dispatch(ctx: ServiceCtx, actor: ActingAs, session: AiSession, to
       return requestUpload(ctx, actor, session, args)
     case 'crop_media':
       return cropMedia(ctx, actor, session, args)
-    case 'preview_screenshot':
-      return renderSessionPreview(ctx, session, args, { filesDir: ctx.filesDir })
     default:
       throw new AppError('validation_failed', `Unknown tool "${tool}".`)
   }
