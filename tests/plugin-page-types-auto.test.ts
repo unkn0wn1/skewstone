@@ -2,13 +2,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { writeTarGz } from '../shared/plugins/archive'
-import { callOperation } from '../server/services/agent/operations'
 import { installPluginArchive } from '../server/services/plugins/install'
 import { clearPluginRuntimes } from '../server/services/plugins/runtime'
 import { editTemplate, getTemplate, getTemplateRules, listTemplates } from '../server/services/templates'
 import { publishTemplate } from '../server/services/publish-now'
 import { setBlockRegistry } from '../server/utils/state'
-import { PUBLISH_ALL, drain, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, drain, world, type World, callOperation } from './agent-helpers'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())

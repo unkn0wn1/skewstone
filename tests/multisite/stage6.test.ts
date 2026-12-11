@@ -1,6 +1,7 @@
 // Multisite stage 6 (ADR 0025): provisioning, one sign-in across sites, /api/v1/s/<slug> routing, tokens, the worker
 // across sites and separate release trees (install-wide backups: tests/backup.test.ts). Gates 3, 4, 6, 7, 9, 10 and 11 of docs/multisite-scoping.md.
 import { existsSync } from 'node:fs'
+import { callOperation } from '../agent-helpers'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createEvent, type H3Event } from 'h3'
@@ -8,7 +9,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { revokeAllSessions } from '../../server/services/auth'
 import { authenticateAgent, createAgentToken, setAgentsPaused } from '../../server/services/agent/tokens'
-import { callOperation } from '../../server/services/agent/operations'
 import { enqueueJob, type JobHandlers } from '../../server/services/jobs'
 import { checkInstallLogin, createInstallSession, installSessionIdentity } from '../../server/services/multisite/install-sessions'
 import { linkInstall } from '../../server/services/install-db'

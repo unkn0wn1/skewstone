@@ -1,9 +1,9 @@
 // Prompt-injection red-team (phase 6). Each case is an attack a hostile page, visitor or reviewer could plant for an AI
 // that reads the site, and what the gateway does about it. The list with reasons is docs/agent-gateway-red-team.md.
 import { describe, expect, it } from 'vitest'
-import { OPERATIONS, callOperation } from '../server/services/agent/operations'
+import { OPERATIONS } from '../server/services/agent/operations'
 import { applyPageOps, readDoc, requirePage } from '../server/services/pages'
-import { code, world, type World } from './agent-helpers'
+import { code, world, type World, callOperation } from './agent-helpers'
 import { EMB } from './helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any

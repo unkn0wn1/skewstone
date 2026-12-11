@@ -1,10 +1,10 @@
-// Principal + invoke middle tier; MCP and callOperation share one path.
+// Principal + invoke middle tier; MCP and agent REST share one path.
 import { describe, expect, it } from 'vitest'
 import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
 import { structuredError } from '../server/services/agent/error-catalog'
-import { agentPrincipal, callOperation, invoke, requireAgentToken } from '../server/services/agent/operations'
+import { agentPrincipal, invoke, requireAgentToken } from '../server/services/agent/operations'
 import { AppError } from '../server/services/errors'
-import { addToken, world } from './agent-helpers'
+import { addToken, world, callOperation } from './agent-helpers'
 
 const rpc = (method: string, params: Record<string, unknown> = {}): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
 
@@ -27,11 +27,11 @@ describe('Principal + invoke', () => {
     expect(() => requireAgentToken(w.ctx, { actor: w.admin, via: 'gui' })).toThrow(AppError)
   })
 
-  it('callOperation is a thin alias of invoke(agentPrincipal(..., rest))', async () => {
+  it('test helper callOperation matches invoke(agentPrincipal(..., rest))', async () => {
     const w = await world()
     const viaInvoke = invoke(w.ctx, agentPrincipal(w.agent, 'rest'), 'list_pages', { query: 'event' })
-    const viaAlias = callOperation(w.ctx, w.agent, 'list_pages', { query: 'event' })
-    expect(JSON.stringify(viaAlias)).toBe(JSON.stringify(viaInvoke))
+    const viaHelper = callOperation(w.ctx, w.agent, 'list_pages', { query: 'event' })
+    expect(JSON.stringify(viaHelper)).toBe(JSON.stringify(viaInvoke))
   })
 
   it('MCP tools/call and invoke produce byte-identical success and structured error bodies', async () => {

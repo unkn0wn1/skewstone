@@ -1,7 +1,7 @@
 // The landing-page gate (Spencer, 2 Dec 2026 08:48 BKK): "a full page construction from scratch that would involve new
 // template creation and new plugin creation ... can a fully unique new page be created and the reusable blocks be
 // created as templates/plugin."
-// Everything here runs as tokens through the agent gateway (callOperation, the same code MCP and REST call). The
+// Everything here runs as tokens through the agent gateway (invoke via the test helper, the same code MCP and REST call). The
 // editor's token does the building. An admin's token installs the plugin, because installing plugin code is an
 // admin action (Spencer: editor and up for plugin settings and CSS, admin only to install or remove).
 // The tools are main's full-equality admin tools (define_page_type, install_plugin, save_plugin_settings, set_plugin_css).
@@ -16,7 +16,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { can } from '../shared/roles'
 import { richTextFromParagraphs } from '../shared/richtext'
-import { callOperation } from '../server/services/agent/operations'
 import { runJobsOnce } from '../server/services/jobs'
 import { savePluginCss, savePluginSettings } from '../server/services/plugins/lifecycle'
 import { clearPluginRuntimes } from '../server/services/plugins/runtime'
@@ -26,7 +25,7 @@ import { createEmbed } from '../server/services/site'
 import { editTemplate, getTemplate, listTemplates } from '../server/services/templates'
 import { setBlockRegistry } from '../server/utils/state'
 import { pluginActions } from '../app/utils/plugin-actions'
-import { addToken, code, world, type World } from './agent-helpers'
+import { addToken, code, world, type World, callOperation } from './agent-helpers'
 
 const roots: string[] = []
 afterEach(() => {

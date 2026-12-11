@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { OPERATION_BY_NAME, OPERATIONS, buildOperationByName } from '../server/services/agent/operations'
 import { toolGroupOf } from '../server/services/agent/discovery'
-import { callOperation } from '../server/services/agent/operations'
-import { PUBLISH_ALL, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, world, type World, callOperation } from './agent-helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
 

@@ -142,6 +142,10 @@ Builder site-parts, domains, sites, media (except binary view/files streaming), 
 
 Releases, notifications, agent audit/presets, and page briefs call `invoke(guiPrincipal(actor), …)`. AI session SSE and status stay HTTP: content tools already run through `invoke(chatPrincipal)` inside `runAiTurn`. Permanent HTTP paths are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts` (no domain imports / `can()` outside the allowlist).
 
+## Amendment, 11 December 2026: naming aliases + subtract legacy
+
+Operation `aliases` resolve chat/legacy names to the canonical handler (`publish_page_type` keeps `make_page_type_live`). Embeds use `manage_embeds`; `get_job` is `site_admin` without a backups deny action. The production `callOperation` wrapper is gone: MCP, agent REST, GUI and chat all call `invoke` (tests keep a thin helper). Dead `findActiveAiSession` removed. Builder `/api/v1` routes outside the HTTP allowlist stay invoke-only; `applyPageOps` stays in the pages engine and agent handlers, not in routes.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

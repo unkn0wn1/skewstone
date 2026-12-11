@@ -1,10 +1,9 @@
 // Gap list G5/G9: tools accept what their docs promise, and the docs say what the tools do.
 import { describe, expect, it } from 'vitest'
 import { auditEvents } from '../server/db/schema'
-import { callOperation } from '../server/services/agent/operations'
 import { toolList } from '../server/services/agent/mcp'
 import { TOOL_GROUPS } from '../shared/agent/toolsets'
-import { PUBLISH_ALL, drain, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, drain, world, type World, callOperation } from './agent-helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
 const REASON = 'The owner asked for this.'

@@ -1,10 +1,9 @@
 // Agents can change the header and footer as their owner could (#23/#25): the header button, style, appearance and menu, and the footer appearance.
 import { describe, expect, it } from 'vitest'
-import { callOperation } from '../server/services/agent/operations'
 import { publishSitePart } from '../server/services/publish-now'
 import { createSitePart, editSitePart } from '../server/services/site-parts'
 import { defaultSitePartDoc } from '../shared/site-parts'
-import { PUBLISH_ALL, code, drain, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, code, drain, world, type World, callOperation } from './agent-helpers'
 
 const REASON = 'The owner asked for this in chat'
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any

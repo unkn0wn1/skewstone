@@ -1,8 +1,7 @@
 // Phase 5: build several pages (and menu entries) in one change.
 import { describe, expect, it } from 'vitest'
-import { callOperation } from '../server/services/agent/operations'
 import { richTextFromParagraphs } from '../shared/richtext'
-import { PUBLISH_ALL, code, drain, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, code, drain, world, type World, callOperation } from './agent-helpers'
 import { IMG } from './helpers'
 import { publishPage } from '../server/services/publish-now'
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { callOperation } from '../server/services/agent/operations'
 import { AppError } from '../server/services/errors'
 import { applyPageOps, createPage, getPage, readDoc, requirePage, restoreVersion } from '../server/services/pages'
 import { authenticateAgent } from '../server/services/agent/tokens'
@@ -7,7 +6,7 @@ import { createSitePart, editSitePart, requireSitePart } from '../server/service
 import { richTextToMarkdown } from '../shared/agent/content'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { IMG } from './helpers'
-import { PASSWORD_FOR_TESTS, PUBLISH_ALL, SIGNUP, code, drain, world, type World } from './agent-helpers'
+import { PASSWORD_FOR_TESTS, PUBLISH_ALL, SIGNUP, code, drain, world, type World, callOperation } from './agent-helpers'
 import { publishPage, publishSitePart } from '../server/services/publish-now'
 
 const REASON = 'Testing the agent gateway'

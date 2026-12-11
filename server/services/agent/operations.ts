@@ -2156,8 +2156,3 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
     throw error
   }
 }
-
-/** Thin alias for invoke(agentPrincipal(agent, 'rest'), …). Prefer invoke; remove once remaining callers migrate. */
-export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: string, raw: unknown): unknown {
-  return invoke(ctx, agentPrincipal(agent, 'rest'), name, raw)
-}
