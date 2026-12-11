@@ -1,7 +1,4 @@
-import { listSiteParts } from '../../../services/site-parts'
-import { defineApi, requireCan } from '../../../utils/api'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'page.read')
-  return { items: listSiteParts(ctx) }
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_site_parts', {}))

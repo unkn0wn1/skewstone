@@ -19,6 +19,7 @@ describe('create-site screen', () => {
   it('posts to the operator-gated sites API', () => {
     const page = readFileSync('app/pages/settings/sites.vue', 'utf8')
     expect(page).toContain("api<{ siteId: string; slug: string }>('/sites', { method: 'POST'")
-    expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain('if (!actor.isOperator)')
+    expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain("'create_site'")
+    expect(readFileSync('server/services/agent/gui-infra.ts', 'utf8')).toContain('if (!principal.actor.isOperator)')
   })
 })

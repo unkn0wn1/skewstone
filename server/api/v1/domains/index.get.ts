@@ -1,5 +1,4 @@
-import { listSiteDomains } from '../../../services/multisite/domain-admin'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../utils/api'
 
-// The site's addresses and, for ones not live yet, the DNS records to create (manual mode).
-export default defineApi((event, ctx) => listSiteDomains(ctx, requireActor(event)))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_domains', {}))

@@ -1,7 +1,6 @@
-import { getSitePart } from '../../../../services/site-parts'
-import { defineApi, param, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'page.read')
-  return getSitePart(ctx, param(event, 'id'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'get_site_part_doc', { site_part_id: param(event, 'id') }),
+)

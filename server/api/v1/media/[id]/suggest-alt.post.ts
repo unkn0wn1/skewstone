@@ -1,8 +1,6 @@
-import { suggestAltForMedia } from '../../../../services/alt-text'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../utils/api'
-import { mediaDir } from '../../../../utils/state'
 
-export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return suggestAltForMedia(ctx, actor, param(event, 'id'), { mediaDir: mediaDir(ctx) })
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'suggest_media_alt', { media_id: param(event, 'id') }),
+)
