@@ -141,7 +141,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`get_page_type`](#get_page_type) | design | read | `GET /agent/v1/manage/page-types/get` | Read a page type's rules: which sections it allows, requires and orders. |
 | [`define_page_type`](#define_page_type) | design | manage | `POST /agent/v1/manage/page-types/create` | Create a new page type (template) as a draft. |
 | [`update_page_type`](#update_page_type) | design | manage | `POST /agent/v1/manage/page-types/update` | Change a page type's rules (draft). |
-| [`make_page_type_live`](#make_page_type_live) | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
+| [`publish_page_type`](#publish_page_type) | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
 | [`list_plugins`](#list_plugins) | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their trust label, settings, site CSS and any waiting proposals. |
 | [`list_plugin_repository`](#list_plugin_repository) | plugins | read | `GET /agent/v1/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
 | [`scaffold_plugin`](#scaffold_plugin) | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
@@ -577,7 +577,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/text`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
 | `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
+| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
 | `case_sensitive` | boolean (default true) | no | Default true. |
 | `whole_word` | boolean (default false) | no | Default false. True matches only whole words (so "cat" does not match "category"). |
 | `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
@@ -593,7 +593,7 @@ First: Run search_content so you know the real count and wording. Say where: pag
 Effect: Replaces text in the matching places. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).
 Who: Draft tokens. Rule action: "edit_text".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
-Errors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is waiting for approval or being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.
+Errors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.
 Example: {"find":"0161 496 0000","replace":"0161 496 0123","everywhere":true,"expected_matches":4,"reason":"The owner said the office phone number changed."}
 ```
 
@@ -613,7 +613,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/remove-link`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
 | `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
+| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
 | `skip_unremovable` | boolean | no | Default false. Some links cannot be removed on their own, for example a section that requires its button, or a menu item that has sub-items. By default that stops the edit and lists them. Set true to remove the others and list these in `could_not_remove` (the result then says `complete: false`). |
 | `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
@@ -649,7 +649,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/replace-link`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
 | `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
+| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
 | `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
 
@@ -719,9 +719,9 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/component`.
 ### Description sent to the AI
 
 ```text
-Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Sections for donation forms and embeds, and props that bind a form, embed or data source, cannot be touched.
+Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Soft guidance only: for donation forms, embeds and money data sources, say what you will change and let the person confirm first (not enforced).
 Use when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.
-Not when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS: use set_block_css. A css key in props or unset is refused. Anything about donation forms: never allowed.
+Not when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS on one section: use set_block_css. A css key in props or unset is refused. Site-wide CSS or defaults for a section type: use edit_brand or set_component_style.
 First: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.
 Effect: Changes the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
 Who: Draft tokens. Rule action: "edit_sections".
@@ -750,9 +750,9 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/block-css`.
 ### Description sent to the AI
 
 ```text
-Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS.
+Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).
 Use when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.
-Not when: Site-wide CSS: there is no agent tool for it. A person does that on Brand. Changing a heading or other prop: edit_component.
+Not when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.
 First: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).
 Effect: Sets the section CSS. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.
 Who: Draft tokens. Rule action: "edit_css".
@@ -1380,7 +1380,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/{change_id}/discard`
 ```text
 Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.
 Use when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.
-Not when: The change is already live: use undo_change. It is waiting for approval: ask a person to send it back.
+Not when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.
 First: The change is open.
 Effect: Only drafts change. The live site is never touched.
 Who: Draft tokens, own changes only.
@@ -2036,10 +2036,10 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/create`.
 ### Description sent to the AI
 
 ```text
-Create a new page type (template) as a draft. Creates a page type with its rules. Not live until make_page_type_live.
+Create a new page type (template) as a draft. Creates a page type with its rules. Not live until publish_page_type.
 Use when: The person wants a new kind of page with its own allowed sections.
 Not when: You want to change an existing one (update_page_type).
-Effect: Saves a DRAFT page type. Nothing is live until make_page_type_live.
+Effect: Saves a DRAFT page type. Nothing is live until publish_page_type.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
 Returns: `id`, `key`, `label`.
 Example: {"key":"event","rules":{"label":"Event","allowedBlocks":["Hero","RichText"]},"reason":"The owner asked for an event page type."}
@@ -2064,16 +2064,16 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/update`.
 ### Description sent to the AI
 
 ```text
-Change a page type's rules (draft). Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until make_page_type_live.
+Change a page type's rules (draft). Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until publish_page_type.
 Use when: The person asked to change which sections a page type allows or requires.
-Not when: You want it live straight away (follow with make_page_type_live).
-Effect: Saves a DRAFT. Nothing is live until make_page_type_live.
+Not when: You want it live straight away (follow with publish_page_type).
+Effect: Saves a DRAFT. Nothing is live until publish_page_type.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
 Returns: The new `revision` and `doc`.
 Example: {"key":"campaign","set":{"label":"Campaign page"},"reason":"The owner asked to rename the type."}
 ```
 
-## make_page_type_live
+## publish_page_type
 
 **Publish a page type draft.**
 
@@ -2556,7 +2556,7 @@ Register an embed or donation form. Registers an embed for sections.
 Use when: The person gave you an id or address to register.
 Not when: It is already registered (list_embeds).
 Effect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_redirects" closes it.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_embeds" closes it.
 Returns: The embed.
 Example: {"provider":"tally","name":"Volunteer form","config":{"formId":"abc123"},"reason":"The owner asked to add the volunteer form."}
 ```
@@ -3064,7 +3064,7 @@ GOAL: the page {page} says what the person wants, nothing else changes.
    - Changing a phrase or name that exists: edit_text with find (copy it exactly from the page), replace, path, expected_matches = 1 (or the number in search_content).
    - Adding something new: insert_rich_text with markdown, block_id, prop "content", and position "end", or {"after_text": "words in the paragraph to follow"}.
    - Both are fine in one change: pass the first call's change.id as change_id in the second.
-4. WRITE ONLY WHAT THE PERSON SAID. Do not invent legal wording, retention periods, provider names, addresses or promises. If the instruction is too vague to write safely ("make it GDPR compliant"), ask for the facts you need, or insert a clearly marked placeholder sentence that tells a human what to fill in, and send it for approval instead of publishing. Policies are legal text: prefer request_publish unless the person explicitly told you to publish.
+4. WRITE ONLY WHAT THE PERSON SAID. Do not invent legal wording, retention periods, provider names, addresses or promises. If the instruction is too vague to write safely ("make it GDPR compliant"), ask for the facts you need, or insert a clearly marked placeholder sentence that tells a human what to fill in, and show a preview instead of publishing. Policies are legal text: preview_change and wait for an explicit yes before publish_change unless the person already told you to publish.
 5. Read "result.now_reads" or get_page to check the new text reads well. Fix with another edit_text in the same change if not.
 6. preview_change. Show the person the "text_changes" (before/after) from the change. Ask them to confirm if they have not already.
 7. Publish: see sitebuilder://recipe/publish-or-ask. Then tell the person the page address and change id.

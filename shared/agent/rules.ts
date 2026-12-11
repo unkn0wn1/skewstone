@@ -24,6 +24,7 @@ export const MANAGE_ACTIONS = [
   'manage_tokens',
   'manage_plugins',
   'manage_redirects',
+  'manage_embeds',
   'manage_pages',
   'manage_media',
   'manage_memory',
@@ -44,7 +45,8 @@ export const ACTION_LABELS: Record<AgentAction, string> = {
   manage_users: 'See, invite and change users and their roles (the operator flag needs an operator owner)',
   manage_tokens: 'See, make, rotate, change and revoke agent tokens (secrets shown once), and pause all agents',
   manage_plugins: 'Install, enable, disable, configure and remove plugins',
-  manage_redirects: 'Redirects and donation form or embed registrations',
+  manage_redirects: 'URL redirects',
+  manage_embeds: 'Donation form and embed registrations',
   manage_pages: 'Delete or restore a page, take a page offline, and restore an older version',
   manage_media: 'Change or delete photos in the media library',
   manage_memory: 'Read, add and delete the assistant\'s memory',
@@ -54,7 +56,7 @@ export const ACTION_LABELS: Record<AgentAction, string> = {
   operator: 'Operator-only actions: system status and other operator-only reads',
   edit_text: 'Change words in existing text (no links added or removed, no sections added or removed)',
   remove_link: 'Take links out (the words stay, or the button or menu item goes)',
-  add_link: 'Add a link, or point an existing link somewhere new',
+  add_link: 'Add a link, or point an existing link somewhere new (including replace_link)',
   edit_sections: 'Add, remove, move or change sections (anything beyond plain text)',
   edit_css: 'Change custom CSS on a section (needs an admin owner, like everyone)',
   edit_page_details: 'Change a page title, address or search settings',
@@ -219,7 +221,12 @@ export function stagingDenial(rules: AgentRule[], action: AgentAction, target: P
  */
 export function manageDenial(rules: AgentRule[], action: ManageAction): AgentRule | null {
   const scoped = (r: AgentRule) => !!(r.targets.pageTemplates?.length || r.targets.pagePaths?.length || r.targets.siteParts?.length)
-  return rules.find((r) => r.result === 'deny' && !scoped(r) && (r.actions === '*' || r.actions.includes(action))) ?? null
+  // Legacy: embeds used to share manage_redirects, so an old deny of manage_redirects still closes embeds.
+  const covers = (r: AgentRule) =>
+    r.actions === '*' ||
+    r.actions.includes(action) ||
+    (action === 'manage_embeds' && r.actions.includes('manage_redirects'))
+  return rules.find((r) => r.result === 'deny' && !scoped(r) && covers(r)) ?? null
 }
 
 export const isManageAction = (action: string): action is ManageAction => (MANAGE_ACTIONS as readonly string[]).includes(action)

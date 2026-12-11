@@ -1344,7 +1344,7 @@
       "post": {
         "operationId": "edit_text",
         "summary": "Replace words on one page, or everywhere on the site.",
-        "description": "Replace words on one page, or everywhere on the site. Finds the exact words (case-sensitive by default) in headings, paragraphs, buttons, captions and the other text of sections, and the menu, header, footer and banner when `everywhere` is true, and replaces them. Formatting and links around the words are kept.\nUse when: A phone number, name, date, price or sentence must change. Updating a policy where one phrase changes.\nNot when: You are adding a whole new paragraph or section of text: use insert_rich_text. You are changing or removing a link address: use replace_link or remove_link; the words on the link are not the address. The words are split by bold or a link: change each part, or use insert_rich_text or edit_component.\nFirst: Run search_content so you know the real count and wording. Say where: page_id or path, or everywhere: true with expected_matches.\nEffect: Replaces text in the matching places. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is waiting for approval or being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.\nExample: {\"find\":\"0161 496 0000\",\"replace\":\"0161 496 0123\",\"everywhere\":true,\"expected_matches\":4,\"reason\":\"The owner said the office phone number changed.\"}",
+        "description": "Replace words on one page, or everywhere on the site. Finds the exact words (case-sensitive by default) in headings, paragraphs, buttons, captions and the other text of sections, and the menu, header, footer and banner when `everywhere` is true, and replaces them. Formatting and links around the words are kept.\nUse when: A phone number, name, date, price or sentence must change. Updating a policy where one phrase changes.\nNot when: You are adding a whole new paragraph or section of text: use insert_rich_text. You are changing or removing a link address: use replace_link or remove_link; the words on the link are not the address. The words are split by bold or a link: change each part, or use insert_rich_text or edit_component.\nFirst: Run search_content so you know the real count and wording. Say where: page_id or path, or everywhere: true with expected_matches.\nEffect: Replaces text in the matching places. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.\nExample: {\"find\":\"0161 496 0000\",\"replace\":\"0161 496 0123\",\"everywhere\":true,\"expected_matches\":4,\"reason\":\"The owner said the office phone number changed.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -1448,7 +1448,7 @@
                     "maximum": 10000
                   },
                   "skip_blocked": {
-                    "description": "Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
+                    "description": "Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
                     "type": "boolean"
                   },
                   "case_sensitive": {
@@ -1608,7 +1608,7 @@
                     "maximum": 10000
                   },
                   "skip_blocked": {
-                    "description": "Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
+                    "description": "Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
                     "type": "boolean"
                   },
                   "skip_unremovable": {
@@ -1770,7 +1770,7 @@
                     "maximum": 10000
                   },
                   "skip_blocked": {
-                    "description": "Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
+                    "description": "Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.",
                     "type": "boolean"
                   },
                   "change_id": {
@@ -1982,7 +1982,7 @@
       "post": {
         "operationId": "edit_component",
         "summary": "Change props of one section, for example a heading, button or list of cards.",
-        "description": "Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Sections for donation forms and embeds, and props that bind a form, embed or data source, cannot be touched.\nUse when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.\nNot when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS: use set_block_css. A css key in props or unset is refused. Anything about donation forms: never allowed.\nFirst: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.\nEffect: Changes the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: validation_failed: The new props are not valid for this section. `error.fields` says which. Fix and call again.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"block_id\":\"b_k3j9x2ab\",\"props\":{\"heading\":\"Help us this winter\"},\"reason\":\"The owner asked to reword the heading.\"}",
+        "description": "Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Soft guidance only: for donation forms, embeds and money data sources, say what you will change and let the person confirm first (not enforced).\nUse when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.\nNot when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS on one section: use set_block_css. A css key in props or unset is refused. Site-wide CSS or defaults for a section type: use edit_brand or set_component_style.\nFirst: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.\nEffect: Changes the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: validation_failed: The new props are not valid for this section. `error.fields` says which. Fix and call again.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"block_id\":\"b_k3j9x2ab\",\"props\":{\"heading\":\"Help us this winter\"},\"reason\":\"The owner asked to reword the heading.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2137,7 +2137,7 @@
       "post": {
         "operationId": "set_block_css",
         "summary": "Set or clear the custom CSS on one section.",
-        "description": "Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS.\nUse when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.\nNot when: Site-wide CSS: there is no agent tool for it. A person does that on Brand. Changing a heading or other prop: edit_component.\nFirst: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).\nEffect: Sets the section CSS. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.\nWho: Draft tokens. Rule action: \"edit_css\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"block_id\":\"b_k3j9x2ab\",\"css\":\"a { text-underline-offset: 0.15em; }\",\"reason\":\"The owner asked for links in this section to sit a little further from the words.\"}",
+        "description": "Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).\nUse when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.\nNot when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.\nFirst: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).\nEffect: Sets the section CSS. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.\nWho: Draft tokens. Rule action: \"edit_css\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"block_id\":\"b_k3j9x2ab\",\"css\":\"a { text-underline-offset: 0.15em; }\",\"reason\":\"The owner asked for links in this section to sit a little further from the words.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5404,7 +5404,7 @@
       "post": {
         "operationId": "discard_change",
         "summary": "Throw away an open change you do not want. Live pages are untouched.",
-        "description": "Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.\nUse when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.\nNot when: The change is already live: use undo_change. It is waiting for approval: ask a person to send it back.\nFirst: The change is open.\nEffect: Only drafts change. The live site is never touched.\nWho: Draft tokens, own changes only.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "description": "Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.\nUse when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.\nNot when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.\nFirst: The change is open.\nEffect: Only drafts change. The live site is never touched.\nWho: Draft tokens, own changes only.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
         "tags": [
           "Decide"
         ],
@@ -7365,6 +7365,7 @@
                                   "manage_tokens",
                                   "manage_plugins",
                                   "manage_redirects",
+                                  "manage_embeds",
                                   "manage_pages",
                                   "manage_media",
                                   "manage_memory",
@@ -8375,7 +8376,7 @@
       "post": {
         "operationId": "define_page_type",
         "summary": "Create a new page type (template) as a draft.",
-        "description": "Create a new page type (template) as a draft. Creates a page type with its rules. Not live until make_page_type_live.\nUse when: The person wants a new kind of page with its own allowed sections.\nNot when: You want to change an existing one (update_page_type).\nEffect: Saves a DRAFT page type. Nothing is live until make_page_type_live.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: `id`, `key`, `label`.\nExample: {\"key\":\"event\",\"rules\":{\"label\":\"Event\",\"allowedBlocks\":[\"Hero\",\"RichText\"]},\"reason\":\"The owner asked for an event page type.\"}",
+        "description": "Create a new page type (template) as a draft. Creates a page type with its rules. Not live until publish_page_type.\nUse when: The person wants a new kind of page with its own allowed sections.\nNot when: You want to change an existing one (update_page_type).\nEffect: Saves a DRAFT page type. Nothing is live until publish_page_type.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: `id`, `key`, `label`.\nExample: {\"key\":\"event\",\"rules\":{\"label\":\"Event\",\"allowedBlocks\":[\"Hero\",\"RichText\"]},\"reason\":\"The owner asked for an event page type.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -8539,7 +8540,7 @@
       "post": {
         "operationId": "update_page_type",
         "summary": "Change a page type's rules (draft).",
-        "description": "Change a page type's rules (draft). Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until make_page_type_live.\nUse when: The person asked to change which sections a page type allows or requires.\nNot when: You want it live straight away (follow with make_page_type_live).\nEffect: Saves a DRAFT. Nothing is live until make_page_type_live.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: The new `revision` and `doc`.\nExample: {\"key\":\"campaign\",\"set\":{\"label\":\"Campaign page\"},\"reason\":\"The owner asked to rename the type.\"}",
+        "description": "Change a page type's rules (draft). Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until publish_page_type.\nUse when: The person asked to change which sections a page type allows or requires.\nNot when: You want it live straight away (follow with publish_page_type).\nEffect: Saves a DRAFT. Nothing is live until publish_page_type.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: The new `revision` and `doc`.\nExample: {\"key\":\"campaign\",\"set\":{\"label\":\"Campaign page\"},\"reason\":\"The owner asked to rename the type.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -8655,7 +8656,7 @@
     },
     "/manage/page-types/publish": {
       "post": {
-        "operationId": "make_page_type_live",
+        "operationId": "publish_page_type",
         "summary": "Publish a page type draft.",
         "description": "Publish a page type draft. Runs the same publish as the page type screen, as the token owner.\nUse when: The person confirmed the page type draft should go live.\nNot when: There is no draft.\nEffect: LIVE. The page type changes at once.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: `publishId`, `summary`, `warnings`.\nExample: {\"key\":\"campaign\",\"reason\":\"The owner approved the new rules.\"}",
         "tags": [
@@ -10377,7 +10378,7 @@
       "post": {
         "operationId": "create_embed",
         "summary": "Register an embed or donation form.",
-        "description": "Register an embed or donation form. Registers an embed for sections.\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_redirects\" closes it.\nReturns: The embed.\nExample: {\"provider\":\"tally\",\"name\":\"Volunteer form\",\"config\":{\"formId\":\"abc123\"},\"reason\":\"The owner asked to add the volunteer form.\"}",
+        "description": "Register an embed or donation form. Registers an embed for sections.\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_embeds\" closes it.\nReturns: The embed.\nExample: {\"provider\":\"tally\",\"name\":\"Volunteer form\",\"config\":{\"formId\":\"abc123\"},\"reason\":\"The owner asked to add the volunteer form.\"}",
         "tags": [
           "Manage the site"
         ],

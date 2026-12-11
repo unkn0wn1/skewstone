@@ -96,7 +96,7 @@ The tool table now has two groups: content tools (drafts, changes, publish, undo
 
 ## Amendment, 2 December 2026 (fourth): tool groups on the MCP door
 
-The full tool list (94 tools, about 62k tokens) is too much to load by default. MCP `tools/list` first showed the `content` group (about 35k tokens with the helpers), with site-management tools in `site_admin`, `design`, `plugins` and `site_ops` (`shared/agent/toolsets.ts`). A client picks groups in the address (`/agent/mcp?tools=all` or `?tools=site_admin,design`). On request, `load_tools` / `call_tool` cover hidden groups. Listing is not a permission. REST is unchanged.
+The full tool list (see the generated count in `docs/agent-gateway.md`; about 62k tokens when every group is loaded) is too much to load by default. MCP `tools/list` first showed the `content` group (about 35k tokens with the helpers), with site-management tools in `site_admin`, `design`, `plugins` and `site_ops` (`shared/agent/toolsets.ts`). A client picks groups in the address (`/agent/mcp?tools=all` or `?tools=site_admin,design`). On request, `load_tools` / `call_tool` cover hidden groups. Listing is not a permission. REST is unchanged.
 
 ## Amendment, 11 December 2026: cheap role-filtered discovery
 
@@ -108,7 +108,7 @@ Default `tools/list` is now the core set (`get_site`, `list_ops`, `describe_op`,
 
 ## Amendment, 11 December 2026: builder chat as thin adapter
 
-Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts`. Every chat tool call goes through `invoke(chatPrincipal(actor, sessionId))` after ADR 0012 `checkToolCall` (one task, one bound target). Chat tool names (`add_block`, `update_props`, …) map to registry ops via `CHAT_ALIASES`; handlers share `applyPageOps` with the agent gateway. Chat-only UX (`create_draft`, `request_upload`, `crop_media`, session `publish`) lives in `CHAT_ONLY_OPERATIONS` (`surfaces: ['chat']`). Renames land in a later naming PR.
+Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts`. Every chat tool call goes through `invoke(chatPrincipal(actor, sessionId))` after ADR 0012 `checkToolCall` (one task, one bound target). Chat tool names (`add_block`, `update_props`, …) map to registry ops via `CHAT_ALIASES`; the same alternate names are also registered as Operation `aliases` so MCP/REST resolve them to the canonical handler. Handlers share `applyPageOps` with the agent gateway. Chat-only UX (`create_draft`, `request_upload`, `crop_media`, session `publish`) lives in `CHAT_ONLY_OPERATIONS` (`surfaces: ['chat']`). Canonical renames that keep old names as aliases: `publish_page_type` (alias `make_page_type_live`). Embeds use deny action `manage_embeds` (legacy `manage_redirects` still closes them). `get_job` is grouped under `site_admin` with no manage action.
 
 ## Amendment, 11 December 2026: GUI page ops as thin adapter
 

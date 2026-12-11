@@ -22,6 +22,7 @@ const MANAGE_DEFAULT_RIGHT: Record<ManageAction, Action> = {
   manage_brand: 'brand.edit',
   manage_plugins: 'plugin.configure',
   manage_redirects: 'redirect.manage',
+  manage_embeds: 'embed.manage',
   manage_pages: 'page.edit',
   manage_media: 'media.delete',
   rollback_site: 'site.rollback',
@@ -34,6 +35,7 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   get_page_type: 'template.read',
   define_page_type: 'template.edit',
   update_page_type: 'template.edit',
+  publish_page_type: 'template.edit',
   make_page_type_live: 'template.edit',
   set_component_style: 'template.edit',
   list_plugin_repository: 'plugin.install',
@@ -103,6 +105,7 @@ export function wildcardDenialUnscoped(rules: AgentRule[]): AgentRule | null {
 }
 
 export function toolGroupOf(o: Operation): ToolGroup {
+  if (o.group) return o.group
   return (o.action && MANAGE_ACTION_GROUP[o.action]) || 'content'
 }
 

@@ -4,5 +4,5 @@ import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
   const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
-  return invoke(ctx, guiPrincipal(requireActor(event)), 'make_page_type_live', { ...body, template_id: param(event, 'id') })
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'publish_page_type', { ...body, template_id: param(event, 'id') })
 })
