@@ -16,10 +16,12 @@ import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import { ADMIN_OPERATIONS } from './admin-operations'
 import { tokenRules } from './tokens'
-import { agentPrincipal, requireAgent, type Principal } from './principal'
+import { agentPrincipal, requireAgentToken, type Principal } from './principal'
 
-export type { Principal } from './principal'
-export { agentPrincipal, actorOf, requireAgent } from './principal'
+export type { Principal, PrincipalVia } from './principal'
+export { agentPrincipal, actorOf, requireAgentToken } from './principal'
+export type { ErrorDoc, StructuredError } from './error-catalog'
+export { ERROR_CATALOG, structuredError } from './error-catalog'
 
 /** read: nothing changes. draft: saved as a draft inside a change. decide: publishes or discards a change. manage: a site-management tool (settings, users, brand, plugins ...) with the effect its description states. */
 export type OperationLevel = 'read' | 'draft' | 'decide' | 'manage'
@@ -57,30 +59,8 @@ export interface Operation {
 
 const op = <T extends z.ZodType>(o: Omit<Operation, 'run' | 'input'> & { input: T; run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown }): Operation => o as unknown as Operation
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Errors
-
-export interface ErrorDoc {
-  code: ErrorCode
-  http: number
-  meaning: string
-  recovery: string
-}
-
-export const ERROR_CATALOG: ErrorDoc[] = [
-  { code: 'validation_failed', http: 400, meaning: 'An input was missing, the wrong shape, or the edit would make a page or site part invalid.', recovery: 'Read `error.message` and `error.fields` (each has a `path` and a `message`). Fix exactly those inputs and call again. Nothing was changed.' },
-  { code: 'unauthenticated', http: 401, meaning: 'The bearer token is missing, wrong, expired or revoked.', recovery: 'Do not retry. Tell the person the token is not valid and that the site owner must make a new one.' },
-  { code: 'forbidden', http: 403, meaning: 'This token may not do that: it is read-only, or the call came from an address the token does not allow.', recovery: 'Do not retry. Tell the person what you were trying to do and that the site owner needs to give the token draft access.' },
-  { code: 'not_found', http: 404, meaning: 'The page, section, menu item or change does not exist (or belongs to another token).', recovery: 'Look the thing up again with list_pages, get_page, get_site_part or list_changes and use the exact id or address returned.' },
-  { code: 'conflict', http: 409, meaning: 'Someone else changed the same draft a moment ago.', recovery: 'Call get_page (or get_site_part) again to see the current content, then redo your edit on top of it.' },
-  { code: 'invalid_state', http: 409, meaning: 'The thing is in the wrong state for this: a published change cannot be edited, an empty change cannot be published.', recovery: 'Read `error.message`; it says what state it is in. Usually: wait, or start a new change by leaving out change_id, or ask a person.' },
-  { code: 'rate_limited', http: 429, meaning: 'This token has made too many calls.', recovery: 'Wait `error.retryAfterSeconds` seconds, then continue. Do not loop; batch edits into one change.' },
-  { code: 'rule_denied', http: 403, meaning: 'A rule on this token forbids this kind of change (or, for publish_change, forbids publishing it). A deny rule with actions "*" also refuses a personality proposal and a plugin proposal.', recovery: 'Do not try to get around it by splitting the change or using another tool. Discard the change if you made one, and tell the person plainly what was refused and why. Repeated attempts pause the token.' },
-  { code: 'agent_paused', http: 403, meaning: 'This token, or all agent access to the site, is paused. A token is paused by an admin or automatically after repeated blocked attempts.', recovery: 'Do not retry. Tell the person the agent is paused and an admin can resume it.' },
-  { code: 'no_matches', http: 422, meaning: 'Nothing matched what you asked to change.', recovery: 'Use search_content or find_links to see how the text or link is really written (spelling, formatting splits, a different address) and call again.' },
-  { code: 'match_count_mismatch', http: 409, meaning: 'The number of matches differs from `expected_matches`. Nothing was changed.', recovery: 'Look at `error.found` and `error.actual`. If the real number makes sense, tell the person and call again with expected_matches set to it. If it is a surprise, stop and ask.' },
-  { code: 'internal', http: 500, meaning: 'Something went wrong on the server.', recovery: 'Retry once after a few seconds. If it fails again, stop and tell the person; give them the time and what you were doing.' },
-]
+// Errors: ERROR_CATALOG + structuredError live in ./error-catalog (re-exported above) so the AI
+// harness can format failures without importing the operation table.
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The table
@@ -972,9 +952,10 @@ function recordManageCall(ctx: ServiceCtx, agent: SignedInAgent, name: string, i
 /**
  * Middle-tier entry: Zod validate → access / rate limits / deny rules → handler → audit envelope.
  * Adapters (MCP, agent REST, later GUI/chat) must call this and nothing else for gateway ops.
+ * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
-  const agent = requireAgent(principal)
+  const agent = requireAgentToken(ctx, principal)
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
   const parsed = o.input.safeParse(raw ?? {})
@@ -1009,7 +990,7 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
   }
 }
 
-/** Thin alias for invoke(agentPrincipal(agent), …). Prefer invoke; remove once remaining callers migrate. */
+/** Thin alias for invoke(agentPrincipal(agent, 'rest'), …). Prefer invoke; remove once remaining callers migrate. */
 export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: string, raw: unknown): unknown {
-  return invoke(ctx, agentPrincipal(agent), name, raw)
+  return invoke(ctx, agentPrincipal(agent, 'rest'), name, raw)
 }

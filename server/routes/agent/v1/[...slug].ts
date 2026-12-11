@@ -2,6 +2,7 @@
 import { defineEventHandler, getRequestURL, setResponseHeader, setResponseStatus } from 'h3'
 import { randomBytes } from 'node:crypto'
 import { buildOpenApi } from '../../../services/agent/openapi'
+import { structuredError } from '../../../services/agent/error-catalog'
 import { AppError } from '../../../services/errors'
 import { agentGatewayEnabled, agentHeaders, checkOrigin, errorStatus, gatewayOff, matchRoute, runRest, signIn } from '../../../utils/agent'
 import { useServiceCtx } from '../../../utils/state'
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
   } catch (error) {
     if (error instanceof AppError) {
       errorStatus(event, error)
-      return error.toBody()
+      return { error: structuredError(error) }
     }
     const ref = randomBytes(4).toString('hex')
     console.error(JSON.stringify({ level: 'error', ref, path: event.path, error: error instanceof Error ? (error.stack ?? error.message) : String(error) }))

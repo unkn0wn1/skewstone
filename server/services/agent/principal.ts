@@ -1,31 +1,54 @@
-// Who is calling the middle tier. Adapters (MCP, agent REST, later GUI/chat) authenticate
-// transport and build a Principal; invoke() is the only entry that runs business policy.
-import type { ActingAs } from '../context'
+// Who is calling the middle tier. Adapters authenticate transport and build a Principal;
+// invoke() runs policy. Rights come only from actor (role / can()); via and ids are for
+// audit and rate-limit / deny-rule bucketing — never for authorization decisions.
+import { and, eq } from 'drizzle-orm'
+import { agentTokens } from '../../db/schema'
+import type { ActingAs, ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import type { SignedInAgent } from './tokens'
 
+export type PrincipalVia = 'gui' | 'chat' | 'mcp' | 'rest'
+
 /**
- * A caller of the operation registry. PR1 wires `agent` only (MCP + agent REST).
- * `user` and `ai` are reserved for migrating the builder GUI and builder chat.
+ * One caller identity for the operation registry.
+ * - `actor` — the only input to can() / role checks (AI–user parity, ADR 0005).
+ * - `via` — how the call arrived (audit).
+ * - `tokenId` / `sessionId` — bucket rate limits, deny rules, and audit; not rights.
  */
-export type Principal =
-  | { kind: 'user'; actor: ActingAs }
-  | { kind: 'agent'; agent: SignedInAgent }
-  | { kind: 'ai'; actor: ActingAs; sessionId: string }
-
-export function agentPrincipal(agent: SignedInAgent): Principal {
-  return { kind: 'agent', agent }
+export type Principal = {
+  actor: ActingAs
+  via: PrincipalVia
+  sessionId?: string
+  tokenId?: string
 }
 
-/** The ActingAs every domain service already expects (owner + via markers). */
+/** MCP / agent-REST adapter helper. */
+export function agentPrincipal(agent: SignedInAgent, via: 'mcp' | 'rest'): Principal {
+  return { actor: agent.actor, via, tokenId: agent.token.id }
+}
+
 export function actorOf(principal: Principal): ActingAs {
-  return principal.kind === 'agent' ? principal.agent.actor : principal.actor
+  return principal.actor
 }
 
-/** PR1: only agent tokens go through invoke. Other kinds throw until later PRs wire them. */
-export function requireAgent(principal: Principal): SignedInAgent {
-  if (principal.kind !== 'agent') {
-    throw new AppError('internal', `invoke() has no ${principal.kind} adapter yet; only agent principals are wired.`)
+/**
+ * Resolve the agent token row for rate limits, deny rules, and Operation.run handlers.
+ * Requires tokenId (MCP/REST today). Does not grant rights — actor already carries those.
+ */
+export function requireAgentToken(ctx: ServiceCtx, principal: Principal): SignedInAgent {
+  if (!principal.tokenId) {
+    throw new AppError('internal', 'invoke() requires tokenId until GUI/chat adapters are wired.')
   }
-  return principal.agent
+  const token = ctx.db
+    .select()
+    .from(agentTokens)
+    .where(and(eq(agentTokens.id, principal.tokenId), eq(agentTokens.siteId, ctx.siteId)))
+    .get()
+  if (!token || token.status === 'revoked') {
+    throw new AppError('unauthenticated', 'That token is not valid. It may be wrong, expired or revoked.')
+  }
+  if (token.ownerUserId !== principal.actor.id) {
+    throw new AppError('internal', 'Principal actor does not own tokenId.')
+  }
+  return { token, actor: principal.actor }
 }

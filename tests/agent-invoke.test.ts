@@ -1,7 +1,8 @@
-// PR1: Principal + invoke is the middle tier; MCP and the callOperation alias share one path.
+// Principal + invoke middle tier; MCP and callOperation share one path.
 import { describe, expect, it } from 'vitest'
 import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
-import { agentPrincipal, callOperation, invoke, requireAgent } from '../server/services/agent/operations'
+import { structuredError } from '../server/services/agent/error-catalog'
+import { agentPrincipal, callOperation, invoke, requireAgentToken } from '../server/services/agent/operations'
 import { AppError } from '../server/services/errors'
 import { addToken, world } from './agent-helpers'
 
@@ -11,33 +12,34 @@ async function capture(fn: () => unknown) {
   try {
     return { ok: true as const, body: await fn() }
   } catch (e) {
-    if (e instanceof AppError) return { ok: false as const, body: e.toBody() }
+    if (e instanceof AppError) return { ok: false as const, body: { error: structuredError(e) } }
     throw e
   }
 }
 
 describe('Principal + invoke', () => {
-  it('agentPrincipal / requireAgent round-trip; non-agent is refused', async () => {
+  it('agentPrincipal carries actor + via + tokenId; rights are not keyed by via', async () => {
     const w = await world()
-    const p = agentPrincipal(w.agent)
-    expect(p.kind).toBe('agent')
-    expect(requireAgent(p)).toBe(w.agent)
-    expect(() => requireAgent({ kind: 'user', actor: w.admin })).toThrow(AppError)
+    const p = agentPrincipal(w.agent, 'mcp')
+    expect(p).toMatchObject({ actor: w.agent.actor, via: 'mcp', tokenId: w.agent.token.id })
+    expect(p).not.toHaveProperty('kind')
+    expect(requireAgentToken(w.ctx, p).token.id).toBe(w.agent.token.id)
+    expect(() => requireAgentToken(w.ctx, { actor: w.admin, via: 'gui' })).toThrow(AppError)
   })
 
-  it('callOperation is a thin alias of invoke(agentPrincipal(...))', async () => {
+  it('callOperation is a thin alias of invoke(agentPrincipal(..., rest))', async () => {
     const w = await world()
-    const viaInvoke = invoke(w.ctx, agentPrincipal(w.agent), 'list_pages', { query: 'event' })
+    const viaInvoke = invoke(w.ctx, agentPrincipal(w.agent, 'rest'), 'list_pages', { query: 'event' })
     const viaAlias = callOperation(w.ctx, w.agent, 'list_pages', { query: 'event' })
     expect(JSON.stringify(viaAlias)).toBe(JSON.stringify(viaInvoke))
   })
 
-  it('MCP tools/call and invoke produce byte-identical success and error bodies', async () => {
+  it('MCP tools/call and invoke produce byte-identical success and structured error bodies', async () => {
     const w = await world()
     const ro = addToken(w, { name: 'Reader', access: 'read' })
     const limited = addToken(w, { name: 'Slow', access: 'draft', limits: { writePerMinute: 1 } })
     try {
-      invoke(w.ctx, agentPrincipal(limited.agent), 'set_alt_text', {
+      invoke(w.ctx, agentPrincipal(limited.agent, 'mcp'), 'set_alt_text', {
         media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0',
         alt: 'Use up the write quota.',
         reason: 'Use up the write quota for parity.',
@@ -67,14 +69,20 @@ describe('Principal + invoke', () => {
     ]
 
     for (const c of cases) {
-      const rest = await capture(() => invoke(w.ctx, agentPrincipal(c.agent), c.name, c.args))
+      const rest = await capture(() => invoke(w.ctx, agentPrincipal(c.agent, 'mcp'), c.name, c.args))
       const mcp = (await handleRpc(w.ctx, c.agent, rpc('tools/call', { name: c.name, arguments: c.args }))) as {
         result: { structuredContent: unknown; isError: boolean }
       }
       expect(rest.ok, c.name).toBe(c.wantOk)
       expect(mcp.result.isError, c.name).toBe(!c.wantOk)
-      expect(JSON.stringify(mcp.result.structuredContent), c.name).toBe(JSON.stringify(rest.body))
-      if (!c.wantOk) expect((rest.body as { error: { code: string } }).error.code).toBe(c.code)
+      if (c.wantOk) {
+        expect(JSON.stringify(mcp.result.structuredContent), c.name).toBe(JSON.stringify(rest.body))
+      } else {
+        expect(JSON.stringify(mcp.result.structuredContent), c.name).toBe(JSON.stringify(rest.body))
+        expect((rest.body as { error: { code: string } }).error.code).toBe(c.code)
+        expect((rest.body as { error: { recovery: string; next: string[] } }).error.recovery).toBeTruthy()
+        expect((rest.body as { error: { next: string[] } }).error.next?.length).toBeGreaterThan(0)
+      }
     }
   })
 })

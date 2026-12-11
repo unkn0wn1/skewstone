@@ -75,7 +75,7 @@ describe('runAiTurn', () => {
     const events = await collectAiTurn(s.ctx, s.editor, session.id, 'Add a quote to the other page.', { provider })
     const result = events.find((e) => e.type === 'tool_result')
     expect(result).toMatchObject({ type: 'tool_result', ok: false })
-    if (result?.type === 'tool_result') expect(result.error).toMatch(/one thing/)
+    if (result?.type === 'tool_result') expect((result.error as { message: string }).message).toMatch(/one thing/)
     s.sqlite.close()
   })
 
