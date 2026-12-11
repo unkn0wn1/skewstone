@@ -1,16 +1,8 @@
-import { z } from 'zod'
-import { templateRulesSchema } from '../../../../shared/templates'
-import { createTemplateDraft } from '../../../services/templates'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
-
-const schema = z
-  .object({
-    key: z.string().trim().min(1).max(40),
-    rules: templateRulesSchema,
-  })
-  .strict()
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return createTemplateDraft(ctx, actor, await parseBody(event, schema))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'define_page_type', body)
 })

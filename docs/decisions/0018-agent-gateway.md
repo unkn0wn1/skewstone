@@ -118,6 +118,10 @@ Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts
 
 Builder `/api/v1/settings`, `/users`, and `/agent` (tokens, pause, webhook) routes call `invoke(guiPrincipal(actor), …)` with `allowGui` / `runGui` / optional `guiInput` on the matching `ADMIN_OPERATIONS`. GUI bodies stay camelCase and omit `reason`; agent MCP/REST keep snake_case + reason. Builder-only extras (get soul, soul proposals, get/test agent alerts, AI models, per-user tokens, TOTP reset) live in `GUI_ONLY_OPERATIONS` so they do not inflate the MCP tool list. OAuth/device browser flows (Google callback, xAI device login) stay HTTP.
 
+## Amendment, 11 December 2026: GUI brand / page types as thin adapters
+
+Builder `/api/v1/brand` and `/templates` routes call `invoke(guiPrincipal(actor), …)`. Brand/page-type OT saves use `edit_brand` / `update_page_type` with a GUI `replace` doc input; agents keep set/unset. `list_templates` and `list_template_versions` are `GUI_ONLY_OPERATIONS` (builder list shapes). `get_brand` GUI now uses `page.read`, same as the agent tool.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

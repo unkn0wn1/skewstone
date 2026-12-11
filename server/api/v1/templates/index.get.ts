@@ -1,7 +1,4 @@
-import { listTemplates } from '../../../services/templates'
-import { defineApi, requireCan } from '../../../utils/api'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'template.read')
-  return { items: listTemplates(ctx) }
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_templates', {}))
