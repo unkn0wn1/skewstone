@@ -1,4 +1,4 @@
-import { startBackup } from '../../../services/site-admin'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => startBackup(ctx, requireActor(event)))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'create_backup', {}))

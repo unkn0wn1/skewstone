@@ -1,7 +1,12 @@
-import { z } from 'zod'
-import { listAudit } from '../../../services/site-admin'
-import { defineApi, paging, parseQuery, requireActor } from '../../../utils/api'
+import { getQuery } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-const schema = paging.extend({ targetType: z.string().max(40).optional(), targetId: z.string().max(64).optional(), actorId: z.string().max(64).optional() })
-
-export default defineApi((event, ctx) => listAudit(ctx, requireActor(event), parseQuery(event, schema)))
+export default defineApi((event, ctx) => {
+  const q = getQuery(event)
+  const body: Record<string, unknown> = {}
+  for (const k of ['page', 'pageSize', 'targetType', 'targetId', 'actorId']) {
+    if (q[k] !== undefined) body[k] = q[k]
+  }
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'read_audit_log', body)
+})

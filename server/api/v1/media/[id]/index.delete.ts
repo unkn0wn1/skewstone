@@ -1,7 +1,6 @@
-import { binMedia } from '../../../../services/media'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  binMedia(ctx, requireActor(event), param(event, 'id'))
-  return { ok: true }
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'delete_media', { media_id: param(event, 'id') }),
+)

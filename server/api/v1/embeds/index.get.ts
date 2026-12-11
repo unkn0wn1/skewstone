@@ -1,7 +1,4 @@
-import { embedScreen } from '../../../services/site'
-import { defineApi, requireCan } from '../../../utils/api'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'embed.read')
-  return embedScreen(ctx)
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'embed_screen', {}))

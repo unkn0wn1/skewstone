@@ -1,9 +1,8 @@
-import { z } from 'zod'
-import { unpublishPage } from '../../../../services/publish'
-import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  const { redirectTo } = await parseBody(event, z.object({ redirectTo: z.string().max(300).nullish() }))
-  return unpublishPage(ctx, actor, param(event, 'id'), redirectTo)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'unpublish_page', { ...body, page_id: param(event, 'id') })
 })

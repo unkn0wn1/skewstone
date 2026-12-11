@@ -1,7 +1,8 @@
-import { z } from 'zod'
-import { createRedirect } from '../../../services/redirects'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-const schema = z.object({ fromPath: z.string().max(300), toPath: z.string().max(500), statusCode: z.union([z.literal(301), z.literal(302)]).optional() })
-
-export default defineApi(async (event, ctx) => createRedirect(ctx, requireActor(event), await parseBody(event, schema)))
+export default defineApi(async (event, ctx) => {
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'create_redirect', body)
+})

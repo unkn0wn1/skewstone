@@ -1,7 +1,8 @@
-import { z } from 'zod'
-import { addMemory, MEMORY_MAX_CHARS } from '../../../services/memory'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-const schema = z.object({ scope: z.enum(['site', 'user']), text: z.string().trim().min(1).max(MEMORY_MAX_CHARS) })
-
-export default defineApi(async (event, ctx) => ({ entry: addMemory(ctx, requireActor(event), await parseBody(event, schema)) }))
+export default defineApi(async (event, ctx) => {
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'add_memory', body)
+})
