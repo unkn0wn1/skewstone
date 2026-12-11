@@ -27,6 +27,7 @@ import { GuiPluginI, GuiPlugins } from './gui-plugins'
 import { GuiSite, GuiSiteI } from './gui-site-ops'
 import { GuiContent, GuiContentI } from './gui-content'
 import { GuiInfra, GuiInfraI } from './gui-infra'
+import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
@@ -1205,6 +1206,8 @@ gui('create_page', GuiContent.createPage as Operation['runGui'], GuiContentI.cre
 gui('add_site_part', GuiInfra.addSitePart as Operation['runGui'], GuiInfraI.addSitePart)
 gui('list_media', GuiInfra.listMedia as Operation['runGui'], GuiInfraI.listMedia)
 gui('upload_media', GuiInfra.uploadMedia as Operation['runGui'], GuiInfraI.uploadMedia)
+gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listReleases)
+gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
@@ -1795,6 +1798,81 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.installPluginArchive,
     summary: 'Install a plugin from a multipart archive.',
     what: 'Route parses multipart; this op receives the archive buffer.',
+  }),
+  guiOnly({
+    name: 'list_notifications',
+    level: 'read',
+    method: 'GET',
+    path: '/gui/notifications',
+    input: GuiMiscI.listNotifications,
+    runGui: GuiMisc.listNotifications,
+    summary: 'List notifications for the signed-in person.',
+    what: 'Bell dropdown rows for the builder.',
+  }),
+  guiOnly({
+    name: 'list_agent_audit',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/agent/audit',
+    input: GuiMiscI.listAgentAudit,
+    runGui: GuiMisc.listAgentAudit,
+    summary: 'List agent audit events for admins.',
+    what: 'Token and agent activity for Settings.',
+  }),
+  guiOnly({
+    name: 'agent_presets',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/agent/presets',
+    input: GuiMiscI.agentPresets,
+    runGui: GuiMisc.agentPresets,
+    summary: 'List agent rule presets for Settings.',
+    what: 'Ready-made rule sets and action vocabulary.',
+  }),
+  guiOnly({
+    name: 'start_page_brief',
+    level: 'draft',
+    action: 'create_page',
+    method: 'POST',
+    path: '/gui/page-briefs/start',
+    input: GuiMiscI.startPageBrief,
+    runGui: GuiMisc.startPageBrief,
+    summary: 'Start a new-page interview with the assistant.',
+    what: 'Creates a brief; does not create a page until build.',
+  }),
+  guiOnly({
+    name: 'get_page_brief',
+    level: 'read',
+    method: 'GET',
+    path: '/gui/page-briefs/get',
+    input: GuiMiscI.getPageBrief,
+    runGui: GuiMisc.getPageBrief,
+    summary: 'Read a page brief.',
+    what: 'Current interview / plan state for the builder.',
+  }),
+  guiOnly({
+    name: 'answer_page_brief',
+    level: 'draft',
+    action: 'create_page',
+    method: 'POST',
+    path: '/gui/page-briefs/answer',
+    input: GuiMiscI.answerPageBrief,
+    runGui: GuiMisc.answerPageBrief,
+    summary: 'Answer a page-brief question.',
+    what: 'Advances the interview; may produce a plan.',
+  }),
+  guiOnly({
+    name: 'build_page_brief',
+    level: 'draft',
+    action: 'create_page',
+    method: 'POST',
+    path: '/gui/page-briefs/build',
+    input: GuiMiscI.buildPageBrief,
+    runGui: GuiMisc.buildPageBrief,
+    summary: 'Build a draft page from a confirmed brief.',
+    what: 'Creates the page draft (never publishes).',
   }),
   op({
     name: 'apply_page_ops',

@@ -1,11 +1,8 @@
-import { z } from 'zod'
-import { plannedSectionSchema } from '../../../../../../shared/page-brief'
-import { buildPageBrief } from '../../../../../services/page-brief'
-import { defineApi, param, parseBody, requireActor } from '../../../../../utils/api'
-
-const schema = z.object({ saveAsTemplate: z.boolean().optional(), sections: z.array(plannedSectionSchema).min(1).max(16).optional() }).strict()
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return buildPageBrief(ctx, actor, param(event, 'id'), await parseBody(event, schema))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'build_page_brief', { ...body, brief_id: param(event, 'id') })
 })

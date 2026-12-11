@@ -1,7 +1,6 @@
-import { getPageBrief } from '../../../../../services/page-brief'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
 import { defineApi, param, requireActor } from '../../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  const actor = requireActor(event)
-  return getPageBrief(ctx, actor, param(event, 'id'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'get_page_brief', { brief_id: param(event, 'id') }),
+)
