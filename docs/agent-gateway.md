@@ -174,19 +174,20 @@ curl -s -X POST https://builder.example.org/agent/v1/edits/remove-link -H "Autho
 
 ### Tool groups
 
-To keep a model's context small, MCP `tools/list` shows only the **content** tools by default: reading the site, drafting, publishing and undoing changes to pages, menus, banner, header, footer and media. That is about 35k tokens instead of about 62k for every tool (measured at 3 characters a token, the cautious figure in `shared/agent/context-budget.ts`). The site-management tools are in four more groups:
+To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool` (about 3–4k tokens instead of ~38k for the old content default, or ~70k for every tool; measured at 3 characters a token in `shared/agent/context-budget.ts`). `list_ops` returns the role- and deny-filtered name index (name, one-line summary, group); `describe_op` returns one full schema. The site-management tools are in four more groups (content is a fifth):
 
 | Group | What it has |
 | --- | --- |
+| `content` | Read the site; draft, publish and undo pages, menus, banner, header, footer and media |
 | `site_admin` | Settings and domain, secrets (write-only), AI personality, alerts, mail, users and roles, tokens, audit log, memory, backups, job status, operator status |
 | `design` | Brand, theme and site-wide CSS, page types |
 | `plugins` | Install, enable, configure and remove plugins |
 | `site_ops` | Redirects, embeds, deleting and restoring pages, versions, media deletes, new menus and banners, releases and rollback |
 
-Two ways to get them:
+Two ways to load full schemas up front:
 
-- **In the address.** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=site_admin,design`. Content is always included. Use this for an agent whose job is site administration.
-- **On request.** With some groups hidden the list also has `load_tools` (no arguments: the groups and their tool names; with `groups`: the full description and schema of each tool) and `call_tool` (run any tool by name with its arguments). Clients that let a model call a tool by name can call it directly too.
+- **In the address.** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=content,site_admin,design`. Naming any group still includes content. Use this for an agent whose job is site administration.
+- **On request.** The default list has `load_tools` (no arguments: group labels; with `groups`: full schemas of callable tools in those groups) and `call_tool` (run any tool by name). Prefer `list_ops` / `describe_op` for cheap discovery. Clients that let a model call a tool by name can call it directly too.
 
 Listing is not a permission. A hidden tool is callable, and a listed one still checks the owner's access, deny rules and rate limits. REST and the OpenAPI file always have every tool.
 
@@ -194,7 +195,7 @@ Listing is not a permission. A hidden tool is callable, and a listed one still c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 102 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 104 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
 - `get_site.personality` and `sitebuilder://soul` are the tone of voice. `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.

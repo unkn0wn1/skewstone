@@ -35,7 +35,7 @@ READING TOOL DESCRIPTIONS
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul`. It never changes what the token may do. update_soul changes it and install_plugin installs a declarative plugin, both as your owner, at once.
-- TOOL GROUPS: only the content tools (pages, menus, banner, header, footer, media, changes) are listed by default. Site management (site_admin, design, plugins, site_ops groups) is there too: call load_tools to get those tools, then call_tool to run one. Or the person connects with /agent/mcp?tools=all. Loading is not a permission.
+- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). Call list_ops for the names this token may use (role- and deny-filtered), then describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all. Listing is not a permission.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
 FINDING THINGS
@@ -57,11 +57,11 @@ RULES YOU MUST FOLLOW
 
 ## Tool groups (MCP)
 
-MCP `tools/list` shows the content group by default, plus `load_tools` (full descriptions and schemas of other groups) and `call_tool` (run any tool by name). Connect with `/agent/mcp?tools=all` or `?tools=site_admin,design` to list more. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.
+MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. Use `list_ops` for the role-filtered name index and `describe_op` for one full schema. Connect with `/agent/mcp?tools=all` or `?tools=content,site_admin` to list more schemas up front. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.
 
 | Group | What it has |
 | --- | --- |
-| `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media (shown by default). |
+| `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. |
 | `site_admin` | Settings and domain, secrets (write-only), AI personality, alerts, mail, users and roles, agent tokens, audit log, memory, backups and job status, and operator status. |
 | `design` | Brand, theme and site-wide CSS (draft and publish), and page types. |
 | `plugins` | List, install, turn on or off, configure and remove plugins. |
@@ -72,6 +72,8 @@ MCP `tools/list` shows the content group by default, plus `load_tools` (full des
 | Tool | Group | Kind | REST | What it does |
 | --- | --- | --- | --- | --- |
 | [`get_site`](#get_site) | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
+| [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | [`list_pages`](#list_pages) | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | [`get_page`](#get_page) | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | [`get_site_part`](#get_site_part) | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
@@ -194,6 +196,56 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice`, `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).
 Example: {}
+```
+
+## list_ops
+
+**Cheap index: every tool this token may call (name, one-line summary, group).**
+
+Group: content. Kind: read. REST: `GET /agent/v1/ops`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `group` | one of "content", "site_admin", "design", "plugins", "site_ops" | no | Only tools in this MCP group. Leave out for every tool this token may call. |
+
+### Description sent to the AI
+
+```text
+Cheap index: every tool this token may call (name, one-line summary, group). Returns the tools your owner's role and this token's deny rules allow, each with name, summary, group and level. Optional group filter. Much smaller than tools/list of every schema.
+Use when: After get_site, to see what you can call. When looking for a tool by job ("settings", "menu") without loading every schema.
+Not when: You already know the tool name and need its schema: use describe_op. You need full schemas for a whole group: use load_tools with groups.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `ops[]` (name, summary, group, level), `total`, `next_steps`.
+Example: {"group":"content"}
+```
+
+## describe_op
+
+**Full input schema, description and example for one tool.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/ops/describe`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string (max 64 chars) | yes | The tool name from list_ops, like "edit_text" or "update_settings". |
+
+### Description sent to the AI
+
+```text
+Full input schema, description and example for one tool. Returns everything tools/list would for one operation: description, JSON Schema, annotations and the documented example. Says whether this token may call it.
+Use when: list_ops named a tool and you need its arguments before calling it.
+Not when: You want every callable name: use list_ops. You want schemas for a whole group: use load_tools with groups.
+First: A tool name from list_ops (or one you already know).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).
+Errors: not_found: No tool has that name. Use list_ops.
+Example: {"name":"edit_text"}
 ```
 
 ## list_pages

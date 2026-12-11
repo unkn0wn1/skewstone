@@ -4,11 +4,13 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **102** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **104** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
 | `get_site` | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| `list_ops` | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
+| `describe_op` | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | `list_pages` | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | `get_page` | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `get_site_part` | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
@@ -91,7 +93,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **102** tools
 | `create_redirect` | site_ops | manage | `POST /agent/v1/manage/redirects/create` | Add a redirect from an old address to a new one. |
 | `delete_redirect` | site_ops | manage | `POST /agent/v1/manage/redirects/delete` | Delete a redirect. |
 | `list_embeds` | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
-| `create_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register a donation form or embed. |
+| `create_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
 | `delete_page` | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
 | `list_deleted_pages` | site_ops | read | `GET /agent/v1/manage/pages/deleted` | List pages in the bin. |
 | `restore_deleted_page` | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Bring a page back from the bin as a draft. |

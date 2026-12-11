@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { auditEvents } from '../server/db/schema'
 import { callOperation } from '../server/services/agent/operations'
 import { toolList } from '../server/services/agent/mcp'
+import { TOOL_GROUPS } from '../shared/agent/toolsets'
 import { PUBLISH_ALL, drain, world, type World } from './agent-helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
@@ -36,7 +37,7 @@ describe('home page by slug ""', () => {
   })
 
   it('the docs say so, and no longer say site-wide CSS has no agent tool', () => {
-    const text = JSON.stringify(toolList())
+    const text = JSON.stringify(toolList([...TOOL_GROUPS]))
     expect(text).toContain('makes the home page (/)')
     expect(text).not.toContain('Site-wide CSS has no agent tool')
   })

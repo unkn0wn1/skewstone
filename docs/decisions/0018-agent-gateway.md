@@ -96,7 +96,11 @@ The tool table now has two groups: content tools (drafts, changes, publish, undo
 
 ## Amendment, 2 December 2026 (fourth): tool groups on the MCP door
 
-The full tool list (94 tools, about 62k tokens) is too much to load by default. MCP `tools/list` now shows the `content` group (about 35k tokens with the helpers), and the site-management tools sit in `site_admin`, `design`, `plugins` and `site_ops` (`shared/agent/toolsets.ts`, grouped by their rule action). A client picks groups in the address (`/agent/mcp?tools=all` or `?tools=site_admin,design`), because every MCP client can set a URL and the server is stateless. On request, `load_tools` returns the schemas of hidden groups and `call_tool` runs any tool by name, because many clients only refresh the list on reconnect and this server sends no `list_changed` notifications. Listing is not a permission: every tool is callable and goes through the same checks. REST is unchanged.
+The full tool list (94 tools, about 62k tokens) is too much to load by default. MCP `tools/list` first showed the `content` group (about 35k tokens with the helpers), with site-management tools in `site_admin`, `design`, `plugins` and `site_ops` (`shared/agent/toolsets.ts`). A client picks groups in the address (`/agent/mcp?tools=all` or `?tools=site_admin,design`). On request, `load_tools` / `call_tool` cover hidden groups. Listing is not a permission. REST is unchanged.
+
+## Amendment, 11 December 2026: cheap role-filtered discovery
+
+Default `tools/list` is now the core set (`get_site`, `list_ops`, `describe_op`, plus `load_tools` / `call_tool`, about 2k tokens). `list_ops` returns the name index filtered by the principal's `can()` rights and unscoped deny rules; `describe_op` returns one full schema. Empty `load_tools` no longer dumps every tool name (use `list_ops`). `?tools=content` still lists the content group. Invoke still re-checks access.
 
 ## Amendment, 7 December 2026: tokens mint tokens
 

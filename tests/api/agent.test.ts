@@ -206,11 +206,11 @@ describe('MCP', () => {
     expect(init.body.result.instructions).toContain('get_site')
     expect((await mcp('notifications/initialized', undefined, null)).status).toBe(202)
     const tools = await mcp('tools/list')
-    expect(tools.body.result.tools.length).toBeGreaterThanOrEqual(29)
+    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['get_site', 'list_ops', 'describe_op', 'load_tools', 'call_tool'])
     expect(tools.body.result.tools[0].inputSchema.type).toBe('object')
-    // Content tools by default; ?tools=all lists the site-management groups too. Every tool is callable either way.
+    // Core discovery by default; ?tools=all lists every schema. Every tool is callable either way.
     const listed = tools.body.result.tools.map((t: { name: string }) => t.name)
-    expect(listed).toContain('load_tools')
+    expect(listed).toContain('list_ops')
     expect(listed).not.toContain('update_settings')
     const allTools = await json(await agent('/agent/mcp?tools=all', { method: 'POST', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' } }))
     const every = allTools.body.result.tools.map((t: { name: string }) => t.name)
@@ -223,6 +223,11 @@ describe('MCP', () => {
     const r = await tool('get_site')
     expect(r.isError).toBe(false)
     expect(r.structuredContent.you.token_name).toBe('Claude, emergencies')
+    const listedOps = await tool('list_ops', {})
+    expect(listedOps.isError).toBe(false)
+    // This token is the takedown preset: edit_text is denied; remove_link stays callable.
+    expect(listedOps.structuredContent.ops.some((o: { name: string }) => o.name === 'edit_text')).toBe(false)
+    expect(listedOps.structuredContent.ops.some((o: { name: string }) => o.name === 'remove_link')).toBe(true)
     const err = await tool('get_page', { path: '/missing' })
     expect(err.isError).toBe(true)
     expect(err.content[0].text).toMatch(/^ERROR not_found/)

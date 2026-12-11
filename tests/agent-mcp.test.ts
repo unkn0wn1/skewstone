@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../server/services/errors'
-import { handleRpc, parseRpc, toolGroup, toolList, type RpcRequest } from '../server/services/agent/mcp'
-import { DEFAULT_TOOL_GROUPS, TOOL_GROUPS } from '../shared/agent/toolsets'
+import { handleRpc, parseRpc, toolList, type RpcRequest } from '../server/services/agent/mcp'
+import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS } from '../shared/agent/toolsets'
 import { PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS } from '../server/services/agent/mcp-docs'
 import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
 import { getSite } from '../server/services/agent/gateway'
@@ -26,12 +26,14 @@ describe('the documentation an AI reads', () => {
 
   it('keeps the whole tool list inside its share of the agent context budget', () => {
     // 22 Nov 2026: 128k tokens for everything an agent loads, split per item in shared/agent/context-budget.ts.
-    const tools = JSON.stringify(toolList())
+    const tools = JSON.stringify(toolList([...TOOL_GROUPS]))
     expect(tools.length).toBeLessThan(budgetChars(AGENT_BUDGET_TOKENS.toolList))
-    // The default list (content group plus the two helpers) is what most connections load.
-    const shown = JSON.stringify(toolList(DEFAULT_TOOL_GROUPS))
+    // The default list (core discovery plus the two helpers) is what most connections load.
+    const shown = JSON.stringify(toolList())
     expect(shown.length).toBeLessThan(budgetChars(DEFAULT_TOOL_LIST_TOKENS))
-    expect(shown.length).toBeLessThan(tools.length * 0.65)
+    expect(shown.length).toBeLessThan(tools.length * 0.05)
+    // Explicit content group is still under the old half-list ceiling.
+    expect(JSON.stringify(toolList(DEFAULT_TOOL_GROUPS)).length).toBeLessThan(tools.length * 0.65)
   })
 
   it('fits strict clients: every description within 2048 characters, and its first line within 1000 bytes', () => {
@@ -116,13 +118,14 @@ describe('MCP protocol', () => {
   it('lists tools, resources and prompts', async () => {
     const w = await world()
     const tools = (handleRpc(w.ctx, w.agent, rpc('tools/list')) as any).result.tools
-    // By default: the content tools, then load_tools and call_tool.
-    expect(tools.map((t: any) => t.name)).toEqual([...OPERATIONS.filter((o) => toolGroup(o) === 'content').map((o) => o.name), 'load_tools', 'call_tool'])
-    expect(tools.length).toBe(toolList(DEFAULT_TOOL_GROUPS).length)
+    // By default: core discovery, then load_tools and call_tool.
+    expect(tools.map((t: any) => t.name)).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
+    expect(tools.length).toBe(toolList().length)
     const all = (handleRpc(w.ctx, w.agent, rpc('tools/list'), { groups: TOOL_GROUPS }) as any).result.tools
     expect(all.map((t: any) => t.name)).toEqual(OPERATIONS.map((o) => o.name))
     expect(tools.find((t: any) => t.name === 'get_site').annotations.readOnlyHint).toBe(true)
-    expect(tools.find((t: any) => t.name === 'publish_change').annotations.destructiveHint).toBe(true)
+    const contentList = toolList(DEFAULT_TOOL_GROUPS)
+    expect(contentList.find((t) => t.name === 'publish_change')!.annotations.destructiveHint).toBe(true)
     const res = (handleRpc(w.ctx, w.agent, rpc('resources/list')) as any).result.resources
     expect(res.map((r: any) => r.uri)).toContain('sitebuilder://guide/overview')
     const read = (handleRpc(w.ctx, w.agent, rpc('resources/read', { uri: 'sitebuilder://recipe/take-a-link-down' })) as any).result.contents[0]
