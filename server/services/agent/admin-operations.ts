@@ -1,7 +1,7 @@
 // Site-management tools: everything a person can do in the builder that is not editing page content. Each one calls the
 // same core service as the builder's own API, with the token owner's actor and the same `can` check, so an agent has
 // exactly its owner's access (ADR 0005, amended 2 Dec 2026: full equality of tools). Only a deny rule the owner wrote
-// can close an area to a token (callOperation checks `manageDenial`). Secrets are write-only: nothing here returns one.
+// can close an area to a token (invoke checks `manageDenial`). Secrets are write-only: nothing here returns one.
 //
 // Tokens act with their owner's full rights, minting included (Spencer, 7 Dec 2026): an admin or operator token can
 // create_token and rotate_token, and gets the new secret back once, never above its own rights (services/agent/tokens.ts).

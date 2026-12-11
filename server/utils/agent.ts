@@ -5,7 +5,7 @@ import { clientIp } from './client-ip'
 import type { ServiceCtx } from '../services/context'
 import { AppError } from '../services/errors'
 import { authenticateAgent, type SignedInAgent } from '../services/agent/tokens'
-import { OPERATIONS, callOperation, type Operation } from '../services/agent/operations'
+import { OPERATIONS, agentPrincipal, invoke, type Operation } from '../services/agent/operations'
 import { hit } from './rate-limit'
 import { demoAgentConfigured, isDemoAgentRequest } from '../services/demo-agent'
 
@@ -107,5 +107,5 @@ export async function runRest(event: H3Event, agent: SignedInAgent, ctx: Service
     input = { ...((body as Record<string, unknown> | undefined) ?? {}) }
   }
   Object.assign(input, params)
-  return callOperation(ctx, agent, op.name, input)
+  return invoke(ctx, agentPrincipal(agent), op.name, input)
 }

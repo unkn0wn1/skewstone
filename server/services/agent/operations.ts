@@ -16,6 +16,10 @@ import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import { ADMIN_OPERATIONS } from './admin-operations'
 import { tokenRules } from './tokens'
+import { agentPrincipal, requireAgent, type Principal } from './principal'
+
+export type { Principal } from './principal'
+export { agentPrincipal, actorOf, requireAgent } from './principal'
 
 /** read: nothing changes. draft: saved as a draft inside a change. decide: publishes or discards a change. manage: a site-management tool (settings, users, brand, plugins ...) with the effect its description states. */
 export type OperationLevel = 'read' | 'draft' | 'decide' | 'manage'
@@ -965,8 +969,12 @@ function recordManageCall(ctx: ServiceCtx, agent: SignedInAgent, name: string, i
   else log()
 }
 
-/** Run one operation for a signed-in agent: validate, rate limit, run, and record blocked attempts. */
-export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: string, raw: unknown): unknown {
+/**
+ * Middle-tier entry: Zod validate → access / rate limits / deny rules → handler → audit envelope.
+ * Adapters (MCP, agent REST, later GUI/chat) must call this and nothing else for gateway ops.
+ */
+export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
+  const agent = requireAgent(principal)
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
   const parsed = o.input.safeParse(raw ?? {})
@@ -999,4 +1007,9 @@ export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: strin
     noteBlocked(ctx, agent, name, error)
     throw error
   }
+}
+
+/** Thin alias for invoke(agentPrincipal(agent), …). Prefer invoke; remove once remaining callers migrate. */
+export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: string, raw: unknown): unknown {
+  return invoke(ctx, agentPrincipal(agent), name, raw)
 }
