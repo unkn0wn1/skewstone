@@ -134,6 +134,10 @@ Builder redirects, embeds, media delete, page bin/unpublish/versions, memory, au
 
 Builder pages list/create/get/publish/submit/checkpoint/version-get, admin agent-changes, reviews and preview-links call `invoke(guiPrincipal(actor), …)`. `list_pages` / `get_page` / `create_page` gain builder-shaped `runGui`. Publish, checkpoint, version get, admin changes, reviews and preview-links are `GUI_ONLY_OPERATIONS` (people-only or builder shapes with no MCP twin).
 
+## Amendment, 11 December 2026: GUI site-parts / media / domains as thin adapters
+
+Builder site-parts, domains, sites, media (except binary view/files streaming), and multipart plugin archive install call `invoke(guiPrincipal(actor), …)`. Multipart routes parse the form then pass buffers into `upload_media` / `install_plugin_archive`. `add_site_part` / `list_media` / `upload_media` gain builder `runGui`. Site-part OT/publish, domains/sites, media get/patch/crop/alt, and archive install are `GUI_ONLY` or GUI-shaped as needed.
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

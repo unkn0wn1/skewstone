@@ -1,17 +1,14 @@
-import { z } from 'zod'
-import { ALT_TEXT_BATCH_LIMIT, suggestAltForMediaBatch } from '../../../services/alt-text'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, parseBody, requireActor } from '../../../utils/api'
-import { mediaDir } from '../../../utils/state'
+import { z } from 'zod'
 
 const bodySchema = z
   .object({
-    ids: z.array(z.string().min(1).max(64)).max(ALT_TEXT_BATCH_LIMIT).optional(),
-    limit: z.number().int().min(1).max(ALT_TEXT_BATCH_LIMIT).optional(),
+    ids: z.array(z.string().min(1).max(64)).max(20).optional(),
+    limit: z.number().int().min(1).max(20).optional(),
   })
   .strict()
 
-export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  const body = await parseBody(event, bodySchema)
-  return suggestAltForMediaBatch(ctx, actor, { mediaDir: mediaDir(ctx), ids: body.ids, limit: body.limit })
-})
+export default defineApi(async (event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'suggest_media_alt_batch', await parseBody(event, bodySchema)),
+)

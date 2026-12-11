@@ -1,12 +1,12 @@
 import { getRequestHeader, readMultipartFormData } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { AppError } from '../../../services/errors'
-import { uploadMedia, uploadRequestCap } from '../../../services/media'
-import { defineApi, requireCan } from '../../../utils/api'
-import { mediaDir } from '../../../utils/state'
+import { uploadRequestCap } from '../../../services/media'
+import { defineApi, requireActor } from '../../../utils/api'
 
-// Multipart upload with one "file" field. The type is checked from the file's content, not its name.
+// Multipart parse only; upload goes through invoke with the file buffer.
 export default defineApi(async (event, ctx) => {
-  const actor = requireCan(event, 'media.upload')
+  const actor = requireActor(event)
   const length = Number(getRequestHeader(event, 'content-length') ?? 0)
   const cap = uploadRequestCap(ctx)
   if (length > cap + 64 * 1024) {
@@ -16,5 +16,5 @@ export default defineApi(async (event, ctx) => {
   const parts = await readMultipartFormData(event)
   const file = parts?.find((p) => p.name === 'file' && p.filename)
   if (!file) throw new AppError('validation_failed', 'Choose an image to upload.', [{ path: 'file', message: 'Needed.' }])
-  return uploadMedia(ctx, actor, { filename: file.filename!, data: file.data, mediaDir: mediaDir(ctx) })
+  return invoke(ctx, guiPrincipal(actor), 'upload_media', { filename: file.filename!, data: Buffer.from(file.data) })
 })

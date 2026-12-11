@@ -1,11 +1,9 @@
 import { getRequestHeader, readMultipartFormData } from 'h3'
 import { PLUGIN_ARCHIVE_MAX_BYTES } from '../../../../shared/plugins/limits'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { AppError } from '../../../services/errors'
-import { installPluginArchive } from '../../../services/plugins/install'
-import { defineApi, requireCan } from '../../../utils/api'
+import { defineApi, requireActor } from '../../../utils/api'
 
-// Multipart fields are "archive", an optional "signature", and optional trustScripts / confirmOrigins
-// ("true", "1" or "on"). Not the media field name "file".
 function formFlag(parts: { name?: string; data: Buffer }[] | undefined, name: string): boolean {
   const part = parts?.find((item) => item.name === name)
   if (!part?.data?.length) return false
@@ -13,8 +11,9 @@ function formFlag(parts: { name?: string; data: Buffer }[] | undefined, name: st
   return text === 'true' || text === '1' || text === 'on'
 }
 
+// Multipart parse only; install goes through invoke with archive buffer + flags.
 export default defineApi(async (event, ctx) => {
-  const actor = requireCan(event, 'plugin.install')
+  const actor = requireActor(event)
   const length = Number(getRequestHeader(event, 'content-length') ?? 0)
   if (length > PLUGIN_ARCHIVE_MAX_BYTES + 64 * 1024) {
     throw new AppError('validation_failed', 'That archive is too big.', [{ path: 'archive', message: 'That archive is too big.' }])
@@ -29,8 +28,9 @@ export default defineApi(async (event, ctx) => {
   if (signature?.data && signature.data.length > 16 * 1024) {
     throw new AppError('validation_failed', 'That signature file is too big.', [{ path: 'signature', message: 'That signature file is too big.' }])
   }
-  const signatureBytes = signature?.data?.length ? Buffer.from(signature.data) : null
-  return installPluginArchive(ctx, actor, Buffer.from(archive.data), signatureBytes, {
+  return invoke(ctx, guiPrincipal(actor), 'install_plugin_archive', {
+    archive: Buffer.from(archive.data),
+    signature: signature?.data?.length ? Buffer.from(signature.data) : null,
     trustScripts: formFlag(parts, 'trustScripts'),
     confirmOrigins: formFlag(parts, 'confirmOrigins'),
   })
