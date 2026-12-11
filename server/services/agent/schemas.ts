@@ -60,7 +60,7 @@ const scope = {
   skip_blocked: z
     .boolean()
     .optional()
-    .meta({ description: 'Default false. A page that is waiting for approval or being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.' }),
+    .meta({ description: 'Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.' }),
 }
 
 const empty = z.object({}).strict()

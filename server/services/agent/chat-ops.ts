@@ -1,5 +1,6 @@
 // Chat-facing OPERATION handlers and the thin alias table (chat tool name → registry op).
-// Builder chat keeps camelCase tool names for the harness (PR8 renames); invoke always uses registry names.
+// Chat harness names stay stable for ADR 0012 session allowlists; many also exist as registry `aliases`
+// so MCP/REST can call the same handler. Invoke always resolves to the canonical Operation.
 // Page mutators share applyPageOps with the agent gateway (same InternalOp shape, including component defaults).
 import { and, eq, isNull, like } from 'drizzle-orm'
 import { ratioFromSize } from '../../../shared/crop'

@@ -5,6 +5,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **Agent naming (PR8):** registry ops accept chat/legacy aliases (`add_block` → `add_component`, …); `publish_page_type` replaces `make_page_type_live` (alias kept); embeds use deny action `manage_embeds`; `get_job` sits in `site_admin` without a backups deny action; stale approval / never-list / “94 tools” wording cleaned up.
 - **HSTS and Permissions-Policy:** the shipped public nginx, multisite edge and demo public site now send `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`, no `preload`; only on requests that arrived over TLS) and a `Permissions-Policy` that turns off camera, microphone, geolocation, payment, USB and other powerful features. The security and hosting docs no longer say the origin nginx leaves HSTS to the TLS terminator.
 - **Published-page clickjacking headers:** `frame-ancestors 'none'` is no longer in the page CSP `<meta>` (browsers ignore it there). The release `csp.map` and the shipped public nginx, multisite edge and demo public site send it as an HTTP header, with `X-Frame-Options: DENY`.
 - **Social previews:** published pages now emit `og:description` (when the page has a description) and `twitter:card` (`summary_large_image` when there is a social image, otherwise `summary`).

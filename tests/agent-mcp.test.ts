@@ -76,13 +76,14 @@ describe('the documentation an AI reads', () => {
     for (const e of ERROR_CATALOG) expect(new AppError(e.code, 'x').status, e.code).toBe(e.http)
     const names = new Set(OPERATIONS.map((o) => o.name))
     for (const o of OPERATIONS) for (const code of Object.keys(o.doc.errors ?? {})) expect(ERROR_CATALOG.some((e) => e.code === code), `${o.name}: ${code}`).toBe(true)
-    // Recipes and instructions only name tools that exist.
+    // Recipes and instructions only name tools that exist (prompt names like publish_or_ask are not tools).
     const tools = [...names]
+    const promptNames = new Set(PROMPTS.map((p) => p.name))
     const fields = new Set(OPERATIONS.flatMap((o) => Object.keys((inputJsonSchema(o).properties ?? {}) as object)))
     for (const text of [SERVER_INSTRUCTIONS, ...RECIPES.map((r) => r.steps)]) {
       for (const m of text.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)) {
         const w = m[1]!
-        if (fields.has(w)) continue
+        if (fields.has(w) || promptNames.has(w)) continue
         const looksLikeTool = tools.some((t) => t.split('_')[0] === w.split('_')[0] && w.split('_').length === t.split('_').length)
         if (looksLikeTool && /^(get|list|search|find|edit|remove|replace|insert|add|move|set|create|request|publish|discard|undo|preview|rename)_/.test(w)) expect(names.has(w), `unknown tool "${w}"`).toBe(true)
       }

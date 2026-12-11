@@ -9,6 +9,7 @@
 import { z } from 'zod'
 import { ROLES_WITH_NONE, can, type Action } from '../../../shared/roles'
 import type { ManageAction } from '../../../shared/agent/rules'
+import type { ToolGroup } from '../../../shared/agent/toolsets'
 import { agentRuleSchema } from '../../../shared/agent/rules'
 import { settingsPatchSchema } from '../../../shared/settings'
 import { templateRulesSchema } from '../../../shared/templates'
@@ -204,7 +205,11 @@ function publishLimited<T>(ctx: ServiceCtx, agent: SignedInAgent, send: () => T)
 
 interface M<T extends z.ZodType> {
   name: string
-  action: ManageAction
+  aliases?: readonly string[]
+  /** Omit for tools that are not deny-ruled by a manage_* action (e.g. get_job). */
+  action?: ManageAction
+  /** MCP group when action is omitted or should not decide the group. */
+  group?: ToolGroup
   read?: boolean
   method?: 'GET' | 'POST'
   path: string
@@ -274,7 +279,18 @@ const m = <T extends z.ZodType>(o: M<T>): Operation => {
     ...(o.errors ? { errors: o.errors } : {}),
     example: { input: o.example, note: o.exampleNote ?? 'The owner asked for this.' },
   }
-  return { name: o.name, level: read ? 'read' : 'manage', action: o.action, method: o.method ?? (read ? 'GET' : 'POST'), path: o.path, input: described(o.input), run: o.run as Operation['run'], doc }
+  return {
+    name: o.name,
+    ...(o.aliases ? { aliases: o.aliases } : {}),
+    level: read ? 'read' : 'manage',
+    ...(o.action ? { action: o.action } : {}),
+    ...(o.group ? { group: o.group } : {}),
+    method: o.method ?? (read ? 'GET' : 'POST'),
+    path: o.path,
+    input: described(o.input),
+    run: o.run as Operation['run'],
+    doc,
+  }
 }
 
 const wantsRepo = (e: unknown): never => {
@@ -510,18 +526,18 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'define_page_type', action: 'manage_brand', path: '/manage/page-types/create', input: z.object({ key: z.string().trim().max(40).meta({ description: 'A short key like "campaign": letters, numbers and hyphens, starting with a letter.' }), rules: templateRulesSchema.meta({ description: 'The rules; copy the shape from get_page_type.' }), reason }).strict(),
     run: (ctx, agent, input) => createTemplateDraft(ctx, actorOf(agent), { key: input.key, rules: input.rules }),
     summary: 'Create a new page type (template) as a draft.',
-    what: 'Creates a page type with its rules. Not live until make_page_type_live.', use: 'The person wants a new kind of page with its own allowed sections.', not: 'You want to change an existing one (update_page_type).',
-    effect: 'Saves a DRAFT page type. Nothing is live until make_page_type_live.', returns: '`id`, `key`, `label`.', example: { key: 'event', rules: { label: 'Event', allowedBlocks: ['Hero', 'RichText'] }, reason: 'The owner asked for an event page type.' },
+    what: 'Creates a page type with its rules. Not live until publish_page_type.', use: 'The person wants a new kind of page with its own allowed sections.', not: 'You want to change an existing one (update_page_type).',
+    effect: 'Saves a DRAFT page type. Nothing is live until publish_page_type.', returns: '`id`, `key`, `label`.', example: { key: 'event', rules: { label: 'Event', allowedBlocks: ['Hero', 'RichText'] }, reason: 'The owner asked for an event page type.' },
   }),
   m({
     name: 'update_page_type', action: 'manage_brand', path: '/manage/page-types/update', input: z.object({ ...I.pageTypeRef, set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Rule fields to set, merged over the draft at the top level.' }), unset: z.array(z.string().max(40)).max(20).optional(), reason }).strict(),
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); const cur = getTemplate(ctx, row.id); return editTemplate(ctx, actorOf(agent), row.id, cur.revision, merge(cur.doc as unknown as Record<string, unknown>, input.set, input.unset)) },
-    summary: 'Change a page type\'s rules (draft).', what: 'Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until make_page_type_live.',
-    use: 'The person asked to change which sections a page type allows or requires.', not: 'You want it live straight away (follow with make_page_type_live).',
-    effect: 'Saves a DRAFT. Nothing is live until make_page_type_live.', returns: 'The new `revision` and `doc`.', example: { key: 'campaign', set: { label: 'Campaign page' }, reason: 'The owner asked to rename the type.' },
+    summary: 'Change a page type\'s rules (draft).', what: 'Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until publish_page_type.',
+    use: 'The person asked to change which sections a page type allows or requires.', not: 'You want it live straight away (follow with publish_page_type).',
+    effect: 'Saves a DRAFT. Nothing is live until publish_page_type.', returns: 'The new `revision` and `doc`.', example: { key: 'campaign', set: { label: 'Campaign page' }, reason: 'The owner asked to rename the type.' },
   }),
   m({
-    name: 'make_page_type_live', action: 'manage_brand', path: '/manage/page-types/publish', input: z.object({ ...I.pageTypeRef, note, reason }).strict(),
+    name: 'publish_page_type', aliases: ['make_page_type_live'], action: 'manage_brand', path: '/manage/page-types/publish', input: z.object({ ...I.pageTypeRef, note, reason }).strict(),
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); return publishLimited(ctx, agent, () => publishTemplate(ctx, actorOf(agent), row.id, { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish a page type draft.', what: 'Runs the same publish as the page type screen, as the token owner.',
     use: 'The person confirmed the page type draft should go live.', not: 'There is no draft.', effect: 'LIVE. The page type changes at once.', returns: '`publishId`, `summary`, `warnings`.',
@@ -675,13 +691,13 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. Applies after the next rebuild.', returns: 'The result.', hint: HINT_DELETE_REDIRECT(), example: { redirect_id: 'rdr_01K...', reason: 'The owner asked to remove it.' },
   }),
   m({
-    name: 'list_embeds', action: 'manage_redirects', read: true, path: '/manage/embeds', input: none,
+    name: 'list_embeds', action: 'manage_embeds', read: true, path: '/manage/embeds', input: none,
     run: (ctx, agent) => { need(agent, 'embed.read', 'read embeds'); return { items: listEmbeds(ctx) } },
     summary: 'List registered donation forms and embeds.', what: 'Returns each registered embed with its provider, name and config.', use: 'Before adding a donation form to a page (you need its id).', not: 'You want section types (list_components).',
     returns: '`items`.', example: {},
   }),
   m({
-    name: 'create_embed', action: 'manage_redirects', path: '/manage/embeds/create', input: I.createEmbed,
+    name: 'create_embed', action: 'manage_embeds', path: '/manage/embeds/create', input: I.createEmbed,
     run: (ctx, agent, input) => createEmbed(ctx, actorOf(agent), input),
     summary: 'Register an embed or donation form.',
     what: 'Registers an embed for sections.',
@@ -761,7 +777,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'List the assistant\'s saved memory (site and the owner\'s own).', what: 'Returns the short notes the builder assistant keeps about this site and its owner.', use: 'The person asks what the assistant remembers.', not: 'You want the personality (get_site).', returns: '`items`.', example: {},
   }),
   m({
-    name: 'add_memory', action: 'manage_memory', path: '/manage/memory/add', input: I.addMemory,
+    name: 'add_memory', aliases: ['remember'], action: 'manage_memory', path: '/manage/memory/add', input: I.addMemory,
     run: (ctx, agent, input) => ({ entry: addMemory(ctx, actorOf(agent), { scope: input.scope, text: input.text }) }),
     summary: 'Save a short note in the assistant\'s memory.', what: 'Saves a note of up to 300 characters. Site notes need an admin owner.', use: 'The person asked you to remember something for the assistant.', not: 'It is a personality instruction (update_soul).',
     effect: 'LIVE. Saved at once; the assistant reads it from now on.', returns: '`entry`.', example: { scope: 'site', text: 'We say "supporters", not "donors".', reason: 'The owner asked to remember this.' },
@@ -796,7 +812,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'Start a backup now.', what: 'Queues a backup job; use get_job to follow it.', use: 'The person asked for a backup before a risky change.', not: 'A backup just ran (list_backups).', effect: 'Queues an install-wide backup to the backup folder (encrypted if that is turned on). Nothing on the site changes.', returns: '`jobId`.', example: { reason: 'The owner wants a backup before the rebrand.' },
   }),
   m({
-    name: 'get_job', action: 'manage_backups', read: true, path: '/manage/job', input: I.jobId,
+    name: 'get_job', group: 'site_admin', read: true, path: '/manage/job', input: I.jobId,
     run: (ctx, agent, input) => jobStatus(ctx, actorOf(agent), input.job_id),
     summary: 'Check a background job (a backup, a publish, an email).', what: 'Returns the state of a job you started or, for admins and operators, any job. Status only.', use: 'A tool returned a job id and you want to know if it finished.', not: 'You have no job id.',
     returns: '`id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.', example: { job_id: 'job_01K...' },

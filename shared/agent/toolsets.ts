@@ -32,6 +32,7 @@ export const MANAGE_ACTION_GROUP: Record<string, ToolGroup> = {
   manage_brand: 'design',
   manage_plugins: 'plugins',
   manage_redirects: 'site_ops',
+  manage_embeds: 'site_ops',
   manage_pages: 'site_ops',
   manage_media: 'site_ops',
   rollback_site: 'site_ops',
