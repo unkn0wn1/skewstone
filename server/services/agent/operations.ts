@@ -22,6 +22,7 @@ import { agentPrincipal, chatPrincipal, guiPrincipal, requireAgentToken, type Pr
 import * as Chat from './chat-ops'
 import * as Gui from './gui-ops'
 import { enableGuiOnAdmin, GuiAdmin, GuiI } from './gui-admin'
+import { GuiBrand, GuiBrandI } from './gui-brand'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
@@ -1150,6 +1151,16 @@ gui('rotate_token', GuiAdmin.rotateToken as Operation['runGui'], GuiI.rotateToke
 gui('revoke_token', GuiAdmin.revokeToken as Operation['runGui'], GuiI.revokeToken)
 gui('set_agents_paused', GuiAdmin.setAgentsPaused as Operation['runGui'], GuiI.setAgentsPaused)
 
+// Brand + page types (PR7b): ADMIN ops with builder replace-doc / camelCase inputs.
+gui('get_brand', GuiBrand.getBrand as Operation['runGui'], GuiBrandI.getBrand)
+gui('edit_brand', GuiBrand.applyBrandOps as Operation['runGui'], GuiBrandI.applyBrandOps)
+gui('publish_brand', GuiBrand.publishBrand as Operation['runGui'], GuiBrandI.publishBrand)
+gui('list_brand_versions', GuiBrand.listBrandVersions as Operation['runGui'], GuiBrandI.listBrandVersions)
+gui('get_page_type', GuiBrand.getTemplate as Operation['runGui'], GuiBrandI.getTemplate)
+gui('define_page_type', GuiBrand.createTemplate as Operation['runGui'], GuiBrandI.createTemplate)
+gui('update_page_type', GuiBrand.applyTemplateOps as Operation['runGui'], GuiBrandI.applyTemplateOps)
+gui('make_page_type_live', GuiBrand.publishTemplate as Operation['runGui'], GuiBrandI.publishTemplate)
+
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
@@ -1300,6 +1311,28 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiAdmin.issueUserToken,
     summary: 'Issue an agent token for a person.',
     what: 'Returns the secret once.',
+  }),
+  guiOnly({
+    name: 'list_templates',
+    level: 'read',
+    action: 'manage_brand',
+    method: 'GET',
+    path: '/gui/templates',
+    input: GuiBrandI.listTemplates,
+    runGui: GuiBrand.listTemplates,
+    summary: 'List page types for the builder.',
+    what: 'Builder list shape (items with live / hasUnpublishedChanges).',
+  }),
+  guiOnly({
+    name: 'list_template_versions',
+    level: 'read',
+    action: 'manage_brand',
+    method: 'GET',
+    path: '/gui/templates/versions',
+    input: GuiBrandI.listTemplateVersions,
+    runGui: GuiBrand.listTemplateVersions,
+    summary: 'List saved versions of a page type.',
+    what: 'Version rows for the builder history rail.',
   }),
   op({
     name: 'apply_page_ops',

@@ -1,7 +1,6 @@
-import { getTemplate } from '../../../../services/templates'
-import { defineApi, param, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'template.read')
-  return getTemplate(ctx, param(event, 'id'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'get_page_type', { template_id: param(event, 'id') }),
+)

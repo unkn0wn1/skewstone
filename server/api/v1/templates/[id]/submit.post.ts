@@ -1,8 +1,8 @@
-import { z } from 'zod'
-import { publishTemplate } from '../../../../services/publish-now'
-import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return publishTemplate(ctx, actor, param(event, 'id'), await parseBody(event, z.object({ note: z.string().trim().max(1000).optional() })))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'make_page_type_live', { ...body, template_id: param(event, 'id') })
 })

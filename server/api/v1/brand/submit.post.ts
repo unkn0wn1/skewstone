@@ -1,8 +1,8 @@
-import { z } from 'zod'
-import { publishBrand } from '../../../services/publish-now'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  return publishBrand(ctx, actor, await parseBody(event, z.object({ note: z.string().trim().max(1000).optional() })))
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'publish_brand', body)
 })

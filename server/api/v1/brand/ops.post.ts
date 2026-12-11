@@ -1,11 +1,8 @@
-import { z } from 'zod'
-import { editBrand } from '../../../services/brand'
-import { defineApi, parseBody, requireActor } from '../../../utils/api'
-
-const schema = z.object({ baseRevision: z.number().int().min(0), ops: z.array(z.object({ op: z.literal('replace'), doc: z.record(z.string(), z.unknown()) }).strict()).length(1) }).strict()
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  const { baseRevision, ops } = await parseBody(event, schema)
-  return editBrand(ctx, actor, baseRevision, ops[0]!.doc)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'edit_brand', body)
 })

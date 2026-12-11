@@ -1,7 +1,4 @@
-import { listBrandVersions } from '../../../services/brand'
-import { defineApi, requireCan } from '../../../utils/api'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'brand.edit')
-  return { items: listBrandVersions(ctx) }
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_brand_versions', {}))
