@@ -21,6 +21,7 @@ import { tokenRules } from './tokens'
 import { agentPrincipal, chatPrincipal, guiPrincipal, requireAgentToken, type Principal } from './principal'
 import * as Chat from './chat-ops'
 import * as Gui from './gui-ops'
+import { enableGuiOnAdmin, GuiAdmin, GuiI } from './gui-admin'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 
@@ -76,6 +77,8 @@ export interface Operation {
   surfaces?: OperationSurface[]
   /** When set, the chat path of invoke() parses with this instead of `input` (chat field names / no token-only fields). */
   chatInput?: z.ZodType
+  /** When set, the GUI path of invoke() parses with this instead of `input` (camelCase / no reason). */
+  guiInput?: z.ZodType
   doc: OperationDoc
 }
 
@@ -86,13 +89,14 @@ export function onSurface(o: Operation, surface: OperationSurface): boolean {
   return !o.surfaces || o.surfaces.includes(surface)
 }
 
-const op = <T extends z.ZodType, C extends z.ZodType = T>(
-  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui'> & {
+const op = <T extends z.ZodType, C extends z.ZodType = T, G extends z.ZodType = T>(
+  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> & {
     input: T
     run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown
     runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<C>) => unknown
     chatInput?: C
-    runGui?: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
+    runGui?: (ctx: ServiceCtx, principal: Principal, input: z.output<G>) => unknown
+    guiInput?: G
   },
 ): Operation => o as unknown as Operation
 
@@ -1124,10 +1128,179 @@ enableChatOnAdmin('get_brand', (ctx, principal) => {
   return { revision: b.revision, doc: b.doc, checks: b.checks, state: b.pack.workflowState, has_unpublished_changes: b.pack.draftVersionId !== b.pack.publishedVersionId }
 })
 
-// GUI-only (surfaces: ['gui']): builder OT batch / undo / list. Not in OPERATIONS (MCP/REST/docs).
+// GUI adapters for settings / users / tokens (PR7a): existing ADMIN ops, camelCase inputs, no reason.
+const gui = (name: string, runGui: Operation['runGui'], guiInput?: z.ZodType) => enableGuiOnAdmin(OPERATIONS, name, runGui, guiInput)
+gui('get_settings', GuiAdmin.getSettings as Operation['runGui'], GuiI.getSettings)
+gui('update_settings', GuiAdmin.updateSettings as Operation['runGui'], GuiI.updateSettings)
+gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecret)
+gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
+gui('set_agent_alerts', GuiAdmin.setAgentAlerts as Operation['runGui'], GuiI.setAgentAlerts)
+gui('send_test_email', GuiAdmin.sendTestEmail as Operation['runGui'], GuiI.sendTestEmail)
+gui('test_ai_connection', GuiAdmin.testAiConnection as Operation['runGui'], GuiI.testAiConnection)
+gui('start_google_mail_connect', GuiAdmin.startGoogleMail as Operation['runGui'], GuiI.startGoogleMail)
+gui('disconnect_google_mail', GuiAdmin.disconnectGoogleMail as Operation['runGui'], GuiI.disconnectGoogleMail)
+gui('disconnect_xai_login', GuiAdmin.disconnectXai as Operation['runGui'], GuiI.disconnectXai)
+gui('list_users', GuiAdmin.listUsers as Operation['runGui'], GuiI.listUsers)
+gui('invite_user', GuiAdmin.inviteUser as Operation['runGui'], GuiI.inviteUser)
+gui('update_user', GuiAdmin.updateUser as Operation['runGui'], GuiI.updateUser)
+gui('list_tokens', GuiAdmin.listTokens as Operation['runGui'], GuiI.listTokens)
+gui('create_token', GuiAdmin.createToken as Operation['runGui'], GuiI.createToken)
+gui('update_token', GuiAdmin.updateToken as Operation['runGui'], GuiI.updateToken)
+gui('rotate_token', GuiAdmin.rotateToken as Operation['runGui'], GuiI.rotateToken)
+gui('revoke_token', GuiAdmin.revokeToken as Operation['runGui'], GuiI.revokeToken)
+gui('set_agents_paused', GuiAdmin.setAgentsPaused as Operation['runGui'], GuiI.setAgentsPaused)
+
+// GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
+const guiOnly = <T extends z.ZodType>(o: {
+  name: string
+  level: OperationLevel
+  action?: AgentAction
+  method: 'GET' | 'POST'
+  path: string
+  input: T
+  runGui: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
+  summary: string
+  what: string
+}): Operation =>
+  op({
+    name: o.name,
+    level: o.level,
+    action: o.action,
+    method: o.method,
+    path: o.path,
+    input: o.input,
+    guiInput: o.input,
+    surfaces: ['gui'],
+    allowGui: true,
+    run: () => {
+      throw new AppError('internal', `${o.name} is GUI-only.`)
+    },
+    runGui: o.runGui,
+    doc: {
+      summary: o.summary,
+      what: o.what,
+      useWhen: ['Builder GUI.'],
+      dontUseWhen: ['You are an agent token.'],
+      before: [],
+      effect: (o.level === 'read' ? READ_EFFECT : 'LIVE. ') + GUI_ONLY_EFFECT,
+      returns: 'Same as the matching builder route.',
+      example: { input: {}, note: 'Builder GUI.' },
+    },
+  })
+
 export const GUI_ONLY_OPERATIONS: Operation[] = [
+  guiOnly({
+    name: 'get_soul',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/soul',
+    input: GuiI.getSoul,
+    runGui: GuiAdmin.getSoul,
+    summary: 'Read the AI personality from the builder.',
+    what: 'Returns the stored personality text and limits.',
+  }),
+  guiOnly({
+    name: 'list_soul_proposals',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/soul/proposals',
+    input: GuiI.listSoulProposals,
+    runGui: GuiAdmin.listSoulProposals,
+    summary: 'List AI personality proposals.',
+    what: 'Pending and recent decided proposals for Settings.',
+  }),
+  guiOnly({
+    name: 'approve_soul_proposal',
+    level: 'manage',
+    action: 'manage_settings',
+    method: 'POST',
+    path: '/gui/soul/proposals/approve',
+    input: GuiI.approveSoulProposal,
+    runGui: GuiAdmin.approveSoulProposal,
+    summary: 'Approve an AI personality proposal.',
+    what: 'Applies the proposed text and marks the proposal approved.',
+  }),
+  guiOnly({
+    name: 'reject_soul_proposal',
+    level: 'manage',
+    action: 'manage_settings',
+    method: 'POST',
+    path: '/gui/soul/proposals/reject',
+    input: GuiI.rejectSoulProposal,
+    runGui: GuiAdmin.rejectSoulProposal,
+    summary: 'Reject an AI personality proposal.',
+    what: 'Closes the proposal without changing the live personality.',
+  }),
+  guiOnly({
+    name: 'get_agent_alerts',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/agent-alerts',
+    input: GuiI.getAgentAlerts,
+    runGui: GuiAdmin.getAgentAlerts,
+    summary: 'Read agent alert settings.',
+    what: 'Returns the alert address, events and secret flag.',
+  }),
+  guiOnly({
+    name: 'test_agent_alerts',
+    level: 'manage',
+    action: 'manage_settings',
+    method: 'POST',
+    path: '/gui/agent-alerts/test',
+    input: GuiI.testAgentAlerts,
+    runGui: GuiAdmin.testAgentAlerts,
+    summary: 'Queue a test agent alert.',
+    what: 'Sends one test delivery to the configured address.',
+  }),
+  guiOnly({
+    name: 'list_ai_models',
+    level: 'read',
+    action: 'manage_settings',
+    method: 'GET',
+    path: '/gui/ai/models',
+    input: GuiI.listAiModels,
+    runGui: GuiAdmin.listAiModels,
+    summary: 'List AI models for Settings.',
+    what: 'Curated or live model ids for the model picker.',
+  }),
+  guiOnly({
+    name: 'reset_user_totp',
+    level: 'manage',
+    action: 'manage_users',
+    method: 'POST',
+    path: '/gui/users/reset-totp',
+    input: GuiI.resetUserTotp,
+    runGui: GuiAdmin.resetUserTotp,
+    summary: 'Reset a user\'s two-factor sign-in.',
+    what: 'Clears TOTP so they can enrol again.',
+  }),
+  guiOnly({
+    name: 'list_user_tokens',
+    level: 'read',
+    action: 'manage_tokens',
+    method: 'GET',
+    path: '/gui/users/tokens',
+    input: GuiI.listUserTokens,
+    runGui: GuiAdmin.listUserTokens,
+    summary: 'List one person\'s agent tokens.',
+    what: 'Metadata only for that user\'s non-revoked tokens.',
+  }),
+  guiOnly({
+    name: 'issue_user_token',
+    level: 'manage',
+    action: 'manage_tokens',
+    method: 'POST',
+    path: '/gui/users/tokens/create',
+    input: GuiI.issueUserToken,
+    runGui: GuiAdmin.issueUserToken,
+    summary: 'Issue an agent token for a person.',
+    what: 'Returns the secret once.',
+  }),
   op({
     name: 'apply_page_ops',
     level: 'draft',
@@ -1331,7 +1504,7 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
       if (!o.allowGui || !o.runGui || !onSurface(o, 'gui')) {
         throw new AppError('internal', `invoke() GUI path does not support "${name}".`)
       }
-      const guiParsed = o.input.safeParse(raw ?? {})
+      const guiParsed = (o.guiInput ?? o.input).safeParse(raw ?? {})
       if (!guiParsed.success) throw zodToApp(guiParsed.error, name)
       return (o.runGui as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, guiParsed.data)
     }

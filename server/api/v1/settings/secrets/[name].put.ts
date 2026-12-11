@@ -1,10 +1,8 @@
-import { z } from 'zod'
-import { writeSecret } from '../../../../services/site-admin'
-import { defineApi, param, parseBody, requireActor } from '../../../../utils/api'
+import { readBody } from 'h3'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
-// Write-only: secrets are never returned by the API (docs/15-security.md#secrets).
 export default defineApi(async (event, ctx) => {
-  const actor = requireActor(event)
-  const { value } = await parseBody(event, z.object({ value: z.string().min(1).max(4000) }))
-  return writeSecret(ctx, actor, param(event, 'name'), value)
+  const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'write_secret', { ...body, name: param(event, 'name') })
 })

@@ -1,7 +1,6 @@
-import { resetTotp } from '../../../../../services/two-factor'
-import { defineApi, param, requireCan } from '../../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  resetTotp(ctx, requireCan(event, 'users.manage'), param(event, 'id'))
-  return { ok: true }
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'reset_user_totp', { user_id: param(event, 'id') }),
+)

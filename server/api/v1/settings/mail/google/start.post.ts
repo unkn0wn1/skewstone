@@ -1,4 +1,4 @@
-import { startGoogleConnect } from '../../../../../services/gmail'
-import { defineApi, requireCan } from '../../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../../utils/api'
 
-export default defineApi((event, ctx) => startGoogleConnect(ctx, requireCan(event, 'settings.manage')))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'start_google_mail_connect', {}))

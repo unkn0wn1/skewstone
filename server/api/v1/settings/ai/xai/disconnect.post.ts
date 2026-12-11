@@ -1,4 +1,4 @@
-import { disconnectXaiOauth } from '../../../../../services/xai-oauth'
+import { guiPrincipal, invoke } from '../../../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../../../utils/api'
 
-export default defineApi((event, ctx) => disconnectXaiOauth(ctx, requireActor(event)))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'disconnect_xai_login', {}))

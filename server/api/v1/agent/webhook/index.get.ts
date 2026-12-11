@@ -1,7 +1,4 @@
-import { webhookView } from '../../../../services/agent/webhook'
-import { defineApi, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../utils/api'
 
-export default defineApi((event, ctx) => {
-  requireCan(event, 'settings.manage')
-  return webhookView(ctx)
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'get_agent_alerts', {}))

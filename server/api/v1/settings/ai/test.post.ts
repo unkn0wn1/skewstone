@@ -1,7 +1,4 @@
-import { testAiConnection } from '../../../../services/ai-loop'
-import { defineApi, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../utils/api'
 
-export default defineApi(async (event, ctx) => {
-  requireCan(event, 'settings.manage')
-  return testAiConnection(ctx)
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'test_ai_connection', {}))

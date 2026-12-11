@@ -1,7 +1,4 @@
-import { listXaiModels } from '../../../../services/ai-models'
-import { defineApi, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, requireActor } from '../../../../utils/api'
 
-export default defineApi(async (event, ctx) => {
-  requireCan(event, 'settings.manage')
-  return listXaiModels(ctx)
-})
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_ai_models', {}))
