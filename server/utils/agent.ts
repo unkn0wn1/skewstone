@@ -5,7 +5,7 @@ import { clientIp } from './client-ip'
 import type { ServiceCtx } from '../services/context'
 import { AppError } from '../services/errors'
 import { authenticateAgent, type SignedInAgent } from '../services/agent/tokens'
-import { OPERATIONS, agentPrincipal, invoke, type Operation } from '../services/agent/operations'
+import { OPERATIONS, agentPrincipal, invoke, onSurface, type Operation } from '../services/agent/operations'
 import { hit } from './rate-limit'
 import { demoAgentConfigured, isDemoAgentRequest } from '../services/demo-agent'
 
@@ -73,7 +73,7 @@ interface Route {
   params: string[]
 }
 
-const ROUTES: Route[] = OPERATIONS.map((op) => {
+const ROUTES: Route[] = OPERATIONS.filter((o) => onSurface(o, 'rest')).map((op) => {
   const params: string[] = []
   const src = op.path.replace(/\{(\w+)\}/g, (_m, name: string) => {
     params.push(name)

@@ -8,7 +8,7 @@ import { strippedSoul } from '../soul'
 import { PROMPTS, RESOURCES, SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_TITLE } from './mcp-docs'
 import { structuredError } from './error-catalog'
 import { canCallOperation, toolGroupOf } from './discovery'
-import { OPERATIONS, agentPrincipal, invoke, inputJsonSchema, operationAnnotations, toolDescription, type Operation } from './operations'
+import { OPERATIONS, agentPrincipal, invoke, inputJsonSchema, onSurface, operationAnnotations, toolDescription, type Operation } from './operations'
 import type { SignedInAgent } from './tokens'
 import { CORE_MCP_TOOL_NAMES, TOOL_GROUPS, TOOL_GROUP_LABELS, type ToolGroup, type ToolListSelection } from '../../../shared/agent/toolsets'
 
@@ -60,13 +60,13 @@ function metaTools(hidden: ToolGroup[]) {
 }
 
 function coreToolList() {
-  const listed = CORE_MCP_TOOL_NAMES.map((name) => OPERATIONS.find((o) => o.name === name)).filter((o): o is Operation => !!o).map(toolEntry)
+  const listed = CORE_MCP_TOOL_NAMES.map((name) => OPERATIONS.find((o) => o.name === name && onSurface(o, 'mcp'))).filter((o): o is Operation => !!o).map(toolEntry)
   return [...listed, ...metaTools([...TOOL_GROUPS])]
 }
 
 function groupsToolList(groups: readonly ToolGroup[]) {
   const shown = new Set(groups)
-  const listed = OPERATIONS.filter((o) => shown.has(toolGroup(o))).map(toolEntry)
+  const listed = OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => shown.has(toolGroup(o))).map(toolEntry)
   const hidden = TOOL_GROUPS.filter((g) => !shown.has(g))
   return hidden.length ? [...listed, ...metaTools(hidden)] : listed
 }
@@ -91,7 +91,7 @@ export function loadTools(input: unknown, agent?: SignedInAgent) {
       next_steps: 'Call list_ops for the names this token may use (role- and deny-filtered). Call load_tools with groups to get full schemas, or describe_op for one tool. Then call_tool { name, arguments }.',
     }
   }
-  const inGroup = (g: ToolGroup) => OPERATIONS.filter((o) => toolGroup(o) === g).filter((o) => !agent || canCallOperation(agent, o))
+  const inGroup = (g: ToolGroup) => OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => toolGroup(o) === g).filter((o) => !agent || canCallOperation(agent, o))
   return {
     groups: wanted.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g], tools: inGroup(g).map(toolEntry) })),
     next_steps: 'Call these with call_tool { name, arguments }, or by name if your client allows it. Each still checks your owner\'s access and deny rules.',

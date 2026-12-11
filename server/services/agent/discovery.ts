@@ -5,6 +5,7 @@ import { isManageAction, manageDenial, type AgentAction, type AgentRule, type Ma
 import { CORE_MCP_TOOL_NAMES, MANAGE_ACTION_GROUP, type ToolGroup } from '../../../shared/agent/toolsets'
 import { tokenRules, type SignedInAgent } from './tokens'
 import type { Operation, OperationLevel } from './operations'
+import type { ActingAs } from '../context'
 
 /** @deprecated Prefer CORE_MCP_TOOL_NAMES from shared/agent/toolsets. */
 export const CORE_MCP_TOOLS = CORE_MCP_TOOL_NAMES
@@ -124,6 +125,12 @@ export function canCallOperation(agent: SignedInAgent, o: Operation): boolean {
   return true
 }
 
+/** Role check only (operationRight + can): no token access, rate limits or deny rules. For chat, which has no token. */
+export function canCallAsActor(actor: ActingAs, o: Operation): boolean {
+  const right = operationRight(o)
+  return right === null || can(actor, right)
+}
+
 export interface OpIndexEntry {
   name: string
   summary: string
@@ -133,6 +140,7 @@ export interface OpIndexEntry {
 
 export function listOpsFor(agent: SignedInAgent, operations: readonly Operation[], group?: ToolGroup): { ops: OpIndexEntry[]; total: number } {
   const ops = operations
+    .filter((o) => !o.surfaces || o.surfaces.some((s) => s === 'mcp' || s === 'rest'))
     .filter((o) => canCallOperation(agent, o))
     .filter((o) => !group || toolGroupOf(o) === group)
     .map((o) => ({ name: o.name, summary: o.doc.summary, group: toolGroupOf(o), level: o.level }))
