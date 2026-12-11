@@ -3,7 +3,6 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { agentSoulProposals, auditEvents, sites } from '../server/db/schema'
-import { callOperation } from '../server/services/agent/operations'
 import { authenticateAgent } from '../server/services/agent/tokens'
 import { updateUser } from '../server/services/users'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal, soulBaseHash } from '../server/services/soul-proposals'
@@ -11,7 +10,7 @@ import { getSoul, saveSoul } from '../server/services/soul'
 import { AGENT_ACTIONS, MANAGE_ACTIONS } from '../shared/agent/rules'
 import { readSettings } from '../shared/settings'
 import { SOUL_CHAR_LIMIT } from '../shared/soul'
-import { addToken, code, world, type World } from './agent-helpers'
+import { addToken, code, world, type World, callOperation } from './agent-helpers'
 
 const REASON = 'The owner asked for a warmer, shorter voice.'
 const call = (w: World, name: string, input: Record<string, unknown>, agent = w.agent) => callOperation(w.ctx, agent, name, input) as any

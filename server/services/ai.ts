@@ -64,16 +64,6 @@ export function getAiSession(ctx: ServiceCtx, actor: ActingAs, id: string): AiSe
   return s
 }
 
-export function findActiveAiSession(ctx: ServiceCtx, actor: ActingAs, taskType: TaskType, targetId: string): AiSession | null {
-  return (
-    ctx.db
-      .select()
-      .from(aiSessions)
-      .where(and(eq(aiSessions.siteId, ctx.siteId), eq(aiSessions.userId, actor.id), eq(aiSessions.taskType, taskType), eq(aiSessions.targetId, targetId), eq(aiSessions.state, 'active')))
-      .get() ?? null
-  )
-}
-
 export function listAiMessages(ctx: ServiceCtx, sessionId: string) {
   return ctx.db.select().from(aiMessages).where(eq(aiMessages.sessionId, sessionId)).orderBy(asc(aiMessages.createdAt)).all()
 }

@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { agentTokens, auditEvents, users } from '../server/db/schema'
 import { createUser } from '../server/services/auth'
-import { callOperation } from '../server/services/agent/operations'
 import { authenticateAgent, createAgentToken, TOKEN_DEFAULT_EXPIRY_DAYS } from '../server/services/agent/tokens'
-import { addToken, code, world, type World } from './agent-helpers'
+import { addToken, code, world, type World, callOperation } from './agent-helpers'
 
 const REASON = 'The owner asked for a publisher and their token.'
 const call = (w: World, name: string, input: Record<string, unknown> = {}, agent = w.agent) => callOperation(w.ctx, agent, name, { reason: REASON, ...input }) as any

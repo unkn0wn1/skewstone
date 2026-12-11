@@ -6,8 +6,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { auditEvents, media } from '../server/db/schema'
 import { MAX_PENDING_IMPORTS, UPLOAD_CALL_MAX_BYTES } from '../server/services/agent/media'
-import { callOperation } from '../server/services/agent/operations'
-import { code, world, type World } from './agent-helpers'
+import { code, world, type World, callOperation } from './agent-helpers'
 
 const REASON = 'The owner sent these photos for the site.'
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any

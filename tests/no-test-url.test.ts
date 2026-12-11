@@ -5,9 +5,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hasAddress } from '../server/services/address'
-import { callOperation } from '../server/services/agent/operations'
 import { updateSettings } from '../server/services/settings'
-import { world } from './agent-helpers'
+import { world, callOperation } from './agent-helpers'
 
 const root = join(__dirname, '..')
 

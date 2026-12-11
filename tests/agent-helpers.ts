@@ -3,10 +3,17 @@ import { runJobsOnce } from '../server/services/jobs'
 import { applyPageOps, createPage } from '../server/services/pages'
 import { createPublishHandler } from '../server/services/publish'
 import { createSitePart, editSitePart } from '../server/services/site-parts'
-import { createAgentToken, authenticateAgent } from '../server/services/agent/tokens'
+import { agentPrincipal, invoke } from '../server/services/agent/operations'
+import { createAgentToken, authenticateAgent, type SignedInAgent } from '../server/services/agent/tokens'
+import type { ServiceCtx } from '../server/services/context'
 import { setup, IMG } from './helpers'
 import { type RichTextDoc } from '../shared/richtext'
 import { publishPage, publishSitePart } from '../server/services/publish-now'
+
+/** Test helper: invoke as an agent REST principal (production uses invoke directly). */
+export function callOperation(ctx: ServiceCtx, agent: SignedInAgent, name: string, raw: unknown = {}): unknown {
+  return invoke(ctx, agentPrincipal(agent, 'rest'), name, raw)
+}
 
 export const handlers = { publish: createPublishHandler(), purge_cache: { run: () => ({}) }, send_email: { run: () => ({}) } }
 

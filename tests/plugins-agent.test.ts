@@ -5,7 +5,6 @@ import { createDefaultRegistry } from '../shared/blocks/registry'
 import { writeTarGz } from '../shared/plugins/archive'
 import { agentCalls, auditEvents, notifications, pluginProposals, plugins } from '../server/db/schema'
 import { toolList } from '../server/services/agent/mcp'
-import { callOperation } from '../server/services/agent/operations'
 import { authenticateAgent } from '../server/services/agent/tokens'
 import { AppError } from '../server/services/errors'
 import { applyPageOps, readDoc, requirePage } from '../server/services/pages'
@@ -14,7 +13,7 @@ import { disablePlugin } from '../server/services/plugins/lifecycle'
 import { clearPluginRuntimes } from '../server/services/plugins/runtime'
 import { editTemplate, getTemplate, getTemplateRules, listTemplates } from '../server/services/templates'
 import { setBlockRegistry } from '../server/utils/state'
-import { PASSWORD_FOR_TESTS, PUBLISH_ALL, addToken, code, drain, world, type World } from './agent-helpers'
+import { PASSWORD_FOR_TESTS, PUBLISH_ALL, addToken, code, drain, world, type World, callOperation } from './agent-helpers'
 import { publishTemplate } from '../server/services/publish-now'
 
 afterEach(() => {
@@ -153,7 +152,6 @@ function addHuman(w: World, type: string, props: Record<string, unknown>) {
   const page = requirePage(w.ctx, w.pageId)
   applyPageOps(w.ctx, w.editor, page.id, page.draftRevision, [{ op: 'add_block', block: { type, props } }])
 }
-
 
 describe('install_plugin', () => {
   it('installs the plugin as the owner, marked self-installed, and audits the token', async () => {

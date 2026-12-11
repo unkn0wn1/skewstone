@@ -1,12 +1,12 @@
 // The agent never-list is gone (Spencer, 2 Dec 2026, 08:18 BKK: "bin it"). A token is its owner: if the owner could do
 // it in the builder, the token can. Role gates that apply to everyone (embed.manage = editor) still apply.
 import { describe, expect, it } from 'vitest'
-import { callOperation, ERROR_CATALOG } from '../server/services/agent/operations'
+import { ERROR_CATALOG } from '../server/services/agent/operations'
 import { createEmbed } from '../server/services/site'
 import * as rules from '../shared/agent/rules'
 import { readFileSync } from 'node:fs'
 import { readDoc, requirePage } from '../server/services/pages'
-import { addToken, code, world, type World } from './agent-helpers'
+import { addToken, code, world, type World, callOperation } from './agent-helpers'
 import { EMB } from './helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>, agent = w.agent) => callOperation(w.ctx, agent, name, input) as any

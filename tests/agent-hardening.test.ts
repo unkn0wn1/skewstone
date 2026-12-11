@@ -1,12 +1,12 @@
 // Phase 6 hardening: alerts (webhook), the untrusted-content notice, rendered previews, the audit list and presets.
 import { describe, expect, it } from 'vitest'
 import { jobs } from '../server/db/schema'
-import { callOperation, carriesSiteContent, NO_SITE_CONTENT, OPERATIONS } from '../server/services/agent/operations'
+import { carriesSiteContent, NO_SITE_CONTENT, OPERATIONS } from '../server/services/agent/operations'
 import { adminUndoChange, listAgentAudit, presetsView, previewForAdmin } from '../server/services/agent/admin'
 import { checkWebhookUrl, createWebhookHandler, isPrivateAddress, queueTestWebhook, setWebhook, signBody, webhookView } from '../server/services/agent/webhook'
 import { runJobsOnce } from '../server/services/jobs'
 import { readDoc, requirePage } from '../server/services/pages'
-import { PUBLISH_ALL, SIGNUP, code, drain, handlers, world, type World } from './agent-helpers'
+import { PUBLISH_ALL, SIGNUP, code, drain, handlers, world, type World, callOperation } from './agent-helpers'
 
 const REASON = 'Testing hardening'
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
