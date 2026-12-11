@@ -1,7 +1,6 @@
-import { uninstallPlugin } from '../../../../services/plugins/lifecycle'
-import { defineApi, param, requireCan } from '../../../../utils/api'
+import { guiPrincipal, invoke } from '../../../../services/agent/operations'
+import { defineApi, param, requireActor } from '../../../../utils/api'
 
-export default defineApi(async (event, ctx) => {
-  const actor = requireCan(event, 'plugin.install')
-  return uninstallPlugin(ctx, actor, param(event, 'id'))
-})
+export default defineApi((event, ctx) =>
+  invoke(ctx, guiPrincipal(requireActor(event)), 'remove_plugin', { plugin_id: param(event, 'id') }),
+)
