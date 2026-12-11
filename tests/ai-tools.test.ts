@@ -130,7 +130,7 @@ describe('request_upload and crop_media', () => {
 
     const otherBlock = await runTool(s.ctx, s.editor, sessionA.id, 'crop_media', { mediaId: media.id, blockId, ratio: '1:1' })
     expect(otherBlock).toMatchObject({ ok: false })
-    if (!otherBlock.ok) expect(otherBlock.error).toMatch(/isn't on this page/)
+    if (!otherBlock.ok) expect(otherBlock.error.message).toMatch(/isn't on this page/)
 
     const bad = await runTool(s.ctx, s.editor, sessionA.id, 'crop_media', { mediaId: media.id, ratio: '1:1', rect: { x: 0, y: 0, width: 800, height: 400 } })
     expect(bad).toMatchObject({ ok: false })

@@ -107,5 +107,5 @@ export async function runRest(event: H3Event, agent: SignedInAgent, ctx: Service
     input = { ...((body as Record<string, unknown> | undefined) ?? {}) }
   }
   Object.assign(input, params)
-  return invoke(ctx, agentPrincipal(agent), op.name, input)
+  return invoke(ctx, agentPrincipal(agent, 'rest'), op.name, input)
 }

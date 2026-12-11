@@ -11,7 +11,8 @@ import { blockAiSummary } from '../../shared/ai/block-guide'
 import { aiMessages, aiSessions, embeds, media, pages, templates } from '../db/schema'
 import { audit } from './audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from './context'
-import { AppError, forbidden, notFound } from './errors'
+import { AppError, forbidden, notFound, type ErrorCode } from './errors'
+import { ERROR_CATALOG, structuredError, type StructuredError } from './agent/error-catalog'
 import { addMemory } from './memory'
 import { resolveCrop } from './media'
 import { applyPageOps, createPage, getPage, requirePage, sealDraft, slugify } from './pages'
@@ -121,7 +122,13 @@ export function monthCostMicros(ctx: ServiceCtx): number {
 
 const PAGE_OPS = new Set(['add_block', 'update_props', 'move_block', 'remove_block', 'set_seo', 'set_meta'])
 
-export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string; fields?: { path: string; message: string }[] }
+export type ToolResult = { ok: true; result: unknown } | { ok: false; error: StructuredError }
+
+function toolRefusedError(message: string): StructuredError {
+  const code: ErrorCode = 'forbidden'
+  const doc = ERROR_CATALOG.find((e) => e.code === code)
+  return { code, message, ...(doc ? { recovery: doc.recovery, next: doc.next } : {}) }
+}
 
 /** Run one tool call for an AI session. Never throws for model mistakes: returns an error the model can read and fix. */
 export async function runTool(ctx: ServiceCtx, actor: ActingAs, sessionId: string, tool: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
@@ -131,7 +138,7 @@ export async function runTool(ctx: ServiceCtx, actor: ActingAs, sessionId: strin
   const asAi: ActingAs = { ...actor, aiSessionId: session.id }
   if (!decision.ok) {
     audit(ctx, asAi, 'ai.tool_refused', { type: session.targetType, id: session.targetId }, { tool, reason: decision.reason })
-    return { ok: false, error: decision.reason }
+    return { ok: false, error: toolRefusedError(decision.reason) }
   }
   try {
     const result = await dispatch(ctx, asAi, session, tool, args)
@@ -140,7 +147,7 @@ export async function runTool(ctx: ServiceCtx, actor: ActingAs, sessionId: strin
   } catch (error) {
     if (error instanceof AppError) {
       audit(ctx, asAi, 'ai.tool_failed', { type: session.targetType, id: session.targetId }, { tool, code: error.code })
-      return { ok: false, error: error.message, fields: error.fields }
+      return { ok: false, error: structuredError(error) }
     }
     throw error
   }

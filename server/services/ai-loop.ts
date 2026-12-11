@@ -5,7 +5,7 @@ import { costMicrosFor, penceToMicros } from '../../shared/ai-pricing'
 import { readSettings, type SiteSettings } from '../../shared/settings'
 import { sites } from '../db/schema'
 import { eq } from 'drizzle-orm'
-import { addAiUsage, appendAiMessage, cancelAiSession, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession } from './ai'
+import { addAiUsage, appendAiMessage, cancelAiSession, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession, type ToolResult } from './ai'
 import { buildTurnMessages, type ChatHistoryItem } from './ai-context'
 import { extraHeadersFor, mockProvider, openAiCompatibleProvider, ProviderError, defaultBaseUrl, providerFromEnvMock, type ChatMessage, type ModelProvider } from './ai-provider'
 import { chatToolsFor } from './ai-tools-schema'
@@ -22,7 +22,7 @@ const SELF_CHECK = new Set(['preview_screenshot', 'run_checks'])
 export type AiEvent =
   | { type: 'text'; text: string }
   | { type: 'tool_started'; tool: string; args: Record<string, unknown> }
-  | { type: 'tool_result'; tool: string; ok: boolean; result?: unknown; error?: string }
+  | { type: 'tool_result'; tool: string; ok: boolean; result?: unknown; error?: Extract<ToolResult, { ok: false }>['error'] }
   | { type: 'needs_you'; tool: string; result: unknown }
   | { type: 'finished'; reason: 'done' | 'limit' | 'monthly' | 'stopped' | 'unavailable' | 'off_remit'; message: string }
   | { type: 'error'; message: string }
