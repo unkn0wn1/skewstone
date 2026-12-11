@@ -138,6 +138,10 @@ Builder pages list/create/get/publish/submit/checkpoint/version-get, admin agent
 
 Builder site-parts, domains, sites, media (except binary view/files streaming), and multipart plugin archive install call `invoke(guiPrincipal(actor), …)`. Multipart routes parse the form then pass buffers into `upload_media` / `install_plugin_archive`. `add_site_part` / `list_media` / `upload_media` gain builder `runGui`. Site-part OT/publish, domains/sites, media get/patch/crop/alt, and archive install are `GUI_ONLY` or GUI-shaped as needed.
 
+## Amendment, 11 December 2026: GUI releases / briefs + HTTP allowlist
+
+Releases, notifications, agent audit/presets, and page briefs call `invoke(guiPrincipal(actor), …)`. AI session SSE and status stay HTTP: content tools already run through `invoke(chatPrincipal)` inside `runAiTurn`. Permanent HTTP paths are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts` (no domain imports / `can()` outside the allowlist).
+
 ## Amendment, 7 December 2026: tokens mint tokens
 
 Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if the ai already has an operator token that it uses, it has god mode, why should we prevent it from seeing another token".

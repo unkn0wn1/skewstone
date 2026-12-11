@@ -1,4 +1,4 @@
-import { presetsView } from '../../../services/agent/admin'
+import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, requireActor } from '../../../utils/api'
 
-export default defineApi((event) => presetsView(requireActor(event)))
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'agent_presets', {}))

@@ -27,8 +27,16 @@ import {
 } from './tokens'
 import { issueUserToken, listUserTokens, regenerateAgentToken } from './user-tokens'
 import { queueTestWebhook, setWebhook, webhookView } from './webhook'
+import { demoAgentConfigured, demoAgentOrigin } from '../demo-agent'
 import type { Operation } from './operations'
 import type { Principal } from './principal'
+
+/** Same rule as utils/agent.agentGatewayEnabled() without importing that module (circular via OPERATIONS). */
+function gatewayEnabled(): boolean {
+  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '1') return false
+  if (process.env.SITEBUILDER_DEMO_MODE !== '1') return true
+  return demoAgentConfigured()
+}
 
 const none = z.object({}).strict()
 
@@ -187,6 +195,9 @@ export const GuiAdmin = {
   listTokens: (ctx: ServiceCtx, principal: Principal) => ({
     tokens: listAgentTokens(ctx, principal.actor),
     allPaused: agentsPaused(ctx),
+    gatewayEnabled: gatewayEnabled(),
+    agentOrigin: demoAgentOrigin(),
+    privateDoor: demoAgentConfigured(),
   }),
   createToken: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.createToken>) =>
     createAgentToken(ctx, principal.actor, input),
