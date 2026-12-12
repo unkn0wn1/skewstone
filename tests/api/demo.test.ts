@@ -354,13 +354,14 @@ describe('demo mode over HTTP', () => {
     expect(publishedHtml(visitors[0]!.jar.cookies.get('sb_demo')!, '')).toContain('data-sb-plugin="testimonials/Testimonials"')
   })
 
+  // Twelve golden-tree copies. The 30s default is too tight when other API files are copying and publishing at the same time.
   it('lets more than ten visitors share the published demo login', async () => {
     for (let i = 0; i < 12; i++) {
       const jar = new Jar(demo.baseUrl)
       const signed = await jar.req('POST', '/api/v1/auth/login', loginBody(), { forwardedFor: `198.51.100.${10 + i}` })
       expect(signed.status, `visitor ${i}: ${JSON.stringify(signed.body)}`).toBe(200)
     }
-  })
+  }, 60_000)
 
   it('locks an address after repeated bad passwords, then still allows another address', async () => {
     const locked = new Jar(demo.baseUrl)
