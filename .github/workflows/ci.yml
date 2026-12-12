@@ -65,3 +65,49 @@ jobs:
           SITEBUILDER_AGENT_GATEWAY: '1'
       - if: failure()
         run: tail -n 200 e2e-server.log
+
+  site-quality:
+    name: published site quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the seeded demo static site
+        run: SITEBUILDER_DEMO_ROOT=.data/site-quality npm run demo:golden
+      - name: Serve the published site
+        run: |
+          PORT=4173 \
+            SITEBUILDER_SITE_ROOT=.data/site-quality/golden/site/current \
+            SITEBUILDER_MEDIA_DIR=.data/site-quality/golden/media \
+            node scripts/serve-published.mjs > serve-published.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done
+          cat serve-published.log; exit 1
+      - name: Lighthouse CI
+        run: npm run lhci
+        env:
+          SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
+      - name: axe on published pages
+        run: npm run test:a11y
+        env:
+          SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
+      - if: failure()
+        run: tail -n 200 serve-published.log
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: ignore
+      - name: Upload axe reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: axe-reports
+          path: tests/a11y-results
+          if-no-files-found: ignore
