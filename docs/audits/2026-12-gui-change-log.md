@@ -2,13 +2,13 @@
 
 **Scope:** Every builder write. Registry ops with `allowGui` / `runGui`, `GUI_ONLY_OPERATIONS` writes, and mutating `server/api/v1` routes that do not call `invoke`.
 **Rule:** ADR 0005 (one path through `invoke()` / `OPERATIONS` / `can()`) and ADR 0029 (every write is a content change, a snapshot change, or an explicit exempt).
-**Guard:** `tests/gui-shared-op.test.ts`. It fails when a GUI registration of a shared op stops reaching `runInChange` while the token `run` does. The locked bypass list is empty.
+**Guard:** `tests/gui-shared-op.test.ts`. It fails when a GUI registration of a shared op stops reaching `runInChange` while the token `run` does, and when a GUI write is not a snapshot, an exempt reason, the draft pipeline, or a content change. The locked bypass list is empty.
 
 ## How a row is classified
 
 | Class | Rule |
 | --- | --- |
-| (a) | The GUI handler is the shared op, and the undo record for that op is written. Snapshot ops get the row from `invoke` (`server/services/agent/operations.ts:2269`, `runWithSnapshotUndo`). Draft ops whose token `run` and GUI `runGui` call the same draft service, with no `runInChange` on either side, are the draft pipeline ADR 0029 names (brand, page types, builder page OT, `add_site_part`, `restore_page_version`). |
+| (a) | The GUI handler is the shared op, and the undo record for that op is written. Snapshot ops get the row from `invoke` (`server/services/agent/operations.ts:2305`, `runWithSnapshotUndo`). Draft ops whose token `run` and GUI `runGui` call the same draft service, with no `runInChange` on either side, are the draft pipeline ADR 0029 names (brand, page types, builder page OT, site-part autosave, `add_site_part`, `restore_page_version`). |
 | (b) | The handler writes durable state and does not write a `changes` row, and the op is not exempt. |
 | (c) | `undo.kind === 'exempt'` with a permanent reason, or an allowlisted HTTP route whose reason is that same exempt class (credential, OAuth, mail, irreversible sandbox). |
 
@@ -18,16 +18,16 @@ Reads are omitted. `review_approve_removed` and `review_send_back_removed` throw
 
 | Class | Registry writes | Allowlisted HTTP writes | Total |
 | --- | ---: | ---: | ---: |
-| (a) shared op, right record | 45 | 0 | 45 |
-| (b) write, no change row | 3 | 0 | 3 |
-| (c) documented exempt | 26 | 13 | 39 |
-| **Total** | **74** | **13** | **87** |
+| (a) shared op, right record | 48 | 0 | 48 |
+| (b) write, no change row | 0 | 0 | 0 |
+| (c) documented exempt | 28 | 13 | 41 |
+| **Total** | **76** | **13** | **89** |
 
-The 3 in (b) need a decision. They are not a second body of a token op that already records a content change.
+`discard_change` and `undo_change` have been GUI writes since the session content change landed. They are the change log, so they are (a), and the registry total includes them. There are no (b) rows.
 
 ## (a) Content change, same `runInChange` both sides
 
-`create_page` and `build_page_brief`. A session author has `tokenId` null and the same targets, kind and status as a token. `discard_change` and `undo_change` accept that session (`operations.ts` GUI wiring). Publish of a page or site part, from a session or a token, sends that caller's one open content change when the change includes the target (`changes.ts` `publishOwnedChangeOr`). That row can reach `published`, and `undo_change` can take a created page offline. No second snapshot is written for that publish.
+`create_page`, `build_page_brief`, `discard_change` and `undo_change`. A session author has `tokenId` null and the same targets, kind and status as a token. Publish of a page or site part, from a session or a token, sends that caller's one open content change when the change includes the target (`changes.ts` `publishOwnedChangeOr`). That row can reach `published`, and `undo_change` can take a created page offline. No second snapshot is written for that publish.
 
 | | |
 | --- | --- |
@@ -38,13 +38,7 @@ The 3 in (b) need a decision. They are not a second body of a token op that alre
 
 ## (b) Needs a decision
 
-These write state and are not exempt. They are not a second body of a token op that already calls `runInChange`, so this audit does not pick an undo shape for them.
-
-| Op | What it writes | Evidence | Why it is not a mechanical fix |
-| --- | --- | --- | --- |
-| `edit_site_part` | Draft document | Handler `server/services/agent/gui-infra.ts:119`. Route `server/api/v1/site-parts/[id]/ops.post.ts:7`. | The builder autosaves a full replace. Token edits (`edit_menu`, `edit_header`, `edit_footer`, `edit_banner`) are one `runInChange` per call. There is no per-op inverse, unlike page OT. Wrapping every autosave in a content change is a different undo than the token tools. |
-| `checkpoint_page` | Sealed version | Handler `server/services/agent/gui-content.ts:177`. Route `server/api/v1/pages/[id]/checkpoint.post.ts:7`. | A named seal of the current draft. No exempt reason, and no defined undo. |
-| `add_review_comment` | Comment row | Handler `server/services/agent/gui-content.ts:223`. Route `server/api/v1/reviews/[id]/comments.post.ts:7`. | Approvals are gone. The comment write has no undo story in ADR 0029. |
+None.
 
 ## (a) Snapshot via `invoke`
 
@@ -56,7 +50,7 @@ These write state and are not exempt. They are not a second body of a token op t
 
 ## (a) Draft pipeline, same service both sides
 
-No `changes` row at edit time. ADR 0029 treats the draft (and, for pages, the OT op) as the undo record. Publish of brand and page types is a snapshot op in the list above.
+No `changes` row at edit time. ADR 0029 treats the draft (and, for pages, the OT op) as the undo record. Publish of brand, page types, pages and site parts is a snapshot op in the list above. The `edit_site_part` autosave is the same pipeline: the draft document is the record, and `publish_site_part` is what `undo_change` restores.
 
 | Op | Shared service |
 | --- | --- |
@@ -65,14 +59,15 @@ No `changes` row at edit time. ADR 0029 treats the draft (and, for pages, the OT
 | `update_page_type` | `editTemplate` |
 | `restore_page_version` | `restoreVersion` |
 | `add_site_part` | `addSitePart` |
+| `edit_site_part` | `editSitePart` (autosave replaces the draft; no content change per save) |
 | `apply_page_ops` | `applyPageOps` (GUI-only, undo is `undo_page_op`) |
 | `undo_page_op` | `undoOp` |
 
 ## (c) Registry exempt
 
-`change_domain`, `create_site`, `write_secret`, `send_test_email`, `test_ai_connection`, `start_google_mail_connect`, `disconnect_google_mail`, `disconnect_xai_login`, `create_token`, `rotate_token`, `revoke_token`, `remove_plugin_data`, `create_backup`, `revoke_preview_link`, `revoke_all_preview_links`, `admin_undo_change`, `suggest_media_alt`, `suggest_media_alt_batch`, `rollback_site`, `start_page_brief`, `answer_page_brief`, `test_agent_alerts`, `reset_user_totp`, `issue_user_token`, `create_backup_key`, `restore_page_from_bin`.
+`change_domain`, `create_site`, `write_secret`, `send_test_email`, `test_ai_connection`, `start_google_mail_connect`, `disconnect_google_mail`, `disconnect_xai_login`, `create_token`, `rotate_token`, `revoke_token`, `remove_plugin_data`, `create_backup`, `revoke_preview_link`, `revoke_all_preview_links`, `admin_undo_change`, `suggest_media_alt`, `suggest_media_alt_batch`, `rollback_site`, `start_page_brief`, `answer_page_brief`, `test_agent_alerts`, `reset_user_totp`, `issue_user_token`, `create_backup_key`, `restore_page_from_bin`, `checkpoint_page`, `add_review_comment`.
 
-Each reason is the `undo` on that op. They match ADR 0029 (credential, external side effect, billable call, or an undo that is itself the undo path).
+Each reason is the `undo` on that op. They match ADR 0029 (credential, external side effect, billable call, an undo that is itself the undo path, or additive history and conversation that never change the published output). `checkpoint_page` seals a named version (`gui-content.ts:177`). `add_review_comment` appends a comment (`gui-content.ts:223`). Neither changes the published page or site part.
 
 ## (c) Allowlisted HTTP writes
 
