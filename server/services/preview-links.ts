@@ -1,6 +1,5 @@
-// Preview links (G12, design approved by Spencer 3 Dec 2026; docs/15-security.md#preview-links).
-// A builder user makes a read-only link that shows pinned draft versions to someone with no sign-in.
-// - Only people make links (no agent tokens, no assistant). Pages: whoever can edit the page. Agent changes: admins.
+// Preview links (G12; docs/15-security.md#preview-links). Read-only pinned draft links for someone with no sign-in.
+// - Same can() for every principal (session, token, assistant): pages need preview.share; agent changes need settings.manage.
 // - The secret is 32 random bytes, shown once; only its SHA-256 is stored.
 // - The draft versions are pinned (the draft head is sealed), so later edits never leak through an old link.
 // - Every view re-checks: feature on, not revoked or expired, creator still active with the same right, and the
@@ -54,12 +53,6 @@ export function hashPreviewSecret(secret: string): string {
   return createHash('sha256').update(secret).digest('hex')
 }
 
-/** Only people make links (design D3). */
-function requirePerson(actor: ActingAs) {
-  if (actor.agent) throw forbidden('A token cannot make or manage preview links. Ask the person to share it from the builder.')
-  if (actor.aiSessionId) throw forbidden('The assistant cannot make or manage preview links.')
-}
-
 function canShareSubject(actor: Pick<ActingAs, 'role' | 'isOperator'>, type: PreviewLinkSubject): boolean {
   // Agent change previews stay admin-only (design D5); a page draft goes to whoever can edit the page.
   return type === 'change' ? can(actor, 'settings.manage') : can(actor, 'preview.share')
@@ -100,7 +93,6 @@ export interface CreatePreviewLinkInput {
 
 /** Make a link. The secret is returned once, here, and never again. */
 export function createPreviewLink(ctx: ServiceCtx, actor: ActingAs, input: CreatePreviewLinkInput) {
-  requirePerson(actor)
   if (!canShareSubject(actor, input.subject.type)) throw forbidden(input.subject.type === 'change' ? 'Only admins can share an agent change.' : "You can't share this page.")
   if (!previewLinksEnabled(ctx)) throw new AppError('invalid_state', 'Preview links are switched off. An admin can turn them on in Settings.')
   const origin = previewOrigin()
@@ -239,7 +231,6 @@ export function recordPreviewView(ctx: ServiceCtx, row: PreviewLinkRow) {
 
 /** Links made for one page or change, newest first. Anyone who could share it sees all of them. */
 export function listPreviewLinks(ctx: ServiceCtx, actor: ActingAs, subject: { type: PreviewLinkSubject; id: string }): PreviewLinkView[] {
-  requirePerson(actor)
   if (!canShareSubject(actor, subject.type)) throw forbidden()
   return ctx.db
     .select()
@@ -252,7 +243,6 @@ export function listPreviewLinks(ctx: ServiceCtx, actor: ActingAs, subject: { ty
 
 /** The person who made a link, or an admin, can end it. */
 export function revokePreviewLink(ctx: ServiceCtx, actor: ActingAs, id: string): PreviewLinkView {
-  requirePerson(actor)
   const row = ctx.db.select().from(previewLinks).where(and(eq(previewLinks.id, id), eq(previewLinks.siteId, ctx.siteId))).get()
   if (!row) throw notFound('That preview link')
   if (row.createdBy !== actor.id && !can(actor, 'settings.manage')) throw forbidden('Only the person who made this link, or an admin, can end it.')
@@ -265,7 +255,6 @@ export function revokePreviewLink(ctx: ServiceCtx, actor: ActingAs, id: string):
 
 /** Admins: end every link on the site at once. Returns how many were ended. */
 export function revokeAllPreviewLinks(ctx: ServiceCtx, actor: ActingAs): { revoked: number } {
-  requirePerson(actor)
   if (!can(actor, 'settings.manage')) throw forbidden()
   const result = ctx.db.update(previewLinks).set({ revokedAt: iso(ctx), revokedBy: actor.id }).where(and(eq(previewLinks.siteId, ctx.siteId), isNull(previewLinks.revokedAt))).run()
   audit(ctx, actor, 'preview_link.revoked_all', { type: 'site', id: ctx.siteId }, { count: result.changes })

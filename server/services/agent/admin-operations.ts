@@ -34,6 +34,7 @@ import { SCAFFOLD_CATEGORIES, scaffoldPlugin } from '../../../shared/plugins/sca
 import { installFromRepository, listRepository, RepoError } from '../plugins/repository'
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
+import { revokeAllPreviewLinks } from '../preview-links'
 import { createEmbed, listEmbeds } from '../site'
 import { binMedia } from '../media'
 import { binPage, listVersions, restoreVersion } from '../pages'
@@ -890,6 +891,25 @@ export const ADMIN_OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => jobStatus(ctx, actorOf(agent), input.job_id),
     summary: 'Check a background job (a backup, a publish, an email).', what: 'Returns the state of a job you started or, for admins and operators, any job. Status only.', use: 'A tool returned a job id and you want to know if it finished.', not: 'You have no job id.',
     returns: '`id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.', example: { job_id: 'job_01K...' },
+  }),
+  m({
+    name: 'revoke_all_preview_links',
+    action: 'manage_settings',
+    path: '/preview-links/revoke-all',
+    input: none,
+    revokesCredential: true,
+    undo: exemptUndo('Revokes a credential; create a new link.'),
+    run: (ctx, agent) => {
+      need(agent, 'settings.manage', 'revoke every preview link')
+      return revokeAllPreviewLinks(ctx, actorOf(agent))
+    },
+    summary: 'Revoke every preview link on the site.',
+    what: 'Admin bulk revoke. Not undoable.',
+    use: 'An admin wants every share ended.',
+    not: 'One link: revoke_preview_link.',
+    effect: 'LIVE. Every active share URL 404s. Not undoable.',
+    returns: '`revoked`.',
+    example: {},
   }),
 ]
 

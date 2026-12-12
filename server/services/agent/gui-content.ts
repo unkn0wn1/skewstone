@@ -113,6 +113,32 @@ export const GuiContentI = {
     .strict(),
   revokePreviewLink: z.object({ link_id: z.string().trim().min(1).max(80) }).strict(),
   revokeAllPreviewLinks: none,
+  /** MCP / agent REST: snake_case twin of the builder GUI schemas above. */
+  listPreviewLinksAgent: z
+    .object({
+      subject_type: z.enum(PREVIEW_LINK_SUBJECTS).meta({ description: 'page (a draft page) or change (an agent change).', examples: ['page'] }),
+      subject_id: z.string().trim().min(1).max(80).meta({ description: 'The page id or change id to list links for.', examples: ['pg_01K...'] }),
+    })
+    .strict(),
+  createPreviewLinkAgent: z
+    .object({
+      subject_type: z.enum(PREVIEW_LINK_SUBJECTS).meta({ description: 'page (a draft page) or change (an agent change).', examples: ['page'] }),
+      subject_id: z.string().trim().min(1).max(80).meta({ description: 'The page id or change id to share.', examples: ['pg_01K...'] }),
+      days: z
+        .number()
+        .int()
+        .min(1)
+        .max(PREVIEW_LINK_MAX_DAYS)
+        .optional()
+        .meta({ description: `How many days the link lasts (1–${PREVIEW_LINK_MAX_DAYS}). Default ${PREVIEW_LINK_DEFAULT_DAYS}.` }),
+      label: z.string().trim().max(PREVIEW_LINK_LABEL_MAX).nullable().optional().meta({ description: 'Optional short label so people can tell links apart.' }),
+    })
+    .strict(),
+  revokePreviewLinkAgent: z
+    .object({
+      link_id: z.string().trim().min(1).max(80).meta({ description: 'The link id from list_preview_links.', examples: ['pvl_01K...'] }),
+    })
+    .strict(),
   /** Builder bin Restore: undo the matching delete_page snapshot (not an MCP tool). */
   restorePageFromBin: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
 }
@@ -197,10 +223,7 @@ export const GuiContent = {
     if (!principal.actor) throw forbidden()
     throw new AppError('invalid_state', 'Approvals were removed. Click Publish on the page, site part, brand or page type instead.')
   },
-  previewLinksStatus: (ctx: ServiceCtx, principal: Principal) => {
-    if (principal.actor.agent) throw forbidden('A token cannot use preview links.')
-    return previewLinksStatus(ctx)
-  },
+  previewLinksStatus: (ctx: ServiceCtx, _principal: Principal) => previewLinksStatus(ctx),
   listPreviewLinks: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listPreviewLinks>) => ({
     ...previewLinksStatus(ctx),
     links: listPreviewLinks(ctx, principal.actor, { type: input.subjectType, id: input.subjectId }),
@@ -215,4 +238,17 @@ export const GuiContent = {
     link: revokePreviewLink(ctx, principal.actor, input.link_id),
   }),
   revokeAllPreviewLinks: (ctx: ServiceCtx, principal: Principal) => revokeAllPreviewLinks(ctx, principal.actor),
+  listPreviewLinksAgent: (ctx: ServiceCtx, agent: { actor: Principal['actor'] }, input: z.output<typeof GuiContentI.listPreviewLinksAgent>) => ({
+    ...previewLinksStatus(ctx),
+    links: listPreviewLinks(ctx, agent.actor, { type: input.subject_type, id: input.subject_id }),
+  }),
+  createPreviewLinkAgent: (ctx: ServiceCtx, agent: { actor: Principal['actor'] }, input: z.output<typeof GuiContentI.createPreviewLinkAgent>) =>
+    createPreviewLink(ctx, agent.actor, {
+      subject: { type: input.subject_type, id: input.subject_id },
+      days: input.days ?? PREVIEW_LINK_DEFAULT_DAYS,
+      label: input.label,
+    }),
+  revokePreviewLinkAgent: (ctx: ServiceCtx, agent: { actor: Principal['actor'] }, input: z.output<typeof GuiContentI.revokePreviewLinkAgent>) => ({
+    link: revokePreviewLink(ctx, agent.actor, input.link_id),
+  }),
 }

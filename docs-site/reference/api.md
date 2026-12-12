@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **109** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -51,6 +51,10 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** o
 | `POST` | `/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `POST` | `/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `POST` | `/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
+| `GET` | `/preview-links/status` | Whether preview links are on. |
+| `GET` | `/preview-links` | List preview links for a page or change. |
+| `POST` | `/preview-links/create` | Create a preview link. |
+| `POST` | `/preview-links/revoke` | Revoke one preview link. |
 | `GET` | `/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
 | `POST` | `/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
@@ -112,5 +116,6 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** o
 | `GET` | `/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | `POST` | `/manage/backups/create` | Start a backup now. |
 | `GET` | `/manage/job` | Check a background job (a backup, a publish, an email). |
+| `POST` | `/preview-links/revoke-all` | Revoke every preview link on the site. |
 
 The same operations are the tools in [Tools](/reference/tools). Nothing here is copied by hand.

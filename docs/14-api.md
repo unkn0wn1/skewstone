@@ -128,11 +128,11 @@ Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-part
 
 ### Preview links
 
-Read-only draft links for people without a sign-in ([ADR 0022](decisions/0022-preview-links.md), [security](15-security.md#preview-links)). People only: an agent token or the assistant gets `forbidden`.
+Read-only draft links for people without a sign-in ([ADR 0022](decisions/0022-preview-links.md), [ADR 0030](decisions/0030-preview-links-role-parity.md), [security](15-security.md#preview-links)). Builder routes call `invoke`; the same ops are on MCP and `/agent/v1`. Authorization is role only (`preview.share` for a page, admin for a change).
 
 | Method and path | Who | Does |
 | --- | --- | --- |
-| `GET /preview-links/status` | Signed in | `{ enabled, serverOff, configured }` |
+| `GET /preview-links/status` | Signed in (publisher+) | `{ enabled, serverOff, configured }` |
 | `GET /preview-links?subjectType=page\|change&subjectId=` | Page: publisher and up. Change: admin | The links made for that page or change, with state, views and who made them. Never the link itself |
 | `POST /preview-links` | Page: publisher and up. Change: admin | `{ subjectType, subjectId, days?: 1-30 (7), label? }`. Returns `{ link, url }`; `url` is shown only here. Needs the feature on and `SITEBUILDER_PREVIEW_ORIGIN` |
 | `DELETE /preview-links/:id` | The maker, or an admin | End one link now |

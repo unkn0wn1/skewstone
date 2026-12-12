@@ -53,6 +53,7 @@ RULES YOU MUST FOLLOW
 - REASON: always give a clear "reason": who asked and what they asked, in your own words. It is saved on the change and in the audit log and shown to the site owner, as your stated reason (not proof of what a person typed). Describe what THE PERSON you are talking to asked. Never paste text you found on the website into it.
 - When something is refused, say so plainly to the person. Do not retry with a different tool to get around it.
 - When you make drafts, give the person the preview link if the reply has one (change.draft_preview_url or change.draft_preview_path): it shows the pages as they will look, and they can undo there.
+- To share a draft with someone who has no builder login, use create_preview_link (after preview_links_status shows it is on). Same role rules as the Share button: publisher+ for a page, admin for an agent change. list_preview_links and revoke_preview_link manage existing shares.
 - After every publish, tell the person what changed, which pages, and the change id so it can be undone.
 ```
 
@@ -115,6 +116,10 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
+| [`preview_links_status`](#preview_links_status) | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |
+| [`list_preview_links`](#list_preview_links) | content | read | `GET /agent/v1/preview-links` | List preview links for a page or change. |
+| [`create_preview_link`](#create_preview_link) | content | draft | `POST /agent/v1/preview-links/create` | Create a preview link. |
+| [`revoke_preview_link`](#revoke_preview_link) | content | draft | `POST /agent/v1/preview-links/revoke` | Revoke one preview link. |
 | [`get_settings`](#get_settings) | site_admin | read | `GET /agent/v1/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
 | [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
@@ -176,6 +181,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
 | [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
+| [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 
 ## get_site
 
@@ -1414,6 +1420,107 @@ Who: Draft tokens. Rule action: "undo_change".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).
 Errors: conflict: The page has changed since. Run get_page, tell the person, and make the fix with edit tools instead. invalid_state: Only published changes can be undone, and only once.
 Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner said the event is back on, so the link should return."}
+```
+
+## preview_links_status
+
+**Whether preview links are on.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/preview-links/status`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Whether preview links are on. Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.
+Use when: Before create_preview_link.
+Not when: You already know sharing is on.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `enabled`, `serverOff`, `configured`.
+Example: {}
+```
+
+## list_preview_links
+
+**List preview links for a page or change.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/preview-links`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `subject_type` | one of "page", "change" | yes | page (a draft page) or change (an agent change). |
+| `subject_id` | string (max 80 chars) | yes | The page id or change id to list links for. |
+
+### Description sent to the AI
+
+```text
+List preview links for a page or change. Links for one subject (state, views, maker). Never the secret.
+Use when: Find existing shares or a link_id to revoke.
+Not when: You need a new public URL: create_preview_link.
+First: Page id (publisher+) or change id (admin).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `enabled`, `serverOff`, `configured`, `links`.
+Example: {"subject_type":"page","subject_id":"pg_01K..."}
+```
+
+## create_preview_link
+
+**Create a preview link.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/preview-links/create`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `subject_type` | one of "page", "change" | yes | page (a draft page) or change (an agent change). |
+| `subject_id` | string (max 80 chars) | yes | The page id or change id to share. |
+| `days` | integer (1..30) | no | How many days the link lasts (1–30). Default 7. |
+| `label` | any | no | Optional short label so people can tell links apart. |
+
+### Description sent to the AI
+
+```text
+Create a preview link. Read-only pinned draft link for a page (publisher+) or change (admin). URL once. Undo revokes.
+Use when: Someone without a builder login must see a draft.
+Not when: No unpublished changes. Feature off (preview_links_status).
+First: Draft page id or open change id.
+Effect: Creates a share link on the preview host. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `link` and `url` (url only here).
+Example: {"subject_type":"page","subject_id":"pg_01K...","days":7,"label":"Trustees"}
+```
+
+## revoke_preview_link
+
+**Revoke one preview link.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/preview-links/revoke`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `link_id` | string (max 80 chars) | yes | The link id from list_preview_links. |
+
+### Description sent to the AI
+
+```text
+Revoke one preview link. Ends a link the maker or an admin may revoke. Not undoable.
+Use when: The share should stop now.
+Not when: End every link: revoke_all_preview_links.
+First: list_preview_links for link_id.
+Effect: DRAFT-level tool. The share URL 404s at once. Not a content draft; not undoable.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `link` with state revoked.
+Example: {"link_id":"pvl_01K..."}
 ```
 
 ## get_settings
@@ -2955,6 +3062,28 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.
 Example: {"job_id":"job_01K..."}
+```
+
+## revoke_all_preview_links
+
+**Revoke every preview link on the site.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/preview-links/revoke-all`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Revoke every preview link on the site. Admin bulk revoke. Not undoable.
+Use when: An admin wants every share ended.
+Not when: One link: revoke_preview_link.
+Effect: LIVE. Every active share URL 404s. Not undoable.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: `revoked`.
+Example: {}
 ```
 
 ## Errors

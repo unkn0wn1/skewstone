@@ -82,8 +82,8 @@ public side), and the preview server block in `deploy/nginx.conf.template`.
 - **Off by default.** Settings, Security, "Allow preview links" (admins). `SITEBUILDER_PREVIEW_LINKS=0` turns it off
   whatever the setting says. It also needs `SITEBUILDER_PREVIEW_ORIGIN` (the address links use) and `PREVIEW_HOST`
   (the nginx server name). The preview host must have **no** Cloudflare Access policy.
-- **Who:** whoever can edit the page (`preview.share`, publisher and up); agent changes, admins only. Agent tokens and
-  the assistant cannot make, list or end links.
+- **Who:** whoever can edit the page (`preview.share`, publisher and up); agent changes, admins only. A session, token
+  or assistant with that role uses the same ops ([ADR 0030](decisions/0030-preview-links-role-parity.md)).
 - **The secret:** 32 random bytes, base64url, shown once. Only its SHA-256 and an 8-character prefix are stored.
 - **Pinned:** the draft head is sealed when the link is made and the link stores the version ids. Later edits are not
   shown; the banner says a newer draft exists.

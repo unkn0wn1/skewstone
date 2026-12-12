@@ -134,7 +134,7 @@ Builder redirects, embeds, media delete, page bin/unpublish/versions, memory, au
 
 ## Amendment, 11 December 2026: GUI pages / reviews / preview-links as thin adapters
 
-Builder pages list/create/get/publish/submit/checkpoint/version-get, admin agent-changes, reviews and preview-links call `invoke(guiPrincipal(actor), …)`. `list_pages` / `get_page` / `create_page` gain builder-shaped `runGui`. Publish, checkpoint, version get, admin changes, reviews and preview-links are `GUI_ONLY_OPERATIONS` (people-only or builder shapes with no MCP twin).
+Builder pages list/create/get/publish/submit/checkpoint/version-get, admin agent-changes, reviews and preview-links call `invoke(guiPrincipal(actor), …)`. `list_pages` / `get_page` / `create_page` gain builder-shaped `runGui`. Publish, checkpoint, version get, admin changes and reviews are `GUI_ONLY_OPERATIONS` (builder shapes with no MCP twin). Preview-link ops are ordinary `OPERATIONS` with GUI adapters ([ADR 0030](0030-preview-links-role-parity.md)).
 
 ## Amendment, 11 December 2026: GUI site-parts / media / domains as thin adapters
 

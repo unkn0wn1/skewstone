@@ -81,7 +81,7 @@ Locked-in decisions are short records in [decisions/](decisions/README.md). The 
 - Every mutating write declares undo; one `changes` log; `describe_op` shows undo kind; admin undo is `admin_undo_change`: [0029](decisions/0029-every-write-undoable.md)
 - Declarative plugins (official signed or self-installed), installed per site: [0020](decisions/0020-plugins.md)
 - Multisite is core (stages 1 to 6 built and live on the internal install, 7 and 8 planned): [0021](decisions/0021-multisite.md) and [0025](decisions/0025-multisite-delivery-plan.md), superseding part of [0007](decisions/0007-single-site-install.md)
-- Preview links: [0022](decisions/0022-preview-links.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)
+- Preview links: [0022](decisions/0022-preview-links.md), role parity [0030](decisions/0030-preview-links-role-parity.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)
 - skewstone.com runs as its own install until multisite can host it: [0024](decisions/0024-skewstone-com-own-install.md)
 
 ## Conventions

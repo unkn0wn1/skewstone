@@ -23,7 +23,8 @@ to the draft as it was when you made the link, and ends after 7 days by default 
 ## Make a link
 
 Open the draft page, press **Share**, choose how long it lasts, and copy the link. It is shown once. Anyone who can
-edit the page can share it (publisher and up). Agent tokens and the assistant cannot make links.
+edit the page can share it (publisher and up), including an agent token or the assistant acting as that person
+(`create_preview_link` on MCP / `/agent/v1`).
 
 ## See and end links
 

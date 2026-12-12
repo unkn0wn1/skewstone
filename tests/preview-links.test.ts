@@ -89,10 +89,12 @@ describe('making a link', () => {
     expect(Date.parse(link.expiresAt) - Date.parse(link.createdAt)).toBe(30 * 86_400_000)
   })
 
-  it('is for people only: not an agent token, not the assistant', async () => {
+  it('tokens and the assistant may create when their role may (ADR 0030)', () => {
     const pageId = draftPage()
-    expect(await code(() => createPreviewLink(w.ctx, w.agent.actor, { subject: { type: 'page', id: pageId } }))).toBe('forbidden')
-    expect(await code(() => createPreviewLink(w.ctx, { ...w.admin, aiSessionId: 'ais_1' }, { subject: { type: 'page', id: pageId } }))).toBe('forbidden')
+    expect(createPreviewLink(w.ctx, w.agent.actor, { subject: { type: 'page', id: pageId } }).link.state).toBe('active')
+    const { page } = createPage(w.ctx, w.admin, { title: 'Assistant share', template: 'standard' })
+    applyPageOps(w.ctx, w.admin, page.id, 0, [{ op: 'add_block', block: { type: 'Quote', props: { text: 'For the assistant' } } }])
+    expect(createPreviewLink(w.ctx, { ...w.admin, aiSessionId: 'ais_1' }, { subject: { type: 'page', id: page.id } }).link.state).toBe('active')
   })
 
   it('pages: whoever can edit the page; agent changes: admins only', async () => {
@@ -212,14 +214,14 @@ describe('views and lists', () => {
     expect(w.ctx.db.select().from(auditEvents).where(eq(auditEvents.action, 'preview_link.first_view')).all()).toHaveLength(1)
   })
 
-  it('lists a page\'s links for anyone who can share it, never with the secret', async () => {
+  it('lists a page\'s links for anyone who can share it, never with the secret', () => {
     const pageId = draftPage()
     const { url } = createPreviewLink(w.ctx, w.publisher, { subject: { type: 'page', id: pageId } })
     const list = listPreviewLinks(w.ctx, w.editor, { type: 'page', id: pageId })
     expect(list).toHaveLength(1)
     expect(list[0]!.createdBy.name).toBe('pat')
     expect(JSON.stringify(list)).not.toContain(secretOf(url))
-    expect(await code(() => listPreviewLinks(w.ctx, w.agent.actor, { type: 'page', id: pageId }))).toBe('forbidden')
+    expect(listPreviewLinks(w.ctx, w.agent.actor, { type: 'page', id: pageId })).toHaveLength(1)
   })
 
   it('reports the state of each link', () => {
