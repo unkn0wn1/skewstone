@@ -101,7 +101,7 @@ A token's rules can only **narrow** it. There are no publish rules, no review ou
 ```
 
 - **actions**: any of the list below, or `"*"` for all.
-- **targets**: leave out for everything. `pageTemplates` (page type keys), `pagePaths` (`/exact` or `/folder/*`), `siteParts` (`header`, `footer`, `menu`, `banner`). Page targets and site-part targets are alternatives: a rule with only `pagePaths` does not match the menu.
+- **targets**: leave out for everything. On MCP / agent REST use snake_case: `page_templates` (page type keys), `page_paths` (`/exact` or `/folder/*`), `site_parts` (`header`, `footer`, `menu`, `banner`). Stored rules and the builder stay camelCase. Page targets and site-part targets are alternatives: a rule with only `page_paths` does not match the menu.
 - **result**: `deny` (refused, when the draft is made, and counted as a blocked attempt). Old `publish` and `review` rules, and their `limits`, still parse so saved data loads, and are dropped on save. They do nothing.
 
 | Action | Used by | Meaning |

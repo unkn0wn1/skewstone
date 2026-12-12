@@ -1556,19 +1556,19 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `patch` | object | yes | Any subset of: name, primaryDomain (like example.org), titlePattern, allowedEmbedProviders, tracking, seo, ai, mail, choices. Only the fields you send change. |
+| `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
 
 ```text
-Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. `primaryDomain` is the public domain. A change that affects public pages queues a site rebuild.
+Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.
 Use when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.
 Not when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).
 Effect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
 Returns: The settings as get_settings returns them, plus `rebuilding`.
-Example: {"patch":{"seo":{"allowIndexing":true}},"reason":"The owner asked to let search engines index the site."}
+Example: {"patch":{"seo":{"allow_indexing":true}},"reason":"The owner asked to let search engines index the site."}
 ```
 
 ## write_secret
@@ -1885,10 +1885,10 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 | `token_id` | string (max 80 chars) | yes | The token id from list_tokens. |
 | `name` | string (max 80 chars) | no | A name, in plain words. |
 | `access` | one of "read", "draft" | no | read (cannot change anything) or draft (acts as its owner). |
-| `rules` | array | no | The full list of deny rules (replaces the old list). |
+| `rules` | array | no | The full list of deny rules (replaces the old list). Nested rule fields are snake_case (page_templates, page_paths, site_parts). |
 | `expires_at` | any | no | When the token stops working (ISO date and time), or null for never. |
 | `ip_allow` | any | no | IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere. |
-| `limits` | object | no | Rate limits to change: readPerMinute, writePerMinute, publishPerHour, publishPerDay. |
+| `limits` | object | no | Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day. |
 | `status` | one of "active", "paused" | no | active or deactivated (for a user); active or paused (for a token). |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
@@ -2138,7 +2138,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/create`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `key` | string (max 40 chars) | yes | A short key like "campaign": letters, numbers and hyphens, starting with a letter. |
-| `rules` | object | yes | The rules; copy the shape from get_page_type. |
+| `rules` | object | yes | The rules (snake_case: schema_version, allowed_blocks, required_blocks, starting_blocks); copy the shape from get_page_type and convert keys. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -2150,7 +2150,7 @@ Not when: You want to change an existing one (update_page_type).
 Effect: Saves a DRAFT page type. Nothing is live until publish_page_type.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
 Returns: `id`, `key`, `label`.
-Example: {"key":"event","rules":{"label":"Event","allowedBlocks":["Hero","RichText"]},"reason":"The owner asked for an event page type."}
+Example: {"key":"event","rules":{"label":"Event","allowed_blocks":["Hero","RichText"]},"reason":"The owner asked for an event page type."}
 ```
 
 ## update_page_type

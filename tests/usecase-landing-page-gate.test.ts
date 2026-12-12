@@ -111,9 +111,9 @@ async function styleAndSetUp(g: Gate) {
     key: PAGE_TYPE,
     rules: {
       label: 'Campaign landing',
-      allowedBlocks: [HERO, 'RichText', 'Quote', 'DonationEmbed', 'CallToAction'],
-      requiredBlocks: [HERO, 'DonationEmbed'],
-      startingBlocks: [],
+      allowed_blocks: [HERO, 'RichText', 'Quote', 'DonationEmbed', 'CallToAction'],
+      required_blocks: [HERO, 'DonationEmbed'],
+      starting_blocks: [],
     },
     reason: REASON,
   })
@@ -250,7 +250,7 @@ describe('landing-page gate: a unique page, its template and its plugin, built f
 
     const before = { rules: JSON.stringify(getTemplate(g.w.ctx, listTemplates(g.w.ctx).find((t) => t.key === PAGE_TYPE)!.id).doc) }
     expect(await code(() => pub('update_page_type', { key: PAGE_TYPE, set: { label: 'Mine', allowedBlocks: ['RichText'] }, reason: REASON }))).toBe('forbidden')
-    expect(await code(() => pub('define_page_type', { key: 'pat-type', rules: { label: 'Mine', allowedBlocks: ['RichText'] }, reason: REASON }))).toBe('forbidden')
+    expect(await code(() => pub('define_page_type', { key: 'pat-type', rules: { label: 'Mine', allowed_blocks: ['RichText'] }, reason: REASON }))).toBe('forbidden')
     expect(await code(() => pub('save_plugin_settings', { plugin_id: 'campaign-kit', settings: { kicker: 'Pat' }, reason: REASON }))).toBe('forbidden')
     const second = addToken(g.w, { name: 'Pat second', access: 'draft', ownerUserId: g.w.publisher.id }).agent
     expect(await code(() => callOperation(g.w.ctx, second, 'set_plugin_css', { plugin_id: 'campaign-kit', css: 'h2 { color: red; }', reason: REASON }))).toBe('forbidden')

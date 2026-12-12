@@ -11,8 +11,11 @@ import { ROLES_WITH_NONE, can, type Action } from '../../../shared/roles'
 import type { ManageAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
 import { agentRuleSchema } from '../../../shared/agent/rules'
-import { settingsPatchSchema } from '../../../shared/settings'
-import { templateRulesSchema } from '../../../shared/templates'
+import { mcpSnakeSchema } from '../../../shared/mcp-snake'
+import { settingsPatchObject, stripRetiredSettings, type SettingsPatch } from '../../../shared/settings'
+import { templateRulesSchema, type TemplateRules } from '../../../shared/templates'
+import { limitsSchema, type RateLimits } from './tokens'
+import type { AgentRule } from '../../../shared/agent/rules'
 import { USER_SECRET_NAMES } from '../auth'
 import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
@@ -102,9 +105,15 @@ const paging = {
 const none = z.object({}).strict()
 const withReason = z.object({ reason }).strict()
 
+/** MCP nested inputs: snake_case in JSON Schema, camelCase after parse (shared storage / services). */
+const mcpSettingsPatchSchema = z.preprocess(stripRetiredSettings, mcpSnakeSchema(settingsPatchObject)) as z.ZodType<SettingsPatch>
+const mcpAgentRuleSchema = mcpSnakeSchema(agentRuleSchema) as z.ZodType<Omit<AgentRule, 'id'> & { id?: string }>
+const mcpTokenLimitsSchema = mcpSnakeSchema(limitsSchema) as z.ZodType<Partial<RateLimits>>
+const mcpTemplateRulesSchema = mcpSnakeSchema(templateRulesSchema) as z.ZodType<TemplateRules>
+
 const I = {
   getSettings: none,
-  updateSettings: z.object({ patch: settingsPatchSchema.meta({ description: 'Any subset of: name, primaryDomain (like example.org), titlePattern, allowedEmbedProviders, tracking, seo, ai, mail, choices. Only the fields you send change.' }), reason }).strict(),
+  updateSettings: z.object({ patch: mcpSettingsPatchSchema.meta({ description: 'Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.' }), reason }).strict(),
   writeSecret: z.object({ name: z.enum(USER_SECRET_NAMES), value: z.string().min(1).max(4000).meta({ description: 'The new secret value. It is stored encrypted and can never be read back.' }), reason }).strict(),
   setAgentAlerts: z.object({ url: z.string().max(500).nullable().meta({ description: 'The https address that receives alerts, or null to turn alerts off.' }), events: z.array(z.enum(['published', 'blocked', 'token_paused'])).max(3), secret: z.string().min(8).max(200).nullable().optional().meta({ description: 'Signing secret (write-only). A string sets it, null removes it, leave out to keep it.' }), reason }).strict(),
   sendTestEmail: z.object({ to: z.string().trim().toLowerCase().max(254).optional().meta({ description: 'Where to send it. Default: the owner\'s own address.' }), reason }).strict(),
@@ -116,10 +125,10 @@ const I = {
       token_id: ident('The token id from list_tokens.', 'agt_01K...'),
       name: z.string().trim().min(1).max(80).optional(),
       access: z.enum(['read', 'draft']).optional(),
-      rules: z.array(agentRuleSchema).max(50).optional().meta({ description: 'The full list of deny rules (replaces the old list).' }),
+      rules: z.array(mcpAgentRuleSchema).max(50).optional().meta({ description: 'The full list of deny rules (replaces the old list). Nested rule fields are snake_case (page_templates, page_paths, site_parts).' }),
       expires_at: z.iso.datetime().nullable().optional(),
       ip_allow: z.array(z.string().trim().min(1).max(64)).max(20).nullable().optional(),
-      limits: z.object({ readPerMinute: z.number().int(), writePerMinute: z.number().int(), publishPerHour: z.number().int(), publishPerDay: z.number().int() }).partial().strict().optional(),
+      limits: mcpTokenLimitsSchema.optional().meta({ description: 'Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day.' }),
       status: z.enum(['active', 'paused']).optional(),
       reason,
     })
@@ -272,7 +281,7 @@ const FIELD_DESC: Record<string, string> = {
   access: 'read (cannot change anything) or draft (acts as its owner).',
   expires_at: 'When the token stops working (ISO date and time), or null for never.',
   ip_allow: 'IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere.',
-  limits: 'Rate limits to change: readPerMinute, writePerMinute, publishPerHour, publishPerDay.',
+  limits: 'Rate limits to change: read_per_minute, write_per_minute, publish_per_hour, publish_per_day.',
   events: 'Which alerts to send: published, blocked, token_paused.',
   unset: 'Top-level fields to remove.',
   repo_url: 'Optional: a different https plugin repository. Leave out for the official one.',
@@ -347,10 +356,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: updateSettingsUndo,
     run: (ctx, agent, input) => updateSettings(ctx, actorOf(agent), input.patch),
     summary: 'Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.',
-    what: 'Applies a partial settings change, the same as the Settings screens. `primaryDomain` is the public domain. A change that affects public pages queues a site rebuild.',
+    what: 'Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.',
     use: 'The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.', not: 'Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).',
     effect: 'LIVE. Saved at once; a rebuild is queued if public pages change.', returns: 'The settings as get_settings returns them, plus `rebuilding`.',
-    hint: HINT_SECURITY, example: { patch: { seo: { allowIndexing: true } }, reason: 'The owner asked to let search engines index the site.' },
+    hint: HINT_SECURITY, example: { patch: { seo: { allow_indexing: true } }, reason: 'The owner asked to let search engines index the site.' },
   }),
   m({
     name: 'write_secret', action: 'manage_settings', path: '/manage/secrets', input: I.writeSecret,
@@ -580,12 +589,12 @@ export const ADMIN_OPERATIONS: Operation[] = [
     returns: '`id`, `key`, `revision`, `doc`.', example: { key: 'campaign' },
   }),
   m({
-    name: 'define_page_type', action: 'manage_brand', path: '/manage/page-types/create', input: z.object({ key: z.string().trim().max(40).meta({ description: 'A short key like "campaign": letters, numbers and hyphens, starting with a letter.' }), rules: templateRulesSchema.meta({ description: 'The rules; copy the shape from get_page_type.' }), reason }).strict(),
+    name: 'define_page_type', action: 'manage_brand', path: '/manage/page-types/create', input: z.object({ key: z.string().trim().max(40).meta({ description: 'A short key like "campaign": letters, numbers and hyphens, starting with a letter.' }), rules: mcpTemplateRulesSchema.meta({ description: 'The rules (snake_case: schema_version, allowed_blocks, required_blocks, starting_blocks); copy the shape from get_page_type and convert keys.' }), reason }).strict(),
     undo: DRAFT_UNDO,
     run: (ctx, agent, input) => createTemplateDraft(ctx, actorOf(agent), { key: input.key, rules: input.rules }),
     summary: 'Create a new page type (template) as a draft.',
     what: 'Creates a page type with its rules. Not live until publish_page_type.', use: 'The person wants a new kind of page with its own allowed sections.', not: 'You want to change an existing one (update_page_type).',
-    effect: 'Saves a DRAFT page type. Nothing is live until publish_page_type.', returns: '`id`, `key`, `label`.', example: { key: 'event', rules: { label: 'Event', allowedBlocks: ['Hero', 'RichText'] }, reason: 'The owner asked for an event page type.' },
+    effect: 'Saves a DRAFT page type. Nothing is live until publish_page_type.', returns: '`id`, `key`, `label`.', example: { key: 'event', rules: { label: 'Event', allowed_blocks: ['Hero', 'RichText'] }, reason: 'The owner asked for an event page type.' },
   }),
   m({
     name: 'update_page_type', action: 'manage_brand', path: '/manage/page-types/update', input: z.object({ ...I.pageTypeRef, set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Rule fields to set, merged over the draft at the top level.' }), unset: z.array(z.string().max(40)).max(20).optional(), reason }).strict(),

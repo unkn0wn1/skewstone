@@ -39,8 +39,8 @@ describe('preview link snapshot undo', () => {
   it('GUI: create_preview_link then admin undo revokes it', async () => {
     const { w, pageId } = await ready()
     const created = invoke(w.ctx, guiPrincipal(w.admin), 'create_preview_link', {
-      subjectType: 'page',
-      subjectId: pageId,
+      subject_type: 'page',
+      subject_id: pageId,
       label: 'Trustees',
     }) as { link: { id: string; state: string } }
     expect(created.link.state).toBe('active')
@@ -53,8 +53,8 @@ describe('preview link snapshot undo', () => {
   it('GUI: revoke_preview_link does not write a snapshot change', async () => {
     const { w, pageId } = await ready()
     const created = invoke(w.ctx, guiPrincipal(w.admin), 'create_preview_link', {
-      subjectType: 'page',
-      subjectId: pageId,
+      subject_type: 'page',
+      subject_id: pageId,
     }) as { link: { id: string } }
     const before = w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().length
     invoke(w.ctx, guiPrincipal(w.admin), 'revoke_preview_link', { link_id: created.link.id })

@@ -86,7 +86,7 @@ test('a token builds a plugin, a page type and a unique page; a person restyles 
   await agent('POST', '/manage/plugins/css', { plugin_id: 'campaign-kit', css: '.campaign-hero .kicker { letter-spacing: 0.2em; }', reason: 'Gate test' })
   await agent('POST', '/manage/page-types/create', {
     key: 'campaign-landing',
-    rules: { label: 'Campaign landing', allowedBlocks: [HERO, 'RichText', 'Quote', 'DonationEmbed'], requiredBlocks: [HERO, 'DonationEmbed'], startingBlocks: [] },
+    rules: { label: 'Campaign landing', allowed_blocks: [HERO, 'RichText', 'Quote', 'DonationEmbed'], required_blocks: [HERO, 'DonationEmbed'], starting_blocks: [] },
     reason: 'Gate test',
   })
   const pageType = await agent('POST', '/manage/page-types/publish', { key: 'campaign-landing', reason: 'Gate test' })

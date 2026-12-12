@@ -125,10 +125,11 @@ describe('menu, header, footer, branding and page types: by role, people and tok
   it('page types: editor and up, in the builder and through a token; a publisher is refused', async () => {
     const w = await site()
     const rules = { label: 'Landing', allowedBlocks: ['Hero', 'RichText'] }
+    const mcpRules = { label: 'Landing', allowed_blocks: ['Hero', 'RichText'] }
     expect(await code(() => createTemplateDraft(w.ctx, w.people.publisher, { key: 'landing', rules: rules as never }))).toBe('forbidden')
-    expect(await code(() => asAgent(w, tokenFor(w, 'publisher'))('define_page_type', { key: 'landing', rules, reason: REASON }))).toBe('forbidden')
+    expect(await code(() => asAgent(w, tokenFor(w, 'publisher'))('define_page_type', { key: 'landing', rules: mcpRules, reason: REASON }))).toBe('forbidden')
     const ed = asAgent(w, tokenFor(w, 'editor'))
-    expect(ed('define_page_type', { key: 'landing', rules, reason: REASON })).toMatchObject({ key: 'landing' })
+    expect(ed('define_page_type', { key: 'landing', rules: mcpRules, reason: REASON })).toMatchObject({ key: 'landing' })
     expect(await code(() => ed('make_page_type_live', { key: 'landing', reason: REASON }))).toBe('ok')
   })
 

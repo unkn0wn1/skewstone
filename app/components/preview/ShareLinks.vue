@@ -43,7 +43,7 @@ const made = ref<string | null>(null)
 const copied = ref(false)
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-const query = computed(() => `/preview-links?subjectType=${props.subjectType}&subjectId=${encodeURIComponent(props.subjectId)}`)
+const query = computed(() => `/preview-links?subject_type=${props.subjectType}&subject_id=${encodeURIComponent(props.subjectId)}`)
 
 async function load() {
   loading.value = true
@@ -68,7 +68,7 @@ async function make() {
   busy.value = true
   error.value = ''
   try {
-    const r = await api<{ url: string }>('/preview-links', { method: 'POST', body: { subjectType: props.subjectType, subjectId: props.subjectId, days: days.value, label: label.value.trim() || null } })
+    const r = await api<{ url: string }>('/preview-links', { method: 'POST', body: { subject_type: props.subjectType, subject_id: props.subjectId, days: days.value, label: label.value.trim() || null } })
     made.value = r.url
     copied.value = false
     label.value = ''

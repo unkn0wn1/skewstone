@@ -1,9 +1,8 @@
 # MCP tools audit (December 2026)
 
 **Scope:** All `110` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
-**Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested settings camelCase is noted in the inventory but not failed in the contract test (top-level MCP fields must be snake_case).
+**Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
-**This PR does not fix the findings below** except what the contract needs to pass honestly.
 **Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
 
 ## Findings (ranked)
@@ -12,8 +11,7 @@
 
 1. **`admin_undo_change` is GUI-only.** ~~MCP exposes `undo_change` for a token's own published changes. An admin cannot undo another principal's change over MCP.~~ **Fixed** in #171: shared `ADMIN_OPERATIONS` op with `settings.manage` / `can()`; GUI calls the same op.
 
-2. **Nested camelCase in MCP input schemas.** `update_settings.patch.*`, token rule `targets.pageTemplates` / `pagePaths` / `siteParts`, and `define_page_type.rules.*` mirror stored JSON. Agents see mixed casing against the snake_case MCP rule.
-   *Proposed fix:* Accept snake_case aliases on MCP (zod preprocess) while keeping stored settings camelCase, or document an explicit exception for settings-shaped patches.
+2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
 3. **GUI-only manage/read tools with no MCP twin.** Soul proposals UI, page brief, media crop/alt suggest, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Start with soul proposals, media helpers, then multisite.
@@ -22,8 +20,7 @@
 
 4. **`tools/list` does not role-filter.** ~~By design (listing is not a permission). `list_ops` and `load_tools` filter. Clients that only read `tools/list?tools=all` show publishers admin schemas they cannot call.~~ **Fixed** in #172: `tools/list` uses `canCallOperation` (same predicate as `list_ops` / `load_tools`).
 
-5. **Preview-link GUI/Agent schema twins.** `GuiContentI.createPreviewLink` uses `subjectType` / `subjectId`; `createPreviewLinkAgent` uses `subject_type` / `subject_id`.
-   *Proposed fix:* One snake_case schema plus a GUI adapter map.
+5. **Preview-link GUI/Agent schema twins.** ~~`GuiContentI.createPreviewLink` used `subjectType` / `subjectId`; agent twin used snake_case.~~ **Fixed** in #174: one snake_case schema; GUI HTTP and ShareLinks adapted.
 
 6. **Chat-only `publish` / `create_draft`** sit beside MCP `publish_change` / `create_page`. Fine if docs stay surface-aware; confusing if mixed.
    *Proposed fix:* Keep chat-only. Ensure generated MCP/OpenAPI docs never list them (already true for `OPERATIONS`).
@@ -39,8 +36,8 @@
 
 | GUI schema | MCP twin | Casing | Could one schema serve both? |
 | --- | --- | --- | --- |
-| `GuiContentI.createPreviewLink` (`subjectType`, `subjectId`) | `createPreviewLinkAgent` (`subject_type`, `subject_id`) | camel vs snake | Yes. Prefer one snake_case source and map in the GUI adapter. |
-| `GuiContentI.listPreviewLinks` | `listPreviewLinksAgent` | same | same |
+| ~~`GuiContentI.createPreviewLink` / Agent twin~~ | `create_preview_link` (shared) | snake | **Fixed:** one `GuiContentI.createPreviewLink` schema; GUI + MCP. |
+| ~~`GuiContentI.listPreviewLinks` / Agent twin~~ | `list_preview_links` (shared) | snake | **Fixed:** same. |
 | `GuiContentI.createPage` (`parentId`, no `reason`) | `create_page` (`parent_path` / page type, `reason`) | different fields | No. Different identifiers and MCP requires `reason`. |
 | `GuiContentI.publishPage` | `publish_change` (change-scoped) | different model | No. GUI publishes a page; MCP publishes a change. |
 | ~~`admin_undo_change` (GUI only)~~ | `admin_undo_change` (MCP + GUI) / `undo_change` (own) | snake | **Fixed:** one shared ADMIN op; GUI wired via `allowGui`. |
@@ -167,7 +164,7 @@
 | `create_preview_link` | content | draft | `edit_sections` | snapshot | no | — |
 | `revoke_preview_link` | content | draft | `edit_sections` | exempt | no | — |
 | `get_settings` | site_admin | read | `manage_settings` | — | yes | — |
-| `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | nested camelCase (27): e.g. patch.primaryDomain, patch.titlePattern, patch.allowedEmbedProviders |
+| `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `set_agent_alerts` | site_admin | manage | `manage_settings` | snapshot | yes | — |
@@ -180,7 +177,7 @@
 | `invite_user` | site_admin | manage | `manage_users` | snapshot | yes | — |
 | `update_user` | site_admin | manage | `manage_users` | snapshot | yes | — |
 | `list_tokens` | site_admin | read | `manage_tokens` | — | yes | — |
-| `update_token` | site_admin | manage | `manage_tokens` | snapshot | yes | nested camelCase (15): e.g. rules[].targets.pageTemplates, rules[].targets.pagePaths, rules[].targets.siteParts |
+| `update_token` | site_admin | manage | `manage_tokens` | snapshot | yes | — |
 | `create_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
 | `rotate_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
 | `revoke_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
@@ -190,7 +187,7 @@
 | `publish_brand` | design | manage | `manage_brand` | snapshot | yes | — |
 | `list_brand_versions` | design | read | `manage_brand` | — | yes | — |
 | `get_page_type` | design | read | `manage_brand` | — | yes | — |
-| `define_page_type` | design | manage | `manage_brand` | draft | yes | nested camelCase (4): e.g. rules.schemaVersion, rules.allowedBlocks, rules.requiredBlocks |
+| `define_page_type` | design | manage | `manage_brand` | draft | yes | — |
 | `update_page_type` | design | manage | `manage_brand` | draft | yes | — |
 | `publish_page_type` | design | manage | `manage_brand` | snapshot | yes | — |
 | `list_plugins` | plugins | read | `manage_plugins` | — | yes | — |

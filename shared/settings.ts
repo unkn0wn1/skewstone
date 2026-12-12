@@ -152,8 +152,8 @@ export function stripRetiredSettings(raw: unknown): unknown {
   return obj
 }
 
-/** What PATCH /settings accepts: any subset, one level of nesting merged. */
-const settingsPatchObject = z
+/** What PATCH /settings accepts: any subset, one level of nesting merged. CamelCase for GUI / storage. */
+export const settingsPatchObject = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
     primaryDomain: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]{3,253}$/, 'Just the domain, like example.org.').nullable().optional(),

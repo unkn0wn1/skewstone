@@ -38,8 +38,8 @@ test('undoing a created preview link revokes it', async ({ page }) => {
   expect(draft, JSON.stringify(pages)).toBeTruthy()
 
   const created = await apiJson(page, 'POST', '/api/v1/preview-links', {
-    subjectType: 'page',
-    subjectId: draft!.id,
+    subject_type: 'page',
+    subject_id: draft!.id,
     days: 7,
     label: 'E2E undo',
   })
@@ -53,7 +53,7 @@ test('undoing a created preview link revokes it', async ({ page }) => {
     reason: 'E2E undoing the preview link create.',
   })
 
-  const listed = await apiJson(page, 'GET', `/api/v1/preview-links?subjectType=page&subjectId=${draft!.id}`)
+  const listed = await apiJson(page, 'GET', `/api/v1/preview-links?subject_type=page&subject_id=${draft!.id}`)
   const link = (listed.links as { id: string; state: string }[]).find((l) => l.id === linkId)
   expect(link?.state).toBe('revoked')
 

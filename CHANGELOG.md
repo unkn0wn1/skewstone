@@ -5,6 +5,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **MCP nested snake_case inputs (breaking):** every MCP / agent-REST input field is snake_case, including nested objects (`update_settings.patch.*`, `update_token` rules/limits, `define_page_type.rules.*`). Stored JSON and builder PATCH bodies stay camelCase; `mcpSnakeSchema` maps at the boundary. Preview-link GUI/MCP schema twins are one snake_case schema (`subject_type` / `subject_id`); builder HTTP and ShareLinks adapted. Contract test asserts nested property names. Pre-1.0: callers must send snake_case nested keys.
 - **Drop dead approval-era settings:** remove `workflow.selfApproval` from site settings / PATCH schemas and `review_requested` from agent alert event enums (ADR 0005). Old stored JSON and old PATCH bodies are stripped on read / preprocess so they do not crash; values are never written back.
 - **MCP `tools/list` role-filter:** with a signed-in token, `tools/list` (including `?tools=all`) uses the same `canCallOperation` predicate as `list_ops` / `load_tools`. Publishers no longer see admin schemas they cannot call. Invoke still re-checks.
 - **`admin_undo_change` on MCP (ADR 0005):** the admin undo tool is a shared `ADMIN_OPERATIONS` manage op (`manage_settings` / `can()`), not GUI-only. An admin token can undo another principal's published change over MCP; a publisher is forbidden the same way as a non-admin session. The builder route calls the shared op. Contract proof in `tests/api/mcp-contract.test.ts`.

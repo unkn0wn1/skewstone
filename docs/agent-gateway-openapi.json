@@ -6009,7 +6009,7 @@
       "post": {
         "operationId": "update_settings",
         "summary": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.",
-        "description": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. `primaryDomain` is the public domain. A change that affects public pages queues a site rebuild.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allowIndexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
+        "description": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allow_indexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -6058,7 +6058,7 @@
         "x-example-input": {
           "patch": {
             "seo": {
-              "allowIndexing": true
+              "allow_indexing": true
             }
           },
           "reason": "The owner asked to let search engines index the site."
@@ -6071,7 +6071,7 @@
                 "type": "object",
                 "properties": {
                   "patch": {
-                    "description": "Any subset of: name, primaryDomain (like example.org), titlePattern, allowedEmbedProviders, tracking, seo, ai, mail, choices. Only the fields you send change.",
+                    "description": "Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.",
                     "type": "object",
                     "properties": {
                       "name": {
@@ -6079,7 +6079,7 @@
                         "minLength": 1,
                         "maxLength": 100
                       },
-                      "primaryDomain": {
+                      "primary_domain": {
                         "anyOf": [
                           {
                             "type": "string",
@@ -6090,11 +6090,11 @@
                           }
                         ]
                       },
-                      "titlePattern": {
+                      "title_pattern": {
                         "type": "string",
                         "maxLength": 80
                       },
-                      "allowedEmbedProviders": {
+                      "allowed_embed_providers": {
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -6163,7 +6163,7 @@
                               }
                             ]
                           },
-                          "cloudflareWebAnalytics": {
+                          "cloudflare_web_analytics": {
                             "type": "boolean"
                           },
                           "consent": {
@@ -6173,10 +6173,10 @@
                               "none"
                             ]
                           },
-                          "tagsBeforeConsent": {
+                          "tags_before_consent": {
                             "type": "boolean"
                           },
-                          "bannerText": {
+                          "banner_text": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6188,7 +6188,6 @@
                             ]
                           },
                           "scripts": {
-                            "maxItems": 10,
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -6223,7 +6222,7 @@
                           "checks": {
                             "type": "object",
                             "properties": {
-                              "altText": {
+                              "alt_text": {
                                 "type": "string",
                                 "enum": [
                                   "block",
@@ -6231,7 +6230,7 @@
                                   "off"
                                 ]
                               },
-                              "emptyHeadings": {
+                              "empty_headings": {
                                 "type": "string",
                                 "enum": [
                                   "block",
@@ -6239,7 +6238,7 @@
                                   "off"
                                 ]
                               },
-                              "headingOrder": {
+                              "heading_order": {
                                 "type": "string",
                                 "enum": [
                                   "block",
@@ -6255,7 +6254,7 @@
                                   "off"
                                 ]
                               },
-                              "pageTypeRules": {
+                              "page_type_rules": {
                                 "type": "string",
                                 "enum": [
                                   "block",
@@ -6265,10 +6264,10 @@
                             },
                             "additionalProperties": false
                           },
-                          "customCode": {
+                          "custom_code": {
                             "type": "boolean"
                           },
-                          "headHtml": {
+                          "head_html": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6279,12 +6278,12 @@
                               }
                             ]
                           },
-                          "maxVideoMb": {
+                          "max_video_mb": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 500
                           },
-                          "maxDocumentMb": {
+                          "max_document_mb": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 100
@@ -6292,26 +6291,25 @@
                           "plugins": {
                             "type": "object",
                             "properties": {
-                              "adminConfirmsOrigins": {
+                              "admin_confirms_origins": {
                                 "type": "boolean"
                               }
                             },
                             "additionalProperties": false
                           },
-                          "embedHosts": {
-                            "maxItems": 30,
+                          "embed_hosts": {
                             "type": "array",
                             "items": {
                               "type": "string"
                             }
                           },
-                          "embedAnyHost": {
+                          "embed_any_host": {
                             "type": "boolean"
                           }
                         },
                         "additionalProperties": false
                       },
-                      "previewLinks": {
+                      "preview_links": {
                         "type": "object",
                         "properties": {
                           "enabled": {
@@ -6338,7 +6336,7 @@
                       "seo": {
                         "type": "object",
                         "properties": {
-                          "defaultSocialImage": {
+                          "default_social_image": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6349,10 +6347,10 @@
                               }
                             ]
                           },
-                          "allowIndexing": {
+                          "allow_indexing": {
                             "type": "boolean"
                           },
-                          "robotsTxt": {
+                          "robots_txt": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6381,7 +6379,7 @@
                               "custom"
                             ]
                           },
-                          "baseUrl": {
+                          "base_url": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6398,7 +6396,7 @@
                             "minLength": 1,
                             "maxLength": 120
                           },
-                          "smallModel": {
+                          "small_model": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6410,17 +6408,17 @@
                               }
                             ]
                           },
-                          "monthlyCapPence": {
+                          "monthly_cap_pence": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
                           },
-                          "sessionCapPence": {
+                          "session_cap_pence": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
                           },
-                          "requestCapPence": {
+                          "request_cap_pence": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
@@ -6443,7 +6441,7 @@
                               }
                             ]
                           },
-                          "googleClientId": {
+                          "google_client_id": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -6479,7 +6477,7 @@
               "example": {
                 "patch": {
                   "seo": {
-                    "allowIndexing": true
+                    "allow_indexing": true
                   }
                 },
                 "reason": "The owner asked to let search engines index the site."
@@ -7675,7 +7673,7 @@
                     ]
                   },
                   "rules": {
-                    "description": "The full list of deny rules (replaces the old list).",
+                    "description": "The full list of deny rules (replaces the old list). Nested rule fields are snake_case (page_templates, page_paths, site_parts).",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -7736,12 +7734,9 @@
                           ]
                         },
                         "targets": {
-                          "default": {},
                           "type": "object",
                           "properties": {
-                            "pageTemplates": {
-                              "description": "Page type keys (for example \"standard\" or \"legal\"). Leave out for any page type.",
-                              "maxItems": 50,
+                            "page_templates": {
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -7749,9 +7744,7 @@
                                 "maxLength": 60
                               }
                             },
-                            "pagePaths": {
-                              "description": "Page addresses. \"/privacy\" matches that page. \"/legal/*\" matches everything under /legal. Leave out for any address.",
-                              "maxItems": 50,
+                            "page_paths": {
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -7760,9 +7753,7 @@
                                 "pattern": "^\\/[A-Za-z0-9\\-._~/]*\\*?$"
                               }
                             },
-                            "siteParts": {
-                              "description": "Site-wide parts: header, footer, menu, banner.",
-                              "maxItems": 4,
+                            "site_parts": {
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -7786,28 +7777,22 @@
                           ]
                         },
                         "limits": {
-                          "default": {},
                           "type": "object",
                           "properties": {
-                            "maxSections": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "max_sections": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 100
                             },
-                            "maxWords": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "max_words": {
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 100000
                             },
-                            "allowNewLinks": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "allow_new_links": {
                               "type": "boolean"
                             },
-                            "allowedLinkDomains": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
-                              "maxItems": 50,
+                            "allowed_link_domains": {
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -7815,24 +7800,20 @@
                                 "maxLength": 253
                               }
                             },
-                            "maxPerHour": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "max_per_hour": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 1000
                             },
-                            "allowMoneyPages": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "allow_money_pages": {
                               "type": "boolean"
                             },
-                            "maxNewPages": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "max_new_pages": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 12
                             },
-                            "withinHours": {
-                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
+                            "within_hours": {
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 8760
@@ -7880,28 +7861,28 @@
                     ]
                   },
                   "limits": {
-                    "description": "Rate limits to change: readPerMinute, writePerMinute, publishPerHour, publishPerDay.",
+                    "description": "Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day.",
                     "type": "object",
                     "properties": {
-                      "readPerMinute": {
+                      "read_per_minute": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "minimum": 1,
+                        "maximum": 6000
                       },
-                      "writePerMinute": {
+                      "write_per_minute": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "minimum": 1,
+                        "maximum": 600
                       },
-                      "publishPerHour": {
+                      "publish_per_hour": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "minimum": 1,
+                        "maximum": 600
                       },
-                      "publishPerDay": {
+                      "publish_per_day": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "minimum": 1,
+                        "maximum": 5000
                       }
                     },
                     "additionalProperties": false
@@ -8733,7 +8714,7 @@
       "post": {
         "operationId": "define_page_type",
         "summary": "Create a new page type (template) as a draft.",
-        "description": "Create a new page type (template) as a draft. Creates a page type with its rules. Not live until publish_page_type.\nUse when: The person wants a new kind of page with its own allowed sections.\nNot when: You want to change an existing one (update_page_type).\nEffect: Saves a DRAFT page type. Nothing is live until publish_page_type.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: `id`, `key`, `label`.\nExample: {\"key\":\"event\",\"rules\":{\"label\":\"Event\",\"allowedBlocks\":[\"Hero\",\"RichText\"]},\"reason\":\"The owner asked for an event page type.\"}",
+        "description": "Create a new page type (template) as a draft. Creates a page type with its rules. Not live until publish_page_type.\nUse when: The person wants a new kind of page with its own allowed sections.\nNot when: You want to change an existing one (update_page_type).\nEffect: Saves a DRAFT page type. Nothing is live until publish_page_type.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_brand\" closes it.\nReturns: `id`, `key`, `label`.\nExample: {\"key\":\"event\",\"rules\":{\"label\":\"Event\",\"allowed_blocks\":[\"Hero\",\"RichText\"]},\"reason\":\"The owner asked for an event page type.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -8783,7 +8764,7 @@
           "key": "event",
           "rules": {
             "label": "Event",
-            "allowedBlocks": [
+            "allowed_blocks": [
               "Hero",
               "RichText"
             ]
@@ -8803,9 +8784,10 @@
                     "description": "A short key like \"campaign\": letters, numbers and hyphens, starting with a letter."
                   },
                   "rules": {
+                    "description": "The rules (snake_case: schema_version, allowed_blocks, required_blocks, starting_blocks); copy the shape from get_page_type and convert keys.",
                     "type": "object",
                     "properties": {
-                      "schemaVersion": {
+                      "schema_version": {
                         "default": 1,
                         "type": "number",
                         "const": 1
@@ -8815,22 +8797,20 @@
                         "minLength": 1,
                         "maxLength": 60
                       },
-                      "allowedBlocks": {
-                        "minItems": 1,
+                      "allowed_blocks": {
                         "type": "array",
                         "items": {
                           "type": "string"
                         }
                       },
-                      "requiredBlocks": {
+                      "required_blocks": {
                         "default": [],
                         "type": "array",
                         "items": {
                           "type": "string"
                         }
                       },
-                      "startingBlocks": {
-                        "default": [],
+                      "starting_blocks": {
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -8849,16 +8829,16 @@
                           "required": [
                             "type",
                             "props"
-                          ]
+                          ],
+                          "additionalProperties": false
                         }
                       }
                     },
                     "required": [
                       "label",
-                      "allowedBlocks"
+                      "allowed_blocks"
                     ],
-                    "additionalProperties": false,
-                    "description": "The rules; copy the shape from get_page_type."
+                    "additionalProperties": false
                   },
                   "reason": {
                     "type": "string",
@@ -8881,7 +8861,7 @@
                 "key": "event",
                 "rules": {
                   "label": "Event",
-                  "allowedBlocks": [
+                  "allowed_blocks": [
                     "Hero",
                     "RichText"
                   ]

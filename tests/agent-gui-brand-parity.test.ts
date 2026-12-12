@@ -95,7 +95,7 @@ describe('GUI ↔ MCP can() parity (brand / page types)', () => {
     expect(
       await mcpCode(s.ctx, pubAgent, 'define_page_type', {
         key: 'pub-denied-mcp',
-        rules: { label: 'Denied', allowedBlocks: ['RichText'] },
+        rules: { label: 'Denied', allowed_blocks: ['RichText'] },
         reason: 'The owner asked for a new page type.',
       }),
     ).toBe('forbidden')
@@ -111,7 +111,7 @@ describe('GUI ↔ MCP can() parity (brand / page types)', () => {
     expect(
       await mcpCode(s.ctx, editorAgent, 'define_page_type', {
         key: 'editor-ok-mcp',
-        rules: { label: 'Editor OK MCP', allowedBlocks: ['RichText'] },
+        rules: { label: 'Editor OK MCP', allowed_blocks: ['RichText'] },
         reason: 'The owner asked for a new page type.',
       }),
     ).toBe('ok')

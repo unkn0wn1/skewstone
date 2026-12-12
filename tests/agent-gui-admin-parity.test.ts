@@ -60,7 +60,7 @@ describe('GUI ↔ MCP can() parity (settings / users / tokens)', () => {
     ).toBe('forbidden')
     expect(
       await mcpCode(s.ctx, pubAgent, 'update_settings', {
-        patch: { titlePattern: '{page} | {site}' },
+        patch: { title_pattern: '{page} | {site}' },
         reason: 'The owner asked to change the title pattern.',
       }),
     ).toBe('forbidden')
