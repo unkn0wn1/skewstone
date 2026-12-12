@@ -142,7 +142,7 @@ Builder pages list/create/get/publish/submit/checkpoint/version-get, admin agent
 
 ## Amendment, 11 December 2026: GUI site-parts / media / domains as thin adapters
 
-Builder site-parts, domains, sites, media (except binary view/files streaming), and multipart plugin archive install call `invoke(guiPrincipal(actor), …)`. Multipart routes parse the form then pass buffers into `upload_media` / `install_plugin_archive`. `add_site_part` / `list_media` / `upload_media` gain builder `runGui`. Site-part OT/publish, domains/sites, media get/patch/crop/alt, and archive install are `GUI_ONLY` or GUI-shaped as needed.
+Builder site-parts, domains, sites, media (except binary view/files streaming), and multipart plugin archive install call `invoke(guiPrincipal(actor), …)`. Multipart routes parse the form then pass buffers into `upload_media` / `install_plugin_archive`. `add_site_part` / `list_media` / `upload_media` gain builder `runGui`. Site-part OT/publish, domains/sites, media get/patch, and archive install are `GUI_ONLY` or GUI-shaped as needed. Crop and alt suggestions are ordinary `OPERATIONS` (ADR 0005, 12 Dec 2026).
 
 ## Amendment, 11 December 2026: GUI releases / briefs + HTTP allowlist
 

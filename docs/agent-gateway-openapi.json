@@ -5326,6 +5326,378 @@
         }
       }
     },
+    "/media/{media_id}/crop": {
+      "post": {
+        "operationId": "approve_media_crop",
+        "summary": "Store a crop rectangle on a photo (a ratio and an optional breakpoint).",
+        "description": "Store a crop rectangle on a photo (a ratio and an optional breakpoint). Saves the crop the site uses when a section asks for that ratio. Coordinates are pixels on the stored upright image. Replaces any crop already stored for the same ratio and breakpoint, and queues new renditions.\nUse when: A hero or card needs a different shape than the whole photo. The person described the rectangle, or crop_media already agreed one with them.\nNot when: You only want to keep a face in view when the frame changes: use set_media_focal_point. You have not seen the photo and nobody gave you the rectangle: ask, or use crop_media in chat so the person can adjust it.\nFirst: list_media or get_media_import, for the media_id and the photo size.\nEffect: Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The crop is saved at once and audited. Live pages use the new renditions after their next publish. Undo with undo_change.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `cropId` and `jobId` (the rendition job).\nExample: {\"media_id\":\"med_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"ratio\":\"16:9\",\"breakpoint\":\"all\",\"rect\":{\"x\":0,\"y\":120,\"width\":1600,\"height\":900},\"reason\":\"The hero needs a wide crop of the field.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`cropId` and `jobId` (the rendition job).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "media_id": "med_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "ratio": "16:9",
+          "breakpoint": "all",
+          "rect": {
+            "x": 0,
+            "y": 120,
+            "width": 1600,
+            "height": 900
+          },
+          "reason": "The hero needs a wide crop of the field."
+        },
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "description": "The media_id from list_media, upload_media or get_media_import.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ratio": {
+                    "type": "string",
+                    "pattern": "^\\d{1,2}:\\d{1,2}$",
+                    "description": "Aspect ratio, like 16:9 or 1:1.",
+                    "examples": [
+                      "16:9"
+                    ]
+                  },
+                  "breakpoint": {
+                    "default": "all",
+                    "description": "Which layout the crop is for: all (default), mobile, or desktop.",
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "mobile",
+                      "desktop"
+                    ]
+                  },
+                  "rect": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Left edge in pixels on the stored upright image."
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Top edge in pixels on the stored upright image."
+                      },
+                      "width": {
+                        "type": "integer",
+                        "minimum": 16,
+                        "maximum": 9007199254740991,
+                        "description": "Crop width in pixels, at least 16."
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 16,
+                        "maximum": 9007199254740991,
+                        "description": "Crop height in pixels, at least 16."
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Crop rectangle on the stored upright image. It must match ratio (about 2%) and stay inside the photo."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "ratio",
+                  "rect",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "media_id": "med_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "ratio": "16:9",
+                "breakpoint": "all",
+                "rect": {
+                  "x": 0,
+                  "y": 120,
+                  "width": 1600,
+                  "height": 900
+                },
+                "reason": "The hero needs a wide crop of the field."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media/{media_id}/suggest-alt": {
+      "post": {
+        "operationId": "suggest_media_alt",
+        "summary": "Ask the configured assistant for alt text for one photo. Nothing is saved.",
+        "description": "Ask the configured assistant for alt text for one photo. Nothing is saved. Sends the photo to the site's small model and returns a suggestion, or null when the model is unsure. The library alt text is unchanged. Save a suggestion you trust with set_alt_text.\nUse when: A photo has no alt text and you can check the suggestion against the picture or the person's description.\nNot when: The assistant is off. You already know the alt text: use set_alt_text. The photo is marked decorative.\nFirst: list_media, for the media_id.\nEffect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.\nExample: {\"media_id\":\"med_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"reason\":\"The photo has no alt text.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "media_id": "med_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "reason": "The photo has no alt text."
+        },
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "description": "The media_id from list_media, upload_media or get_media_import.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "media_id": "med_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "reason": "The photo has no alt text."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/media/suggest-alt": {
+      "post": {
+        "operationId": "suggest_media_alt_batch",
+        "summary": "Ask the configured assistant for alt text for several photos. Nothing is saved.",
+        "description": "Ask the configured assistant for alt text for several photos. Nothing is saved. Suggests alt text for the ids you pass, or for ready images that still need it. Each suggestion is separate. The library is unchanged until you call set_alt_text for the ones that are right.\nUse when: Several library photos have no alt text and a person will check the suggestions.\nNot when: The assistant is off. You only need one photo: use suggest_media_alt.\nFirst: list_media, if you want to choose the ids.\nEffect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `items` (one suggestion each) and `remaining` (how many were not included).\nExample: {\"ids\":[\"med_01KABCDEFGHJKMNPQRSTVWXYZ0\"],\"limit\":5,\"reason\":\"Fill missing alt text for the library.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items` (one suggestion each) and `remaining` (how many were not included).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "ids": [
+            "med_01KABCDEFGHJKMNPQRSTVWXYZ0"
+          ],
+          "limit": 5,
+          "reason": "Fill missing alt text for the library."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "description": "Media ids to suggest for, at most 20. Leave out to take ready images that still need alt text.",
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "limit": {
+                    "description": "How many to suggest, at most 20.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "ids": [
+                  "med_01KABCDEFGHJKMNPQRSTVWXYZ0"
+                ],
+                "limit": 5,
+                "reason": "Fill missing alt text for the library."
+              }
+            }
+          }
+        }
+      }
+    },
     "/changes/{change_id}/publish": {
       "post": {
         "operationId": "publish_change",

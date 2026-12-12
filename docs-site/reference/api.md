@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **114** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **117** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -48,6 +48,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **114** o
 | `POST` | `/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
 | `GET` | `/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | `POST` | `/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |
+| `POST` | `/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
+| `POST` | `/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
+| `POST` | `/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
 | `POST` | `/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `POST` | `/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `POST` | `/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
