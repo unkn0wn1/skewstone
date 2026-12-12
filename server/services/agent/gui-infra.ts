@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
 import type { ServiceCtx } from '../context'
-import { AppError, forbidden } from '../errors'
+import { forbidden } from '../errors'
 import {
   approveCrop,
   cropInputSchema,
@@ -14,10 +14,8 @@ import {
   updateMedia,
   uploadMedia,
 } from '../media'
-import { syncEdgeConfig } from '../multisite/edge-sync'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
-import { provisionSite, sitesFor } from '../multisite/sites'
-import { useMultisite } from '../multisite/state'
+import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { installPluginArchive } from '../plugins/install'
 import { publishSitePart } from '../publish-now'
 import {
@@ -128,23 +126,8 @@ export const GuiInfra = {
   listDomains: (ctx: ServiceCtx, principal: Principal) => listSiteDomains(ctx, principal.actor),
   changeDomain: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.changeDomain>) =>
     changeSiteDomain(ctx, principal.actor, input.change, input),
-  listSites: (_ctx: ServiceCtx, principal: Principal) => {
-    const ms = useMultisite()
-    return { sites: ms ? sitesFor(ms.install, principal.actor.id, principal.actor.isOperator) : [] }
-  },
-  createSite: (_ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.createSite>) => {
-    if (!principal.actor.isOperator) throw new AppError('forbidden', 'Only a platform operator can create sites.')
-    const ms = useMultisite()
-    if (!ms) throw new AppError('not_set_up', 'Multisite is not switched on for this builder.')
-    const created = provisionSite(ms.install, ms.pool, ms.dataRoot, {
-      name: input.name,
-      slug: input.slug,
-      adminIdentityId: principal.actor.id,
-      rootDomain: ms.rootDomain,
-    })
-    syncEdgeConfig(ms)
-    return created
-  },
+  listSites: (_ctx: ServiceCtx, principal: Principal) => listSitesFor(principal.actor),
+  createSite: (_ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.createSite>) => createSiteAs(principal.actor, input),
   listMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.listMedia>) => {
     if (input.deleted) need(principal, 'media.delete', 'see the media bin')
     else need(principal, 'page.read', 'read media')

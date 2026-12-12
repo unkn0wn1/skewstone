@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). Page briefs stay GUI-only: `build_page_brief` creates a draft page outside the change log, and ADR 0029 needs a decision on whether undo deletes that page after later edits or a publish. Still open: `get_media` / `update_media`, agent presets, and more. ADR 0005 parity gaps.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). ~~Sites~~ **Fixed** with person-scoped tokens (ADR 0031): `list_sites` is an ADMIN read with the default gate (every signed-in token passes it), returning the person's switcher list, and `create_site` is an ADMIN op with action `operator` (operators only, as in the builder). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). Page briefs stay GUI-only: `build_page_brief` creates a draft page outside the change log, and ADR 0029 needs a decision on whether undo deletes that page after later edits or a publish. Still open: `get_media` / `update_media`, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -171,6 +171,8 @@
 | `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `list_domains` | site_admin | read | `manage_settings` | — | yes | — |
 | `change_domain` | site_admin | manage | `manage_settings` | exempt | yes | — |
+| `list_sites` | site_admin | read | `—` | — | yes | — |
+| `create_site` | site_admin | manage | `operator` | exempt | yes | — |
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `agent_presets` | site_admin | read | `manage_settings` | — | yes | — |
@@ -256,7 +258,7 @@
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
 4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. `get_media` and `update_media` stay GUI-only: `update_media` writes the same alt and focal fields as `set_alt_text` and `set_media_focal_point`; `get_media` is the builder inspector (usage and crops) beside `list_media`. Not this slice.
-5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (#177). `list_sites` and `create_site` stay GUI-only: switching and provisioning sites is the upcoming person-scoped token redesign, not this site's settings.
+5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (#177). ~~`list_sites` and `create_site`~~ **Done** with person-scoped tokens (ADR 0031).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
 8. ~~`list_notifications` on MCP.~~ **Done** (#178). Own rows, no role gate. Page briefs stay GUI-only: `build_page_brief` writes a page outside the change log, and ADR 0029 needs a decision before those four tools are shared.

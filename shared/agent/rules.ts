@@ -53,7 +53,7 @@ export const ACTION_LABELS: Record<AgentAction, string> = {
   rollback_site: 'Roll the whole live site back to an earlier release',
   read_audit: 'Read the audit log',
   manage_backups: 'See and start backups (needs an operator or admin owner)',
-  operator: 'Operator-only actions: system status and other operator-only reads',
+  operator: 'Operator-only actions: system status, creating sites and other operator-only reads',
   edit_text: 'Change words in existing text (no links added or removed, no sections added or removed)',
   remove_link: 'Take links out (the words stay, or the button or menu item goes)',
   add_link: 'Add a link, or point an existing link somewhere new (including replace_link)',

@@ -1372,6 +1372,8 @@ gui('get_settings', GuiAdmin.getSettings as Operation['runGui'], GuiI.getSetting
 gui('update_settings', GuiAdmin.updateSettings as Operation['runGui'], GuiI.updateSettings)
 gui('list_domains', GuiInfra.listDomains as Operation['runGui'], GuiInfraI.listDomains)
 gui('change_domain', GuiInfra.changeDomain as Operation['runGui'], GuiInfraI.changeDomain)
+gui('list_sites', GuiInfra.listSites as Operation['runGui'], GuiInfraI.listSites)
+gui('create_site', GuiInfra.createSite as Operation['runGui'], GuiInfraI.createSite)
 gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecret)
 gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
 gui('get_soul', GuiAdmin.getSoul as Operation['runGui'], GuiI.getSoul)
@@ -1870,27 +1872,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.listSitePartVersions,
     summary: 'List versions of a site part.',
     what: 'Sealed and draft heads for the history rail.',
-  }),
-  guiOnly({
-    name: 'list_sites',
-    level: 'read',
-    method: 'GET',
-    path: '/gui/sites',
-    input: GuiInfraI.listSites,
-    runGui: GuiInfra.listSites,
-    summary: 'List sites the person can switch to.',
-    what: 'Empty on a single-site install.',
-  }),
-  guiOnly({
-    name: 'create_site',
-    undo: exemptUndo('Provisions a new site; not reversible via undo_change.'),
-    level: 'manage',
-    method: 'POST',
-    path: '/gui/sites/create',
-    input: GuiInfraI.createSite,
-    runGui: GuiInfra.createSite,
-    summary: 'Provision a new site (operators).',
-    what: 'Creates a site and makes the operator its first admin.',
   }),
   guiOnly({
     name: 'get_media',

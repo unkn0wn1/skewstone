@@ -51,6 +51,7 @@ import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
 import { systemStatus } from '../system'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
+import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
@@ -146,6 +147,7 @@ const I = {
       reason,
     })
     .strict(),
+  createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional().meta({ description: 'Leave out to derive it from the name.' }), reason }).strict(),
   listUsers: none,
   inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
   updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional().meta({ description: 'active or deactivated.' }), reason }).strict(),
@@ -396,7 +398,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     run: (ctx, agent) => listSiteDomains(ctx, actorOf(agent)),
     summary: 'List this site\'s addresses and the DNS records for a new one.',
     what: 'The same list as Settings, Domains: each hostname, whether it is live, and the DNS records still to create. Site #1 is read-only here (its address is Settings, General). Needs multisite.',
-    use: 'The person asked which addresses this site uses, or what DNS to create before an address can go live.', not: 'The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites stays in the builder).',
+    use: 'The person asked which addresses this site uses, or what DNS to create before an address can go live.', not: 'The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites).',
     returns: '`provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).', example: {},
     errors: { forbidden: 'Only someone who may manage settings can list domains. A publisher is refused.' },
   }),
@@ -406,7 +408,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => changeSiteDomain(ctx, actorOf(agent), input.change, { id: input.id, hostname: input.hostname, reason: input.fail_reason }),
     summary: 'Add, confirm, fail, make primary, or remove a site address.',
     what: 'The same changes as Settings, Domains, for this site only. Add stores a pending address and returns its DNS records. Confirm and fail put an address live or mark it failed, and only a platform operator may do those two. Primary and remove are for a site admin. Site #1\'s address stays in Settings, General.',
-    use: 'The person asked to add an address, choose the primary, or remove one on this site.', not: 'You want another site (that stays in the builder) or the Settings, General public domain (update_settings).',
+    use: 'The person asked to add an address, choose the primary, or remove one on this site.', not: 'You want another site (connect to its address) or the Settings, General public domain (update_settings).',
     effect: 'LIVE. The address list and the edge config change at once. Not undoable.',
     returns: 'The domain list, as list_domains returns it.',
     hint: HINT_SECURITY,
@@ -416,6 +418,24 @@ export const ADMIN_OPERATIONS: Operation[] = [
       invalid_state: 'This site\'s address is set in Settings, General, or the address is not in a state that allows this change.',
       validation_failed: 'The hostname is missing, too long, or not allowed (for example a built-in address).',
     },
+  }),
+  m({
+    name: 'list_sites', group: 'site_admin', read: true, path: '/manage/sites', input: none,
+    run: (_ctx, agent) => listSitesFor(actorOf(agent)),
+    summary: 'List the sites your owner can open, with their role on each.',
+    what: 'The builder\'s site switcher list: every site for an operator. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp.',
+    use: 'The person asks which sites they have, or about another site.', not: 'This site\'s addresses (list_domains).',
+    returns: '`sites` (id, slug, name, role, legacy).', example: {},
+  }),
+  m({
+    name: 'create_site', action: 'operator', path: '/manage/sites/create', input: I.createSite,
+    undo: exemptUndo('Provisions a new site; not reversible via undo_change.'),
+    run: (_ctx, agent, input) => createSiteAs(actorOf(agent), input),
+    summary: 'Operator only: create a new site.',
+    what: 'As Settings, Sites: a new empty site, your owner its first admin.',
+    use: 'An operator asked for a new site.', not: 'The owner is not an operator (it refuses).',
+    effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`.',
+    example: { name: 'Harbour Trust', reason: 'The owner asked for a site for the Harbour Trust.' },
   }),
   m({
     name: 'write_secret', action: 'manage_settings', path: '/manage/secrets', input: I.writeSecret,

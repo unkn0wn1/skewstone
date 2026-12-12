@@ -162,6 +162,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('list_notifications')
       expect(adminNames).toContain('agent_presets')
       expect(adminNames).toContain('list_agent_audit')
+      expect(adminNames).toContain('list_sites')
+      expect(adminNames).toContain('create_site')
       expect(adminNames).not.toContain('load_tools')
 
       const pubListed = await pubClient.listTools()
@@ -181,6 +183,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('list_notifications')).toBe(true)
       expect(pubNames.has('agent_presets')).toBe(false)
       expect(pubNames.has('list_agent_audit')).toBe(false)
+      expect(pubNames.has('list_sites')).toBe(true)
+      expect(pubNames.has('create_site')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
@@ -413,6 +417,8 @@ describe('one person, one token, several sites (ADR 0031)', () => {
   let firstSiteOnly = ''
   let pagePathA = ''
   let first = ''
+  let opSecret = ''
+  let kateSites: unknown[] = []
 
   async function connectAt(secret: string, site: string) {
     const client = new Client({ name: 'skewstone-mcp-contract', version: '1.0.0' })
@@ -466,6 +472,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     const sites = (await kate.get('/sites')).body.sites as { id: string; slug: string; role: string }[]
     expect(sites.map((x) => [x.slug, x.role])).toEqual([[sites[0]!.slug, 'publisher'], ['harbour', 'admin']])
     first = sites[0]!.slug
+    kateSites = sites
     // Her own token, made on the first site where she is a publisher: no site list, so every site she can open.
     const made = await kate.post(`/users/${accepted.body.user.id}/tokens`, { name: 'Kate\'s Claude' })
     expect(made.status).toBe(200)
@@ -474,6 +481,9 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     const limited = await kate.post('/s/harbour/agent/tokens', { name: 'First site only', siteIds: [sites[0]!.id] })
     expect(limited.status).toBe(200)
     firstSiteOnly = limited.body.secret
+    const opTok = await op.post('/agent/tokens', { name: 'Operator' })
+    expect(opTok.status).toBe(200)
+    opSecret = opTok.body.secret
   }, 120_000)
 
   afterAll(async () => {
@@ -531,6 +541,34 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     expect(refused.status).toBe(403)
     expect(refused.body.error!.message).toMatch(/limited to other sites/)
     expect((await initialize(firstSiteOnly, first)).status).toBe(200)
+  })
+
+  it('list_sites over MCP is her switcher list, on any site', async () => {
+    const b = await connectAt(kateSecret, 'harbour')
+    try {
+      const listed = (await b.client.callTool({ name: 'list_sites', arguments: {} })).structuredContent as { sites: unknown[] }
+      expect(listed.sites).toEqual(kateSites)
+    } finally {
+      await b.close()
+    }
+  })
+
+  it('create_site is for operators: forbidden to her as an admin, and an operator token\'s new site works with it at once', async () => {
+    const b = await connectAt(kateSecret, 'harbour')
+    const op = await connectAt(opSecret, first)
+    try {
+      const refused = await b.client.callTool({ name: 'create_site', arguments: { name: 'Lighthouse', reason: REASON } })
+      expect(refused.isError).toBe(true)
+      expect((refused.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+      const created = await op.client.callTool({ name: 'create_site', arguments: { name: 'Lighthouse', reason: REASON } })
+      expect(created.isError).toBeFalsy()
+      expect((created.structuredContent as { slug: string }).slug).toBe('lighthouse')
+      expect((await initialize(opSecret, 'lighthouse')).status).toBe(200)
+      expect((await initialize(kateSecret, 'lighthouse')).status).toBe(403)
+    } finally {
+      await op.close()
+      await b.close()
+    }
   })
 
   it('the un-prefixed address names the site to use instead', async () => {

@@ -34,7 +34,7 @@ READING TOOL DESCRIPTIONS
 
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
-- This connection is for one site, the one in its address. Your owner's role can differ on other sites. To work on another site, the person connects with that site's address; never assume what you may do there.
+- This connection is for one site, the one in its address. Your owner's role can differ on other sites (list_sites). To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
 - DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
@@ -129,6 +129,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
+| [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
+| [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
@@ -1703,7 +1705,7 @@ No inputs.
 ```text
 List this site's addresses and the DNS records for a new one. The same list as Settings, Domains: each hostname, whether it is live, and the DNS records still to create. Site #1 is read-only here (its address is Settings, General). Needs multisite.
 Use when: The person asked which addresses this site uses, or what DNS to create before an address can go live.
-Not when: The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites stays in the builder).
+Not when: The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).
@@ -1732,12 +1734,60 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/domains/change`.
 ```text
 Add, confirm, fail, make primary, or remove a site address. The same changes as Settings, Domains, for this site only. Add stores a pending address and returns its DNS records. Confirm and fail put an address live or mark it failed, and only a platform operator may do those two. Primary and remove are for a site admin. Site #1's address stays in Settings, General.
 Use when: The person asked to add an address, choose the primary, or remove one on this site.
-Not when: You want another site (that stays in the builder) or the Settings, General public domain (update_settings).
+Not when: You want another site (connect to its address) or the Settings, General public domain (update_settings).
 Effect: LIVE. The address list and the edge config change at once. Not undoable. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
 Returns: The domain list, as list_domains returns it.
 Errors: forbidden: Only someone who may manage settings can change domains. Confirm and fail also need the operator flag, for a person and for a token. invalid_state: This site's address is set in Settings, General, or the address is not in a state that allows this change. validation_failed: The hostname is missing, too long, or not allowed (for example a built-in address).
 Example: {"change":"add","hostname":"www.harbour.example","reason":"The owner asked to add this address."}
+```
+
+## list_sites
+
+**List the sites your owner can open, with their role on each.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/sites`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List the sites your owner can open, with their role on each. The builder's site switcher list: every site for an operator. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp.
+Use when: The person asks which sites they have, or about another site.
+Not when: This site's addresses (list_domains).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `sites` (id, slug, name, role, legacy).
+Example: {}
+```
+
+## create_site
+
+**Operator only: create a new site.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | string (max 120 chars) | yes | A name, in plain words. |
+| `slug` | string (max 48 chars) | no | Leave out to derive it from the name. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Operator only: create a new site. As Settings, Sites: a new empty site, your owner its first admin.
+Use when: An operator asked for a new site.
+Not when: The owner is not an operator (it refuses).
+Effect: LIVE. The site exists at once. Not undoable.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "operator" closes it.
+Returns: `siteId`, `slug`.
+Example: {"name":"Harbour Trust","reason":"The owner asked for a site for the Harbour Trust."}
 ```
 
 ## write_secret
