@@ -69,7 +69,6 @@ describe('undo policy on the registry (ADR 0029)', () => {
         'revoke_preview_link',
         'revoke_token',
         'rotate_token',
-        'update_token',
       ].sort(),
     )
     for (const o of flagged) {

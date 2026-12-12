@@ -48,6 +48,7 @@ import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
+import { updateTokenUndo } from './undo-tokens'
 import { setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
 import { deletePageUndo } from './undo-pages'
 import { unpublishPageUndo } from './undo-unpublish'
@@ -470,11 +471,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,
-    revokesCredential: true,
-    undo: exemptUndo('Credential-scoped: can change access, rules, expiry or pause; adjust in Settings, Agents rather than undo.'),
+    undo: updateTokenUndo,
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
-    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself.',
+    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.',
     use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
     effect: 'LIVE. Applies at once.', returns: 'The token summary.', hint: HINT_SECURITY, example: { token_id: 'agt_01K...', status: 'paused', reason: 'The owner asked to pause the drafting token.' },
   }),
