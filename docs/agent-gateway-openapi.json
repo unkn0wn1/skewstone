@@ -6270,6 +6270,214 @@
         }
       }
     },
+    "/pages/{page_id}/publish": {
+      "post": {
+        "operationId": "publish_page",
+        "summary": "Publish one page now. Undo restores the previous live version.",
+        "description": "Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this page. The draft was edited in the builder and should go live.\nNot when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish.\nFirst: The page exists and the person asked for it to go live.\nEffect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"reason\":\"The owner asked to publish the events page.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "reason": "The owner asked to publish the events page."
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page to publish.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "description": "A short note stored on the publish.",
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "override_reason": {
+                    "description": "Why you are publishing past a check. Same note as Publish anyway in the builder.",
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "reason": "The owner asked to publish the events page."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site-parts/{site_part_id}/publish": {
+      "post": {
+        "operationId": "publish_site_part",
+        "summary": "Publish one site part now. Undo restores the previous live version.",
+        "description": "Publish one site part now. Undo restores the previous live version. Puts the current menu, header, footer or banner draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes it offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the part, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this menu, header, footer or banner.\nNot when: You staged the edit in an open change: publish_change sends that change. The part has nothing new to publish.\nFirst: The site part exists and the person asked for it to go live.\nEffect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"site_part_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"reason\":\"The owner asked to publish the new banner.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "reason": "The owner asked to publish the new banner."
+        },
+        "parameters": [
+          {
+            "name": "site_part_id",
+            "in": "path",
+            "required": true,
+            "description": "The menu, header, footer or banner to publish.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "description": "A short note stored on the publish.",
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "reason": "The owner asked to publish the new banner."
+              }
+            }
+          }
+        }
+      }
+    },
     "/changes/{change_id}/discard": {
       "post": {
         "operationId": "discard_change",

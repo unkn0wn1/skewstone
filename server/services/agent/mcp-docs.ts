@@ -314,7 +314,7 @@ function toolsGuide(): string {
   return `# The tools at a glance
 ${rows.join('\n')}
 
-THE USUAL ORDER: get_site -> (search_content | find_links | list_pages + get_page) -> an edit tool -> preview_change -> publish_change -> get_change.`
+Order: get_site, then find the page, edit, preview_change, publish_change, get_change.`
 }
 
 function untrustedGuide(): string {

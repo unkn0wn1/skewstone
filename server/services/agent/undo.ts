@@ -1,5 +1,6 @@
 // Undo policy for registry ops (ADR 0029). Mutating ops must declare one; reads declare nothing.
 import type { ActingAs, ServiceCtx } from '../context'
+import type { Principal } from './principal'
 
 /** Opaque prior state for a snapshot-kind write. Shape is owned by the op's capture/restore pair. */
 export type UndoSnapshot = unknown
@@ -17,6 +18,12 @@ export type OperationUndo =
       capture: (ctx: ServiceCtx, input: unknown) => UndoSnapshot | Promise<UndoSnapshot>
       /** Optional: enrich the snapshot after the write (e.g. the version id that just went live). */
       after?: (ctx: ServiceCtx, input: unknown, result: unknown, before: UndoSnapshot) => UndoSnapshot | Promise<UndoSnapshot>
+      /**
+       * When true, the handler writes the undo row itself. Checked before the handler runs.
+       * publish_page / publish_site_part use this when the caller already has one open content
+       * change for the target: that publish is publish_change, and a snapshot would be a second undo.
+       */
+      skipRecord?: (ctx: ServiceCtx, input: unknown, principal: Principal) => boolean
       restore: (ctx: ServiceCtx, snapshot: UndoSnapshot, actor: ActingAs) => void | Promise<void>
     }
   | { kind: 'exempt'; reason: string }

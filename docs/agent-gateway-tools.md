@@ -123,6 +123,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`build_page_brief`](#build_page_brief) | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | [`list_notifications`](#list_notifications) | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
+| [`publish_page`](#publish_page) | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
+| [`publish_site_part`](#publish_site_part) | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | [`preview_links_status`](#preview_links_status) | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |
@@ -1599,6 +1601,61 @@ Who: Draft tokens. Publishes as the token owner: needs the same rights the owner
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.published` (true = going live).
 Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.
 Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## publish_page
+
+**Publish one page now. Undo restores the previous live version.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/pages/{page_id}/publish`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page to publish. |
+| `note` | string (max 1000 chars) | no | A short note stored on the publish. |
+| `override_reason` | string (max 500 chars) | no | Why you are publishing past a check. Same note as Publish anyway in the builder. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.
+Use when: The person asked to publish this page. The draft was edited in the builder and should go live.
+Not when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish.
+First: The page exists and the person asked for it to go live.
+Effect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
+Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to publish the events page."}
+```
+
+## publish_site_part
+
+**Publish one site part now. Undo restores the previous live version.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/site-parts/{site_part_id}/publish`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_part_id` | string (max 80 chars) | yes | The menu, header, footer or banner to publish. |
+| `note` | string (max 1000 chars) | no | A short note stored on the publish. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Publish one site part now. Undo restores the previous live version. Puts the current menu, header, footer or banner draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes it offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the part, this sends that change instead of writing a second undo row.
+Use when: The person asked to publish this menu, header, footer or banner.
+Not when: You staged the edit in an open change: publish_change sends that change. The part has nothing new to publish.
+First: The site part exists and the person asked for it to go live.
+Effect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.
+Who: Draft tokens. Rule action: "edit_menu".
+Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
+Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to publish the new banner."}
 ```
 
 ## discard_change

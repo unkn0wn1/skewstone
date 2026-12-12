@@ -7,7 +7,7 @@
 //                     open  ->  discarded                (thrown away before it was sent)
 //                     publishing -> failed               (the publish job gave up)
 import { primaryHostOf } from '../site-host'
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { sameDraft } from '../../../shared/clone'
 import { diffPages, type PageDiff } from '../../../shared/diff'
 import { newId } from '../../../shared/ids'
@@ -36,6 +36,8 @@ import { publishPage, publishSitePart } from '../publish-now'
 import { editSitePart, readSitePartDoc, requireSitePart, sitePartChecks } from '../site-parts'
 import { assertCanPublish, recordViolation, takeCall } from './limits'
 import { queueWebhook } from './webhook'
+import type { Principal } from './principal'
+import { requireAgentToken } from './principal'
 import { tokenRules, type AgentTokenRow, type SignedInAgent } from './tokens'
 import type { FieldIssue } from '../../../shared/issues'
 
@@ -126,15 +128,68 @@ export function requireOwnChange(ctx: ServiceCtx, agent: SignedInAgent, id: stri
   return requireOwned(ctx, authorOf(agent), id)
 }
 
-/** The one open builder content change that created this page, or null when there isn't exactly one. */
-export function openSessionPageCreate(ctx: ServiceCtx, actor: ActingAs, pageId: string): ChangeRow | null {
+/** First string among these input keys. Token bodies use camelCase; the builder uses page_id / site_part_id. */
+export function inputId(input: unknown, keys: readonly string[]): string {
+  const raw = (input ?? {}) as Record<string, unknown>
+  for (const key of keys) {
+    const value = raw[key]
+    if (typeof value === 'string' && value) return value
+  }
+  return ''
+}
+
+/**
+ * The one open content change this caller owns that includes the target, or null.
+ * Zero or several: the caller publishes the draft directly and the snapshot is the undo.
+ * One: that change is the undo (publish_change). A session does not own a token's change.
+ */
+export function openOwnedContentChange(
+  ctx: ServiceCtx,
+  principal: { actor: ActingAs; tokenId?: string },
+  target: { type: ChangeTarget['type']; id: string },
+): ChangeRow | null {
+  if (!target.id) return null
   const rows = ctx.db
     .select()
     .from(changes)
-    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.ownerUserId, actor.id), eq(changes.kind, 'content'), eq(changes.status, 'open'), isNull(changes.tokenId)))
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.ownerUserId, principal.actor.id), eq(changes.kind, 'content'), eq(changes.status, 'open')))
     .all()
-  const hits = rows.filter((row) => changeTargets(row).some((t) => t.type === 'page' && t.id === pageId && t.created))
+  const hits = rows.filter((row) => {
+    const owned = principal.tokenId ? row.tokenId === principal.tokenId : row.tokenId == null
+    return owned && changeTargets(row).some((t) => t.type === target.type && t.id === target.id)
+  })
   return hits.length === 1 ? hits[0]! : null
+}
+
+type QueuedPublish = {
+  publishId: string
+  reviewId: string
+  versionId: string
+  jobId: string
+  summary: string
+  warnings: FieldIssue[]
+}
+
+/**
+ * Send the caller's one open content change when it includes this target.
+ * Otherwise run the direct publish. One publish, one undo row.
+ */
+export function publishOwnedChangeOr(
+  ctx: ServiceCtx,
+  principal: Principal,
+  target: { type: ChangeTarget['type']; id: string },
+  how: { note?: string; overrideReason?: string },
+  direct: () => QueuedPublish,
+): QueuedPublish {
+  const open = openOwnedContentChange(ctx, principal, target)
+  if (!open) return direct()
+  const author: ChangeAuthor = principal.tokenId
+    ? { actor: principal.actor, token: requireAgentToken(ctx, principal).token, sessionId: null }
+    : { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }
+  const sent = sendAuthoredChange(ctx, author, open, how)
+  const sub = sent.subs.find((s) => s.type === target.type && s.id === target.id)
+  if (!sub) throw new AppError('internal', 'Publishing the change did not publish this target.')
+  return { publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings }
 }
 
 function pageHasPendingDraft(ctx: ServiceCtx, page: typeof pages.$inferSelect): boolean {

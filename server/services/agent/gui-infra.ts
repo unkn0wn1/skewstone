@@ -18,6 +18,7 @@ import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { installPluginArchive } from '../plugins/install'
 import { publishSitePart } from '../publish-now'
+import { inputId, publishOwnedChangeOr } from './changes'
 import {
   addSitePart,
   editSitePart,
@@ -117,8 +118,10 @@ export const GuiInfra = {
   },
   editSitePart: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.editSitePart>) =>
     editSitePart(ctx, principal.actor, input.site_part_id, input.baseRevision, input.ops[0]!.doc),
-  publishSitePart: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.publishSitePart>) =>
-    publishSitePart(ctx, principal.actor, input.site_part_id, { note: input.note }),
+  publishSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string; note?: string }) => {
+    const id = inputId(input, ['sitePartId', 'site_part_id'])
+    return publishOwnedChangeOr(ctx, principal, { type: 'site_part', id }, { note: input.note }, () => publishSitePart(ctx, principal.actor, id, { note: input.note }))
+  },
   listSitePartVersions: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.listSitePartVersions>) => {
     need(principal, 'page.read', 'read site parts')
     return { items: listSitePartVersions(ctx, input.site_part_id) }
