@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in this PR (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). Still open: page brief, `get_media` / `update_media`, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). Still open: page brief, `get_media` / `update_media`, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -89,9 +89,9 @@
 | `create_site` | none | Provision a new site (operators). |
 | `get_media` | none | Still open. Builder inspector (usage and crops). `list_media` is the MCP read. |
 | `update_media` | none | Still open. Same alt and focal writes as `set_alt_text` and `set_media_focal_point`. |
-| `approve_media_crop` | `approve_media_crop` | **Fixed** in this PR. Shared op, `media.upload` / `can()`. Snapshot undo. |
-| `suggest_media_alt` | `suggest_media_alt` | **Fixed** in this PR. Shared op, `media.upload` / `can()`. Exempt (billable suggestion, nothing stored). |
-| `suggest_media_alt_batch` | `suggest_media_alt_batch` | **Fixed** in this PR. Shared op, `media.upload` / `can()`. Exempt. |
+| `approve_media_crop` | `approve_media_crop` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Snapshot undo. |
+| `suggest_media_alt` | `suggest_media_alt` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt (billable suggestion, nothing stored). |
+| `suggest_media_alt_batch` | `suggest_media_alt_batch` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt. |
 | `install_plugin_archive` | none | Install a plugin from a multipart archive. |
 | `list_notifications` | none | List notifications for the signed-in person. |
 | `list_agent_audit` | none | List agent audit events for admins. |
@@ -250,7 +250,7 @@
 1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (#171).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
-4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in this PR. `get_media` and `update_media` stay GUI-only: `update_media` writes the same alt and focal fields as `set_alt_text` and `set_media_focal_point`; `get_media` is the builder inspector (usage and crops) beside `list_media`. Not this slice.
+4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. `get_media` and `update_media` stay GUI-only: `update_media` writes the same alt and focal fields as `set_alt_text` and `set_media_focal_point`; `get_media` is the builder inspector (usage and crops) beside `list_media`. Not this slice.
 5. Multisite and domain MCP twins (finding 3, second slice).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
