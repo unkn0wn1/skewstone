@@ -113,6 +113,9 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`set_media_focal_point`](#set_media_focal_point) | content | draft | `POST /agent/v1/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
 | [`get_media_import`](#get_media_import) | content | read | `GET /agent/v1/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | [`set_alt_text`](#set_alt_text) | content | draft | `POST /agent/v1/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |
+| [`approve_media_crop`](#approve_media_crop) | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
+| [`suggest_media_alt`](#suggest_media_alt) | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
+| [`suggest_media_alt_batch`](#suggest_media_alt_batch) | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
@@ -1343,6 +1346,88 @@ Effect: Needs a token with DRAFT access. No rule or approval is needed: the medi
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `media` (as in list_media) and a `note`.
 Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","alt":"Volunteers lifting a cow onto a stretcher.","reason":"The owner described the photo for its alt text."}
+```
+
+## approve_media_crop
+
+**Store a crop rectangle on a photo (a ratio and an optional breakpoint).**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/crop`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `media_id` | string (max 80 chars) | yes | The media_id from list_media, upload_media or get_media_import. |
+| `ratio` | string | yes | Aspect ratio, like 16:9 or 1:1. |
+| `breakpoint` | one of "all", "mobile", "desktop" (default "all") | no | Which layout the crop is for: all (default), mobile, or desktop. |
+| `rect` | object | yes | Crop rectangle on the stored upright image. It must match ratio (about 2%) and stay inside the photo. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Store a crop rectangle on a photo (a ratio and an optional breakpoint). Saves the crop the site uses when a section asks for that ratio. Coordinates are pixels on the stored upright image. Replaces any crop already stored for the same ratio and breakpoint, and queues new renditions.
+Use when: A hero or card needs a different shape than the whole photo. The person described the rectangle, or crop_media already agreed one with them.
+Not when: You only want to keep a face in view when the frame changes: use set_media_focal_point. You have not seen the photo and nobody gave you the rectangle: ask, or use crop_media in chat so the person can adjust it.
+First: list_media or get_media_import, for the media_id and the photo size.
+Effect: Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The crop is saved at once and audited. Live pages use the new renditions after their next publish. Undo with undo_change.
+Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Returns: `cropId` and `jobId` (the rendition job).
+Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","ratio":"16:9","breakpoint":"all","rect":{"x":0,"y":120,"width":1600,"height":900},"reason":"The hero needs a wide crop of the field."}
+```
+
+## suggest_media_alt
+
+**Ask the configured assistant for alt text for one photo. Nothing is saved.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/suggest-alt`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `media_id` | string (max 80 chars) | yes | The media_id from list_media, upload_media or get_media_import. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Ask the configured assistant for alt text for one photo. Nothing is saved. Sends the photo to the site's small model and returns a suggestion, or null when the model is unsure. The library alt text is unchanged. Save a suggestion you trust with set_alt_text.
+Use when: A photo has no alt text and you can check the suggestion against the picture or the person's description.
+Not when: The assistant is off. You already know the alt text: use set_alt_text. The photo is marked decorative.
+First: list_media, for the media_id.
+Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.
+Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Returns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.
+Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The photo has no alt text."}
+```
+
+## suggest_media_alt_batch
+
+**Ask the configured assistant for alt text for several photos. Nothing is saved.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/media/suggest-alt`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `ids` | array | no | Media ids to suggest for, at most 20. Leave out to take ready images that still need alt text. |
+| `limit` | integer (1..20) | no | How many to suggest, at most 20. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Ask the configured assistant for alt text for several photos. Nothing is saved. Suggests alt text for the ids you pass, or for ready images that still need it. Each suggestion is separate. The library is unchanged until you call set_alt_text for the ones that are right.
+Use when: Several library photos have no alt text and a person will check the suggestions.
+Not when: The assistant is off. You only need one photo: use suggest_media_alt.
+First: list_media, if you want to choose the ids.
+Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.
+Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Returns: `items` (one suggestion each) and `remaining` (how many were not included).
+Example: {"ids":["med_01KABCDEFGHJKMNPQRSTVWXYZ0"],"limit":5,"reason":"Fill missing alt text for the library."}
 ```
 
 ## publish_change
@@ -3346,7 +3431,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 2. list_pages (what exists) and list_page_types (which page types exist and what sections each allows). list_components for section types and their props: detail "summary" first (small), then types [...] for the full props of the ones you will use. Photo FILES the person gives you go in with upload_media (up to 20 per call); frame a photo with set_media_focal_point, not with CSS.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. If you do not know a value, ask the person. Do not guess.
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
-5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page.
+5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
 5b. FOOTER: if the person gives new contact details, social links, a charity number, a tagline, a layout ("simple" or "columns") or wants a dark or light footer, use set_footer with the SAME change_id. Copy their words exactly. links_menu_key and legal_menu_key must be menus that already exist. null or "" clears one.
 5b2. HEADER: if the person asks for a Donate or Give button, the small utility link, a see-through header, a different header style, a dark or light header, or a heart on the button, use set_header with the SAME change_id. Copy their words. button adds or replaces the button (null removes it); null utility removes the small link; icon "heart" or null only changes the heart.
 5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.

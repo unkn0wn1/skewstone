@@ -3,6 +3,8 @@
 // generated from this table, so they cannot disagree. See ADR 0018.
 import { queueWebhook } from './webhook'
 import * as M from './media'
+import { suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
+import { approveCrop } from '../media'
 import { mediaDir } from '../../utils/state'
 import { z } from 'zod'
 import { audit } from '../audit'
@@ -1032,6 +1034,63 @@ export const OPERATIONS: Operation[] = [
       example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', alt: 'Volunteers lifting a cow onto a stretcher.', reason: 'The owner described the photo for its alt text.' }, note: 'Fix missing alt text.' },
     },
   }),
+  op({
+    name: 'approve_media_crop',
+    level: 'draft',
+    undo: approveMediaCropUndo,
+    method: 'POST',
+    path: '/media/{media_id}/crop',
+    input: S.approveMediaCropInput,
+    run: (ctx, agent, input) => approveCrop(ctx, agent.actor, input.media_id, { ratio: input.ratio, breakpoint: input.breakpoint, rect: input.rect }),
+    doc: {
+      summary: 'Store a crop rectangle on a photo (a ratio and an optional breakpoint).',
+      what: 'Saves the crop the site uses when a section asks for that ratio. Coordinates are pixels on the stored upright image. Replaces any crop already stored for the same ratio and breakpoint, and queues new renditions.',
+      useWhen: ['A hero or card needs a different shape than the whole photo.', 'The person described the rectangle, or crop_media already agreed one with them.'],
+      dontUseWhen: ['You only want to keep a face in view when the frame changes: use set_media_focal_point.', 'You have not seen the photo and nobody gave you the rectangle: ask, or use crop_media in chat so the person can adjust it.'],
+      before: ['list_media or get_media_import, for the media_id and the photo size.'],
+      effect: 'Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The crop is saved at once and audited. Live pages use the new renditions after their next publish. Undo with undo_change.',
+      returns: '`cropId` and `jobId` (the rendition job).',
+      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', ratio: '16:9', breakpoint: 'all', rect: { x: 0, y: 120, width: 1600, height: 900 }, reason: 'The hero needs a wide crop of the field.' }, note: 'Store a 16:9 crop.' },
+    },
+  }),
+  op({
+    name: 'suggest_media_alt',
+    level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until set_alt_text or update_media.'),
+    method: 'POST',
+    path: '/media/{media_id}/suggest-alt',
+    input: S.suggestMediaAltInput,
+    run: (ctx, agent, input) => suggestAltForMedia(ctx, agent.actor, input.media_id, { mediaDir: mediaDir(ctx) }),
+    doc: {
+      summary: 'Ask the configured assistant for alt text for one photo. Nothing is saved.',
+      what: 'Sends the photo to the site\'s small model and returns a suggestion, or null when the model is unsure. The library alt text is unchanged. Save a suggestion you trust with set_alt_text.',
+      useWhen: ['A photo has no alt text and you can check the suggestion against the picture or the person\'s description.'],
+      dontUseWhen: ['The assistant is off.', 'You already know the alt text: use set_alt_text.', 'The photo is marked decorative.'],
+      before: ['list_media, for the media_id.'],
+      effect: 'Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.',
+      returns: '`mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.',
+      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The photo has no alt text.' }, note: 'Suggest alt text. Do not treat the suggestion as saved.' },
+    },
+  }),
+  op({
+    name: 'suggest_media_alt_batch',
+    level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until set_alt_text or update_media.'),
+    method: 'POST',
+    path: '/media/suggest-alt',
+    input: S.suggestMediaAltBatchInput,
+    run: (ctx, agent, input) => suggestAltForMediaBatch(ctx, agent.actor, { mediaDir: mediaDir(ctx), ids: input.ids, limit: input.limit }),
+    doc: {
+      summary: 'Ask the configured assistant for alt text for several photos. Nothing is saved.',
+      what: 'Suggests alt text for the ids you pass, or for ready images that still need it. Each suggestion is separate. The library is unchanged until you call set_alt_text for the ones that are right.',
+      useWhen: ['Several library photos have no alt text and a person will check the suggestions.'],
+      dontUseWhen: ['The assistant is off.', 'You only need one photo: use suggest_media_alt.'],
+      before: ['list_media, if you want to choose the ids.'],
+      effect: 'Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.',
+      returns: '`items` (one suggestion each) and `remaining` (how many were not included).',
+      example: { input: { ids: ['med_01KABCDEFGHJKMNPQRSTVWXYZ0'], limit: 5, reason: 'Fill missing alt text for the library.' }, note: 'Suggestions only. Save the good ones with set_alt_text.' },
+    },
+  }),
 
   // ------------------------------------------------------------------ decide
   op({
@@ -1367,6 +1426,9 @@ gui('admin_undo_change', GuiContent.adminUndoAgentChange as Operation['runGui'],
 gui('add_site_part', GuiInfra.addSitePart as Operation['runGui'], GuiInfraI.addSitePart)
 gui('list_media', GuiInfra.listMedia as Operation['runGui'], GuiInfraI.listMedia)
 gui('upload_media', GuiInfra.uploadMedia as Operation['runGui'], GuiInfraI.uploadMedia)
+gui('approve_media_crop', GuiInfra.approveCrop as Operation['runGui'], GuiInfraI.approveCrop)
+gui('suggest_media_alt', GuiInfra.suggestAlt as Operation['runGui'], GuiInfraI.suggestAlt)
+gui('suggest_media_alt_batch', GuiInfra.suggestAltBatch as Operation['runGui'], GuiInfraI.suggestAltBatch)
 gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listReleases)
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
@@ -1848,43 +1910,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     input: GuiInfraI.updateMedia,
     runGui: GuiInfra.updateMedia,
     summary: 'Patch media alt, decorative, or focal point.',
-    what: 'Builder media inspector save.',
-  }),
-  guiOnly({
-    name: 'approve_media_crop',
-    level: 'draft',
-    undo: approveMediaCropUndo,
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/media/crop',
-    input: GuiInfraI.approveCrop,
-    runGui: GuiInfra.approveCrop,
-    summary: 'Approve a crop rectangle on media.',
-    what: 'Stores the crop for a breakpoint ratio.',
-  }),
-  guiOnly({
-    name: 'suggest_media_alt',
-    level: 'draft',
-    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/media/suggest-alt',
-    input: GuiInfraI.suggestAlt,
-    runGui: GuiInfra.suggestAlt,
-    summary: 'Suggest alt text for one media item.',
-    what: 'Uses the configured AI when available.',
-  }),
-  guiOnly({
-    name: 'suggest_media_alt_batch',
-    level: 'draft',
-    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/media/suggest-alt-batch',
-    input: GuiInfraI.suggestAltBatch,
-    runGui: GuiInfra.suggestAltBatch,
-    summary: 'Suggest alt text for several media items.',
-    what: 'Batch alt suggestions for the media library.',
+    what: 'Builder media inspector save. The same fields are already set_alt_text and set_media_focal_point on MCP.',
   }),
   guiOnly({
     name: 'install_plugin_archive',
@@ -2125,7 +2151,7 @@ function permissionText(o: Operation): string {
   if (o.level === 'manage') return `Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "${o.action}" closes it.`
   if (o.name === 'publish_change') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
   if (o.name === 'discard_change') return 'Draft tokens, own changes only.'
-  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
+  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop' || o.name === 'suggest_media_alt' || o.name === 'suggest_media_alt_batch') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
   return `Draft tokens.${o.action ? ` Rule action: "${o.action}".` : ''}`
 }
 

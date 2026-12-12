@@ -47,7 +47,9 @@ describe('the documentation an AI reads', () => {
   })
 
   it('keeps the per-item budgets inside the 128k total, and the server instructions and guides inside theirs', () => {
-    expect(Object.values(AGENT_BUDGET_TOKENS).reduce((n, t) => n + t, 0)).toBe(AGENT_LOAD_BUDGET_TOKENS)
+    // A budget line may be 0. An unannotated 0 initial value then collapses to the const union.
+    const budget = Object.values(AGENT_BUDGET_TOKENS).reduce<number>((n, t) => n + t, 0)
+    expect(budget).toBe(AGENT_LOAD_BUDGET_TOKENS)
     expect(AGENT_LOAD_BUDGET_TOKENS * 2).toBeLessThanOrEqual(MIN_CONTEXT_TOKENS)
     expect(SERVER_INSTRUCTIONS_ESSENTIALS.length).toBeLessThanOrEqual(SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS)
     expect(SERVER_INSTRUCTIONS.startsWith(SERVER_INSTRUCTIONS_ESSENTIALS)).toBe(true)

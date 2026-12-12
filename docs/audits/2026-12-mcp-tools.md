@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `114` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `117` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
@@ -13,8 +13,8 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175 (soul family: `get_soul`, `list_soul_proposals`, `approve_soul_proposal`, `reject_soul_proposal`). Still open: page brief, media crop/alt suggest, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
-   *Proposed fix:* One follow-up PR per family. Soul proposals done. Next: media suggest/crop, then multisite.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). Still open: page brief, `get_media` / `update_media`, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
+   *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
 
@@ -87,11 +87,11 @@
 | `change_domain` | none | Change a site domain. |
 | `list_sites` | none | List sites the person can switch to. |
 | `create_site` | none | Provision a new site (operators). |
-| `get_media` | none | Read one media item for the builder. |
-| `update_media` | none | Patch media alt, decorative, or focal point. |
-| `approve_media_crop` | none | Approve a crop rectangle on media. |
-| `suggest_media_alt` | none | Suggest alt text for one media item. |
-| `suggest_media_alt_batch` | none | Suggest alt text for several media items. |
+| `get_media` | none | Still open. Builder inspector (usage and crops). `list_media` is the MCP read. |
+| `update_media` | none | Still open. Same alt and focal writes as `set_alt_text` and `set_media_focal_point`. |
+| `approve_media_crop` | `approve_media_crop` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Snapshot undo. |
+| `suggest_media_alt` | `suggest_media_alt` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt (billable suggestion, nothing stored). |
+| `suggest_media_alt_batch` | `suggest_media_alt_batch` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt. |
 | `install_plugin_archive` | none | Install a plugin from a multipart archive. |
 | `list_notifications` | none | List notifications for the signed-in person. |
 | `list_agent_audit` | none | List agent audit events for admins. |
@@ -109,7 +109,7 @@
 - `publish`: Publish what the chat session is working on (page, page type or brand).
 - `create_draft`: Name and set up the new draft page the chat session is bound to.
 - `request_upload`: Ask the person to upload a photo for a section slot.
-- `crop_media`: Propose a crop of a photo for the person to approve.
+- `crop_media`: Propose a crop of a photo for the person to approve. Intentionally chat-only. It is a builder prompt (`needsYou`): the person adjusts the rectangle. It does not store a crop. Storing one is `approve_media_crop`.
 
 <!-- inventory:begin -->
 ## Tool inventory
@@ -156,6 +156,9 @@
 | `set_media_focal_point` | content | draft | `—` | snapshot | no | — |
 | `get_media_import` | content | read | `—` | — | no | — |
 | `set_alt_text` | content | draft | `—` | snapshot | no | — |
+| `approve_media_crop` | content | draft | `—` | snapshot | no | — |
+| `suggest_media_alt` | content | draft | `—` | exempt | no | — |
+| `suggest_media_alt_batch` | content | draft | `—` | exempt | no | — |
 | `publish_change` | content | decide | `—` | draft | no | — |
 | `discard_change` | content | decide | `—` | draft | no | — |
 | `undo_change` | content | decide | `undo_change` | draft | no | — |
@@ -237,9 +240,9 @@
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 114 |
+| OPERATIONS (MCP/REST) | 117 |
 | ADMIN_OPERATIONS (subset) | 67 |
-| GUI_ONLY_OPERATIONS | 52 |
+| GUI_ONLY_OPERATIONS | 49 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 ## Proposed follow-up PRs
@@ -247,7 +250,7 @@
 1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (#171).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
-4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). Media suggest/crop is the next slice.
+4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. `get_media` and `update_media` stay GUI-only: `update_media` writes the same alt and focal fields as `set_alt_text` and `set_media_focal_point`; `get_media` is the builder inspector (usage and crops) beside `list_media`. Not this slice.
 5. Multisite and domain MCP twins (finding 3, second slice).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).

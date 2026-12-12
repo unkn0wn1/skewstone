@@ -2,6 +2,7 @@
 // site: they say what a field means, what values are allowed, and what to do if unsure. They become the
 // JSON Schema in MCP tools/list and in the OpenAPI file, so they are the documentation the model reads.
 import { z } from 'zod'
+import { ALT_TEXT_BATCH_LIMIT } from '../alt-text'
 import { AGENT_ACTIONS } from '../../../shared/agent/rules'
 import { TOOL_GROUPS } from '../../../shared/agent/toolsets'
 import { SECTION_CSS_MAX_BYTES } from '../../../shared/css/limits'
@@ -615,6 +616,41 @@ export const setAltTextInput = z
     media_id: id('The media_id from list_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
     alt: altText.optional(),
     decorative,
+    reason,
+  })
+  .strict()
+
+const cropRect = z
+  .object({
+    x: z.number().int().min(0).meta({ description: 'Left edge in pixels on the stored upright image.' }),
+    y: z.number().int().min(0).meta({ description: 'Top edge in pixels on the stored upright image.' }),
+    width: z.number().int().min(16).meta({ description: 'Crop width in pixels, at least 16.' }),
+    height: z.number().int().min(16).meta({ description: 'Crop height in pixels, at least 16.' }),
+  })
+  .strict()
+  .meta({ description: 'Crop rectangle on the stored upright image. It must match ratio (about 2%) and stay inside the photo.' })
+
+export const approveMediaCropInput = z
+  .object({
+    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    ratio: z.string().regex(/^\d{1,2}:\d{1,2}$/).meta({ description: 'Aspect ratio, like 16:9 or 1:1.', examples: ['16:9'] }),
+    breakpoint: z.enum(['all', 'mobile', 'desktop']).default('all').meta({ description: 'Which layout the crop is for: all (default), mobile, or desktop.' }),
+    rect: cropRect,
+    reason,
+  })
+  .strict()
+
+export const suggestMediaAltInput = z
+  .object({
+    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    reason,
+  })
+  .strict()
+
+export const suggestMediaAltBatchInput = z
+  .object({
+    ids: z.array(z.string().trim().min(1).max(80)).max(ALT_TEXT_BATCH_LIMIT).optional().meta({ description: `Media ids to suggest for, at most ${ALT_TEXT_BATCH_LIMIT}. Leave out to take ready images that still need alt text.` }),
+    limit: z.number().int().min(1).max(ALT_TEXT_BATCH_LIMIT).optional().meta({ description: `How many to suggest, at most ${ALT_TEXT_BATCH_LIMIT}.` }),
     reason,
   })
   .strict()

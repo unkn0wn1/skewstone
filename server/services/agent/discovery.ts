@@ -83,7 +83,7 @@ export function operationRight(o: Operation): Action | null {
   if (o.action && isManageAction(o.action)) return MANAGE_DEFAULT_RIGHT[o.action]
   if (o.action && o.action in CONTENT_ACTION_RIGHT) return CONTENT_ACTION_RIGHT[o.action]!
   if (o.level === 'read') return 'page.read'
-  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point') return 'media.upload'
+  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop' || o.name === 'suggest_media_alt' || o.name === 'suggest_media_alt_batch') return 'media.upload'
   if (o.level === 'decide' || o.level === 'draft') return 'page.edit'
   return 'page.edit'
 }

@@ -117,6 +117,13 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - `embed.manage`, `media.delete` and `review.read` move down to Editor. Publishers still cannot manage forms and embeds, bin media, or read the publish history.
 - Settings stay Admin, as in the sixth amendment.
 
+## Amendment, 12 December 2026: media crop and alt suggestions on MCP
+
+- **Parity.** Storing a crop and asking the configured model for alt text are ordinary media tools. `approve_media_crop`, `suggest_media_alt` and `suggest_media_alt_batch` live in `OPERATIONS` with the same `can(actor, 'media.upload')` gate the builder used (publisher and up). They have no manage action: an `edit_sections` deny rule does not close them, matching `set_alt_text`. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs add `reason`. The builder body omits it. Crop fields are already snake_case.
+- **Tokens.** A publisher token may crop and request suggestions over MCP/REST. A principal with no content role (`none`, not an operator) is forbidden exactly like a session with that role. Every real membership role may upload, so that is the denial.
+- **Undo.** `approve_media_crop` is snapshot (ADR 0029): undo deletes the new crop or puts the previous rectangle back. The suggest ops are exempt. They spend a model call and store nothing until `set_alt_text` or `update_media`.
+- **Chat.** `crop_media` stays chat-only. It proposes a rectangle for a person to adjust. It does not store a crop. Storing one is `approve_media_crop`.
+
 ## Amendment, 12 December 2026: soul proposals on MCP
 
 - **Parity.** Reading the personality and deciding leftover proposals (rows from before 2 Dec 2026; nothing creates new ones) are ordinary admin tools. `get_soul`, `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal` live in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the builder used. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs are snake_case (`current_hash`); the builder body stays `currentHash` and omits `reason`.
