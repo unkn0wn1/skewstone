@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **108** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **106** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -103,8 +103,6 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **108** o
 | `GET` | `/manage/pages/versions` | List the saved versions of a page. |
 | `POST` | `/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | `POST` | `/manage/media/delete` | Move a photo to the media bin. |
-| `GET` | `/manage/media/deleted` | List photos in the media bin. |
-| `POST` | `/manage/media/restore` | Restore a photo from the media bin. |
 | `POST` | `/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | `GET` | `/manage/releases` | List recent site releases (what has been live). |
 | `POST` | `/manage/releases/rollback` | Roll the whole live site back to an earlier release. |

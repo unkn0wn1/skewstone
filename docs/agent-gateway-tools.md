@@ -167,8 +167,6 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_page_versions`](#list_page_versions) | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | [`restore_page_version`](#restore_page_version) | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | [`delete_media`](#delete_media) | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
-| [`list_deleted_media`](#list_deleted_media) | site_ops | read | `GET /agent/v1/manage/media/deleted` | List photos in the media bin. |
-| [`restore_deleted_media`](#restore_deleted_media) | site_ops | manage | `POST /agent/v1/manage/media/restore` | Restore a photo from the media bin. |
 | [`add_site_part`](#add_site_part) | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | [`list_releases`](#list_releases) | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
 | [`rollback_site`](#rollback_site) | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
@@ -1182,18 +1180,19 @@ Group: content. Kind: read. REST: `GET /agent/v1/media`.
 | --- | --- | --- | --- |
 | `search` | string (max 200 chars) | no | Only photos whose file name or alt text contains this. |
 | `kind` | one of "image", "video", "document", "font" | no | Only images, only videos, only documents, or only uploaded fonts. |
+| `deleted` | boolean | no | True lists the media bin (soft-deleted items) instead of the library. Needs media.delete. |
 | `page` | integer (default 1, 1..9007199254740991) | no | Page number of the results, starting at 1. |
 | `page_size` | integer (default 25, 1..100) | no | How many per result page (1 to 100). |
 
 ### Description sent to the AI
 
 ```text
-List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link.
-Use when: You need a photo for a section. You want to check a photo is already in the library before importing it.
+List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.
+Use when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.
 Not when: You need the photos on one page: get_page shows them in its sections.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`.
+Returns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.
 Example: {"search":"dog"}
 ```
 
@@ -2731,60 +2730,13 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/media/delete`.
 ### Description sent to the AI
 
 ```text
-Move a photo to the media bin. Bins the photo; the library no longer offers it. Restore with restore_deleted_media.
+Move a photo to the media bin. Bins the photo; the library no longer offers it. Undo with undo_change. List the bin with list_media deleted: true.
 Use when: The person asked to delete a photo.
 Not when: You only want to fix its alt text (set_alt_text).
 Effect: LIVE. The photo leaves the library at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_media" closes it.
 Returns: `{ ok: true, media_id }`.
 Example: {"media_id":"med_01K...","reason":"The owner asked to delete it."}
-```
-
-## list_deleted_media
-
-**List photos in the media bin.**
-
-Group: site_ops. Kind: read. REST: `GET /agent/v1/manage/media/deleted`.
-
-### Inputs
-
-No inputs.
-
-### Description sent to the AI
-
-```text
-List photos in the media bin. Binned media, newest first.
-Use when: The person wants a deleted photo back.
-Not when: You want the library (list_media).
-Effect: Nothing changes. Safe to call at any time.
-Who: Read-only tokens too.
-Returns: `items`.
-Example: {}
-```
-
-## restore_deleted_media
-
-**Restore a photo from the media bin.**
-
-Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/media/restore`.
-
-### Inputs
-
-| Field | Type | Required | Meaning |
-| --- | --- | --- | --- |
-| `media_id` | string (max 80 chars) | yes | The media id from list_deleted_media. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
-
-### Description sent to the AI
-
-```text
-Restore a photo from the media bin. Clears deletedAt so the library offers it again.
-Use when: The person asked to undelete a photo.
-Not when: The photo was never deleted.
-Effect: Restores the photo to the library at once.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_media" closes it.
-Returns: `id`, `ok`.
-Example: {"media_id":"med_01K...","reason":"The owner asked to restore it."}
 ```
 
 ## add_site_part

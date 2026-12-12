@@ -1,11 +1,11 @@
-// Snapshot capture/restore for media metadata / upload (ADR 0029).
-// Delete stays soft-bin + restore_deleted_media (exempt), not a blob snapshot.
+// Snapshot capture/restore for media metadata / upload / soft-delete (ADR 0029).
+// Delete bins the row; undo_change restores it (no separate restore op).
 import { and, eq } from 'drizzle-orm'
 import { newId } from '../../../shared/ids'
 import { media, mediaCrops } from '../../db/schema'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, notFound } from '../errors'
-import { binMedia, updateMedia, type MediaRow } from '../media'
+import { binMedia, restoreMediaFromBin, updateMedia, type MediaRow } from '../media'
 import type { OperationUndo } from './undo'
 
 function mediaIdOf(input: unknown): string {
@@ -140,5 +140,21 @@ export const uploadMediaUndo: OperationUndo = {
         throw e
       }
     }
+  },
+}
+
+/** Soft-delete to the media bin; undo_change brings the item back (and undoing that undo bins again). */
+export const deleteMediaUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: (ctx, input) => {
+    const id = mediaIdOf(input)
+    const row = ctx.db.select().from(media).where(and(eq(media.id, id), eq(media.siteId, ctx.siteId))).get()
+    if (!row) throw notFound('That image')
+    return { mediaId: id, wasDeleted: !!row.deletedAt }
+  },
+  restore: (ctx, snap, actor) => {
+    const s = snap as { mediaId: string; wasDeleted?: boolean }
+    if (s.wasDeleted) binMedia(ctx, actor, s.mediaId)
+    else restoreMediaFromBin(ctx, actor, s.mediaId)
   },
 }

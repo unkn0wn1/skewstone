@@ -35,7 +35,7 @@ import { installFromRepository, listRepository, RepoError } from '../plugins/rep
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { createEmbed, listEmbeds } from '../site'
-import { binMedia, listMediaBin, restoreMediaFromBin } from '../media'
+import { binMedia } from '../media'
 import { binPage, listBin, listVersions, restoreFromBin, restoreVersion } from '../pages'
 import { listReleases, rollbackSite, unpublishPage } from '../publish'
 import { addSitePart } from '../site-parts'
@@ -69,6 +69,7 @@ import {
   setPluginCssUndo,
   setPluginEnabledUndo,
 } from './undo-plugins'
+import { deleteMediaUndo } from './undo-media'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -802,22 +803,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'delete_media', action: 'manage_media', path: '/manage/media/delete', input: z.object({ media_id: I.mediaRef, reason }).strict(),
-    undo: exemptUndo('Soft-deleted to the media bin; restore with restore_deleted_media (not undo_change).'),
-    run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true, media_id: input.media_id, note: 'The photo is in the bin and can be restored with restore_deleted_media.' } },
-    summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it. Restore with restore_deleted_media.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
+    undo: deleteMediaUndo,
+    run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true, media_id: input.media_id, note: 'The photo is in the bin. Undo this change to restore it; list_media with deleted: true shows the bin.' } },
+    summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it. Undo with undo_change. List the bin with list_media deleted: true.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
     effect: 'LIVE. The photo leaves the library at once.', returns: '`{ ok: true, media_id }`.', hint: HINT_DESTRUCTIVE, example: { media_id: 'med_01K...', reason: 'The owner asked to delete it.' },
-  }),
-  m({
-    name: 'list_deleted_media', action: 'manage_media', read: true, path: '/manage/media/deleted', input: none,
-    run: (ctx, agent) => { need(agent, 'media.delete', 'see the media bin'); return { items: listMediaBin(ctx) } },
-    summary: 'List photos in the media bin.', what: 'Binned media, newest first.', use: 'The person wants a deleted photo back.', not: 'You want the library (list_media).', returns: '`items`.', example: {},
-  }),
-  m({
-    name: 'restore_deleted_media', action: 'manage_media', path: '/manage/media/restore', input: z.object({ media_id: ident('The media id from list_deleted_media.', 'med_01K...'), reason }).strict(),
-    undo: exemptUndo('Restores from the media bin; bin again with delete_media.'),
-    run: (ctx, agent, input) => restoreMediaFromBin(ctx, actorOf(agent), input.media_id),
-    summary: 'Restore a photo from the media bin.', what: 'Clears deletedAt so the library offers it again.', use: 'The person asked to undelete a photo.', not: 'The photo was never deleted.',
-    effect: 'Restores the photo to the library at once.', returns: '`id`, `ok`.', example: { media_id: 'med_01K...', reason: 'The owner asked to restore it.' },
   }),
   // ------------------------------------------------------------------ site parts, releases, audit, memory
   m({

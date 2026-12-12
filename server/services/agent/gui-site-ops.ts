@@ -5,7 +5,7 @@ import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
 import { MEMORY_MAX_CHARS, acceptMemory, addMemory, deleteMemory, listMemory } from '../memory'
-import { binMedia, listMediaBin, restoreMediaFromBin } from '../media'
+import { binMedia } from '../media'
 import { binPage, listBin, listVersions, restoreFromBin, restoreVersion } from '../pages'
 import { unpublishPage } from '../publish'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
@@ -48,8 +48,6 @@ export const GuiSiteI = {
     .strict(),
   archiveEmbed: z.object({ embed_id: z.string().trim().min(1).max(80) }).strict(),
   deleteMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
-  listDeletedMedia: none,
-  restoreDeletedMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   deletePage: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
   listDeletedPages: none,
   restoreDeletedPage: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
@@ -110,12 +108,6 @@ export const GuiSite = {
     binMedia(ctx, principal.actor, input.media_id)
     return { ok: true as const }
   },
-  listDeletedMedia: (ctx: ServiceCtx, principal: Principal) => {
-    need(principal, 'media.delete', 'see the media bin')
-    return { items: listMediaBin(ctx) }
-  },
-  restoreDeletedMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.restoreDeletedMedia>) =>
-    restoreMediaFromBin(ctx, principal.actor, input.media_id),
   deletePage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.deletePage>) => {
     binPage(ctx, principal.actor, input.page_id)
     return { ok: true as const }

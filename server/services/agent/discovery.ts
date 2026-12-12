@@ -51,8 +51,6 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   create_embed: 'embed.manage',
   list_deleted_pages: 'page.restoreFromBin',
   restore_deleted_page: 'page.restoreFromBin',
-  list_deleted_media: 'media.delete',
-  restore_deleted_media: 'media.delete',
   unpublish_page: 'page.unpublish',
   list_page_versions: 'page.read',
   add_site_part: 'sitePart.edit',

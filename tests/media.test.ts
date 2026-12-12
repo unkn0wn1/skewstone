@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { sites } from '../server/db/schema'
 import { AppError } from '../server/services/errors'
 import { runJobsOnce } from '../server/services/jobs'
-import { approveCrop, binMedia, createMediaRenditionsHandler, getMedia, listMedia, listMediaBin, restoreMediaFromBin, updateMedia, uploadMedia, uploadRequestCap, widthsFor } from '../server/services/media'
+import { approveCrop, binMedia, createMediaRenditionsHandler, getMedia, listMedia, restoreMediaFromBin, updateMedia, uploadMedia, uploadRequestCap, widthsFor } from '../server/services/media'
 import { readSettings } from '../shared/settings'
 import { servedFileType } from '../shared/media-files'
 import { applyPageOps, createPage } from '../server/services/pages'
@@ -132,11 +132,11 @@ describe('who may bin media', () => {
     await expectCode(() => binMedia(s.ctx, s.publisher, media.id), 'forbidden')
     binMedia(s.ctx, s.editor, media.id)
     await expectCode(() => getMedia(s.ctx, media.id), 'not_found')
-    expect(listMediaBin(s.ctx).some((m) => m.id === media.id)).toBe(true)
+    expect(listMedia(s.ctx, { deleted: true, page: 1, pageSize: 25 }).items.some((m) => m.id === media.id)).toBe(true)
     await expectCode(() => restoreMediaFromBin(s.ctx, s.publisher, media.id), 'forbidden')
     expect(restoreMediaFromBin(s.ctx, s.editor, media.id)).toEqual({ id: media.id, ok: true })
     expect(getMedia(s.ctx, media.id).media.id).toBe(media.id)
-    expect(listMediaBin(s.ctx).some((m) => m.id === media.id)).toBe(false)
+    expect(listMedia(s.ctx, { deleted: true, page: 1, pageSize: 25 }).items.some((m) => m.id === media.id)).toBe(false)
   })
 })
 

@@ -1,4 +1,4 @@
-// ADR 0029: media metadata snapshots + soft-bin restore path.
+// ADR 0029: media metadata snapshots + soft-delete via undo_change.
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { changes, media } from '../server/db/schema'
@@ -49,29 +49,33 @@ describe('media undo (ADR 0029)', () => {
     expect(after.focalY).toBe(before.focalY)
   })
 
-  it('MCP: delete_media is exempt; restore_deleted_media brings it back', async () => {
+  it('MCP: delete_media then undo_change restores from the bin', async () => {
     const w = await world()
-    // Use the unused sample video so bin is allowed (image sample may be on the live events page).
+    // Unused sample video so bin is allowed (image sample is on the live events page).
     const videoId = 'med_00000000000000000000000002'
     callOperation(w.ctx, w.agent, 'delete_media', { media_id: videoId, reason: REASON })
     expect(w.ctx.db.select().from(media).where(eq(media.id, videoId)).get()!.deletedAt).toBeTruthy()
-    expect(w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().filter((r) => (r.snapshot as { op?: string } | null)?.op === 'delete_media')).toHaveLength(0)
-    const listed = callOperation(w.ctx, w.agent, 'list_deleted_media', {}) as { items: { id: string }[] }
-    expect(listed.items.some((i) => i.id === videoId)).toBe(true)
-    callOperation(w.ctx, w.agent, 'restore_deleted_media', { media_id: videoId, reason: REASON })
+    const bin = callOperation(w.ctx, w.agent, 'list_media', { deleted: true }) as { media: { media_id: string }[]; deleted: boolean }
+    expect(bin.deleted).toBe(true)
+    expect(bin.media.some((m) => m.media_id === videoId)).toBe(true)
+    const row = lastSnapshot(w.ctx, 'delete_media')
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the video back.' })
     expect(getMedia(w.ctx, videoId).media.deletedAt).toBeNull()
+    expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
   })
 
-  it('GUI: delete_media + restore_deleted_media round-trip', async () => {
+  it('GUI: delete_media then admin undo restores; list_media deleted lists the bin', async () => {
     const w = await world()
     const videoId = 'med_00000000000000000000000002'
-    // Ensure clean for this test if prior left it binned.
-    const row = w.ctx.db.select().from(media).where(eq(media.id, videoId)).get()!
-    if (row.deletedAt) invoke(w.ctx, guiPrincipal(w.admin), 'restore_deleted_media', { media_id: videoId })
+    const row0 = w.ctx.db.select().from(media).where(eq(media.id, videoId)).get()!
+    if (row0.deletedAt) {
+      w.ctx.db.update(media).set({ deletedAt: null }).where(eq(media.id, videoId)).run()
+    }
     invoke(w.ctx, guiPrincipal(w.admin), 'delete_media', { media_id: videoId })
-    const bin = invoke(w.ctx, guiPrincipal(w.admin), 'list_deleted_media', {}) as { items: { id: string }[] }
+    const bin = invoke(w.ctx, guiPrincipal(w.admin), 'list_media', { deleted: true }) as { items: { id: string }[] }
     expect(bin.items.some((i) => i.id === videoId)).toBe(true)
-    invoke(w.ctx, guiPrincipal(w.admin), 'restore_deleted_media', { media_id: videoId })
+    const row = lastSnapshot(w.ctx, 'delete_media')
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore from bin.' })
     expect(getMedia(w.ctx, videoId).media.deletedAt).toBeNull()
   })
 })

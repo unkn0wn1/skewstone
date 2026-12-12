@@ -44,7 +44,7 @@ Snapshot restores match that outcome for live manage writes: restore the prior e
 
 ### Media delete
 
-Media delete is soft delete into the existing media bin (`deletedAt`), with a restore path — not a blob snapshot in the change log. Page delete already uses the page bin + `restore_deleted_page`; that remains the restore path (exempt from snapshot undo, with a stated reason).
+Media delete is soft delete into the media bin (`deletedAt`). The write records a **snapshot** change; `undo_change` (or admin undo) restores the item. Browse the bin with `list_media` (`deleted: true`). There is no separate restore or list-deleted media op. Page delete already uses the page bin + `restore_deleted_page`; that remains the restore path (exempt from snapshot undo, with a stated reason).
 
 ### Exemptions
 
@@ -58,7 +58,7 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 
 1. Structure (this ADR + required field + registry test that lists TODO gaps). No behaviour change.
 2. Generalize the one change log (`agent_changes` → `changes`, optional token/session, `kind` + `snapshot`). No behaviour change.
-3. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; site-parts settings and nav; plugins config / enable / disable; media (soft delete restore, replace, metadata); anything left. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
+3. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; plugins config / enable / disable; media (soft delete via snapshot undo, replace, metadata); anything left. Site-parts / nav content writes already use the draft → publish → undo pipeline (`DRAFT_UNDO`), so they need no separate snapshot area. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
 4. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind; rename `admin_undo_agent_change` (alias kept).
 
 ## Consequences
