@@ -1350,6 +1350,8 @@ enableChatOnAdmin('get_brand', (ctx, principal) => {
 const gui = (name: string, runGui: Operation['runGui'], guiInput?: z.ZodType) => enableGuiOnAdmin(OPERATIONS, name, runGui, guiInput)
 gui('get_settings', GuiAdmin.getSettings as Operation['runGui'], GuiI.getSettings)
 gui('update_settings', GuiAdmin.updateSettings as Operation['runGui'], GuiI.updateSettings)
+gui('list_domains', GuiInfra.listDomains as Operation['runGui'], GuiInfraI.listDomains)
+gui('change_domain', GuiInfra.changeDomain as Operation['runGui'], GuiInfraI.changeDomain)
 gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecret)
 gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
 gui('get_soul', GuiAdmin.getSoul as Operation['runGui'], GuiI.getSoul)
@@ -1845,29 +1847,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.listSitePartVersions,
     summary: 'List versions of a site part.',
     what: 'Sealed and draft heads for the history rail.',
-  }),
-  guiOnly({
-    name: 'list_domains',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/domains',
-    input: GuiInfraI.listDomains,
-    runGui: GuiInfra.listDomains,
-    summary: 'List site domains.',
-    what: 'Addresses and DNS hints for Settings.',
-  }),
-  guiOnly({
-    name: 'change_domain',
-    undo: exemptUndo('External domain / DNS verification side effects; not restored via undo_change.'),
-    level: 'manage',
-    action: 'manage_settings',
-    method: 'POST',
-    path: '/gui/domains/change',
-    input: GuiInfraI.changeDomain,
-    runGui: GuiInfra.changeDomain,
-    summary: 'Change a site domain.',
-    what: 'Add, confirm, fail, set primary, or remove.',
   }),
   guiOnly({
     name: 'list_sites',

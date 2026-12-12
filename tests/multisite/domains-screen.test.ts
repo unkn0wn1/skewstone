@@ -93,7 +93,8 @@ describe('domains screen (manual mode)', () => {
     expect(listSiteDomains(f.ctx, admin).editable).toBe(false)
     expect(() => changeSiteDomain(f.ctx, admin, 'add', { hostname: 'x.example' })).toThrow(/General/)
     expect(() => changeSiteDomain(b, admin, 'add', { hostname: 'other.skewstone.com' })).toThrow(/built-in/)
-    expect(() => changeSiteDomain(b, { ...admin, agent: { tokenId: 't', tokenName: 'n' } } as never, 'add', { hostname: 'y.example' })).toThrow(/agent/)
+    // Same can() as a person: the agent flag does not add a second ban (ADR 0005).
+    expect(changeSiteDomain(b, { ...admin, agent: { tokenId: 't', tokenName: 'n' } }, 'add', { hostname: 'y.example' }).domains.some((d) => d.hostname === 'y.example')).toBe(true)
   })
 
   it('the manual provider has no records for built-in addresses', () => {

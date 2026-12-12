@@ -67,5 +67,16 @@ describe('GUI ↔ MCP can() parity (site-parts / media)', () => {
     // No multisite in unit setup: admin passes settings.manage then hits not_set_up; publisher is forbidden first.
     expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.admin), 'list_domains', {}))).toBe('not_set_up')
     expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.publisher), 'list_domains', {}))).toBe('forbidden')
+    const adminTok = createAgentToken(s.ctx, s.admin, { name: 'Admin domains', access: 'draft', rules: [] })
+    const adminAgent = authenticateAgent(s.ctx, adminTok.secret, null)
+    const pubTok = createAgentToken(s.ctx, s.publisher, { name: 'Pub domains', access: 'draft', rules: [] })
+    const pubAgent = authenticateAgent(s.ctx, pubTok.secret, null)
+    const REASON = 'The owner asked to list this site\'s addresses.'
+    expect(await mcpCode(s.ctx, adminAgent, 'list_domains')).toBe('not_set_up')
+    expect(await mcpCode(s.ctx, pubAgent, 'list_domains')).toBe('forbidden')
+    expect(await mcpCode(s.ctx, adminAgent, 'change_domain', { change: 'add', hostname: 'www.example.org', reason: REASON })).toBe('not_set_up')
+    expect(await mcpCode(s.ctx, pubAgent, 'change_domain', { change: 'add', hostname: 'www.example.org', reason: REASON })).toBe('forbidden')
+    expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.admin), 'change_domain', { change: 'add', hostname: 'www.example.org' }))).toBe('not_set_up')
+    expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.publisher), 'change_domain', { change: 'add', hostname: 'www.example.org' }))).toBe('forbidden')
   })
 })

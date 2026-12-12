@@ -8,6 +8,7 @@
 // Revised 12 Dec 2026: preview-link tools (ADR 0030) took 2k tokens from behaviours (6k to 4k) into toolList.
 // Revised 12 Dec 2026: soul read/proposal tools took 2k tokens from behaviours (4k to 2k) into toolList.
 // Revised 12 Dec 2026: media crop and alt-suggestion tools took the last 2k of behaviours (2k to 0) into toolList.
+// Revised 12 Dec 2026: domain tools took 2k into toolList (1k from headroom, 1k from guides).
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,
 // leaving the other half for the conversation and tool results. tests/agent-mcp.test.ts holds the real text to these.
@@ -27,17 +28,17 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 4_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 79_000,
+  toolList: 81_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
-  guides: 18_000,
+  guides: 17_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
   rules: 10_000,
   /** Ready-made behaviours (not built yet). The reserve was spent on the tool list (12 Dec 2026). */
   behaviours: 0,
   /** soul.md, the admin-edited AI personality (shared/soul; comments stripped before counting). */
   soul: 16_000,
-  /** Unallocated, so one item can grow without re-planning. */
-  headroom: 1_000,
+  /** Unallocated, so one item can grow without re-planning. Spent on the domain tools (12 Dec 2026). */
+  headroom: 0,
 } as const
 
 /**
