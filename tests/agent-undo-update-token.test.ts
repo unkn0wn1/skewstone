@@ -80,4 +80,37 @@ describe('update_token snapshot undo (ADR 0029)', () => {
       'conflict',
     )
   })
+
+  it('token B cannot undo a narrowing (or self-pause) to widen or resume itself', async () => {
+    const w = await world()
+    // B starts draft. It pauses itself (allowed); that snapshot still holds access=draft.
+    const b = addToken(w, { name: 'Token B', access: 'draft' })
+    callOperation(w.ctx, b.agent, 'update_token', { token_id: b.id, status: 'paused', reason: REASON })
+    expect(requireAgentToken(w.ctx, b.id).status).toBe('paused')
+    const pauseRow = lastSnapshot(w.ctx, 'update_token')
+
+    // Resume via update_token or via undo must both refuse.
+    expect(await code(() => callOperation(w.ctx, b.agent, 'update_token', { token_id: b.id, status: 'active', reason: REASON }))).toBe('forbidden')
+    expect(await code(() => callOperation(w.ctx, b.agent, 'undo_change', { change_id: pauseRow.id, reason: 'Try to resume myself.' }))).toBe('forbidden')
+    expect(requireAgentToken(w.ctx, b.id).status).toBe('paused')
+
+    // Admin resumes B, then narrows access. Undoing the earlier pause would restore access=draft — refuse.
+    invoke(w.ctx, guiPrincipal(w.admin), 'update_token', { token_id: b.id, status: 'active' })
+    invoke(w.ctx, guiPrincipal(w.admin), 'update_token', { token_id: b.id, access: 'read' })
+    expect(requireAgentToken(w.ctx, b.id).access).toBe('read')
+    expect(await code(() => callOperation(w.ctx, b.agent, 'undo_change', { change_id: pauseRow.id, reason: 'Widen myself via undo.' }))).toBe('forbidden')
+    expect(requireAgentToken(w.ctx, b.id).access).toBe('read')
+
+    // Admin-owned narrow is not B's change. After the narrow, B is read-only so undo_change is refused
+    // (and requireOwnChange would not_found anyway). Access stays read.
+    const narrowRow = w.ctx.db
+      .select()
+      .from(changes)
+      .where(eq(changes.kind, 'snapshot'))
+      .all()
+      .filter((r) => (r.snapshot as { op?: string } | null)?.op === 'update_token' && r.tokenId === null)
+      .at(-1)!
+    expect(await code(() => callOperation(w.ctx, b.agent, 'undo_change', { change_id: narrowRow.id, reason: 'Undo admin narrow.' }))).toBe('forbidden')
+    expect(requireAgentToken(w.ctx, b.id).access).toBe('read')
+  })
 })

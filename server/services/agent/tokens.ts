@@ -216,15 +216,16 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   const parsed = tokenPatchSchema.safeParse(raw)
   if (!parsed.success) throw new AppError('validation_failed', parsed.error.issues[0]?.message ?? 'Invalid token settings.', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })))
   const patch = parsed.data
+  const token = requireAgentToken(ctx, id)
+  if (token.status === 'revoked') throw new AppError('invalid_state', 'This token was revoked. Make a new one.')
+  // One gate for invoke and snapshot undo (actor.agent is set when a token calls either path).
+  // Look at what the caller sent, not the parsed patch: the schema fills in defaults.
   if (actor.agent?.tokenId === id) {
-    // Look at what the caller sent, not the parsed patch: the schema fills in defaults.
     const widened = SELF_LOCKED.filter((k) => (raw as Record<string, unknown>)[k] !== undefined)
     if (widened.length || (raw as Record<string, unknown>).status === 'active') {
       throw forbidden(`A token cannot change its own ${widened.join(', ') || 'status'}. Its owner's rules and limits are what narrow it, so only a person (or another token) can change them.`)
     }
   }
-  const token = requireAgentToken(ctx, id)
-  if (token.status === 'revoked') throw new AppError('invalid_state', 'This token was revoked. Make a new one.')
   const set: Partial<typeof agentTokens.$inferInsert> = {}
   if (patch.name !== undefined) set.name = patch.name
   if (patch.access !== undefined) set.access = patch.access
