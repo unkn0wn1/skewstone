@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **122** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **124** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -63,6 +63,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **122** tools
 | `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | `list_domains` | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `change_domain` | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
+| `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
+| `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `agent_presets` | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |

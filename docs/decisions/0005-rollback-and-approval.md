@@ -136,7 +136,7 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - **Parity.** Listing and changing this site's addresses are ordinary admin tools. `list_domains` and `change_domain` live in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the builder used. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP `change_domain` takes an audit `reason` and, when marking an address failed, `fail_reason`. The builder body still sends `reason` as that failure note and omits the audit reason.
 - **Tokens.** An admin token may list and add, retarget, or remove addresses on this site over MCP/REST. A publisher token is forbidden exactly like a publisher session. Confirm and fail stay operator-only for every principal (person or token): that is the edge, not an agent ban. The old `actor.agent` throw on domain changes is removed.
 - **Undo.** `change_domain` is exempt (ADR 0029). Domain verification and the edge config are external side effects and are not restored by `undo_change`.
-- **Left in the builder.** `list_sites` and `create_site` stay GUI-only. Token site scoping is a separate change.
+- **Left in the builder.** `list_sites` and `create_site` stay GUI-only. Token site scoping is a separate change. (Since done: both are shared ops with ADR 0031.)
 
 ## Amendment, 12 December 2026: media crop and alt suggestions on MCP
 

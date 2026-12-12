@@ -66,8 +66,8 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `PATCH /agent/tokens/:id` | Admin | Change a token, `siteIds` included. Changing someone else's token needs management rights on every site it reaches, before and after, and it stays limited. A token cannot change its own list |
 | `POST /agent/tokens/:id/regenerate` | Admin, or the token's person | New secret for the same token; the old one stops at once. The secret is in the reply once. Rotating someone else's unlimited token fixes its list to the sites it reaches now, all of which you must manage |
 | `DELETE /agent/tokens/:id` | Admin, or the token's person | Revoke a token. The person can always revoke their own; an admin needs management rights on every site it reaches |
-| `GET /sites` | Signed in | The sites the person can switch to (all of them for a platform operator); empty without multisite |
-| `POST /sites` | Platform operator | Create a site: `{ name, slug? }`. The creator becomes its first admin. This is also the Settings, Sites screen. Answers `not_set_up` unless multisite is on |
+| `GET /sites` | Signed in | The sites the person can switch to (all of them for a platform operator); empty without multisite. The same op as MCP `list_sites` |
+| `POST /sites` | Platform operator | Create a site: `{ name, slug? }`. The creator becomes its first admin. This is also the Settings, Sites screen, and MCP `create_site` for an operator's token. Answers `not_set_up` unless multisite is on |
 
 ### Pages
 

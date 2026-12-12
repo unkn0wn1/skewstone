@@ -20,6 +20,6 @@ describe('create-site screen', () => {
     const page = readFileSync('app/pages/settings/sites.vue', 'utf8')
     expect(page).toContain("api<{ siteId: string; slug: string }>('/sites', { method: 'POST'")
     expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain("'create_site'")
-    expect(readFileSync('server/services/agent/gui-infra.ts', 'utf8')).toContain('if (!principal.actor.isOperator)')
+    expect(readFileSync('server/services/multisite/site-admin.ts', 'utf8')).toContain('if (!actor.isOperator)')
   })
 })
