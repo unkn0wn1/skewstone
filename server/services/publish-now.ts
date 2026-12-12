@@ -3,18 +3,27 @@
 // here with the same kind of actor (the user's own), and are held to the same `can` check. The audit log records who
 // published and how (`via`: human, ai or token). Nothing here looks at who or what is calling.
 import { can, type Action } from '../../shared/roles'
+import { canPublish } from '../../shared/workflow'
+import { assertHasAddress } from './address'
 import { getOrCreateBrand, sealBrandForPublish } from './brand'
 import { inTx, type ActingAs, type ServiceCtx } from './context'
-import { forbidden } from './errors'
+import { AppError, forbidden, notFound } from './errors'
+import { requirePage } from './pages'
 import { queuePublish, sealPageForPublish } from './reviews'
 import { sealSitePartForPublish } from './site-parts'
 import { sealTemplateForPublish } from './templates'
+import { getVersionRow } from './versions'
 
 export interface PublishHow {
   note?: string
   overrideReason?: string
   /** Why this publish happened, for the record (for example an admin's undo of an agent change). */
   basis?: string
+  /**
+   * Put this already-sealed version live instead of sealing the current draft.
+   * Used by undo that restores a prior live version without publishing unpublished draft edits.
+   */
+  versionId?: string
 }
 
 function require(actor: ActingAs, action: Action) {
@@ -24,6 +33,24 @@ function require(actor: ActingAs, action: Action) {
 export function publishPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, how: PublishHow = {}) {
   require(actor, 'page.edit')
   return inTx(ctx, () => {
+    if (how.versionId) {
+      const page = requirePage(ctx, pageId)
+      if (!canPublish(page.workflowState)) throw new AppError('invalid_state', 'This page is being published. Try again in a moment.')
+      assertHasAddress(page)
+      const version = getVersionRow(ctx, how.versionId)
+      if (version.targetType !== 'page' || version.targetId !== pageId) throw notFound('That version')
+      if (!version.sealed) throw new AppError('invalid_state', 'That version is not sealed.')
+      const summary = how.note ?? `Restore sealed version ${how.versionId}.`
+      return queuePublish(ctx, actor, {
+        type: 'page',
+        id: pageId,
+        versionId: how.versionId,
+        summary,
+        note: how.note,
+        overrideReason: how.overrideReason,
+        basis: how.basis,
+      })
+    }
     const sealed = sealPageForPublish(ctx, actor, pageId, { overrideReason: how.overrideReason })
     return queuePublish(ctx, actor, { type: 'page', id: pageId, ...sealed, note: how.note, overrideReason: how.overrideReason, basis: how.basis })
   })

@@ -54,7 +54,7 @@ export const GuiSiteI = {
   unpublishPage: z
     .object({
       page_id: z.string().trim().min(1).max(80),
-      redirectTo: z.string().max(300).nullish(),
+      redirect_to: z.string().max(300).nullish(),
     })
     .strict(),
   listPageVersions: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
@@ -119,7 +119,7 @@ export const GuiSite = {
   restoreDeletedPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.restoreDeletedPage>) =>
     restoreFromBin(ctx, principal.actor, input.page_id),
   unpublishPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.unpublishPage>) =>
-    unpublishPage(ctx, principal.actor, input.page_id, input.redirectTo ?? null),
+    unpublishPage(ctx, principal.actor, input.page_id, input.redirect_to ?? null),
   listPageVersions: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.listPageVersions>) => {
     need(principal, 'page.read', 'read pages')
     return { items: listVersions(ctx, input.page_id) }
