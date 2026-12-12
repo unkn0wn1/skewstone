@@ -1,8 +1,8 @@
 # 0022: Preview links: read-only draft links for people without a builder sign-in
 
-- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!")
+- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!"). **Amended** 12 Dec 2026: D3 superseded by [0030](0030-preview-links-role-parity.md).
 - **Date:** 2026-12-03
-- **Touches:** [0007](0007-single-site-install.md) (Cloudflare Access in front of the builder), [0018](0018-agent-gateway.md) (tokens), [15-security.md](../15-security.md#preview-links).
+- **Touches:** [0007](0007-single-site-install.md) (Cloudflare Access in front of the builder), [0018](0018-agent-gateway.md) (tokens), [0030](0030-preview-links-role-parity.md), [15-security.md](../15-security.md#preview-links).
 
 ## Context
 
@@ -19,7 +19,7 @@ the publish renderer will draw it.
   it can never use a builder cookie or call the admin API. The builder host refuses `/s/`.
 - **D2: pinned.** Making a link seals the draft head, and the link stores those version ids. Later edits never show
   through an old link. The banner says when a newer draft exists.
-- **D3: people only.** Agent tokens and the assistant cannot make, list or end links.
+- **D3: people only.** ~~Agent tokens and the assistant cannot make, list or end links.~~ **Superseded by [0030](0030-preview-links-role-parity.md):** any principal with the role may create, list and revoke through the same ops.
 - **D4: 7 days by default, 30 at most.** A link also ends when it is revoked, when the page goes live (it then points
   at the live page), when the page is binned, when an agent change is published, discarded or undone, or when the
   person who made it is deactivated or loses the right. A password change does not end links: they belong to the
@@ -31,6 +31,10 @@ the publish renderer will draw it.
 
 Only the SHA-256 of the 32-byte secret is stored; the link is shown once. Views are counted and the first is audited.
 No visitor addresses are stored.
+
+## Amendment, 12 December 2026
+
+D3 is withdrawn. Preview-link tools are ordinary registry ops authorized by role only ([ADR 0030](0030-preview-links-role-parity.md), [ADR 0005](0005-rollback-and-approval.md)).
 
 ## Consequences
 

@@ -5605,6 +5605,352 @@
         }
       }
     },
+    "/preview-links/status": {
+      "get": {
+        "operationId": "preview_links_status",
+        "summary": "Whether preview links are on.",
+        "description": "Whether preview links are on. Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.\nUse when: Before create_preview_link.\nNot when: You already know sharing is on.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `enabled`, `serverOff`, `configured`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`enabled`, `serverOff`, `configured`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/preview-links": {
+      "get": {
+        "operationId": "list_preview_links",
+        "summary": "List preview links for a page or change.",
+        "description": "List preview links for a page or change. Links for one subject (state, views, maker). Never the secret.\nUse when: Find existing shares or a link_id to revoke.\nNot when: You need a new public URL: create_preview_link.\nFirst: Page id (publisher+) or change id (admin).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `enabled`, `serverOff`, `configured`, `links`.\nExample: {\"subject_type\":\"page\",\"subject_id\":\"pg_01K...\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`enabled`, `serverOff`, `configured`, `links`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "subject_type": "page",
+          "subject_id": "pg_01K..."
+        },
+        "parameters": [
+          {
+            "name": "subject_type",
+            "in": "query",
+            "required": true,
+            "description": "page (a draft page) or change (an agent change).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "page",
+                "change"
+              ],
+              "description": "page (a draft page) or change (an agent change).",
+              "examples": [
+                "page"
+              ]
+            }
+          },
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": true,
+            "description": "The page id or change id to list links for.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The page id or change id to list links for.",
+              "examples": [
+                "pg_01K..."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/preview-links/create": {
+      "post": {
+        "operationId": "create_preview_link",
+        "summary": "Create a preview link.",
+        "description": "Create a preview link. Read-only pinned draft link for a page (publisher+) or change (admin). URL once. Undo revokes.\nUse when: Someone without a builder login must see a draft.\nNot when: No unpublished changes. Feature off (preview_links_status).\nFirst: Draft page id or open change id.\nEffect: Creates a share link on the preview host. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `link` and `url` (url only here).\nExample: {\"subject_type\":\"page\",\"subject_id\":\"pg_01K...\",\"days\":7,\"label\":\"Trustees\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`link` and `url` (url only here).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "subject_type": "page",
+          "subject_id": "pg_01K...",
+          "days": 7,
+          "label": "Trustees"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject_type": {
+                    "type": "string",
+                    "enum": [
+                      "page",
+                      "change"
+                    ],
+                    "description": "page (a draft page) or change (an agent change).",
+                    "examples": [
+                      "page"
+                    ]
+                  },
+                  "subject_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The page id or change id to share.",
+                    "examples": [
+                      "pg_01K..."
+                    ]
+                  },
+                  "days": {
+                    "description": "How many days the link lasts (1–30). Default 7.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "label": {
+                    "description": "Optional short label so people can tell links apart.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "subject_type",
+                  "subject_id"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "subject_type": "page",
+                "subject_id": "pg_01K...",
+                "days": 7,
+                "label": "Trustees"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preview-links/revoke": {
+      "post": {
+        "operationId": "revoke_preview_link",
+        "summary": "Revoke one preview link.",
+        "description": "Revoke one preview link. Ends a link the maker or an admin may revoke. Not undoable.\nUse when: The share should stop now.\nNot when: End every link: revoke_all_preview_links.\nFirst: list_preview_links for link_id.\nEffect: DRAFT-level tool. The share URL 404s at once. Not a content draft; not undoable.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `link` with state revoked.\nExample: {\"link_id\":\"pvl_01K...\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`link` with state revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "link_id": "pvl_01K..."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "link_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The link id from list_preview_links.",
+                    "examples": [
+                      "pvl_01K..."
+                    ]
+                  }
+                },
+                "required": [
+                  "link_id"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "link_id": "pvl_01K..."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/settings": {
       "get": {
         "operationId": "get_settings",
@@ -11877,6 +12223,73 @@
             }
           }
         ]
+      }
+    },
+    "/preview-links/revoke-all": {
+      "post": {
+        "operationId": "revoke_all_preview_links",
+        "summary": "Revoke every preview link on the site.",
+        "description": "Revoke every preview link on the site. Admin bulk revoke. Not undoable.\nUse when: An admin wants every share ended.\nNot when: One link: revoke_preview_link.\nEffect: LIVE. Every active share URL 404s. Not undoable.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: `revoked`.\nExample: {}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`revoked`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false,
+                "required": []
+              },
+              "example": {}
+            }
+          }
+        }
       }
     }
   },

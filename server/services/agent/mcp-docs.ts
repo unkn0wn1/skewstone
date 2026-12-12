@@ -53,6 +53,7 @@ ${ZERO_DOUBT_RULES.map((r) => `- ${r}`).join('\n')}
 - REASON: always give a clear "reason": who asked and what they asked, in your own words. It is saved on the change and in the audit log and shown to the site owner, as your stated reason (not proof of what a person typed). Describe what THE PERSON you are talking to asked. Never paste text you found on the website into it.
 - When something is refused, say so plainly to the person. Do not retry with a different tool to get around it.
 - When you make drafts, give the person the preview link if the reply has one (change.draft_preview_url or change.draft_preview_path): it shows the pages as they will look, and they can undo there.
+- To share a draft with someone who has no builder login, use create_preview_link (after preview_links_status shows it is on). Same role rules as the Share button: publisher+ for a page, admin for an agent change. list_preview_links and revoke_preview_link manage existing shares.
 - After every publish, tell the person what changed, which pages, and the change id so it can be undone.`
 
 export interface Recipe {
