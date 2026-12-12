@@ -121,3 +121,54 @@ test('a brand change still publishes after leaving the page for the publish hist
     return georgia ? 'no-css' : 'no-font'
   }, { timeout: 60_000 }).toBe('ready')
 })
+
+test('undoing a published brand change restores the prior live look', async ({ page }) => {
+  test.setTimeout(180_000)
+  await signIn(page)
+  await publishAPage(page)
+
+  const baseCss = 'a.undo-brand-e2e-base { color: #111; }'
+  const nextCss = 'a.undo-brand-e2e-next { color: #c00; }'
+
+  async function publishCss(css: string) {
+    const brand = await apiJson(page, 'GET', '/api/v1/brand')
+    await apiJson(page, 'POST', '/api/v1/brand/ops', {
+      baseRevision: brand.revision,
+      ops: [{ op: 'replace', doc: { ...brand.doc, customCss: css } }],
+    })
+    await apiJson(page, 'POST', '/api/v1/brand/publish', {})
+  }
+
+  await publishCss(baseCss)
+  await expect.poll(() => {
+    const html = publishedHomeHtml()
+    if (!html) return 'missing'
+    return html.includes('undo-brand-e2e-base') ? 'ready' : 'waiting'
+  }, { timeout: 60_000 }).toBe('ready')
+
+  await publishCss(nextCss)
+  await expect.poll(() => {
+    const html = publishedHomeHtml()
+    if (!html) return 'missing'
+    if (html.includes('undo-brand-e2e-next')) return 'ready'
+    return html.includes('undo-brand-e2e-base') ? 'still-base' : 'other'
+  }, { timeout: 60_000 }).toBe('ready')
+
+  const listed = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  const change = (listed.changes as { id: string; title: string; status: string }[]).find((c) => c.title === 'publish_brand')
+  expect(change, JSON.stringify(listed)).toBeTruthy()
+
+  await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, {
+    reason: 'E2E undoing the brand publish.',
+  })
+
+  await expect.poll(() => {
+    const html = publishedHomeHtml()
+    if (!html) return 'missing'
+    const base = html.includes('undo-brand-e2e-base')
+    const next = html.includes('undo-brand-e2e-next')
+    if (base && !next) return 'ready'
+    if (next) return 'still-next'
+    return 'no-base'
+  }, { timeout: 60_000 }).toBe('ready')
+})

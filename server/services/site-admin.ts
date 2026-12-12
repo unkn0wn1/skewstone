@@ -138,6 +138,15 @@ export function startBackup(ctx: ServiceCtx, actor: ActingAs) {
   return requestBackup(ctx, actor, { legacyCtx: scope?.legacyCtx ?? ctx, legacySiteId: useMultisite()?.legacySiteId ?? null })
 }
 
+/** Prior backup folder / encrypt flags for snapshot undo (ADR 0029). Rights checked on the write that records them. */
+export function backupSettingsSnapshot(ctx: ServiceCtx): { dir: string | null; encrypt: boolean } {
+  const scope = backupScope()
+  const install = scope?.install ?? maybeInstallOf(ctx)
+  if (!install) throw new AppError('not_set_up', 'This builder has no install database yet.')
+  const s = readBackupSettings(install)
+  return { dir: s.dir, encrypt: s.encrypt }
+}
+
 export function updateBackupSettings(ctx: ServiceCtx, actor: ActingAs, patch: { dir?: string | null; encrypt?: boolean }) {
   const { install, scope } = backupInstall(ctx, actor)
   const before = readBackupSettings(install)

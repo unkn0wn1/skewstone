@@ -14,6 +14,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { changeTargets, refreshChange, requireChange, undoChange, type ChangeRow } from './changes'
 import { changeView } from './gateway'
+import { undoSnapshotChange } from './snapshot-changes'
 import { requireAgentToken, type SignedInAgent } from './tokens'
 
 function requireAdmin(actor: ActingAs) {
@@ -49,15 +50,39 @@ export function getAnyChange(ctx: ServiceCtx, admin: ActingAs, id: string) {
   requireAdmin(admin)
   const row = requireChange(ctx, id)
   if (row.siteId !== ctx.siteId) throw notFound('That change')
+  // Snapshot / builder rows may have no token; content changeView needs a token principal.
+  if (row.kind === 'snapshot' || !row.tokenId) {
+    const tokenName = row.tokenId ? (tokenLabels(ctx).get(row.tokenId) ?? 'Deleted token') : 'Builder'
+    return {
+      change: {
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        reason: row.reason,
+        created_at: row.createdAt,
+        applied_at: row.appliedAt,
+        published_at: row.publishedAt,
+        undo_of: row.undoOf,
+        targets: [],
+        token_name: tokenName,
+        kind: row.kind,
+      },
+      next_steps: row.status === 'published' ? ['Undo from Settings › Agents › Changes if this should go back.'] : [],
+    }
+  }
   return changeView(ctx, agentFor(ctx, admin, row), row)
 }
 
-/** Undo a published agent change as an admin. Goes live without a rule; refused if the pages were published again since. */
+/** Undo a published change as an admin. Goes live without a rule; refused if the pages were published again since. */
 export function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: string, reason: string) {
   requireAdmin(admin)
   const row = requireChange(ctx, id)
   if (row.siteId !== ctx.siteId) throw notFound('That change')
   if (reason.trim().length < 5) throw new AppError('validation_failed', 'Say why in a sentence.', [{ path: 'reason', message: 'At least 5 characters.' }])
+  if (row.kind === 'snapshot') {
+    const r = undoSnapshotChange(ctx, row, { reason: reason.trim(), actor: admin })
+    return { undoChangeId: r.undoId, published: true, pagesTakenOffline: [] as string[], original: { id: r.originalId, status: 'undone' as const } }
+  }
   const agent = agentFor(ctx, admin, row)
   const r = undoChange(ctx, agent, id, { reason: reason.trim(), adminActor: admin })
   return { undoChangeId: r.undo?.id ?? null, published: r.published, pagesTakenOffline: r.pagesTakenOffline, original: changeView(ctx, agent, r.original).change }

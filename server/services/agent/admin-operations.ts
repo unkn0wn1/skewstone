@@ -48,6 +48,14 @@ import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
+import {
+  disconnectGoogleMailUndo,
+  disconnectXaiLoginUndo,
+  publishBrandUndo,
+  setAgentAlertsUndo,
+  updateSettingsUndo,
+  updateSoulUndo,
+} from './undo-settings-brand'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -313,7 +321,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_settings', action: 'manage_settings', path: '/manage/settings/update', input: I.updateSettings,
-    undo: todoUndo('settings and brand'),
+    undo: updateSettingsUndo,
     run: (ctx, agent, input) => updateSettings(ctx, actorOf(agent), input.patch),
     summary: 'Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.',
     what: 'Applies a partial settings change, the same as the Settings screens. `primaryDomain` is the public domain. A change that affects public pages queues a site rebuild.',
@@ -332,7 +340,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_soul', action: 'manage_settings', path: '/soul', input: z.object({ text: z.string().meta({ description: 'The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 48,000 characters; the raw text can be at most 200,000.', examples: ['Be warm and brief. Use British spelling.'] }), reason }).strict(),
-    undo: todoUndo('settings and brand'),
+    undo: updateSoulUndo,
     run: (ctx, agent, input) => { const v = saveSoul(ctx, actorOf(agent), input.text); return { stripped_length: v.strippedLength, limit: v.limit, is_default: v.isDefault } },
     summary: 'Change the AI personality (tone of voice) the builder assistant uses.',
     what: 'Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and is read by agents as `get_site.personality`.',
@@ -343,7 +351,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_agent_alerts', action: 'manage_settings', path: '/manage/agent-alerts', input: I.setAgentAlerts,
-    undo: todoUndo('settings and brand'),
+    undo: setAgentAlertsUndo,
     run: (ctx, agent, input) => { const v = setWebhook(ctx, actorOf(agent), { url: input.url, events: input.events, ...(input.secret !== undefined ? { secret: input.secret } : {}) }); return { ...v, url: redactUrl(v.url) } },
     summary: 'Set where agent alerts (published, blocked, paused) are sent.',
     what: 'Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.',
@@ -385,7 +393,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_google_mail', action: 'manage_settings', path: '/manage/mail/google/disconnect', input: withReason,
-    undo: todoUndo('settings and brand'),
+    undo: disconnectGoogleMailUndo,
     run: (ctx, agent) => { disconnectGoogle(ctx, actorOf(agent)); return { ok: true } },
     summary: 'Disconnect the Google Workspace mail connection.',
     what: 'Deletes the stored Google connection. Mail stops until someone connects again.',
@@ -394,7 +402,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_xai_login', action: 'manage_settings', path: '/manage/ai/xai/disconnect', input: withReason,
-    undo: todoUndo('settings and brand'),
+    undo: disconnectXaiLoginUndo,
     run: (ctx, agent) => disconnectXaiOauth(ctx, actorOf(agent)),
     summary: 'Disconnect the xAI sign-in used by the builder assistant.',
     what: 'Revokes and deletes the stored xAI sign-in. The assistant stops working until someone signs in again.',
@@ -520,7 +528,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'publish_brand', action: 'manage_brand', path: '/manage/brand/publish', input: I.publishBrand,
-    undo: todoUndo('settings and brand'),
+    undo: publishBrandUndo,
     run: (ctx, agent, input) => { need(agent, 'brand.edit', 'change the brand'); return publishLimited(ctx, agent, () => publishBrand(ctx, actorOf(agent), { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish the brand draft, putting the new look live.',
     what: 'Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.',

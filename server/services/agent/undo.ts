@@ -1,5 +1,5 @@
 // Undo policy for registry ops (ADR 0029). Mutating ops must declare one; reads declare nothing.
-import type { ServiceCtx } from '../context'
+import type { ActingAs, ServiceCtx } from '../context'
 
 /** Opaque prior state for a snapshot-kind write. Shape is owned by the op's capture/restore pair. */
 export type UndoSnapshot = unknown
@@ -7,7 +7,7 @@ export type UndoSnapshot = unknown
 /**
  * How a mutating write can be reversed.
  * - draft: already in the draft → publish → undo_change (or builder OT) pipeline.
- * - snapshot: invoke will capture prior state, store it on the change log, undo restores it (wired per area).
+ * - snapshot: invoke captures prior state, stores it on the change log, undo restores it (wired per area).
  * - exempt: security, irreversible, or external side effects — audited, not undone via undo_change.
  */
 export type OperationUndo =
@@ -15,7 +15,9 @@ export type OperationUndo =
   | {
       kind: 'snapshot'
       capture: (ctx: ServiceCtx, input: unknown) => UndoSnapshot | Promise<UndoSnapshot>
-      restore: (ctx: ServiceCtx, snapshot: UndoSnapshot) => void | Promise<void>
+      /** Optional: enrich the snapshot after the write (e.g. the version id that just went live). */
+      after?: (ctx: ServiceCtx, input: unknown, result: unknown, before: UndoSnapshot) => UndoSnapshot | Promise<UndoSnapshot>
+      restore: (ctx: ServiceCtx, snapshot: UndoSnapshot, actor: ActingAs) => void | Promise<void>
     }
   | { kind: 'exempt'; reason: string }
 
