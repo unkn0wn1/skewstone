@@ -66,8 +66,7 @@ function coreToolList() {
 
 function groupsToolList(groups: readonly ToolGroup[]) {
   const shown = new Set(groups)
-  // TEMPORARY: omit get_site to prove the MCP contract fails red in CI. Revert immediately after.
-  const listed = OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => shown.has(toolGroup(o))).filter((o) => o.name !== 'get_site').map(toolEntry)
+  const listed = OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => shown.has(toolGroup(o))).map(toolEntry)
   const hidden = TOOL_GROUPS.filter((g) => !shown.has(g))
   return hidden.length ? [...listed, ...metaTools(hidden)] : listed
 }
