@@ -12,6 +12,7 @@
 | Accessibility | axe-core on rendered sections and on sample pages | No violations at WCAG 2.2 AA for every section, every theme |
 | Visual | Playwright screenshots | Each section's samples at 390, 768 and 1280 pixels, per theme |
 | End to end | Playwright | The core journeys in [18-user-journeys.md](18-user-journeys.md), against a seeded builder |
+| MCP contract | Vitest API job + `@modelcontextprotocol/sdk` | Built server over Streamable HTTP: `tools/list`, schemas, role gates, happy paths ([tests/api/mcp-contract.test.ts](../tests/api/mcp-contract.test.ts)) |
 | Performance | Lighthouse CI on rendered sample pages | Budgets below |
 | AI evals | Scripted conversations against a recorded or live model | See below |
 
