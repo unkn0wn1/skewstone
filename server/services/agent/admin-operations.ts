@@ -60,6 +60,15 @@ import {
   deleteRedirectUndo,
   publishPageTypeUndo,
 } from './undo-page-types-redirects-embeds'
+import {
+  decidePluginUndo,
+  installPluginUndo,
+  removePluginUndo,
+  savePluginSettingsUndo,
+  setComponentStyleUndo,
+  setPluginCssUndo,
+  setPluginEnabledUndo,
+} from './undo-plugins'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -635,7 +644,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'install_plugin', action: 'manage_plugins', path: '/manage/plugins/install', input: I.installPlugin,
-    undo: todoUndo('plugins'),
+    undo: installPluginUndo,
     run: (ctx, agent, input) => installPluginArchive(ctx, actorOf(agent), packFiles(input.files), null, { trustScripts: input.trust_scripts, confirmOrigins: input.confirm_origins }),
     summary: 'Install a declarative plugin from text files, as a self-installed plugin.',
     what: 'Packs the files and installs them the same way Settings, Plugins does (it checks the manifest and test-renders every block). Marked "Self-installed". Shipped scripts return needs_trust until trust_scripts. Outside origins need confirm_origins, or an operator (pending_owner) if the site turned that off.',
@@ -645,7 +654,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'install_plugin_from_repository', action: 'manage_plugins', path: '/manage/plugins/install-from-repository', input: I.installFromRepo,
-    undo: todoUndo('plugins'),
+    undo: installPluginUndo,
     run: async (ctx, agent, input) => { try { return await installFromRepository(ctx, actorOf(agent), { id: input.plugin_id, version: input.version, repoUrl: input.repo_url, trustScripts: input.trust_scripts, confirmOrigins: input.confirm_origins }) } catch (e) { return wantsRepo(e) } },
     summary: 'Install a plugin from the signed plugin repository.', what: 'Downloads, verifies the signature and installs the named version, the same as the Install button. trust_scripts and confirm_origins work as in install_plugin.',
     use: 'The person chose a plugin from list_plugin_repository.', not: 'You have your own files (install_plugin).', effect: 'LIVE. The plugin is installed, and its sections are allowed on every page type straight away (new sections only on an upgrade).', returns: '`status` (enabled, needs_trust, needs_origin_confirm or pending_owner), `pluginId`, `version`, `pageTypes` (`allowed`, `skipped`) when enabled.',
@@ -653,7 +662,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_plugin_enabled', action: 'manage_plugins', path: '/manage/plugins/enabled', input: z.object({ plugin_id: I.pluginRef, enabled: z.boolean(), reason }).strict(),
-    undo: todoUndo('plugins'),
+    undo: setPluginEnabledUndo,
     run: (ctx, agent, input) => (input.enabled ? enablePlugin(ctx, actorOf(agent), input.plugin_id) : disablePlugin(ctx, actorOf(agent), input.plugin_id)),
     summary: 'Turn a plugin on or off.', what: 'Enables or disables an installed plugin. Pages using its sections are rebuilt.',
     use: 'The person asked to switch a plugin on or off.', not: 'You want to remove it (remove_plugin).', effect: 'LIVE. Public pages are rebuilt.', returns: '`status`, `pluginId`, `version`.',
@@ -661,7 +670,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'remove_plugin', action: 'manage_plugins', path: '/manage/plugins/remove', input: z.object({ plugin_id: I.pluginRef, reason }).strict(),
-    undo: todoUndo('plugins'),
+    undo: removePluginUndo,
     run: (ctx, agent, input) => uninstallPlugin(ctx, actorOf(agent), input.plugin_id),
     summary: 'Uninstall a plugin. Its stored settings are kept until removed.', what: 'Uninstalls the plugin. Sections that use it stay in drafts but stop rendering.',
     use: 'The person asked to remove a plugin.', not: 'You only want it off for now (set_plugin_enabled).', effect: 'LIVE. The plugin is removed.', returns: 'The result of the uninstall.', hint: HINT_DESTRUCTIVE,
@@ -669,7 +678,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'save_plugin_settings', action: 'manage_plugins', path: '/manage/plugins/settings', input: z.object({ plugin_id: I.pluginRef, settings: z.record(z.string(), z.unknown()).meta({ description: 'Setting values by key, as listed in list_plugins.' }), reason }).strict(),
-    undo: todoUndo('plugins'),
+    undo: savePluginSettingsUndo,
     run: (ctx, agent, input) => savePluginSettings(ctx, actorOf(agent), input.plugin_id, input.settings),
     summary: 'Save a plugin\'s settings.', what: 'Validates and saves setting values for one plugin. Public pages that use it are rebuilt.',
     use: 'The person asked to change a plugin setting.', not: 'The setting is not in list_plugins for that plugin.', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved settings.',
@@ -677,7 +686,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_plugin_css', action: 'manage_plugins', path: '/manage/plugins/css', input: z.object({ plugin_id: I.pluginRef, css: z.string().max(64 * 1024).meta({ description: 'CSS the site keeps on top of the plugin package\'s own, scoped to its blocks. An empty string clears it.' }), reason }).strict(),
-    undo: todoUndo('plugins'),
+    undo: setPluginCssUndo,
     run: (ctx, agent, input) => savePluginCss(ctx, actorOf(agent), input.plugin_id, input.css),
     summary: 'Save the site\'s own CSS for a plugin\'s blocks.', what: 'Validates and saves CSS kept on top of the package\'s own CSS, scoped to the plugin\'s blocks, as Settings, Plugins does. Editors and up (the same right as plugin settings). Public pages that use it are rebuilt.',
     use: 'The person asked to restyle a plugin section across the site.', not: 'You want CSS on one section of one page (set_block_css).', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved CSS.',
@@ -685,7 +694,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_component_style', action: 'manage_brand', path: '/manage/components/style',
-    undo: todoUndo('plugins'),
+    undo: setComponentStyleUndo,
     input: z.object({
       type: z.string().min(1).max(64).meta({ description: 'Section type from list_components, core or plugin.', examples: ['Quote'] }),
       css: z.string().max(16384).optional().meta({ description: 'CSS for every section of this type. Empty clears it.' }),
@@ -708,7 +717,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'decide_plugin', action: 'manage_plugins', path: '/manage/plugins/decide', input: z.object({ id: ident('A proposal id (pplp_…) or an installed plugin id waiting for an operator.', 'acme-note'), decision: z.enum(['approve', 'reject']), reason }).strict(),
-    undo: todoUndo('plugins'),
+    undo: decidePluginUndo,
     run: async (ctx, agent, input) => (input.decision === 'approve' ? approvePlugin(ctx, actorOf(agent), input.id) : rejectPluginProposal(ctx, actorOf(agent), input.id)),
     summary: 'Approve or reject a waiting plugin: an old proposal, or a plugin that asks for outside origins.',
     what: 'Approving installs an old proposal, or turns on a plugin waiting for an operator (that needs an operator owner). Rejecting applies to proposals.',

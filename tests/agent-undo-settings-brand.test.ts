@@ -22,7 +22,7 @@ describe('settings and brand snapshot undo', () => {
     const row = w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).orderBy(changes.createdAt).all().at(-1)!
     expect(row.status).toBe('published')
     expect(row.tokenId).toBe(w.tokenId)
-    callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the name back.' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the name back.' })
     expect(w.ctx.db.select().from(sites).where(eq(sites.id, w.ctx.siteId)).get()!.name).toBe(before)
     expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
   })
@@ -34,7 +34,7 @@ describe('settings and brand snapshot undo', () => {
     expect(readSettings(w.ctx.db.select().from(sites).where(eq(sites.id, w.ctx.siteId)).get()!.settings).titlePattern).toBe('%page% · UndoTest')
     const row = w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().at(-1)!
     expect(row.tokenId).toBeNull()
-    invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore the title pattern.' })
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore the title pattern.' })
     expect(readSettings(w.ctx.db.select().from(sites).where(eq(sites.id, w.ctx.siteId)).get()!.settings).titlePattern).toBe(before)
   })
 
@@ -62,7 +62,7 @@ describe('settings and brand snapshot undo', () => {
       .all()
       .filter((r) => (r.snapshot as { op?: string } | null)?.op === 'publish_brand')
       .at(-1)!
-    callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Restore the brand.' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Restore the brand.' })
     await drain(w)
     const restored = getBrand(w.ctx)
     // Undo republishes the prior doc as a new version (same as content undo), so the id moves.
@@ -101,7 +101,7 @@ describe('settings and brand snapshot undo', () => {
       .filter((r) => (r.snapshot as { op?: string } | null)?.op === 'publish_brand')
       .at(-1)!
     const afterPub = getBrand(w.ctx).pack.publishedVersionId
-    invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Undo the brand publish.' })
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Undo the brand publish.' })
     await drain(w)
     const restored = getBrand(w.ctx)
     expect(restored.pack.publishedVersionId).toBeTruthy()

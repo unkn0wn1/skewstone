@@ -44,7 +44,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     expect(getTemplate(w.ctx, listTemplates(w.ctx).find((t) => t.key === key)!.id).doc.label).toBe('Undo next')
 
     const row = lastSnapshot(w.ctx, 'publish_page_type')
-    callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Restore the page type.' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Restore the page type.' })
     await drain(w)
     const restored = listTemplates(w.ctx).find((t) => t.key === key)!
     expect(restored.publishedVersionId).toBeTruthy()
@@ -60,7 +60,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     expect(created).toBeTruthy()
     const row = lastSnapshot(w.ctx, 'create_redirect')
     expect(row.tokenId).toBeNull()
-    invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Remove the redirect.' })
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Remove the redirect.' })
     expect(w.ctx.db.select().from(redirects).where(eq(redirects.id, created!.id)).get()).toBeUndefined()
   })
 
@@ -75,7 +75,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     callOperation(w.ctx, w.agent, 'delete_redirect', { redirect_id: made.id, reason: REASON })
     expect(w.ctx.db.select().from(redirects).where(eq(redirects.id, made.id)).get()).toBeUndefined()
     const row = lastSnapshot(w.ctx, 'delete_redirect')
-    callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the redirect back.' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the redirect back.' })
     const restored = w.ctx.db.select().from(redirects).where(eq(redirects.id, made.id)).get()
     expect(restored?.fromPath).toBe('/undo-del')
     expect(restored?.toPath).toBe('/events')
@@ -91,7 +91,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     }) as { id: string }
     expect(w.ctx.db.select().from(embeds).where(and(eq(embeds.id, made.id), isNull(embeds.archivedAt))).get()).toBeTruthy()
     const row = lastSnapshot(w.ctx, 'create_embed')
-    callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Archive the embed.' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Archive the embed.' })
     expect(w.ctx.db.select().from(embeds).where(eq(embeds.id, made.id)).get()!.archivedAt).toBeTruthy()
   })
 
@@ -105,7 +105,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     invoke(w.ctx, guiPrincipal(w.admin), 'archive_embed', { embed_id: made.id })
     expect(w.ctx.db.select().from(embeds).where(eq(embeds.id, made.id)).get()!.archivedAt).toBeTruthy()
     const row = lastSnapshot(w.ctx, 'archive_embed')
-    invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Bring the embed back.' })
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Bring the embed back.' })
     expect(w.ctx.db.select().from(embeds).where(and(eq(embeds.id, made.id), isNull(embeds.archivedAt))).get()).toBeTruthy()
   })
 })

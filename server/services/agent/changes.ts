@@ -514,12 +514,18 @@ export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: s
  * are taken offline with the core unpublish call. Refused if anyone has published over the change since (use a site
  * rollback then).
  */
-export function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
+export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
   const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
   if (original.kind === 'snapshot') {
     const actor = input.adminActor ?? agent.actor
-    const r = undoSnapshotChange(ctx, original, { reason: input.reason, actor })
-    return { undo: requireChange(ctx, r.undoId), original: requireChange(ctx, r.originalId), evaluation: null, published: true, pagesTakenOffline: [] as string[] }
+    const r = await undoSnapshotChange(ctx, original, { reason: input.reason, actor })
+    return {
+      undo: requireChange(ctx, r.undoId),
+      original: requireChange(ctx, r.originalId),
+      evaluation: null,
+      published: true,
+      pagesTakenOffline: [] as string[],
+    }
   }
   return inTx(ctx, () => {
     if (original.status !== 'published') {

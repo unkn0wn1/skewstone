@@ -101,7 +101,7 @@ describe('undoing a build', () => {
 
   it('an agent undoes its own build: the menu goes back and its new pages go offline', async () => {
     const { w, changeId } = await built(true)
-    const u = call(w, 'undo_change', { change_id: changeId, reason: 'Owner changed their mind' })
+    const u = await call(w, 'undo_change', { change_id: changeId, reason: 'Owner changed their mind' })
     expect(u.result.pages_taken_offline).toEqual(['About us', 'Our team'])
     await drain(w)
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(false)
@@ -114,13 +114,13 @@ describe('undoing a build', () => {
     const { adminUndoChange, listAllChanges } = await import('../server/services/agent/admin')
     const { w, changeId } = await built(false)
     const before = listAllChanges(w.ctx, w.admin, { limit: 50 }).length
-    const refused: any = await (async () => { try { call(w, 'undo_change', { change_id: changeId, reason: REASON }) } catch (e) { return e } })()
+    const refused: any = await (async () => { try { await call(w, 'undo_change', { change_id: changeId, reason: REASON }) } catch (e) { return e } })()
     expect(refused.code).toBe('rule_denied')
     expect(listAllChanges(w.ctx, w.admin, { limit: 50 })).toHaveLength(before)
     expect(JSON.stringify(call(w, 'get_site_part', { kind: 'menu' }))).toContain('Our team')
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(true)
 
-    const u = adminUndoChange(w.ctx, w.admin, changeId, 'Not wanted after all')
+    const u = await adminUndoChange(w.ctx, w.admin, changeId, 'Not wanted after all')
     expect(u.pagesTakenOffline).toEqual(['About us', 'Our team'])
     await drain(w)
     expect(listAllChanges(w.ctx, w.admin, { limit: 10 }).find((c) => c.id === changeId)!.status).toBe('undone')
@@ -149,7 +149,7 @@ describe('undoing a build', () => {
     const r = call(w, 'create_pages', { pages: [{ title: 'Solo', page_type: 'standard' }], reason: REASON })
     call(w, 'publish_change', { change_id: r.change.id })
     await drain(w)
-    const u = call(w, 'undo_change', { change_id: r.change.id, reason: 'Owner changed their mind' })
+    const u = await call(w, 'undo_change', { change_id: r.change.id, reason: 'Owner changed their mind' })
     expect(u.result).toMatchObject({ undone: true, pages_taken_offline: ['Solo'] })
     await drain(w)
     expect(call(w, 'get_page', { path: '/solo' }).page.is_live).toBe(false)
@@ -162,7 +162,7 @@ describe('undoing a build', () => {
     const r = call(w, 'create_pages', { pages: [{ title: 'Solo', page_type: 'standard' }], reason: REASON })
     call(w, 'publish_change', { change_id: r.change.id })
     await drain(w)
-    const u = adminUndoChange(w.ctx, w.admin, r.change.id, 'Not wanted after all')
+    const u = await adminUndoChange(w.ctx, w.admin, r.change.id, 'Not wanted after all')
     expect(u.undoChangeId).toBeNull()
     await drain(w)
     expect(call(w, 'get_page', { path: '/solo' }).page.is_live).toBe(false)
