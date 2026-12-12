@@ -36,7 +36,7 @@ import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { createEmbed, listEmbeds } from '../site'
 import { binMedia } from '../media'
-import { binPage, listBin, listVersions, restoreFromBin, restoreVersion } from '../pages'
+import { binPage, listVersions, restoreVersion } from '../pages'
 import { listReleases, rollbackSite, unpublishPage } from '../publish'
 import { addSitePart } from '../site-parts'
 import { addMemory, deleteMemory, listMemory, MEMORY_MAX_CHARS } from '../memory'
@@ -49,6 +49,7 @@ import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
+import { deletePageUndo } from './undo-pages'
 import { unpublishPageUndo } from './undo-unpublish'
 import {
   publishBrandUndo,
@@ -776,22 +777,16 @@ export const ADMIN_OPERATIONS: Operation[] = [
   // ------------------------------------------------------------------ pages and media
   m({
     name: 'delete_page', action: 'manage_pages', path: '/manage/pages/delete', input: z.object({ ...pageRef, reason }).strict(),
-    undo: exemptUndo('Soft-deleted to the page bin; restore with restore_deleted_page (not undo_change).'),
-    run: (ctx, agent, input) => { const p = resolvePage(ctx, input); binPage(ctx, actorOf(agent), p.id); return { ok: true, page_id: p.id, note: 'The page is in the bin and can be restored with restore_deleted_page.' } },
-    summary: 'Move a page to the bin (taking it offline if it was live).', what: 'Bins the page. It can be restored later with restore_deleted_page.', use: 'The person asked to delete a page.', not: 'You only want it offline (unpublish_page).',
-    effect: 'LIVE. A live page goes offline after the rebuild.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
-  }),
-  m({
-    name: 'list_deleted_pages', action: 'manage_pages', read: true, path: '/manage/pages/deleted', input: none,
-    run: (ctx, agent) => { need(agent, 'page.restoreFromBin', 'see the bin'); return { items: listBin(ctx) } },
-    summary: 'List pages in the bin.', what: 'Returns binned pages, newest first.', use: 'The person wants a deleted page back.', not: 'You want live pages (list_pages).', returns: '`items`.', example: {},
-  }),
-  m({
-    name: 'restore_deleted_page', action: 'manage_pages', path: '/manage/pages/restore', input: z.object({ page_id: ident('The page id from list_deleted_pages.', 'pg_01K...'), reason }).strict(),
-    undo: DRAFT_UNDO,
-    run: (ctx, agent, input) => restoreFromBin(ctx, actorOf(agent), input.page_id),
-    summary: 'Bring a page back from the bin as a draft.', what: 'Restores the page as a draft; if its address is taken it returns with "-restored" on the address.', use: 'The person asked to undelete a page.', not: 'The page was never deleted.',
-    effect: 'Restores a DRAFT page. It is not live until published.', returns: 'The restored page.', example: { page_id: 'pg_01K...', reason: 'The owner asked to restore it.' },
+    undo: deletePageUndo,
+    run: (ctx, agent, input) => {
+      const p = resolvePage(ctx, input)
+      binPage(ctx, actorOf(agent), p.id, { takeOffline: true })
+      return { ok: true, page_id: p.id, note: 'The page is in the bin. Undo this change to restore it; list_pages with deleted: true shows the bin.' }
+    },
+    summary: 'Move a page to the bin (taking it offline if it was live).',
+    what: 'Bins the page. A live page goes offline first. Undo with undo_change (restores the prior live version when it was published). List the bin with list_pages deleted: true.',
+    use: 'The person asked to delete a page.', not: 'You only want it offline (unpublish_page).',
+    effect: 'LIVE. A live page goes offline after the rebuild; the page is in the bin at once.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
   }),
   m({
     name: 'unpublish_page', action: 'manage_pages', path: '/manage/pages/unpublish', input: z.object({ ...pageRef, redirect_to: z.string().max(300).nullable().optional().meta({ description: 'Optionally forward the old address here.' }), reason }).strict(),

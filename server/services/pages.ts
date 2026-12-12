@@ -10,6 +10,7 @@ import { draftOps, pages, reviews, versions } from '../db/schema'
 import { audit } from './audit'
 import { actorKey, inTx, iso, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
+import { enqueueJob } from './jobs'
 import { sitePartsLinkingTo } from './site-parts'
 import { enforcedTemplateRules, getTemplateRules } from './templates'
 import { getVersionRow, insertVersion as insertTargetVersion, saveDraftSnapshot, type VersionRow } from './versions'
@@ -78,15 +79,25 @@ function updateDescendantPaths(ctx: ServiceCtx, parentId: string, parentPath: st
 
 export function listPages(
   ctx: ServiceCtx,
-  q: { search?: string; state?: WorkflowState; template?: string; parentId?: string; page: number; pageSize: number },
+  q: {
+    search?: string
+    state?: WorkflowState
+    template?: string
+    parentId?: string
+    page: number
+    pageSize: number
+    /** True lists the page bin instead of live/draft pages. */
+    deleted?: boolean
+  },
 ) {
+  const deleted = !!q.deleted
   const where = and(
     eq(pages.siteId, ctx.siteId),
-    isNull(pages.deletedAt),
+    deleted ? isNotNull(pages.deletedAt) : isNull(pages.deletedAt),
     q.search ? or(like(pages.title, `%${q.search}%`), like(pages.path, `%${q.search}%`)) : undefined,
-    q.state ? eq(pages.workflowState, q.state) : undefined,
-    q.template ? eq(pages.template, q.template) : undefined,
-    q.parentId ? eq(pages.parentId, q.parentId) : undefined,
+    !deleted && q.state ? eq(pages.workflowState, q.state) : undefined,
+    !deleted && q.template ? eq(pages.template, q.template) : undefined,
+    !deleted && q.parentId ? eq(pages.parentId, q.parentId) : undefined,
   )
   const total = ctx.db.select({ n: sql<number>`count(*)` }).from(pages).where(where).get()?.n ?? 0
   const items = ctx.db
@@ -98,14 +109,22 @@ export function listPages(
       state: pages.workflowState,
       hasUnpublishedChanges: sql<boolean>`${pages.publishedVersionId} is not null and ${pages.draftVersionId} != ${pages.publishedVersionId}`,
       updatedAt: pages.updatedAt,
+      deletedAt: pages.deletedAt,
+      createdBy: pages.createdBy,
     })
     .from(pages)
     .where(where)
-    .orderBy(desc(pages.updatedAt))
+    .orderBy(deleted ? desc(pages.deletedAt) : desc(pages.updatedAt))
     .limit(q.pageSize)
     .offset((q.page - 1) * q.pageSize)
     .all()
-  return { items: items.map((i) => ({ ...i, hasUnpublishedChanges: Boolean(i.hasUnpublishedChanges) })), page: q.page, pageSize: q.pageSize, total }
+  return {
+    items: items.map((i) => ({ ...i, hasUnpublishedChanges: Boolean(i.hasUnpublishedChanges) })),
+    page: q.page,
+    pageSize: q.pageSize,
+    total,
+    deleted,
+  }
 }
 
 export function createPage(
@@ -354,19 +373,47 @@ export function restoreVersion(ctx: ServiceCtx, actor: ActingAs, pageId: string,
   })
 }
 
-/** Move a page to the bin. Live pages must be unpublished first. */
-export function binPage(ctx: ServiceCtx, actor: ActingAs, pageId: string) {
+/**
+ * Move a page to the bin.
+ * Live pages: pass `{ takeOffline: true }` (delete_page) to clear the live pointer in the same write and queue a rebuild;
+ * otherwise refuse so the builder’s Take offline flow stays explicit.
+ */
+export function binPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, opts: { takeOffline?: boolean } = {}) {
   const page = requirePage(ctx, pageId)
   if (page.isSystem) throw new AppError('invalid_state', "System pages can't be deleted.")
-  if (page.publishedVersionId) throw new AppError('invalid_state', 'This page is live. Take it offline first.')
+  if (page.publishedVersionId && !opts.takeOffline) {
+    throw new AppError('invalid_state', 'This page is live. Take it offline first.')
+  }
+  if (page.publishedVersionId && !can(actor, 'page.unpublish')) throw forbidden('You cannot take this page offline.')
   const own = page.createdBy === actor.id && !page.publishedVersionId && !page.wasUnpublished
   if (!own && !can(actor, 'page.restoreFromBin')) throw forbidden('You cannot delete pages made by other people.')
   const children = ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.parentId, pageId), isNull(pages.deletedAt))).all()
   if (children.length) throw new AppError('invalid_state', 'This page has pages inside it. Move or delete those first.')
   const linkedFrom = sitePartsLinkingTo(ctx, pageId)
   if (linkedFrom.length) throw new AppError('invalid_state', `The ${linkedFrom.join(' and ')} link${linkedFrom.length > 1 ? '' : 's'} to this page. Remove the link first.`)
-  ctx.db.update(pages).set({ deletedAt: iso(ctx), updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
-  audit(ctx, actor, 'page.binned', { type: 'page', id: pageId })
+  return inTx(ctx, () => {
+    const now = iso(ctx)
+    if (page.publishedVersionId) {
+      // Same DB outcome as the unpublish job, then soft-delete; rebuild via the unpublish publish job.
+      ctx.db
+        .update(pages)
+        .set({
+          publishedVersionId: null,
+          publishedPath: null,
+          workflowState: 'unpublished',
+          wasUnpublished: true,
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(pages.id, pageId))
+        .run()
+      enqueueJob(ctx, 'publish', { unpublishPageId: pageId, redirectTo: null }, { createdBy: actor.id })
+      audit(ctx, actor, 'page.unpublish_requested', { type: 'page', id: pageId }, { via: 'delete_page', basis: 'Taken offline as part of delete_page.' })
+    } else {
+      ctx.db.update(pages).set({ deletedAt: now, updatedAt: now }).where(eq(pages.id, pageId)).run()
+    }
+    audit(ctx, actor, 'page.binned', { type: 'page', id: pageId })
+  })
 }
 
 export function listOps(ctx: ServiceCtx, pageId: string, sinceRevision = 0) {
@@ -391,6 +438,7 @@ export function listBin(ctx: ServiceCtx) {
 /**
  * Bring a page back from the bin as a draft. If its old address is taken, or its parent is gone,
  * it comes back at the top level with "-restored" on the slug, and the caller is told.
+ * Prefer undo_change on the delete_page snapshot for agent/admin undo (exact path, optional republish).
  */
 export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string) {
   if (!can(actor, 'page.restoreFromBin')) throw forbidden('You can\'t restore pages from the bin.')
@@ -415,5 +463,47 @@ export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string)
     ctx.db.update(pages).set({ deletedAt: null, parentId, slug, path, updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
     audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path, moved })
     return { page: requirePage(ctx, pageId), moved }
+  })
+}
+
+/**
+ * Undo path for delete_page: restore the binned page at its captured path, or conflict.
+ * Does not rename onto `-restored` (that would not be an undo).
+ */
+export function restoreFromBinExact(ctx: ServiceCtx, actor: ActingAs, pageId: string, expectedPath: string) {
+  if (!can(actor, 'page.restoreFromBin') && !can(actor, 'page.edit')) {
+    throw forbidden("You can't restore pages from the bin.")
+  }
+  return inTx(ctx, () => {
+    const page = ctx.db.select().from(pages).where(and(eq(pages.id, pageId), eq(pages.siteId, ctx.siteId))).get()
+    if (!page || !page.deletedAt) {
+      throw new AppError('conflict', 'Cannot undo this delete: the page is no longer in the bin (it may have been purged).', undefined, {
+        conflicts: [pageId],
+      })
+    }
+    if (page.path !== expectedPath) {
+      throw new AppError('conflict', `Cannot undo this delete: the page path changed in the bin (expected ${expectedPath}).`, undefined, {
+        conflicts: [expectedPath],
+      })
+    }
+    const taken = ctx.db
+      .select({ id: pages.id })
+      .from(pages)
+      .where(and(eq(pages.siteId, ctx.siteId), eq(pages.locale, page.locale), eq(pages.path, expectedPath), isNull(pages.deletedAt)))
+      .get()
+    if (taken) {
+      throw new AppError('conflict', `Cannot undo this delete: the address ${expectedPath} is now used by another page.`, undefined, {
+        conflicts: [expectedPath],
+      })
+    }
+    const parentOk = !page.parentId || !!ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, page.parentId), isNull(pages.deletedAt))).get()
+    if (!parentOk) {
+      throw new AppError('conflict', 'Cannot undo this delete: the parent page is gone or in the bin.', undefined, {
+        conflicts: [page.title],
+      })
+    }
+    ctx.db.update(pages).set({ deletedAt: null, updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
+    audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path: expectedPath, moved: false, via: 'undo_change' })
+    return { page: requirePage(ctx, pageId) }
   })
 }

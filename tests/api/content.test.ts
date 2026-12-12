@@ -57,9 +57,11 @@ describe('pages over HTTP', () => {
     expect((await admin2.del(`/pages/${id}`)).status).toBe(200)
     expect((await editor.get(`/pages/${id}`)).status).toBe(404)
     expect((await admin2.get('/pages/bin')).body.items.map((p: { id: string }) => p.id)).toContain(id)
-    const back = await admin2.post(`/pages/${id}/restore`)
+    expect((await admin2.post(`/pages/${id}/restore`)).status).toBe(200)
+    const back = await editor.get(`/pages/${id}`)
     expect(back.status).toBe(200)
     expect(back.body.page.path).toBe('/winter-appeal')
+    expect(back.body.page.deletedAt ?? null).toBeNull()
   })
 
   it('undo and history', async () => {

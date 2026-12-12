@@ -34,7 +34,8 @@ import { pages, sites, siteParts } from '../../db/schema'
 import { strippedSoul } from '../soul'
 import type { ServiceCtx } from '../context'
 import { audit } from '../audit'
-import { AppError, notFound } from '../errors'
+import { AppError, forbidden, notFound } from '../errors'
+import type { ActingAs } from '../context'
 import { createPage, getPage, listPages, readDoc, requirePage } from '../pages'
 import { getTemplateRules, listTemplates } from '../templates'
 import { getMedia } from '../media'
@@ -296,14 +297,35 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
   }
 }
 
-export function listPagesFor(ctx: ServiceCtx, input: In<typeof S.listPagesInput>) {
-  const r = listPages(ctx, { search: input.query, state: input.state, template: input.page_type, page: input.page, pageSize: input.page_size })
+export function listPagesFor(ctx: ServiceCtx, input: In<typeof S.listPagesInput>, actor?: ActingAs | null) {
+  if (input.deleted) {
+    if (!actor || !can(actor, 'page.restoreFromBin')) throw forbidden('You may not see the page bin.')
+  }
+  const r = listPages(ctx, {
+    search: input.query,
+    state: input.state,
+    template: input.page_type,
+    page: input.page,
+    pageSize: input.page_size,
+    deleted: input.deleted,
+  })
   return {
-    pages: r.items.map((p) => ({ page_id: p.id, title: p.title, path: p.path, page_type: p.template, state: p.state, has_unpublished_changes: p.hasUnpublishedChanges, updated_at: p.updatedAt })),
+    pages: r.items.map((p) => ({
+      page_id: p.id,
+      title: p.title,
+      path: p.path,
+      page_type: p.template,
+      state: p.state,
+      has_unpublished_changes: p.hasUnpublishedChanges,
+      updated_at: p.updatedAt,
+      ...(input.deleted ? { deleted_at: p.deletedAt } : {}),
+    })),
     page: r.page,
     page_size: r.pageSize,
     total: r.total,
     has_more: r.page * r.pageSize < r.total,
+    deleted: !!input.deleted,
+    ...(input.deleted ? { note: 'These pages are in the bin. Undo the delete_page change to bring one back.' } : {}),
   }
 }
 

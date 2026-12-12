@@ -491,7 +491,7 @@
       "get": {
         "operationId": "list_pages",
         "summary": "List the pages of the site, with their address, type and state.",
-        "description": "List the pages of the site, with their address, type and state. Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. It does not return the contents: use get_page for that.\nUse when: You need a page's id or address before reading or editing it. The person names a page (\"the privacy policy\") and you must find which one it is.\nNot when: You are looking for words or a link inside pages: use search_content or find_links, which search the contents.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`. state is draft, in_review, approved (publishing now), published or unpublished.\nExample: {\"query\":\"privacy\"}",
+        "description": "List the pages of the site, with their address, type and state. Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. Pass deleted: true to list the page bin instead (needs page.restoreFromBin); restore with undo_change on the delete. It does not return the contents: use get_page for that.\nUse when: You need a page's id or address before reading or editing it. The person names a page (\"the privacy policy\") and you must find which one it is. The person wants a deleted page back (deleted: true).\nNot when: You are looking for words or a link inside pages: use search_content or find_links, which search the contents.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`, `deleted`. state is draft, in_review, approved (publishing now), published or unpublished.\nExample: {\"query\":\"privacy\"}",
         "tags": [
           "Read"
         ],
@@ -502,7 +502,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`. state is draft, in_review, approved (publishing now), published or unpublished.",
+            "description": "`pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`, `deleted`. state is draft, in_review, approved (publishing now), published or unpublished.",
             "content": {
               "application/json": {
                 "schema": {
@@ -584,6 +584,16 @@
                 "published",
                 "unpublished"
               ]
+            }
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "required": false,
+            "description": "True lists the page bin (soft-deleted pages) instead of the library. Needs page.restoreFromBin. Restore with undo_change on the delete.",
+            "schema": {
+              "description": "True lists the page bin (soft-deleted pages) instead of the library. Needs page.restoreFromBin. Restore with undo_change on the delete.",
+              "type": "boolean"
             }
           },
           {
@@ -10508,7 +10518,7 @@
       "post": {
         "operationId": "delete_page",
         "summary": "Move a page to the bin (taking it offline if it was live).",
-        "description": "Move a page to the bin (taking it offline if it was live). Bins the page. It can be restored later with restore_deleted_page.\nUse when: The person asked to delete a page.\nNot when: You only want it offline (unpublish_page).\nEffect: LIVE. A live page goes offline after the rebuild. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_pages\" closes it.\nReturns: `ok`, `page_id`.\nExample: {\"path\":\"/old-event\",\"reason\":\"The owner asked to delete the old event page.\"}",
+        "description": "Move a page to the bin (taking it offline if it was live). Bins the page. A live page goes offline first. Undo with undo_change (restores the prior live version when it was published). List the bin with list_pages deleted: true.\nUse when: The person asked to delete a page.\nNot when: You only want it offline (unpublish_page).\nEffect: LIVE. A live page goes offline after the rebuild; the page is in the bin at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_pages\" closes it.\nReturns: `ok`, `page_id`.\nExample: {\"path\":\"/old-event\",\"reason\":\"The owner asked to delete the old event page.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -10593,155 +10603,6 @@
               "example": {
                 "path": "/old-event",
                 "reason": "The owner asked to delete the old event page."
-              }
-            }
-          }
-        }
-      }
-    },
-    "/manage/pages/deleted": {
-      "get": {
-        "operationId": "list_deleted_pages",
-        "summary": "List pages in the bin.",
-        "description": "List pages in the bin. Returns binned pages, newest first.\nUse when: The person wants a deleted page back.\nNot when: You want live pages (list_pages).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
-        "tags": [
-          "Read"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "`items`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          }
-        },
-        "x-example-input": {},
-        "parameters": []
-      }
-    },
-    "/manage/pages/restore": {
-      "post": {
-        "operationId": "restore_deleted_page",
-        "summary": "Bring a page back from the bin as a draft.",
-        "description": "Bring a page back from the bin as a draft. Restores the page as a draft; if its address is taken it returns with \"-restored\" on the address.\nUse when: The person asked to undelete a page.\nNot when: The page was never deleted.\nEffect: Restores a DRAFT page. It is not live until published.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_pages\" closes it.\nReturns: The restored page.\nExample: {\"page_id\":\"pg_01K...\",\"reason\":\"The owner asked to restore it.\"}",
-        "tags": [
-          "Manage the site"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The restored page.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error500"
-          }
-        },
-        "x-example-input": {
-          "page_id": "pg_01K...",
-          "reason": "The owner asked to restore it."
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "page_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80,
-                    "description": "The page id from list_deleted_pages.",
-                    "examples": [
-                      "pg_01K..."
-                    ]
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 5,
-                    "maxLength": 500,
-                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
-                    "examples": [
-                      "The owner asked in chat to turn on indexing."
-                    ]
-                  }
-                },
-                "required": [
-                  "page_id",
-                  "reason"
-                ],
-                "additionalProperties": false
-              },
-              "example": {
-                "page_id": "pg_01K...",
-                "reason": "The owner asked to restore it."
               }
             }
           }
