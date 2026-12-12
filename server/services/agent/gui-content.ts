@@ -6,7 +6,7 @@ import { WORKFLOW_STATES, REVIEW_STATES } from '../../../shared/workflow'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
-import { checkpoint, createPage, getPage, getVersion, listPages } from '../pages'
+import { checkpoint, createPage, getPage, getVersion, listPages, requirePage } from '../pages'
 import { publishPage } from '../publish-now'
 import {
   PREVIEW_LINK_DEFAULT_DAYS,
@@ -20,7 +20,10 @@ import {
 } from '../preview-links'
 import { addReviewComment, getReview, listReviews } from '../reviews'
 import { adminUndoChange, getAnyChange, listAllChanges, previewForAdmin } from './admin'
+import { requireChange } from './changes'
 import type { Principal } from './principal'
+import { undoSnapshotChange } from './snapshot-changes'
+import { findDeletePageChangeId } from './undo-pages'
 
 const none = z.object({}).strict()
 
@@ -37,6 +40,7 @@ export const GuiContentI = {
       state: z.enum(WORKFLOW_STATES).optional(),
       template: z.string().max(64).optional(),
       parentId: z.string().max(64).optional(),
+      deleted: z.coerce.boolean().optional(),
     })
     .strict(),
   getPage: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
@@ -109,11 +113,14 @@ export const GuiContentI = {
     .strict(),
   revokePreviewLink: z.object({ link_id: z.string().trim().min(1).max(80) }).strict(),
   revokeAllPreviewLinks: none,
+  /** Builder bin Restore: undo the matching delete_page snapshot (not an MCP tool). */
+  restorePageFromBin: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
 }
 
 export const GuiContent = {
   listPages: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listPages>) => {
-    need(principal, 'page.read', 'read pages')
+    if (input.deleted) need(principal, 'page.restoreFromBin', 'see the bin')
+    else need(principal, 'page.read', 'read pages')
     return listPages(ctx, {
       search: input.search,
       state: input.state,
@@ -121,6 +128,7 @@ export const GuiContent = {
       parentId: input.parentId,
       page: input.page ?? 1,
       pageSize: input.pageSize ?? 25,
+      deleted: input.deleted,
     })
   },
   getPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.getPage>) => {
@@ -150,6 +158,28 @@ export const GuiContent = {
     getAnyChange(ctx, principal.actor, input.change_id),
   adminUndoAgentChange: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.adminUndoAgentChange>) =>
     adminUndoChange(ctx, principal.actor, input.change_id, input.reason),
+  restorePageFromBin: async (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.restorePageFromBin>) => {
+    need(principal, 'page.restoreFromBin', 'restore pages from the bin')
+    const changeId = findDeletePageChangeId(ctx, input.page_id)
+    if (!changeId) {
+      throw new AppError('conflict', 'Cannot restore this page: there is no undoable delete in the change log (it may have been purged).', undefined, {
+        conflicts: [input.page_id],
+      })
+    }
+    const row = requireChange(ctx, changeId)
+    const beforePath = (row.snapshot as { before?: { path?: string } } | null)?.before?.path
+    const r = await undoSnapshotChange(ctx, row, { reason: 'Restored from the bin.', actor: principal.actor })
+    const page = requirePage(ctx, input.page_id)
+    const moved = !!beforePath && page.path !== beforePath
+    return {
+      ok: true as const,
+      page,
+      moved,
+      page_id: input.page_id,
+      undo_change_id: r.undoId,
+      original_change_id: r.originalId,
+    }
+  },
   previewAgentChange: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.previewAgentChange>) =>
     previewForAdmin(ctx, principal.actor, input.change_id),
   listReviews: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listReviews>) => ({

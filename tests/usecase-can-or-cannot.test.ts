@@ -188,11 +188,9 @@ describe('a publisher has full domain over pages: create, edit, unpublish, delet
     const id = await livePage(w, kate)
     const call = asAgent(w, tokenFor(w, 'publisher'))
     expect(call('get_site', {}).you.can_update).toEqual(expect.arrayContaining(['pages', 'unpublish_pages', 'delete_pages']))
-    expect(await code(() => call('delete_page', { page_id: id, reason: REASON }))).toBe('invalid_state')
-    call('unpublish_page', { page_id: id, reason: REASON })
-    await drain(w)
-    expect(isLive(w, id)).toBe(false)
+    // delete_page takes a live page offline then bins it (snapshot undo can put the sealed version back).
     call('delete_page', { page_id: id, reason: REASON })
+    await drain(w)
     expect(await code(() => getPage(w.ctx, id))).toBe('not_found')
     const ro = createAgentToken(w.ctx, w.admin, { name: 'reader', access: 'read', ownerUserId: kate.id })
     const reader = asAgent(w, authenticateAgent(w.ctx, ro.secret, null))

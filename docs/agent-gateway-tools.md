@@ -161,8 +161,6 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_embeds`](#list_embeds) | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | [`create_embed`](#create_embed) | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
 | [`delete_page`](#delete_page) | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
-| [`list_deleted_pages`](#list_deleted_pages) | site_ops | read | `GET /agent/v1/manage/pages/deleted` | List pages in the bin. |
-| [`restore_deleted_page`](#restore_deleted_page) | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Bring a page back from the bin as a draft. |
 | [`unpublish_page`](#unpublish_page) | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | [`list_page_versions`](#list_page_versions) | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | [`restore_page_version`](#restore_page_version) | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
@@ -321,18 +319,19 @@ Group: content. Kind: read. REST: `GET /agent/v1/pages`.
 | `query` | string (max 200 chars) | no | Only pages whose title or address contains this text. |
 | `page_type` | string (max 60 chars) | no | Only pages of this page type key, from list_page_types. |
 | `state` | one of "draft", "in_review", "approved", "published", "unpublished" | no | Only pages in this state. "published" = live. "approved" means a publish is running right now. |
+| `deleted` | boolean | no | True lists the page bin (soft-deleted pages) instead of the library. Needs page.restoreFromBin. Restore with undo_change on the delete. |
 | `page` | integer (default 1, 1..9007199254740991) | no | Page number of the results, starting at 1. |
 | `page_size` | integer (default 25, 1..100) | no | How many pages per result page (1 to 100). |
 
 ### Description sent to the AI
 
 ```text
-List the pages of the site, with their address, type and state. Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. It does not return the contents: use get_page for that.
-Use when: You need a page's id or address before reading or editing it. The person names a page ("the privacy policy") and you must find which one it is.
+List the pages of the site, with their address, type and state. Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. Pass deleted: true to list the page bin instead (needs page.restoreFromBin); restore with undo_change on the delete. It does not return the contents: use get_page for that.
+Use when: You need a page's id or address before reading or editing it. The person names a page ("the privacy policy") and you must find which one it is. The person wants a deleted page back (deleted: true).
 Not when: You are looking for words or a link inside pages: use search_content or find_links, which search the contents.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`. state is draft, in_review, approved (publishing now), published or unpublished.
+Returns: `pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`, `deleted`. state is draft, in_review, approved (publishing now), published or unpublished.
 Example: {"query":"privacy"}
 ```
 
@@ -2579,60 +2578,13 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/delete`.
 ### Description sent to the AI
 
 ```text
-Move a page to the bin (taking it offline if it was live). Bins the page. It can be restored later with restore_deleted_page.
+Move a page to the bin (taking it offline if it was live). Bins the page. A live page goes offline first. Undo with undo_change: restores the prior live version when the old address is free; if the path or parent is taken, comes back as a draft at a free address. List the bin with list_pages deleted: true.
 Use when: The person asked to delete a page.
 Not when: You only want it offline (unpublish_page).
-Effect: LIVE. A live page goes offline after the rebuild. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
+Effect: LIVE. A live page goes offline after the rebuild; the page is in the bin at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
 Returns: `ok`, `page_id`.
 Example: {"path":"/old-event","reason":"The owner asked to delete the old event page."}
-```
-
-## list_deleted_pages
-
-**List pages in the bin.**
-
-Group: site_ops. Kind: read. REST: `GET /agent/v1/manage/pages/deleted`.
-
-### Inputs
-
-No inputs.
-
-### Description sent to the AI
-
-```text
-List pages in the bin. Returns binned pages, newest first.
-Use when: The person wants a deleted page back.
-Not when: You want live pages (list_pages).
-Effect: Nothing changes. Safe to call at any time.
-Who: Read-only tokens too.
-Returns: `items`.
-Example: {}
-```
-
-## restore_deleted_page
-
-**Bring a page back from the bin as a draft.**
-
-Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/restore`.
-
-### Inputs
-
-| Field | Type | Required | Meaning |
-| --- | --- | --- | --- |
-| `page_id` | string (max 80 chars) | yes | The page id from list_deleted_pages. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
-
-### Description sent to the AI
-
-```text
-Bring a page back from the bin as a draft. Restores the page as a draft; if its address is taken it returns with "-restored" on the address.
-Use when: The person asked to undelete a page.
-Not when: The page was never deleted.
-Effect: Restores a DRAFT page. It is not live until published.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
-Returns: The restored page.
-Example: {"page_id":"pg_01K...","reason":"The owner asked to restore it."}
 ```
 
 ## unpublish_page

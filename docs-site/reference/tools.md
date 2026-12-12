@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **106** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **104** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -97,8 +97,6 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **106** tools
 | `list_embeds` | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | `create_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
 | `delete_page` | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
-| `list_deleted_pages` | site_ops | read | `GET /agent/v1/manage/pages/deleted` | List pages in the bin. |
-| `restore_deleted_page` | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Bring a page back from the bin as a draft. |
 | `unpublish_page` | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | `list_page_versions` | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | `restore_page_version` | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |

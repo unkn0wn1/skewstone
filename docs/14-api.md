@@ -84,8 +84,8 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `POST /pages/:id/publish` (and `/submit`, kept as an alias) | Editor+ (whoever may edit the page) | Publish the current draft: `{ note? }`. Seals a version, records the publish with `via`, queues a job. Runs blocking checks first |
 | `POST /pages/:id/unpublish` | Editor+ (same right as editing) | Take offline: `{ redirectTo? }`. Queues a publish |
 | `DELETE /pages/:id` | Publisher+ | Move to the bin. Live pages must be unpublished first |
-| `GET /pages/bin` | Publisher+ | Pages in the bin |
-| `POST /pages/:id/restore` | Publisher+ | Bring back from the bin as a draft. If its address is taken (or its parent is gone) it comes back at the top level with `-restored` on the slug, and `moved: true` |
+| `GET /pages/bin` | Publisher+ | Pages in the bin (`list_pages` with `deleted: true`) |
+| `POST /pages/:id/restore` | Publisher+ | Undo the `delete_page` snapshot for that page (same as admin undo). Conflicts if the path is taken or the bin row was purged. |
 
 ### Reviews
 

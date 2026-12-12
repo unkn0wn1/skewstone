@@ -6,7 +6,7 @@ import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
 import { MEMORY_MAX_CHARS, acceptMemory, addMemory, deleteMemory, listMemory } from '../memory'
 import { binMedia } from '../media'
-import { binPage, listBin, listVersions, restoreFromBin, restoreVersion } from '../pages'
+import { binPage, listVersions, restoreVersion } from '../pages'
 import { unpublishPage } from '../publish'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { archiveEmbed, createEmbed, embedScreen } from '../site'
@@ -49,8 +49,6 @@ export const GuiSiteI = {
   archiveEmbed: z.object({ embed_id: z.string().trim().min(1).max(80) }).strict(),
   deleteMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   deletePage: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
-  listDeletedPages: none,
-  restoreDeletedPage: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
   unpublishPage: z
     .object({
       page_id: z.string().trim().min(1).max(80),
@@ -109,15 +107,9 @@ export const GuiSite = {
     return { ok: true as const }
   },
   deletePage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.deletePage>) => {
-    binPage(ctx, principal.actor, input.page_id)
+    binPage(ctx, principal.actor, input.page_id, { takeOffline: true })
     return { ok: true as const }
   },
-  listDeletedPages: (ctx: ServiceCtx, principal: Principal) => {
-    need(principal, 'page.restoreFromBin', 'see the bin')
-    return { items: listBin(ctx) }
-  },
-  restoreDeletedPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.restoreDeletedPage>) =>
-    restoreFromBin(ctx, principal.actor, input.page_id),
   unpublishPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.unpublishPage>) =>
     unpublishPage(ctx, principal.actor, input.page_id, input.redirect_to ?? null),
   listPageVersions: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiSiteI.listPageVersions>) => {

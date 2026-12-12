@@ -315,15 +315,15 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/pages',
     input: S.listPagesInput,
-    run: (ctx, _a, input) => G.listPagesFor(ctx, input),
+    run: (ctx, agent, input) => G.listPagesFor(ctx, input, agent.actor),
     doc: {
       summary: 'List the pages of the site, with their address, type and state.',
-      what: 'Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. It does not return the contents: use get_page for that.',
-      useWhen: ['You need a page\'s id or address before reading or editing it.', 'The person names a page ("the privacy policy") and you must find which one it is.'],
+      what: 'Returns pages, 25 at a time by default, optionally filtered by words in the title or address, page type or state. Pass deleted: true to list the page bin instead (needs page.restoreFromBin); restore with undo_change on the delete. It does not return the contents: use get_page for that.',
+      useWhen: ['You need a page\'s id or address before reading or editing it.', 'The person names a page ("the privacy policy") and you must find which one it is.', 'The person wants a deleted page back (deleted: true).'],
       dontUseWhen: ['You are looking for words or a link inside pages: use search_content or find_links, which search the contents.'],
       before: [],
       effect: READ_EFFECT,
-      returns: '`pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`. state is draft, in_review, approved (publishing now), published or unpublished.',
+      returns: '`pages` (page_id, title, path, page_type, state, has_unpublished_changes), `total`, `has_more`, `deleted`. state is draft, in_review, approved (publishing now), published or unpublished.',
       example: { input: { query: 'privacy' }, note: 'Finds pages with "privacy" in the title or address.' },
     },
   }),
@@ -1268,8 +1268,6 @@ gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.d
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
 gui('delete_media', GuiSite.deleteMedia as Operation['runGui'], GuiSiteI.deleteMedia)
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
-gui('list_deleted_pages', GuiSite.listDeletedPages as Operation['runGui'], GuiSiteI.listDeletedPages)
-gui('restore_deleted_page', GuiSite.restoreDeletedPage as Operation['runGui'], GuiSiteI.restoreDeletedPage)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
 gui('list_page_versions', GuiSite.listPageVersions as Operation['runGui'], GuiSiteI.listPageVersions)
 gui('restore_page_version', GuiSite.restorePageVersion as Operation['runGui'], GuiSiteI.restorePageVersion)
@@ -1637,6 +1635,18 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiContent.adminUndoAgentChange,
     summary: 'Undo a published change as an admin.',
     what: 'Publishes the undo immediately as the admin (content or snapshot).',
+  }),
+  guiOnly({
+    name: 'restore_page_from_bin',
+    undo: exemptUndo('Builder bin Restore: undoes the delete_page snapshot; not itself snapshotted.'),
+    level: 'manage',
+    action: 'manage_pages',
+    method: 'POST',
+    path: '/gui/pages/restore-from-bin',
+    input: GuiContentI.restorePageFromBin,
+    runGui: GuiContent.restorePageFromBin,
+    summary: 'Restore a page from the bin by undoing its delete.',
+    what: 'Finds the delete_page change for the page and undoes it (exact path; republishes the prior live version when it was published).',
   }),
   guiOnly({
     name: 'preview_agent_change',

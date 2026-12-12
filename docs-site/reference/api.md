@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **106** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **104** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -97,8 +97,6 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **106** o
 | `GET` | `/manage/embeds` | List registered donation forms and embeds. |
 | `POST` | `/manage/embeds/create` | Register an embed or donation form. |
 | `POST` | `/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
-| `GET` | `/manage/pages/deleted` | List pages in the bin. |
-| `POST` | `/manage/pages/restore` | Bring a page back from the bin as a draft. |
 | `POST` | `/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | `GET` | `/manage/pages/versions` | List the saved versions of a page. |
 | `POST` | `/manage/pages/restore-version` | Restore an older version of a page as the new draft. |

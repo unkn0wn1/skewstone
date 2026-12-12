@@ -122,6 +122,7 @@ export const listPagesInput = z
     query: z.string().trim().max(200).optional().meta({ description: 'Only pages whose title or address contains this text.', examples: ['privacy'] }),
     page_type: z.string().trim().max(60).optional().meta({ description: 'Only pages of this page type key, from list_page_types.', examples: ['standard'] }),
     state: z.enum(['draft', 'in_review', 'approved', 'published', 'unpublished']).optional().meta({ description: 'Only pages in this state. "published" = live. "approved" means a publish is running right now.' }),
+    deleted: z.boolean().optional().meta({ description: 'True lists the page bin (soft-deleted pages) instead of the library. Needs page.restoreFromBin. Restore with undo_change on the delete.' }),
     page: z.coerce.number().int().min(1).default(1).meta({ description: 'Page number of the results, starting at 1.' }),
     page_size: z.coerce.number().int().min(1).max(100).default(25).meta({ description: 'How many pages per result page (1 to 100).' }),
   })

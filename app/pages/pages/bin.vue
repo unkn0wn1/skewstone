@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Deleted pages. Restoring one brings it back as a draft (never live), at its old address if that is free.
+// Deleted pages. Restore undoes the delete_page change (ADR 0029), same as undo_change.
 import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import { can } from '#shared/roles'
@@ -41,7 +41,7 @@ async function restore(item: BinItem) {
     const result = await api<{ page: { id: string; path: string }; moved: boolean }>(`/pages/${item.id}/restore`, { method: 'POST', body: {} })
     notice.value = result.moved
       ? `“${item.title}” is back as a draft at ${result.page.path}, because its old address or parent was taken.`
-      : `“${item.title}” is back as a draft.`
+      : `“${item.title}” is back.`
     items.value = items.value.filter((i) => i.id !== item.id)
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not restore that page.'
@@ -55,7 +55,7 @@ onMounted(load)
 
 <template>
   <div class="sb-page">
-    <UiPageHeader title="Bin" description="Pages that were deleted. Restore one to bring it back as a draft." :back="{ to: '/pages', label: 'Pages' }" />
+    <UiPageHeader title="Bin" description="Pages that were deleted. Restore undoes the delete." :back="{ to: '/pages', label: 'Pages' }" />
     <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
     <FwbAlert v-if="notice" type="success" class="mb-4" data-testid="bin-notice">{{ notice }} <NuxtLink to="/pages">Back to pages</NuxtLink></FwbAlert>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading the bin…</p>
