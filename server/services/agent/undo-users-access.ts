@@ -1,7 +1,7 @@
 // Snapshot capture/restore for user role/status, invite_user, and the agents kill switch (ADR 0029).
 import { and, eq, isNull } from 'drizzle-orm'
 import type { Role } from '../../../shared/roles'
-import { authTokens, users } from '../../db/schema'
+import { authTokens, sessions, users } from '../../db/schema'
 import { accessOf } from '../people-access'
 import { AppError, notFound } from '../errors'
 import { iso, type ServiceCtx } from '../context'
@@ -36,6 +36,21 @@ function invalidateInviteTokens(ctx: ServiceCtx, userId: string) {
     .run()
 }
 
+/** Signing in counts as accepting an active:true invite. */
+function hasEverSignedIn(ctx: ServiceCtx, userId: string, lastLoginAt: string | null): boolean {
+  if (lastLoginAt) return true
+  return !!ctx.db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.siteId, ctx.siteId), eq(sessions.userId, userId))).get()
+}
+
+function refuseAcceptedInvite(userId: string): never {
+  throw new AppError(
+    'conflict',
+    'Cannot undo this invite: they already accepted. Deactivate them with update_user instead.',
+    undefined,
+    { conflicts: [userId] },
+  )
+}
+
 /** update_user: undo restores prior role, operator flag and status. */
 export const updateUserUndo: OperationUndo = {
   kind: 'snapshot',
@@ -61,8 +76,8 @@ export const updateUserUndo: OperationUndo = {
 
 /**
  * invite_user: undo removes access via updateUser(deactivated) and invalidates invite links,
- * only while still unaccepted. After accept, refuse — deactivate with update_user instead.
- * The invite email already queued/sent is not recalled.
+ * only while still unaccepted. After accept (or any sign-in for active:true), refuse —
+ * deactivate with update_user instead. The invite email already queued/sent is not recalled.
  */
 export const inviteUserUndo: OperationUndo = {
   kind: 'snapshot',
@@ -74,17 +89,13 @@ export const inviteUserUndo: OperationUndo = {
   },
   restore: (ctx, snap, actor) => {
     const s = snap as InviteUserSnap
-    if (!s.userId) return
+    if (!s.userId) throw notFound('That user')
     const row = ctx.db.select().from(users).where(and(eq(users.id, s.userId), eq(users.siteId, ctx.siteId))).get()
-    if (!row || row.status === 'deactivated') return
-    // They accepted the invite (was invited, now active). Headless active:true stays removable.
-    if (row.status === 'active' && s.createdStatus === 'invited') {
-      throw new AppError(
-        'conflict',
-        'Cannot undo this invite: they already accepted. Deactivate them with update_user instead.',
-        undefined,
-        { conflicts: [s.userId] },
-      )
+    if (!row) throw notFound('That user')
+    if (row.status === 'deactivated') return
+    // Accepted invite, or active:true account that has signed in.
+    if (row.status === 'active' && (s.createdStatus === 'invited' || hasEverSignedIn(ctx, s.userId, row.lastLoginAt))) {
+      refuseAcceptedInvite(s.userId)
     }
     invalidateInviteTokens(ctx, s.userId)
     updateUser(ctx, actor, s.userId, { status: 'deactivated' })

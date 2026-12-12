@@ -1,8 +1,8 @@
-// ADR 0029: invite_user is snapshot-undoable until the invite is accepted.
+// ADR 0029: invite_user is snapshot-undoable until the invite is accepted (or signed in).
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { authTokens, changes, users } from '../server/db/schema'
-import { acceptInvite, createAuthToken } from '../server/services/auth'
+import { acceptInvite, createAuthToken, createSession } from '../server/services/auth'
 import { invoke, guiPrincipal } from '../server/services/agent/operations'
 import { callOperation, code, world } from './agent-helpers'
 
@@ -80,7 +80,7 @@ describe('invite_user snapshot undo (ADR 0029)', () => {
     expect(w.ctx.db.select().from(users).where(eq(users.id, again.user.id)).get()!.status).toBe('active')
   })
 
-  it('MCP: active:true invite can be undone via the same deactivate path', async () => {
+  it('active:true never signed in can be undone; after a session it refuses', async () => {
     const w = await world()
     const created = callOperation(w.ctx, w.agent, 'invite_user', {
       email: 'headless@example.org',
@@ -90,8 +90,65 @@ describe('invite_user snapshot undo (ADR 0029)', () => {
       reason: REASON,
     }) as { user: { id: string; status: string } }
     expect(created.user.status).toBe('active')
-    const row = lastSnapshot(w.ctx, 'invite_user')
-    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Remove the headless account.' })
+    const neverRow = lastSnapshot(w.ctx, 'invite_user')
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: neverRow.id, reason: 'Remove unused headless account.' })
     expect(w.ctx.db.select().from(users).where(eq(users.id, created.user.id)).get()!.status).toBe('deactivated')
+
+    const signed = callOperation(w.ctx, w.agent, 'invite_user', {
+      email: 'signed-in@example.org',
+      name: 'Signed In',
+      role: 'publisher',
+      active: true,
+      reason: REASON,
+    }) as { user: { id: string } }
+    createSession(w.ctx, signed.user.id)
+    const signedRow = lastSnapshot(w.ctx, 'invite_user')
+    expect(await code(() => callOperation(w.ctx, w.agent, 'undo_change', { change_id: signedRow.id, reason: 'They already signed in.' }))).toBe(
+      'conflict',
+    )
+    expect(w.ctx.db.select().from(users).where(eq(users.id, signed.user.id)).get()!.status).toBe('active')
+  })
+
+  it('re-invite with the same email after undo reuses the deactivated row', async () => {
+    const w = await world()
+    const email = 'reuse@example.org'
+    const first = callOperation(w.ctx, w.agent, 'invite_user', {
+      email,
+      name: 'First',
+      role: 'editor',
+      reason: REASON,
+    }) as { user: { id: string } }
+    const row = lastSnapshot(w.ctx, 'invite_user')
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Take it back.' })
+    expect(w.ctx.db.select().from(users).where(eq(users.id, first.user.id)).get()!.status).toBe('deactivated')
+
+    const second = callOperation(w.ctx, w.agent, 'invite_user', {
+      email,
+      name: 'Second',
+      role: 'publisher',
+      reason: REASON,
+    }) as { user: { id: string; name: string; status: string; role: string } }
+    expect(second.user.id).toBe(first.user.id)
+    expect(second.user.status).toBe('invited')
+    expect(second.user.name).toBe('Second')
+    expect(second.user.role).toBe('publisher')
+  })
+
+  it('restore throws not_found when the snapshotted user is missing', async () => {
+    const w = await world()
+    callOperation(w.ctx, w.agent, 'invite_user', {
+      email: 'gone@example.org',
+      name: 'Gone',
+      role: 'editor',
+      reason: REASON,
+    })
+    const row = lastSnapshot(w.ctx, 'invite_user')
+    const envelope = row.snapshot as { op: string; input: unknown; before: Record<string, unknown> }
+    w.ctx.db
+      .update(changes)
+      .set({ snapshot: { ...envelope, before: { ...envelope.before, userId: 'usr_does_not_exist' } } })
+      .where(eq(changes.id, row.id))
+      .run()
+    expect(await code(() => callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'User already gone.' }))).toBe('not_found')
   })
 })

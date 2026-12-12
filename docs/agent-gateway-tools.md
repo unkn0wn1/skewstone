@@ -1705,7 +1705,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 ### Description sent to the AI
 
 ```text
-Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept, undo refuses — deactivate with update_user instead.
+Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
 Effect: LIVE. The account exists at once and an email is queued. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.

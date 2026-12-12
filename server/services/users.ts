@@ -5,7 +5,7 @@ import { NO_CONTENT_ROLE, type Role } from '../../shared/roles'
 import { users } from '../db/schema'
 import { accessOf, writeAccess } from './people-access'
 import { audit } from './audit'
-import { createUser, revokeAllSessions } from './auth'
+import { createAuthToken, createUser, revokeAllSessions } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { notifyUsersChanged } from './multisite/principal'
@@ -33,6 +33,24 @@ export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: str
   const isOperator = input.isOperator ?? false
   if ((isOperator || input.role === NO_CONTENT_ROLE) && !canGrantOperator(actor)) throw forbidden('Only an operator can make someone an operator.')
   checkOperatorOnly(input.role, isOperator)
+  // Reuse a deactivated row for the same email (invite undo deactivates rather than deletes).
+  const email = input.email.trim().toLowerCase()
+  const prior = ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.email, email))).get()
+  if (prior?.status === 'deactivated') {
+    const status = input.active ? ('active' as const) : ('invited' as const)
+    ctx.db
+      .update(users)
+      .set({ name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null })
+      .where(eq(users.id, prior.id))
+      .run()
+    writeAccess(ctx, prior.id, { role: input.role, isOperator, status })
+    const inviteToken = input.active ? undefined : createAuthToken(ctx, prior.id, 'invite', 7 * 24 * 60 * 60_000)
+    const user = { ...prior, name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null, role: input.role, isOperator }
+    audit(ctx, actor, input.active ? 'user.created' : 'user.invited', { type: 'user', id: user.id }, { role: user.role, isOperator: user.isOperator, status: user.status, reused: true })
+    if (isOperator) audit(ctx, actor, 'user.operator_granted', { type: 'user', id: user.id }, { via: 'invite' })
+    notifyUsersChanged(ctx)
+    return { user, inviteToken }
+  }
   const created = createUser(ctx, { ...input, isOperator })
   audit(ctx, actor, input.active ? 'user.created' : 'user.invited', { type: 'user', id: created.user.id }, { role: created.user.role, isOperator: created.user.isOperator, status: created.user.status })
   if (isOperator) audit(ctx, actor, 'user.operator_granted', { type: 'user', id: created.user.id }, { via: 'invite' })

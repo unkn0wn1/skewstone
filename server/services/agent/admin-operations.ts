@@ -446,7 +446,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: inviteUserUndo,
     run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
     summary: 'Invite a person and give them a role. They get an invite email, or with `active: true` are active at once.',
-    what: 'Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept, undo refuses — deactivate with update_user instead.',
+    what: 'Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.',
     use: 'The person asked to add someone to the site.', not: 'You want to change an existing user (update_user).',
     effect: 'LIVE. The account exists at once and an email is queued.', returns: '`user` (id, email, name, role, status).', hint: HINT_SECURITY,
     example: { email: 'sam@example.org', name: 'Sam Lee', role: 'editor', reason: 'The owner asked to add Sam as an editor.' },
