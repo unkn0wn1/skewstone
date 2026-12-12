@@ -189,7 +189,7 @@ Two ways to load full schemas up front:
 - **In the address.** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=content,site_admin,design`. Naming any group still includes content. Use this for an agent whose job is site administration.
 - **On request.** The default list has `load_tools` (no arguments: group labels; with `groups`: full schemas of callable tools in those groups) and `call_tool` (run any tool by name). Prefer `list_ops` / `describe_op` for cheap discovery. Clients that let a model call a tool by name can call it directly too.
 
-Listing is not a permission. A hidden tool is callable, and a listed one still checks the owner's access, deny rules and rate limits. REST and the OpenAPI file always have every tool.
+With a signed-in token, `tools/list` is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools` (12 Dec 2026). A group-hidden tool can still be named via `call_tool` or a direct call; invoke re-checks access, deny rules and rate limits. REST and the OpenAPI file still document every tool.
 
 **Self-check (11 Dec 2026):** `run_checks` and `preview_screenshot` are registry ops (content group). After a draft edit, pass `change_id` to get findings and schematic WebP previews. The builder chat uses the same ops through `invoke()` (no chat-only copies).
 

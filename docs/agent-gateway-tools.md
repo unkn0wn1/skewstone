@@ -35,7 +35,7 @@ READING TOOL DESCRIPTIONS
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul`. It never changes what the token may do. update_soul changes it and install_plugin installs a declarative plugin, both as your owner, at once.
-- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). Call list_ops for the names this token may use (role- and deny-filtered), then describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all. Listing is not a permission.
+- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
@@ -59,7 +59,7 @@ RULES YOU MUST FOLLOW
 
 ## Tool groups (MCP)
 
-MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. Use `list_ops` for the role-filtered name index and `describe_op` for one full schema. Connect with `/agent/mcp?tools=all` or `?tools=content,site_admin` to list more schemas up front. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.
+MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. With a signed-in token it is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools`. Use `list_ops` for the cheap name index and `describe_op` for one full schema. Connect with `/agent/mcp?tools=all` or `?tools=content,site_admin` to list more schemas up front (still filtered). Invoke re-checks access. REST route tables are unchanged.
 
 | Group | What it has |
 | --- | --- |

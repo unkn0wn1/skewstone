@@ -147,20 +147,32 @@ afterAll(async () => {
 })
 
 describe('MCP contract over Streamable HTTP', () => {
-  it('tools/list with tools=all returns exactly registered OPERATIONS for an admin token', async () => {
-    const { client, transport } = await connect(adminSecret, 'all')
+  it('tools/list with tools=all is role-filtered: admin sees manage ops, publisher does not', async () => {
+    const { client: adminClient, transport: adminTransport } = await connect(adminSecret, 'all')
+    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret, 'all')
     try {
-      const listed = await client.listTools()
-      const names = listed.tools.map((t) => t.name).sort()
+      const adminListed = await adminClient.listTools()
+      const adminNames = adminListed.tools.map((t) => t.name).sort()
       const expected = OPERATIONS.map((o) => o.name).sort()
-      expect(names).toEqual(expected)
-      expect(names).toContain('update_settings')
-      expect(names).toContain('invite_user')
-      expect(names).toContain('admin_undo_change')
-      expect(names).not.toContain('load_tools')
+      expect(adminNames).toEqual(expected)
+      expect(adminNames).toContain('update_settings')
+      expect(adminNames).toContain('invite_user')
+      expect(adminNames).toContain('admin_undo_change')
+      expect(adminNames).not.toContain('load_tools')
+
+      const pubListed = await pubClient.listTools()
+      const pubNames = new Set(pubListed.tools.map((t) => t.name))
+      expect(pubNames.has('get_site')).toBe(true)
+      expect(pubNames.has('edit_text')).toBe(true)
+      expect(pubNames.has('update_settings')).toBe(false)
+      expect(pubNames.has('invite_user')).toBe(false)
+      expect(pubNames.has('admin_undo_change')).toBe(false)
+      expect(pubNames.has('load_tools')).toBe(false)
     } finally {
-      await client.close()
-      await transport.close()
+      await adminClient.close()
+      await adminTransport.close()
+      await pubClient.close()
+      await pubTransport.close()
     }
   })
 

@@ -52,7 +52,7 @@ export function renderToolsDoc(): string {
     '',
     '## Tool groups (MCP)',
     '',
-    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. Use \`list_ops\` for the role-filtered name index and \`describe_op\` for one full schema. Connect with \`/agent/mcp?tools=all\` or \`?tools=content,site_admin\` to list more schemas up front. Every tool is callable whatever is listed; listing is not a permission. REST always has every tool.`,
+    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. With a signed-in token it is role- and deny-filtered with the same \`canCallOperation\` predicate as \`list_ops\` / \`load_tools\`. Use \`list_ops\` for the cheap name index and \`describe_op\` for one full schema. Connect with \`/agent/mcp?tools=all\` or \`?tools=content,site_admin\` to list more schemas up front (still filtered). Invoke re-checks access. REST route tables are unchanged.`,
     '',
     '| Group | What it has |',
     '| --- | --- |',

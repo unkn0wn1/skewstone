@@ -5,6 +5,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **MCP `tools/list` role-filter:** with a signed-in token, `tools/list` (including `?tools=all`) uses the same `canCallOperation` predicate as `list_ops` / `load_tools`. Publishers no longer see admin schemas they cannot call. Invoke still re-checks.
 - **`admin_undo_change` on MCP (ADR 0005):** the admin undo tool is a shared `ADMIN_OPERATIONS` manage op (`manage_settings` / `can()`), not GUI-only. An admin token can undo another principal's published change over MCP; a publisher is forbidden the same way as a non-admin session. The builder route calls the shared op. Contract proof in `tests/api/mcp-contract.test.ts`.
 - **MCP contract test and tools audit:** `tests/api/mcp-contract.test.ts` boots the built server and talks to `/agent/mcp` with the official `@modelcontextprotocol/sdk` client (Streamable HTTP + real token). It checks `tools/list` against `OPERATIONS`, schema/example/snake_case gates, role-filtered `list_ops`, a forbidden error shape, happy-path read/draft/publish/undo/preview-link calls, and the instructions resource. Audit: [docs/audits/2026-12-mcp-tools.md](docs/audits/2026-12-mcp-tools.md).
 - **Preview links for tokens (ADR 0030):** `create_preview_link`, `list_preview_links`, `preview_links_status`, `revoke_preview_link` and `revoke_all_preview_links` are ordinary registry ops on MCP and `/agent/v1`, authorized by role only (same as a session). ADR 0022 D3 (people only) is superseded.

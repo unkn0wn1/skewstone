@@ -59,23 +59,29 @@ function metaTools(hidden: ToolGroup[]) {
   ]
 }
 
-function coreToolList() {
-  const listed = CORE_MCP_TOOL_NAMES.map((name) => OPERATIONS.find((o) => o.name === name && onSurface(o, 'mcp'))).filter((o): o is Operation => !!o).map(toolEntry)
+/** Same gate as list_ops / load_tools: one predicate, not a copy. */
+function callableOnMcp(agent: SignedInAgent | undefined, o: Operation): boolean {
+  if (!onSurface(o, 'mcp')) return false
+  return !agent || canCallOperation(agent, o)
+}
+
+function coreToolList(agent?: SignedInAgent) {
+  const listed = CORE_MCP_TOOL_NAMES.map((name) => OPERATIONS.find((o) => o.name === name && callableOnMcp(agent, o))).filter((o): o is Operation => !!o).map(toolEntry)
   return [...listed, ...metaTools([...TOOL_GROUPS])]
 }
 
-function groupsToolList(groups: readonly ToolGroup[]) {
+function groupsToolList(groups: readonly ToolGroup[], agent?: SignedInAgent) {
   const shown = new Set(groups)
-  const listed = OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => shown.has(toolGroup(o))).map(toolEntry)
+  const listed = OPERATIONS.filter((o) => shown.has(toolGroup(o))).filter((o) => callableOnMcp(agent, o)).map(toolEntry)
   const hidden = TOOL_GROUPS.filter((g) => !shown.has(g))
   return hidden.length ? [...listed, ...metaTools(hidden)] : listed
 }
 
-/** tools/list for the chosen selection. Core is the default; with every group shown there are no helper tools. */
-export function toolList(selection: ToolListSelection | readonly ToolGroup[] = { mode: 'core', groups: [], unknown: [] }) {
-  if (!selection || typeof selection !== 'object' || !('mode' in selection)) return groupsToolList(selection as readonly ToolGroup[])
-  if (selection.mode === 'core') return coreToolList()
-  return groupsToolList(selection.groups)
+/** tools/list for the chosen selection. Core is the default; with every group shown there are no helper tools. When `agent` is set, filter with canCallOperation (same as list_ops / load_tools). */
+export function toolList(selection: ToolListSelection | readonly ToolGroup[] = { mode: 'core', groups: [], unknown: [] }, agent?: SignedInAgent) {
+  if (!selection || typeof selection !== 'object' || !('mode' in selection)) return groupsToolList(selection as readonly ToolGroup[], agent)
+  if (selection.mode === 'core') return coreToolList(agent)
+  return groupsToolList(selection.groups, agent)
 }
 
 /** The reply of load_tools. Empty groups → group labels only (use list_ops for names). With groups → callable schemas. */
@@ -91,7 +97,7 @@ export function loadTools(input: unknown, agent?: SignedInAgent) {
       next_steps: 'Call list_ops for the names this token may use (role- and deny-filtered). Call load_tools with groups to get full schemas, or describe_op for one tool. Then call_tool { name, arguments }.',
     }
   }
-  const inGroup = (g: ToolGroup) => OPERATIONS.filter((o) => onSurface(o, 'mcp')).filter((o) => toolGroup(o) === g).filter((o) => !agent || canCallOperation(agent, o))
+  const inGroup = (g: ToolGroup) => OPERATIONS.filter((o) => toolGroup(o) === g).filter((o) => callableOnMcp(agent, o))
   return {
     groups: wanted.map((g) => ({ name: g, about: TOOL_GROUP_LABELS[g], tools: inGroup(g).map(toolEntry) })),
     next_steps: 'Call these with call_tool { name, arguments }, or by name if your client allows it. Each still checks your owner\'s access and deny rules.',
@@ -163,7 +169,7 @@ export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest
       return ok(id, {})
     case 'tools/list': {
       const selection = opts.selection ?? (opts.groups ? { mode: 'groups' as const, groups: [...opts.groups], unknown: [] } : { mode: 'core' as const, groups: [], unknown: [] })
-      return ok(id, { tools: toolList(selection) })
+      return ok(id, { tools: toolList(selection, agent) })
     }
     case 'tools/call': {
       const produced = toolResult(ctx, agent, params)
