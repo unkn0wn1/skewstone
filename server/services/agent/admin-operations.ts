@@ -107,6 +107,7 @@ const paging = {
   page_size: z.coerce.number().int().min(1).max(100).optional().meta({ description: 'Rows per page, up to 100. Default 25.' }),
 }
 const none = z.object({}).strict()
+const siteIds = z.array(z.string().trim()).min(1).max(50).nullable().optional().meta({ description: 'Sites it may be used on. null: all the owner\'s.' })
 const withReason = z.object({ reason }).strict()
 
 /** MCP nested inputs: snake_case in JSON Schema, camelCase after parse (shared storage / services). */
@@ -147,7 +148,7 @@ const I = {
     .strict(),
   listUsers: none,
   inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
-  updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional(), reason }).strict(),
+  updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional().meta({ description: 'active or deactivated.' }), reason }).strict(),
   updateToken: z
     .object({
       token_id: ident('The token id from list_tokens.', 'agt_01K...'),
@@ -157,7 +158,8 @@ const I = {
       expires_at: z.iso.datetime().nullable().optional(),
       ip_allow: z.array(z.string().trim().min(1).max(64)).max(20).nullable().optional(),
       limits: mcpTokenLimitsSchema.optional().meta({ description: 'Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day.' }),
-      status: z.enum(['active', 'paused']).optional(),
+      status: z.enum(['active', 'paused']).optional().meta({ description: 'active or paused.' }),
+      site_ids: siteIds,
       reason,
     })
     .strict(),
@@ -168,6 +170,7 @@ const I = {
       owner_user_id: ident('The user the token acts as (from list_users). Leave out for your own owner.', 'usr_01K...').optional(),
       access: z.enum(['read', 'draft']).default('draft'),
       expires_in_days: z.number().int().min(1).max(3650).nullable().default(TOKEN_DEFAULT_EXPIRY_DAYS).meta({ description: `Days until the token stops working. Default ${TOKEN_DEFAULT_EXPIRY_DAYS}. null for never.` }),
+      site_ids: siteIds,
       reason,
     })
     .strict(),
@@ -305,7 +308,6 @@ const FIELD_DESC: Record<string, string> = {
   email: 'The person\'s email address.',
   role: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).',
   is_operator: 'The operator flag (god mode). Only an operator owner may set or clear it.',
-  status: 'active or deactivated (for a user); active or paused (for a token).',
   access: 'read (cannot change anything) or draft (acts as its owner).',
   expires_at: 'When the token stops working (ISO date and time), or null for never.',
   ip_allow: 'IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere.',
@@ -599,7 +601,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,
     undo: updateTokenUndo,
-    run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status }),
+    run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status, siteIds: i.site_ids }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
     what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.',
     use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
@@ -616,6 +618,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
         rules: [],
         expiresAt: i.expires_in_days === null ? null : new Date(ctx.now().getTime() + i.expires_in_days * 86_400_000).toISOString(),
         ...(i.owner_user_id ? { ownerUserId: i.owner_user_id } : {}),
+        ...(i.site_ids !== undefined ? { siteIds: i.site_ids } : {}),
       }),
     summary: 'Make an agent token for a user (or your own owner). Returns the secret once.',
     what: `Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Narrow it after with update_token.`,

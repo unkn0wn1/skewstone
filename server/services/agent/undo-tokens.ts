@@ -1,5 +1,5 @@
 // Snapshot capture/restore for update_token (ADR 0029).
-// Restores name/access/rules/expiry/ip allow/limits/paused-or-active through updateAgentToken.
+// Restores name/access/rules/expiry/ip allow/limits/sites/paused-or-active through updateAgentToken.
 // Never un-revokes; refuses if the token was revoked or rotated (secret hash changed) since.
 // Self-escalation is refused inside updateAgentToken (same gate as the live write); restore only
 // sends fields that differ so no-op self fields are not treated as self-changes.
@@ -16,6 +16,8 @@ type TokenSnap = {
   expiresAt: string | null
   ipAllow: string[] | null
   limits: Record<string, number> | null
+  /** Absent in snapshots taken before ADR 0031. */
+  siteIds?: string[] | null
   status: 'active' | 'paused' | 'revoked'
 }
 
@@ -37,6 +39,7 @@ export const updateTokenUndo: OperationUndo = {
       expiresAt: row.expiresAt,
       ipAllow: row.ipAllow ?? null,
       limits: row.limits ?? null,
+      siteIds: row.siteIds,
       status: row.status,
     } satisfies TokenSnap
   },
@@ -62,6 +65,7 @@ export const updateTokenUndo: OperationUndo = {
     if ((s.expiresAt ?? null) !== (row.expiresAt ?? null)) patch.expiresAt = s.expiresAt
     if (!sameJson(s.ipAllow, row.ipAllow ?? null)) patch.ipAllow = s.ipAllow
     if (!sameJson(s.limits, row.limits ?? null)) patch.limits = (s.limits ?? undefined) as Partial<RateLimits> | undefined
+    if (s.siteIds !== undefined && !sameJson(s.siteIds, row.siteIds)) patch.siteIds = s.siteIds
     if (status !== row.status) patch.status = status
     if (Object.keys(patch).length === 0) return
     updateAgentToken(ctx, actor, s.tokenId, patch)

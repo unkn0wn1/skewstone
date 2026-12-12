@@ -12,7 +12,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { currentSandbox } from '../demo-sandbox'
 import { installOf } from '../install-db'
-import { createAgentToken, requireAgentToken, requireCanActAs, requireTokenAdmin, tokenSummary, TOKEN_PREFIX } from './tokens'
+import { createAgentToken, requireAgentToken, requireCallerCovers, requireCanActAs, requireOverReach, requireTokenAdmin, tokenReach, tokenSummary, TOKEN_PREFIX } from './tokens'
 import { setToken, tokenById, tokensOnSite } from './token-store'
 
 function requireUserTokensAccess(ctx: ServiceCtx, actor: ActingAs, userId: string) {
@@ -52,9 +52,16 @@ export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: strin
     if (caller && Array.isArray(caller.rules) && caller.rules.length) throw forbidden('A token with deny rules can only rotate itself. Ask the person to rotate this one in Settings, Agents.')
   }
   if (currentSandbox()) throw new AppError('invalid_state', 'Demo tokens cannot be regenerated. Make a new one.')
+  // Whoever rotates sees the new secret. For someone else's token: act as the owner on every site it reaches, and an
+  // unlimited token is pinned to those sites, so the secret never covers a site the owner joins later.
+  const install = installOf(ctx)
+  const reach = tokenReach(install, token)
+  const pin = token.ownerUserId !== actor.id && token.siteIds === null ? reach : undefined
+  if (token.ownerUserId !== actor.id) requireOverReach(ctx, actor, token.ownerUserId, reach, true)
+  requireCallerCovers(ctx, actor, pin ?? token.siteIds)
   const secret = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
   inTx(ctx, () => {
-    setToken(installOf(ctx), id, { secretHash: sha256(secret), prefix: secret.slice(0, TOKEN_PREFIX.length + 4), lastUsedAt: null, lastUsedIp: null })
+    setToken(install, id, { secretHash: sha256(secret), prefix: secret.slice(0, TOKEN_PREFIX.length + 4), lastUsedAt: null, lastUsedIp: null, ...(pin ? { siteIds: pin } : {}) })
     audit(ctx, actor, 'agent.token.regenerated', { type: 'agent_token', id }, { name: token.name, ownerUserId: token.ownerUserId })
   })
   return { token: tokenSummary(requireAgentToken(ctx, id), ctx.now()), secret }

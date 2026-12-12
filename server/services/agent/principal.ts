@@ -4,7 +4,7 @@
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { installOf } from '../install-db'
-import { listedOn, tokenById } from './token-store'
+import { tokenById, usableOn } from './token-store'
 import type { SignedInAgent } from './tokens'
 
 export type PrincipalVia = 'gui' | 'chat' | 'mcp' | 'rest'
@@ -50,7 +50,7 @@ export function requireAgentToken(ctx: ServiceCtx, principal: Principal): Signed
     throw new AppError('internal', 'invoke() requires tokenId for agent adapters.')
   }
   const token = tokenById(installOf(ctx), principal.tokenId)
-  if (!token || !listedOn(token, ctx.siteId) || token.status === 'revoked') {
+  if (!token || !usableOn(token, ctx.siteId) || token.status === 'revoked') {
     throw new AppError('unauthenticated', 'That token is not valid. It may be wrong, expired or revoked.')
   }
   if (token.ownerUserId !== principal.actor.id) {

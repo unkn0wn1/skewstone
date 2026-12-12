@@ -142,7 +142,7 @@ describe('agent tokens move into install.db (ADR 0031)', () => {
       addMember(f.install, pool, b.siteId, f.people.admin.id, 'admin')
       const onB = pool.get({ id: b.siteId, slug: 'second', storageRef: 'v2', status: 'active' }).ctx()
       expect(authenticateAgent(ctx, tokens.admin!.secret, '203.0.113.9').token.id).toBe('tok_admin')
-      expect(() => authenticateAgent(onB, tokens.admin!.secret, '203.0.113.9')).toThrow(/not valid/)
+      expect(() => authenticateAgent(onB, tokens.admin!.secret, '203.0.113.9')).toThrow(/limited to other sites/)
     } finally {
       pool.close(b.siteId)
     }

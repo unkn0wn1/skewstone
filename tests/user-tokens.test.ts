@@ -1,10 +1,10 @@
 // AI tokens belong to a person and inherit their role (Spencer, 3 Dec 2026). Site A tokens on site B: tests/multisite/stage6.test.ts.
 import { describe, expect, it } from 'vitest'
-import { eq } from 'drizzle-orm'
-import { auditEvents, users } from '../server/db/schema'
+import { auditEvents } from '../server/db/schema'
 import { authenticateAgent, createAgentToken, listAgentTokens, revokeAgentToken } from '../server/services/agent/tokens'
 import { issueUserToken, listUserTokens, regenerateAgentToken, tokenLabels } from '../server/services/agent/user-tokens'
 import { claudeSnippet, mcpUrl } from '../app/utils/ai-access'
+import { updateUser } from '../server/services/users'
 import { setup } from './helpers'
 import { code } from './agent-helpers'
 
@@ -40,9 +40,9 @@ describe('AI tokens that belong to a person', () => {
     expect(again.token.id).toBe(first.token.id)
     expect(await code(() => authenticateAgent(s.ctx, first.secret, null))).toBe('unauthenticated')
     expect(authenticateAgent(s.ctx, again.secret, null).actor.id).toBe(s.editor.id)
-    s.ctx.db.update(users).set({ status: 'deactivated' }).where(eq(users.id, s.editor.id)).run()
+    updateUser(s.ctx, s.admin, s.editor.id, { status: 'deactivated' })
     expect(await code(() => authenticateAgent(s.ctx, again.secret, null))).toBe('unauthenticated')
-    s.ctx.db.update(users).set({ status: 'active' }).where(eq(users.id, s.editor.id)).run()
+    updateUser(s.ctx, s.admin, s.editor.id, { status: 'active' })
     revokeAgentToken(s.ctx, s.editor, first.token.id)
     expect(await code(() => authenticateAgent(s.ctx, again.secret, null))).toBe('unauthenticated')
     expect(listUserTokens(s.ctx, s.admin, s.editor.id)).toEqual([])
