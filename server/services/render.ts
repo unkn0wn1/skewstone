@@ -347,7 +347,7 @@ export function pictureVNode(
     h('img', {
       ...(focal ? { class: focal } : {}),
       src: `/media/${base}-${fallbackW}.webp`,
-      // PROOF: omit alt so published-site quality CI fails (reverted next).
+      alt,
       width,
       height,
       loading: opts.eager ? 'eager' : 'lazy',
