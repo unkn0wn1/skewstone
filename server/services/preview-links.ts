@@ -1,5 +1,4 @@
-// Preview links (G12; docs/15-security.md#preview-links). Read-only pinned draft links for someone with no sign-in.
-// - Same can() for every principal (session, token, assistant): pages need preview.share; agent changes need settings.manage.
+// Preview links: read-only pinned draft links for someone with no sign-in.
 // - The secret is 32 random bytes, shown once; only its SHA-256 is stored.
 // - The draft versions are pinned (the draft head is sealed), so later edits never leak through an old link.
 // - Every view re-checks: feature on, not revoked or expired, creator still active with the same right, and the
@@ -32,7 +31,6 @@ export function previewLinksEnabled(ctx: ServiceCtx): boolean {
   return readSettings(site?.settings).previewLinks.enabled
 }
 
-/** For the builder: is the feature on, switched off on the server, and is the preview address set? */
 export function previewLinksStatus(ctx: ServiceCtx): { enabled: boolean; serverOff: boolean; configured: boolean } {
   return { enabled: previewLinksEnabled(ctx), serverOff: process.env.SITEBUILDER_PREVIEW_LINKS === '0', configured: !!previewOrigin() }
 }

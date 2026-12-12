@@ -1,4 +1,3 @@
-// ADR 0030: preview-link ops via invoke for token principals; role denial matches session.
 import { afterEach, describe, expect, it } from 'vitest'
 import { agentPrincipal, guiPrincipal, invoke } from '../server/services/agent/operations'
 import { applyPageOps, createPage } from '../server/services/pages'
@@ -65,7 +64,6 @@ describe('preview links via token invoke', () => {
 
   it('denies a publisher token on an agent change the same way a publisher session is denied', async () => {
     const { w, pageId } = await ready()
-    // Open change owned via admin token edit, then try share as publisher.
     const change = invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'add_component', {
       page_id: pageId,
       type: 'Quote',
