@@ -30,7 +30,7 @@
 
 ### Low
 
-7. **`update_settings` still surfaces `workflow.selfApproval`** ~~in schema paths though ADR 0005 removed approval.~~ **Fixed** in #173 (pending): removed from schemas; strip on read / preprocess on patch.
+7. **`update_settings` still surfaces `workflow.selfApproval`** ~~in schema paths though ADR 0005 removed approval.~~ **Fixed** in #173: removed from schemas; strip on read / preprocess on patch.
 
 8. **Error usefulness is generally good** (`code`, `message`, `recovery`, `next` via `structuredError`). The contract asserts the forbidden shape once.
    *Proposed fix:* Extend the contract to sample manage validation errors for `recovery`.
@@ -249,4 +249,4 @@
 4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).
 5. Multisite and domain MCP twins (finding 3, second slice).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
-7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173 pending).
+7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
