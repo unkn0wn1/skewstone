@@ -1,13 +1,13 @@
-// ADR 0029: undoing a snapshot must re-check the ORIGINAL op's can(), not only undo_change.
+// ADR 0029: undo re-checks the ORIGINAL write under the undoer's principal, not only undo_change / ownership.
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { changes } from '../server/db/schema'
+import { changes, sites } from '../server/db/schema'
 import { invoke, guiPrincipal } from '../server/services/agent/operations'
 import { updateUser } from '../server/services/users'
 import { AppError } from '../server/services/errors'
-import { callOperation, code, world } from './agent-helpers'
+import { authenticateAgent, updateAgentToken } from '../server/services/agent/tokens'
+import { callOperation, code, drain, SIGNUP, world } from './agent-helpers'
 import { readSettings } from '../shared/settings'
-import { sites } from '../server/db/schema'
 
 const REASON = 'The owner asked for this in the chat.'
 
@@ -51,7 +51,6 @@ describe('snapshot undo authorizes the original op (ADR 0029)', () => {
 
     // Demote the token owner so they keep the change but lose settings.manage.
     updateUser(w.ctx, w.admin2, w.admin.id, { role: 'publisher' })
-    const { authenticateAgent } = await import('../server/services/agent/tokens')
     const demoted = authenticateAgent(w.ctx, w.secret, null)
     expect(demoted.actor.role).toBe('publisher')
 
@@ -74,3 +73,66 @@ describe('snapshot undo authorizes the original op (ADR 0029)', () => {
     })
   })
 })
+
+describe('content undo authorizes the original write (ADR 0029)', () => {
+  it('refuses undo when the token later denies the original action (even if undo_change is allowed)', async () => {
+    const w = await world()
+    const made = callOperation(w.ctx, w.agent, 'remove_link', {
+      url: SIGNUP,
+      everywhere: true,
+      skip_unremovable: false,
+      reason: REASON,
+    }) as { change: { id: string } }
+    callOperation(w.ctx, w.agent, 'publish_change', { change_id: made.change.id })
+    await drain(w)
+
+    // Narrow the token after the fact: may still call undo_change, but not remove_link.
+    updateAgentToken(w.ctx, w.admin, w.tokenId, {
+      rules: [{ label: 'No remove_link', actions: ['remove_link'], result: 'deny' }],
+    })
+    const narrowed = authenticateAgent(w.ctx, w.secret, null)
+    expect(await code(() => callOperation(w.ctx, narrowed, 'undo_change', { change_id: made.change.id, reason: 'Put the link back.' }))).toBe(
+      'rule_denied',
+    )
+    expect(w.ctx.db.select().from(changes).where(eq(changes.id, made.change.id)).get()!.status).toBe('published')
+  })
+
+  it('after demotion to publisher, cannot undo a content change that touched a menu', async () => {
+    // sitePart.edit is editor+; publishers keep page.edit but lose menus.
+    const w = await world()
+    const made = callOperation(w.ctx, w.agent, 'remove_link', {
+      url: SIGNUP,
+      everywhere: true,
+      skip_unremovable: false,
+      reason: REASON,
+    }) as { change: { id: string } }
+    callOperation(w.ctx, w.agent, 'publish_change', { change_id: made.change.id })
+    await drain(w)
+
+    updateUser(w.ctx, w.admin2, w.admin.id, { role: 'publisher' })
+    const demoted = authenticateAgent(w.ctx, w.secret, null)
+    expect(demoted.actor.role).toBe('publisher')
+    expect(await code(() => callOperation(w.ctx, demoted, 'undo_change', { change_id: made.change.id, reason: 'Put the menu back.' }))).toBe(
+      'forbidden',
+    )
+    expect(w.ctx.db.select().from(changes).where(eq(changes.id, made.change.id)).get()!.status).toBe('published')
+  })
+})
+
+describe('rollback_site authorizes site.rollback', () => {
+  it('publisher cannot roll the site back', async () => {
+    const w = await world()
+    const listed = callOperation(w.ctx, w.agent, 'list_releases', {}) as { items: { id: string }[] }
+    // Admin token can list; demote and try rollback.
+    updateUser(w.ctx, w.admin2, w.admin.id, { role: 'publisher' })
+    const demoted = authenticateAgent(w.ctx, w.secret, null)
+    const releaseId = listed.items[0]?.id
+    expect(releaseId).toBeTruthy()
+    expect(
+      await code(() =>
+        callOperation(w.ctx, demoted, 'rollback_site', { release_id: releaseId!, reason: 'Publisher trying to roll back.' }),
+      ),
+    ).toBe('forbidden')
+  })
+})
+

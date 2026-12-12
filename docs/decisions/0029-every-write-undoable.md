@@ -36,6 +36,8 @@ One site-scoped table: `changes` (renamed from `agent_changes`). Under ADR 0005 
 
 Snapshot undo re-authorizes as the **original op** under the undoer's principal (`can()` / token deny rules for that op), not only as `undo_change`. Owning the change row is not enough: a demoted admin must not restore an `update_settings` / `update_user` they can no longer perform.
 
+Content undo (`kind: 'content'`) likewise re-authorizes as the original write(s): `page.edit` / `sitePart.edit` / `page.unpublish` as needed, plus the token's deny rules for each recorded action on each target (not merely `undo_change`). Emergency `rollback_site` already requires `site.rollback` on the actor who rolls back.
+
 `invoke` does not capture snapshot writes until an area PR lands capture/restore.
 
 ### How undo lands (match content)

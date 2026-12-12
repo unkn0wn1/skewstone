@@ -24,9 +24,10 @@ import {
 import { linkDelta, textLeaves, wordsChanged } from '../../../shared/agent/content'
 import { changes, pages, reviews, siteParts, sites, users, type ChangeStatus } from '../../db/schema'
 import { audit } from '../audit'
+import { can } from '../../../shared/roles'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { undoSnapshotChange } from './snapshot-changes'
-import { AppError, notFound } from '../errors'
+import { AppError, forbidden, notFound } from '../errors'
 import { notify, usersWithRoles } from '../notify'
 import { applyPageOps, binPage, readDoc, requirePage, restoreVersion, undoOp } from '../pages'
 import { unpublishPage } from '../publish'
@@ -509,6 +510,61 @@ export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: s
 }
 
 /**
+ * Content undo must be allowed as the original write(s), not merely as undo_change / ownership.
+ * Role can() for page.edit / sitePart.edit / page.unpublish, and (for agent undoes) token deny rules
+ * on each recorded action on each target.
+ */
+function assertMayUndoContentChange(
+  ctx: ServiceCtx,
+  original: ChangeRow,
+  actor: ActingAs,
+  opts: { agent?: SignedInAgent },
+): void {
+  for (const t of changeTargets(original)) {
+    if (t.type === 'page') {
+      if (!can(actor, 'page.edit')) throw forbidden(`You may not undo changes to "${t.label}".`)
+      if (!t.beforePublishedVersionId && !can(actor, 'page.unpublish')) {
+        throw forbidden(`You may not take "${t.label}" offline to undo that change.`)
+      }
+      if (opts.agent) {
+        const page = requirePage(ctx, t.id)
+        const target: PartTarget = { type: 'page', id: page.id, path: page.path, template: page.template, label: page.title }
+        for (const action of t.actions) {
+          if (action === 'undo_change') continue
+          const rule = stagingDenial(tokenRules(opts.agent.token), action, target)
+          if (rule) {
+            throw new AppError(
+              'rule_denied',
+              `Rule "${rule.label}" on this token does not allow "${action}" on "${page.title}", so the change was not undone.`,
+              undefined,
+              { ruleId: rule.id },
+            )
+          }
+        }
+      }
+      continue
+    }
+    if (!can(actor, 'sitePart.edit')) throw forbidden(`You may not undo changes to "${t.label}".`)
+    if (opts.agent) {
+      const part = requireSitePart(ctx, t.id)
+      const target: PartTarget = { type: 'site_part', id: part.id, partKind: part.kind, label: part.label }
+      for (const action of t.actions) {
+        if (action === 'undo_change') continue
+        const rule = stagingDenial(tokenRules(opts.agent.token), action, target)
+        if (rule) {
+          throw new AppError(
+            'rule_denied',
+            `Rule "${rule.label}" on this token does not allow "${action}" on "${part.label}", so the change was not undone.`,
+            undefined,
+            { ruleId: rule.id },
+          )
+        }
+      }
+    }
+  }
+}
+
+/**
  * Undo a published change. Puts each page and part back to the version that was live before it, as a new change that
  * is published the same way as any other (the owner's own rights, the token's deny rules). Pages the change created
  * are taken offline with the core unpublish call. Refused if anyone has published over the change since (use a site
@@ -549,6 +605,8 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
     // them before they go).
     const created = targets.filter((t) => t.type === 'page' && !t.beforePublishedVersionId)
     const actor = input.adminActor ?? agent.actor
+    // Re-authorize as the original write(s): owning the change / undo_change alone is not enough.
+    assertMayUndoContentChange(ctx, original, actor, { agent: input.adminActor ? undefined : agent })
     const undoBasis = input.adminActor ? `Undo by an admin of an agent change ${original.id} (token "${agent.token.name}").` : `Undo of the token's own change ${original.id}.`
     if (created.length && !input.adminActor) {
       for (const t of created) {
