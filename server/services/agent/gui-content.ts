@@ -113,7 +113,6 @@ export const GuiContentI = {
     .strict(),
   revokePreviewLink: z.object({ link_id: z.string().trim().min(1).max(80) }).strict(),
   revokeAllPreviewLinks: none,
-  /** MCP / agent REST: snake_case twin of the builder GUI schemas above. */
   listPreviewLinksAgent: z
     .object({
       subject_type: z.enum(PREVIEW_LINK_SUBJECTS).meta({ description: 'page (a draft page) or change (an agent change).', examples: ['page'] }),
@@ -223,7 +222,7 @@ export const GuiContent = {
     if (!principal.actor) throw forbidden()
     throw new AppError('invalid_state', 'Approvals were removed. Click Publish on the page, site part, brand or page type instead.')
   },
-  previewLinksStatus: (ctx: ServiceCtx, _principal: Principal) => previewLinksStatus(ctx),
+  previewLinksStatus: (ctx: ServiceCtx) => previewLinksStatus(ctx),
   listPreviewLinks: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listPreviewLinks>) => ({
     ...previewLinksStatus(ctx),
     links: listPreviewLinks(ctx, principal.actor, { type: input.subjectType, id: input.subjectId }),

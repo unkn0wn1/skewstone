@@ -89,7 +89,7 @@ describe('making a link', () => {
     expect(Date.parse(link.expiresAt) - Date.parse(link.createdAt)).toBe(30 * 86_400_000)
   })
 
-  it('tokens and the assistant may create when their role may (ADR 0030)', () => {
+  it('tokens and the assistant may create when their role may', () => {
     const pageId = draftPage()
     expect(createPreviewLink(w.ctx, w.agent.actor, { subject: { type: 'page', id: pageId } }).link.state).toBe('active')
     const { page } = createPage(w.ctx, w.admin, { title: 'Assistant share', template: 'standard' })

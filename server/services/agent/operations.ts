@@ -1100,14 +1100,13 @@ export const OPERATIONS: Operation[] = [
       example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner said the event is back on, so the link should return.' }, note: 'Replace with a real id.' },
     },
   }),
-  // ------------------------------------------------------------------ preview links (role-only; ADR 0030)
   op({
     name: 'preview_links_status',
     level: 'read',
     method: 'GET',
     path: '/preview-links/status',
     input: GuiContentI.previewLinksStatus,
-    run: (ctx, agent) => GuiContent.previewLinksStatus(ctx, { actor: agent.actor } as Principal),
+    run: (ctx) => GuiContent.previewLinksStatus(ctx),
     doc: {
       summary: 'Whether preview links are on.',
       what: 'Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.',
