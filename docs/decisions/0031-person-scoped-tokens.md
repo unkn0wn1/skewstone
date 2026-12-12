@@ -18,7 +18,7 @@ ADR 0005 says a token is the person: whatever they can do in the builder, their 
 ```ts
 interface InstallToken {
   id: string                 // agt_…, unchanged for migrated tokens
-  identityId: string         // the person it acts as (identities.id)
+  ownerUserId: string        // the person it acts as (identities.id, column identity_id)
   name: string; prefix: string; secretHash: string   // sha-256, unique
   access: 'read' | 'draft'
   rules: AgentRule[]         // deny rules, as today
@@ -86,9 +86,10 @@ There is no token-only rule anywhere: the role comes from the membership on this
 
 ### 7. Migration
 
-Every path that opens a site file links it to its `install.db` (`linkInstall`). On link, each site-file token row with a real hash is copied into `install.db` with `siteIds = [its site]` and `identityId = owner_user_id`, and the site row's hash becomes `install:<id>`. So no existing token gains a site.
+Every path that opens a site file links it to its `install.db` (`linkInstall`). On link, each site-file token row with a real hash is copied into `install.db` with `siteIds = [its site]` and the same owner, and the site row's hash becomes `install:<id>` once `install.db` holds that token for that site. So no existing token gains a site.
 
 - **Idempotent:** an id already in `install.db` is never overwritten. A restored older site file cannot un-revoke or widen a token.
+- **Import** of a standalone install (ADR 0025) puts each token's row back into the copied site file from the source `install.db`, so the import's id rewriting covers it and the link above moves it, pinned to the imported site.
 - **Orphans:** a row whose owner is not an identity is left as it was. It could not sign in before (owner check), and it cannot now.
 - **Single-site installs:** same URLs, same tokens, same rights, same errors. Deactivating a person on site #1 also deactivates their identity, so their tokens still get 401. Only on multisite can a person lose one membership and stay active. Their token then gets 403 on that site.
 
