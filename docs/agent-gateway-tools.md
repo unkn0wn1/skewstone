@@ -240,13 +240,13 @@ Group: content. Kind: read. REST: `GET /agent/v1/ops/describe`.
 ### Description sent to the AI
 
 ```text
-Full input schema, description and example for one tool. Returns everything tools/list would for one operation: description, JSON Schema, annotations and the documented example. Says whether this token may call it.
+Full input schema, description and example for one tool. Returns everything tools/list would for one operation: description, JSON Schema, annotations, the documented example, and (for mutating tools) `undo` kind from ADR 0029. Says whether this token may call it.
 Use when: list_ops named a tool and you need its arguments before calling it.
 Not when: You want every callable name: use list_ops. You want schemas for a whole group: use load_tools with groups.
 First: A tool name from list_ops (or one you already know).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).
+Returns: `name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example`, and for mutating tools `undo` (`kind` of draft|snapshot|exempt, plus `reason` when exempt). `why_not` when not callable.
 Errors: not_found: No tool has that name. Use list_ops.
 Example: {"name":"edit_text"}
 ```

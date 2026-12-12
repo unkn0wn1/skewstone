@@ -95,7 +95,7 @@ describe('unpublish_page snapshot undo (ADR 0029)', () => {
 
     const row = lastSnapshot(w.ctx, 'unpublish_page')
     expect(row.tokenId).toBeNull()
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Bring the page back.' })
+    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_change', { change_id: row.id, reason: 'Bring the page back.' })
     await drain(w)
     expect(w.ctx.db.select().from(pages).where(eq(pages.id, w.pageId)).get()!.publishedVersionId).toBeTruthy()
     expect(w.ctx.db.select().from(pages).where(eq(pages.id, w.pageId)).get()!.workflowState).toBe('published')

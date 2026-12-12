@@ -242,6 +242,14 @@ export const OPERATIONS: Operation[] = [
         level: o.level,
         callable,
         ...(callable ? {} : { why_not: 'Your owner\'s role, this token\'s access, or an unscoped deny rule closes this tool. Use list_ops for what you may call.' }),
+        ...(o.level === 'read' || !o.undo
+          ? {}
+          : {
+              undo:
+                o.undo.kind === 'exempt'
+                  ? { kind: 'exempt' as const, reason: o.undo.reason }
+                  : { kind: o.undo.kind },
+            }),
         description: toolDescription(o),
         inputSchema: inputJsonSchema(o),
         annotations: operationAnnotations(o),
@@ -250,12 +258,12 @@ export const OPERATIONS: Operation[] = [
     },
     doc: {
       summary: 'Full input schema, description and example for one tool.',
-      what: 'Returns everything tools/list would for one operation: description, JSON Schema, annotations and the documented example. Says whether this token may call it.',
+      what: 'Returns everything tools/list would for one operation: description, JSON Schema, annotations, the documented example, and (for mutating tools) `undo` kind from ADR 0029. Says whether this token may call it.',
       useWhen: ['list_ops named a tool and you need its arguments before calling it.'],
       dontUseWhen: ['You want every callable name: use list_ops.', 'You want schemas for a whole group: use load_tools with groups.'],
       before: ['A tool name from list_ops (or one you already know).'],
       effect: READ_EFFECT,
-      returns: '`name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example` (and `why_not` when not callable).',
+      returns: '`name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example`, and for mutating tools `undo` (`kind` of draft|snapshot|exempt, plus `reason` when exempt). `why_not` when not callable.',
       errors: { not_found: 'No tool has that name. Use list_ops.' },
       example: { input: { name: 'edit_text' }, note: 'Schema for edit_text.' },
     },
@@ -1289,6 +1297,7 @@ const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to age
 const guiOnly = <T extends z.ZodType>(
   o: {
     name: string
+    aliases?: readonly string[]
     action?: AgentAction
     method: 'GET' | 'POST'
     path: string
@@ -1314,6 +1323,7 @@ const guiOnly = <T extends z.ZodType>(
   }
   const shared = {
     name: o.name,
+    ...(o.aliases ? { aliases: o.aliases } : {}),
     action: o.action,
     method: o.method,
     path: o.path,
@@ -1614,16 +1624,18 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     what: 'Full change view for Settings › Agent changes.',
   }),
   guiOnly({
-    name: 'admin_undo_agent_change',
-    undo: exemptUndo('Is the admin undo path for content changes; not itself snapshotted.'),
+    // ADR 0005 / 0029: every change is a user change; keep the old name as an alias.
+    name: 'admin_undo_change',
+    aliases: ['admin_undo_agent_change'],
+    undo: exemptUndo('Is the admin undo path for changes; not itself snapshotted.'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
     path: '/gui/agent/changes/undo',
     input: GuiContentI.adminUndoAgentChange,
     runGui: GuiContent.adminUndoAgentChange,
-    summary: 'Undo a published agent change as an admin.',
-    what: 'Publishes the undo immediately as the admin.',
+    summary: 'Undo a published change as an admin.',
+    what: 'Publishes the undo immediately as the admin (content or snapshot).',
   }),
   guiOnly({
     name: 'preview_agent_change',

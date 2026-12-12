@@ -1,6 +1,6 @@
 // ADR 0029: every mutating registry op declares undo; TODO(0029) gaps stay visible until area PRs land.
 import { describe, expect, it } from 'vitest'
-import { allRegisteredOperations, type Operation } from '../server/services/agent/operations'
+import { allRegisteredOperations, OPERATION_BY_NAME, type Operation } from '../server/services/agent/operations'
 import { isTodoUndo } from '../server/services/agent/undo'
 
 type MutatingOp = Extract<Operation, { level: 'draft' | 'decide' | 'manage' }>
@@ -38,6 +38,13 @@ describe('undo policy on the registry (ADR 0029)', () => {
     // Visible in CI logs; must stay empty after the last area PR.
     console.log(`TODO(0029) undo gaps (${todos.length}):\n${todos.map((t) => `  - ${t}`).join('\n')}`)
     expect(todos).toEqual([])
+  })
+
+  it('keeps admin_undo_agent_change as an alias of admin_undo_change', () => {
+    const canonical = OPERATION_BY_NAME.get('admin_undo_change')
+    const alias = OPERATION_BY_NAME.get('admin_undo_agent_change')
+    expect(canonical?.name).toBe('admin_undo_change')
+    expect(alias).toBe(canonical)
   })
 
   it('keeps permanent exemptions free of TODO(0029)', () => {

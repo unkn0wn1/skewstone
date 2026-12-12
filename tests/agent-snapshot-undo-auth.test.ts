@@ -31,7 +31,7 @@ describe('snapshot undo authorizes the original op (ADR 0029)', () => {
     invoke(w.ctx, guiPrincipal(w.admin), 'update_settings', { titlePattern: '%s · Auth gate' })
     const row = lastSnapshot(w.ctx, 'update_settings')
     await expect(
-      invoke(w.ctx, guiPrincipal(w.publisher), 'admin_undo_agent_change', {
+      invoke(w.ctx, guiPrincipal(w.publisher), 'admin_undo_change', {
         change_id: row.id,
         reason: 'Publisher trying to undo admin settings.',
       }),

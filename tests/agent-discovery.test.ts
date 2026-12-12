@@ -56,12 +56,20 @@ describe('cheap discovery', () => {
     expect(ok.callable).toBe(true)
     expect(ok.inputSchema.type).toBe('object')
     expect(ok.example.input).toBeTruthy()
+    expect(ok.undo).toEqual({ kind: 'draft' })
+
+    const snap = invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'describe_op', { name: 'unpublish_page' }) as any
+    expect(snap.undo).toEqual({ kind: 'snapshot' })
+    const exempt = invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'describe_op', { name: 'revoke_token' }) as any
+    expect(exempt.undo.kind).toBe('exempt')
+    expect(exempt.undo.reason.length).toBeGreaterThan(3)
 
     const pub = addToken(w, { name: 'Pat AI', access: 'draft', ownerUserId: w.publisher.id })
     const closed = invoke(w.ctx, agentPrincipal(pub.agent, 'mcp'), 'describe_op', { name: 'update_settings' }) as any
     expect(closed.callable).toBe(false)
     expect(closed.why_not).toMatch(/role|deny|access/i)
     expect(closed.inputSchema.type).toBe('object')
+    expect(closed.undo).toEqual({ kind: 'snapshot' })
   })
 
   it('load_tools empty no longer dumps every tool name; with groups it filters to callable', async () => {

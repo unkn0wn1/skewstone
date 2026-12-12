@@ -1,6 +1,6 @@
 # 0029: Every mutating write is undoable (or explicitly exempt)
 
-- **Status:** Accepted (structure only in the first landed change; capture/restore behaviour follows area by area)
+- **Status:** Accepted (structure, change log, area PRs, and final rename / `describe_op` undo kind landed)
 - **Date:** 2026-12-12
 
 ## Context
@@ -52,7 +52,7 @@ Media delete is soft delete into the media bin (`deletedAt`). The write records 
 
 ### Exemptions
 
-Only security or irreversible ops (password, TOTP reset, token revoke/rotate/create/update secret or scopes, OAuth disconnect that revokes a stored credential, preview-link revoke, session-ending kills), and external side effects that cannot be recalled (sending mail, firing a test webhook, starting domain/OAuth verification, billable probe calls). Credential revocation must not be snapshot-undoable: undoing would silently restore a secret or share URL the person chose to revoke. Those ops set `revokesCredential: true` on the registry entry, which the type system ties to `undo.kind === 'exempt'` (no hand-kept name list for the exempt check). Each exemption carries a human reason string. Temporary gaps use `TODO(0029): <area>` until that area's PR lands. The final PR makes any remaining `TODO(0029)` a CI failure; it also renames `admin_undo_agent_change` to a neutral name (keeping an alias), since under ADR 0005 every change is a user change.
+Only security or irreversible ops (password, TOTP reset, token revoke/rotate/create/update secret or scopes, OAuth disconnect that revokes a stored credential, preview-link revoke, session-ending kills), and external side effects that cannot be recalled (sending mail, firing a test webhook, starting domain/OAuth verification, billable probe calls). Credential revocation must not be snapshot-undoable: undoing would silently restore a secret or share URL the person chose to revoke. Those ops set `revokesCredential: true` on the registry entry, which the type system ties to `undo.kind === 'exempt'` (no hand-kept name list for the exempt check). Each exemption carries a human reason string. Any remaining `TODO(0029)` is a CI failure. The admin undo GUI op is `admin_undo_change` (`admin_undo_agent_change` kept as an alias), since under ADR 0005 every change is a user change.
 
 ### Surfaces
 
@@ -63,10 +63,10 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 1. Structure (this ADR + required field + registry test that lists TODO gaps). No behaviour change.
 2. Generalize the one change log (`agent_changes` → `changes`, optional token/session, `kind` + `snapshot`). No behaviour change.
 3. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; plugins config / enable / disable; media (soft delete via snapshot undo, replace, metadata); anything left. Site-parts / nav content writes already use the draft → publish → undo pipeline (`DRAFT_UNDO`), so they need no separate snapshot area. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
-4. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind; rename `admin_undo_agent_change` (alias kept).
+4. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind; rename `admin_undo_agent_change` → `admin_undo_change` (alias kept).
 
 ## Consequences
 
-- Agents and people can trust that a mutating tool is reversible, or see an explicit reason when it is not.
-- Gaps are visible in CI as a printed TODO list that shrinks PR by PR.
-- No behaviour change until an area PR lands capture/restore; existing content undo is unchanged.
+- Agents and people can trust that a mutating tool is reversible, or see an explicit reason when it is not (`describe_op.undo`).
+- Any leftover `TODO(0029)` fails CI; the permanent exempt set is listed by reason on each op.
+- Snapshot and content undo re-authorize as the original write under the undoer's principal.
