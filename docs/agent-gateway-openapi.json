@@ -11130,7 +11130,7 @@
       "get": {
         "operationId": "list_deleted_media",
         "summary": "List photos in the media bin.",
-        "description": "List photos in the media bin. Returns binned media, newest first.\nUse when: The person wants a deleted photo back.\nNot when: You want the library (list_media).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
+        "description": "List photos in the media bin. Binned media, newest first.\nUse when: The person wants a deleted photo back.\nNot when: You want the library (list_media).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -11183,8 +11183,8 @@
     "/manage/media/restore": {
       "post": {
         "operationId": "restore_deleted_media",
-        "summary": "Bring a photo back from the media bin into the library.",
-        "description": "Bring a photo back from the media bin into the library. Clears deletedAt so the library offers it again.\nUse when: The person asked to undelete a photo.\nNot when: The photo was never deleted.\nEffect: Restores the photo to the library at once.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_media\" closes it.\nReturns: `id`, `ok`.\nExample: {\"media_id\":\"med_01K...\",\"reason\":\"The owner asked to restore it.\"}",
+        "summary": "Restore a photo from the media bin.",
+        "description": "Restore a photo from the media bin. Clears deletedAt so the library offers it again.\nUse when: The person asked to undelete a photo.\nNot when: The photo was never deleted.\nEffect: Restores the photo to the library at once.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_media\" closes it.\nReturns: `id`, `ok`.\nExample: {\"media_id\":\"med_01K...\",\"reason\":\"The owner asked to restore it.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11245,7 +11245,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80,
-                    "description": "The media id from list_media.",
+                    "description": "The media id from list_deleted_media.",
                     "examples": [
                       "med_01K..."
                     ]

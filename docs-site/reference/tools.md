@@ -104,7 +104,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **108** tools
 | `restore_page_version` | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | `delete_media` | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
 | `list_deleted_media` | site_ops | read | `GET /agent/v1/manage/media/deleted` | List photos in the media bin. |
-| `restore_deleted_media` | site_ops | manage | `POST /agent/v1/manage/media/restore` | Bring a photo back from the media bin into the library. |
+| `restore_deleted_media` | site_ops | manage | `POST /agent/v1/manage/media/restore` | Restore a photo from the media bin. |
 | `add_site_part` | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | `list_releases` | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
 | `rollback_site` | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |

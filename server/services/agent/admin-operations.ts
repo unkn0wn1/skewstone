@@ -810,13 +810,13 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'list_deleted_media', action: 'manage_media', read: true, path: '/manage/media/deleted', input: none,
     run: (ctx, agent) => { need(agent, 'media.delete', 'see the media bin'); return { items: listMediaBin(ctx) } },
-    summary: 'List photos in the media bin.', what: 'Returns binned media, newest first.', use: 'The person wants a deleted photo back.', not: 'You want the library (list_media).', returns: '`items`.', example: {},
+    summary: 'List photos in the media bin.', what: 'Binned media, newest first.', use: 'The person wants a deleted photo back.', not: 'You want the library (list_media).', returns: '`items`.', example: {},
   }),
   m({
-    name: 'restore_deleted_media', action: 'manage_media', path: '/manage/media/restore', input: z.object({ media_id: I.mediaRef, reason }).strict(),
+    name: 'restore_deleted_media', action: 'manage_media', path: '/manage/media/restore', input: z.object({ media_id: ident('The media id from list_deleted_media.', 'med_01K...'), reason }).strict(),
     undo: exemptUndo('Restores from the media bin; bin again with delete_media.'),
     run: (ctx, agent, input) => restoreMediaFromBin(ctx, actorOf(agent), input.media_id),
-    summary: 'Bring a photo back from the media bin into the library.', what: 'Clears deletedAt so the library offers it again.', use: 'The person asked to undelete a photo.', not: 'The photo was never deleted.',
+    summary: 'Restore a photo from the media bin.', what: 'Clears deletedAt so the library offers it again.', use: 'The person asked to undelete a photo.', not: 'The photo was never deleted.',
     effect: 'Restores the photo to the library at once.', returns: '`id`, `ok`.', example: { media_id: 'med_01K...', reason: 'The owner asked to restore it.' },
   }),
   // ------------------------------------------------------------------ site parts, releases, audit, memory
