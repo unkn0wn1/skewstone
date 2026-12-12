@@ -6,7 +6,7 @@ import { WORKFLOW_STATES, REVIEW_STATES } from '../../../shared/workflow'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
-import { checkpoint, createPage, getPage, getVersion, listPages } from '../pages'
+import { checkpoint, createPage, getPage, getVersion, listPages, requirePage } from '../pages'
 import { publishPage } from '../publish-now'
 import {
   PREVIEW_LINK_DEFAULT_DAYS,
@@ -167,8 +167,18 @@ export const GuiContent = {
       })
     }
     const row = requireChange(ctx, changeId)
+    const beforePath = (row.snapshot as { before?: { path?: string } } | null)?.before?.path
     const r = await undoSnapshotChange(ctx, row, { reason: 'Restored from the bin.', actor: principal.actor })
-    return { ok: true as const, page_id: input.page_id, undo_change_id: r.undoId, original_change_id: r.originalId }
+    const page = requirePage(ctx, input.page_id)
+    const moved = !!beforePath && page.path !== beforePath
+    return {
+      ok: true as const,
+      page,
+      moved,
+      page_id: input.page_id,
+      undo_change_id: r.undoId,
+      original_change_id: r.originalId,
+    }
   },
   previewAgentChange: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.previewAgentChange>) =>
     previewForAdmin(ctx, principal.actor, input.change_id),

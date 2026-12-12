@@ -48,7 +48,7 @@ Snapshot restores match that outcome for live manage writes: restore the prior e
 
 ### Media delete
 
-Media delete and page delete are soft delete into a bin (`deletedAt`). Each write records a **snapshot** change; `undo_change` (or admin undo) restores the item. Browse the media bin with `list_media` (`deleted: true`) and the page bin with `list_pages` (`deleted: true`). There is no separate restore or list-deleted op for either. Undoing a page delete that took a live page offline puts that exact sealed version live again via `publishPage({ versionId })` (same helper as unpublish undo); unpublished draft edits stay draft. If the bin row was purged or the old path is taken, undo fails with a conflict.
+Media delete and page delete are soft delete into a bin (`deletedAt`). Each write records a **snapshot** change; `undo_change` (or admin undo) restores the item. Browse the media bin with `list_media` (`deleted: true`) and the page bin with `list_pages` (`deleted: true`). There is no separate restore or list-deleted op for either. Undoing a page delete that took a live page offline puts that exact sealed version live again via `publishPage({ versionId })` (same helper as unpublish undo) when the old path is free; unpublished draft edits stay draft. If the old path or parent is taken, restore reuses the bin helper: the page comes back as a draft at a free `-restored` address (`moved: true`) and is not made live (the live URL would change). If the bin row was purged, undo fails with a conflict.
 
 ### Exemptions
 

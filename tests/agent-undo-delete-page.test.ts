@@ -77,7 +77,7 @@ describe('delete_page snapshot undo (ADR 0029)', () => {
     expect(after.workflowState).toBe('published')
   })
 
-  it('GUI: bin Restore undoes the delete; path taken and purge are conflicts', async () => {
+  it('GUI: bin Restore undoes the delete; taken path restores as moved draft; purge conflicts', async () => {
     const w = await world()
     const { page } = createPage(w.ctx, w.admin, { title: 'GUI bin', template: 'standard', slug: `gui-bin-${Date.now()}` })
     invoke(w.ctx, guiPrincipal(w.admin), 'delete_page', { page_id: page.id })
@@ -85,15 +85,36 @@ describe('delete_page snapshot undo (ADR 0029)', () => {
 
     const row = lastSnapshot(w.ctx, 'delete_page')
     expect(row.tokenId).toBeNull()
-    await invoke(w.ctx, guiPrincipal(w.admin), 'restore_page_from_bin', { page_id: page.id })
+    const free = (await invoke(w.ctx, guiPrincipal(w.admin), 'restore_page_from_bin', { page_id: page.id })) as {
+      moved: boolean
+      page: { path: string }
+    }
+    expect(free.moved).toBe(false)
     expect(requirePage(w.ctx, page.id).deletedAt).toBeNull()
     expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
 
-    // Re-delete, then occupy the path with another page → undo conflicts.
+    // Re-delete a live page, occupy its path → restore moves to a free draft address and does not republish.
+    applyPageOps(w.ctx, w.admin, page.id, requirePage(w.ctx, page.id).draftRevision, [
+      { op: 'add_block', block: { type: 'Quote', props: { text: 'Live again.' } } },
+    ])
+    publishPage(w.ctx, w.admin, page.id)
+    await drain(w)
+    const liveVersionId = requirePage(w.ctx, page.id).publishedVersionId
+    expect(liveVersionId).toBeTruthy()
+    const oldPath = requirePage(w.ctx, page.id).path
+
     invoke(w.ctx, guiPrincipal(w.admin), 'delete_page', { page_id: page.id })
-    const path = w.ctx.db.select().from(pages).where(eq(pages.id, page.id)).get()!.path
-    createPage(w.ctx, w.admin, { title: 'Taken', template: 'standard', slug: path.replace(/^\//, '') })
-    expect(await code(() => invoke(w.ctx, guiPrincipal(w.admin), 'restore_page_from_bin', { page_id: page.id }))).toBe('conflict')
+    await drain(w)
+    createPage(w.ctx, w.admin, { title: 'Taken', template: 'standard', slug: oldPath.replace(/^\//, '') })
+    const movedRes = (await invoke(w.ctx, guiPrincipal(w.admin), 'restore_page_from_bin', { page_id: page.id })) as {
+      moved: boolean
+      page: { path: string; publishedVersionId: string | null }
+    }
+    expect(movedRes.moved).toBe(true)
+    expect(movedRes.page.path).toMatch(/-restored/)
+    expect(movedRes.page.path).not.toBe(oldPath)
+    expect(requirePage(w.ctx, page.id).publishedVersionId).toBeNull()
+    expect(requirePage(w.ctx, page.id).workflowState).not.toBe('published')
 
     // Purge the bin row → restore conflicts (no row left to bring back).
     const { page: doomed } = createPage(w.ctx, w.admin, { title: 'Purge me', template: 'standard', slug: `purge-${Date.now()}` })

@@ -38,8 +38,10 @@ async function restore(item: BinItem) {
   error.value = ''
   notice.value = ''
   try {
-    await api(`/pages/${item.id}/restore`, { method: 'POST', body: {} })
-    notice.value = `“${item.title}” is back.`
+    const result = await api<{ page: { id: string; path: string }; moved: boolean }>(`/pages/${item.id}/restore`, { method: 'POST', body: {} })
+    notice.value = result.moved
+      ? `“${item.title}” is back as a draft at ${result.page.path}, because its old address or parent was taken.`
+      : `“${item.title}” is back.`
     items.value = items.value.filter((i) => i.id !== item.id)
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not restore that page.'

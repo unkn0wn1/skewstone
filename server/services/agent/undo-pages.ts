@@ -1,10 +1,12 @@
 // Snapshot capture/restore for delete_page (ADR 0029), mirroring media soft-delete.
-// Undo restores from the bin; if the page was live at delete, republishes that sealed version via publishPage({ versionId }).
+// Undo restores from the bin via restoreFromBin. If the page was live at delete and the old path is
+// free, republish that sealed version via publishPage({ versionId }). If path/parent is taken, the
+// page comes back as a draft at a free address (moved) and is not made live.
 import { and, desc, eq } from 'drizzle-orm'
 import { changes, pages } from '../../db/schema'
 import type { ServiceCtx } from '../context'
 import { AppError, notFound } from '../errors'
-import { binPage, requirePage, restoreFromBinExact } from '../pages'
+import { binPage, requirePage, restoreFromBin } from '../pages'
 import { publishPage } from '../publish-now'
 import type { OperationUndo } from './undo'
 
@@ -67,9 +69,11 @@ export const deletePageUndo: OperationUndo = {
       return
     }
 
-    restoreFromBinExact(ctx, actor, s.pageId, s.path)
+    const { moved } = restoreFromBin(ctx, actor, s.pageId)
 
-    if (s.beforePublishedVersionId) {
+    // Only put the prior live version back when the page kept its old address. A moved restore
+    // would publish under a new URL — leave it as a draft instead.
+    if (!moved && s.beforePublishedVersionId) {
       const page = requirePage(ctx, s.pageId)
       if (page.publishedVersionId && page.publishedVersionId !== s.beforePublishedVersionId) {
         throw new AppError('conflict', 'Cannot undo this delete: the page was published again since.', undefined, {

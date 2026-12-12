@@ -437,14 +437,21 @@ export function listBin(ctx: ServiceCtx) {
 
 /**
  * Bring a page back from the bin as a draft. If its old address is taken, or its parent is gone,
- * it comes back at the top level with "-restored" on the slug, and the caller is told.
- * Prefer undo_change on the delete_page snapshot for agent/admin undo (exact path, optional republish).
+ * it comes back at the top level with "-restored" on the slug, and the caller is told (`moved: true`).
+ * Used by delete_page snapshot undo (and builder bin Restore): when `moved` is false and the page was
+ * live at delete, the undo layer may republish the prior sealed version; when `moved` is true it stays draft.
  */
 export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string) {
-  if (!can(actor, 'page.restoreFromBin')) throw forbidden('You can\'t restore pages from the bin.')
+  if (!can(actor, 'page.restoreFromBin') && !can(actor, 'page.edit')) {
+    throw forbidden("You can't restore pages from the bin.")
+  }
   return inTx(ctx, () => {
     const page = ctx.db.select().from(pages).where(and(eq(pages.id, pageId), eq(pages.siteId, ctx.siteId))).get()
-    if (!page || !page.deletedAt) throw notFound('That page in the bin')
+    if (!page || !page.deletedAt) {
+      throw new AppError('conflict', 'Cannot undo this delete: the page is no longer in the bin (it may have been purged).', undefined, {
+        conflicts: [pageId],
+      })
+    }
     const parentOk = !page.parentId || !!ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, page.parentId), isNull(pages.deletedAt))).get()
     let parentId = parentOk ? page.parentId : null
     let slug = page.slug
@@ -461,49 +468,7 @@ export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string)
       }
     }
     ctx.db.update(pages).set({ deletedAt: null, parentId, slug, path, updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
-    audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path, moved })
+    audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path, moved, via: 'undo_change' })
     return { page: requirePage(ctx, pageId), moved }
-  })
-}
-
-/**
- * Undo path for delete_page: restore the binned page at its captured path, or conflict.
- * Does not rename onto `-restored` (that would not be an undo).
- */
-export function restoreFromBinExact(ctx: ServiceCtx, actor: ActingAs, pageId: string, expectedPath: string) {
-  if (!can(actor, 'page.restoreFromBin') && !can(actor, 'page.edit')) {
-    throw forbidden("You can't restore pages from the bin.")
-  }
-  return inTx(ctx, () => {
-    const page = ctx.db.select().from(pages).where(and(eq(pages.id, pageId), eq(pages.siteId, ctx.siteId))).get()
-    if (!page || !page.deletedAt) {
-      throw new AppError('conflict', 'Cannot undo this delete: the page is no longer in the bin (it may have been purged).', undefined, {
-        conflicts: [pageId],
-      })
-    }
-    if (page.path !== expectedPath) {
-      throw new AppError('conflict', `Cannot undo this delete: the page path changed in the bin (expected ${expectedPath}).`, undefined, {
-        conflicts: [expectedPath],
-      })
-    }
-    const taken = ctx.db
-      .select({ id: pages.id })
-      .from(pages)
-      .where(and(eq(pages.siteId, ctx.siteId), eq(pages.locale, page.locale), eq(pages.path, expectedPath), isNull(pages.deletedAt)))
-      .get()
-    if (taken) {
-      throw new AppError('conflict', `Cannot undo this delete: the address ${expectedPath} is now used by another page.`, undefined, {
-        conflicts: [expectedPath],
-      })
-    }
-    const parentOk = !page.parentId || !!ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, page.parentId), isNull(pages.deletedAt))).get()
-    if (!parentOk) {
-      throw new AppError('conflict', 'Cannot undo this delete: the parent page is gone or in the bin.', undefined, {
-        conflicts: [page.title],
-      })
-    }
-    ctx.db.update(pages).set({ deletedAt: null, updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
-    audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path: expectedPath, moved: false, via: 'undo_change' })
-    return { page: requirePage(ctx, pageId) }
   })
 }
