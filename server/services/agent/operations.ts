@@ -45,6 +45,7 @@ import {
 import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
+import { acceptMemoryUndo } from './undo-memory'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1499,7 +1500,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'accept_memory',
-    undo: todoUndo('memory'),
+    undo: acceptMemoryUndo,
     level: 'manage',
     action: 'manage_memory',
     method: 'POST',

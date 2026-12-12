@@ -70,6 +70,7 @@ import {
   setPluginEnabledUndo,
 } from './undo-plugins'
 import { deleteMediaUndo } from './undo-media'
+import { addMemoryUndo, deleteMemoryUndo } from './undo-memory'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -843,14 +844,14 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'add_memory', aliases: ['remember'], action: 'manage_memory', path: '/manage/memory/add', input: I.addMemory,
-    undo: todoUndo('memory'),
+    undo: addMemoryUndo,
     run: (ctx, agent, input) => ({ entry: addMemory(ctx, actorOf(agent), { scope: input.scope, text: input.text }) }),
     summary: 'Save a short note in the assistant\'s memory.', what: 'Saves a note of up to 300 characters. Site notes need an admin owner.', use: 'The person asked you to remember something for the assistant.', not: 'It is a personality instruction (update_soul).',
     effect: 'LIVE. Saved at once; the assistant reads it from now on.', returns: '`entry`.', example: { scope: 'site', text: 'We say "supporters", not "donors".', reason: 'The owner asked to remember this.' },
   }),
   m({
     name: 'delete_memory', action: 'manage_memory', path: '/manage/memory/delete', input: z.object({ memory_id: ident('The id from list_memory.', 'mem_01K...'), reason }).strict(),
-    undo: todoUndo('memory'),
+    undo: deleteMemoryUndo,
     run: (ctx, agent, input) => { deleteMemory(ctx, actorOf(agent), input.memory_id); return { ok: true } },
     summary: 'Delete a memory note.', what: 'Removes one saved note.', use: 'The person asked to forget something.', not: 'You want to change it (delete and add again).', effect: 'LIVE. Removed at once.', returns: '`{ ok: true }`.', example: { memory_id: 'mem_01K...', reason: 'The owner asked to forget it.' },
   }),
