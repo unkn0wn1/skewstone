@@ -10,7 +10,7 @@ import { inTx, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { requirePage } from './pages'
 import { queuePublish, sealPageForPublish } from './reviews'
-import { sealSitePartForPublish } from './site-parts'
+import { requireSitePart, sealSitePartForPublish } from './site-parts'
 import { sealTemplateForPublish } from './templates'
 import { getVersionRow } from './versions'
 
@@ -59,6 +59,15 @@ export function publishPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, ho
 export function publishSitePart(ctx: ServiceCtx, actor: ActingAs, id: string, how: PublishHow = {}) {
   require(actor, 'sitePart.edit')
   return inTx(ctx, () => {
+    if (how.versionId) {
+      const part = requireSitePart(ctx, id)
+      if (!canPublish(part.workflowState)) throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
+      const version = getVersionRow(ctx, how.versionId)
+      if (version.targetType !== 'site_part' || version.targetId !== id) throw notFound('That version')
+      if (!version.sealed) throw new AppError('invalid_state', 'That version is not sealed.')
+      const summary = how.note ?? `Restore sealed version ${how.versionId}.`
+      return queuePublish(ctx, actor, { type: 'site_part', id, versionId: how.versionId, summary, note: how.note, basis: how.basis })
+    }
     const sealed = sealSitePartForPublish(ctx, actor, id)
     return queuePublish(ctx, actor, { type: 'site_part', id, ...sealed, note: how.note, basis: how.basis })
   })

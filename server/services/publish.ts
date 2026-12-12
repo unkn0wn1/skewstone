@@ -65,6 +65,7 @@ export function listReleases(ctx: ServiceCtx) {
 interface PublishPayload {
   reviewId?: string
   unpublishPageId?: string
+  unpublishSitePartId?: string
   redirectTo?: string | null
   /** settings: a settings save. plugins: enable, disable, upgrade, uninstall, owner approval, or plugin settings. */
   rebuild?: 'settings' | 'plugins' | 'components'
@@ -140,6 +141,11 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         delete manifest.pages[payload.unpublishPageId]
         changedPageIds = uniqueIds([payload.unpublishPageId, ...inbound.pageIds])
         purgeTags = inbound.viaShell ? ['shell'] : uniqueIds([payload.unpublishPageId, ...inbound.pageIds]).map((id) => `page-${id}`)
+      } else if (payload.unpublishSitePartId) {
+        delete manifest.siteParts[payload.unpublishSitePartId]
+        changedSitePartIds.push(payload.unpublishSitePartId)
+        changedPageIds = Object.keys(manifest.pages)
+        purgeTags = ['shell']
       } else {
         throw new Error('Publish job has nothing to do.')
       }
@@ -150,7 +156,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         .from(siteParts)
         .where(and(eq(siteParts.siteId, ctx.siteId), isNotNull(siteParts.publishedVersionId)))
         .all()
-        .filter((p) => !manifest.siteParts[p.id])
+        .filter((p) => !manifest.siteParts[p.id] && p.id !== payload.unpublishSitePartId)
       if (missingParts.length) {
         for (const p of missingParts) manifest.siteParts[p.id] = p.versionId!
         changedSitePartIds.push(...missingParts.map((p) => p.id))
@@ -184,6 +190,17 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
       inTx(ctx, () => {
         if (prev) ctx.db.update(releases).set({ state: 'superseded' }).where(eq(releases.id, prev.id)).run()
         ctx.db.update(releases).set({ state: 'live', finishedAt: iso(ctx) }).where(eq(releases.id, releaseId)).run()
+        if (payload.unpublishSitePartId) {
+          const part = requireSitePart(ctx, payload.unpublishSitePartId)
+          ctx.db
+            .update(siteParts)
+            .set({ publishedVersionId: null, workflowState: 'unpublished', wasUnpublished: true, updatedAt: iso(ctx) })
+            .where(eq(siteParts.id, part.id))
+            .run()
+          audit(ctx, 'system', 'site_part.unpublished', { type: 'site_part', id: part.id }, { releaseId })
+          enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+          return
+        }
         if (review?.targetType === 'brand') {
           const pack = getOrCreateBrand(ctx)
           ctx.db.update(brandPacks).set({ publishedVersionId: review.versionId, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(brandPacks.id, pack.id)).run()
@@ -263,6 +280,8 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           notify(ctx, [review.submittedBy, ...usersWithRoles(ctx, ['admin'])].filter(Boolean), 'publish_failed', `Publishing failed: ${message}`, { type: 'review', id: review.id })
         } else if (payload.unpublishPageId) {
           ctx.db.update(pages).set({ workflowState: 'published', updatedAt: iso(ctx) }).where(eq(pages.id, payload.unpublishPageId)).run()
+        } else if (payload.unpublishSitePartId) {
+          ctx.db.update(siteParts).set({ workflowState: 'published', updatedAt: iso(ctx) }).where(eq(siteParts.id, payload.unpublishSitePartId)).run()
         }
         audit(ctx, 'system', 'publish.failed', undefined, { jobId: job.id, error: message })
       })
@@ -280,6 +299,29 @@ function addRedirect(ctx: ServiceCtx, fromPath: string, toPath: string, source: 
 export function unpublishPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, redirectTo?: string | null, basis?: string) {
   if (!can(actor, 'page.unpublish')) throw forbidden()
   return enqueueUnpublish(ctx, actor, pageId, redirectTo ?? null, basis)
+}
+
+/**
+ * Same job as unpublishPage, without the page.unpublish gate.
+ * Undo of a first publish_page calls this: the undoer was already authorized as that publish (page.edit).
+ * An editor can publish, so they can undo that publish and take the page offline.
+ */
+export function takePageOffline(ctx: ServiceCtx, actor: ActingAs, pageId: string, basis: string) {
+  return enqueueUnpublish(ctx, actor, pageId, null, basis)
+}
+
+/** Take a site part out of the live release. Same right as editing it (there is no separate unpublish right). */
+export function unpublishSitePart(ctx: ServiceCtx, actor: ActingAs, id: string, basis?: string) {
+  if (!can(actor, 'sitePart.edit')) throw forbidden('You can\'t change site parts.')
+  return inTx(ctx, () => {
+    const part = requireSitePart(ctx, id)
+    if (!part.publishedVersionId) throw new AppError('invalid_state', "This site part isn't live.")
+    if (part.workflowState === 'approved') throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
+    const jobId = enqueueJob(ctx, 'publish', { unpublishSitePartId: id }, { createdBy: actor.id })
+    ctx.db.update(siteParts).set({ workflowState: 'approved', updatedAt: iso(ctx) }).where(eq(siteParts.id, id)).run()
+    audit(ctx, actor, 'site_part.unpublish_requested', { type: 'site_part', id }, { jobId, via: viaOf(actor), ...(basis ? { basis } : {}) })
+    return { jobId }
+  })
 }
 
 function enqueueUnpublish(ctx: ServiceCtx, actor: ActingAs, pageId: string, redirectTo: string | null, basis?: string) {

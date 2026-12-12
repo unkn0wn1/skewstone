@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **128** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **130** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -57,6 +57,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **128** tools
 | `build_page_brief` | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | `list_notifications` | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | `publish_change` | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
+| `publish_page` | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
+| `publish_site_part` | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | `discard_change` | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `undo_change` | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | `preview_links_status` | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |

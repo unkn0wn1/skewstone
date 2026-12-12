@@ -18,20 +18,20 @@ Reads are omitted. `review_approve_removed` and `review_send_back_removed` throw
 
 | Class | Registry writes | Allowlisted HTTP writes | Total |
 | --- | ---: | ---: | ---: |
-| (a) shared op, right record | 43 | 0 | 43 |
-| (b) write, no change row | 5 | 0 | 5 |
+| (a) shared op, right record | 45 | 0 | 45 |
+| (b) write, no change row | 3 | 0 | 3 |
 | (c) documented exempt | 26 | 13 | 39 |
 | **Total** | **74** | **13** | **87** |
 
-The 5 in (b) need a decision. They are not a second body of a token op that already records a content change.
+The 3 in (b) need a decision. They are not a second body of a token op that already records a content change.
 
 ## (a) Content change, same `runInChange` both sides
 
-`create_page` and `build_page_brief`. A session author has `tokenId` null and the same targets, kind and status as a token. `discard_change` and `undo_change` accept that session (`operations.ts` GUI wiring). Builder Publish of a page that this session change created sends that change (`gui-content.ts:164`), so the row can reach `published` and `undo_change` can take the page offline. A page with no such open change still uses `publishPage` directly.
+`create_page` and `build_page_brief`. A session author has `tokenId` null and the same targets, kind and status as a token. `discard_change` and `undo_change` accept that session (`operations.ts` GUI wiring). Publish of a page or site part, from a session or a token, sends that caller's one open content change when the change includes the target (`changes.ts` `publishOwnedChangeOr`). That row can reach `published`, and `undo_change` can take a created page offline. No second snapshot is written for that publish.
 
 | | |
 | --- | --- |
-| `create_page` GUI | `server/services/agent/gui-content.ts:155` `runInChangeAs` |
+| `create_page` GUI | `server/services/agent/gui-content.ts:154` `runInChangeAs` |
 | `create_page` token | `server/services/agent/gateway.ts:880` `runInChange` |
 | `build_page_brief` | `server/services/page-brief.ts:528` `runInChangeAs` for both authors |
 | Proof | `tests/gui-content-change.test.ts` |
@@ -42,17 +42,17 @@ These write state and are not exempt. They are not a second body of a token op t
 
 | Op | What it writes | Evidence | Why it is not a mechanical fix |
 | --- | --- | --- | --- |
-| `publish_page` | Live page | Handler `server/services/agent/gui-content.ts:163`. Route `server/api/v1/pages/[id]/publish.post.ts:8` (and `submit.post.ts`, same op). Undo kind defaults to draft (`server/services/agent/operations.ts:1810`). | Builder page edits are OT (`apply_page_ops` / `undo_page_op`), which ADR 0029 names as the draft pipeline. Token publish is `publish_change` and needs an open content change the OT editor does not open. Choosing a `changes` row for every builder Publish is a product decision. The one exception already shipped: if this session has exactly one open content change that created the page, Publish sends that change. |
-| `publish_site_part` | Live site part | Handler `server/services/agent/gui-infra.ts:120`. Route `server/api/v1/site-parts/[id]/publish.post.ts:6`. | Same as `publish_page`, for menus, header, footer and banner. |
-| `edit_site_part` | Draft document | Handler `server/services/agent/gui-infra.ts:118`. Route `server/api/v1/site-parts/[id]/ops.post.ts:7`. | The builder autosaves a full replace. Token edits (`edit_menu`, `edit_header`, `edit_footer`, `edit_banner`) are one `runInChange` per call. There is no per-op inverse, unlike page OT. Wrapping every autosave in a content change is a different undo than the token tools. |
-| `checkpoint_page` | Sealed version | Handler `server/services/agent/gui-content.ts:179`. Route `server/api/v1/pages/[id]/checkpoint.post.ts:7`. | A named seal of the current draft. No exempt reason, and no defined undo. |
-| `add_review_comment` | Comment row | Handler `server/services/agent/gui-content.ts:225`. Route `server/api/v1/reviews/[id]/comments.post.ts:7`. | Approvals are gone. The comment write has no undo story in ADR 0029. |
+| `edit_site_part` | Draft document | Handler `server/services/agent/gui-infra.ts:119`. Route `server/api/v1/site-parts/[id]/ops.post.ts:7`. | The builder autosaves a full replace. Token edits (`edit_menu`, `edit_header`, `edit_footer`, `edit_banner`) are one `runInChange` per call. There is no per-op inverse, unlike page OT. Wrapping every autosave in a content change is a different undo than the token tools. |
+| `checkpoint_page` | Sealed version | Handler `server/services/agent/gui-content.ts:177`. Route `server/api/v1/pages/[id]/checkpoint.post.ts:7`. | A named seal of the current draft. No exempt reason, and no defined undo. |
+| `add_review_comment` | Comment row | Handler `server/services/agent/gui-content.ts:223`. Route `server/api/v1/reviews/[id]/comments.post.ts:7`. | Approvals are gone. The comment write has no undo story in ADR 0029. |
 
 ## (a) Snapshot via `invoke`
 
-`run` and `runGui` both perform the write. `invoke` captures and inserts the snapshot row for a session and for a token (`operations.ts:2269` and `:2295`).
+`run` and `runGui` both perform the write. `invoke` captures and inserts the snapshot row for a session and for a token (`operations.ts:2305` and `:2331`).
 
-`update_settings`, `update_soul`, `approve_soul_proposal`, `reject_soul_proposal`, `set_agent_alerts`, `invite_user`, `update_user`, `update_token`, `set_agents_paused`, `publish_brand`, `publish_page_type`, `install_plugin_from_repository`, `set_plugin_enabled`, `remove_plugin`, `save_plugin_settings`, `set_plugin_css`, `decide_plugin`, `set_component_style`, `create_redirect`, `delete_redirect`, `create_embed`, `delete_media`, `delete_page`, `unpublish_page`, `add_memory`, `delete_memory`, `create_preview_link`, `upload_media`, `approve_media_crop`, `archive_embed`, `accept_memory`, `update_backup_settings`, `update_media`, `install_plugin_archive`.
+`update_settings`, `update_soul`, `approve_soul_proposal`, `reject_soul_proposal`, `set_agent_alerts`, `invite_user`, `update_user`, `update_token`, `set_agents_paused`, `publish_brand`, `publish_page_type`, `publish_page`, `publish_site_part`, `install_plugin_from_repository`, `set_plugin_enabled`, `remove_plugin`, `save_plugin_settings`, `set_plugin_css`, `decide_plugin`, `set_component_style`, `create_redirect`, `delete_redirect`, `create_embed`, `delete_media`, `delete_page`, `unpublish_page`, `add_memory`, `delete_memory`, `create_preview_link`, `upload_media`, `approve_media_crop`, `archive_embed`, `accept_memory`, `update_backup_settings`, `update_media`, `install_plugin_archive`.
+
+`publish_page` and `publish_site_part` capture the prior live version, or not live, at publish. `undo_change` restores that version, or takes a first publish offline, and refuses if a later publish overwrote it. The snapshot is not written when the caller already has exactly one open content change that includes the target: that publish is `publish_change`. Proof: `tests/gui-publish-snapshot.test.ts`.
 
 ## (a) Draft pipeline, same service both sides
 

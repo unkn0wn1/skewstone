@@ -102,25 +102,26 @@ export function runWithSnapshotUndo(
 ): unknown {
   const undo = snapshotUndo(o)
   const captured = undo.capture(ctx, input)
-  const finish = (before: UndoSnapshot, result: unknown): unknown => {
-    const enriched = undo.after ? undo.after(ctx, input, result, before) : before
-    const record = (snap: UndoSnapshot) => {
-      recordSnapshotChange(ctx, principal, o.name, input, snap)
-      return result
+  const go = (before: UndoSnapshot): unknown => {
+    // Before the handler: an owned content change is still open. After sendChange it is not,
+    // so deciding here is what stops a second snapshot row for the same publish.
+    const skip = undo.skipRecord?.(ctx, input, principal) === true
+    const finish = (result: unknown): unknown => {
+      if (skip) return result
+      const enriched = undo.after ? undo.after(ctx, input, result, before) : before
+      const record = (snap: UndoSnapshot) => {
+        recordSnapshotChange(ctx, principal, o.name, input, snap)
+        return result
+      }
+      if (enriched instanceof Promise) return enriched.then(record)
+      return record(enriched)
     }
-    if (enriched instanceof Promise) return enriched.then(record)
-    return record(enriched)
+    const result = run()
+    if (result instanceof Promise) return result.then(finish)
+    return finish(result)
   }
-  if (captured instanceof Promise) {
-    return captured.then((before) => {
-      const result = run()
-      if (result instanceof Promise) return result.then((value) => finish(before, value))
-      return finish(before, result)
-    })
-  }
-  const result = run()
-  if (result instanceof Promise) return result.then((value) => finish(captured, value))
-  return finish(captured, result)
+  if (captured instanceof Promise) return captured.then(go)
+  return go(captured)
 }
 
 export async function undoSnapshotChange(

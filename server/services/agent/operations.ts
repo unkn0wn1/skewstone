@@ -45,6 +45,7 @@ import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { acceptMemoryUndo } from './undo-memory'
 import { createPreviewLinkUndo } from './undo-preview-links'
+import { publishPageUndo, publishSitePartUndo } from './undo-publish'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1246,6 +1247,61 @@ export const OPERATIONS: Operation[] = [
     },
   }),
   op({
+    name: 'publish_page',
+    level: 'decide',
+    action: 'edit_sections',
+    undo: publishPageUndo,
+    method: 'POST',
+    path: '/pages/{page_id}/publish',
+    input: mcpSnakeSchema(z.object({
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to publish.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      note: z.string().trim().max(1000).optional().meta({ description: 'A short note stored on the publish.' }),
+      overrideReason: z.string().trim().min(5).max(500).optional().meta({ description: 'Why you are publishing past a check. Same note as Publish anyway in the builder.' }),
+      reason: S.reason,
+    }).strict()),
+    allowGui: true,
+    guiInput: GuiContentI.publishPage,
+    runGui: GuiContent.publishPage,
+    run: (ctx, agent, input) => GuiContent.publishPage(ctx, agentPrincipal(agent, 'rest'), input),
+    doc: {
+      summary: 'Publish one page now. Undo restores the previous live version.',
+      what: 'Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.',
+      useWhen: ['The person asked to publish this page.', 'The draft was edited in the builder and should go live.'],
+      dontUseWhen: ['You staged the edit in an open change: publish_change sends that change.', 'The page has nothing new to publish.'],
+      before: ['The page exists and the person asked for it to go live.'],
+      effect: 'LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.',
+      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
+      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to publish the events page.' }, note: 'The builder calls the same op and omits reason.' },
+    },
+  }),
+  op({
+    name: 'publish_site_part',
+    level: 'decide',
+    action: 'edit_menu',
+    undo: publishSitePartUndo,
+    method: 'POST',
+    path: '/site-parts/{site_part_id}/publish',
+    input: mcpSnakeSchema(z.object({
+      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The menu, header, footer or banner to publish.', examples: ['sp_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      note: z.string().trim().max(1000).optional().meta({ description: 'A short note stored on the publish.' }),
+      reason: S.reason,
+    }).strict()),
+    allowGui: true,
+    guiInput: GuiInfraI.publishSitePart,
+    runGui: GuiInfra.publishSitePart,
+    run: (ctx, agent, input) => GuiInfra.publishSitePart(ctx, agentPrincipal(agent, 'rest'), input),
+    doc: {
+      summary: 'Publish one site part now. Undo restores the previous live version.',
+      what: 'Puts the current menu, header, footer or banner draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes it offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the part, this sends that change instead of writing a second undo row.',
+      useWhen: ['The person asked to publish this menu, header, footer or banner.'],
+      dontUseWhen: ['You staged the edit in an open change: publish_change sends that change.', 'The part has nothing new to publish.'],
+      before: ['The site part exists and the person asked for it to go live.'],
+      effect: 'LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.',
+      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
+      example: { input: { site_part_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to publish the new banner.' }, note: 'The builder calls the same op and omits reason.' },
+    },
+  }),
+  op({
     name: 'discard_change',
     level: 'decide',
     method: 'POST',
@@ -1807,17 +1863,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     what: 'Saves backup settings for the install.',
   }),
   guiOnly({
-    name: 'publish_page',
-    level: 'draft',
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/pages/publish',
-    input: GuiContentI.publishPage,
-    runGui: GuiContent.publishPage,
-    summary: 'Publish a page from the builder.',
-    what: 'Queues a page publish. Also used by the legacy /submit path.',
-  }),
-  guiOnly({
     name: 'checkpoint_page',
     level: 'draft',
     action: 'edit_sections',
@@ -1966,17 +2011,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.editSitePart,
     summary: 'Replace a site part draft document.',
     what: 'One replace op with the full validated doc.',
-  }),
-  guiOnly({
-    name: 'publish_site_part',
-    level: 'draft',
-    action: 'edit_menu',
-    method: 'POST',
-    path: '/gui/site-parts/publish',
-    input: GuiInfraI.publishSitePart,
-    runGui: GuiInfra.publishSitePart,
-    summary: 'Publish a site part from the builder.',
-    what: 'Queues a site-part publish. Also used by legacy /submit.',
   }),
   guiOnly({
     name: 'list_site_part_versions',
