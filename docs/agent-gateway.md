@@ -197,7 +197,7 @@ Listing is not a permission. A hidden tool is callable, and a listed one still c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 109 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 110 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
 - `get_site.personality` and `sitebuilder://soul` are the tone of voice. `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.
@@ -237,7 +237,7 @@ Kept on purpose:
 - **Keep minted secrets out of training data.** Minted secrets come back in the AI's reply, so they sit in the chat history and in the AI provider's logs. Run agents that hold an admin or operator token on a provider or plan that does not train on your chats and keeps little or no data (zero data retention where offered), give minted tokens an expiry, and rotate or revoke one if a chat may have leaked.
 - **A token cannot change its own access, rules, limits, expiry or address list, or un-pause itself,** because that would undo the owner's deny rules. It can pause or revoke itself.
 - **Backup restore** stays the offline `npm run backup -- restore` step. `create_backup` and `list_backups` work.
-- **Undoing someone else's change regardless of its rules** (`adminUndoChange`) stays a person's action. A token undoes its own changes with `undo_change`.
+- **Admin undo of another principal's change** (`admin_undo_change`) needs `settings.manage` (same as the builder). An admin token may call it over MCP/REST; a publisher is forbidden. A token undoes its own changes with `undo_change`.
 - **Core rules that bind everyone**: only an operator grants the operator flag, demo-mode limits, and the last-admin rule.
 
 ## The 3am takedown, as it looks

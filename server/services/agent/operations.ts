@@ -1366,6 +1366,7 @@ gui('list_preview_links', GuiContent.listPreviewLinks as Operation['runGui'], Gu
 gui('create_preview_link', GuiContent.createPreviewLink as Operation['runGui'], GuiContentI.createPreviewLink)
 gui('revoke_preview_link', GuiContent.revokePreviewLink as Operation['runGui'], GuiContentI.revokePreviewLink)
 gui('revoke_all_preview_links', GuiContent.revokeAllPreviewLinks as Operation['runGui'], GuiContentI.revokeAllPreviewLinks)
+gui('admin_undo_change', GuiContent.adminUndoAgentChange as Operation['runGui'], GuiContentI.adminUndoAgentChange)
 
 gui('add_site_part', GuiInfra.addSitePart as Operation['runGui'], GuiInfraI.addSitePart)
 gui('list_media', GuiInfra.listMedia as Operation['runGui'], GuiInfraI.listMedia)
@@ -1704,20 +1705,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiContent.getAgentChange,
     summary: 'Read one agent change as an admin.',
     what: 'Full change view for Settings › Agent changes.',
-  }),
-  guiOnly({
-    // ADR 0005 / 0029: every change is a user change; keep the old name as an alias.
-    name: 'admin_undo_change',
-    aliases: ['admin_undo_agent_change'],
-    undo: exemptUndo('Is the admin undo path for changes; not itself snapshotted.'),
-    level: 'manage',
-    action: 'manage_settings',
-    method: 'POST',
-    path: '/gui/agent/changes/undo',
-    input: GuiContentI.adminUndoAgentChange,
-    runGui: GuiContent.adminUndoAgentChange,
-    summary: 'Undo a published change as an admin.',
-    what: 'Publishes the undo immediately as the admin (content or snapshot).',
   }),
   guiOnly({
     name: 'restore_page_from_bin',
