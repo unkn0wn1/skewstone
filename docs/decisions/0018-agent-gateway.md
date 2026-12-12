@@ -2,6 +2,7 @@
 
 - **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built, see [agent-gateway-plan.md](../agent-gateway-plan.md)).
 - **Date:** 2026-11-20
+- **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them.
 
 ## Context
 
