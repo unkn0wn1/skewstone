@@ -784,7 +784,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       return { ok: true, page_id: p.id, note: 'The page is in the bin. Undo this change to restore it; list_pages with deleted: true shows the bin.' }
     },
     summary: 'Move a page to the bin (taking it offline if it was live).',
-    what: 'Bins the page. A live page goes offline first. Undo with undo_change (restores the prior live version when it was published). List the bin with list_pages deleted: true.',
+    what: 'Bins the page. A live page goes offline first. Undo with undo_change: restores the prior live version when the old address is free; if the path or parent is taken, comes back as a draft at a free address. List the bin with list_pages deleted: true.',
     use: 'The person asked to delete a page.', not: 'You only want it offline (unpublish_page).',
     effect: 'LIVE. A live page goes offline after the rebuild; the page is in the bin at once.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
   }),
