@@ -44,6 +44,7 @@ import {
   updateSettingsUndo,
   updateSoulUndo,
 } from './undo-settings-brand'
+import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1478,7 +1479,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'archive_embed',
-    undo: todoUndo('page types, redirects and embeds'),
+    undo: archiveEmbedUndo,
     level: 'manage',
     action: 'manage_embeds',
     method: 'POST',

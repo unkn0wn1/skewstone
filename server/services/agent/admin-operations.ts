@@ -56,6 +56,12 @@ import {
   updateSettingsUndo,
   updateSoulUndo,
 } from './undo-settings-brand'
+import {
+  createEmbedUndo,
+  createRedirectUndo,
+  deleteRedirectUndo,
+  publishPageTypeUndo,
+} from './undo-page-types-redirects-embeds'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -569,7 +575,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'publish_page_type', aliases: ['make_page_type_live'], action: 'manage_brand', path: '/manage/page-types/publish', input: z.object({ ...I.pageTypeRef, note, reason }).strict(),
-    undo: todoUndo('page types, redirects and embeds'),
+    undo: publishPageTypeUndo,
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); return publishLimited(ctx, agent, () => publishTemplate(ctx, actorOf(agent), row.id, { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish a page type draft.', what: 'Runs the same publish as the page type screen, as the token owner.',
     use: 'The person confirmed the page type draft should go live.', not: 'There is no draft.', effect: 'LIVE. The page type changes at once.', returns: '`publishId`, `summary`, `warnings`.',
@@ -720,7 +726,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_redirect', action: 'manage_redirects', path: '/manage/redirects/create', input: I.createRedirect,
-    undo: todoUndo('page types, redirects and embeds'),
+    undo: createRedirectUndo,
     run: (ctx, agent, i) => createRedirect(ctx, actorOf(agent), { fromPath: i.from_path, toPath: i.to_path, statusCode: i.status_code }),
     summary: 'Add a redirect from an old address to a new one.', what: 'Creates a 301 (default) or 302 redirect. Loops and the home page are refused.',
     use: 'The person moved or removed a page and wants the old address to forward.', not: 'The address is still a live page.', effect: 'LIVE. The redirect works after the next rebuild.', returns: 'The redirect.',
@@ -728,7 +734,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'delete_redirect', action: 'manage_redirects', path: '/manage/redirects/delete', input: z.object({ redirect_id: ident('The redirect id from list_redirects.', 'rdr_01K...'), reason }).strict(),
-    undo: todoUndo('page types, redirects and embeds'),
+    undo: deleteRedirectUndo,
     run: (ctx, agent, input) => deleteRedirect(ctx, actorOf(agent), input.redirect_id),
     summary: 'Delete a redirect.', what: 'Removes the redirect; the old address then 404s unless a page uses it.', use: 'The person asked to remove a redirect.', not: 'You want to change where it goes (delete and create again).',
     effect: 'LIVE. Applies after the next rebuild.', returns: 'The result.', hint: HINT_DELETE_REDIRECT(), example: { redirect_id: 'rdr_01K...', reason: 'The owner asked to remove it.' },
@@ -741,7 +747,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_embed', action: 'manage_embeds', path: '/manage/embeds/create', input: I.createEmbed,
-    undo: todoUndo('page types, redirects and embeds'),
+    undo: createEmbedUndo,
     run: (ctx, agent, input) => createEmbed(ctx, actorOf(agent), input),
     summary: 'Register an embed or donation form.',
     what: 'Registers an embed for sections.',
