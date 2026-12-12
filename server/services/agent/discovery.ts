@@ -58,6 +58,8 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   add_memory: null,
   delete_memory: null,
   get_job: null,
+  // Own bell rows. No role gate: the query is the signed-in person, same as the builder.
+  list_notifications: null,
   list_ops: null,
   describe_op: null,
 }

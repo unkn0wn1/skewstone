@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **119** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **120** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **119** tools
 | `approve_media_crop` | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
 | `suggest_media_alt` | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
 | `suggest_media_alt_batch` | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| `list_notifications` | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | `publish_change` | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `discard_change` | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `undo_change` | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |

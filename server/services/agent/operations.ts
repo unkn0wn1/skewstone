@@ -32,6 +32,7 @@ import { GuiContent, GuiContentI } from './gui-content'
 import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
+import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
@@ -1092,6 +1093,25 @@ export const OPERATIONS: Operation[] = [
     },
   }),
 
+  op({
+    name: 'list_notifications',
+    level: 'read',
+    method: 'GET',
+    path: '/notifications',
+    input: z.object({}).strict(),
+    run: (ctx, agent) => listNotificationsFor(ctx, agent.actor),
+    doc: {
+      summary: 'List in-app notifications for the person this token acts as.',
+      what: 'The same rows as the builder bell: publishes, failures, rollbacks, agent pauses and the rest, newest first, up to 50. Only that person\'s rows on this site. There is no role gate.',
+      useWhen: ['The person asks what they were notified about.', 'A publish or backup may have failed and you need the message.'],
+      dontUseWhen: ['You want the audit log (read_audit_log) or agent changes (list_changes).', 'You want another person\'s notifications. Those are not returned.'],
+      before: [],
+      effect: READ_EFFECT,
+      returns: '`items` (id, kind, message, targetType, targetId, readAt, createdAt).',
+      example: { input: {}, note: 'The owner\'s own notifications.' },
+    },
+  }),
+
   // ------------------------------------------------------------------ decide
   op({
     name: 'publish_change',
@@ -1432,6 +1452,7 @@ gui('approve_media_crop', GuiInfra.approveCrop as Operation['runGui'], GuiInfraI
 gui('suggest_media_alt', GuiInfra.suggestAlt as Operation['runGui'], GuiInfraI.suggestAlt)
 gui('suggest_media_alt_batch', GuiInfra.suggestAltBatch as Operation['runGui'], GuiInfraI.suggestAltBatch)
 gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listReleases)
+gui('list_notifications', GuiMisc.listNotifications as Operation['runGui'], GuiMiscI.listNotifications)
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
@@ -1902,16 +1923,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.installPluginArchive,
     summary: 'Install a plugin from a multipart archive.',
     what: 'Route parses multipart; this op receives the archive buffer.',
-  }),
-  guiOnly({
-    name: 'list_notifications',
-    level: 'read',
-    method: 'GET',
-    path: '/gui/notifications',
-    input: GuiMiscI.listNotifications,
-    runGui: GuiMisc.listNotifications,
-    summary: 'List notifications for the signed-in person.',
-    what: 'Bell dropdown rows for the builder.',
   }),
   guiOnly({
     name: 'list_agent_audit',

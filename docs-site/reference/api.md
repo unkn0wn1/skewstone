@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **119** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **120** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **119** o
 | `POST` | `/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
 | `POST` | `/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
 | `POST` | `/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| `GET` | `/notifications` | List in-app notifications for the person this token acts as. |
 | `POST` | `/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `POST` | `/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `POST` | `/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |

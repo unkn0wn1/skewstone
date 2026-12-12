@@ -5698,6 +5698,60 @@
         }
       }
     },
+    "/notifications": {
+      "get": {
+        "operationId": "list_notifications",
+        "summary": "List in-app notifications for the person this token acts as.",
+        "description": "List in-app notifications for the person this token acts as. The same rows as the builder bell: publishes, failures, rollbacks, agent pauses and the rest, newest first, up to 50. Only that person's rows on this site. There is no role gate.\nUse when: The person asks what they were notified about. A publish or backup may have failed and you need the message.\nNot when: You want the audit log (read_audit_log) or agent changes (list_changes). You want another person's notifications. Those are not returned.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items` (id, kind, message, targetType, targetId, readAt, createdAt).\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items` (id, kind, message, targetType, targetId, readAt, createdAt).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
     "/changes/{change_id}/publish": {
       "post": {
         "operationId": "publish_change",
