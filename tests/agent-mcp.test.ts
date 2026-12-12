@@ -7,6 +7,7 @@ import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
 import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, toolDescription } from '../server/services/agent/operations'
+import { listOpsFor } from '../server/services/agent/discovery'
 import { SIGNUP, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>, id: number | string = 1): RpcRequest => ({ jsonrpc: '2.0', id, method, params })
@@ -123,7 +124,9 @@ describe('MCP protocol', () => {
     expect(tools.map((t: any) => t.name)).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
     expect(tools.length).toBe(toolList().length)
     const all = (handleRpc(w.ctx, w.agent, rpc('tools/list'), { groups: TOOL_GROUPS }) as any).result.tools
-    expect(all.map((t: any) => t.name)).toEqual(OPERATIONS.map((o) => o.name))
+    // Role-filtered: same canCallOperation set as list_ops (admin world has no operator → no get_system_status).
+    expect(all.map((t: any) => t.name)).toEqual(listOpsFor(w.agent, OPERATIONS).ops.map((o) => o.name))
+    expect(all.map((t: any) => t.name)).not.toContain('get_system_status')
     expect(tools.find((t: any) => t.name === 'get_site').annotations.readOnlyHint).toBe(true)
     const contentList = toolList(DEFAULT_TOOL_GROUPS)
     expect(contentList.find((t) => t.name === 'publish_change')!.annotations.destructiveHint).toBe(true)
