@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** (this PR): `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). Still open: page brief, `get_media` / `update_media`, notifications, agent presets, and more. ADR 0005 parity gaps.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). Still open: page brief, `get_media` / `update_media`, notifications, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -83,8 +83,8 @@
 | `edit_site_part` | none | Replace a site part draft document. |
 | `publish_site_part` | none | Publish a site part from the builder. |
 | `list_site_part_versions` | none | List versions of a site part. |
-| ~~`list_domains`~~ | `list_domains` on MCP | **Fixed** (this PR): ADMIN_OPERATIONS, `settings.manage`. |
-| ~~`change_domain`~~ | `change_domain` on MCP | **Fixed** (this PR): ADMIN_OPERATIONS, `settings.manage`. Exempt undo (DNS / edge). |
+| ~~`list_domains`~~ | `list_domains` on MCP | **Fixed** in #177: ADMIN_OPERATIONS, `settings.manage`. |
+| ~~`change_domain`~~ | `change_domain` on MCP | **Fixed** in #177: ADMIN_OPERATIONS, `settings.manage`. Exempt undo (DNS / edge). |
 | `list_sites` | none | List sites the person can switch to. |
 | `create_site` | none | Provision a new site (operators). |
 | `get_media` | none | Still open. Builder inspector (usage and crops). `list_media` is the MCP read. |
@@ -253,6 +253,6 @@
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
 4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. `get_media` and `update_media` stay GUI-only: `update_media` writes the same alt and focal fields as `set_alt_text` and `set_media_focal_point`; `get_media` is the builder inspector (usage and crops) beside `list_media`. Not this slice.
-5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (this PR). `list_sites` and `create_site` stay GUI-only: switching and provisioning sites is the upcoming person-scoped token redesign, not this site's settings.
+5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (#177). `list_sites` and `create_site` stay GUI-only: switching and provisioning sites is the upcoming person-scoped token redesign, not this site's settings.
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
