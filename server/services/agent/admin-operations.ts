@@ -21,6 +21,7 @@ import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
 import { getSoul, saveSoul } from '../soul'
+import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify, listAudit, jobStatus, listBackups, startBackup } from '../site-admin'
 import { updateUser } from '../users'
 import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, TOKEN_DEFAULT_EXPIRY_DAYS, updateAgentToken } from './tokens'
@@ -58,7 +59,9 @@ import { inviteUserUndo, setAgentsPausedUndo, updateUserUndo } from './undo-user
 import { deletePageUndo } from './undo-pages'
 import { unpublishPageUndo } from './undo-unpublish'
 import {
+  approveSoulProposalUndo,
   publishBrandUndo,
+  rejectSoulProposalUndo,
   setAgentAlertsUndo,
   updateSettingsUndo,
   updateSoulUndo,
@@ -117,6 +120,21 @@ const I = {
   writeSecret: z.object({ name: z.enum(USER_SECRET_NAMES), value: z.string().min(1).max(4000).meta({ description: 'The new secret value. It is stored encrypted and can never be read back.' }), reason }).strict(),
   setAgentAlerts: z.object({ url: z.string().max(500).nullable().meta({ description: 'The https address that receives alerts, or null to turn alerts off.' }), events: z.array(z.enum(['published', 'blocked', 'token_paused'])).max(3), secret: z.string().min(8).max(200).nullable().optional().meta({ description: 'Signing secret (write-only). A string sets it, null removes it, leave out to keep it.' }), reason }).strict(),
   sendTestEmail: z.object({ to: z.string().trim().toLowerCase().max(254).optional().meta({ description: 'Where to send it. Default: the owner\'s own address.' }), reason }).strict(),
+  approveSoulProposal: z
+    .object({
+      proposal_id: ident('The proposal id from list_soul_proposals.', 'sp_01K...'),
+      overwrite: z.boolean().optional().meta({ description: 'True only after you have read the diff against the current personality and still want this text.' }),
+      current_hash: z.string().max(128).nullable().optional().meta({ description: 'currentHash from list_soul_proposals. Send it with overwrite so a change made after you looked is not overwritten.' }),
+      reason,
+    })
+    .strict(),
+  rejectSoulProposal: z
+    .object({
+      proposal_id: ident('The proposal id from list_soul_proposals.', 'sp_01K...'),
+      note: z.string().trim().max(500).optional().meta({ description: 'Optional note stored with the rejection, under 500 characters.' }),
+      reason,
+    })
+    .strict(),
   listUsers: none,
   inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
   updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional(), reason }).strict(),
@@ -380,6 +398,50 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. Saved at once.', returns: '`stripped_length`, `limit`, `is_default`.', hint: ' Not enforced, just good practice: show the person the new text before saving.',
     example: { text: 'Be warm and brief. Use British spelling.', reason: 'The owner asked for a warmer, shorter voice.' },
     errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
+  }),
+  m({
+    name: 'get_soul', action: 'manage_settings', read: true, path: '/manage/soul', input: none,
+    run: (ctx, agent) => { need(agent, 'settings.manage', 'read the AI personality'); return getSoul(ctx) },
+    summary: 'Read the full AI personality, comments included.',
+    what: 'The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.',
+    use: 'Before update_soul, or when the person asks what the personality says, including the comments.', not: 'You only need the stripped voice the assistant uses (get_site.personality).',
+    returns: '`text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.', example: {},
+  }),
+  m({
+    name: 'list_soul_proposals', action: 'manage_settings', read: true, path: '/soul/proposals', input: none,
+    run: (ctx, agent) => listSoulProposals(ctx, actorOf(agent)),
+    summary: 'List leftover AI personality proposals.',
+    what: 'Pending proposals (with the proposed text) and the 20 newest decided ones. Nothing creates new proposals: update_soul saves at once. These rows are from before 2 Dec 2026.',
+    use: 'The person asks what old personality proposals are still waiting.', not: 'You want to change the voice now (update_soul).',
+    returns: '`proposals`, `currentHash`, `currentText`.', example: {},
+  }),
+  m({
+    name: 'approve_soul_proposal', action: 'manage_settings', path: '/soul/proposals/approve', input: I.approveSoulProposal,
+    undo: approveSoulProposalUndo,
+    run: (ctx, agent, input) => approveSoulProposal(ctx, actorOf(agent), input.proposal_id, { overwrite: input.overwrite, currentHash: input.current_hash }),
+    summary: 'Approve a leftover AI personality proposal.',
+    what: 'Saves the proposed text as the personality and marks the proposal approved. A stale proposal (the personality changed since) needs overwrite, and current_hash must still match what list_soul_proposals showed.',
+    use: 'An admin asked you to apply one of the leftover proposals.', not: 'You are writing a new personality (update_soul). The proposal is not pending.',
+    effect: 'LIVE. The personality changes at once.', returns: 'The saved personality view, plus `proposalId` and `status` ("approved").',
+    hint: ' Not enforced, just good practice: show the person the proposed text before approving.',
+    example: { proposal_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to apply this leftover personality proposal.' },
+    errors: {
+      forbidden: 'Only someone who may manage settings can approve. An editor is refused.',
+      conflict: 'The proposal is stale, or the personality changed again after current_hash was taken.',
+      invalid_state: 'The proposal is not pending.',
+      validation_failed: 'The proposed text is over the personality limit.',
+    },
+  }),
+  m({
+    name: 'reject_soul_proposal', action: 'manage_settings', path: '/soul/proposals/reject', input: I.rejectSoulProposal,
+    undo: rejectSoulProposalUndo,
+    run: (ctx, agent, input) => rejectSoulProposal(ctx, actorOf(agent), input.proposal_id, { note: input.note }),
+    summary: 'Reject a leftover AI personality proposal.',
+    what: 'Marks the proposal rejected. The live personality does not change.',
+    use: 'An admin asked you to close a leftover proposal without using its text.', not: 'You want to change the voice (update_soul) or apply the proposal (approve_soul_proposal).',
+    effect: 'LIVE. The proposal is closed. The personality is unchanged.', returns: '`proposalId`, `status` ("rejected").',
+    example: { proposal_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', note: 'Not our voice.', reason: 'The owner asked to reject this leftover proposal.' },
+    errors: { forbidden: 'Only someone who may manage settings can reject.', invalid_state: 'The proposal is not pending.', validation_failed: 'The note is over 500 characters.' },
   }),
   m({
     name: 'set_agent_alerts', action: 'manage_settings', path: '/manage/agent-alerts', input: I.setAgentAlerts,

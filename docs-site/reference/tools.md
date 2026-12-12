@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **110** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **114** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -59,6 +59,10 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **110** tools
 | `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| `get_soul` | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
+| `list_soul_proposals` | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
+| `approve_soul_proposal` | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
+| `reject_soul_proposal` | site_admin | manage | `POST /agent/v1/soul/proposals/reject` | Reject a leftover AI personality proposal. |
 | `set_agent_alerts` | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
 | `send_test_email` | site_admin | manage | `POST /agent/v1/manage/mail/test` | Send a test email through the site's mail setup. |
 | `test_ai_connection` | site_admin | manage | `POST /agent/v1/manage/ai/test` | Check that the AI provider settings work. |

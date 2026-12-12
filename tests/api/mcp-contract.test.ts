@@ -152,6 +152,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('update_settings')
       expect(adminNames).toContain('invite_user')
       expect(adminNames).toContain('admin_undo_change')
+      expect(adminNames).toContain('get_soul')
+      expect(adminNames).toContain('approve_soul_proposal')
       expect(adminNames).not.toContain('load_tools')
 
       const pubListed = await pubClient.listTools()
@@ -161,6 +163,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('update_settings')).toBe(false)
       expect(pubNames.has('invite_user')).toBe(false)
       expect(pubNames.has('admin_undo_change')).toBe(false)
+      expect(pubNames.has('get_soul')).toBe(false)
+      expect(pubNames.has('approve_soul_proposal')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()

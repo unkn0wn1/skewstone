@@ -117,6 +117,12 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - `embed.manage`, `media.delete` and `review.read` move down to Editor. Publishers still cannot manage forms and embeds, bin media, or read the publish history.
 - Settings stay Admin, as in the sixth amendment.
 
+## Amendment, 12 December 2026: soul proposals on MCP
+
+- **Parity.** Reading the personality and deciding leftover proposals (rows from before 2 Dec 2026; nothing creates new ones) are ordinary admin tools. `get_soul`, `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal` live in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the builder used. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs are snake_case (`current_hash`); the builder body stays `currentHash` and omits `reason`.
+- **Tokens.** An admin token may read the full personality and approve or reject a leftover proposal over MCP/REST. A publisher token is forbidden exactly like a publisher session. New personality text still goes through `update_soul`.
+- **Undo.** Approve and reject are snapshot (ADR 0029). Undo of an approval restores the prior personality and the proposal's prior status.
+
 ## Amendment, 12 December 2026: `admin_undo_change` on MCP
 
 - **Parity.** Full equality of tools (third amendment) covers admin undo. `admin_undo_change` lives in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the GUI used. The GUI calls the shared op (`allowGui` / `runGui`); there is no GUI-only twin.

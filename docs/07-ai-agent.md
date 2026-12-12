@@ -93,7 +93,7 @@ This is the one place the agent produces code, and it never reaches the live sit
 
 ## Personality
 
-Admins edit the assistant's voice in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 48,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text or the connection test. An agent token whose owner may manage settings updates it with `update_soul`, which applies at once like a save in the builder.
+Admins edit the assistant's voice in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 48,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text or the connection test. An agent token whose owner may manage settings reads it with `get_soul` and updates it with `update_soul`, which applies at once like a save in the builder. Leftover proposals from before direct saves are `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal`.
 
 ## Model and cost
 

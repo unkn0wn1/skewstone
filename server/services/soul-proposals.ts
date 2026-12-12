@@ -1,6 +1,6 @@
 // Personality proposals made before 2 Dec 2026, when an agent could only propose a personality and a person approved it.
 // Agents now change the personality directly (update_soul), as their owner. This module keeps the old pending rows
-// readable and decidable on Settings, AI personality; nothing creates new ones.
+// readable and decidable (Settings and the same MCP tools); nothing creates new ones.
 import { and, desc, eq, ne } from 'drizzle-orm'
 import { can } from '../../shared/roles'
 import { DEFAULT_SOUL, SOUL_CHAR_LIMIT, soulBudgetError, stripSoulComments } from '../../shared/soul'
