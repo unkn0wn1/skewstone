@@ -5,8 +5,8 @@ import { PREVIEW_LINK_SUBJECTS } from '../../../db/schema'
 
 const schema = z
   .object({
-    subjectType: z.enum(PREVIEW_LINK_SUBJECTS),
-    subjectId: z.string().min(1).max(80),
+    subject_type: z.enum(PREVIEW_LINK_SUBJECTS),
+    subject_id: z.string().min(1).max(80),
     days: z.number().int().min(1).max(30).default(7),
     label: z.string().trim().max(80).nullable().optional(),
   })

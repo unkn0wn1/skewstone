@@ -28,7 +28,7 @@ describe('page types, redirects and embeds snapshot undo', () => {
     const key = 'undo-ptype'
     callOperation(w.ctx, w.agent, 'define_page_type', {
       key,
-      rules: { label: 'Undo base', allowedBlocks: ['RichText', 'Hero'], requiredBlocks: [], startingBlocks: [] },
+      rules: { label: 'Undo base', allowed_blocks: ['RichText', 'Hero'], required_blocks: [], starting_blocks: [] },
       reason: REASON,
     })
     callOperation(w.ctx, w.agent, 'publish_page_type', { key, reason: REASON })

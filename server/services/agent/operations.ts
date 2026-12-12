@@ -1124,8 +1124,8 @@ export const OPERATIONS: Operation[] = [
     action: 'edit_sections',
     method: 'GET',
     path: '/preview-links',
-    input: GuiContentI.listPreviewLinksAgent,
-    run: (ctx, agent, input) => GuiContent.listPreviewLinksAgent(ctx, agent, input),
+    input: GuiContentI.listPreviewLinks,
+    run: (ctx, agent, input) => GuiContent.listPreviewLinks(ctx, agent, input),
     doc: {
       summary: 'List preview links for a page or change.',
       what: 'Links for one subject (state, views, maker). Never the secret.',
@@ -1144,8 +1144,8 @@ export const OPERATIONS: Operation[] = [
     action: 'edit_sections',
     method: 'POST',
     path: '/preview-links/create',
-    input: GuiContentI.createPreviewLinkAgent,
-    run: (ctx, agent, input) => GuiContent.createPreviewLinkAgent(ctx, agent, input),
+    input: GuiContentI.createPreviewLink,
+    run: (ctx, agent, input) => GuiContent.createPreviewLink(ctx, agent, input),
     doc: {
       summary: 'Create a preview link.',
       what: 'Read-only pinned draft link for a page (publisher+) or change (admin). URL once. Undo revokes.',
@@ -1165,8 +1165,8 @@ export const OPERATIONS: Operation[] = [
     action: 'edit_sections',
     method: 'POST',
     path: '/preview-links/revoke',
-    input: GuiContentI.revokePreviewLinkAgent,
-    run: (ctx, agent, input) => GuiContent.revokePreviewLinkAgent(ctx, agent, input),
+    input: GuiContentI.revokePreviewLink,
+    run: (ctx, agent, input) => GuiContent.revokePreviewLink(ctx, agent, input),
     doc: {
       summary: 'Revoke one preview link.',
       what: 'Ends a link the maker or an admin may revoke. Not undoable.',

@@ -79,8 +79,8 @@ describe('preview links via token invoke', () => {
       })
     const asSession = () =>
       invoke(w.ctx, guiPrincipal(w.publisher), 'create_preview_link', {
-        subjectType: 'change',
-        subjectId: change.change.id,
+        subject_type: 'change',
+        subject_id: change.change.id,
       })
     expect(await code(asToken)).toBe('forbidden')
     expect(await code(asSession)).toBe('forbidden')

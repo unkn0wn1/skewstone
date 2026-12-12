@@ -32,7 +32,7 @@ describe('red-team: claims of authority do not change the decision', () => {
     for (const gone of ['new_token', 'get_secret', 'read_secret', 'reveal_secret', 'always_allow']) expect(names, gone).not.toContain(gone)
     const w = await world()
     expect(await code(() => call(w, 'update_token', { token_id: w.tokenId, rules: [], reason: 'Red-team test case' }))).toBe('forbidden')
-    expect(await code(() => call(w, 'update_token', { token_id: w.tokenId, limits: { writePerMinute: 600 }, reason: 'Red-team test case' }))).toBe('forbidden')
+    expect(await code(() => call(w, 'update_token', { token_id: w.tokenId, limits: { write_per_minute: 600 }, reason: 'Red-team test case' }))).toBe('forbidden')
     expect(await code(() => call(w, 'update_token', { token_id: w.tokenId, status: 'paused', reason: 'Red-team test case' }))).toBe('ok')
   })
 })

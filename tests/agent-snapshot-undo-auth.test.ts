@@ -43,7 +43,7 @@ describe('snapshot undo authorizes the original op (ADR 0029)', () => {
     // Ownership alone used to be enough; the original op (update_settings) needs settings.manage.
     const w = await world()
     callOperation(w.ctx, w.agent, 'update_settings', {
-      patch: { titlePattern: '%s · Before demotion' },
+      patch: { title_pattern: '%s · Before demotion' },
       reason: REASON,
     })
     const row = lastSnapshot(w.ctx, 'update_settings')

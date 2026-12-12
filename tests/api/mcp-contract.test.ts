@@ -45,6 +45,7 @@ async function untilPublished(secret: string, changeId: string) {
   throw new Error(`change ${changeId} did not publish`)
 }
 
+/** Property names under JSON Schema `properties` must be snake_case (nested included). Schema keywords are ignored. */
 function assertSnakeCaseKeys(value: unknown, path: string, failures: string[]) {
   if (!value || typeof value !== 'object') return
   if (Array.isArray(value)) {
@@ -52,23 +53,16 @@ function assertSnakeCaseKeys(value: unknown, path: string, failures: string[]) {
     return
   }
   const obj = value as Record<string, unknown>
-  for (const [key, child] of Object.entries(obj)) {
-    if (key === 'properties' || key === 'required' || key === 'examples') {
-      if (key === 'properties' && child && typeof child === 'object' && !Array.isArray(child)) {
-        for (const prop of Object.keys(child as object)) {
-          if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(prop) && !prop.startsWith('$')) {
-            failures.push(`${path}.properties.${prop}`)
-          }
-          assertSnakeCaseKeys((child as Record<string, unknown>)[prop], `${path}.properties.${prop}`, failures)
-        }
-      } else {
-        assertSnakeCaseKeys(child, `${path}.${key}`, failures)
+  if (obj.properties && typeof obj.properties === 'object' && !Array.isArray(obj.properties)) {
+    for (const prop of Object.keys(obj.properties as object)) {
+      if (!/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(prop) && !prop.startsWith('$')) {
+        failures.push(`${path}.properties.${prop}`)
       }
-      continue
+      assertSnakeCaseKeys((obj.properties as Record<string, unknown>)[prop], `${path}.properties.${prop}`, failures)
     }
-    if (/[A-Z]/.test(key) && key !== 'additionalProperties') {
-      failures.push(`${path}.${key}`)
-    }
+  }
+  for (const [key, child] of Object.entries(obj)) {
+    if (key === 'properties') continue
     assertSnakeCaseKeys(child, `${path}.${key}`, failures)
   }
 }
@@ -186,8 +180,7 @@ describe('MCP contract over Streamable HTTP', () => {
       const parsed = o.input.safeParse(o.doc.example.input)
       expect(parsed.success, `${o.name} example: ${parsed.success ? '' : parsed.error.message}`).toBe(true)
     }
-    const topLevelCamel = casingFailures.filter((f) => /^[a-z0-9_]+\.properties\.[A-Za-z0-9]+$/.test(f))
-    expect(topLevelCamel, topLevelCamel.join(', ')).toEqual([])
+    expect(casingFailures, casingFailures.join(', ')).toEqual([])
     expect(byName.size).toBe(OPERATIONS.length)
   })
 

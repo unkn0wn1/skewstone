@@ -23,18 +23,18 @@ describe('preview links over HTTP', () => {
     const page = (await admin.post('/pages', { title: 'Embargoed appeal', template: 'standard' })).body.page
     await admin.post(`/pages/${page.id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Not public until Monday.') } } }] })
 
-    const off = await admin.post('/preview-links', { subjectType: 'page', subjectId: page.id })
+    const off = await admin.post('/preview-links', { subject_type: 'page', subject_id: page.id })
     expect(off.status).toBe(409)
     expect((await admin.get('/preview-links/status')).body).toEqual({ enabled: false, serverOff: false, configured: true })
 
     expect((await admin.patch('/settings', { previewLinks: { enabled: true } })).status).toBe(200)
-    const made = await admin.post('/preview-links', { subjectType: 'page', subjectId: page.id, days: 7, label: 'Trustees' })
+    const made = await admin.post('/preview-links', { subject_type: 'page', subject_id: page.id, days: 7, label: 'Trustees' })
     expect(made.status).toBe(200)
     const url = made.body.url as string
     expect(url).toMatch(/^https:\/\/preview\.example\.org\/s\/[A-Za-z0-9_-]{43}$/)
     const path = new URL(url).pathname
 
-    const list = await admin.get(`/preview-links?subjectType=page&subjectId=${page.id}`)
+    const list = await admin.get(`/preview-links?subject_type=page&subject_id=${page.id}`)
     expect(list.body.links).toHaveLength(1)
     expect(JSON.stringify(list.body)).not.toContain(path.slice(3))
 
@@ -63,7 +63,7 @@ describe('preview links over HTTP', () => {
   it('an admin can end every link at once', async () => {
     const page = (await admin.post('/pages', { title: 'Another draft', template: 'standard' })).body.page
     await admin.post(`/pages/${page.id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Draft words.') } } }] })
-    const a = (await admin.post('/preview-links', { subjectType: 'page', subjectId: page.id })).body.url as string
+    const a = (await admin.post('/preview-links', { subject_type: 'page', subject_id: page.id })).body.url as string
     const all = await admin.post('/preview-links/revoke-all', {})
     expect(all.body.revoked).toBeGreaterThanOrEqual(1)
     expect((await asPreviewHost(new URL(a).pathname)).status).toBe(404)

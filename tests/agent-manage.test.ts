@@ -50,7 +50,7 @@ describe('what exists', () => {
 describe('an admin owner', () => {
   it('changes settings and the domain, and the change is audited with the token', async () => {
     const w = await world()
-    const r = call(w, 'update_settings', { patch: { name: 'Renamed charity', primaryDomain: 'example.org' } })
+    const r = call(w, 'update_settings', { patch: { name: 'Renamed charity', primary_domain: 'example.org' } })
     expect(r.name ?? r.settings?.name).toBeTruthy()
     const row = w.ctx.db.select().from(sites).where(eq(sites.id, w.ctx.siteId)).get()!
     expect(row.name).toBe('Renamed charity')
