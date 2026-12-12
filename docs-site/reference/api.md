@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **121** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **122** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -66,6 +66,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **121** o
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `GET` | `/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
+| `GET` | `/manage/agent/audit` | List agent audit events on this site, newest first. |
 | `GET` | `/manage/soul` | Read the full AI personality, comments included. |
 | `GET` | `/soul/proposals` | List leftover AI personality proposals. |
 | `POST` | `/soul/proposals/approve` | Approve a leftover AI personality proposal. |

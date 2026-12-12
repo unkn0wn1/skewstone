@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `121` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `122` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). `list_agent_audit` stays GUI-only (the admin-screen ban on `requireAdmin` is unchanged). Page briefs stay GUI-only: `build_page_brief` creates a draft page outside the change log, and ADR 0029 needs a decision on whether undo deletes that page after later edits or a publish. Still open: `get_media` / `update_media`, agent presets, and more. ADR 0005 parity gaps.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). Page briefs stay GUI-only: `build_page_brief` creates a draft page outside the change log, and ADR 0029 needs a decision on whether undo deletes that page after later edits or a publish. Still open: `get_media` / `update_media`, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -98,7 +98,7 @@
 | `get_page_brief` | none | Left GUI-only with the rest of the brief. |
 | `answer_page_brief` | none | Left GUI-only. Billable turn; stores answers. |
 | `build_page_brief` | none | Left GUI-only. Creates a draft page (and sometimes a page type) outside the change log. Undo would have to decide whether that page is deleted after later edits or a publish. |
-| `list_agent_audit` | none | List agent audit events for admins. |
+| ~~`list_agent_audit`~~ | `list_agent_audit` on MCP | **Fixed** in #180: ADMIN read, `settings.manage` / `can()`. The token ban on the admin change screens is gone. |
 | ~~`agent_presets`~~ | `agent_presets` on MCP | **Fixed** in #179: ADMIN read, `settings.manage` / `can()`. |
 | `apply_page_ops` | none | Apply a batch of page draft operations (OT) from the builder. |
 | `undo_page_op` | none | Undo one page draft operation by id. |
@@ -174,6 +174,7 @@
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `agent_presets` | site_admin | read | `manage_settings` | — | yes | — |
+| `list_agent_audit` | site_admin | read | `manage_settings` | — | yes | — |
 | `get_soul` | site_admin | read | `manage_settings` | — | yes | — |
 | `list_soul_proposals` | site_admin | read | `manage_settings` | — | yes | — |
 | `approve_soul_proposal` | site_admin | manage | `manage_settings` | snapshot | yes | — |
@@ -244,9 +245,9 @@
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 121 |
-| ADMIN_OPERATIONS (subset) | 70 |
-| GUI_ONLY_OPERATIONS | 45 |
+| OPERATIONS (MCP/REST) | 122 |
+| ADMIN_OPERATIONS (subset) | 71 |
+| GUI_ONLY_OPERATIONS | 44 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 ## Proposed follow-up PRs
@@ -259,4 +260,5 @@
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
 8. ~~`list_notifications` on MCP.~~ **Done** (#178). Own rows, no role gate. Page briefs stay GUI-only: `build_page_brief` writes a page outside the change log, and ADR 0029 needs a decision before those four tools are shared.
-9. ~~`agent_presets` on MCP.~~ **Done** (#179). `settings.manage` / `can()`. `list_agent_audit` stays GUI-only.
+9. ~~`agent_presets` on MCP.~~ **Done** (#179). `settings.manage` / `can()`.
+10. ~~`list_agent_audit` on MCP; drop the `requireAdmin` token ban.~~ **Done** (#180). `settings.manage` / `can()` for a person and a token.

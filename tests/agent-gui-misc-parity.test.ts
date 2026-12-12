@@ -40,9 +40,13 @@ describe('GUI ↔ MCP can() parity (releases / agent audit)', () => {
     expect(await mcpCode(s.ctx, pubAgent, 'list_releases')).toBe('forbidden')
   })
 
-  it('admin may list_agent_audit; publisher may not', async () => {
+  it('admin may list_agent_audit on both surfaces; publisher is forbidden on both', async () => {
     const s = setup()
+    const adminAgent = authenticateAgent(s.ctx, createAgentToken(s.ctx, s.admin, { name: 'Admin audit', access: 'read', rules: [] }).secret, null)
+    const pubAgent = authenticateAgent(s.ctx, createAgentToken(s.ctx, s.publisher, { name: 'Pub audit', access: 'draft', rules: [] }).secret, null)
     expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.admin), 'list_agent_audit', {}))).toBe('ok')
+    expect(await mcpCode(s.ctx, adminAgent, 'list_agent_audit')).toBe('ok')
     expect(await codeOf(() => invoke(s.ctx, guiPrincipal(s.publisher), 'list_agent_audit', {}))).toBe('forbidden')
+    expect(await mcpCode(s.ctx, pubAgent, 'list_agent_audit')).toBe('forbidden')
   })
 })
