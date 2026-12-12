@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **117** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **119** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -60,6 +60,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **117** tools
 | `revoke_preview_link` | content | draft | `POST /agent/v1/preview-links/revoke` | Revoke one preview link. |
 | `get_settings` | site_admin | read | `GET /agent/v1/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
 | `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| `list_domains` | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
+| `change_domain` | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `get_soul` | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |

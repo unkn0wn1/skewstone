@@ -117,6 +117,13 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - `embed.manage`, `media.delete` and `review.read` move down to Editor. Publishers still cannot manage forms and embeds, bin media, or read the publish history.
 - Settings stay Admin, as in the sixth amendment.
 
+## Amendment, 12 December 2026: site domains on MCP
+
+- **Parity.** Listing and changing this site's addresses are ordinary admin tools. `list_domains` and `change_domain` live in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the builder used. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP `change_domain` takes an audit `reason` and, when marking an address failed, `fail_reason`. The builder body still sends `reason` as that failure note and omits the audit reason.
+- **Tokens.** An admin token may list and add, retarget, or remove addresses on this site over MCP/REST. A publisher token is forbidden exactly like a publisher session. Confirm and fail stay operator-only for every principal (person or token): that is the edge, not an agent ban. The old `actor.agent` throw on domain changes is removed.
+- **Undo.** `change_domain` is exempt (ADR 0029). Domain verification and the edge config are external side effects and are not restored by `undo_change`.
+- **Left in the builder.** `list_sites` and `create_site` stay GUI-only. Token site scoping is a separate change.
+
 ## Amendment, 12 December 2026: media crop and alt suggestions on MCP
 
 - **Parity.** Storing a crop and asking the configured model for alt text are ordinary media tools. `approve_media_crop`, `suggest_media_alt` and `suggest_media_alt_batch` live in `OPERATIONS` with the same `can(actor, 'media.upload')` gate the builder used (publisher and up). They have no manage action: an `edit_sections` deny rule does not close them, matching `set_alt_text`. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs add `reason`. The builder body omits it. Crop fields are already snake_case.

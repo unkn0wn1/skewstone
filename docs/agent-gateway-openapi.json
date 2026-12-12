@@ -6859,6 +6859,174 @@
         }
       }
     },
+    "/manage/domains": {
+      "get": {
+        "operationId": "list_domains",
+        "summary": "List this site's addresses and the DNS records for a new one.",
+        "description": "List this site's addresses and the DNS records for a new one. The same list as Settings, Domains: each hostname, whether it is live, and the DNS records still to create. Site #1 is read-only here (its address is Settings, General). Needs multisite.\nUse when: The person asked which addresses this site uses, or what DNS to create before an address can go live.\nNot when: The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites stays in the builder).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).\nErrors: forbidden: Only someone who may manage settings can list domains. A publisher is refused.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/domains/change": {
+      "post": {
+        "operationId": "change_domain",
+        "summary": "Add, confirm, fail, make primary, or remove a site address.",
+        "description": "Add, confirm, fail, make primary, or remove a site address. The same changes as Settings, Domains, for this site only. Add stores a pending address and returns its DNS records. Confirm and fail put an address live or mark it failed, and only a platform operator may do those two. Primary and remove are for a site admin. Site #1's address stays in Settings, General.\nUse when: The person asked to add an address, choose the primary, or remove one on this site.\nNot when: You want another site (that stays in the builder) or the Settings, General public domain (update_settings).\nEffect: LIVE. The address list and the edge config change at once. Not undoable. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: The domain list, as list_domains returns it.\nErrors: forbidden: Only someone who may manage settings can change domains. Confirm and fail also need the operator flag, for a person and for a token. invalid_state: This site's address is set in Settings, General, or the address is not in a state that allows this change. validation_failed: The hostname is missing, too long, or not allowed (for example a built-in address).\nExample: {\"change\":\"add\",\"hostname\":\"www.harbour.example\",\"reason\":\"The owner asked to add this address.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The domain list, as list_domains returns it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change": "add",
+          "hostname": "www.harbour.example",
+          "reason": "The owner asked to add this address."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "change": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "confirm",
+                      "fail",
+                      "primary",
+                      "remove"
+                    ],
+                    "description": "add a hostname, confirm or fail a pending address (operator only), set primary, or remove."
+                  },
+                  "id": {
+                    "description": "The domain id from list_domains. Needed for confirm, fail, primary and remove.",
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "hostname": {
+                    "description": "The address to add, like www.example.org. Used when change is add.",
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "fail_reason": {
+                    "description": "When change is fail, the note stored on the address. Leave out for the default note. This is not the audit reason.",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "change",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "change": "add",
+                "hostname": "www.harbour.example",
+                "reason": "The owner asked to add this address."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/secrets": {
       "post": {
         "operationId": "write_secret",

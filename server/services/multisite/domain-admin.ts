@@ -55,7 +55,6 @@ type Change = 'add' | 'confirm' | 'fail' | 'primary' | 'remove'
 
 export function changeSiteDomain(ctx: ServiceCtx, actor: ActingAs, change: Change, input: { id?: string; hostname?: string; reason?: string }) {
   requireAdmin(actor)
-  if (actor.agent) throw forbidden('Domains are changed by a person, not an agent token.')
   const ms = multisite()
   requireEditable(ms, ctx)
   if ((change === 'confirm' || change === 'fail') && !actor.isOperator) throw forbidden('Only a platform operator can put an address live or mark it failed.')

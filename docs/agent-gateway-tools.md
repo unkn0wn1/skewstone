@@ -125,6 +125,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`revoke_preview_link`](#revoke_preview_link) | content | draft | `POST /agent/v1/preview-links/revoke` | Revoke one preview link. |
 | [`get_settings`](#get_settings) | site_admin | read | `GET /agent/v1/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
 | [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
+| [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | [`get_soul`](#get_soul) | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
@@ -1658,6 +1660,58 @@ Effect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enf
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
 Returns: The settings as get_settings returns them, plus `rebuilding`.
 Example: {"patch":{"seo":{"allow_indexing":true}},"reason":"The owner asked to let search engines index the site."}
+```
+
+## list_domains
+
+**List this site's addresses and the DNS records for a new one.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/domains`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List this site's addresses and the DNS records for a new one. The same list as Settings, Domains: each hostname, whether it is live, and the DNS records still to create. Site #1 is read-only here (its address is Settings, General). Needs multisite.
+Use when: The person asked which addresses this site uses, or what DNS to create before an address can go live.
+Not when: The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites stays in the builder).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).
+Errors: forbidden: Only someone who may manage settings can list domains. A publisher is refused.
+Example: {}
+```
+
+## change_domain
+
+**Add, confirm, fail, make primary, or remove a site address.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/domains/change`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change` | one of "add", "confirm", "fail", "primary", "remove" | yes | add a hostname, confirm or fail a pending address (operator only), set primary, or remove. |
+| `id` | string (max 80 chars) | no | The domain id from list_domains. Needed for confirm, fail, primary and remove. |
+| `hostname` | string (max 253 chars) | no | The address to add, like www.example.org. Used when change is add. |
+| `fail_reason` | string (max 300 chars) | no | When change is fail, the note stored on the address. Leave out for the default note. This is not the audit reason. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Add, confirm, fail, make primary, or remove a site address. The same changes as Settings, Domains, for this site only. Add stores a pending address and returns its DNS records. Confirm and fail put an address live or mark it failed, and only a platform operator may do those two. Primary and remove are for a site admin. Site #1's address stays in Settings, General.
+Use when: The person asked to add an address, choose the primary, or remove one on this site.
+Not when: You want another site (that stays in the builder) or the Settings, General public domain (update_settings).
+Effect: LIVE. The address list and the edge config change at once. Not undoable. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: The domain list, as list_domains returns it.
+Errors: forbidden: Only someone who may manage settings can change domains. Confirm and fail also need the operator flag, for a person and for a token. invalid_state: This site's address is set in Settings, General, or the address is not in a state that allows this change. validation_failed: The hostname is missing, too long, or not allowed (for example a built-in address).
+Example: {"change":"add","hostname":"www.harbour.example","reason":"The owner asked to add this address."}
 ```
 
 ## write_secret

@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **117** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **119** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -60,6 +60,8 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **117** o
 | `POST` | `/preview-links/revoke` | Revoke one preview link. |
 | `GET` | `/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
 | `POST` | `/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| `GET` | `/manage/domains` | List this site's addresses and the DNS records for a new one. |
+| `POST` | `/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `GET` | `/manage/soul` | Read the full AI personality, comments included. |

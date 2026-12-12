@@ -157,6 +157,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('approve_media_crop')
       expect(adminNames).toContain('suggest_media_alt')
       expect(adminNames).toContain('suggest_media_alt_batch')
+      expect(adminNames).toContain('list_domains')
+      expect(adminNames).toContain('change_domain')
       expect(adminNames).not.toContain('load_tools')
 
       const pubListed = await pubClient.listTools()
@@ -171,6 +173,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('approve_media_crop')).toBe(true)
       expect(pubNames.has('suggest_media_alt')).toBe(true)
       expect(pubNames.has('suggest_media_alt_batch')).toBe(true)
+      expect(pubNames.has('list_domains')).toBe(false)
+      expect(pubNames.has('change_domain')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()

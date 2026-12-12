@@ -50,6 +50,7 @@ import { sendTestEmail } from '../email'
 import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
 import { systemStatus } from '../system'
+import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
@@ -132,6 +133,15 @@ const I = {
     .object({
       proposal_id: ident('The proposal id from list_soul_proposals.', 'sp_01K...'),
       note: z.string().trim().max(500).optional().meta({ description: 'Optional note stored with the rejection, under 500 characters.' }),
+      reason,
+    })
+    .strict(),
+  changeDomain: z
+    .object({
+      change: z.enum(['add', 'confirm', 'fail', 'primary', 'remove']).meta({ description: 'add a hostname, confirm or fail a pending address (operator only), set primary, or remove.' }),
+      id: z.string().max(80).optional().meta({ description: 'The domain id from list_domains. Needed for confirm, fail, primary and remove.' }),
+      hostname: z.string().trim().max(253).optional().meta({ description: 'The address to add, like www.example.org. Used when change is add.' }),
+      fail_reason: z.string().max(300).optional().meta({ description: 'When change is fail, the note stored on the address. Leave out for the default note. This is not the audit reason.' }),
       reason,
     })
     .strict(),
@@ -377,7 +387,33 @@ export const ADMIN_OPERATIONS: Operation[] = [
     what: 'Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.',
     use: 'The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.', not: 'Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).',
     effect: 'LIVE. Saved at once; a rebuild is queued if public pages change.', returns: 'The settings as get_settings returns them, plus `rebuilding`.',
-    hint: HINT_SECURITY, example: { patch: { seo: { allow_indexing: true } }, reason: 'The owner asked to let search engines index the site.' },
+    hint: HINT_SECURITY,     example: { patch: { seo: { allow_indexing: true } }, reason: 'The owner asked to let search engines index the site.' },
+  }),
+  m({
+    name: 'list_domains', action: 'manage_settings', read: true, path: '/manage/domains', input: none,
+    run: (ctx, agent) => listSiteDomains(ctx, actorOf(agent)),
+    summary: 'List this site\'s addresses and the DNS records for a new one.',
+    what: 'The same list as Settings, Domains: each hostname, whether it is live, and the DNS records still to create. Site #1 is read-only here (its address is Settings, General). Needs multisite.',
+    use: 'The person asked which addresses this site uses, or what DNS to create before an address can go live.', not: 'The public domain in Settings, General (get_settings primaryDomain), or another site (list_sites stays in the builder).',
+    returns: '`provider`, `editable`, `operatorConfirms`, `domains` (id, hostname, kind, role, status, records).', example: {},
+    errors: { forbidden: 'Only someone who may manage settings can list domains. A publisher is refused.' },
+  }),
+  m({
+    name: 'change_domain', action: 'manage_settings', path: '/manage/domains/change', input: I.changeDomain,
+    undo: exemptUndo('External side effect: domain / DNS verification and the edge config cannot be recalled by undo_change.'),
+    run: (ctx, agent, input) => changeSiteDomain(ctx, actorOf(agent), input.change, { id: input.id, hostname: input.hostname, reason: input.fail_reason }),
+    summary: 'Add, confirm, fail, make primary, or remove a site address.',
+    what: 'The same changes as Settings, Domains, for this site only. Add stores a pending address and returns its DNS records. Confirm and fail put an address live or mark it failed, and only a platform operator may do those two. Primary and remove are for a site admin. Site #1\'s address stays in Settings, General.',
+    use: 'The person asked to add an address, choose the primary, or remove one on this site.', not: 'You want another site (that stays in the builder) or the Settings, General public domain (update_settings).',
+    effect: 'LIVE. The address list and the edge config change at once. Not undoable.',
+    returns: 'The domain list, as list_domains returns it.',
+    hint: HINT_SECURITY,
+    example: { change: 'add', hostname: 'www.harbour.example', reason: 'The owner asked to add this address.' },
+    errors: {
+      forbidden: 'Only someone who may manage settings can change domains. Confirm and fail also need the operator flag, for a person and for a token.',
+      invalid_state: 'This site\'s address is set in Settings, General, or the address is not in a state that allows this change.',
+      validation_failed: 'The hostname is missing, too long, or not allowed (for example a built-in address).',
+    },
   }),
   m({
     name: 'write_secret', action: 'manage_settings', path: '/manage/secrets', input: I.writeSecret,
