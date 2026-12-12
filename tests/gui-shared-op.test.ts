@@ -7,7 +7,7 @@ import * as Gateway from '../server/services/agent/gateway'
 import { allRegisteredOperations } from '../server/services/agent/operations'
 import { buildPageBrief } from '../server/services/page-brief'
 
-const AUDITED_BYPASSES = ['build_page_brief', 'create_page'] as const
+const AUDITED_BYPASSES = [] as const
 
 const pool = new Map<string, Function>()
 for (const [name, value] of Object.entries(Gateway)) {

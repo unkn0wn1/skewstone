@@ -29,10 +29,10 @@ import { iso, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { listEmbeds } from './site'
 import { manageDenial } from '../../shared/agent/rules'
-import { applyPageOps, createPage, getPage, readDoc, slugify } from './pages'
+import { createPage, getPage, readDoc, slugify } from './pages'
 import { createTemplateDraft, getTemplateRules, listTemplates } from './templates'
-import { runInChange } from './agent/changes'
-import { tokenRules, type SignedInAgent } from './agent/tokens'
+import { BUILDER_CHANGE_REASON, runInChangeAs, type ChangeAuthor } from './agent/changes'
+import { tokenRules } from './agent/tokens'
 import type { TemplateRules } from '../../shared/templates'
 import type { InternalOp } from '../../shared/ops'
 import type { ChatResult } from './ai-provider'
@@ -489,7 +489,7 @@ export async function buildPageBrief(
   actor: ActingAs,
   id: string,
   input: { saveAsTemplate?: boolean; sections?: PlannedSection[]; reason?: string } = {},
-  agent?: SignedInAgent,
+  author: ChangeAuthor,
 ): Promise<PageBriefView> {
   requireEdit(actor)
   const row = requireBrief(ctx, actor, id)
@@ -511,8 +511,8 @@ export async function buildPageBrief(
     knownTemplates: info.templates,
   })
   const willSaveType = !!input.saveAsTemplate && can(actor, 'template.edit')
-  if (willSaveType && agent) {
-    const rule = manageDenial(tokenRules(agent.token), 'manage_brand')
+  if (willSaveType && author.token) {
+    const rule = manageDenial(tokenRules(author.token), 'manage_brand')
     if (rule) {
       throw new AppError(
         'rule_denied',
@@ -523,29 +523,17 @@ export async function buildPageBrief(
     }
   }
   const slug = uniqueSlug(ctx, composed.slug)
-  // A token composes create_page (runInChange + createPage + addCreatedPage + editPage) so the
-  // content change, and its draft undo, are the ones create_page already writes. A session
-  // composes the builder's create_page (createPage + applyPageOps), which has no change row.
-  let pageId: string
-  let changeId: string | undefined
-  if (agent) {
-    const reason = input.reason?.trim()
-    if (!reason || reason.length < 5) throw new AppError('validation_failed', 'Say why in a sentence (at least 5 characters).', [{ path: 'reason', message: 'Needed.' }])
-    const done = runInChange(ctx, agent, { title: `Create page: ${composed.title}`, reason }, (h) => {
-      const { page } = createPage(ctx, h.actor, { title: composed.title, template: composed.template, slug })
-      h.addCreatedPage({ id: page.id, title: page.title, path: page.path, draftRevision: page.draftRevision, template: page.template }, 'create_page')
-      const ops = briefPageOps(ctx, page.id, composed)
-      if (ops.length) h.editPage(page.id, 'create_page', ops)
-      return page.id
-    })
-    pageId = done.result
-    changeId = done.change.id
-  } else {
-    const created = createPage(ctx, actor, { title: composed.title, template: composed.template, slug })
-    const pack = getPage(ctx, created.page.id)
-    applyPageOps(ctx, actor, created.page.id, pack.revision, briefPageOps(ctx, created.page.id, composed))
-    pageId = created.page.id
-  }
+  const stated = input.reason?.trim() ?? ''
+  const reason = stated.length >= 5 ? stated : BUILDER_CHANGE_REASON
+  const done = runInChangeAs(ctx, author, { title: `Create page: ${composed.title}`, reason }, (h) => {
+    const { page } = createPage(ctx, h.actor, { title: composed.title, template: composed.template, slug })
+    h.addCreatedPage({ id: page.id, title: page.title, path: page.path, draftRevision: page.draftRevision, template: page.template }, 'create_page')
+    const ops = briefPageOps(ctx, page.id, composed)
+    if (ops.length) h.editPage(page.id, 'create_page', ops)
+    return page.id
+  })
+  const pageId = done.result
+  const changeId = done.change.id
 
   const after = getPage(ctx, pageId)
   if (after.page.workflowState !== 'draft' || after.page.publishedVersionId) {
@@ -564,6 +552,5 @@ export async function buildPageBrief(
   }
   saveBrief(ctx, row.id, { state: 'built', pageId, templateId })
   audit(ctx, actor, 'page_brief.built', { type: 'page', id: pageId }, { briefId: row.id, templateId, placeholderCount: composed.placeholderCount })
-  const view = toView(requireBrief(ctx, actor, id))
-  return changeId ? { ...view, changeId } : view
+  return { ...toView(requireBrief(ctx, actor, id)), changeId }
 }

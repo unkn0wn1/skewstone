@@ -13,7 +13,7 @@ import { AppError, forbidden, type ErrorCode } from '../errors'
 import * as G from './gateway'
 import * as S from './schemas'
 import { recordViolation, takeCall } from './limits'
-import { violationGuard } from './changes'
+import { authorOf, violationGuard } from './changes'
 import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
@@ -1193,7 +1193,7 @@ export const OPERATIONS: Operation[] = [
     allowGui: true,
     guiInput: GuiMiscI.buildPageBrief,
     runGui: GuiMisc.buildPageBrief,
-    run: (ctx, agent, input) => buildPageBrief(ctx, agent.actor, input.briefId, { saveAsTemplate: input.saveAsTemplate, sections: input.sections, reason: input.reason }, agent),
+    run: (ctx, agent, input) => buildPageBrief(ctx, agent.actor, input.briefId, { saveAsTemplate: input.saveAsTemplate, sections: input.sections, reason: input.reason }, authorOf(agent)),
     doc: {
       summary: 'Build a draft page from a page brief.',
       what: 'Creates the page the same way create_page does. save_as_template also creates a draft page type when the owner may. Never publishes.',
@@ -1555,6 +1555,8 @@ gui('get_system_status', GuiSite.getSystem as Operation['runGui'], GuiSiteI.getS
 gui('list_pages', GuiContent.listPages as Operation['runGui'], GuiContentI.listPages)
 gui('get_page', GuiContent.getPage as Operation['runGui'], GuiContentI.getPage)
 gui('create_page', GuiContent.createPage as Operation['runGui'], GuiContentI.createPage)
+gui('discard_change', GuiContent.discardChange as Operation['runGui'])
+gui('undo_change', GuiContent.undoChange as Operation['runGui'])
 gui('preview_links_status', GuiContent.previewLinksStatus as Operation['runGui'], GuiContentI.previewLinksStatus)
 gui('list_preview_links', GuiContent.listPreviewLinks as Operation['runGui'], GuiContentI.listPreviewLinks)
 gui('create_preview_link', GuiContent.createPreviewLink as Operation['runGui'], GuiContentI.createPreviewLink)

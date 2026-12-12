@@ -81,7 +81,7 @@ describe('page brief interview', () => {
     expect(planned.plan?.summary).toContain("Here's what I'll build")
     expect(s.ctx.db.select().from(pages).all()).toHaveLength(0)
 
-    const built = await buildPageBrief(s.ctx, s.editor, started.id, { saveAsTemplate: true })
+    const built = await buildPageBrief(s.ctx, s.editor, started.id, { saveAsTemplate: true }, { actor: s.editor, token: null, sessionId: null })
     expect(built.state).toBe('built')
     expect(built.pageId).toBeTruthy()
     // Was "editors cannot save page types" (falsy). Editors edit page types since 2 Dec 2026, so it is saved as a draft
@@ -117,7 +117,7 @@ describe('page brief interview', () => {
 
     const planned = await answerPageBrief(s.ctx, s.admin, started.id, { questionId: started.question!.id, text: 'For our existing supporters.' })
     expect(planned.state).toBe('planned')
-    const built = await buildPageBrief(s.ctx, s.admin, started.id, { saveAsTemplate: true })
+    const built = await buildPageBrief(s.ctx, s.admin, started.id, { saveAsTemplate: true }, { actor: s.admin, token: null, sessionId: null })
     expect(built.templateId).toBeTruthy()
     const template = getTemplate(s.ctx, built.templateId!)
     expect(template.template.workflowState).toBe('draft')
@@ -162,7 +162,7 @@ describe('page brief interview', () => {
         { type: 'StoryBeforeAfter', purpose: 'Story' },
         { type: 'CallToAction', purpose: 'A short closing ask' },
       ],
-    })
+    }, { actor: s.editor, token: null, sessionId: null })
     const pack = getPage(s.ctx, built.pageId!)
     expect(pack.doc.blocks.map((b) => b.type)).toEqual(['Hero', 'StoryBeforeAfter', 'CallToAction'])
     s.sqlite.close()
