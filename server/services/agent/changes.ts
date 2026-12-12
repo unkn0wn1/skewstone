@@ -518,7 +518,12 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
   const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
   if (original.kind === 'snapshot') {
     const actor = input.adminActor ?? agent.actor
-    const r = await undoSnapshotChange(ctx, original, { reason: input.reason, actor })
+    // Admin undo: authorize as the admin actor. Token undo: re-check the original op under this agent.
+    const r = await undoSnapshotChange(ctx, original, {
+      reason: input.reason,
+      actor,
+      agent: input.adminActor ? undefined : agent,
+    })
     return {
       undo: requireChange(ctx, r.undoId),
       original: requireChange(ctx, r.originalId),

@@ -34,6 +34,8 @@ One site-scoped table: `changes` (renamed from `agent_changes`). Under ADR 0005 
 
 `undo_change` (and admin undo) dispatches on `kind`. Content keeps the existing restore-and-publish path. Snapshot restore is wired per area PR as that area's `TODO(0029)` exemptions go. There is no second change log.
 
+Snapshot undo re-authorizes as the **original op** under the undoer's principal (`can()` / token deny rules for that op), not only as `undo_change`. Owning the change row is not enough: a demoted admin must not restore an `update_settings` / `update_user` they can no longer perform.
+
 `invoke` does not capture snapshot writes until an area PR lands capture/restore.
 
 ### How undo lands (match content)
