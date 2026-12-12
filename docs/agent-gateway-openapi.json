@@ -5698,6 +5698,430 @@
         }
       }
     },
+    "/page-briefs": {
+      "post": {
+        "operationId": "start_page_brief",
+        "summary": "Start a new-page interview.",
+        "description": "Start a new-page interview. Stores a brief and returns a question or a plan. No page yet. Costs a model call.\nUse when: The person wants a new page by answering a few questions.\nNot when: The assistant is off. You already know the page: use create_page.\nFirst: The person's description of the page.\nEffect: Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the interview. Nothing is published. Undo does not apply.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: `id`, `state`, and `question` or `plan`.\nExample: {\"prompt\":\"A winter blanket appeal for existing supporters.\",\"reason\":\"The owner asked for a new appeal page.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`, `state`, and `question` or `plan`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "prompt": "A winter blanket appeal for existing supporters.",
+          "reason": "The owner asked for a new appeal page."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "What the new page is for, in the person's words.",
+                    "examples": [
+                      "A winter blanket appeal for existing supporters."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "prompt": "A winter blanket appeal for existing supporters.",
+                "reason": "The owner asked for a new appeal page."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/page-briefs/{brief_id}": {
+      "get": {
+        "operationId": "get_page_brief",
+        "summary": "Read a page brief you started.",
+        "description": "Read a page brief you started. The question, the plan, or the page id. Only the person who started it.\nUse when: You need the question, plan, or page id from start_page_brief.\nNot when: You want the page itself: use get_page.\nFirst: A brief id from start_page_brief.\nEffect: Nothing changes. Safe to call at any time. Needs page.edit, as in the builder.\nWho: Read-only tokens too.\nReturns: `id`, `state`, and `question`, `plan` or `pageId` when set.\nExample: {\"brief_id\":\"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`, `state`, and `question`, `plan` or `pageId` when set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "brief_id": "pbr_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "brief_id",
+            "in": "path",
+            "required": true,
+            "description": "The brief id from start_page_brief.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/page-briefs/{brief_id}/answers": {
+      "post": {
+        "operationId": "answer_page_brief",
+        "summary": "Answer one page-brief question.",
+        "description": "Answer one page-brief question. Stores the answer and returns the next question or a plan. No page yet. Costs a model call.\nUse when: The person answered the question start_page_brief just asked.\nNot when: The brief already has a plan: use build_page_brief. The assistant is off.\nFirst: The brief id and a chip or the person's text.\nEffect: Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the answer. Nothing is published. Undo does not apply.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: `state`, and `question` or `plan`.\nExample: {\"brief_id\":\"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"question_id\":\"cta\",\"chip\":\"Give through our donation form\",\"reason\":\"The owner chose the donation form.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`state`, and `question` or `plan`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "brief_id": "pbr_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "question_id": "cta",
+          "chip": "Give through our donation form",
+          "reason": "The owner chose the donation form."
+        },
+        "parameters": [
+          {
+            "name": "brief_id",
+            "in": "path",
+            "required": true,
+            "description": "The brief id from start_page_brief.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question_id": {
+                    "type": "string",
+                    "enum": [
+                      "purpose",
+                      "audience",
+                      "usage",
+                      "content",
+                      "cta",
+                      "look"
+                    ],
+                    "description": "purpose, audience, usage, content, cta or look. Default: the question just asked."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "maxLength": 280,
+                    "description": "The question text, if you still have it."
+                  },
+                  "chip": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "description": "A suggested answer the person chose."
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The person's own words. Give chip or text."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "brief_id": "pbr_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "question_id": "cta",
+                "chip": "Give through our donation form",
+                "reason": "The owner chose the donation form."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/page-briefs/{brief_id}/build": {
+      "post": {
+        "operationId": "build_page_brief",
+        "summary": "Build a draft page from a page brief.",
+        "description": "Build a draft page from a page brief. Creates the page the same way create_page does. save_as_template also creates a draft page type when the owner may. Never publishes.\nUse when: The person confirmed the plan.\nNot when: No plan yet: answer_page_brief first. You want it live now: publish_change after.\nFirst: A brief whose state is planned.\nEffect: Creates the page. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Undo matches create_page. A saved type matches define_page_type.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: `state` `built`, `pageId`, `templateId` when a type was saved, and `changeId`.\nExample: {\"brief_id\":\"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"save_as_template\":false,\"reason\":\"The owner confirmed the plan.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`state` `built`, `pageId`, `templateId` when a type was saved, and `changeId`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "brief_id": "pbr_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "save_as_template": false,
+          "reason": "The owner confirmed the plan."
+        },
+        "parameters": [
+          {
+            "name": "brief_id",
+            "in": "path",
+            "required": true,
+            "description": "The brief id. The brief must already have a plan.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "save_as_template": {
+                    "type": "boolean",
+                    "description": "Also save a draft page type. Needs template.edit, same as define_page_type. Ignored otherwise."
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "purpose": {
+                          "default": "",
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        "props": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Plan sections to keep, in order. Leave out to build the whole plan."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "brief_id": "pbr_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "save_as_template": false,
+                "reason": "The owner confirmed the plan."
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "operationId": "list_notifications",
@@ -8947,6 +9371,7 @@
                           "type": "object",
                           "properties": {
                             "page_templates": {
+                              "description": "Page type keys (for example \"standard\" or \"legal\"). Leave out for any page type.",
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -8955,6 +9380,7 @@
                               }
                             },
                             "page_paths": {
+                              "description": "Page addresses. \"/privacy\" matches that page. \"/legal/*\" matches everything under /legal. Leave out for any address.",
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -8964,6 +9390,7 @@
                               }
                             },
                             "site_parts": {
+                              "description": "Site-wide parts: header, footer, menu, banner.",
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -8990,19 +9417,23 @@
                           "type": "object",
                           "properties": {
                             "max_sections": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 100
                             },
                             "max_words": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 100000
                             },
                             "allow_new_links": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "boolean"
                             },
                             "allowed_link_domains": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "array",
                               "items": {
                                 "type": "string",
@@ -9011,19 +9442,23 @@
                               }
                             },
                             "max_per_hour": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 1000
                             },
                             "allow_money_pages": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "boolean"
                             },
                             "max_new_pages": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 12
                             },
                             "within_hours": {
+                              "description": "Old publish-rule limit. Accepted so saved rules still load; it does nothing now.",
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 8760

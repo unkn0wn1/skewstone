@@ -10,6 +10,9 @@
 // Revised 12 Dec 2026: media crop and alt-suggestion tools took the last 2k of behaviours (2k to 0) into toolList.
 // Revised 12 Dec 2026: domain tools took 2k into toolList (1k from headroom, 1k from guides).
 // Revised 12 Dec 2026: list_sites and create_site (ADR 0031) took 1k from serverInstructions (measured 8.1k of 12k chars).
+// Revised 12 Dec 2026: page-brief tools took 3k from guides into toolList. The tools glance lists name and level
+// (describe_op still has each summary) and the rules guide no longer repeats every manage-tool name.
+// Measured tool list about 253k chars against an 85k-token cap.
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,
 // leaving the other half for the conversation and tool results. tests/agent-mcp.test.ts holds the real text to these.
@@ -29,9 +32,9 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 3_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 82_000,
+  toolList: 85_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
-  guides: 17_000,
+  guides: 14_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
   rules: 10_000,
   /** Ready-made behaviours (not built yet). The reserve was spent on the tool list (12 Dec 2026). */

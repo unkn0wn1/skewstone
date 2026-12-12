@@ -129,7 +129,12 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 ## Amendment, 12 December 2026: in-app notifications on MCP
 
 - **Parity.** Reading the signed-in person's bell is an ordinary read. `list_notifications` lives in `OPERATIONS` with no role gate: the rows are that person's, the same query the builder used. The GUI calls the shared op (`allowGui` / `runGui`); there is no GUI-only twin. A publisher token and an admin token each see only their own rows, matching a session with that id. A principal with role `none` is not forbidden.
-- **Left in the builder.** Page briefs (`start_page_brief`, `get_page_brief`, `answer_page_brief`, `build_page_brief`) stay GUI-only. Starting and answering spend a model call and store an interview; building creates a draft page, and sometimes a page type, outside the change log. ADR 0029 needs one undo class for that write. Snapshot undo would have to decide whether reversing a build deletes the page after later edits or a publish. Exempt would hide a durable page. That choice is not made here.
+
+## Amendment, 12 December 2026: page briefs on MCP
+
+- **Parity.** The new-page interview is an ordinary content tool. `start_page_brief`, `get_page_brief`, `answer_page_brief` and `build_page_brief` live in `OPERATIONS` with the same `can(actor, 'page.edit')` gate the builder used (`get_page_brief` is a read with that override, because the builder does not use `page.read`). The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs are snake_case and include `reason` on the writes. The builder body stays camelCase (`brief_id`, `saveAsTemplate`) and omits `reason`.
+- **Tokens.** A publisher token runs the interview and gets the same draft page as a publisher session. Saving a page type still needs `template.edit` (editor and up); a publisher's `save_as_template` is ignored, on both surfaces. A principal with role `none` is forbidden with the same error as a session with that role. A token that denies `manage_brand` is refused before any page is written when it asks to save a type, the same as `define_page_type`.
+- **Undo.** `build_page_brief` does not invent an undo. A token's build composes `create_page` (`runInChange`, content change, draft undo). A session's build composes the builder's `create_page` (`createPage` plus the brief's section ops), which has no change row. A saved type is `createTemplateDraft`, the service `define_page_type` runs: a draft, no change row until `publish_page_type`. See ADR 0029. `start_page_brief` and `answer_page_brief` are exempt: a billable model call that stores the interview only. Nothing is published, and the spend cannot be recalled.
 
 ## Amendment, 12 December 2026: site domains on MCP
 

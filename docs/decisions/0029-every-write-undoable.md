@@ -70,3 +70,4 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 - Agents and people can trust that a mutating tool is reversible, or see an explicit reason when it is not (`describe_op.undo`).
 - Any leftover `TODO(0029)` fails CI; the permanent exempt set is listed by reason on each op.
 - Snapshot and content undo re-authorize as the original write under the undoer's principal.
+- A page brief's build has no undo of its own (12 December 2026). The page is a `create_page` content change: `discard_change` bins it while the change is open, and `undo_change` after publish takes it offline, refusing if a later publish overwrote it. A page type saved from the brief is a `define_page_type` draft: `undo_change` applies only after `publish_page_type`, and a later publish of that type blocks undo of the earlier one. Undoing the page leaves the type. `start_page_brief` and `answer_page_brief` are exempt (a billable interview; nothing is published).

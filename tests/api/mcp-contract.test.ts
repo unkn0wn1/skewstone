@@ -1,4 +1,7 @@
 // Official MCP client SDK against the built server (Streamable HTTP).
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -8,6 +11,37 @@ import { ADMIN_EMAIL, PASSWORD, lastEmail, startServer, tokenFrom, type TestServ
 
 const PREVIEW_ORIGIN = 'https://preview.example.org'
 const REASON = 'MCP contract test: the owner asked for this change.'
+
+const BRIEF_QUESTION = {
+  kind: 'question',
+  question: {
+    id: 'audience',
+    prompt: 'Who is it mainly for?',
+    chips: ['Existing supporters', 'New visitors'],
+    allowFreeText: true,
+  },
+}
+
+const BRIEF_RICH = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Join us on Thursday evening.' }] }] }
+
+const BRIEF_PLAN = {
+  kind: 'plan',
+  plan: {
+    title: 'Volunteer evening',
+    slug: 'volunteer-evening',
+    template: 'standard',
+    purpose: 'Invite people to a volunteer evening',
+    audience: 'Existing supporters',
+    usage: 'standard',
+    contentNotes: 'We meet on Thursdays.',
+    cta: { kind: 'none' },
+    tone: 'primary',
+    sections: [{ type: 'RichText', purpose: 'The invitation', props: { content: BRIEF_RICH } }],
+    seoTitle: 'Volunteer evening',
+    seoDescription: 'Join us on Thursday evening.',
+    summary: "Here's what I'll build: a short invitation.",
+  },
+}
 
 let server: TestServer
 let admin: ApiClient
@@ -27,6 +61,34 @@ async function connect(secret: string, tools = 'all') {
   })
   await client.connect(transport)
   return { client, transport }
+}
+
+async function untilLive(secret: string, pageId: string, live: boolean) {
+  for (let i = 0; i < 60; i++) {
+    const { client, transport } = await connect(secret)
+    try {
+      const result = await client.callTool({ name: 'get_page', arguments: { page_id: pageId } })
+      const page = (result.structuredContent as { page?: { is_live?: boolean } }).page
+      if (page && page.is_live === live) return page
+    } finally {
+      await client.close()
+      await transport.close()
+    }
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  throw new Error(`page ${pageId} did not become is_live=${live}`)
+}
+
+function pageFacts(body: { page: { title: string; template: string; workflowState: string; publishedVersionId: string | null }; doc: { blocks: { type: string }[]; seo: { title?: string; description?: string } } }) {
+  return {
+    title: body.page.title,
+    template: body.page.template,
+    workflow: body.page.workflowState,
+    publishedVersionId: body.page.publishedVersionId,
+    types: body.doc.blocks.map((b) => b.type),
+    seoTitle: body.doc.seo.title,
+    seoDescription: body.doc.seo.description,
+  }
 }
 
 async function untilPublished(secret: string, changeId: string) {
@@ -68,9 +130,13 @@ function assertSnakeCaseKeys(value: unknown, path: string, failures: string[]) {
 }
 
 beforeAll(async () => {
+  const replies = join(mkdtempSync(join(tmpdir(), 'sb-mcp-brief-')), 'replies.json')
+  writeFileSync(replies, JSON.stringify([BRIEF_QUESTION, BRIEF_PLAN, BRIEF_QUESTION, BRIEF_PLAN]))
   server = await startServer({
     SITEBUILDER_AGENT_GATEWAY: '1',
     SITEBUILDER_PREVIEW_ORIGIN: PREVIEW_ORIGIN,
+    SITEBUILDER_AI_PROVIDER: 'mock',
+    SITEBUILDER_AI_MOCK_REPLIES: replies,
   })
   admin = new ApiClient(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
@@ -164,6 +230,10 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('list_agent_audit')
       expect(adminNames).toContain('list_sites')
       expect(adminNames).toContain('create_site')
+      expect(adminNames).toContain('start_page_brief')
+      expect(adminNames).toContain('get_page_brief')
+      expect(adminNames).toContain('answer_page_brief')
+      expect(adminNames).toContain('build_page_brief')
       expect(adminNames).not.toContain('load_tools')
 
       const pubListed = await pubClient.listTools()
@@ -185,6 +255,10 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('list_agent_audit')).toBe(false)
       expect(pubNames.has('list_sites')).toBe(true)
       expect(pubNames.has('create_site')).toBe(false)
+      expect(pubNames.has('start_page_brief')).toBe(true)
+      expect(pubNames.has('get_page_brief')).toBe(true)
+      expect(pubNames.has('answer_page_brief')).toBe(true)
+      expect(pubNames.has('build_page_brief')).toBe(true)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
@@ -401,6 +475,127 @@ describe('MCP contract over Streamable HTTP', () => {
       const text = guide.contents.map((c) => ('text' in c ? c.text : '')).join('')
       expect(text).toContain('get_site')
       expect(text.length).toBeGreaterThan(500)
+    } finally {
+      await client.close()
+      await transport.close()
+    }
+  })
+
+  it('a token runs a page brief and undo matches a hand-built page and page type', async () => {
+    expect((await admin.patch('/settings', { ai: { enabled: true, provider: 'xai', model: 'grok-4' } })).status).toBe(200)
+
+    const sessionStarted = await admin.post('/ai/page-briefs', { prompt: 'A winter blanket appeal for existing supporters.' })
+    expect(sessionStarted.status).toBe(200)
+    expect(sessionStarted.body.state).toBe('interviewing')
+    const sessionAnswered = await admin.post(`/ai/page-briefs/${sessionStarted.body.id}/answers`, { questionId: 'audience', chip: 'Existing supporters' })
+    expect(sessionAnswered.body.state).toBe('planned')
+    const kept = [{ type: 'RichText', purpose: 'The invitation', props: { content: BRIEF_RICH } }]
+    const sessionBuilt = await admin.post(`/ai/page-briefs/${sessionStarted.body.id}/build`, { saveAsTemplate: true, sections: kept })
+    expect(sessionBuilt.status).toBe(200)
+    expect(sessionBuilt.body.pageId).toMatch(/^pg_/)
+    expect(sessionBuilt.body.templateId).toMatch(/^tpl_/)
+    expect(sessionBuilt.body.changeId).toBeUndefined()
+
+    const { client, transport } = await connect(adminSecret)
+    try {
+      const started = await client.callTool({
+        name: 'start_page_brief',
+        arguments: { prompt: 'A winter blanket appeal for existing supporters.', reason: REASON },
+      })
+      expect(started.isError).toBeFalsy()
+      const briefId = (started.structuredContent as { id: string; state: string }).id
+      expect((started.structuredContent as { state: string }).state).toBe('interviewing')
+
+      const answered = await client.callTool({
+        name: 'answer_page_brief',
+        arguments: { brief_id: briefId, question_id: 'audience', chip: 'Existing supporters', reason: REASON },
+      })
+      expect(answered.isError).toBeFalsy()
+      expect((answered.structuredContent as { state: string }).state).toBe('planned')
+
+      const built = await client.callTool({
+        name: 'build_page_brief',
+        arguments: { brief_id: briefId, save_as_template: true, sections: kept, reason: REASON },
+      })
+      expect(built.isError).toBeFalsy()
+      const builtBody = built.structuredContent as { pageId: string; templateId: string; changeId: string; state: string }
+      expect(builtBody.state).toBe('built')
+      expect(builtBody.pageId).toMatch(/^pg_/)
+      expect(builtBody.templateId).toMatch(/^tpl_/)
+      expect(builtBody.changeId).toMatch(/^chg_/)
+
+      const sessionPage = await admin.get(`/pages/${sessionBuilt.body.pageId}`)
+      const tokenPage = await admin.get(`/pages/${builtBody.pageId}`)
+      expect(pageFacts(tokenPage.body)).toEqual(pageFacts(sessionPage.body))
+
+      const hand = await client.callTool({
+        name: 'create_page',
+        arguments: { title: 'Hand appeal', page_type: 'standard', sections: [{ type: 'RichText', props: { content: BRIEF_RICH } }], reason: REASON },
+      })
+      expect(hand.isError).toBeFalsy()
+      const handBody = hand.structuredContent as { change: { id: string }; result: { page_id: string } }
+
+      await client.callTool({ name: 'publish_change', arguments: { change_id: builtBody.changeId } })
+      await client.callTool({ name: 'publish_change', arguments: { change_id: handBody.change.id } })
+      await untilPublished(adminSecret, builtBody.changeId)
+      await untilPublished(adminSecret, handBody.change.id)
+      await untilLive(adminSecret, builtBody.pageId, true)
+      await untilLive(adminSecret, handBody.result.page_id, true)
+
+      const briefUndo = await client.callTool({
+        name: 'undo_change',
+        arguments: { change_id: builtBody.changeId, reason: 'Take the brief page down.' },
+      })
+      const handUndo = await client.callTool({
+        name: 'undo_change',
+        arguments: { change_id: handBody.change.id, reason: 'Take the hand page down.' },
+      })
+      expect(briefUndo.isError).toBeFalsy()
+      expect(handUndo.isError).toBeFalsy()
+      const briefOffline = (briefUndo.structuredContent as { result: { pages_taken_offline: string[] } }).result.pages_taken_offline
+      const handOffline = (handUndo.structuredContent as { result: { pages_taken_offline: string[] } }).result.pages_taken_offline
+      expect(briefOffline).toEqual(['Volunteer evening'])
+      expect(handOffline).toEqual(['Hand appeal'])
+      await untilLive(adminSecret, builtBody.pageId, false)
+      await untilLive(adminSecret, handBody.result.page_id, false)
+      expect((await admin.get(`/pages/${builtBody.pageId}`)).body.page.publishedVersionId).toBeNull()
+      expect((await admin.get(`/pages/${handBody.result.page_id}`)).body.page.publishedVersionId).toBeNull()
+
+      const typePublish = await client.callTool({
+        name: 'publish_page_type',
+        arguments: { id: builtBody.templateId, reason: REASON },
+      })
+      expect(typePublish.isError).toBeFalsy()
+      const defined = await client.callTool({
+        name: 'define_page_type',
+        arguments: {
+          key: 'hand-appeal',
+          rules: { label: 'Hand appeal', allowed_blocks: ['RichText', 'Hero'], required_blocks: [], starting_blocks: [] },
+          reason: REASON,
+        },
+      })
+      expect(defined.isError).toBeFalsy()
+      const handTypeId = (defined.structuredContent as { id: string }).id
+      const handTypePublish = await client.callTool({
+        name: 'publish_page_type',
+        arguments: { id: handTypeId, reason: REASON },
+      })
+      expect(handTypePublish.isError).toBeFalsy()
+
+      const listed = await client.callTool({ name: 'list_changes', arguments: { limit: 20 } })
+      const typeChanges = ((listed.structuredContent as { changes: { change_id: string; title: string }[] }).changes)
+        .filter((c) => c.title === 'publish_page_type')
+      expect(typeChanges.length).toBeGreaterThanOrEqual(2)
+      for (const row of typeChanges.slice(0, 2)) {
+        const undone = await client.callTool({
+          name: 'undo_change',
+          arguments: { change_id: row.change_id, reason: 'Unpublish the page type.' },
+        })
+        expect(undone.isError).toBeFalsy()
+      }
+      expect((await admin.get(`/templates/${builtBody.templateId}`)).body.template.publishedVersionId).toBeNull()
+      expect((await admin.get(`/templates/${handTypeId}`)).body.template.publishedVersionId).toBeNull()
+      expect((await admin.get(`/pages/${builtBody.pageId}`)).status).toBe(200)
     } finally {
       await client.close()
       await transport.close()
