@@ -89,31 +89,6 @@ export const setAgentAlertsUndo: OperationUndo = {
   },
 }
 
-export const disconnectGoogleMailUndo: OperationUndo = {
-  kind: 'snapshot',
-  capture: (ctx) => ({
-    ciphertext: secretCipher(ctx, 'gmail_oauth'),
-    googleAccount: readSettings(siteRow(ctx).settings).mail.googleAccount,
-  }),
-  restore: (ctx, snap, actor) => {
-    const s = snap as { ciphertext: string | null; googleAccount: string | null }
-    writeSecretCipher(ctx, 'gmail_oauth', s.ciphertext, actor)
-    const site = siteRow(ctx)
-    const settings = readSettings(site.settings)
-    ctx.db.update(sites).set({ settings: { ...settings, mail: { ...settings.mail, googleAccount: s.googleAccount } } }).where(eq(sites.id, ctx.siteId)).run()
-    audit(ctx, actor, 'mail.google_connected', { type: 'site', id: ctx.siteId }, { via: 'undo', email: s.googleAccount })
-  },
-}
-
-export const disconnectXaiLoginUndo: OperationUndo = {
-  kind: 'snapshot',
-  capture: (ctx) => ({ ciphertext: secretCipher(ctx, 'xai_oauth') }),
-  restore: (ctx, snap, actor) => {
-    writeSecretCipher(ctx, 'xai_oauth', (snap as { ciphertext: string | null }).ciphertext, actor)
-    audit(ctx, actor, 'ai.xai_connected', { type: 'site', id: ctx.siteId }, { via: 'undo' })
-  },
-}
-
 export const publishBrandUndo: OperationUndo = {
   kind: 'snapshot',
   capture: (ctx) => {

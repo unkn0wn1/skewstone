@@ -47,4 +47,24 @@ describe('undo policy on the registry (ADR 0029)', () => {
       expect(o.undo.kind === 'exempt' && o.undo.reason.includes('TODO(0029)'), o.name).toBe(false)
     }
   })
+
+  it('never marks credential-revoking ops as snapshot (would restore a revoked secret)', () => {
+    // Same class as token revoke: undoing must not silently put a credential back.
+    const credentialRevoking = new Set([
+      'revoke_token',
+      'rotate_token',
+      'create_token',
+      'disconnect_google_mail',
+      'disconnect_xai_login',
+      'reset_user_totp',
+      'create_backup_key',
+    ])
+    const byName = new Map(allRegisteredOperations().map((o) => [o.name, o]))
+    for (const name of credentialRevoking) {
+      const o = byName.get(name)
+      expect(o, name).toBeTruthy()
+      expect(o!.level, name).not.toBe('read')
+      expect(o!.undo?.kind, `${name} must be exempt, not snapshot`).toBe('exempt')
+    }
+  })
 })
