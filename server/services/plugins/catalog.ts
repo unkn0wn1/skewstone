@@ -1,6 +1,6 @@
 // Enabled plugin blocks for the editor. Field specs use the same Zod walk as core sections.
-import type { BlockRegistry } from '../../../shared/blocks/registry'
-import { describeProps, type PluginCatalogBlock } from '../../../app/utils/block-fields'
+import type { BlockRegistry } from '#shared/blocks/registry'
+import { describeProps, type PluginCatalogBlock } from '#shared/blocks/fields'
 
 export function pluginCatalog(registry: BlockRegistry): PluginCatalogBlock[] {
   const blocks: PluginCatalogBlock[] = []

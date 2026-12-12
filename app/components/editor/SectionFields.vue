@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { imageSlotFor, isMissingPlugin, visibleFieldsForBlock, visibleListItemFields, type FieldSpec } from '../../utils/block-fields'
+import type { FieldSpec } from '#shared/blocks/fields'
+import { imageSlotFor, isMissingPlugin, visibleFieldsForBlock, visibleListItemFields } from '../../utils/block-fields'
 import { richTextFromParagraphs, richTextToPlain, type RichTextDoc } from '#shared/richtext'
 import { parseRatio } from '#shared/crop'
 import { api } from '../../utils/api'
