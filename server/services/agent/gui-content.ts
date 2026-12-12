@@ -1,7 +1,7 @@
 // GUI adapters for pages (list/create/get/publish), admin agent-changes, reviews, preview-links.
 // Builder shapes stay camelCase; can() lives here or in the core service (via:'gui').
 import { z } from 'zod'
-import { AGENT_CHANGE_STATUSES, PREVIEW_LINK_SUBJECTS } from '../../db/schema'
+import { CHANGE_STATUSES, PREVIEW_LINK_SUBJECTS } from '../../db/schema'
 import { WORKFLOW_STATES, REVIEW_STATES } from '../../../shared/workflow'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
@@ -69,7 +69,7 @@ export const GuiContentI = {
     .strict(),
   listAgentChanges: z
     .object({
-      status: z.enum(AGENT_CHANGE_STATUSES).optional(),
+      status: z.enum(CHANGE_STATUSES).optional(),
       tokenId: z.string().max(80).optional(),
       limit: z.coerce.number().int().min(1).max(200).optional(),
     })

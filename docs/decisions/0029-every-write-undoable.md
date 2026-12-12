@@ -25,11 +25,16 @@ Mutating ops (`level` of `draft`, `decide`, or `manage`) must declare an `undo` 
 
 ### Change log
 
-Content undos stay on `agent_changes` with page / site_part targets as today.
+One site-scoped table: `changes` (renamed from `agent_changes`). Under ADR 0005 there is no separate "agent" change — every change is a user change. `token_id` and `session_id` are optional provenance (token / builder chat); `owner_user_id` is required. Rows carry `kind`:
 
-Snapshot writes share the same undo entry point (`undo_change` / admin undo). The first snapshot-area PR introduces a site-scoped change record that both GUI and token principals can create (`token_id` optional, actor required), with widened targets that hold the opaque snapshot payload for the op that wrote them. Renaming `agent_changes` → `changes` is allowed in that PR if it is the smaller diff; consolidating content rows into the same table may follow. PR A does not migrate schema.
+| kind | Meaning |
+| --- | --- |
+| `content` | Page / site-part drafts, as today (`targets` JSON). |
+| `snapshot` | Prior state of a manage write (`snapshot` JSON; shape owned by the op's capture/restore). |
 
-`invoke` does not capture yet in the structure-only change. Capture-before-write and restore dispatch land with each area PR that removes that area's `TODO(0029)` exemptions.
+`undo_change` (and admin undo) dispatches on `kind`. Content keeps the existing restore-and-publish path. Snapshot restore is wired per area PR as that area's `TODO(0029)` exemptions go. There is no second change log.
+
+`invoke` does not capture snapshot writes until an area PR lands capture/restore.
 
 ### How undo lands (match content)
 
@@ -52,8 +57,9 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 ### Rollout
 
 1. Structure (this ADR + required field + registry test that lists TODO gaps). No behaviour change.
-2. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; site-parts settings and nav; plugins config / enable / disable; media (soft delete restore, replace, metadata); anything left. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
-3. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind.
+2. Generalize the one change log (`agent_changes` → `changes`, optional token/session, `kind` + `snapshot`). No behaviour change.
+3. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; site-parts settings and nav; plugins config / enable / disable; media (soft delete restore, replace, metadata); anything left. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
+4. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind.
 
 ## Consequences
 

@@ -31,7 +31,7 @@ export interface AgentChangeItem {
   title: string
   status: 'open' | 'publishing' | 'published' | 'discarded' | 'undone' | 'failed'
   reason: string
-  tokenId: string
+  tokenId: string | null
   tokenName: string
   createdAt: string
   publishedAt: string | null

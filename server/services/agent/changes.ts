@@ -1,5 +1,5 @@
-// Agent changes: the unit an agent works in. A change is a titled set of draft edits across pages and site parts,
-// with a stated reason, a rule decision, and the way back. See ADR 0018 and docs/agent-gateway.md#changes.
+// Changes: the unit of undoable work (ADR 0029). Content kind = draft edits across pages and site parts (ADR 0018).
+// Snapshot kind = prior state of a manage write. Every change is a user change; token/session are optional provenance.
 //
 // A token acts as its owner: whatever the owner may edit, the token may draft and publish. There is no review step.
 // Life of a change:   open  ->  publishing -> published  (sent: the same core publish call the Publish button makes)
@@ -22,7 +22,7 @@ import {
   type PartTarget,
 } from '../../../shared/agent/rules'
 import { linkDelta, textLeaves, wordsChanged } from '../../../shared/agent/content'
-import { agentChanges, pages, reviews, siteParts, sites, users, type AgentChangeStatus } from '../../db/schema'
+import { changes, pages, reviews, siteParts, sites, users, type ChangeStatus } from '../../db/schema'
 import { audit } from '../audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, notFound } from '../errors'
@@ -37,7 +37,7 @@ import { queueWebhook } from './webhook'
 import { tokenRules, type AgentTokenRow, type SignedInAgent } from './tokens'
 import type { FieldIssue } from '../../../shared/issues'
 
-export type ChangeRow = typeof agentChanges.$inferSelect
+export type ChangeRow = typeof changes.$inferSelect
 
 export interface ChangeTarget {
   type: 'page' | 'site_part'
@@ -73,15 +73,15 @@ function createChangeRow(ctx: ServiceCtx, agent: SignedInAgent, input: { title: 
   const id = newId('agentChange', ctx.now().getTime())
   const now = iso(ctx)
   ctx.db
-    .insert(agentChanges)
-    .values({ id, siteId: ctx.siteId, tokenId: agent.token.id, ownerUserId: agent.actor.id, title: input.title.slice(0, 120), reason: input.reason, status: 'open', targets: [], undoOf: input.undoOf ?? null, createdAt: now, updatedAt: now })
+    .insert(changes)
+    .values({ id, siteId: ctx.siteId, tokenId: agent.token.id, sessionId: null, ownerUserId: agent.actor.id, kind: 'content', title: input.title.slice(0, 120), reason: input.reason, status: 'open', targets: [], snapshot: null, undoOf: input.undoOf ?? null, createdAt: now, updatedAt: now })
     .run()
   audit(ctx, agent.actor, 'agent.change.created', { type: 'agent_change', id }, { title: input.title, reason: input.reason })
   return requireChange(ctx, id)
 }
 
 export function requireChange(ctx: ServiceCtx, id: string): ChangeRow {
-  const row = ctx.db.select().from(agentChanges).where(and(eq(agentChanges.id, id), eq(agentChanges.siteId, ctx.siteId))).get()
+  const row = ctx.db.select().from(changes).where(and(eq(changes.id, id), eq(changes.siteId, ctx.siteId))).get()
   if (!row) throw notFound('That change')
   return row
 }
@@ -211,8 +211,8 @@ export class ChangeHandle {
     this.row = this.updateRow({ targets: this.targets })
   }
 
-  updateRow(patch: Partial<typeof agentChanges.$inferInsert>): ChangeRow {
-    this.ctx.db.update(agentChanges).set({ ...patch, updatedAt: iso(this.ctx) }).where(eq(agentChanges.id, this.row.id)).run()
+  updateRow(patch: Partial<typeof changes.$inferInsert>): ChangeRow {
+    this.ctx.db.update(changes).set({ ...patch, updatedAt: iso(this.ctx) }).where(eq(changes.id, this.row.id)).run()
     return requireChange(this.ctx, this.row.id)
   }
 }
@@ -397,9 +397,9 @@ export function sendChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow
     if (!opts.adminActor) takeCall(ctx, agent.token, 'publish')
     const now = iso(ctx)
     ctx.db
-      .update(agentChanges)
+      .update(changes)
       .set({ status: 'publishing', targets, decision: { outcome: 'publish', ruleIds: ev.decision.ruleIds, reasons: ev.decision.reasons, via: opts.adminActor ? 'admin_undo' : 'agent', jobIds }, appliedAt: now, updatedAt: now })
-      .where(eq(agentChanges.id, row.id))
+      .where(eq(changes.id, row.id))
       .run()
     audit(ctx, actor, 'agent.change.published', { type: 'agent_change', id: row.id }, {
       title: row.title,
@@ -429,7 +429,7 @@ function basis(opts: SendOptions, agent: SignedInAgent): string {
 export function refreshChange(ctx: ServiceCtx, row: ChangeRow): ChangeRow {
   if (row.status === 'published') {
     // An undo that has gone live marks this change "undone". Look at any undo still on its way.
-    const pending = ctx.db.select().from(agentChanges).where(and(eq(agentChanges.undoOf, row.id), inArray(agentChanges.status, ['publishing']))).all()
+    const pending = ctx.db.select().from(changes).where(and(eq(changes.undoOf, row.id), inArray(changes.status, ['publishing']))).all()
     if (!pending.length) return row
     for (const u of pending) refreshChange(ctx, u)
     return requireChange(ctx, row.id)
@@ -440,7 +440,7 @@ export function refreshChange(ctx: ServiceCtx, row: ChangeRow): ChangeRow {
   if (!withReview.length) return row
   const states = withReview.map((t) => ctx.db.select().from(reviews).where(eq(reviews.id, t.reviewId!)).get())
   if (states.some((r) => !r)) return row
-  let status: AgentChangeStatus = row.status
+  let status: ChangeStatus = row.status
   let decision = row.decision as Record<string, unknown> | null
   if (states.every((r) => r!.state === 'published')) {
     withReview.forEach((t, i) => (t.afterVersionId = states[i]!.versionId))
@@ -449,20 +449,20 @@ export function refreshChange(ctx: ServiceCtx, row: ChangeRow): ChangeRow {
     status = 'failed'
     decision = { ...(decision ?? {}), failure: states.find((r) => r!.decisionComment?.startsWith('Publish failed'))?.decisionComment ?? 'Publishing failed.' }
   } else return row
-  const patch: Partial<typeof agentChanges.$inferInsert> = { status, targets, decision, publishedAt: status === 'published' ? iso(ctx) : row.publishedAt }
-  ctx.db.update(agentChanges).set({ ...patch, updatedAt: iso(ctx) }).where(eq(agentChanges.id, row.id)).run()
+  const patch: Partial<typeof changes.$inferInsert> = { status, targets, decision, publishedAt: status === 'published' ? iso(ctx) : row.publishedAt }
+  ctx.db.update(changes).set({ ...patch, updatedAt: iso(ctx) }).where(eq(changes.id, row.id)).run()
   if (status === 'published' && row.undoOf) {
-    ctx.db.update(agentChanges).set({ status: 'undone', updatedAt: iso(ctx) }).where(and(eq(agentChanges.id, row.undoOf), eq(agentChanges.status, 'published'))).run()
+    ctx.db.update(changes).set({ status: 'undone', updatedAt: iso(ctx) }).where(and(eq(changes.id, row.undoOf), eq(changes.status, 'published'))).run()
   }
   return requireChange(ctx, row.id)
 }
 
-export function listChanges(ctx: ServiceCtx, agent: SignedInAgent, q: { status?: AgentChangeStatus; limit: number }) {
+export function listChanges(ctx: ServiceCtx, agent: SignedInAgent, q: { status?: ChangeStatus; limit: number }) {
   const rows = ctx.db
     .select()
-    .from(agentChanges)
-    .where(and(eq(agentChanges.tokenId, agent.token.id), q.status ? eq(agentChanges.status, q.status) : undefined))
-    .orderBy(desc(agentChanges.createdAt))
+    .from(changes)
+    .where(and(eq(changes.tokenId, agent.token.id), q.status ? eq(changes.status, q.status) : undefined))
+    .orderBy(desc(changes.createdAt))
     .limit(q.limit)
     .all()
   // Refresh every row first: an undo going live marks its original "undone", which may be an earlier row.
@@ -501,7 +501,7 @@ export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: s
       }
     }
     if (conflicts.length) throw new AppError('conflict', `The change was not discarded, because ${conflicts.join('; ')}. A person can discard the draft in the builder.`, undefined, { conflicts })
-    ctx.db.update(agentChanges).set({ status: 'discarded', updatedAt: iso(ctx) }).where(eq(agentChanges.id, row.id)).run()
+    ctx.db.update(changes).set({ status: 'discarded', updatedAt: iso(ctx) }).where(eq(changes.id, row.id)).run()
     audit(ctx, agent.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id })
     return requireChange(ctx, row.id)
   })
@@ -516,6 +516,10 @@ export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: s
 export function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
   return inTx(ctx, () => {
     const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
+    if (original.kind === 'snapshot') {
+      // Area PRs wire capture/restore; B0 only generalizes the log (ADR 0029).
+      throw new AppError('invalid_state', `Change ${original.id} is a snapshot change; restore is not wired yet.`)
+    }
     if (original.status !== 'published') {
       throw new AppError('invalid_state', original.status === 'undone' ? `Change ${original.id} was already undone.` : `Change ${original.id} is "${original.status}". Only a published change can be undone. If it is still open, use discard_change.`, undefined, { status: original.status })
     }
@@ -552,7 +556,7 @@ export function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: stri
     if (!rest.length) {
       // Nothing to put back, only pages to take down: no undo change is needed.
       takeOffline()
-      ctx.db.update(agentChanges).set({ status: 'undone', updatedAt: iso(ctx) }).where(eq(agentChanges.id, original.id)).run()
+      ctx.db.update(changes).set({ status: 'undone', updatedAt: iso(ctx) }).where(eq(changes.id, original.id)).run()
       audit(ctx, actor, 'agent.change.undone', { type: 'agent_change', id: original.id }, { reason: input.reason, pagesTakenOffline: created.length })
       return { undo: null, original: requireChange(ctx, original.id), evaluation: null, published: true, pagesTakenOffline: created.map((t) => t.label) }
     }

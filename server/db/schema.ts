@@ -445,8 +445,11 @@ export const pageBriefs = sqliteTable(
 )
 
 
-export const AGENT_CHANGE_STATUSES = ['open', 'publishing', 'published', 'discarded', 'undone', 'failed'] as const
-export type AgentChangeStatus = (typeof AGENT_CHANGE_STATUSES)[number]
+export const CHANGE_STATUSES = ['open', 'publishing', 'published', 'discarded', 'undone', 'failed'] as const
+export type ChangeStatus = (typeof CHANGE_STATUSES)[number]
+
+export const CHANGE_KINDS = ['content', 'snapshot'] as const
+export type ChangeKind = (typeof CHANGE_KINDS)[number]
 
 /** A token an outside agent (Claude, ChatGPT, a script) signs in with. The secret is stored only as a SHA-256 hash. See ADR 0018. */
 export const agentTokens = sqliteTable(
@@ -478,19 +481,29 @@ export const agentTokens = sqliteTable(
   (t) => [uniqueIndex('agent_tokens_secret_hash').on(t.secretHash), index('agent_tokens_site').on(t.siteId)],
 )
 
-/** One agent change: a titled set of draft edits across pages and site parts, with the rule decision and the way back. */
-export const agentChanges = sqliteTable(
-  'agent_changes',
+/**
+ * One site-scoped change: content drafts (pages / site parts) or a snapshot of a manage write (ADR 0029).
+ * Under ADR 0005 every change is a user change; tokenId / sessionId are optional provenance, not a separate kind of log.
+ */
+export const changes = sqliteTable(
+  'changes',
   {
     id: id(),
     siteId: siteId(),
-    tokenId: text('token_id').notNull().references(() => agentTokens.id),
+    /** Agent token that made the change, when via a token. Null for GUI / future snapshot writes. */
+    tokenId: text('token_id').references(() => agentTokens.id),
+    /** Builder AI session id, when via chat. Null for token / plain GUI writes. */
+    sessionId: text('session_id'),
     ownerUserId: text('owner_user_id').notNull(),
+    kind: text('kind', { enum: CHANGE_KINDS }).notNull(),
     title: text('title').notNull(),
-    /** The agent's own stated reason. Skewstone cannot see the chat, so this is the agent's words, not proof of what a person asked. */
+    /** Stated reason. For tokens this is the agent's words, not proof of what a person asked. */
     reason: text('reason').notNull(),
-    status: text('status', { enum: AGENT_CHANGE_STATUSES }).notNull(),
+    status: text('status', { enum: CHANGE_STATUSES }).notNull(),
+    /** Content targets (pages / site parts). Empty for snapshot-kind rows. */
     targets: json<unknown[]>('targets').notNull(),
+    /** Opaque prior state for snapshot-kind rows (shape owned by the op's capture/restore). */
+    snapshot: json<unknown>('snapshot'),
     decision: json<Record<string, unknown>>('decision'),
     undoOf: text('undo_of'),
     createdAt: createdAt(),
@@ -498,7 +511,7 @@ export const agentChanges = sqliteTable(
     appliedAt: text('applied_at'),
     publishedAt: text('published_at'),
   },
-  (t) => [index('agent_changes_site_created').on(t.siteId, t.createdAt), index('agent_changes_token_status').on(t.tokenId, t.status)],
+  (t) => [index('changes_site_created').on(t.siteId, t.createdAt), index('changes_token_status').on(t.tokenId, t.status), index('changes_site_kind').on(t.siteId, t.kind)],
 )
 
 export const SOUL_PROPOSAL_STATUSES = ['pending', 'approved', 'rejected', 'superseded', 'withdrawn'] as const

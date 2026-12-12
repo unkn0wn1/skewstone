@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { agentChanges, auditEvents } from '../server/db/schema'
+import { changes, auditEvents } from '../server/db/schema'
 import { readDoc, requirePage } from '../server/services/pages'
 import { requireSitePart, readSitePartDoc } from '../server/services/site-parts'
 import * as G from '../server/services/agent/gateway'
@@ -38,7 +38,7 @@ describe('the 3am takedown', () => {
     expect(p.change.status).toBe('publishing')
     await drain(w)
 
-    const row = w.ctx.db.select().from(agentChanges).where(eq(agentChanges.id, r.change.id)).get()!
+    const row = w.ctx.db.select().from(changes).where(eq(changes.id, r.change.id)).get()!
     expect(G.getChangeFor(w.ctx, w.agent, { change_id: r.change.id }).change.status).toBe('published')
     expect(row.id).toBe(r.change.id)
     const page = requirePage(w.ctx, w.pageId)
@@ -57,7 +57,7 @@ describe('the 3am takedown', () => {
 
   it('refuses when the expected count is wrong, and changes nothing', () => {
     expect(() => G.removeLink(w.ctx, w.agent, parse(S.removeLinkInput, { url: SIGNUP, everywhere: true, expected_matches: 1, reason: 'Event cancelled' }) as never)).toThrowError(/expected 1 match/)
-    expect(w.ctx.db.select().from(agentChanges).all()).toHaveLength(0)
+    expect(w.ctx.db.select().from(changes).all()).toHaveLength(0)
   })
 
   it('undo restores the old links through the same rules', async () => {

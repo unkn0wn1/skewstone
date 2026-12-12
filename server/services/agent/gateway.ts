@@ -30,7 +30,7 @@ import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
 import type { FieldIssue } from '../../../shared/issues'
 import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
-import { agentChanges, pages, sites, siteParts } from '../../db/schema'
+import { pages, sites, siteParts } from '../../db/schema'
 import { strippedSoul } from '../soul'
 import type { ServiceCtx } from '../context'
 import { audit } from '../audit'
@@ -1203,5 +1203,5 @@ export function undoChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<t
   return { ...changeView(ctx, agent, r.undo ?? r.original), result: { undone: r.published, undo_goes_live: r.published, original_change_id: input.change_id, pages_taken_offline: r.pagesTakenOffline } }
 }
 
-export { agentChanges, notFound, getAt }
+export { notFound, getAt }
 export type { Path, Candidate }
