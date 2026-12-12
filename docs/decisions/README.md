@@ -32,4 +32,4 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0026](0026-liquid-glass-preview.md) | Liquid glass components, vendored, on a design preview page only | Proposed |
 | [0027](0027-liquid-glass-per-site.md) | Liquid Glass on published sites: per-site toggle, hooks in the markup, one injected runtime | Accepted (amended 6 Dec 2026) |
 | [0028](0028-local-backups.md) | Install-wide local backups with checksums; optional encryption with a dedicated backup key; honest run status | Accepted |
-| [0029](0029-every-write-undoable.md) | Every mutating registry write declares undo (draft, snapshot, or exempt); gaps tracked as TODO(0029) | Accepted |
+| [0029](0029-every-write-undoable.md) | Every mutating registry write declares undo (draft, snapshot, or exempt); `describe_op` exposes undo kind | Accepted |
