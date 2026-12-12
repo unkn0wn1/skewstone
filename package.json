@@ -30,6 +30,8 @@
     "soul-default": "tsx scripts/soul-default.ts",
     "test:api": "nuxt build && vitest run -c vitest.api.config.ts",
     "test:e2e": "playwright test",
+    "test:a11y": "playwright test -c playwright.a11y.config.ts",
+    "lhci": "lhci autorun --config=lighthouserc.cjs",
     "check": "npm run typecheck && npm test && npm run test:api",
     "backup": "tsx scripts/backup.ts",
     "demo:golden": "tsx scripts/demo-golden.ts",
@@ -62,6 +64,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.17.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.6",

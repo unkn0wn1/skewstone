@@ -37,3 +37,5 @@ spikes/**/out/
 spikes/**/dist/
 spikes/render-sample/media/hero-poster-source.jpg
 tests/e2e-results
+tests/a11y-results
+.lighthouseci
