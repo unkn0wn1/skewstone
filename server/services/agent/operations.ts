@@ -242,7 +242,8 @@ export const OPERATIONS: Operation[] = [
         level: o.level,
         callable,
         ...(callable ? {} : { why_not: 'Your owner\'s role, this token\'s access, or an unscoped deny rule closes this tool. Use list_ops for what you may call.' }),
-        ...(o.level === 'read' || !o.undo
+        // Mutating ops always declare undo (ADR 0029 / Operation type); narrow on level only.
+        ...(o.level === 'read'
           ? {}
           : {
               undo:

@@ -1,4 +1,4 @@
-// ADR 0029: every mutating registry op declares undo; TODO(0029) gaps stay visible until area PRs land.
+// ADR 0029: every mutating registry op declares undo; any leftover TODO(0029) fails CI.
 import { describe, expect, it } from 'vitest'
 import { allRegisteredOperations, OPERATION_BY_NAME, type Operation } from '../server/services/agent/operations'
 import { isTodoUndo } from '../server/services/agent/undo'
