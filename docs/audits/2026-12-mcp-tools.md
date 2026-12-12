@@ -20,7 +20,7 @@
 
 ### Medium
 
-4. **`tools/list` does not role-filter.** ~~By design (listing is not a permission). `list_ops` and `load_tools` filter. Clients that only read `tools/list?tools=all` show publishers admin schemas they cannot call.~~ **Fixed** in #172 (pending): `tools/list` uses `canCallOperation` (same predicate as `list_ops` / `load_tools`).
+4. **`tools/list` does not role-filter.** ~~By design (listing is not a permission). `list_ops` and `load_tools` filter. Clients that only read `tools/list?tools=all` show publishers admin schemas they cannot call.~~ **Fixed** in #172: `tools/list` uses `canCallOperation` (same predicate as `list_ops` / `load_tools`).
 
 5. **Preview-link GUI/Agent schema twins.** `GuiContentI.createPreviewLink` uses `subjectType` / `subjectId`; `createPreviewLinkAgent` uses `subject_type` / `subject_id`.
    *Proposed fix:* One snake_case schema plus a GUI adapter map.
@@ -249,5 +249,5 @@
 3. Preview-link schema unification (finding 5).
 4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).
 5. Multisite and domain MCP twins (finding 3, second slice).
-6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172 pending).
+6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. Drop dead `selfApproval` settings fields (finding 7).
