@@ -5,14 +5,14 @@ Draft. The public site should be boringly simple to host.
 ## Reference stack
 
 ```
-Visitor -> Cloudflare (mandatory) -> nginx -> static files on disk
+Visitor -> Cloudflare or Caddy (recommended) -> nginx -> static HTML on disk
 ```
 
 - **nginx** serves the generated HTML, CSS, JS and media from disk, with gzip. Media renditions use a long immutable cache. `/embed.js`, `/header.js`, and `/analytics.js` are not hashed; their cache times are in [Cache headers](#cache-headers-starting-point) below.
-- **Cloudflare** sits in front of every site. It caches at the edge close to visitors, handles TLS at the edge, and absorbs attacks. It is not optional.
+- **Cloudflare** in front is recommended: edge cache, TLS and protection, with purge by cache tag when zone and token are set. It is not required. **Caddy** can terminate TLS instead ([docs-site/guide/vps.md](../docs-site/guide/vps.md)).
 - **No Varnish.** See below.
 
-The builder (Nuxt app, Nitro API and job worker) runs on the same server as nginx, in its own container, behind its own hostname and login, with **Cloudflare Access required** in front ([ADR 0007](decisions/0007-single-site-install.md)). Install is by Docker Compose ([16-operations.md](16-operations.md#install)).
+The builder (Nuxt app, Nitro API and job worker) runs on the same server as nginx, in its own container, behind its own hostname and login. Cloudflare Access is recommended when Cloudflare is used; installs without Access can use optional two-factor sign-in ([ADR 0007](decisions/0007-single-site-install.md)). Install is by Docker Compose ([16-operations.md](16-operations.md#install)).
 
 The public site and the builder both listen on port 80. The shipped nginx config has no client certificate check and no IP allow list. The builder server uses Cloudflare's `set_real_ip_from` ranges and `CF-Connecting-IP` (`deploy/cloudflare-real-ip.conf`), then the proxy overwrites `X-Forwarded-For` with `$remote_addr` and clears `CF-Connecting-IP` before the request reaches the app. Sign-in limits and agent IP allow-lists use the last `X-Forwarded-For` entry. Anyone who runs without that nginx must overwrite `X-Forwarded-For` the same way. Appending, or trusting `CF-Connecting-IP` in the app, is not what this build does.
 
@@ -20,14 +20,14 @@ HTML is `public, max-age=0, s-maxage=86400`, except 404 and 410, which are `no-s
 
 **Operator checklist:** firewall the host's ports 80 and 443 so only Cloudflare's published ranges can connect. Authenticated Origin Pulls need TLS on the origin. This config does not terminate TLS and does not check a client certificate. See [15-security.md](15-security.md#the-origin-server).
 
-## Why Cloudflare is mandatory
+## Why Cloudflare is recommended
 
 - Visitors are often spread across countries. One origin server alone means slow pages for distant visitors.
 - Edge caching makes a small, cheap origin server plenty.
 - Free TLS, DDoS protection and bot filtering for organisations that cannot afford an incident.
-- A good API for targeted cache purge.
+- A good API for targeted cache purge when configured.
 
-Making it mandatory also keeps the project simple: one supported setup to document and test, not a matrix of CDNs. Other CDNs could be added later as purge adapters if people ask.
+Caddy covers automatic HTTPS without Cloudflare. Other CDNs could be added later as purge adapters if people ask. The no-Varnish half of [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md) still stands; the "mandatory Cloudflare" half is superseded in practice by the VPS/Caddy path.
 
 ## Why no Varnish
 
@@ -37,8 +37,8 @@ Varnish is great for caching dynamic pages in front of an app server. Here the o
 
 From [ADR 0004](decisions/0004-incremental-publish.md) and [ADR 0005](decisions/0005-rollback-and-approval.md):
 
-1. Approver clicks **Approve and publish**. A `publish` job is queued (one at a time).
-2. The renderer works out which pages are affected (the approved page, plus any page whose dependencies changed; every page for header, footer, menu or theme changes) and renders them with the compiled render bundle.
+1. Whoever may edit the thing clicks **Publish** (or an agent calls `publish_change`). A `publish` job is queued (one at a time).
+2. The renderer works out which pages are affected (the published page, plus any page whose dependencies changed; every page for header, footer, menu or theme changes) and renders them with the compiled render bundle.
 3. A new release folder is made as a hard-link copy of the previous one, the changed pages are written into it, and sitemap.xml, `redirects.map` and the search index (if enabled) are regenerated. The release manifest records every version it contains.
 4. The `current` symlink is switched to the new release in one step, and the database "published" pointers are updated to match.
 5. Cloudflare is purged **by cache tag**: tags are per site, `<site id>:<tag>`, so one site's purge never clears another's on the same zone. Each HTML page is served with `Cache-Tag: <site id>:page-<id>`, and every page also carries `<site id>:shell`. A page publish purges its own tag (plus the tags of pages that list it); a header, footer, menu or theme change purges `shell`.

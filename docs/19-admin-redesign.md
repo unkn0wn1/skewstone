@@ -46,7 +46,7 @@ All of these live in `app/components/ui/` and are auto-imported as `Ui…`:
 ## Shell
 
 - **Desktop:** a fixed sidebar (15 rem). The site name sits on top with a "View live" link. Navigation comes next in
-  three groups: *Content* (Pages, Site parts, Sections, Media, Forms and embeds), *Review* (Approvals, with a count) and
+  three groups: *Content* (Pages, Site parts, Sections, Media, Forms and embeds), *Review* (Publish history) and
   *Design and setup* (Brand and Design, Page types, Settings). The person comes last, with initials, a light, dark or
   system switch, and Sign out.
 - **Editors** (page and site part) use the whole width. The sidebar folds to an icon rail so the canvas has room.
@@ -71,12 +71,11 @@ All of these live in `app/components/ui/` and are auto-imported as `Ui…`:
     3. **Button.**
     4. **Small link next to the menu.**
     5. **Appearance:** light or dark, and see-through over the top picture.
-  - When both the header and the strip have changes, Submit sends both; each still gets its own approval card.
+  - When both the header and the strip have changes, Publish sends both as one change (or two publishes), with the same rights as editing.
   - Menu: items are cards with their sub-items inside. Picking an item opens its panel in the preview, so mega
     panels can be checked.
   - Footer: the preview starts scrolled to the footer.
-- **Approvals:** cards for waiting changes, with who, when and what. The review screen keeps the rendered preview and
-  gets the same top bar style.
+- **Publish history:** a read-only log of who published what (person, assistant or agent token). There is no waiting-approvals queue ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 - **Settings:** a card grid of areas. Each area page has the same header and a wrapping row of area links (no side scroller).
 - **Empty states:** every list says what goes there and offers the one action that starts it.
 

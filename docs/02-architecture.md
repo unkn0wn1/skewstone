@@ -4,23 +4,24 @@ Draft, with the v1 shape decided. The general shape is borrowed from the researc
 
 ## Overview
 
-There are two separate sides:
+Skewstone is an AI-first CMS. Agents drive most work over MCP and the agent REST API; the builder GUI is secondary, mainly for checking visuals. There are two sides:
 
-1. **The builder** (private, behind a login): the editor UI, the chat agent, the Nitro API and the content store. Only staff use it.
-2. **The public site**: plain static files on nginx, behind Cloudflare. Visitors only ever touch this.
+1. **The product** (private, behind a login or an agent token): one middle tier of operations, plus thin adapters (MCP, agent REST, builder `/api/v1`, builder chat, GUI). Staff and agents use it.
+2. **The public site**: plain static HTML on nginx, usually behind Cloudflare (recommended) or Caddy. Visitors only ever touch this.
 
-The builder produces the public site. If the builder is down, the public site keeps running.
+The product produces the public site. If the builder is down, the public site keeps running.
 
 ```mermaid
 flowchart LR
-  subgraph Builder["Builder (private)"]
-    UI["Editor UI<br/>(Nuxt app: wizard, editor,<br/>preview, AI panel, approvals)"]
-    Agent["Chat agent<br/>(tool calls only)"]
-    API["Nitro API<br/>(pages, versions, media,<br/>approvals, publish)"]
-    DB[("Content store<br/>SQLite (v1)")]
+  subgraph Product["Product (private)"]
+    MCP["MCP / agent REST"]
+    Chat["Builder chat"]
+    GUI["Builder GUI<br/>(Nuxt: editor, preview,<br/>publish history, settings)"]
+    Invoke["invoke(ctx, principal, name, raw)<br/>can() + Zod + undo"]
+    DB[("Content store<br/>SQLite")]
     Jobs["Job worker<br/>(jobs table)"]
     Media[("Media store<br/>originals + renditions")]
-    Blocks["Block library<br/>(Vue components + schemas)<br/>+ brand pack"]
+    Blocks["Block library<br/>(Vue + Zod schemas)<br/>+ brand pack"]
     Gen["Renderer<br/>(compiled render bundle,<br/>changed pages only)"]
     Advisor["Speed advisor<br/>(Lighthouse / Unlighthouse)"]
   end
@@ -28,53 +29,65 @@ flowchart LR
   LLM["AI model provider<br/>(bring your own key)"]
 
   subgraph Public["Public site"]
-    Nginx["nginx<br/>(static files)"]
-    CF["Cloudflare<br/>(mandatory)"]
+    Nginx["nginx<br/>(static HTML)"]
+    Edge["Cloudflare or Caddy<br/>(recommended)"]
   end
 
   Visitor(("Visitor"))
 
-  UI <--> API
-  UI <--> Agent
-  Agent <--> LLM
-  Agent -- "validated tool calls" --> API
-  API <--> DB
-  API <--> Media
-  API -- "validate against" --> Blocks
-  API -- "queue jobs" --> Jobs
+  MCP --> Invoke
+  Chat --> Invoke
+  GUI --> Invoke
+  Chat <--> LLM
+  Invoke <--> DB
+  Invoke <--> Media
+  Invoke -- "validate against" --> Blocks
+  Invoke -- "queue jobs" --> Jobs
   Jobs -- "publish" --> Gen
   Gen -- "uses" --> Blocks
   Gen -- "atomic deploy" --> Nginx
-  Jobs -- "purge by cache tag" --> CF
-  Advisor -- "audits preview" --> API
-  Visitor --> CF --> Nginx
+  Jobs -- "purge by cache tag when configured" --> Edge
+  Advisor -- "audits preview" --> Invoke
+  Visitor --> Edge --> Nginx
 ```
+
+## One middle tier
+
+All business logic for registry ops lives in **`invoke(ctx, principal, name, raw)`** (`server/services/agent/operations.ts`). It validates input, runs `can()` (and token deny rules / rate limits when the principal is a token), runs the handler, and records undo for mutating ops ([ADR 0029](decisions/0029-every-write-undoable.md)).
+
+Adapters are thin:
+
+| Adapter | How it reaches the core |
+| --- | --- |
+| Agent MCP and agent REST | Bearer token → `invoke` |
+| Builder `/api/v1` (most routes) | Session → `guiPrincipal` → `invoke` |
+| Builder chat | Session → `chatPrincipal` → `invoke` |
+
+Permanent HTTP exceptions (auth, binary upload/stream, OAuth callbacks, AI SSE) are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts`. Access is the only rule for people and AI ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate AI rulebook.
 
 ## Components
 
-### Editor UI (Nuxt app)
+### Builder GUI (Nuxt app)
 
-The builder interface: setup wizard, page list, block editor, live preview with device widths, a contextual AI panel (only on certain screens) and a publish history. Vue 3 with Tailwind and Flowbite. See [04-gui.md](04-gui.md).
+Secondary surface: setup wizard, page list, block editor, live preview with device widths, a contextual AI panel on some screens, publish history and settings. Vue 3 with Tailwind. See [04-gui.md](04-gui.md).
 
 ### Block library and brand pack
 
-Each block is a Vue single-file component plus a schema for its props (types, required fields, length limits, image slot sizes). The brand pack is the locked output of the setup wizard: design tokens, fonts, logo, menus and the list of allowed templates and blocks. See [03-block-model.md](03-block-model.md) and [06-setup-wizard.md](06-setup-wizard.md).
+Each block is a Vue single-file component plus a Zod schema for its props. The brand pack locks design tokens, fonts, logo, menus and allowed templates and blocks. See [03-block-model.md](03-block-model.md) and [06-setup-wizard.md](06-setup-wizard.md).
 
-The same block components render the editor preview and the published static page, so what you see is what ships.
+The same block components render the editor preview and the published static page. Content goes through validated blocks and page types; the public output is static HTML.
 
-Because pages hold content only, never styling, the look of the whole site comes from the active theme (design tokens plus block renderers). Switching theme and republishing changes the whole site. See [11-theming.md](11-theming.md).
+### Chat agent and MCP
 
-### Chat agent
+The in-app assistant is scoped to one task and one target ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)). An agent token has the owner's tools over MCP and agent REST. Every tool call goes through `invoke` with the same validation and `can()` checks as the GUI. See [07-ai-agent.md](07-ai-agent.md), [agent-gateway.md](agent-gateway.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
 
-Talks to the AI model and acts through tools (`list_blocks`, `add_block`, `update_props`, `publish` and so on). The in-app assistant is scoped to one task and one target; an agent token has the owner's tools. Every tool call goes through the same services, validation and `can()` checks as the GUI. See [07-ai-agent.md](07-ai-agent.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
+### Nitro `/api/v1`
 
-### Nitro API
-
-Nuxt's built-in server engine. Owns pages, versions, media and publishing. It is the one place access is checked: the builder, the assistant and agent tokens all call the same services. Validates every write with Zod against the block schemas and brand pack. Small and boring on purpose. The contract is in [14-api.md](14-api.md).
+Thin HTTP routes over registry ops (except the allowlisted permanent HTTP surface). Validates nothing beyond what `invoke` and the op's Zod input already require. The contract is in [14-api.md](14-api.md).
 
 ### Content store
 
-SQLite only in v1, through Drizzle, written so Postgres can be added later ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)). Every table has a `site_id`. Today an install holds one site; multisite is decided ([ADR 0021](decisions/0021-multisite.md)) and phase 1 of it is built, behind a flag. Pages are JSON documents with versions; edits are operations in an edit log, which gives per-change undo and safe concurrent editing. See [13-data-model.md](13-data-model.md).
+SQLite only in v1, through Drizzle, written so Postgres can be added later ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)). Every table has a `site_id`. Today an install holds one site; multisite is decided ([ADR 0021](decisions/0021-multisite.md)) and phase 1 of it is built, behind a flag. Pages are JSON documents with versions; edits are operations in an edit log, which gives per-change undo and safe concurrent editing. Mutating registry ops also write the site `changes` log for draft / snapshot / exempt undo ([ADR 0029](decisions/0029-every-write-undoable.md)). See [13-data-model.md](13-data-model.md).
 
 ### Job worker
 
@@ -88,27 +101,27 @@ Original uploads plus renditions made at upload time (several widths, AVIF and W
 
 Blocks, theme and the site's own layer are **compiled once** into a render bundle (at install, upgrade, theme or token change). Each publish then **renders only the affected pages** to HTML with Vue's server renderer, into a new release folder (a hard-link copy of the last one), and switches a symlink. A dependency map decides which pages are affected. Each release has a manifest of exactly which versions it contains. See [ADR 0004](decisions/0004-incremental-publish.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
 
-### nginx and Cloudflare
+### nginx and edge
 
-nginx serves the static files. The public and builder servers listen on port 80. The shipped config does not terminate TLS, does not check a client certificate, and has no IP allow list. The builder server uses Cloudflare `set_real_ip_from` ranges and `CF-Connecting-IP`, then the proxy overwrites `X-Forwarded-For` and clears `CF-Connecting-IP`. HTML is `max-age=0, s-maxage=86400`, except 404 and 410, which are `no-store`. Firewall the host's ports 80 and 443 to Cloudflare's published ranges. Authenticated Origin Pulls need TLS on the origin, which this config does not provide. Cloudflare sits in front for edge caching, TLS and protection, and is purged by cache tag after each publish. No Varnish. See [08-hosting.md](08-hosting.md).
+nginx serves the static files. The public and builder servers listen on port 80. The shipped config does not terminate TLS, does not check a client certificate, and has no IP allow list. Cloudflare in front is recommended (edge cache, TLS, purge by cache tag when configured); Caddy is supported for automatic HTTPS without Cloudflare. See [08-hosting.md](08-hosting.md) and [docs-site/guide/vps.md](../docs-site/guide/vps.md).
 
 ### Speed advisor
 
-Runs Lighthouse (headless Chromium, as a job) against the preview before publishing and shows plain-English hints (heaviest image, render-blocking script, layout shift, missing alt text, page weight against a budget). The budgets are the same ones CI enforces ([17-testing-and-budgets.md](17-testing-and-budgets.md)). A scheduled Unlighthouse scan covers the whole live site.
+Runs Lighthouse (headless Chromium, as a job) against the preview before publishing and shows plain-English hints. The budgets are the same ones CI enforces ([17-testing-and-budgets.md](17-testing-and-budgets.md)). A scheduled Unlighthouse scan covers the whole live site.
 
 ## Main flows
 
-### Create a page with the agent
+### Create a page with an agent (usual path)
 
-1. Staff member opens New page, where the assistant appears, and asks for a page.
-2. Agent asks a handful of questions, then builds a draft through tool calls.
-3. Staff member previews it at desktop, tablet and mobile widths and iterates by chat or by editing blocks directly.
-4. Staff member clicks Publish. The preview, the diff and the speed advisor results are on the Publish panel.
-5. A publish job renders the affected pages, switches the release, and purges Cloudflare by tag. Page is live in seconds.
+1. Connect ChatGPT, Claude or Grok over MCP with a token for a person who may edit pages.
+2. Ask for a page. The agent builds a draft through tool calls (`create_page` / edits), validates blocks and page type, then can `publish_change` if that person's role allows it.
+3. Optionally open the builder to check visuals, or ask the agent to adjust and publish again.
+4. A publish job renders the affected pages, switches the release, and purges Cloudflare by tag when configured. Page is live in seconds.
 
 ### Roll back
 
-- **One page:** pick any earlier version, preview it, restore it as the draft, publish it. Same publish path as any other change.
+- **One change:** `undo_change` (or admin `admin_undo_change`) restores prior state and re-authorizes as the original op ([ADR 0029](decisions/0029-every-write-undoable.md)).
+- **One page version:** pick an earlier version, restore it as the draft, publish it.
 - **Whole site (emergency):** an admin switches back to an earlier release. The database pointers are reset to that release's manifest in the same step. Logged ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
 ## Suggested code layout
@@ -131,7 +144,7 @@ Nuxt layers let the block library and renderer be reused by the public site buil
 - SQLite only in v1 ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)).
 - Publishing uses a compiled render bundle and renders changed pages only ([ADR 0004](decisions/0004-incremental-publish.md)).
 - One site per install by default, `site_id` everywhere ([ADR 0007](decisions/0007-single-site-install.md)). Multisite is core ([ADR 0021](decisions/0021-multisite.md)) and built through stage 6 of [ADR 0025](decisions/0025-multisite-delivery-plan.md), behind flags: a SQLite file per site, a shared `install.db` for people, roles per site and sessions, and one `SiteRuntime` per site (paths, database handle, block registry and plugins). Requests pick their site from the path (`/s/<slug>`, `/api/v1/s/<slug>`, `/agent/s/<slug>`) and the first site keeps the plain paths. See [16-operations.md](16-operations.md#multisite).
-- The builder runs on the same server as nginx, as a separate container, behind Cloudflare Access ([ADR 0007](decisions/0007-single-site-install.md)).
+- The builder runs on the same server as nginx, as a separate container. Cloudflare Access is recommended when using Cloudflare; optional two-factor and Caddy cover installs without Access ([ADR 0007](decisions/0007-single-site-install.md)).
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 # CMS feature inventory (draft, to discuss)
 
-**Priorities are proposals, but several items are now decided by the ADRs and are marked as such.** This is a thorough list of what a site builder CMS needs, even a simple one, so nothing important is missed when designing the GUI. Each item has a one-line description, a suggested priority and where it would live in the builder. Priorities and placements are proposals for discussion.
+**Priorities are proposals, but several items are now decided by the ADRs and are marked as such.** This is a thorough list of what an AI-first CMS needs, even a simple one, so nothing important is missed when designing the product (MCP/API first; GUI for visuals). Each item has a one-line description, a suggested priority and where it would live. Priorities and placements are proposals for discussion.
 
 In the spirit of doing one thing well, the list is deliberately lean. Anything that turns the builder into a general platform stays [out of core](#not-in-core).
 

@@ -1,6 +1,6 @@
 # 0012: Where the AI panel appears in v1
 
-- **Status:** Accepted
+- **Status:** Accepted. Role names and “approval like pages” below are historical; ladder is publisher / editor / admin ([ADR 0005](0005-rollback-and-approval.md)). Templates and Brand panels are editors and up. Site parts still have no AI panel (edit in the GUI or via an agent token).
 - **Date:** 2026-11-17
 
 ## Context
@@ -11,7 +11,7 @@ Docs disagreed on whether approvers get the AI panel on Site parts. The agreed b
 
 - **Editors, approvers and admins:** AI panel on **New page** and **Edit page**.
 - **Admins:** also on **Templates** and **Brand and Design**.
-- **Nobody:** Site parts (header, footer, menus), the Pages list itself (no chat panel on the list), Media, Forms and embeds, Approvals, Settings.
+- **Nobody:** Site parts (header, footer, menus), the Pages list itself (no chat panel on the list), Media, Forms and embeds, Publish history (formerly Approvals), Settings.
 - Site parts are edited by hand by approvers and admins, and go through approval like pages.
 - Every session is one task bound to one target (see [12-ai-harness.md](../12-ai-harness.md#task-scoped-tools)).
 

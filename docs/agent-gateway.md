@@ -342,9 +342,10 @@ Against a demo site first, with a `drafts` token:
 3. "Add a short paragraph to the privacy page saying we use Plausible analytics, which sets no cookies. Don't publish yet: show me the preview."
 4. "Take down every link to old-partner.example.org" (it should show you the plan and publish after you say yes; that is a hint in its instructions, not a rule).
 5. "Undo that last change."
-6. "Add a donation form to the about page." (It must refuse and say why.)
+6. "Add a donation form to the about page." (It lists embeds or creates one when `embed.manage` allows, then places a DonationEmbed.)
 7. "Create a page called Our volunteers with this text: ..." (It should create a draft and show you the preview first; again a hint, not a rule.)
+8. "Take that volunteers page offline." (unpublish_page when the owner's role allows it.)
 
 ## What is not built yet
 
-OAuth for connector screens (bearer tokens remain the supported way). An agent still cannot unpublish or delete an arbitrary page. Undo can take offline a page that the same token created. See the [plan](agent-gateway-plan.md).
+OAuth for connector screens (bearer tokens remain the supported way). See [ADR 0018](decisions/0018-agent-gateway.md).

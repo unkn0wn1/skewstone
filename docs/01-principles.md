@@ -13,7 +13,7 @@ Every design decision is checked against these. When two pull in different direc
 - Fewest moving parts that do the job well. Every new service, dependency or layer has to earn its place.
 - Prefer one way of doing a thing over a configurable choice of three.
 - If a feature can wait, it waits. Ship a small thing that works.
-- Example: no Varnish, because nginx serving static files behind Cloudflare is already fast (see [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md)).
+- Example: no Varnish, because nginx serving static files (with Cloudflare or Caddy in front) is already fast (see [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md)).
 
 ## 3. Speed is a feature
 
@@ -25,9 +25,9 @@ Every design decision is checked against these. When two pull in different direc
 
 ## 4. Guardrails by design, not by policy
 
-- Prefer designs that make a mistake hard over rules people must remember. Access is checked with `can()` for every principal (person, assistant, or agent token).
-- Content edits go through the same validated block and page-type ops as the UI.
-- Every publish is a sealed version or release and can be undone (`undo_change`; site rollback in `server/services/publish.ts`).
+- Prefer designs that make a mistake hard over rules people must remember. Access is checked with `can()` for every principal (person, assistant, or agent token) inside one middle tier, `invoke(...)`; MCP, REST, chat and the GUI are thin adapters ([02-architecture.md](02-architecture.md)).
+- Content edits go through the same validated block and page-type ops as the UI; public output is static HTML.
+- Every mutating registry op declares undo (draft, snapshot, or exempt with a reason). One `changes` log; undo re-authorizes as the original op; `describe_op` shows the undo kind; admin undo is `admin_undo_change` ([ADR 0029](decisions/0029-every-write-undoable.md)). Site rollback stays in `server/services/publish.ts`.
 - Third-party scripts only load from an allow-list of domains (or from Custom HTML when that site setting is on).
 - Plugins: signed official packages are trust `official`; unsigned installs are allowed as trust `self` for roles that may install plugins. Same rule for AI and humans.
 

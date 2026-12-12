@@ -5,7 +5,7 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-nuxt.md) | Nuxt as the framework | Accepted |
-| [0002](0002-no-varnish-cloudflare-mandatory.md) | No Varnish, Cloudflare mandatory | Accepted |
+| [0002](0002-no-varnish-cloudflare-mandatory.md) | No Varnish; Cloudflare recommended (mandatory half superseded) | Accepted |
 | [0003](0003-static-output.md) | Static output served by nginx | Accepted |
 | [0004](0004-incremental-publish.md) | Compile once, render only changed pages on publish | Accepted |
 | [0005](0005-rollback-and-approval.md) | Rollback follows releases; access is the only rule for publishing (no approvers) | Accepted |
@@ -21,7 +21,7 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0015](0015-gmail-workspace-mail.md) | Send mail through Google Workspace and the Gmail API | Accepted |
 | [0016](0016-xai-oauth.md) | Optional Sign in with xAI (device code, off by default) | Accepted |
 | [0018](0018-agent-gateway.md) | Agent gateway: one REST API and one MCP server; a token acts as its owner (rules only narrow) | Accepted |
-| [0019](0019-custom-css.md) | Custom CSS: author text, a sanitiser, prefix at render, and CSS is gated at edit time (admin) | Accepted |
+| [0019](0019-custom-css.md) | Custom CSS: author text, sanitiser, prefix at render; CSS follows parent edit right (supersedes admin-only gate; see ADR 0005) | Accepted |
 | [0020](0020-plugins.md) | Declarative plugins an admin installs, with no public marketplace | Accepted |
 | [0020 addendum](0020-addendum-public-demo.md) | Public demo: one sandbox per visitor, reset of the caller only | Accepted |
 | [0021](0021-multisite.md) | Multisite is core: a database file per site, one login with a role per site, plugins unique to each site, domains per site | Accepted |

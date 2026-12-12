@@ -33,8 +33,8 @@ These become design tokens (a Tailwind theme) used by every block.
 ## Step 4: Integrations
 
 - AI model provider and key (bring your own).
-- Cloudflare zone and API token for cache purge (Zone, Cache Purge only), required before first publish. The wizard checks that the origin only accepts Cloudflare and that Cloudflare Access protects the builder ([ADR 0007](decisions/0007-single-site-install.md)).
-- Email: connect a Google Workspace account (for example noreply@) for invites, password resets and approval emails ([ADR 0015](decisions/0015-gmail-workspace-mail.md), [16-operations.md](16-operations.md#email)).
+- Optional Cloudflare zone and API token for cache purge (Zone, Cache Purge only) when Cloudflare is used. Without Cloudflare, Caddy or another TLS front is fine ([08-hosting.md](08-hosting.md), [docs-site/guide/vps.md](../docs-site/guide/vps.md)).
+- Email: connect a Google Workspace account (for example noreply@) for invites, password resets and operational notices ([ADR 0015](decisions/0015-gmail-workspace-mail.md), [16-operations.md](16-operations.md#email)).
 - Allowed embed providers, and the host list for a generic iframe.
 - Tracking and consent by id (GA4, Tag Manager, Plausible, Cookiebot) ([ADR 0011](decisions/0011-named-tracking-integrations.md)).
 - There is no workflow question about how many people approve. Publish is the last gate ([ADR 0005](decisions/0005-rollback-and-approval.md)).

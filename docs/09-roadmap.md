@@ -2,6 +2,8 @@
 
 Draft. Timings are rough guesses for one developer with AI help, not commitments. The v1 design decisions are in [decisions/](decisions/) (ADRs 0004 to 0015).
 
+> **Note (Dec 2026):** phases below are historical delivery notes. Approvals / two-person review are gone ([ADR 0005](decisions/0005-rollback-and-approval.md)). AI–user parity, the `invoke` middle tier and undo-on-every-write ([ADR 0029](decisions/0029-every-write-undoable.md)) are shipped. Read "Approvals" in old progress lines as publish history.
+
 ## Phase 0: Design (done for v1)
 
 - Architecture, data model, API, security, operations, testing and GUI written up in `docs/`.
@@ -36,12 +38,12 @@ Progress (17 November 2026): M1 is complete for the backend, the remaining AI to
 - Email through Google Workspace and the Gmail API, behind a mail-transport interface ([ADR 0015](decisions/0015-gmail-workspace-mail.md)). SMTP or Postmark can be added later.
 - Docker Compose install and backup and restore.
 
-## Phase 3: Editor and approvals (4 to 6 weeks)
+## Phase 3: Editor and publish (4 to 6 weeks)
 
-**Milestone M3: Asha can make and edit a page by hand, and Spencer can approve it on his phone.**
+**Milestone M3: Asha can make and edit a page by hand, and publish it (phone included).**
 
 - Builder shell, Pages list, editor layout ([ADR 0008](decisions/0008-editor-shape.md)), inline text, inspector, device switch, autosave, undo, history.
-- Submit panel with checks, review screen with changes view and comments, publish progress.
+- Publish panel with checks, publish history, publish progress.
 - Site parts (header, footer, menus), Media, Forms and embeds.
 - Setup wizard, Settings.
 - Mobile mode for approving and quick text fixes.
@@ -49,7 +51,7 @@ Progress (17 November 2026): M1 is complete for the backend, the remaining AI to
 
 ## Phase 4: The assistant (3 to 4 weeks)
 
-**Milestone M4: a new donation page from a conversation, approved and live.**
+**Milestone M4: a new donation page from a conversation, published and live.**
 
 - Model adapter (OpenAI-compatible, Grok default), agent loop with limits and cancel, streaming to the panel.
 - Context building, memory, agent profile, usage and caps.
@@ -65,7 +67,7 @@ The first pilot is a demo of a charity website, built to show what the approach 
 - Real content (stories, photos, video) from the charity's existing material.
 - A near full-screen **video hero** on the home page, compressed hard and with a poster fallback, without hurting the speed scores.
 - Embedded donation forms (Virtuous).
-- A live demo of a member of staff asking the assistant for a new donation page and approving it.
+- A live demo of a member of staff asking the assistant for a new donation page and publishing it.
 
 ## Phase 6: Open-source release
 

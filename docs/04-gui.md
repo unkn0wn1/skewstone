@@ -45,7 +45,7 @@ flowchart TD
   Shell --> Forms["Forms and embeds"]
   Shell --> Approvals["Publish history"]
   Shell --> Brand["Brand and Design 🤖<br/>(editors and up)"]
-  Shell --> Templates["Page types 🤖<br/>(admins)"]
+  Shell --> Templates["Page types 🤖<br/>(editors+)"]
   Shell --> Settings["Settings"]
 
   Pages --> List["Pages list<br/>search, filter, paginate, bin"]
