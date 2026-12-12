@@ -32,6 +32,18 @@ import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
+import { runWithSnapshotUndo, setSnapshotOpResolver } from './snapshot-changes'
+import {
+  approveSoulProposalUndo,
+  disconnectGoogleMailUndo,
+  disconnectXaiLoginUndo,
+  publishBrandUndo,
+  rejectSoulProposalUndo,
+  setAgentAlertsUndo,
+  updateBackupSettingsUndo,
+  updateSettingsUndo,
+  updateSoulUndo,
+} from './undo-settings-brand'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1319,7 +1331,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'approve_soul_proposal',
-    undo: todoUndo('settings and brand'),
+    undo: approveSoulProposalUndo,
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1331,7 +1343,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'reject_soul_proposal',
-    undo: todoUndo('settings and brand'),
+    undo: rejectSoulProposalUndo,
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1502,7 +1514,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'update_backup_settings',
-    undo: todoUndo('settings and brand'),
+    undo: updateBackupSettingsUndo,
     level: 'manage',
     action: 'manage_backups',
     method: 'POST',
@@ -2024,6 +2036,8 @@ export function buildOperationByName(ops: readonly Operation[]): Map<string, Ope
 /** Every op invoke() can run, including chat-only and GUI-only. OPERATIONS stays the MCP / REST / docs set. */
 export const OPERATION_BY_NAME = buildOperationByName([...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS])
 
+setSnapshotOpResolver((name) => OPERATION_BY_NAME.get(name))
+
 /** Every distinct op invoke() can run (MCP/REST, chat-only, GUI-only). */
 export function allRegisteredOperations(): Operation[] {
   return [...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS]
@@ -2157,7 +2171,8 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
       }
       const guiParsed = (o.guiInput ?? o.input).safeParse(raw ?? {})
       if (!guiParsed.success) throw zodToApp(guiParsed.error, name)
-      return (o.runGui as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, guiParsed.data)
+      const runGui = () => (o.runGui as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, guiParsed.data)
+      return o.undo?.kind === 'snapshot' ? runWithSnapshotUndo(ctx, principal, o, guiParsed.data, runGui) : runGui()
     }
     if (!o.allowChat || !o.runChat || !principal.sessionId || !onSurface(o, 'chat')) {
       throw new AppError('internal', 'invoke() requires tokenId until this op supports chat.')
@@ -2165,7 +2180,8 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
     const chatParsed = (o.chatInput ?? o.input).safeParse(raw ?? {})
     if (!chatParsed.success) throw zodToApp(chatParsed.error, name)
     // Chat keeps harness-shaped replies (no MCP site_content_notice wrapper).
-    return (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, chatParsed.data)
+    const runChat = () => (o.runChat as (c: ServiceCtx, p: Principal, i: unknown) => unknown)(ctx, principal, chatParsed.data)
+    return o.undo?.kind === 'snapshot' ? runWithSnapshotUndo(ctx, principal, o, chatParsed.data, runChat) : runChat()
   }
 
   if (!onSurface(o, principal.via === 'rest' ? 'rest' : 'mcp')) throw new AppError('not_found', `There is no tool called "${name}".`)
@@ -2181,7 +2197,8 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
         const rule = manageDenial(tokenRules(agent.token), o.action)
         if (rule) throw new AppError('rule_denied', `Rule "${rule.label}" on this token does not allow "${o.action}" (${name}). Do not look for another way: tell the person.`, undefined, { ruleId: rule.id, action: o.action })
       }
-      const out = (o.run as (c: ServiceCtx, a: SignedInAgent, i: unknown) => unknown)(ctx, agent, parsed.data)
+      const run = () => (o.run as (c: ServiceCtx, a: SignedInAgent, i: unknown) => unknown)(ctx, agent, parsed.data)
+      const out = o.undo?.kind === 'snapshot' ? runWithSnapshotUndo(ctx, principal, o, parsed.data, run) : run()
       if (o.level === 'manage') recordManageCall(ctx, agent, name, parsed.data, out)
       return out
     })

@@ -25,6 +25,7 @@ import { linkDelta, textLeaves, wordsChanged } from '../../../shared/agent/conte
 import { changes, pages, reviews, siteParts, sites, users, type ChangeStatus } from '../../db/schema'
 import { audit } from '../audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
+import { undoSnapshotChange } from './snapshot-changes'
 import { AppError, notFound } from '../errors'
 import { notify, usersWithRoles } from '../notify'
 import { applyPageOps, binPage, readDoc, requirePage, restoreVersion, undoOp } from '../pages'
@@ -514,12 +515,13 @@ export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: s
  * rollback then).
  */
 export function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
+  const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
+  if (original.kind === 'snapshot') {
+    const actor = input.adminActor ?? agent.actor
+    const r = undoSnapshotChange(ctx, original, { reason: input.reason, actor })
+    return { undo: requireChange(ctx, r.undoId), original: requireChange(ctx, r.originalId), evaluation: null, published: true, pagesTakenOffline: [] as string[] }
+  }
   return inTx(ctx, () => {
-    const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
-    if (original.kind === 'snapshot') {
-      // Area PRs wire capture/restore; B0 only generalizes the log (ADR 0029).
-      throw new AppError('invalid_state', `Change ${original.id} is a snapshot change; restore is not wired yet.`)
-    }
     if (original.status !== 'published') {
       throw new AppError('invalid_state', original.status === 'undone' ? `Change ${original.id} was already undone.` : `Change ${original.id} is "${original.status}". Only a published change can be undone. If it is still open, use discard_change.`, undefined, { status: original.status })
     }
