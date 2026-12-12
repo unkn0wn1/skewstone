@@ -43,6 +43,7 @@ import {
   updateSoulUndo,
 } from './undo-settings-brand'
 import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
+import { installPluginUndo } from './undo-plugins'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1859,7 +1860,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'install_plugin_archive',
-    undo: todoUndo('plugins'),
+    undo: installPluginUndo,
     level: 'manage',
     action: 'manage_plugins',
     method: 'POST',

@@ -469,7 +469,7 @@ describe('custom CSS', () => {
     call(w, 'publish_change', { change_id: r.change.id })
     await drain(w)
     expect(readDoc(w.ctx, requirePage(w.ctx, w.pageId).publishedVersionId!).blocks.find((b) => b.id === hero.id)).toBeUndefined()
-    const u = call(w, 'undo_change', { change_id: r.change.id, reason: REASON })
+    const u = await call(w, 'undo_change', { change_id: r.change.id, reason: REASON })
     expect(u.result.undo_goes_live).toBe(true)
     await drain(w)
     expect(readDoc(w.ctx, requirePage(w.ctx, w.pageId).publishedVersionId!).blocks.find((b) => b.id === hero.id)?.css).toBe(SHEET)

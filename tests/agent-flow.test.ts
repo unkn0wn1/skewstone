@@ -64,7 +64,7 @@ describe('the 3am takedown', () => {
     const r = G.removeLink(w.ctx, w.agent, parse(S.removeLinkInput, { url: SIGNUP, everywhere: true, reason: 'Event cancelled' }) as never) as any
     G.publishChange(w.ctx, w.agent, { change_id: r.change.id })
     await drain(w)
-    const u = G.undoChangeFor(w.ctx, w.agent, parse(S.undoChangeInput, { change_id: r.change.id, reason: 'Claire said the event is back on' }) as never) as any
+    const u = (await G.undoChangeFor(w.ctx, w.agent, parse(S.undoChangeInput, { change_id: r.change.id, reason: 'Claire said the event is back on' }) as never)) as any
     expect(u.result.undo_goes_live || u.result.undo_sent_for_review).toBe(true)
   })
 })

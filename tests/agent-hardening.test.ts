@@ -125,7 +125,7 @@ describe('admin views for the Settings screen', () => {
     const after = previewForAdmin(w.ctx, w.admin, r.change.id)
     expect(after).toMatchObject({ mode: 'after_publish', undoable: true, change: { tokenName: 'Claude at 3am (spencer)', reasonByAgent: REASON } })
     expect(await code(() => previewForAdmin(w.ctx, w.editor, r.change.id))).toBe('forbidden')
-    adminUndoChange(w.ctx, w.admin, r.change.id, 'Not wanted')
+    await adminUndoChange(w.ctx, w.admin, r.change.id, 'Not wanted')
     await drain(w)
     expect(previewForAdmin(w.ctx, w.admin, r.change.id).undoable).toBe(false)
   })

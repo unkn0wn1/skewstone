@@ -74,17 +74,17 @@ export function getAnyChange(ctx: ServiceCtx, admin: ActingAs, id: string) {
 }
 
 /** Undo a published change as an admin. Goes live without a rule; refused if the pages were published again since. */
-export function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: string, reason: string) {
+export async function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: string, reason: string) {
   requireAdmin(admin)
   const row = requireChange(ctx, id)
   if (row.siteId !== ctx.siteId) throw notFound('That change')
   if (reason.trim().length < 5) throw new AppError('validation_failed', 'Say why in a sentence.', [{ path: 'reason', message: 'At least 5 characters.' }])
   if (row.kind === 'snapshot') {
-    const r = undoSnapshotChange(ctx, row, { reason: reason.trim(), actor: admin })
+    const r = await undoSnapshotChange(ctx, row, { reason: reason.trim(), actor: admin })
     return { undoChangeId: r.undoId, published: true, pagesTakenOffline: [] as string[], original: { id: r.originalId, status: 'undone' as const } }
   }
   const agent = agentFor(ctx, admin, row)
-  const r = undoChange(ctx, agent, id, { reason: reason.trim(), adminActor: admin })
+  const r = await undoChange(ctx, agent, id, { reason: reason.trim(), adminActor: admin })
   return { undoChangeId: r.undo?.id ?? null, published: r.published, pagesTakenOffline: r.pagesTakenOffline, original: changeView(ctx, agent, r.original).change }
 }
 

@@ -1196,11 +1196,14 @@ export function discardChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: I
   return { ...changeView(ctx, agent, row), result: { discarded: true } }
 }
 
-export function undoChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.undoChangeInput>) {
+export async function undoChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.undoChangeInput>) {
   if (agent.token.access !== 'draft') throw new AppError('forbidden', 'This token is read-only.')
-  const r = undoChange(ctx, agent, input.change_id, { reason: input.reason })
-  // A change that only created pages needs no undo change: its pages are taken offline and the original is undone.
-  return { ...changeView(ctx, agent, r.undo ?? r.original), result: { undone: r.published, undo_goes_live: r.published, original_change_id: input.change_id, pages_taken_offline: r.pagesTakenOffline } }
+  const r = await undoChange(ctx, agent, input.change_id, { reason: input.reason })
+  // Snapshot restore may be async (plugin registry). A content undo that only took pages offline has no undo change.
+  return {
+    ...changeView(ctx, agent, r.undo ?? r.original),
+    result: { undone: r.published, undo_goes_live: r.published, original_change_id: input.change_id, pages_taken_offline: r.pagesTakenOffline },
+  }
 }
 
 export { notFound, getAt }

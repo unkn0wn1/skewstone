@@ -109,16 +109,11 @@ export function runWithSnapshotUndo(
   return finish(captured, result)
 }
 
-function syncValue<T>(value: T | Promise<T>, what: string): T {
-  if (value instanceof Promise) throw new AppError('internal', `${what} must be synchronous inside undo.`)
-  return value
-}
-
-export function undoSnapshotChange(
+export async function undoSnapshotChange(
   ctx: ServiceCtx,
   row: typeof changes.$inferSelect,
   input: { reason: string; actor: ActingAs },
-): { undoId: string; originalId: string } {
+): Promise<{ undoId: string; originalId: string }> {
   if (row.kind !== 'snapshot') throw new AppError('internal', 'Not a snapshot change.')
   if (row.status !== 'published') {
     throw new AppError('invalid_state', row.status === 'undone' ? `Change ${row.id} was already undone.` : `Change ${row.id} is "${row.status}". Only a published change can be undone.`, undefined, { status: row.status })
@@ -129,36 +124,39 @@ export function undoSnapshotChange(
   if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
   const undo = o.undo
 
-  return inTx(ctx, () => {
-    // Capture live state so undoing this undo can put it back.
-    const nowBefore = syncValue(undo.capture(ctx, envelope.input), `${envelope.op}.capture`)
-    syncValue(undo.restore(ctx, envelope.before, input.actor), `${envelope.op}.restore`)
-    const now = iso(ctx)
-    ctx.db.update(changes).set({ status: 'undone', updatedAt: now }).where(and(eq(changes.id, row.id), eq(changes.status, 'published'))).run()
-    const undoId = newId('agentChange', ctx.now().getTime())
-    const undoEnvelope: SnapshotEnvelope = { op: envelope.op, input: envelope.input, before: nowBefore }
-    ctx.db
-      .insert(changes)
-      .values({
-        id: undoId,
-        siteId: ctx.siteId,
-        tokenId: row.tokenId,
-        sessionId: row.sessionId,
-        ownerUserId: input.actor.id,
-        kind: 'snapshot',
-        title: `Undo: ${row.title}`.slice(0, 120),
-        reason: input.reason.slice(0, 500),
-        status: 'published',
-        targets: [],
-        snapshot: undoEnvelope,
-        undoOf: row.id,
-        createdAt: now,
-        updatedAt: now,
-        appliedAt: now,
-        publishedAt: now,
-      })
-      .run()
-    audit(ctx, input.actor, 'change.snapshot.undone', { type: 'change', id: row.id }, { undoId, op: envelope.op, reason: input.reason })
-    return { undoId, originalId: row.id }
-  })
+  const record = (nowBefore: UndoSnapshot) =>
+    inTx(ctx, () => {
+      const now = iso(ctx)
+      ctx.db.update(changes).set({ status: 'undone', updatedAt: now }).where(and(eq(changes.id, row.id), eq(changes.status, 'published'))).run()
+      const undoId = newId('agentChange', ctx.now().getTime())
+      const undoEnvelope: SnapshotEnvelope = { op: envelope.op, input: envelope.input, before: nowBefore }
+      ctx.db
+        .insert(changes)
+        .values({
+          id: undoId,
+          siteId: ctx.siteId,
+          tokenId: row.tokenId,
+          sessionId: row.sessionId,
+          ownerUserId: input.actor.id,
+          kind: 'snapshot',
+          title: `Undo: ${row.title}`.slice(0, 120),
+          reason: input.reason.slice(0, 500),
+          status: 'published',
+          targets: [],
+          snapshot: undoEnvelope,
+          undoOf: row.id,
+          createdAt: now,
+          updatedAt: now,
+          appliedAt: now,
+          publishedAt: now,
+        })
+        .run()
+      audit(ctx, input.actor, 'change.snapshot.undone', { type: 'change', id: row.id }, { undoId, op: envelope.op, reason: input.reason })
+      return { undoId, originalId: row.id }
+    })
+
+  const nowBefore = await undo.capture(ctx, envelope.input)
+  // Restore may be async (plugin registry reload). Only record the undo after it succeeds.
+  await undo.restore(ctx, envelope.before, input.actor)
+  return record(nowBefore)
 }
