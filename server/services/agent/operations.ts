@@ -7,7 +7,7 @@ import { mediaDir } from '../../utils/state'
 import { z } from 'zod'
 import { audit } from '../audit'
 import type { ServiceCtx } from '../context'
-import { AppError, type ErrorCode } from '../errors'
+import { AppError, forbidden, type ErrorCode } from '../errors'
 import * as G from './gateway'
 import * as S from './schemas'
 import { recordViolation, takeCall } from './limits'
@@ -16,7 +16,7 @@ import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
 import { ADMIN_OPERATIONS } from './admin-operations'
-import { canCallOperation, listOpsFor, toolGroupOf } from './discovery'
+import { canCallAsActor, canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
 import { agentPrincipal, chatPrincipal, guiPrincipal, requireAgentToken, type Principal } from './principal'
@@ -32,7 +32,7 @@ import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
-import { runWithSnapshotUndo, setSnapshotOpResolver } from './snapshot-changes'
+import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
 import {
   approveSoulProposalUndo,
   publishBrandUndo,
@@ -2080,6 +2080,16 @@ export function buildOperationByName(ops: readonly Operation[]): Map<string, Ope
 export const OPERATION_BY_NAME = buildOperationByName([...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS])
 
 setSnapshotOpResolver((name) => OPERATION_BY_NAME.get(name))
+setSnapshotUndoAuthorizer((opName, actor, agent) => {
+  const o = OPERATION_BY_NAME.get(opName)
+  if (!o || o.level === 'read') throw new AppError('invalid_state', `Cannot restore op "${opName}".`)
+  // Same gate as invoke for that op: role can() (+ token deny rules when an agent undoes).
+  if (agent) {
+    if (!canCallOperation(agent, o)) throw forbidden(`You may not undo "${opName}".`)
+    return
+  }
+  if (!canCallAsActor(actor, o)) throw forbidden(`You may not undo "${opName}".`)
+})
 
 /** Every distinct op invoke() can run (MCP/REST, chat-only, GUI-only). */
 export function allRegisteredOperations(): Operation[] {

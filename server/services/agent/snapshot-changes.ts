@@ -6,6 +6,7 @@ import { audit } from '../audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import type { Principal } from './principal'
+import type { SignedInAgent } from './tokens'
 import type { OperationUndo, UndoSnapshot } from './undo'
 
 export type SnapshotEnvelope = {
@@ -23,9 +24,22 @@ export type SnapshotCapableOp = {
 
 let resolveSnapshotOp: (name: string) => SnapshotCapableOp | undefined = () => undefined
 
+/**
+ * Whether the undoer may reverse this op. Wired from operations.ts to re-run the original op's
+ * can() (and token deny rules when an agent undoes) — not merely undo_change's own permission.
+ */
+let assertMayUndoSnapshotOp: (opName: string, actor: ActingAs, agent?: SignedInAgent) => void = (opName) => {
+  throw new AppError('internal', `Snapshot undo authorizer is not wired (op "${opName}").`)
+}
+
 /** Called once from operations.ts after OPERATION_BY_NAME is built (avoids ESM require cycles). */
 export function setSnapshotOpResolver(fn: (name: string) => SnapshotCapableOp | undefined): void {
   resolveSnapshotOp = fn
+}
+
+/** Called once from operations.ts with canCallAsActor / canCallOperation against the original op. */
+export function setSnapshotUndoAuthorizer(fn: (opName: string, actor: ActingAs, agent?: SignedInAgent) => void): void {
+  assertMayUndoSnapshotOp = fn
 }
 
 export function opForSnapshotUndo(name: string): SnapshotCapableOp | undefined {
@@ -112,7 +126,7 @@ export function runWithSnapshotUndo(
 export async function undoSnapshotChange(
   ctx: ServiceCtx,
   row: typeof changes.$inferSelect,
-  input: { reason: string; actor: ActingAs },
+  input: { reason: string; actor: ActingAs; agent?: SignedInAgent },
 ): Promise<{ undoId: string; originalId: string }> {
   if (row.kind !== 'snapshot') throw new AppError('internal', 'Not a snapshot change.')
   if (row.status !== 'published') {
@@ -122,6 +136,8 @@ export async function undoSnapshotChange(
   if (!envelope || typeof envelope.op !== 'string') throw new AppError('invalid_state', `Change ${row.id} has no snapshot payload.`)
   const o = resolveSnapshotOp(envelope.op)
   if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
+  // Re-authorize as the original write: owning the change / calling undo_change is not enough.
+  assertMayUndoSnapshotOp(envelope.op, input.actor, input.agent)
   const undo = o.undo
 
   const record = (nowBefore: UndoSnapshot) =>
