@@ -4497,7 +4497,7 @@
       "get": {
         "operationId": "list_media",
         "summary": "List photos, videos, documents and fonts in the media library, newest first.",
-        "description": "List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link.\nUse when: You need a photo for a section. You want to check a photo is already in the library before importing it.\nNot when: You need the photos on one page: get_page shows them in its sections.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`.\nExample: {\"search\":\"dog\"}",
+        "description": "List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.\nUse when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.\nNot when: You need the photos on one page: get_page shows them in its sections.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.\nExample: {\"search\":\"dog\"}",
         "tags": [
           "Read"
         ],
@@ -4508,7 +4508,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`.",
+            "description": "`media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4575,6 +4575,16 @@
                 "document",
                 "font"
               ]
+            }
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "required": false,
+            "description": "True lists the media bin (soft-deleted items) instead of the library. Needs media.delete.",
+            "schema": {
+              "description": "True lists the media bin (soft-deleted items) instead of the library. Needs media.delete.",
+              "type": "boolean"
             }
           },
           {
@@ -11035,7 +11045,7 @@
       "post": {
         "operationId": "delete_media",
         "summary": "Move a photo to the media bin.",
-        "description": "Move a photo to the media bin. Bins the photo; the library no longer offers it.\nUse when: The person asked to delete a photo.\nNot when: You only want to fix its alt text (set_alt_text).\nEffect: LIVE. The photo leaves the library at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_media\" closes it.\nReturns: `{ ok: true }`.\nExample: {\"media_id\":\"med_01K...\",\"reason\":\"The owner asked to delete it.\"}",
+        "description": "Move a photo to the media bin. Bins the photo; the library no longer offers it. Undo with undo_change. List the bin with list_media deleted: true.\nUse when: The person asked to delete a photo.\nNot when: You only want to fix its alt text (set_alt_text).\nEffect: LIVE. The photo leaves the library at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_media\" closes it.\nReturns: `{ ok: true, media_id }`.\nExample: {\"media_id\":\"med_01K...\",\"reason\":\"The owner asked to delete it.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11046,7 +11056,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`{ ok: true }`.",
+            "description": "`{ ok: true, media_id }`.",
             "content": {
               "application/json": {
                 "schema": {

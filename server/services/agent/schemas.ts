@@ -512,6 +512,7 @@ export const listMediaInput = z
   .object({
     search: z.string().trim().max(200).optional().meta({ description: 'Only photos whose file name or alt text contains this.', examples: ['dog'] }),
     kind: z.enum(['image', 'video', 'document', 'font']).optional().meta({ description: 'Only images, only videos, only documents, or only uploaded fonts.' }),
+    deleted: z.boolean().optional().meta({ description: 'True lists the media bin (soft-deleted items) instead of the library. Needs media.delete.' }),
     page: z.coerce.number().int().min(1).default(1).meta({ description: 'Page number of the results, starting at 1.' }),
     page_size: z.coerce.number().int().min(1).max(100).default(25).meta({ description: 'How many per result page (1 to 100).' }),
   })

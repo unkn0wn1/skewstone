@@ -7,6 +7,7 @@ const schema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
   search: z.string().max(200).optional(),
   kind: z.enum(['image', 'video', 'document', 'font']).optional(),
+  deleted: z.coerce.boolean().optional(),
 })
 
 export default defineApi((event, ctx) =>

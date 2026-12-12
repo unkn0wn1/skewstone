@@ -13,8 +13,9 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { agentTokens, jobs, media, users } from '../../db/schema'
 import { audit } from '../audit'
 import type { ActingAs, ServiceCtx } from '../context'
-import { AppError, notFound } from '../errors'
+import { AppError, forbidden, notFound } from '../errors'
 import { enqueueJob, getJob, type JobHandler } from '../jobs'
+import { can } from '../../../shared/roles'
 import { mediaPublicPath } from '../../../shared/media-files'
 import { getMedia, listMedia, looksLikeDocument, looksLikeVideo, looksLikeWoff2, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
 import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
@@ -71,14 +72,30 @@ function focalPixels(row: { width: number | null; height: number | null }, focal
   return { focalX: Math.min(row.width, Math.round((row.width * focal.x) / 100)), focalY: Math.min(row.height, Math.round((row.height * focal.y) / 100)) }
 }
 
-export function listMediaFor(ctx: ServiceCtx, input: { search?: string; kind?: 'image' | 'video' | 'document' | 'font'; page: number; page_size: number }) {
-  const r = listMedia(ctx, { search: input.search, kind: input.kind, page: input.page, pageSize: input.page_size })
+export function listMediaFor(
+  ctx: ServiceCtx,
+  actor: ActingAs | null,
+  input: { search?: string; kind?: 'image' | 'video' | 'document' | 'font'; deleted?: boolean; page: number; page_size: number },
+) {
+  if (input.deleted) {
+    if (!actor || !can(actor, 'media.delete')) throw forbidden('You may not see the media bin.')
+  }
+  const r = listMedia(ctx, {
+    search: input.search,
+    kind: input.kind,
+    deleted: input.deleted,
+    page: input.page,
+    pageSize: input.page_size,
+  })
   return {
     media: r.items.map(mediaView),
     page: r.page,
     page_size: r.pageSize,
     total: r.total,
-    note: 'To put a photo in a section, use its use_in_props value for the image field (for example Hero.image). A photo without alt text blocks publishing: set it with set_alt_text first.',
+    deleted: !!input.deleted,
+    note: input.deleted
+      ? 'These items are in the media bin. Undo the delete_media change to bring one back.'
+      : 'To put a photo in a section, use its use_in_props value for the image field (for example Hero.image). A photo without alt text blocks publishing: set it with set_alt_text first.',
   }
 }
 

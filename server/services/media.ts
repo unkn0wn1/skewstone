@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { and, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm'
 import sharp, { type Metadata } from 'sharp'
 import { z } from 'zod'
 import { mediaUploadLimits } from '../../shared/choices-media'
@@ -461,15 +461,25 @@ export function createMediaRenditionsHandler(mediaDir: string): JobHandler {
   }
 }
 
-export function listMedia(ctx: ServiceCtx, q: { search?: string; kind?: 'image' | 'video' | 'document' | 'font'; page: number; pageSize: number }) {
+export function listMedia(
+  ctx: ServiceCtx,
+  q: { search?: string; kind?: 'image' | 'video' | 'document' | 'font'; page: number; pageSize: number; deleted?: boolean },
+) {
   const where = and(
     eq(media.siteId, ctx.siteId),
-    isNull(media.deletedAt),
+    q.deleted ? isNotNull(media.deletedAt) : isNull(media.deletedAt),
     q.kind === 'image' ? inArray(media.kind, ['image', 'svg']) : q.kind ? eq(media.kind, q.kind) : undefined,
     q.search ? or(like(media.filename, `%${q.search}%`), like(media.alt, `%${q.search}%`)) : undefined,
   )
   const total = ctx.db.select({ n: sql<number>`count(*)` }).from(media).where(where).get()?.n ?? 0
-  const items = ctx.db.select().from(media).where(where).orderBy(desc(media.createdAt)).limit(q.pageSize).offset((q.page - 1) * q.pageSize).all()
+  const items = ctx.db
+    .select()
+    .from(media)
+    .where(where)
+    .orderBy(q.deleted ? desc(media.deletedAt) : desc(media.createdAt))
+    .limit(q.pageSize)
+    .offset((q.page - 1) * q.pageSize)
+    .all()
   return { items: items.map((item) => ({ ...item, preview: previewFileName(item) })), page: q.page, pageSize: q.pageSize, total }
 }
 
@@ -596,6 +606,16 @@ export function binMedia(ctx: ServiceCtx, actor: ActingAs, id: string) {
   if (live.length) throw new AppError('invalid_state', `This image is on live pages: ${live.map((u) => u.title).join(', ')}. Replace it there first.`)
   ctx.db.update(media).set({ deletedAt: iso(ctx) }).where(eq(media.id, id)).run()
   audit(ctx, actor, 'media.binned', { type: 'media', id })
+}
+
+/** Bring a media item back from the bin into the library (used by delete_media snapshot undo). */
+export function restoreMediaFromBin(ctx: ServiceCtx, actor: ActingAs, id: string) {
+  if (!can(actor, 'media.delete')) throw forbidden()
+  const row = ctx.db.select().from(media).where(and(eq(media.id, id), eq(media.siteId, ctx.siteId))).get()
+  if (!row || !row.deletedAt) throw notFound('That image in the bin')
+  ctx.db.update(media).set({ deletedAt: null }).where(eq(media.id, id)).run()
+  audit(ctx, actor, 'media.restored_from_bin', { type: 'media', id })
+  return { id: row.id, ok: true as const }
 }
 
 /**

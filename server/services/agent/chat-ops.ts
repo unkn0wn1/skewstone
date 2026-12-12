@@ -18,6 +18,7 @@ import { applyPageOps, getPage, requirePage, slugify } from '../pages'
 import { publishBrand, publishPage, publishTemplate } from '../publish-now'
 import { getTemplateRules } from '../templates'
 import type { AiSession } from '../ai'
+import { listMediaFor } from './media'
 import type { Principal } from './principal'
 
 const CHAT_REASON = 'Builder chat edit on the bound page.'
@@ -189,7 +190,19 @@ export function chatListPageTypes(ctx: ServiceCtx) {
   return ctx.db.select({ key: templates.key, label: templates.label }).from(templates).where(eq(templates.siteId, ctx.siteId)).all()
 }
 
-export function chatListMedia(ctx: ServiceCtx, input: { search?: string; query?: string }) {
+export function chatListMedia(
+  ctx: ServiceCtx,
+  principal: Principal,
+  input: { search?: string; query?: string; deleted?: boolean },
+) {
+  if (input.deleted) {
+    return listMediaFor(ctx, principal.actor, {
+      search: input.search ?? input.query,
+      deleted: true,
+      page: 1,
+      page_size: 20,
+    })
+  }
   const q = input.search ?? input.query ?? ''
   return ctx.db
     .select({ id: media.id, filename: media.filename, alt: media.alt, width: media.width, height: media.height })

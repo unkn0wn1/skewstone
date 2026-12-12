@@ -69,6 +69,7 @@ import {
   setPluginCssUndo,
   setPluginEnabledUndo,
 } from './undo-plugins'
+import { deleteMediaUndo } from './undo-media'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -802,10 +803,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'delete_media', action: 'manage_media', path: '/manage/media/delete', input: z.object({ media_id: I.mediaRef, reason }).strict(),
-    undo: todoUndo('media'),
-    run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true } },
-    summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
-    effect: 'LIVE. The photo leaves the library at once.', returns: '`{ ok: true }`.', hint: HINT_DESTRUCTIVE, example: { media_id: 'med_01K...', reason: 'The owner asked to delete it.' },
+    undo: deleteMediaUndo,
+    run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true, media_id: input.media_id, note: 'The photo is in the bin. Undo this change to restore it; list_media with deleted: true shows the bin.' } },
+    summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it. Undo with undo_change. List the bin with list_media deleted: true.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
+    effect: 'LIVE. The photo leaves the library at once.', returns: '`{ ok: true, media_id }`.', hint: HINT_DESTRUCTIVE, example: { media_id: 'med_01K...', reason: 'The owner asked to delete it.' },
   }),
   // ------------------------------------------------------------------ site parts, releases, audit, memory
   m({

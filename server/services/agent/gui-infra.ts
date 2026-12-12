@@ -72,6 +72,7 @@ export const GuiInfraI = {
       pageSize: z.coerce.number().int().min(1).max(100).optional(),
       search: z.string().max(200).optional(),
       kind: z.enum(['image', 'video', 'document', 'font']).optional(),
+      deleted: z.coerce.boolean().optional(),
     })
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
@@ -145,10 +146,12 @@ export const GuiInfra = {
     return created
   },
   listMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.listMedia>) => {
-    need(principal, 'page.read', 'read media')
+    if (input.deleted) need(principal, 'media.delete', 'see the media bin')
+    else need(principal, 'page.read', 'read media')
     return listMedia(ctx, {
       search: input.search,
       kind: input.kind,
+      deleted: input.deleted,
       page: input.page ?? 1,
       pageSize: input.pageSize ?? 25,
     })

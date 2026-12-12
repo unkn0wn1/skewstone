@@ -44,6 +44,7 @@ import {
 } from './undo-settings-brand'
 import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
+import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -903,23 +904,28 @@ export const OPERATIONS: Operation[] = [
     path: '/media',
     input: S.listMediaInput,
     allowChat: true,
-    chatInput: z.object({ search: z.string().trim().max(200).optional(), query: z.string().trim().max(200).optional() }),
-    runChat: (ctx, _principal, input) => Chat.chatListMedia(ctx, input),
-    run: (ctx, _a, input) => M.listMediaFor(ctx, input),
+    chatInput: z.object({
+      search: z.string().trim().max(200).optional(),
+      query: z.string().trim().max(200).optional(),
+      deleted: z.boolean().optional(),
+    }),
+    runChat: (ctx, principal, input) => Chat.chatListMedia(ctx, principal, input),
+    run: (ctx, agent, input) => M.listMediaFor(ctx, agent.actor, input),
     doc: {
       summary: 'List photos, videos, documents and fonts in the media library, newest first.',
-      what: 'Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link.',
-      useWhen: ['You need a photo for a section.', 'You want to check a photo is already in the library before importing it.'],
+      what: 'Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.',
+      useWhen: ['You need a photo for a section.', 'You want to check a photo is already in the library before importing it.', 'The person wants to see what is in the media bin.'],
       dontUseWhen: ['You need the photos on one page: get_page shows them in its sections.'],
       before: [],
       effect: READ_EFFECT,
-      returns: '`media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`.',
+      returns: '`media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.',
       example: { input: { search: 'dog' }, note: 'Find photos about dogs.' },
     },
   }),
   op({
     name: 'import_media',
     level: 'draft',
+    undo: exemptUndo('Queues a background fetch; bin unwanted results with delete_media once imported.'),
     method: 'POST',
     path: '/media/imports',
     input: S.importMediaInput,
@@ -939,6 +945,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'upload_media',
     level: 'draft',
+    undo: uploadMediaUndo,
     method: 'POST',
     path: '/media/uploads',
     input: S.uploadMediaInput,
@@ -958,6 +965,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'set_media_focal_point',
     level: 'draft',
+    undo: mediaMetaUndo,
     method: 'POST',
     path: '/media/{media_id}/focal-point',
     input: S.setMediaFocalPointInput,
@@ -994,6 +1002,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'set_alt_text',
     level: 'draft',
+    undo: mediaMetaUndo,
     method: 'POST',
     path: '/media/{media_id}/alt',
     input: S.setAltTextInput,
@@ -1817,6 +1826,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'update_media',
     level: 'draft',
+    undo: mediaMetaUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/update',
@@ -1828,6 +1838,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'approve_media_crop',
     level: 'draft',
+    undo: approveMediaCropUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/crop',
@@ -1839,6 +1850,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'suggest_media_alt',
     level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/suggest-alt',
@@ -1850,6 +1862,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'suggest_media_alt_batch',
     level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/suggest-alt-batch',
