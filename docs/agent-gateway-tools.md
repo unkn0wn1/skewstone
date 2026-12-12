@@ -2653,7 +2653,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/unpublish`.
 ### Description sent to the AI
 
 ```text
-Take a live page offline, optionally forwarding its address. The page stays as a draft. Optionally adds a redirect.
+Take a live page offline, optionally forwarding its address. The page stays as a draft. Optionally adds a redirect. Undo republishes it through the normal publish path.
 Use when: The person asked to take a page down but keep it.
 Not when: You want to delete it (delete_page).
 Effect: LIVE. The page goes offline after the rebuild. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.

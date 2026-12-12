@@ -30,15 +30,14 @@ describe('undo policy on the registry (ADR 0029)', () => {
     }
   })
 
-  it('lists remaining TODO(0029) gaps (shrinks PR by PR; final PR makes this empty)', () => {
+  it('has no remaining TODO(0029) gaps (area PRs closed the backlog)', () => {
     const todos = mutating(allRegisteredOperations())
       .filter((o) => isTodoUndo(o.undo))
       .map((o) => `${o.name}: ${o.undo.kind === 'exempt' ? o.undo.reason : ''}`)
       .sort()
-    // Visible in CI logs so the backlog is honest.
+    // Visible in CI logs; must stay empty after the last area PR.
     console.log(`TODO(0029) undo gaps (${todos.length}):\n${todos.map((t) => `  - ${t}`).join('\n')}`)
-    expect(todos.length).toBeGreaterThan(0)
-    for (const line of todos) expect(line).toMatch(/TODO\(0029\): /)
+    expect(todos).toEqual([])
   })
 
   it('keeps permanent exemptions free of TODO(0029)', () => {

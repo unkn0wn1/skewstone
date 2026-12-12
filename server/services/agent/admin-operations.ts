@@ -47,8 +47,9 @@ import { systemStatus } from '../system'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
-import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
+import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
+import { unpublishPageUndo } from './undo-unpublish'
 import {
   publishBrandUndo,
   setAgentAlertsUndo,
@@ -794,9 +795,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'unpublish_page', action: 'manage_pages', path: '/manage/pages/unpublish', input: z.object({ ...pageRef, redirect_to: z.string().max(300).nullable().optional().meta({ description: 'Optionally forward the old address here.' }), reason }).strict(),
-    undo: todoUndo('pages manage'),
+    undo: unpublishPageUndo,
     run: (ctx, agent, input) => { const p = resolvePage(ctx, input); return unpublishPage(ctx, actorOf(agent), p.id, input.redirect_to ?? null, `Unpublished by agent "${agent.token.name}" for its owner.`) },
-    summary: 'Take a live page offline, optionally forwarding its address.', what: 'The page stays as a draft. Optionally adds a redirect.', use: 'The person asked to take a page down but keep it.', not: 'You want to delete it (delete_page).',
+    summary: 'Take a live page offline, optionally forwarding its address.', what: 'The page stays as a draft. Optionally adds a redirect. Undo republishes it through the normal publish path.', use: 'The person asked to take a page down but keep it.', not: 'You want to delete it (delete_page).',
     effect: 'LIVE. The page goes offline after the rebuild.', returns: 'The result.', hint: HINT_DESTRUCTIVE, example: { path: '/summer-sale', reason: 'The sale is over.' },
   }),
   m({
