@@ -58,8 +58,47 @@ function guiBypasses(): string[] {
   return found.sort()
 }
 
+// Draft writes that are the record until a later publish snapshot. A new name here is a classification.
+const DRAFT_PIPELINE = new Set([
+  'edit_brand',
+  'define_page_type',
+  'update_page_type',
+  'restore_page_version',
+  'add_site_part',
+  'edit_site_part',
+  'apply_page_ops',
+  'undo_page_op',
+])
+
+// The change log itself. Not a second write that needs its own snapshot.
+const CHANGE_LOG = new Set(['discard_change', 'undo_change'])
+
+// Throw invalid_state and store nothing. The audit omits them.
+const WRITES_NOTHING = new Set(['review_approve_removed', 'review_send_back_removed'])
+
+function unclassifiedGuiWrites(): string[] {
+  const found: string[] = []
+  for (const op of allRegisteredOperations()) {
+    if (op.level === 'read') continue
+    const guiOnly = op.run.toString().includes('GUI-only')
+    const gui = Boolean(op.allowGui && op.runGui)
+    if (!gui && !guiOnly) continue
+    if (WRITES_NOTHING.has(op.name)) continue
+    const kind = op.undo?.kind
+    if (kind === 'snapshot' || kind === 'exempt') continue
+    if (kind === 'draft' && (DRAFT_PIPELINE.has(op.name) || CHANGE_LOG.has(op.name))) continue
+    if (kind === 'draft' && gui && reaches(op.run, 0, new Set()) === 'yes' && reaches(op.runGui!, 0, new Set()) === 'yes') continue
+    found.push(op.name)
+  }
+  return found.sort()
+}
+
 describe('GUI writes share the content-change op', () => {
   it('bypasses are exactly the audited set', () => {
     expect(guiBypasses()).toEqual([...AUDITED_BYPASSES].sort())
+  })
+
+  it('every GUI write is a snapshot, an exemption, the draft pipeline, or a content change', () => {
+    expect(unclassifiedGuiWrites()).toEqual([])
   })
 })
