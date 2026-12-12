@@ -48,6 +48,7 @@ import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
+import { setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
 import {
   publishBrandUndo,
   setAgentAlertsUndo,
@@ -449,7 +450,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_user', action: 'manage_users', path: '/manage/users/update', input: I.updateUser,
-    undo: todoUndo('users and access'),
+    undo: updateUserUndo,
     run: (ctx, agent, input) => { updateUser(ctx, actorOf(agent), input.user_id, { role: input.role, isOperator: input.is_operator, status: input.status }); return { ok: true } },
     summary: 'Change a user\'s role, operator flag or active status.',
     what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner\'s admin access.',
@@ -517,7 +518,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_agents_paused', action: 'manage_tokens', path: '/manage/agents/pause', input: I.setAgentsPaused,
-    undo: todoUndo('users and access'),
+    undo: setAgentsPausedUndo,
     run: (ctx, agent, input) => setAgentsPaused(ctx, actorOf(agent), input.paused),
     summary: 'Pause or resume every agent token at once (the kill switch).',
     what: 'While paused, every token is refused, this one included. Only a person can resume (in Settings, Agents), because a paused token cannot call anything.',
