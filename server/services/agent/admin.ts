@@ -17,15 +17,9 @@ import { changeView } from './gateway'
 import { undoSnapshotChange } from './snapshot-changes'
 import { requireAgentToken, type SignedInAgent } from './tokens'
 
-/** GUI-only admin screens (list / preview / audit). Tokens use admin_undo_change via MCP instead. */
-function requireAdmin(actor: ActingAs) {
-  if (actor.agent) throw forbidden('A token cannot use the admin screens.')
-  if (!can(actor, 'settings.manage')) throw forbidden('Only admins can see and undo agent changes.')
-}
-
-/** Same can() gate as the GUI undo path; tokens allowed (ADR 0005 tool equality). */
-function requireAdminUndo(actor: ActingAs) {
-  if (!can(actor, 'settings.manage')) throw forbidden('Only admins can undo another principal\'s change.')
+/** One can() gate for a person and a token (ADR 0005): a token is its owner. */
+function requireAdmin(actor: ActingAs, message = 'Only admins can see and undo agent changes.') {
+  if (!can(actor, 'settings.manage')) throw forbidden(message)
 }
 
 /** The token that made a change, wearing the admin's identity. For reading a change the way its token sees it. */
@@ -81,7 +75,7 @@ export function getAnyChange(ctx: ServiceCtx, admin: ActingAs, id: string) {
 
 /** Undo a published change as an admin (person or admin token). Goes live without a rule; refused if the pages were published again since. */
 export async function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: string, reason: string) {
-  requireAdminUndo(admin)
+  requireAdmin(admin, 'Only admins can undo another principal\'s change.')
   const row = requireChange(ctx, id)
   if (row.siteId !== ctx.siteId) throw notFound('That change')
   if (reason.trim().length < 5) throw new AppError('validation_failed', 'Say why in a sentence.', [{ path: 'reason', message: 'At least 5 characters.' }])
@@ -94,14 +88,9 @@ export async function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: stri
   return { undoChangeId: r.undo?.id ?? null, published: r.published, pagesTakenOffline: r.pagesTakenOffline, original: changeView(ctx, agent, r.original).change }
 }
 
-/** Ready-made rule sets. Same can() gate for a person and a token (ADR 0005). Not the admin-screen ban. */
-function requirePresets(actor: ActingAs) {
-  if (!can(actor, 'settings.manage')) throw forbidden('Only admins can see agent rule presets.')
-}
-
 /** Ready-made rule sets and the action vocabulary, for Settings and for an admin token. */
 export function presetsView(admin: ActingAs) {
-  requirePresets(admin)
+  requireAdmin(admin, 'Only admins can see agent rule presets.')
   return { presets: RULE_PRESETS, actions: AGENT_ACTIONS.map((key) => ({ key, label: ACTION_LABELS[key] })) }
 }
 

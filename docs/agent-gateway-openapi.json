@@ -7332,6 +7332,96 @@
         "parameters": []
       }
     },
+    "/manage/agent/audit": {
+      "get": {
+        "operationId": "list_agent_audit",
+        "summary": "List agent audit events on this site, newest first.",
+        "description": "List agent audit events on this site, newest first. Settings, Agents, Activity: tokens made or changed, edits, publishes, blocked attempts.\nUse when: The person asks what agents did, or why a token was paused.\nNot when: This token's own changes: list_changes.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items` (with `tokenName`), `page`, `pageSize`, `total`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items` (with `tokenName`), `page`, `pageSize`, `total`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1.",
+            "schema": {
+              "description": "Page number, from 1.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page, up to 100. Default 25.",
+            "schema": {
+              "description": "Rows per page, up to 100. Default 25.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "token_id",
+            "in": "query",
+            "required": false,
+            "description": "Only events by or about this token.",
+            "schema": {
+              "description": "Only events by or about this token.",
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ]
+      }
+    },
     "/manage/soul": {
       "get": {
         "operationId": "get_soul",

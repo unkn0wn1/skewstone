@@ -39,7 +39,7 @@ import { installFromRepository, listRepository, RepoError } from '../plugins/rep
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { revokeAllPreviewLinks } from '../preview-links'
-import { adminUndoChange, presetsView } from './admin'
+import { adminUndoChange, listAgentAudit, presetsView } from './admin'
 import { createEmbed, listEmbeds } from '../site'
 import { binMedia } from '../media'
 import { binPage, listVersions, restoreVersion } from '../pages'
@@ -443,6 +443,15 @@ export const ADMIN_OPERATIONS: Operation[] = [
     use: 'The person wants a starting rule set for a token, or you need the action names those rules can name.', not: 'You want this token\'s own rules (list_tokens) or to change a token (update_token).',
     returns: '`presets` (key, label, access, description, rules) and `actions` (key, label).', example: {},
     errors: { forbidden: 'Only someone who may manage settings can see the presets.' },
+  }),
+  m({
+    name: 'list_agent_audit', action: 'manage_settings', read: true, path: '/manage/agent/audit',
+    input: z.object({ ...paging, token_id: z.string().trim().max(80).optional().meta({ description: 'Only events by or about this token.' }) }).strict(),
+    run: (ctx, agent, input) => listAgentAudit(ctx, actorOf(agent), { page: input.page ?? 1, pageSize: input.page_size ?? 25, tokenId: input.token_id }),
+    summary: 'List agent audit events on this site, newest first.',
+    what: 'Settings, Agents, Activity: tokens made or changed, edits, publishes, blocked attempts.',
+    use: 'The person asks what agents did, or why a token was paused.', not: 'This token\'s own changes: list_changes.',
+    returns: '`items` (with `tokenName`), `page`, `pageSize`, `total`.', example: {},
   }),
   m({
     name: 'get_soul', action: 'manage_settings', read: true, path: '/manage/soul', input: none,

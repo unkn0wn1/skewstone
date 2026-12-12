@@ -131,6 +131,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
+| [`list_agent_audit`](#list_agent_audit) | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
 | [`get_soul`](#get_soul) | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
 | [`list_soul_proposals`](#list_soul_proposals) | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | [`approve_soul_proposal`](#approve_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
@@ -1810,6 +1811,32 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `presets` (key, label, access, description, rules) and `actions` (key, label).
 Errors: forbidden: Only someone who may manage settings can see the presets.
+Example: {}
+```
+
+## list_agent_audit
+
+**List agent audit events on this site, newest first.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent/audit`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page` | integer (1..9007199254740991) | no | Page number, from 1. |
+| `page_size` | integer (1..100) | no | Rows per page, up to 100. Default 25. |
+| `token_id` | string (max 80 chars) | no | Only events by or about this token. |
+
+### Description sent to the AI
+
+```text
+List agent audit events on this site, newest first. Settings, Agents, Activity: tokens made or changed, edits, publishes, blocked attempts.
+Use when: The person asks what agents did, or why a token was paused.
+Not when: This token's own changes: list_changes.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items` (with `tokenName`), `page`, `pageSize`, `total`.
 Example: {}
 ```
 

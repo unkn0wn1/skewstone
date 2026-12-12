@@ -1376,6 +1376,7 @@ gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecre
 gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
 gui('get_soul', GuiAdmin.getSoul as Operation['runGui'], GuiI.getSoul)
 gui('agent_presets', GuiMisc.agentPresets as Operation['runGui'], GuiMiscI.agentPresets)
+gui('list_agent_audit', GuiMisc.listAgentAudit as Operation['runGui'], GuiMiscI.listAgentAudit)
 gui('list_soul_proposals', GuiAdmin.listSoulProposals as Operation['runGui'], GuiI.listSoulProposals)
 gui('approve_soul_proposal', GuiAdmin.approveSoulProposal as Operation['runGui'], GuiI.approveSoulProposal)
 gui('reject_soul_proposal', GuiAdmin.rejectSoulProposal as Operation['runGui'], GuiI.rejectSoulProposal)
@@ -1924,17 +1925,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiInfra.installPluginArchive,
     summary: 'Install a plugin from a multipart archive.',
     what: 'Route parses multipart; this op receives the archive buffer.',
-  }),
-  guiOnly({
-    name: 'list_agent_audit',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent/audit',
-    input: GuiMiscI.listAgentAudit,
-    runGui: GuiMisc.listAgentAudit,
-    summary: 'List agent audit events for admins.',
-    what: 'Token and agent activity for Settings.',
   }),
   guiOnly({
     name: 'start_page_brief',

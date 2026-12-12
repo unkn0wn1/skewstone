@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **121** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **122** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -66,6 +66,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **121** tools
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `agent_presets` | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
+| `list_agent_audit` | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
 | `get_soul` | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
 | `list_soul_proposals` | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | `approve_soul_proposal` | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
