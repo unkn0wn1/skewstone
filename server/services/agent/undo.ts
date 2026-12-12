@@ -26,7 +26,7 @@ export const DRAFT_UNDO: OperationUndo = { kind: 'draft' }
 /** Temporary gap until the named area PR implements snapshot undo (ADR 0029). */
 export const todoUndo = (area: string): OperationUndo => ({ kind: 'exempt', reason: `TODO(0029): ${area}` })
 
-export const exemptUndo = (reason: string): OperationUndo => ({ kind: 'exempt', reason })
+export const exemptUndo = (reason: string): Extract<OperationUndo, { kind: 'exempt' }> => ({ kind: 'exempt', reason })
 
 export function isTodoUndo(undo: OperationUndo | undefined): undo is { kind: 'exempt'; reason: string } {
   return !!undo && undo.kind === 'exempt' && undo.reason.startsWith('TODO(0029):')

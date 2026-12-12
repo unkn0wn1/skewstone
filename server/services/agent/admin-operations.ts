@@ -251,7 +251,9 @@ interface MBase<T extends z.ZodType> {
   errors?: OperationDoc['errors']
 }
 
-type M<T extends z.ZodType> = (MBase<T> & { read: true; undo?: undefined }) | (MBase<T> & { read?: false; undo: OperationUndo })
+type M<T extends z.ZodType> =
+  | (MBase<T> & { read: true; undo?: undefined; revokesCredential?: undefined })
+  | (MBase<T> & { read?: false } & ({ revokesCredential: true; undo: Extract<OperationUndo, { kind: 'exempt' }> } | { revokesCredential?: false; undo: OperationUndo }))
 
 
 /** Plain-words descriptions for fields whose meaning is the same wherever they appear, added where a tool did not give one. */
@@ -315,7 +317,7 @@ const m = <T extends z.ZodType>(o: M<T>): Operation => {
     input: described(o.input),
     run: o.run as Operation['run'],
     doc,
-    ...(read ? {} : { undo: o.undo }),
+    ...(read ? {} : { undo: o.undo, ...(o.revokesCredential ? { revokesCredential: true as const } : {}) }),
   } as Operation
 }
 
@@ -408,6 +410,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_google_mail', action: 'manage_settings', path: '/manage/mail/google/disconnect', input: withReason,
+    revokesCredential: true,
     undo: exemptUndo('Revokes a credential; reconnect via OAuth.'),
     run: (ctx, agent) => { disconnectGoogle(ctx, actorOf(agent)); return { ok: true } },
     summary: 'Disconnect the Google Workspace mail connection.',
@@ -417,6 +420,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_xai_login', action: 'manage_settings', path: '/manage/ai/xai/disconnect', input: withReason,
+    revokesCredential: true,
     undo: exemptUndo('Revokes a credential; reconnect via OAuth.'),
     run: (ctx, agent) => disconnectXaiOauth(ctx, actorOf(agent)),
     summary: 'Disconnect the xAI sign-in used by the builder assistant.',
@@ -463,7 +467,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,
-    undo: todoUndo('users and access'),
+    revokesCredential: true,
+    undo: exemptUndo('Credential-scoped: can change access, rules, expiry or pause; adjust in Settings, Agents rather than undo.'),
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
     what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself.',
@@ -472,6 +477,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_token', action: 'manage_tokens', path: '/manage/tokens/create', input: I.createToken,
+    revokesCredential: true,
     undo: exemptUndo('Security: returns a new token secret once; cannot restore a prior secret.'),
     run: (ctx, agent, i) =>
       createAgentToken(ctx, actorOf(agent), {
@@ -490,6 +496,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'rotate_token', action: 'manage_tokens', path: '/manage/tokens/rotate', input: I.rotateToken,
+    revokesCredential: true,
     undo: exemptUndo('Security: old secret is invalidated immediately and cannot be restored.'),
     run: (ctx, agent, input) => regenerateAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Give a token a new secret. The old secret stops at once. Returns the new one once.',
@@ -500,6 +507,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'revoke_token', action: 'manage_tokens', path: '/manage/tokens/revoke', input: I.revokeToken,
+    revokesCredential: true,
     undo: exemptUndo('Security: token revoke is permanent; mint a new token instead.'),
     run: (ctx, agent, input) => revokeAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Revoke an agent token for good. Revoking your own ends this connection.',

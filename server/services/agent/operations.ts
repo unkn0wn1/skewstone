@@ -46,6 +46,7 @@ import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { acceptMemoryUndo } from './undo-memory'
+import { createPreviewLinkUndo } from './undo-preview-links'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -115,10 +116,21 @@ interface OperationFields {
   doc: OperationDoc
 }
 
+/** Exempt undo required when the write revokes or replaces a credential (ADR 0029). */
+export type ExemptUndo = Extract<OperationUndo, { kind: 'exempt' }>
+
+/**
+ * Mutating undo fields. `revokesCredential: true` forces `undo.kind === 'exempt'` so undoing
+ * cannot silently restore a secret, share URL, OAuth token, or TOTP the person chose to kill.
+ */
+export type MutatingUndoFields =
+  | { revokesCredential: true; undo: ExemptUndo }
+  | { revokesCredential?: false; undo: OperationUndo }
+
 /** Read ops have no undo field. Mutating ops must declare how the write is reversed (ADR 0029). */
 export type Operation =
-  | (OperationFields & { level: 'read'; undo?: undefined })
-  | (OperationFields & { level: 'draft' | 'decide' | 'manage'; undo: OperationUndo })
+  | (OperationFields & { level: 'read'; undo?: undefined; revokesCredential?: undefined })
+  | (OperationFields & { level: 'draft' | 'decide' | 'manage' } & MutatingUndoFields)
 
 export type OperationSurface = 'mcp' | 'rest' | 'gui' | 'chat'
 
@@ -137,13 +149,13 @@ type OpHandlers<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> =
 }
 
 type OpReadDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
-  OpHandlers<T, C, G> & { level: 'read'; undo?: undefined }
+  OpHandlers<T, C, G> & { level: 'read'; undo?: undefined; revokesCredential?: undefined }
 
 type OpDraftDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
-  OpHandlers<T, C, G> & { level: 'draft' | 'decide'; undo?: OperationUndo }
+  OpHandlers<T, C, G> & { level: 'draft' | 'decide' } & ({ revokesCredential: true; undo: ExemptUndo } | { revokesCredential?: false; undo?: OperationUndo })
 
 type OpManageDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
-  OpHandlers<T, C, G> & { level: 'manage'; undo: OperationUndo }
+  OpHandlers<T, C, G> & { level: 'manage' } & MutatingUndoFields
 
 const op = <T extends z.ZodType, C extends z.ZodType = T, G extends z.ZodType = T>(
   o: OpReadDef<T, C, G> | OpDraftDef<T, C, G> | OpManageDef<T, C, G>,
@@ -1284,7 +1296,11 @@ const guiOnly = <T extends z.ZodType>(
     runGui: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
     summary: string
     what: string
-  } & ({ level: 'read'; undo?: undefined } | { level: 'draft' | 'decide'; undo?: OperationUndo } | { level: 'manage'; undo: OperationUndo }),
+  } & (
+    | { level: 'read'; undo?: undefined; revokesCredential?: undefined }
+    | ({ level: 'draft' | 'decide' } & ({ revokesCredential: true; undo: ExemptUndo } | { revokesCredential?: false; undo?: OperationUndo }))
+    | ({ level: 'manage' } & MutatingUndoFields)
+  ),
 ): Operation => {
   const doc = {
     summary: o.summary,
@@ -1312,8 +1328,14 @@ const guiOnly = <T extends z.ZodType>(
     doc,
   }
   if (o.level === 'read') return op({ ...shared, level: 'read' })
-  if (o.level === 'manage') return op({ ...shared, level: 'manage', undo: o.undo })
-  return op({ ...shared, level: o.level, undo: o.undo ?? DRAFT_UNDO })
+  if (o.level === 'manage') {
+    return o.revokesCredential
+      ? op({ ...shared, level: 'manage', revokesCredential: true, undo: o.undo })
+      : op({ ...shared, level: 'manage', undo: o.undo })
+  }
+  return o.revokesCredential
+    ? op({ ...shared, level: o.level, revokesCredential: true, undo: o.undo })
+    : op({ ...shared, level: o.level, undo: o.undo ?? DRAFT_UNDO })
 }
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
@@ -1399,6 +1421,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'reset_user_totp',
+    revokesCredential: true,
     undo: exemptUndo('Security: TOTP reset is irreversible via undo_change.'),
     level: 'manage',
     action: 'manage_users',
@@ -1422,6 +1445,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'issue_user_token',
+    revokesCredential: true,
     undo: exemptUndo('Security: returns a new token secret once; cannot restore a prior secret.'),
     level: 'manage',
     action: 'manage_tokens',
@@ -1512,6 +1536,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'create_backup_key',
+    revokesCredential: true,
     undo: exemptUndo('Security: backup key is shown once and replaces any prior key.'),
     level: 'manage',
     action: 'manage_backups',
@@ -1687,28 +1712,32 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'create_preview_link',
     level: 'draft',
+    undo: createPreviewLinkUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/preview-links/create',
     input: GuiContentI.createPreviewLink,
     runGui: GuiContent.createPreviewLink,
     summary: 'Create a preview link.',
-    what: 'Returns the URL once; never stored in plain text again.',
+    what: 'Returns the URL once; never stored in plain text again. Undo revokes the link.',
   }),
   guiOnly({
     name: 'revoke_preview_link',
     level: 'draft',
+    revokesCredential: true,
+    undo: exemptUndo('Revokes a credential; create a new link.'),
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/preview-links/revoke',
     input: GuiContentI.revokePreviewLink,
     runGui: GuiContent.revokePreviewLink,
     summary: 'Revoke one preview link.',
-    what: 'Ends a link the maker or an admin may revoke.',
+    what: 'Ends a link the maker or an admin may revoke. Not undoable: create a new link instead.',
   }),
   guiOnly({
     name: 'revoke_all_preview_links',
-    undo: todoUndo('preview links'),
+    revokesCredential: true,
+    undo: exemptUndo('Revokes a credential; create a new link.'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1716,7 +1745,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     input: GuiContentI.revokeAllPreviewLinks,
     runGui: GuiContent.revokeAllPreviewLinks,
     summary: 'Revoke every preview link on the site.',
-    what: 'Admin-only bulk revoke.',
+    what: 'Admin-only bulk revoke. Not undoable: create new links instead.',
   }),
   guiOnly({
     name: 'list_site_parts',
