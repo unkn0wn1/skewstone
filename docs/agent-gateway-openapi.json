@@ -6071,6 +6071,7 @@
                 "type": "object",
                 "properties": {
                   "patch": {
+                    "description": "Any subset of: name, primaryDomain (like example.org), titlePattern, allowedEmbedProviders, tracking, seo, ai, mail, choices. Only the fields you send change.",
                     "type": "object",
                     "properties": {
                       "name": {
@@ -6092,15 +6093,6 @@
                       "titlePattern": {
                         "type": "string",
                         "maxLength": 80
-                      },
-                      "workflow": {
-                        "type": "object",
-                        "properties": {
-                          "selfApproval": {
-                            "type": "boolean"
-                          }
-                        },
-                        "additionalProperties": false
                       },
                       "allowedEmbedProviders": {
                         "type": "array",
@@ -6466,8 +6458,7 @@
                         "additionalProperties": false
                       }
                     },
-                    "additionalProperties": false,
-                    "description": "Any subset of: name, primaryDomain (like example.org), titlePattern, allowedEmbedProviders, tracking, seo, ai, mail, choices. Only the fields you send change."
+                    "additionalProperties": false
                   },
                   "reason": {
                     "type": "string",
