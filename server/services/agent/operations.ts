@@ -46,6 +46,7 @@ import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { acceptMemoryUndo } from './undo-memory'
+import { createPreviewLinkUndo, revokeAllPreviewLinksUndo, revokePreviewLinkUndo } from './undo-preview-links'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -1687,17 +1688,19 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'create_preview_link',
     level: 'draft',
+    undo: createPreviewLinkUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/preview-links/create',
     input: GuiContentI.createPreviewLink,
     runGui: GuiContent.createPreviewLink,
     summary: 'Create a preview link.',
-    what: 'Returns the URL once; never stored in plain text again.',
+    what: 'Returns the URL once; never stored in plain text again. Undo revokes the link.',
   }),
   guiOnly({
     name: 'revoke_preview_link',
     level: 'draft',
+    undo: revokePreviewLinkUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/preview-links/revoke',
@@ -1708,7 +1711,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'revoke_all_preview_links',
-    undo: todoUndo('preview links'),
+    undo: revokeAllPreviewLinksUndo,
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
