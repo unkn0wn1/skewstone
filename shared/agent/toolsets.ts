@@ -1,7 +1,7 @@
-// Tool groups for the MCP door (2 Dec 2026). Every tool is always callable; groups only decide what tools/list shows,
-// so a model's context is not filled with tools it does not need. REST and OpenAPI always have every tool.
-// Pick groups in the MCP address (/agent/mcp?tools=content,site_admin or ?tools=all), or ask with the load_tools tool.
-// Default (no ?tools=) is the core discovery set: get_site, list_ops, describe_op + load_tools/call_tool (11 Dec 2026).
+// Tool groups for the MCP door (2 Dec 2026). Groups decide which schemas tools/list may show; with a signed-in token
+// the list is also role- and deny-filtered (same canCallOperation as list_ops / load_tools). Invoke always re-checks.
+// REST and OpenAPI still document every tool. Pick groups in the MCP address (/agent/mcp?tools=content,site_admin or
+// ?tools=all), or ask with the load_tools tool. Default (no ?tools=) is the core discovery set (11 Dec 2026).
 
 export const TOOL_GROUPS = ['content', 'site_admin', 'design', 'plugins', 'site_ops'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]

@@ -208,7 +208,7 @@ describe('MCP', () => {
     const tools = await mcp('tools/list')
     expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['get_site', 'list_ops', 'describe_op', 'load_tools', 'call_tool'])
     expect(tools.body.result.tools[0].inputSchema.type).toBe('object')
-    // Core discovery by default; ?tools=all lists every schema. Every tool is callable either way.
+    // Core discovery by default; ?tools=all lists callable schemas (role-filtered).
     const listed = tools.body.result.tools.map((t: { name: string }) => t.name)
     expect(listed).toContain('list_ops')
     expect(listed).not.toContain('update_settings')

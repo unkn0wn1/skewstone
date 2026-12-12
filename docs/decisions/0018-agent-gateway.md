@@ -104,6 +104,10 @@ The full tool list (see the generated count in `docs/agent-gateway.md`; about 62
 
 Default `tools/list` is now the core set (`get_site`, `list_ops`, `describe_op`, plus `load_tools` / `call_tool`, about 2k tokens). `list_ops` returns the name index filtered by the principal's `can()` rights and unscoped deny rules; `describe_op` returns one full schema. Empty `load_tools` no longer dumps every tool name (use `list_ops`). `?tools=content` still lists the content group. Invoke still re-checks access.
 
+## Amendment, 12 December 2026: tools/list role-filter
+
+`tools/list` (including `?tools=all`) filters with the same `canCallOperation` predicate `list_ops` and `load_tools` already use — one function, not a copy. A publisher no longer sees admin schemas they cannot call. Invoke still re-checks.
+
 ## Amendment, 11 December 2026: self-verification ops
 
 `run_checks` and `preview_screenshot` are OPERATIONS (read, `page.read` / draft view rights). Agents pass `change_id` (optional page). Chat calls the same ops through `invoke(chatPrincipal(...))` (`allowChat` + `runChat`); the old chat-only switch arms are gone. Schematic previews remain until the real renderer lands.
