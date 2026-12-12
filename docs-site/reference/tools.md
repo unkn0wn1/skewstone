@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **124** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **128** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -51,6 +51,10 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **124** tools
 | `approve_media_crop` | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
 | `suggest_media_alt` | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
 | `suggest_media_alt_batch` | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| `start_page_brief` | content | draft | `POST /agent/v1/page-briefs` | Start a new-page interview. |
+| `get_page_brief` | content | read | `GET /agent/v1/page-briefs/{brief_id}` | Read a page brief you started. |
+| `answer_page_brief` | content | draft | `POST /agent/v1/page-briefs/{brief_id}/answers` | Answer one page-brief question. |
+| `build_page_brief` | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | `list_notifications` | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | `publish_change` | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `discard_change` | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |

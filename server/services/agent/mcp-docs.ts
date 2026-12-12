@@ -278,7 +278,7 @@ Then preview_change and publish per sitebuilder://recipe/publish-or-ask. Menu an
 ]
 
 const COMPONENT_GUIDE = `# How the site is built
-- A PAGE has a title, an address (path, like /privacy), a page type, SEO details, and an ordered list of SECTIONS (also called components or blocks).
+- A PAGE has a title, an address (path, like /privacy), a page type, SEO details, and an ordered list of SECTIONS (also called components or blocks). build_page_brief undoes like create_page.
 - Each SECTION has a block_id, a type (for example RichText, Hero, CallToAction, FAQ), and props. get_page shows them; list_components explains every type. Custom CSS is separate: get_page shows css when custom_css is true, and set_block_css drafts it. It needs the same right as editing the section (page.edit). Site-wide CSS is edit_brand (customCss), then publish_brand, and needs brand.edit.
 - SITE PARTS show on every page: the header, the footer, menus and the banner. Each is one document. get_site_part shows them.
 - RICH TEXT is a structured document of paragraphs, headings and bullet or numbered lists, with bold, italic and links inside. get_page shows each rich-text prop as markdown for reading; insert_rich_text takes the same markdown to add text.
@@ -300,20 +300,21 @@ function rulesGuide(): string {
 Your token has an ACCESS level and RULES. get_site shows both.
 - access "read": you can only read. "draft": you can also make drafts.
 - You act as the person who owns the token: the same access, the same checks as the builder. Whatever they may edit, you may draft and publish. There is no approver, no always-allow and no "send for review". The responsibility sits with that person.
-- A token can carry DENY rules that narrow it: which ACTIONS (edit_text, remove_link, add_link, edit_sections, edit_css, edit_page_details, create_page, edit_menu, edit_banner, edit_footer, edit_header, undo_change) may not be done, on which TARGETS (page types, page addresses, header/footer/menu/banner). A deny rule refuses the draft before it is written. Old publish and review rules are ignored.
+- A token can carry DENY rules that narrow which actions it may take, and on which pages or site parts. A deny rule refuses the draft before it is written. Old publish and review rules are ignored. get_site lists the rules.
 - GOOD PRACTICE, NOT ENFORCED: show the person a preview and get a yes before you publish a big change, several pages, a delete or a bulk edit. Nothing stops you; this is how to be a careful pair of hands.
-- MANAGE THE SITE: settings and domain (get_settings, update_settings, list_domains, change_domain), secrets (write_secret, write-only), the AI personality (get_soul, update_soul; leftover proposals: list_soul_proposals, approve_soul_proposal, reject_soul_proposal), users (list_users, invite_user, update_user), agent tokens (list_tokens, update_token, revoke_token, set_agents_paused: you cannot change your own limits; an admin or operator token can also create_token / rotate_token), brand and site-wide CSS (get_brand, edit_brand, publish_brand), page types (get_page_type, define_page_type, update_page_type, publish_page_type), plugins (list_plugins, install_plugin, install_plugin_from_repository, set_plugin_enabled, remove_plugin, ...), redirects and embeds, deleting, restoring and unpublishing pages, rolling the site back, the audit log, memory, and for an operator owner the system status and backups. Each does what the builder does for your owner and is refused if the owner may not. Restoring a backup is an offline command for people too. A plugin author may mark a block "not meant for agents": that shows up as a plugin_author_hint, a suggestion you weigh, not a refusal.
+- MANAGE THE SITE: the (manage) tools in the tools glance do what the builder does for your owner, and are refused if the owner may not. You cannot change your own token's limits. Restoring a backup is an offline command for people too. A plugin author may mark a block "not meant for agents": that shows up as a plugin_author_hint, a suggestion you weigh, not a refusal.
 - RATE LIMITS: reads, edits and publishes per minute, hour and day are limited per token; rate_limited tells you how long to wait.
 - Everything you do is recorded in the audit log with your token's name, and the owner is emailed when you publish. An admin (or admin token) can pause you or undo any change with admin_undo_change.`
 }
 
 function toolsGuide(): string {
-  const rows = OPERATIONS.map((o) => `- ${o.name} (${o.level}): ${o.doc.summary}`)
+  // Names and levels only. Each summary is already in tools/list and describe_op; repeating them here
+  // pushed the guide budget over when the tool list grew (page briefs, 12 Dec 2026).
+  const rows = OPERATIONS.map((o) => `- ${o.name} (${o.level})`)
   return `# The tools at a glance
 ${rows.join('\n')}
 
-THE USUAL ORDER: get_site -> (search_content | find_links | list_pages + get_page) -> an edit tool -> preview_change -> publish_change -> get_change.
-Reads never change anything. Edit tools never change the live site. publish_change and undo_change change what visitors see. The (manage) tools do what their Effect line says: most act at once, a few (edit_brand, update_page_type) save a draft first. All of them act as the person who owns your token.`
+THE USUAL ORDER: get_site -> (search_content | find_links | list_pages + get_page) -> an edit tool -> preview_change -> publish_change -> get_change.`
 }
 
 function untrustedGuide(): string {

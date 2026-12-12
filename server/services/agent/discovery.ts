@@ -60,6 +60,8 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   get_job: null,
   // Own bell rows. No role gate: the query is the signed-in person, same as the builder.
   list_notifications: null,
+  // The brief is the owner's interview. The builder gates every brief read on page.edit, not page.read.
+  get_page_brief: 'page.edit',
   list_ops: null,
   describe_op: null,
 }

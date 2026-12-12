@@ -147,10 +147,10 @@ The links themselves (`GET /s/<link>`, `/s/<link>/m/…`, `/a/…`, `/f/…`) ar
 | Method and path | Who | Does |
 | --- | --- | --- |
 | `GET /ai/status` | Signed in | Whether the assistant is on and available, why not if it isn't, and the current caps |
-| `POST /ai/page-briefs` | Editors and up, when the assistant is available | Start a new-page interview: `{ prompt }`. Returns a question or a plan. Does not create a page |
-| `GET /ai/page-briefs/:id` | Brief owner | Current interview, plan or built page id |
-| `POST /ai/page-briefs/:id/answers` | Brief owner | `{ questionId, chip, text }`. Next question or a plan |
-| `POST /ai/page-briefs/:id/build` | Brief owner | `{ saveAsTemplate? }`. Creates a **draft** page (never published) and optionally a draft page type. Returns `pageId` |
+| `POST /ai/page-briefs` | Publishers and up (`page.edit`), when the assistant is available | Start a new-page interview: `{ prompt }`. Returns a question or a plan. Does not create a page. The same op is `start_page_brief` on MCP |
+| `GET /ai/page-briefs/:id` | Brief owner with `page.edit` | Current interview, plan or built page id (`get_page_brief`) |
+| `POST /ai/page-briefs/:id/answers` | Brief owner with `page.edit` | `{ questionId, chip, text }`. Next question or a plan (`answer_page_brief`) |
+| `POST /ai/page-briefs/:id/build` | Brief owner with `page.edit` | `{ saveAsTemplate? }`. Creates a **draft** page (never published) the same way creating a page by hand does, and optionally a draft page type when the person may edit page types. Returns `pageId`. On MCP, `build_page_brief` also returns the `create_page` change id |
 | `POST /ai/sessions` | By task type and role | Start a task: `{ taskType, targetId }`. Reuses the caller's active session for the same task and target |
 | `GET /ai/sessions/:id` | Session owner | Session and messages |
 | `POST /ai/sessions/:id/messages` | Session owner | Send `{ text }`. Streams progress events (server-sent events): text, tool started, tool result, needs you, finished, error |

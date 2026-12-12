@@ -117,6 +117,10 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`approve_media_crop`](#approve_media_crop) | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
 | [`suggest_media_alt`](#suggest_media_alt) | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
 | [`suggest_media_alt_batch`](#suggest_media_alt_batch) | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| [`start_page_brief`](#start_page_brief) | content | draft | `POST /agent/v1/page-briefs` | Start a new-page interview. |
+| [`get_page_brief`](#get_page_brief) | content | read | `GET /agent/v1/page-briefs/{brief_id}` | Read a page brief you started. |
+| [`answer_page_brief`](#answer_page_brief) | content | draft | `POST /agent/v1/page-briefs/{brief_id}/answers` | Answer one page-brief question. |
+| [`build_page_brief`](#build_page_brief) | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | [`list_notifications`](#list_notifications) | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
@@ -1436,6 +1440,115 @@ Effect: Needs a token with DRAFT access. No rule or approval is needed. This cal
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `items` (one suggestion each) and `remaining` (how many were not included).
 Example: {"ids":["med_01KABCDEFGHJKMNPQRSTVWXYZ0"],"limit":5,"reason":"Fill missing alt text for the library."}
+```
+
+## start_page_brief
+
+**Start a new-page interview.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `prompt` | string (max 4000 chars) | yes | What the new page is for, in the person's words. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Start a new-page interview. Stores a brief and returns a question or a plan. No page yet. Costs a model call.
+Use when: The person wants a new page by answering a few questions.
+Not when: The assistant is off. You already know the page: use create_page.
+First: The person's description of the page.
+Effect: Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the interview. Nothing is published. Undo does not apply.
+Who: Draft tokens. Rule action: "create_page".
+Returns: `id`, `state`, and `question` or `plan`.
+Example: {"prompt":"A winter blanket appeal for existing supporters.","reason":"The owner asked for a new appeal page."}
+```
+
+## get_page_brief
+
+**Read a page brief you started.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/page-briefs/{brief_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `brief_id` | string (max 80 chars) | yes | The brief id from start_page_brief. |
+
+### Description sent to the AI
+
+```text
+Read a page brief you started. The question, the plan, or the page id. Only the person who started it.
+Use when: You need the question, plan, or page id from start_page_brief.
+Not when: You want the page itself: use get_page.
+First: A brief id from start_page_brief.
+Effect: Nothing changes. Safe to call at any time. Needs page.edit, as in the builder.
+Who: Read-only tokens too.
+Returns: `id`, `state`, and `question`, `plan` or `pageId` when set.
+Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## answer_page_brief
+
+**Answer one page-brief question.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs/{brief_id}/answers`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `brief_id` | string (max 80 chars) | yes | The brief id from start_page_brief. |
+| `question_id` | one of "purpose", "audience", "usage", "content", "cta", "look" | no | purpose, audience, usage, content, cta or look. Default: the question just asked. |
+| `prompt` | string (max 280 chars) | no | The question text, if you still have it. |
+| `chip` | string (max 80 chars) | no | A suggested answer the person chose. |
+| `text` | string (max 2000 chars) | no | The person's own words. Give chip or text. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Answer one page-brief question. Stores the answer and returns the next question or a plan. No page yet. Costs a model call.
+Use when: The person answered the question start_page_brief just asked.
+Not when: The brief already has a plan: use build_page_brief. The assistant is off.
+First: The brief id and a chip or the person's text.
+Effect: Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the answer. Nothing is published. Undo does not apply.
+Who: Draft tokens. Rule action: "create_page".
+Returns: `state`, and `question` or `plan`.
+Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0","question_id":"cta","chip":"Give through our donation form","reason":"The owner chose the donation form."}
+```
+
+## build_page_brief
+
+**Build a draft page from a page brief.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs/{brief_id}/build`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `brief_id` | string (max 80 chars) | yes | The brief id. The brief must already have a plan. |
+| `save_as_template` | boolean | no | Also save a draft page type. Needs template.edit, same as define_page_type. Ignored otherwise. |
+| `sections` | array | no | Plan sections to keep, in order. Leave out to build the whole plan. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Build a draft page from a page brief. Creates the page the same way create_page does. save_as_template also creates a draft page type when the owner may. Never publishes.
+Use when: The person confirmed the plan.
+Not when: No plan yet: answer_page_brief first. You want it live now: publish_change after.
+First: A brief whose state is planned.
+Effect: Creates the page. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Undo matches create_page. A saved type matches define_page_type.
+Who: Draft tokens. Rule action: "create_page".
+Returns: `state` `built`, `pageId`, `templateId` when a type was saved, and `changeId`.
+Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0","save_as_template":false,"reason":"The owner confirmed the plan."}
 ```
 
 ## list_notifications

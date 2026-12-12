@@ -16,7 +16,7 @@ import {
   type PagePlan,
   type PlannedSection,
 } from '../../shared/page-brief'
-import { composePageFromPlan, extractJson, planFromAnswers, type ComposeEmbed, type ComposeImage } from '../../shared/page-compose'
+import { composePageFromPlan, extractJson, planFromAnswers, type ComposeEmbed, type ComposeImage, type ComposedPage } from '../../shared/page-compose'
 import { isTrustMedia, type TrustMedia, type TrustStripSource } from '../../shared/trust-marks'
 import { enrichPlanSections, formatPlannerGuidance } from '../../shared/ai/block-guide'
 import { personalitySection } from '../../shared/soul'
@@ -28,8 +28,11 @@ import { resolveAi, resolveProvider, unavailableMessage, recordProviderFailure, 
 import { iso, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { listEmbeds } from './site'
+import { manageDenial } from '../../shared/agent/rules'
 import { applyPageOps, createPage, getPage, readDoc, slugify } from './pages'
 import { createTemplateDraft, getTemplateRules, listTemplates } from './templates'
+import { runInChange } from './agent/changes'
+import { tokenRules, type SignedInAgent } from './agent/tokens'
 import type { TemplateRules } from '../../shared/templates'
 import type { InternalOp } from '../../shared/ops'
 import type { ChatResult } from './ai-provider'
@@ -83,6 +86,8 @@ export interface PageBriefView {
   plan?: PagePlan
   pageId?: string | null
   templateId?: string | null
+  /** Token builds only: the content change, the same row create_page writes. */
+  changeId?: string
   warning?: string
 }
 
@@ -455,7 +460,37 @@ function uniqueTemplateKey(ctx: ServiceCtx, title: string): string {
   return `${base.slice(0, 30)}-${ctx.now().getTime().toString(36)}`.slice(0, 40)
 }
 
-export async function buildPageBrief(ctx: ServiceCtx, actor: ActingAs, id: string, input: { saveAsTemplate?: boolean; sections?: PlannedSection[] } = {}): Promise<PageBriefView> {
+/** The section and detail ops a brief applies after the page type's starting sections, same batch either path uses. */
+function briefPageOps(ctx: ServiceCtx, pageId: string, composed: ComposedPage): InternalOp[] {
+  const pack = getPage(ctx, pageId)
+  const removeOps: InternalOp[] = pack.doc.blocks.map((block) => ({ op: 'remove_block', blockId: block.id }))
+  const addOps: InternalOp[] = composed.blocks.map((block) => ({ op: 'add_block', block: { type: block.type, props: block.props } }))
+  const metaOps: InternalOp[] = [
+    { op: 'set_meta', title: composed.title },
+    { op: 'set_seo', title: composed.seoTitle, description: composed.seoDescription },
+  ]
+  return [...removeOps, ...addOps, ...metaOps]
+}
+
+function templateRulesFromBrief(composed: ComposedPage): TemplateRules {
+  const types = composed.blocks.map((b) => b.type)
+  const allowed = [...new Set([...types, 'Hero', 'RichText', 'CallToAction'])]
+  return {
+    schemaVersion: 1,
+    label: `${composed.title} (assistant)`,
+    allowedBlocks: allowed,
+    requiredBlocks: composed.template === 'campaign' ? ['Hero', 'DonationEmbed'].filter((t) => types.includes(t) || t === 'Hero') : [],
+    startingBlocks: composed.blocks.map((b) => ({ type: b.type, props: b.props })),
+  }
+}
+
+export async function buildPageBrief(
+  ctx: ServiceCtx,
+  actor: ActingAs,
+  id: string,
+  input: { saveAsTemplate?: boolean; sections?: PlannedSection[]; reason?: string } = {},
+  agent?: SignedInAgent,
+): Promise<PageBriefView> {
   requireEdit(actor)
   const row = requireBrief(ctx, actor, id)
   if (row.state === 'built' && row.pageId) return toView(row)
@@ -475,41 +510,60 @@ export async function buildPageBrief(ctx: ServiceCtx, actor: ActingAs, id: strin
     allowedBlocksByTemplate: info.allowed,
     knownTemplates: info.templates,
   })
+  const willSaveType = !!input.saveAsTemplate && can(actor, 'template.edit')
+  if (willSaveType && agent) {
+    const rule = manageDenial(tokenRules(agent.token), 'manage_brand')
+    if (rule) {
+      throw new AppError(
+        'rule_denied',
+        `Rule "${rule.label}" on this token does not allow "manage_brand" (define_page_type). Do not look for another way: tell the person.`,
+        undefined,
+        { ruleId: rule.id, action: 'manage_brand' },
+      )
+    }
+  }
   const slug = uniqueSlug(ctx, composed.slug)
-  const created = createPage(ctx, actor, { title: composed.title, template: composed.template, slug })
-  const pack = getPage(ctx, created.page.id)
-  const removeOps: InternalOp[] = pack.doc.blocks.map((block) => ({ op: 'remove_block', blockId: block.id }))
-  const addOps: InternalOp[] = composed.blocks.map((block) => ({ op: 'add_block', block: { type: block.type, props: block.props } }))
-  const metaOps: InternalOp[] = [
-    { op: 'set_meta', title: composed.title },
-    { op: 'set_seo', title: composed.seoTitle, description: composed.seoDescription },
-  ]
-  applyPageOps(ctx, actor, created.page.id, pack.revision, [...removeOps, ...addOps, ...metaOps])
+  // A token composes create_page (runInChange + createPage + addCreatedPage + editPage) so the
+  // content change, and its draft undo, are the ones create_page already writes. A session
+  // composes the builder's create_page (createPage + applyPageOps), which has no change row.
+  let pageId: string
+  let changeId: string | undefined
+  if (agent) {
+    const reason = input.reason?.trim()
+    if (!reason || reason.length < 5) throw new AppError('validation_failed', 'Say why in a sentence (at least 5 characters).', [{ path: 'reason', message: 'Needed.' }])
+    const done = runInChange(ctx, agent, { title: `Create page: ${composed.title}`, reason }, (h) => {
+      const { page } = createPage(ctx, h.actor, { title: composed.title, template: composed.template, slug })
+      h.addCreatedPage({ id: page.id, title: page.title, path: page.path, draftRevision: page.draftRevision, template: page.template }, 'create_page')
+      const ops = briefPageOps(ctx, page.id, composed)
+      if (ops.length) h.editPage(page.id, 'create_page', ops)
+      return page.id
+    })
+    pageId = done.result
+    changeId = done.change.id
+  } else {
+    const created = createPage(ctx, actor, { title: composed.title, template: composed.template, slug })
+    const pack = getPage(ctx, created.page.id)
+    applyPageOps(ctx, actor, created.page.id, pack.revision, briefPageOps(ctx, created.page.id, composed))
+    pageId = created.page.id
+  }
 
-  const after = getPage(ctx, created.page.id)
+  const after = getPage(ctx, pageId)
   if (after.page.workflowState !== 'draft' || after.page.publishedVersionId) {
     throw new AppError('internal', 'The new page was not left as a draft.')
   }
 
   let templateId: string | null = null
-  if (input.saveAsTemplate && can(actor, 'template.edit')) {
-    const types = composed.blocks.map((b) => b.type)
-    const allowed = [...new Set([...types, 'Hero', 'RichText', 'CallToAction'])]
-    const rules: TemplateRules = {
-      schemaVersion: 1,
-      label: `${composed.title} (assistant)`,
-      allowedBlocks: allowed,
-      requiredBlocks: composed.template === 'campaign' ? ['Hero', 'DonationEmbed'].filter((t) => types.includes(t) || t === 'Hero') : [],
-      startingBlocks: composed.blocks.map((b) => ({ type: b.type, props: b.props })),
-    }
-    const createdTemplate = createTemplateDraft(ctx, actor, { key: uniqueTemplateKey(ctx, composed.title), rules })
+  if (willSaveType) {
+    // Same service define_page_type runs: a draft page type, undo class draft, no change row until publish_page_type.
+    const createdTemplate = createTemplateDraft(ctx, actor, { key: uniqueTemplateKey(ctx, composed.title), rules: templateRulesFromBrief(composed) })
     templateId = createdTemplate.id
   }
 
   if (row.sessionId) {
-    ctx.db.update(aiSessions).set({ state: 'ended', endedAt: iso(ctx), targetId: created.page.id }).where(eq(aiSessions.id, row.sessionId)).run()
+    ctx.db.update(aiSessions).set({ state: 'ended', endedAt: iso(ctx), targetId: pageId }).where(eq(aiSessions.id, row.sessionId)).run()
   }
-  saveBrief(ctx, row.id, { state: 'built', pageId: created.page.id, templateId })
-  audit(ctx, actor, 'page_brief.built', { type: 'page', id: created.page.id }, { briefId: row.id, templateId, placeholderCount: composed.placeholderCount })
-  return toView(requireBrief(ctx, actor, id))
+  saveBrief(ctx, row.id, { state: 'built', pageId, templateId })
+  audit(ctx, actor, 'page_brief.built', { type: 'page', id: pageId }, { briefId: row.id, templateId, placeholderCount: composed.placeholderCount })
+  const view = toView(requireBrief(ctx, actor, id))
+  return changeId ? { ...view, changeId } : view
 }

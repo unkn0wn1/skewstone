@@ -26,6 +26,12 @@ export function mapKeysDeep(value: unknown, mapKey: (k: string) => string): unkn
  * value back to camelCase so service code is unchanged. Leaf schemas (and their `.meta`)
  * are reused. Records, unions and primitives are left as-is.
  */
+function keepMeta<T extends z.ZodType>(source: z.ZodType, next: T): T {
+  const meta = typeof source.meta === 'function' ? source.meta() : undefined
+  if (meta && typeof meta === 'object' && Object.keys(meta).length) return next.meta(meta) as T
+  return next
+}
+
 export function mcpSnakeSchema<Out>(schema: z.ZodType<Out>): z.ZodType<Out> {
   const def = (schema as { def?: { type: string; innerType?: z.ZodType; element?: z.ZodType; out?: z.ZodType; defaultValue?: unknown } }).def
   if (!def) return schema
@@ -37,19 +43,19 @@ export function mcpSnakeSchema<Out>(schema: z.ZodType<Out>): z.ZodType<Out> {
       for (const [k, v] of Object.entries(shape)) {
         next[camelToSnakeKey(k)] = mcpSnakeSchema(v)
       }
-      return z.object(next).strict().transform((out) => mapKeysDeep(out, snakeToCamelKey) as Out) as unknown as z.ZodType<Out>
+      return keepMeta(schema, z.object(next).strict().transform((out) => mapKeysDeep(out, snakeToCamelKey) as Out) as unknown as z.ZodType<Out>)
     }
     case 'optional':
-      return mcpSnakeSchema(def.innerType!).optional() as z.ZodType<Out>
+      return keepMeta(schema, mcpSnakeSchema(def.innerType!).optional() as z.ZodType<Out>)
     case 'nullable':
-      return mcpSnakeSchema(def.innerType!).nullable() as z.ZodType<Out>
+      return keepMeta(schema, mcpSnakeSchema(def.innerType!).nullable() as z.ZodType<Out>)
     case 'default': {
       const inner = mcpSnakeSchema(def.innerType!)
       const raw = typeof def.defaultValue === 'function' ? (def.defaultValue as () => unknown)() : def.defaultValue
-      return (inner as z.ZodTypeAny).default(mapKeysDeep(raw, camelToSnakeKey)) as z.ZodType<Out>
+      return keepMeta(schema, (inner as z.ZodTypeAny).default(mapKeysDeep(raw, camelToSnakeKey)) as z.ZodType<Out>)
     }
     case 'array':
-      return z.array(mcpSnakeSchema(def.element!)) as unknown as z.ZodType<Out>
+      return keepMeta(schema, z.array(mcpSnakeSchema(def.element!)) as unknown as z.ZodType<Out>)
     case 'pipe':
       // e.g. z.preprocess → object: expose the object side as snake_case.
       return def.out ? mcpSnakeSchema(def.out as z.ZodType<Out>) : schema
