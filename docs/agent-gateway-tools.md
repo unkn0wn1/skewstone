@@ -1787,7 +1787,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 ### Description sent to the AI
 
 ```text
-Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner's limits), but you can pause yourself.
+Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner's limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.
 Use when: The person asked to narrow, widen, rename, pause or resume a token.
 Not when: You want to change your own limits. Ask the person to do it in Settings, Agents.
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
