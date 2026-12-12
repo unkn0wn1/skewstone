@@ -5,7 +5,8 @@ import type { PageDoc } from '#shared/page'
 import type { WorkflowState } from '#shared/workflow'
 import type { TemplateRules } from '#shared/templates'
 import type { PageMeta } from '#shared/ops'
-import { setComponentDefaults, setPluginCatalog, type PluginCatalogBlock } from '../../utils/block-fields'
+import type { PluginCatalogBlock } from '#shared/blocks/fields'
+import { setComponentDefaults, setPluginCatalog } from '../../utils/block-fields'
 import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })

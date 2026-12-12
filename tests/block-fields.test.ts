@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { fieldsForBlock, blockLabel, headingProp, blockCatalog, imageSlotFor, visibleFieldsForBlock, visibleListItemFields, describeProps, isMissingPlugin, pluginTrust, setPluginCatalog } from '../app/utils/block-fields'
+import { describeProps } from '../shared/blocks/fields'
+import { fieldsForBlock, blockLabel, headingProp, blockCatalog, imageSlotFor, visibleFieldsForBlock, visibleListItemFields, isMissingPlugin, pluginTrust, setPluginCatalog } from '../app/utils/block-fields'
 import { scopeThemeCss } from '../app/utils/theme-css'
 
 describe('block fields', () => {

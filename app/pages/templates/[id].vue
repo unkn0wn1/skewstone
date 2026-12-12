@@ -3,7 +3,8 @@ import { api, ApiError } from '../../utils/api'
 import { canSubmit, statusLabel, type WorkflowState } from '#shared/workflow'
 import { can } from '#shared/roles'
 import type { TemplateRules } from '#shared/templates'
-import { blockCatalog, blockLabel, setPluginCatalog, type CatalogItem, type PluginCatalogBlock } from '../../utils/block-fields'
+import type { PluginCatalogBlock } from '#shared/blocks/fields'
+import { blockCatalog, blockLabel, setPluginCatalog, type CatalogItem } from '../../utils/block-fields'
 import { cloneDraft } from '#shared/clone'
 
 definePageMeta({ layout: 'builder' })
