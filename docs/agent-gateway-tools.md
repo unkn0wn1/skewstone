@@ -2578,7 +2578,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/delete`.
 ### Description sent to the AI
 
 ```text
-Move a page to the bin (taking it offline if it was live). Bins the page. A live page goes offline first. Undo with undo_change (restores the prior live version when it was published). List the bin with list_pages deleted: true.
+Move a page to the bin (taking it offline if it was live). Bins the page. A live page goes offline first. Undo with undo_change: restores the prior live version when the old address is free; if the path or parent is taken, comes back as a draft at a free address. List the bin with list_pages deleted: true.
 Use when: The person asked to delete a page.
 Not when: You only want it offline (unpublish_page).
 Effect: LIVE. A live page goes offline after the rebuild; the page is in the bin at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
