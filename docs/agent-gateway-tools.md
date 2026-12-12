@@ -130,6 +130,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | [`get_soul`](#get_soul) | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
 | [`list_soul_proposals`](#list_soul_proposals) | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | [`approve_soul_proposal`](#approve_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
@@ -1787,6 +1788,29 @@ Who: Draft tokens (not read-only). Needs the same right the owner has in the bui
 Returns: `stripped_length`, `limit`, `is_default`.
 Errors: validation_failed: The text is over the limit. The message names the count and the limit.
 Example: {"text":"Be warm and brief. Use British spelling.","reason":"The owner asked for a warmer, shorter voice."}
+```
+
+## agent_presets
+
+**List ready-made deny-rule presets and the action vocabulary.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent/presets`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List ready-made deny-rule presets and the action vocabulary. The same list Settings shows when creating a token: read-only, drafts, takedown and copy-editor, plus every action key and its label. The rules are ordinary deny rules. Copy one into create_token or update_token.
+Use when: The person wants a starting rule set for a token, or you need the action names those rules can name.
+Not when: You want this token's own rules (list_tokens) or to change a token (update_token).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `presets` (key, label, access, description, rules) and `actions` (key, label).
+Errors: forbidden: Only someone who may manage settings can see the presets.
+Example: {}
 ```
 
 ## get_soul

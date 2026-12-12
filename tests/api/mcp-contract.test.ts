@@ -160,6 +160,7 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('list_domains')
       expect(adminNames).toContain('change_domain')
       expect(adminNames).toContain('list_notifications')
+      expect(adminNames).toContain('agent_presets')
       expect(adminNames).not.toContain('load_tools')
 
       const pubListed = await pubClient.listTools()
@@ -177,6 +178,7 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('list_domains')).toBe(false)
       expect(pubNames.has('change_domain')).toBe(false)
       expect(pubNames.has('list_notifications')).toBe(true)
+      expect(pubNames.has('agent_presets')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()

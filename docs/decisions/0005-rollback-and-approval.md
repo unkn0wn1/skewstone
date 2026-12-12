@@ -117,6 +117,10 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - `embed.manage`, `media.delete` and `review.read` move down to Editor. Publishers still cannot manage forms and embeds, bin media, or read the publish history.
 - Settings stay Admin, as in the sixth amendment.
 
+## Amendment, 12 December 2026: agent rule presets on MCP
+
+- **Parity.** The ready-made deny-rule presets are the vocabulary Settings uses when creating a token. `agent_presets` is an `ADMIN_OPERATIONS` read gated by `settings.manage` / `can()`, for a person and for a token. The GUI calls the shared op. `list_agent_audit` stays on the admin screen: that list is a separate read and was not part of this change. The admin-screen ban on `requireAdmin` is unchanged, so listing every change, the audit, and the preview stay person-only.
+
 ## Amendment, 12 December 2026: in-app notifications on MCP
 
 - **Parity.** Reading the signed-in person's bell is an ordinary read. `list_notifications` lives in `OPERATIONS` with no role gate: the rows are that person's, the same query the builder used. The GUI calls the shared op (`allowGui` / `runGui`); there is no GUI-only twin. A publisher token and an admin token each see only their own rows, matching a session with that id. A principal with role `none` is not forbidden.

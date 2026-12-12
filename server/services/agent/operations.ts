@@ -1375,6 +1375,7 @@ gui('change_domain', GuiInfra.changeDomain as Operation['runGui'], GuiInfraI.cha
 gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecret)
 gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
 gui('get_soul', GuiAdmin.getSoul as Operation['runGui'], GuiI.getSoul)
+gui('agent_presets', GuiMisc.agentPresets as Operation['runGui'], GuiMiscI.agentPresets)
 gui('list_soul_proposals', GuiAdmin.listSoulProposals as Operation['runGui'], GuiI.listSoulProposals)
 gui('approve_soul_proposal', GuiAdmin.approveSoulProposal as Operation['runGui'], GuiI.approveSoulProposal)
 gui('reject_soul_proposal', GuiAdmin.rejectSoulProposal as Operation['runGui'], GuiI.rejectSoulProposal)
@@ -1934,17 +1935,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiMisc.listAgentAudit,
     summary: 'List agent audit events for admins.',
     what: 'Token and agent activity for Settings.',
-  }),
-  guiOnly({
-    name: 'agent_presets',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent/presets',
-    input: GuiMiscI.agentPresets,
-    runGui: GuiMisc.agentPresets,
-    summary: 'List agent rule presets for Settings.',
-    what: 'Ready-made rule sets and action vocabulary.',
   }),
   guiOnly({
     name: 'start_page_brief',
