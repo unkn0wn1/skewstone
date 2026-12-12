@@ -34,7 +34,7 @@ READING TOOL DESCRIPTIONS
 
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
-- The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul`. It never changes what the token may do. update_soul changes it and install_plugin installs a declarative plugin, both as your owner, at once.
+- The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
 - DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
@@ -124,6 +124,10 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| [`get_soul`](#get_soul) | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
+| [`list_soul_proposals`](#list_soul_proposals) | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
+| [`approve_soul_proposal`](#approve_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
+| [`reject_soul_proposal`](#reject_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/reject` | Reject a leftover AI personality proposal. |
 | [`set_agent_alerts`](#set_agent_alerts) | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
 | [`send_test_email`](#send_test_email) | site_admin | manage | `POST /agent/v1/manage/mail/test` | Send a test email through the site's mail setup. |
 | [`test_ai_connection`](#test_ai_connection) | site_admin | manage | `POST /agent/v1/manage/ai/test` | Check that the AI provider settings work. |
@@ -1621,6 +1625,105 @@ Who: Draft tokens (not read-only). Needs the same right the owner has in the bui
 Returns: `stripped_length`, `limit`, `is_default`.
 Errors: validation_failed: The text is over the limit. The message names the count and the limit.
 Example: {"text":"Be warm and brief. Use British spelling.","reason":"The owner asked for a warmer, shorter voice."}
+```
+
+## get_soul
+
+**Read the full AI personality, comments included.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/soul`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.
+Use when: Before update_soul, or when the person asks what the personality says, including the comments.
+Not when: You only need the stripped voice the assistant uses (get_site.personality).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.
+Example: {}
+```
+
+## list_soul_proposals
+
+**List leftover AI personality proposals.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/soul/proposals`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List leftover AI personality proposals. Pending proposals (with the proposed text) and the 20 newest decided ones. Nothing creates new proposals: update_soul saves at once. These rows are from before 2 Dec 2026.
+Use when: The person asks what old personality proposals are still waiting.
+Not when: You want to change the voice now (update_soul).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `proposals`, `currentHash`, `currentText`.
+Example: {}
+```
+
+## approve_soul_proposal
+
+**Approve a leftover AI personality proposal.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul/proposals/approve`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `proposal_id` | string (max 80 chars) | yes | The proposal id from list_soul_proposals. |
+| `overwrite` | boolean | no | True only after you have read the diff against the current personality and still want this text. |
+| `current_hash` | any | no | currentHash from list_soul_proposals. Send it with overwrite so a change made after you looked is not overwritten. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Approve a leftover AI personality proposal. Saves the proposed text as the personality and marks the proposal approved. A stale proposal (the personality changed since) needs overwrite, and current_hash must still match what list_soul_proposals showed.
+Use when: An admin asked you to apply one of the leftover proposals.
+Not when: You are writing a new personality (update_soul). The proposal is not pending.
+Effect: LIVE. The personality changes at once. Not enforced, just good practice: show the person the proposed text before approving.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: The saved personality view, plus `proposalId` and `status` ("approved").
+Errors: forbidden: Only someone who may manage settings can approve. An editor is refused. conflict: The proposal is stale, or the personality changed again after current_hash was taken. invalid_state: The proposal is not pending. validation_failed: The proposed text is over the personality limit.
+Example: {"proposal_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to apply this leftover personality proposal."}
+```
+
+## reject_soul_proposal
+
+**Reject a leftover AI personality proposal.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul/proposals/reject`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `proposal_id` | string (max 80 chars) | yes | The proposal id from list_soul_proposals. |
+| `note` | string (max 500 chars) | no | Optional note stored with the rejection, under 500 characters. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Reject a leftover AI personality proposal. Marks the proposal rejected. The live personality does not change.
+Use when: An admin asked you to close a leftover proposal without using its text.
+Not when: You want to change the voice (update_soul) or apply the proposal (approve_soul_proposal).
+Effect: LIVE. The proposal is closed. The personality is unchanged.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: `proposalId`, `status` ("rejected").
+Errors: forbidden: Only someone who may manage settings can reject. invalid_state: The proposal is not pending. validation_failed: The note is over 500 characters.
+Example: {"proposal_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","note":"Not our voice.","reason":"The owner asked to reject this leftover proposal."}
 ```
 
 ## set_agent_alerts

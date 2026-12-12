@@ -33,15 +33,7 @@ import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
-import {
-  approveSoulProposalUndo,
-  publishBrandUndo,
-  rejectSoulProposalUndo,
-  setAgentAlertsUndo,
-  updateBackupSettingsUndo,
-  updateSettingsUndo,
-  updateSoulUndo,
-} from './undo-settings-brand'
+import { updateBackupSettingsUndo } from './undo-settings-brand'
 import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
@@ -1301,6 +1293,10 @@ gui('get_settings', GuiAdmin.getSettings as Operation['runGui'], GuiI.getSetting
 gui('update_settings', GuiAdmin.updateSettings as Operation['runGui'], GuiI.updateSettings)
 gui('write_secret', GuiAdmin.writeSecret as Operation['runGui'], GuiI.writeSecret)
 gui('update_soul', GuiAdmin.updateSoul as Operation['runGui'], GuiI.updateSoul)
+gui('get_soul', GuiAdmin.getSoul as Operation['runGui'], GuiI.getSoul)
+gui('list_soul_proposals', GuiAdmin.listSoulProposals as Operation['runGui'], GuiI.listSoulProposals)
+gui('approve_soul_proposal', GuiAdmin.approveSoulProposal as Operation['runGui'], GuiI.approveSoulProposal)
+gui('reject_soul_proposal', GuiAdmin.rejectSoulProposal as Operation['runGui'], GuiI.rejectSoulProposal)
 gui('set_agent_alerts', GuiAdmin.setAgentAlerts as Operation['runGui'], GuiI.setAgentAlerts)
 gui('send_test_email', GuiAdmin.sendTestEmail as Operation['runGui'], GuiI.sendTestEmail)
 gui('test_ai_connection', GuiAdmin.testAiConnection as Operation['runGui'], GuiI.testAiConnection)
@@ -1432,52 +1428,6 @@ const guiOnly = <T extends z.ZodType>(
 }
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
-  guiOnly({
-    name: 'get_soul',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/soul',
-    input: GuiI.getSoul,
-    runGui: GuiAdmin.getSoul,
-    summary: 'Read the AI personality from the builder.',
-    what: 'Returns the stored personality text and limits.',
-  }),
-  guiOnly({
-    name: 'list_soul_proposals',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/soul/proposals',
-    input: GuiI.listSoulProposals,
-    runGui: GuiAdmin.listSoulProposals,
-    summary: 'List AI personality proposals.',
-    what: 'Pending and recent decided proposals for Settings.',
-  }),
-  guiOnly({
-    name: 'approve_soul_proposal',
-    undo: approveSoulProposalUndo,
-    level: 'manage',
-    action: 'manage_settings',
-    method: 'POST',
-    path: '/gui/soul/proposals/approve',
-    input: GuiI.approveSoulProposal,
-    runGui: GuiAdmin.approveSoulProposal,
-    summary: 'Approve an AI personality proposal.',
-    what: 'Applies the proposed text and marks the proposal approved.',
-  }),
-  guiOnly({
-    name: 'reject_soul_proposal',
-    undo: rejectSoulProposalUndo,
-    level: 'manage',
-    action: 'manage_settings',
-    method: 'POST',
-    path: '/gui/soul/proposals/reject',
-    input: GuiI.rejectSoulProposal,
-    runGui: GuiAdmin.rejectSoulProposal,
-    summary: 'Reject an AI personality proposal.',
-    what: 'Closes the proposal without changing the live personality.',
-  }),
   guiOnly({
     name: 'get_agent_alerts',
     level: 'read',

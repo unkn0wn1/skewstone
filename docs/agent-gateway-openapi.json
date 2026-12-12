@@ -6684,6 +6684,327 @@
         }
       }
     },
+    "/manage/soul": {
+      "get": {
+        "operationId": "get_soul",
+        "summary": "Read the full AI personality, comments included.",
+        "description": "Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.\nUse when: Before update_soul, or when the person asks what the personality says, including the comments.\nNot when: You only need the stripped voice the assistant uses (get_site.personality).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/soul/proposals": {
+      "get": {
+        "operationId": "list_soul_proposals",
+        "summary": "List leftover AI personality proposals.",
+        "description": "List leftover AI personality proposals. Pending proposals (with the proposed text) and the 20 newest decided ones. Nothing creates new proposals: update_soul saves at once. These rows are from before 2 Dec 2026.\nUse when: The person asks what old personality proposals are still waiting.\nNot when: You want to change the voice now (update_soul).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `proposals`, `currentHash`, `currentText`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`proposals`, `currentHash`, `currentText`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/soul/proposals/approve": {
+      "post": {
+        "operationId": "approve_soul_proposal",
+        "summary": "Approve a leftover AI personality proposal.",
+        "description": "Approve a leftover AI personality proposal. Saves the proposed text as the personality and marks the proposal approved. A stale proposal (the personality changed since) needs overwrite, and current_hash must still match what list_soul_proposals showed.\nUse when: An admin asked you to apply one of the leftover proposals.\nNot when: You are writing a new personality (update_soul). The proposal is not pending.\nEffect: LIVE. The personality changes at once. Not enforced, just good practice: show the person the proposed text before approving.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: The saved personality view, plus `proposalId` and `status` (\"approved\").\nErrors: forbidden: Only someone who may manage settings can approve. An editor is refused. conflict: The proposal is stale, or the personality changed again after current_hash was taken. invalid_state: The proposal is not pending. validation_failed: The proposed text is over the personality limit.\nExample: {\"proposal_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"reason\":\"The owner asked to apply this leftover personality proposal.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved personality view, plus `proposalId` and `status` (\"approved\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "proposal_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "reason": "The owner asked to apply this leftover personality proposal."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The proposal id from list_soul_proposals.",
+                    "examples": [
+                      "sp_01K..."
+                    ]
+                  },
+                  "overwrite": {
+                    "description": "True only after you have read the diff against the current personality and still want this text.",
+                    "type": "boolean"
+                  },
+                  "current_hash": {
+                    "description": "currentHash from list_soul_proposals. Send it with overwrite so a change made after you looked is not overwritten.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "proposal_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "proposal_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "reason": "The owner asked to apply this leftover personality proposal."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/soul/proposals/reject": {
+      "post": {
+        "operationId": "reject_soul_proposal",
+        "summary": "Reject a leftover AI personality proposal.",
+        "description": "Reject a leftover AI personality proposal. Marks the proposal rejected. The live personality does not change.\nUse when: An admin asked you to close a leftover proposal without using its text.\nNot when: You want to change the voice (update_soul) or apply the proposal (approve_soul_proposal).\nEffect: LIVE. The proposal is closed. The personality is unchanged.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: `proposalId`, `status` (\"rejected\").\nErrors: forbidden: Only someone who may manage settings can reject. invalid_state: The proposal is not pending. validation_failed: The note is over 500 characters.\nExample: {\"proposal_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"note\":\"Not our voice.\",\"reason\":\"The owner asked to reject this leftover proposal.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`proposalId`, `status` (\"rejected\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "proposal_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "note": "Not our voice.",
+          "reason": "The owner asked to reject this leftover proposal."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The proposal id from list_soul_proposals.",
+                    "examples": [
+                      "sp_01K..."
+                    ]
+                  },
+                  "note": {
+                    "description": "Optional note stored with the rejection, under 500 characters.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "proposal_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "proposal_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "note": "Not our voice.",
+                "reason": "The owner asked to reject this leftover proposal."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/agent-alerts": {
       "post": {
         "operationId": "set_agent_alerts",

@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `110` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `114` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
@@ -13,8 +13,8 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** Soul proposals UI, page brief, media crop/alt suggest, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
-   *Proposed fix:* One follow-up PR per family. Start with soul proposals, media helpers, then multisite.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** (soul family: `get_soul`, `list_soul_proposals`, `approve_soul_proposal`, `reject_soul_proposal`). Still open: page brief, media crop/alt suggest, multisite `list_sites` / `create_site`, `change_domain`, notifications, agent presets, and more. ADR 0005 parity gaps.
+   *Proposed fix:* One follow-up PR per family. Soul proposals done. Next: media suggest/crop, then multisite.
 
 ### Medium
 
@@ -46,10 +46,10 @@
 
 | GUI-only name | MCP equivalent | Summary |
 | --- | --- | --- |
-| `get_soul` | none | Read the AI personality from the builder. |
-| `list_soul_proposals` | none | List AI personality proposals. |
-| `approve_soul_proposal` | none | Approve an AI personality proposal. |
-| `reject_soul_proposal` | none | Reject an AI personality proposal. |
+| ~~`get_soul`~~ | `get_soul` on MCP | **Fixed:** promoted to ADMIN_OPERATIONS (`settings.manage`). |
+| ~~`list_soul_proposals`~~ | `list_soul_proposals` on MCP | **Fixed:** same. |
+| ~~`approve_soul_proposal`~~ | `approve_soul_proposal` on MCP | **Fixed:** snapshot undo. |
+| ~~`reject_soul_proposal`~~ | `reject_soul_proposal` on MCP | **Fixed:** snapshot undo. |
 | `get_agent_alerts` | none | Read agent alert settings. |
 | `test_agent_alerts` | none | Queue a test agent alert. |
 | `list_ai_models` | none | List AI models for Settings. |
@@ -167,6 +167,10 @@
 | `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
+| `get_soul` | site_admin | read | `manage_settings` | — | yes | — |
+| `list_soul_proposals` | site_admin | read | `manage_settings` | — | yes | — |
+| `approve_soul_proposal` | site_admin | manage | `manage_settings` | snapshot | yes | — |
+| `reject_soul_proposal` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `set_agent_alerts` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `send_test_email` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `test_ai_connection` | site_admin | manage | `manage_settings` | exempt | yes | — |
@@ -233,9 +237,9 @@
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 110 |
-| ADMIN_OPERATIONS (subset) | 63 |
-| GUI_ONLY_OPERATIONS | 56 |
+| OPERATIONS (MCP/REST) | 114 |
+| ADMIN_OPERATIONS (subset) | 67 |
+| GUI_ONLY_OPERATIONS | 52 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 ## Proposed follow-up PRs
@@ -243,7 +247,7 @@
 1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (#171).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
-4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).
+4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done.** Media suggest/crop is the next slice.
 5. Multisite and domain MCP twins (finding 3, second slice).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).

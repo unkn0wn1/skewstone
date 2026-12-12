@@ -2,7 +2,8 @@
 // Old proposals made before that date can still be approved or rejected by a person.
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { agentSoulProposals, auditEvents, sites } from '../server/db/schema'
+import { agentSoulProposals, auditEvents, changes, sites } from '../server/db/schema'
+import { guiPrincipal, invoke } from '../server/services/agent/operations'
 import { authenticateAgent } from '../server/services/agent/tokens'
 import { updateUser } from '../server/services/users'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal, soulBaseHash } from '../server/services/soul-proposals'
@@ -124,5 +125,55 @@ describe('old proposals (made before 2 Dec 2026) can still be decided', () => {
     expect(await code(() => listSoulProposals(w.ctx, w.editor))).toBe('forbidden')
     expect(await code(() => listSoulProposals(w.ctx, { ...w.admin, aiSessionId: 'ai_x' }))).toBe('ok')
     expect(await code(() => listSoulProposals(w.ctx, { ...w.admin, agent: { tokenId: w.tokenId, tokenName: 'x' } }))).toBe('ok')
+  })
+})
+
+describe('soul tools on MCP use the same settings.manage gate as a session', () => {
+  it('admin token reads, lists, approves and rejects; undo restores the personality and pending status', async () => {
+    const w = await world()
+    const read = call(w, 'get_soul', {})
+    expect(read.isDefault).toBe(true)
+    expect(read.text.length).toBeGreaterThan(20)
+
+    const id = legacy(w, 'Be warm and brief.')
+    expect(call(w, 'list_soul_proposals', {}).proposals[0]).toMatchObject({ id, text: 'Be warm and brief.' })
+    expect(await code(() => call(w, 'approve_soul_proposal', { proposal_id: id, currentHash: 'camel', reason: REASON }))).toBe('validation_failed')
+
+    const approved = call(w, 'approve_soul_proposal', { proposal_id: id, reason: REASON })
+    expect(approved).toMatchObject({ proposalId: id, status: 'approved' })
+    expect(stored(w)).toBe('Be warm and brief.')
+
+    const row = w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().at(-1)!
+    expect((row.snapshot as { op?: string }).op).toBe('approve_soul_proposal')
+    await call(w, 'undo_change', { change_id: row.id, reason: 'Put the old voice back.' })
+    expect(stored(w)).toBeNull()
+    expect(w.ctx.db.select().from(agentSoulProposals).where(eq(agentSoulProposals.id, id)).get()!.status).toBe('pending')
+
+    expect(call(w, 'reject_soul_proposal', { proposal_id: id, note: 'Not now.', reason: REASON })).toMatchObject({ proposalId: id, status: 'rejected' })
+    expect(stored(w)).toBeNull()
+  })
+
+  it('denies a publisher token exactly as a publisher session is denied', async () => {
+    const w = await world()
+    const id = legacy(w, 'Be rude.')
+    const pub = addToken(w, { name: 'Publisher soul', access: 'draft', ownerUserId: w.publisher.id })
+    for (const name of ['get_soul', 'list_soul_proposals'] as const) {
+      expect(await code(() => call(w, name, {}, pub.agent)), name).toBe('forbidden')
+      expect(await code(() => invoke(w.ctx, guiPrincipal(w.publisher), name, {})), name).toBe('forbidden')
+    }
+    expect(await code(() => call(w, 'approve_soul_proposal', { proposal_id: id, reason: REASON }, pub.agent))).toBe('forbidden')
+    expect(await code(() => invoke(w.ctx, guiPrincipal(w.publisher), 'approve_soul_proposal', { proposal_id: id }))).toBe('forbidden')
+    expect(await code(() => call(w, 'reject_soul_proposal', { proposal_id: id, reason: REASON }, pub.agent))).toBe('forbidden')
+    expect(await code(() => invoke(w.ctx, guiPrincipal(w.publisher), 'reject_soul_proposal', { proposal_id: id }))).toBe('forbidden')
+    expect(stored(w)).toBeNull()
+    expect(w.ctx.db.select().from(agentSoulProposals).where(eq(agentSoulProposals.id, id)).get()!.status).toBe('pending')
+  })
+
+  it('builder approve still takes currentHash and no reason', async () => {
+    const w = await world()
+    const id = legacy(w, 'From the builder.')
+    const saved = invoke(w.ctx, guiPrincipal(w.admin), 'approve_soul_proposal', { proposal_id: id, currentHash: null }) as { status: string }
+    expect(saved.status).toBe('approved')
+    expect(stored(w)).toBe('From the builder.')
   })
 })

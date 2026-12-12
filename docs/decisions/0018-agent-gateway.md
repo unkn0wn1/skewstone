@@ -122,7 +122,7 @@ Builder chat no longer has its own `dispatch` / page-op business logic in `ai.ts
 
 ## Amendment, 11 December 2026: GUI settings / users / tokens as thin adapters
 
-Builder `/api/v1/settings`, `/users`, and `/agent` (tokens, pause, webhook) routes call `invoke(guiPrincipal(actor), …)` with `allowGui` / `runGui` / optional `guiInput` on the matching `ADMIN_OPERATIONS`. GUI bodies stay camelCase and omit `reason`; agent MCP/REST keep snake_case + reason. Builder-only extras (get soul, soul proposals, get/test agent alerts, AI models, per-user tokens, TOTP reset) live in `GUI_ONLY_OPERATIONS` so they do not inflate the MCP tool list. OAuth/device browser flows (Google callback, xAI device login) stay HTTP.
+Builder `/api/v1/settings`, `/users`, and `/agent` (tokens, pause, webhook) routes call `invoke(guiPrincipal(actor), …)` with `allowGui` / `runGui` / optional `guiInput` on the matching `ADMIN_OPERATIONS`. GUI bodies stay camelCase and omit `reason`; agent MCP/REST keep snake_case + reason. `get_soul` and soul proposals are ordinary `ADMIN_OPERATIONS` (ADR 0005, 12 Dec 2026). Builder-only extras (get/test agent alerts, AI models, per-user tokens, TOTP reset) live in `GUI_ONLY_OPERATIONS` so they do not inflate the MCP tool list. OAuth/device browser flows (Google callback, xAI device login) stay HTTP.
 
 ## Amendment, 11 December 2026: GUI brand / page types as thin adapters
 

@@ -197,9 +197,9 @@ With a signed-in token, `tools/list` is role- and deny-filtered with the same `c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 110 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 114 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
-- `get_site.personality` and `sitebuilder://soul` are the tone of voice. `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
+- `get_site.personality` and `sitebuilder://soul` are the tone of voice (comments stripped). `get_soul` reads the full text; `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.
 
 All of it is reproduced in [agent-gateway-tools.md](agent-gateway-tools.md) so a person can read what the AI reads.
@@ -208,7 +208,7 @@ All of it is reproduced in [agent-gateway-tools.md](agent-gateway-tools.md) so a
 
 A token whose owner may manage settings (an admin or an operator) changes the personality with `update_soul` (`POST /agent/v1/soul`). Send the full text and a reason. It applies at once, exactly like a save in the builder, and is audited as `settings.soul.updated` with the token. The text is not copied into the audit log. Read tokens, owners who are not admins and tokens with an owner deny rule on `manage_settings` (or an unscoped deny of every action) are refused. A deny scoped to some pages or parts does not apply.
 
-Proposals made before 2 December 2026 can still be approved or rejected on Settings, AI personality, or with `POST /api/v1/settings/soul/proposals/:id/approve` and `/reject`. Nothing creates new ones, and `get_site` no longer has a `soul_proposal` field.
+Proposals made before 2 December 2026 can still be approved or rejected on Settings, AI personality, with `POST /api/v1/settings/soul/proposals/:id/approve` and `/reject`, or with `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal` (the same ops; `settings.manage`). Nothing creates new ones, and `get_site` no longer has a `soul_proposal` field.
 
 ## Plugins
 

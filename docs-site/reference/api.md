@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **110** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **114** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -59,6 +59,10 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **110** o
 | `POST` | `/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| `GET` | `/manage/soul` | Read the full AI personality, comments included. |
+| `GET` | `/soul/proposals` | List leftover AI personality proposals. |
+| `POST` | `/soul/proposals/approve` | Approve a leftover AI personality proposal. |
+| `POST` | `/soul/proposals/reject` | Reject a leftover AI personality proposal. |
 | `POST` | `/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
 | `POST` | `/manage/mail/test` | Send a test email through the site's mail setup. |
 | `POST` | `/manage/ai/test` | Check that the AI provider settings work. |
