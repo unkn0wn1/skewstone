@@ -10,7 +10,7 @@
 
 ### High
 
-1. **`admin_undo_change` is GUI-only.** ~~MCP exposes `undo_change` for a token's own published changes. An admin cannot undo another principal's change over MCP.~~ **Fixed** in PR (see CHANGELOG): shared `ADMIN_OPERATIONS` op with `settings.manage` / `can()`; GUI calls the same op.
+1. **`admin_undo_change` is GUI-only.** ~~MCP exposes `undo_change` for a token's own published changes. An admin cannot undo another principal's change over MCP.~~ **Fixed** in #171: shared `ADMIN_OPERATIONS` op with `settings.manage` / `can()`; GUI calls the same op.
 
 2. **Nested camelCase in MCP input schemas.** `update_settings.patch.*`, token rule `targets.pageTemplates` / `pagePaths` / `siteParts`, and `define_page_type.rules.*` mirror stored JSON. Agents see mixed casing against the snake_case MCP rule.
    *Proposed fix:* Accept snake_case aliases on MCP (zod preprocess) while keeping stored settings camelCase, or document an explicit exception for settings-shaped patches.
@@ -245,7 +245,7 @@
 
 ## Proposed follow-up PRs
 
-1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (PR pending number).
+1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (#171).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
 4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).
