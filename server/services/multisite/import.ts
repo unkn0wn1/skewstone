@@ -27,7 +27,7 @@ export interface ImportSource {
   media?: string
   /** Its published site root (releases/ and the current link), if any. */
   site?: string
-  /** Its install.db, when its site file no longer holds roles. Default: install.db next to the site file. */
+  /** Its install.db, when its site file no longer holds roles or agent tokens. Default: install.db next to the site file. */
   install?: string
 }
 
@@ -88,6 +88,32 @@ function copyReleases(fromSite: string, root: string) {
   }
 }
 
+const sourceInstallPath = (from: ImportSource) => from.install ?? join(dirname(from.db), 'install.db')
+
+/**
+ * Put each token's row back into the copy from the source install.db, where tokens live since ADR 0031, so opening the
+ * site here moves it into this install. Run before ids are rewritten, so owners and sites are rewritten with the rest.
+ */
+function restoreSourceTokens(db: Database.Database, sourceSiteId: string, from: ImportSource) {
+  const stubs = db.prepare("SELECT id FROM agent_tokens WHERE secret_hash LIKE 'install:%'").all() as { id: string }[]
+  if (!stubs.length) return
+  const path = sourceInstallPath(from)
+  if (!existsSync(path)) throw new AppError('validation_failed', `The source keeps its agent tokens in its install.db, so give it (looked for ${path}).`)
+  const inst = new Database(path, { readonly: true, fileMustExist: true })
+  try {
+    const get = inst.prepare('SELECT * FROM agent_tokens WHERE id = ? AND (created_site_id = ? OR EXISTS (SELECT 1 FROM json_each(site_ids) WHERE value = ?))')
+    const set = db.prepare(`UPDATE agent_tokens SET owner_user_id = @identity_id, name = @name, secret_hash = @secret_hash, prefix = @prefix,
+      access = @access, rules = @rules, limits = @limits, ip_allow = @ip_allow, status = @status, paused_reason = @paused_reason,
+      expires_at = @expires_at, last_used_at = @last_used_at, last_used_ip = @last_used_ip, revoked_at = @revoked_at WHERE id = @id`)
+    for (const { id } of stubs) {
+      const token = get.get(id, sourceSiteId, sourceSiteId) as Record<string, unknown> | undefined
+      if (token) set.run(token)
+    }
+  } finally {
+    inst.close()
+  }
+}
+
 /**
  * Each person's role and operator flag in the source install: its site file while that still has the columns
  * (before migration 0013), otherwise the install.db that was next to it (or `from.install`).
@@ -99,7 +125,7 @@ function readSourceAccess(src: Database.Database, siteId: string, from: ImportSo
     for (const r of src.prepare('SELECT id, role, is_operator FROM users').all() as { id: string; role: string; is_operator: number }[]) out.set(r.id, { role: r.role, operator: r.is_operator === 1 })
     return out
   }
-  const path = from.install ?? join(dirname(from.db), 'install.db')
+  const path = sourceInstallPath(from)
   if (!existsSync(path)) throw new AppError('validation_failed', `The source has no roles in its site file, so give its install.db (looked for ${path}).`)
   const inst = new Database(path, { readonly: true, fileMustExist: true })
   try {
@@ -156,6 +182,7 @@ export function importSite(install: Database.Database, pool: SitePool, dataRoot:
       const users = db.prepare(`SELECT id, email, name, status, password_hash, created_at, last_login_at${userCols.has('totp') ? ', totp' : ''} FROM users`).all() as Row[]
       const plan: { id: string; email: string; existing: boolean; row: Row }[] = []
       db.transaction(() => {
+        restoreSourceTokens(db, sourceSiteId, input.from)
         if (siteId !== sourceSiteId) {
           rewriteId(db, sourceSiteId, siteId)
           idMap[sourceSiteId] = siteId
@@ -237,6 +264,7 @@ export function importSite(install: Database.Database, pool: SitePool, dataRoot:
   } catch (error) {
     pool.close(siteId)
     install.prepare('DELETE FROM memberships WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM agent_tokens WHERE created_site_id = ?').run(siteId)
     for (const id of createdIds) install.prepare('DELETE FROM identities WHERE id = ? AND NOT EXISTS (SELECT 1 FROM memberships WHERE identity_id = ?)').run(id, id)
     install.prepare('DELETE FROM domains WHERE site_id = ?').run(siteId)
     install.prepare('DELETE FROM schema_versions WHERE site_id = ?').run(siteId)

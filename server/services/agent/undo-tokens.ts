@@ -3,12 +3,9 @@
 // Never un-revokes; refuses if the token was revoked or rotated (secret hash changed) since.
 // Self-escalation is refused inside updateAgentToken (same gate as the live write); restore only
 // sends fields that differ so no-op self fields are not treated as self-changes.
-import { and, eq } from 'drizzle-orm'
-import { agentTokens } from '../../db/schema'
-import type { ServiceCtx } from '../context'
-import { AppError, notFound } from '../errors'
+import { AppError } from '../errors'
 import type { OperationUndo } from './undo'
-import { updateAgentToken, type RateLimits, type TokenPatch } from './tokens'
+import { requireAgentToken, updateAgentToken, type RateLimits, type TokenPatch } from './tokens'
 
 type TokenSnap = {
   tokenId: string
@@ -30,8 +27,7 @@ export const updateTokenUndo: OperationUndo = {
   kind: 'snapshot',
   capture: (ctx, input) => {
     const tokenId = (input as { token_id: string }).token_id
-    const row = ctx.db.select().from(agentTokens).where(and(eq(agentTokens.id, tokenId), eq(agentTokens.siteId, ctx.siteId))).get()
-    if (!row) throw notFound('That token')
+    const row = requireAgentToken(ctx, tokenId)
     return {
       tokenId: row.id,
       secretHash: row.secretHash,
@@ -46,8 +42,7 @@ export const updateTokenUndo: OperationUndo = {
   },
   restore: (ctx, snap, actor) => {
     const s = snap as TokenSnap
-    const row = ctx.db.select().from(agentTokens).where(and(eq(agentTokens.id, s.tokenId), eq(agentTokens.siteId, ctx.siteId))).get()
-    if (!row) throw notFound('That token')
+    const row = requireAgentToken(ctx, s.tokenId)
     if (row.status === 'revoked') {
       throw new AppError('conflict', 'Cannot undo this token update: the token was revoked since. Make a new token instead of un-revoking.', undefined, {
         conflicts: [s.tokenId],

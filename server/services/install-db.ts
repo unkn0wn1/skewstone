@@ -11,12 +11,14 @@ import { openDb, type Db, type DbHandle } from '../db/client'
 import type { MigrateOptions, MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
 import { openInstallDb, syncInstallFromSite } from './multisite/phase1'
+import { adoptSiteTokens } from './agent/token-store'
 
 const links = new WeakMap<object, Database.Database>()
 
-/** Record which install.db owns a site database. */
+/** Record which install.db owns a site database, and move any agent tokens still in the site file into it (ADR 0031). */
 export function linkInstall(db: Db, install: Database.Database): void {
   links.set(db, install)
+  adoptSiteTokens((db as unknown as { $client: Database.Database }).$client, install)
 }
 
 /** The install.db for a service context's site database, or null when none is linked. */

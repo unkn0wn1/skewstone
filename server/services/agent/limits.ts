@@ -1,11 +1,13 @@
 // Per-token rate limits and the automatic pause. Kept in SQLite so a restart does not reset them. See ADR 0018.
 import { and, count, eq, gte, lt } from 'drizzle-orm'
-import { agentCalls, agentTokens, users } from '../../db/schema'
+import { agentCalls, users } from '../../db/schema'
 import { audit } from '../audit'
 import { iso, type ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { notify, usersWithRoles } from '../notify'
 import { effectiveLimits, type AgentTokenRow } from './tokens'
+import { installOf } from '../install-db'
+import { setToken } from './token-store'
 import { queueWebhook } from './webhook'
 
 export type CallKind = 'read' | 'write' | 'publish'
@@ -49,7 +51,7 @@ export function recordViolation(ctx: ServiceCtx, token: AgentTokenRow): { paused
   ctx.db.insert(agentCalls).values({ tokenId: token.id, kind: 'violation', at: iso(ctx) }).run()
   if (since(ctx, token.id, 'violation', VIOLATION_WINDOW_MS) < VIOLATION_LIMIT) return { paused: false }
   const reason = `Paused automatically: ${VIOLATION_LIMIT} blocked attempts in ${VIOLATION_WINDOW_MS / 60_000} minutes (${iso(ctx)}). An admin can resume it.`
-  ctx.db.update(agentTokens).set({ status: 'paused', pausedReason: reason }).where(eq(agentTokens.id, token.id)).run()
+  setToken(installOf(ctx), token.id, { status: 'paused', pausedReason: reason })
   audit(ctx, 'system', 'agent.token.auto_paused', { type: 'agent_token', id: token.id }, { name: token.name })
   const owner = ctx.db.select({ id: users.id }).from(users).where(eq(users.id, token.ownerUserId)).get()
   notify(ctx, [...(owner ? [owner.id] : []), ...usersWithRoles(ctx, ['admin'])], 'agent_paused', `The agent token "${token.name}" was paused after repeated blocked attempts.`, { type: 'agent_token', id: token.id })

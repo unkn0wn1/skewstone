@@ -33,13 +33,14 @@ export default defineNitroPlugin(async () => {
   const handle = openDb(path, files, migrateWithInstall(install))
   setDbHandle(handle, path)
   console.info(JSON.stringify({ level: 'info', msg: 'database ready', path, migrations: files.length }))
-  linkInstall(handle.db, install)
   // Site #1 is copied in on every start (once it exists); roles are copied only for people it lacks.
   try {
     if (syncLegacySite(handle.sqlite, install)) console.info(JSON.stringify({ level: 'info', msg: 'install.db synced', path: installPath }))
   } catch (err) {
     console.error(JSON.stringify({ level: 'error', msg: 'install.db sync failed; the last copied state stays in force', error: err instanceof Error ? err.message : String(err) }))
   }
+  // After the sync, so token owners are identities when the site file's tokens move into install.db (ADR 0031).
+  linkInstall(handle.db, install)
   // Multisite stage 6: several sites, one sign-in. Off unless SITEBUILDER_MULTISITE=1.
   if (multisiteEnabled() && path !== ':memory:') {
     const siteId = legacySiteId(handle.db)

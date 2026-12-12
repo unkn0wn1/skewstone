@@ -1,11 +1,13 @@
 // ADR 0029: update_token is snapshot-undoable (not credential-exempt).
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentTokens, changes } from '../server/db/schema'
+import { changes } from '../server/db/schema'
 import { invoke, guiPrincipal } from '../server/services/agent/operations'
 import { addToken, callOperation, code, world } from './agent-helpers'
 import { requireAgentToken, revokeAgentToken } from '../server/services/agent/tokens'
 import { regenerateAgentToken } from '../server/services/agent/user-tokens'
+import { tokenById } from '../server/services/agent/token-store'
+import { installOf } from '../server/services/install-db'
 
 const REASON = 'The owner asked for this in the chat.'
 
@@ -69,7 +71,7 @@ describe('update_token snapshot undo (ADR 0029)', () => {
     expect(await code(() => invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_change', { change_id: pausedRow.id, reason: 'Should not un-revoke.' }))).toBe(
       'conflict',
     )
-    expect(w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, other.id)).get()!.status).toBe('revoked')
+    expect(tokenById(installOf(w.ctx), other.id)!.status).toBe('revoked')
 
     // Fresh token: update, rotate → undo conflicts.
     const rotated = addToken(w, { name: 'Rotate me', access: 'draft' })

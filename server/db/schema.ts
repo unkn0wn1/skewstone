@@ -451,7 +451,10 @@ export type ChangeStatus = (typeof CHANGE_STATUSES)[number]
 export const CHANGE_KINDS = ['content', 'snapshot'] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
 
-/** A token an outside agent (Claude, ChatGPT, a script) signs in with. The secret is stored only as a SHA-256 hash. See ADR 0018. */
+/**
+ * A stub of an agent token, kept so this file's foreign keys hold (changes, proposals). The token itself (secret hash,
+ * rights, status) lives in install.db (ADR 0031, services/agent/token-store.ts); here `secret_hash` is `install:<id>`.
+ */
 export const agentTokens = sqliteTable(
   'agent_tokens',
   {

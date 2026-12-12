@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { agentTokens, auditEvents, users } from '../server/db/schema'
 import { createUser } from '../server/services/auth'
+import { setToken, tokenById } from '../server/services/agent/token-store'
+import { installOf } from '../server/services/install-db'
 import { authenticateAgent, createAgentToken, TOKEN_DEFAULT_EXPIRY_DAYS } from '../server/services/agent/tokens'
 import { addToken, code, world, type World, callOperation } from './agent-helpers'
 
@@ -82,7 +84,7 @@ describe('no escalation above the caller', () => {
 
   it('carries the caller\'s deny rules and address list over, and never outlives the caller', async () => {
     const w = await world([{ label: 'No people changes', actions: ['manage_settings'], result: 'deny' }], { expiresAt: '2026-11-27T00:00:00.000Z' })
-    w.ctx.db.update(agentTokens).set({ ipAllow: ['203.0.113.0/24'] }).where(eq(agentTokens.id, w.tokenId)).run()
+    setToken(installOf(w.ctx), w.tokenId, { ipAllow: ['203.0.113.0/24'] })
     const signed = authenticateAgent(w.ctx, w.secret, '203.0.113.9')
     const minted = callOperation(w.ctx, signed, 'create_token', { name: 'Child', owner_user_id: w.admin2.id, reason: REASON }) as any
     expect(minted.token.rules.map((r: any) => r.label)).toEqual(['No people changes'])
@@ -162,7 +164,7 @@ describe('audit', () => {
     expect(all).not.toContain(rotated.secret)
     expect(all).not.toContain(minted.secret.slice(8))
     // Only the hash is stored.
-    const stored = w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, minted.token.id)).get()!
+    const stored = [tokenById(installOf(w.ctx), minted.token.id), w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, minted.token.id)).get()]
     expect(JSON.stringify(stored)).not.toContain(rotated.secret)
   })
 })
