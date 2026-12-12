@@ -116,6 +116,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`approve_media_crop`](#approve_media_crop) | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
 | [`suggest_media_alt`](#suggest_media_alt) | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
 | [`suggest_media_alt_batch`](#suggest_media_alt_batch) | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| [`list_notifications`](#list_notifications) | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
@@ -1430,6 +1431,28 @@ Effect: Needs a token with DRAFT access. No rule or approval is needed. This cal
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `items` (one suggestion each) and `remaining` (how many were not included).
 Example: {"ids":["med_01KABCDEFGHJKMNPQRSTVWXYZ0"],"limit":5,"reason":"Fill missing alt text for the library."}
+```
+
+## list_notifications
+
+**List in-app notifications for the person this token acts as.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/notifications`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List in-app notifications for the person this token acts as. The same rows as the builder bell: publishes, failures, rollbacks, agent pauses and the rest, newest first, up to 50. Only that person's rows on this site. There is no role gate.
+Use when: The person asks what they were notified about. A publish or backup may have failed and you need the message.
+Not when: You want the audit log (read_audit_log) or agent changes (list_changes). You want another person's notifications. Those are not returned.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items` (id, kind, message, targetType, targetId, readAt, createdAt).
+Example: {}
 ```
 
 ## publish_change

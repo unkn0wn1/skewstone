@@ -117,6 +117,11 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - `embed.manage`, `media.delete` and `review.read` move down to Editor. Publishers still cannot manage forms and embeds, bin media, or read the publish history.
 - Settings stay Admin, as in the sixth amendment.
 
+## Amendment, 12 December 2026: in-app notifications on MCP
+
+- **Parity.** Reading the signed-in person's bell is an ordinary read. `list_notifications` lives in `OPERATIONS` with no role gate: the rows are that person's, the same query the builder used. The GUI calls the shared op (`allowGui` / `runGui`); there is no GUI-only twin. A publisher token and an admin token each see only their own rows, matching a session with that id. A principal with role `none` is not forbidden.
+- **Left in the builder.** Page briefs (`start_page_brief`, `get_page_brief`, `answer_page_brief`, `build_page_brief`) stay GUI-only. Starting and answering spend a model call and store an interview; building creates a draft page, and sometimes a page type, outside the change log. ADR 0029 needs one undo class for that write. Snapshot undo would have to decide whether reversing a build deletes the page after later edits or a publish. Exempt would hide a durable page. That choice is not made here.
+
 ## Amendment, 12 December 2026: site domains on MCP
 
 - **Parity.** Listing and changing this site's addresses are ordinary admin tools. `list_domains` and `change_domain` live in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the builder used. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP `change_domain` takes an audit `reason` and, when marking an address failed, `fail_reason`. The builder body still sends `reason` as that failure note and omits the audit reason.

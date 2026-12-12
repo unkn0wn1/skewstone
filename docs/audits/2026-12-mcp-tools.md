@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `119` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `120` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). Still open: page brief, `get_media` / `update_media`, notifications, agent presets, and more. ADR 0005 parity gaps.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). `list_sites` and `create_site` stay GUI-only on purpose (person-scoped tokens are a separate redesign). ~~Notifications~~ **Fixed** (this PR): `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). Page briefs stay GUI-only: `build_page_brief` creates a draft page outside the change log, and ADR 0029 needs a decision on whether undo deletes that page after later edits or a publish. Still open: `get_media` / `update_media`, agent presets, and more. ADR 0005 parity gaps.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -93,13 +93,13 @@
 | `suggest_media_alt` | `suggest_media_alt` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt (billable suggestion, nothing stored). |
 | `suggest_media_alt_batch` | `suggest_media_alt_batch` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt. |
 | `install_plugin_archive` | none | Install a plugin from a multipart archive. |
-| `list_notifications` | none | List notifications for the signed-in person. |
+| ~~`list_notifications`~~ | `list_notifications` on MCP | **Fixed** (this PR): own rows, no role gate. |
+| `start_page_brief` | none | Left GUI-only. Billable interview plus a stored brief. |
+| `get_page_brief` | none | Left GUI-only with the rest of the brief. |
+| `answer_page_brief` | none | Left GUI-only. Billable turn; stores answers. |
+| `build_page_brief` | none | Left GUI-only. Creates a draft page (and sometimes a page type) outside the change log. Undo would have to decide whether that page is deleted after later edits or a publish. |
 | `list_agent_audit` | none | List agent audit events for admins. |
 | `agent_presets` | none | List agent rule presets for Settings. |
-| `start_page_brief` | none | Start a new-page interview with the assistant. |
-| `get_page_brief` | none | Read a page brief. |
-| `answer_page_brief` | none | Answer a page-brief question. |
-| `build_page_brief` | none | Build a draft page from a confirmed brief. |
 | `apply_page_ops` | none | Apply a batch of page draft operations (OT) from the builder. |
 | `undo_page_op` | none | Undo one page draft operation by id. |
 | `list_page_ops` | none | List page draft ops since a revision. |
@@ -159,6 +159,7 @@
 | `approve_media_crop` | content | draft | `—` | snapshot | no | — |
 | `suggest_media_alt` | content | draft | `—` | exempt | no | — |
 | `suggest_media_alt_batch` | content | draft | `—` | exempt | no | — |
+| `list_notifications` | content | read | `—` | — | no | — |
 | `publish_change` | content | decide | `—` | draft | no | — |
 | `discard_change` | content | decide | `—` | draft | no | — |
 | `undo_change` | content | decide | `undo_change` | draft | no | — |
@@ -242,9 +243,9 @@
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 119 |
+| OPERATIONS (MCP/REST) | 120 |
 | ADMIN_OPERATIONS (subset) | 69 |
-| GUI_ONLY_OPERATIONS | 47 |
+| GUI_ONLY_OPERATIONS | 46 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 ## Proposed follow-up PRs
@@ -256,3 +257,4 @@
 5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (#177). `list_sites` and `create_site` stay GUI-only: switching and provisioning sites is the upcoming person-scoped token redesign, not this site's settings.
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).
+8. ~~`list_notifications` on MCP.~~ **Done** (this PR). Own rows, no role gate. Page briefs stay GUI-only: `build_page_brief` writes a page outside the change log, and ADR 0029 needs a decision before those four tools are shared.
