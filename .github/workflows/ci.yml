@@ -78,8 +78,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build the seeded demo static site
+        id: golden
         run: SITEBUILDER_DEMO_ROOT=.data/site-quality npm run demo:golden
       - name: Serve the published site
+        id: serve
         run: |
           PORT=4173 \
             SITEBUILDER_SITE_ROOT=.data/site-quality/golden/site/current \
@@ -88,24 +90,27 @@ jobs:
           for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:4173/ && exit 0; sleep 1; done
           cat serve-published.log; exit 1
       - name: Lighthouse CI
+        id: lhci
         run: npm run lhci
         env:
           SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
+      # Still run when LHCI fails so both checks report; skip only if cancelled or the site never came up.
       - name: axe on published pages
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         run: npm run test:a11y
         env:
           SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
       - if: failure()
         run: tail -n 200 serve-published.log
       - name: Upload Lighthouse reports
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: lighthouse-reports
           path: .lighthouseci
           if-no-files-found: ignore
       - name: Upload axe reports
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: axe-reports
