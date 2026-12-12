@@ -1,0 +1,62 @@
+# 0029: Every mutating write is undoable (or explicitly exempt)
+
+- **Status:** Accepted (structure only in the first landed change; capture/restore behaviour follows area by area)
+- **Date:** 2026-12-12
+
+## Context
+
+A core product promise is that every change is undoable. Page and site-part content already flow through agent changes: draft, `publish_change`, and `undo_change` (plus admin undo). Many manage writes — settings, brand publish, page types, redirects, embeds, plugin config, media delete/replace, and related builder-only ops — still apply live immediately. `undo_change` cannot reverse them.
+
+ADR 0005 keeps responsibility with the person and makes undo easy. That promise is incomplete while manage writes sit outside the change log.
+
+## Decision
+
+### Every mutating registry op declares `undo`
+
+Mutating ops (`level` of `draft`, `decide`, or `manage`) must declare an `undo` field on the operation definition. Read ops declare nothing. The type system requires the field on writers; a registry walk test fails if any mutating op omits it.
+
+`undo` is a discriminated union:
+
+| Kind | Meaning |
+| --- | --- |
+| `{ kind: 'draft' }` | The write already participates in draft → publish → undo (pages, site-part content, brand/page-type drafts, builder OT, and the decide ops of that pipeline). |
+| `{ kind: 'snapshot', capture, restore }` | Before `invoke` applies the write, it captures the prior state of **exactly** the touched entity, stores that snapshot in the change log `undo_change` reads, and undo dispatches to `restore`. |
+| `{ kind: 'exempt', reason: string }` | Security or irreversible ops, or external side effects that cannot be recalled. They stay audited. |
+
+### Change log
+
+Content undos stay on `agent_changes` with page / site_part targets as today.
+
+Snapshot writes share the same undo entry point (`undo_change` / admin undo). The first snapshot-area PR introduces a site-scoped change record that both GUI and token principals can create (`token_id` optional, actor required), with widened targets that hold the opaque snapshot payload for the op that wrote them. Renaming `agent_changes` → `changes` is allowed in that PR if it is the smaller diff; consolidating content rows into the same table may follow. PR A does not migrate schema.
+
+`invoke` does not capture yet in the structure-only change. Capture-before-write and restore dispatch land with each area PR that removes that area's `TODO(0029)` exemptions.
+
+### How undo lands (match content)
+
+Verified today for content: `undo_change` restores each target's prior published version into the draft, then **publishes that undo as a new change** (`sendChange`), so the live site reverts within the normal publish path. It refuses if a later publish has overwritten the change. Created pages are taken offline.
+
+Snapshot restores match that outcome for live manage writes: restore the prior entity state and ship it the same way content undo does (for settings-like entities that have no separate draft, restore + queue rebuild / public projection update). For entities that already use draft/publish (brand, page types), undoing a publish restores the prior live version through the same publish path, leaving draft/published pointers consistent. A restored settings (or similar) write that affects the public site marks the site needing rebuild the same way content undo's publish does — not a separate "dirty" flag; the observable state is unpublished-vs-live pointers and/or a queued rebuild.
+
+### Media delete
+
+Media delete is soft delete into the existing media bin (`deletedAt`), with a restore path — not a blob snapshot in the change log. Page delete already uses the page bin + `restore_deleted_page`; that remains the restore path (exempt from snapshot undo, with a stated reason).
+
+### Exemptions
+
+Only security or irreversible ops (password, TOTP reset, token revoke/rotate/create secret, session-ending kills), and external side effects that cannot be recalled (sending mail, firing a test webhook, starting domain/OAuth verification, billable probe calls). Each exemption carries a human reason string. Temporary gaps use `TODO(0029): <area>` until that area's PR lands. The final PR makes any remaining `TODO(0029)` a CI failure.
+
+### Surfaces
+
+The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPERATIONS`, and `GUI_ONLY_OPERATIONS`. Helpers may default `{ kind: 'draft' }` for `draft` / `decide` levels; `manage` ops must state `undo` explicitly.
+
+### Rollout
+
+1. Structure (this ADR + required field + registry test that lists TODO gaps). No behaviour change.
+2. One PR per area, merged green before the next: settings and brand; page types, redirects and embeds; site-parts settings and nav; plugins config / enable / disable; media (soft delete restore, replace, metadata); anything left. Each implements capture/restore, removes that area's TODOs, and adds behaviour tests (GUI + MCP principals) plus at least one end-to-end check against the running app where the area is user-visible.
+3. Final PR: `TODO(0029)` fails CI; docs and changelog; MCP `describe_op` shows each op's undo kind.
+
+## Consequences
+
+- Agents and people can trust that a mutating tool is reversible, or see an explicit reason when it is not.
+- Gaps are visible in CI as a printed TODO list that shrinks PR by PR.
+- No behaviour change until an area PR lands capture/restore; existing content undo is unchanged.

@@ -47,6 +47,7 @@ import { systemStatus } from '../system'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
+import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -203,14 +204,13 @@ function publishLimited<T>(ctx: ServiceCtx, agent: SignedInAgent, send: () => T)
 // ---------------------------------------------------------------------------------------------------------------------
 // Table
 
-interface M<T extends z.ZodType> {
+interface MBase<T extends z.ZodType> {
   name: string
   aliases?: readonly string[]
   /** Omit for tools that are not deny-ruled by a manage_* action (e.g. get_job). */
   action?: ManageAction
   /** MCP group when action is omitted or should not decide the group. */
   group?: ToolGroup
-  read?: boolean
   method?: 'GET' | 'POST'
   path: string
   input: T
@@ -227,6 +227,8 @@ interface M<T extends z.ZodType> {
   exampleNote?: string
   errors?: OperationDoc['errors']
 }
+
+type M<T extends z.ZodType> = (MBase<T> & { read: true; undo?: undefined }) | (MBase<T> & { read?: false; undo: OperationUndo })
 
 
 /** Plain-words descriptions for fields whose meaning is the same wherever they appear, added where a tool did not give one. */
@@ -290,7 +292,8 @@ const m = <T extends z.ZodType>(o: M<T>): Operation => {
     input: described(o.input),
     run: o.run as Operation['run'],
     doc,
-  }
+    ...(read ? {} : { undo: o.undo }),
+  } as Operation
 }
 
 const wantsRepo = (e: unknown): never => {
@@ -310,6 +313,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_settings', action: 'manage_settings', path: '/manage/settings/update', input: I.updateSettings,
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent, input) => updateSettings(ctx, actorOf(agent), input.patch),
     summary: 'Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.',
     what: 'Applies a partial settings change, the same as the Settings screens. `primaryDomain` is the public domain. A change that affects public pages queues a site rebuild.',
@@ -319,6 +323,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'write_secret', action: 'manage_settings', path: '/manage/secrets', input: I.writeSecret,
+    undo: exemptUndo('Secrets are write-only; the prior value cannot be read back to restore.'),
     run: (ctx, agent, input) => writeSecret(ctx, actorOf(agent), input.name, input.value),
     summary: 'Store an API key or secret (write-only). It can never be read back.',
     what: 'Stores ai_api_key, cloudflare_token or google_oauth_client_secret, encrypted. The value is not returned, logged or audited; only the name is audited.',
@@ -327,6 +332,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_soul', action: 'manage_settings', path: '/soul', input: z.object({ text: z.string().meta({ description: 'The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 48,000 characters; the raw text can be at most 200,000.', examples: ['Be warm and brief. Use British spelling.'] }), reason }).strict(),
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent, input) => { const v = saveSoul(ctx, actorOf(agent), input.text); return { stripped_length: v.strippedLength, limit: v.limit, is_default: v.isDefault } },
     summary: 'Change the AI personality (tone of voice) the builder assistant uses.',
     what: 'Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and is read by agents as `get_site.personality`.',
@@ -337,6 +343,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_agent_alerts', action: 'manage_settings', path: '/manage/agent-alerts', input: I.setAgentAlerts,
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent, input) => { const v = setWebhook(ctx, actorOf(agent), { url: input.url, events: input.events, ...(input.secret !== undefined ? { secret: input.secret } : {}) }); return { ...v, url: redactUrl(v.url) } },
     summary: 'Set where agent alerts (published, blocked, paused) are sent.',
     what: 'Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.',
@@ -346,6 +353,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'send_test_email', action: 'manage_settings', path: '/manage/mail/test', input: I.sendTestEmail,
+    undo: exemptUndo('External side effect: sending mail cannot be recalled.'),
     run: (ctx, agent, input) => sendTestEmail(ctx, actorOf(agent), input.to),
     summary: 'Send a test email through the site\'s mail setup.',
     what: 'Sends a short test message to the owner (or the address given) to confirm mail works.',
@@ -354,6 +362,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'test_ai_connection', action: 'manage_settings', path: '/manage/ai/test', input: withReason,
+    undo: exemptUndo('External side effect: billable AI probe; nothing durable to restore.'),
     run: async (ctx, agent) => {
       need(agent, 'settings.manage', 'manage settings')
       // Lazy: ai-loop imports ai, which may import operations (avoid ADMIN_OPERATIONS init cycle).
@@ -367,6 +376,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'start_google_mail_connect', action: 'manage_settings', path: '/manage/mail/google/start', input: withReason,
+    undo: exemptUndo('Starts external OAuth; nothing is stored until a person completes sign-in.'),
     run: (ctx, agent) => startGoogleConnect(ctx, actorOf(agent)),
     summary: 'Start connecting Google Workspace for mail. Returns a sign-in link for a person to open.',
     what: 'Returns the Google sign-in address. A person must open it and approve in their browser; the connection completes there.',
@@ -375,6 +385,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_google_mail', action: 'manage_settings', path: '/manage/mail/google/disconnect', input: withReason,
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent) => { disconnectGoogle(ctx, actorOf(agent)); return { ok: true } },
     summary: 'Disconnect the Google Workspace mail connection.',
     what: 'Deletes the stored Google connection. Mail stops until someone connects again.',
@@ -383,6 +394,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_xai_login', action: 'manage_settings', path: '/manage/ai/xai/disconnect', input: withReason,
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent) => disconnectXaiOauth(ctx, actorOf(agent)),
     summary: 'Disconnect the xAI sign-in used by the builder assistant.',
     what: 'Revokes and deletes the stored xAI sign-in. The assistant stops working until someone signs in again.',
@@ -400,6 +412,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'invite_user', action: 'manage_users', path: '/manage/users/invite', input: I.inviteUser,
+    undo: exemptUndo('Creates an account and sends invite mail; not reversible via undo_change.'),
     run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
     summary: 'Invite a person and give them a role. They get an invite email, or with `active: true` are active at once.',
     what: 'Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag.',
@@ -409,6 +422,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_user', action: 'manage_users', path: '/manage/users/update', input: I.updateUser,
+    undo: todoUndo('users and access'),
     run: (ctx, agent, input) => { updateUser(ctx, actorOf(agent), input.user_id, { role: input.role, isOperator: input.is_operator, status: input.status }); return { ok: true } },
     summary: 'Change a user\'s role, operator flag or active status.',
     what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner\'s admin access.',
@@ -426,6 +440,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,
+    undo: todoUndo('users and access'),
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
     what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself.',
@@ -434,6 +449,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_token', action: 'manage_tokens', path: '/manage/tokens/create', input: I.createToken,
+    undo: exemptUndo('Security: returns a new token secret once; cannot restore a prior secret.'),
     run: (ctx, agent, i) =>
       createAgentToken(ctx, actorOf(agent), {
         name: i.name,
@@ -451,6 +467,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'rotate_token', action: 'manage_tokens', path: '/manage/tokens/rotate', input: I.rotateToken,
+    undo: exemptUndo('Security: old secret is invalidated immediately and cannot be restored.'),
     run: (ctx, agent, input) => regenerateAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Give a token a new secret. The old secret stops at once. Returns the new one once.',
     what: 'Everything else about the token stays. Rotating your own ends this connection.',
@@ -460,6 +477,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'revoke_token', action: 'manage_tokens', path: '/manage/tokens/revoke', input: I.revokeToken,
+    undo: exemptUndo('Security: token revoke is permanent; mint a new token instead.'),
     run: (ctx, agent, input) => revokeAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Revoke an agent token for good. Revoking your own ends this connection.',
     what: 'Marks the token revoked. It stops working at once and cannot be restored; make a new one with create_token or in Settings, Agents.',
@@ -468,6 +486,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_agents_paused', action: 'manage_tokens', path: '/manage/agents/pause', input: I.setAgentsPaused,
+    undo: todoUndo('users and access'),
     run: (ctx, agent, input) => setAgentsPaused(ctx, actorOf(agent), input.paused),
     summary: 'Pause or resume every agent token at once (the kill switch).',
     what: 'While paused, every token is refused, this one included. Only a person can resume (in Settings, Agents), because a paused token cannot call anything.',
@@ -485,6 +504,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'edit_brand', action: 'manage_brand', path: '/manage/brand/edit', input: I.editBrand,
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => {
       need(agent, 'brand.edit', 'change the brand')
       const cur = getBrand(ctx)
@@ -500,6 +520,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'publish_brand', action: 'manage_brand', path: '/manage/brand/publish', input: I.publishBrand,
+    undo: todoUndo('settings and brand'),
     run: (ctx, agent, input) => { need(agent, 'brand.edit', 'change the brand'); return publishLimited(ctx, agent, () => publishBrand(ctx, actorOf(agent), { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish the brand draft, putting the new look live.',
     what: 'Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.',
@@ -524,6 +545,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'define_page_type', action: 'manage_brand', path: '/manage/page-types/create', input: z.object({ key: z.string().trim().max(40).meta({ description: 'A short key like "campaign": letters, numbers and hyphens, starting with a letter.' }), rules: templateRulesSchema.meta({ description: 'The rules; copy the shape from get_page_type.' }), reason }).strict(),
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => createTemplateDraft(ctx, actorOf(agent), { key: input.key, rules: input.rules }),
     summary: 'Create a new page type (template) as a draft.',
     what: 'Creates a page type with its rules. Not live until publish_page_type.', use: 'The person wants a new kind of page with its own allowed sections.', not: 'You want to change an existing one (update_page_type).',
@@ -531,6 +553,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_page_type', action: 'manage_brand', path: '/manage/page-types/update', input: z.object({ ...I.pageTypeRef, set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Rule fields to set, merged over the draft at the top level.' }), unset: z.array(z.string().max(40)).max(20).optional(), reason }).strict(),
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); const cur = getTemplate(ctx, row.id); return editTemplate(ctx, actorOf(agent), row.id, cur.revision, merge(cur.doc as unknown as Record<string, unknown>, input.set, input.unset)) },
     summary: 'Change a page type\'s rules (draft).', what: 'Merges `set` over the draft rules and removes `unset` keys, validated like the builder. Not live until publish_page_type.',
     use: 'The person asked to change which sections a page type allows or requires.', not: 'You want it live straight away (follow with publish_page_type).',
@@ -538,6 +561,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'publish_page_type', aliases: ['make_page_type_live'], action: 'manage_brand', path: '/manage/page-types/publish', input: z.object({ ...I.pageTypeRef, note, reason }).strict(),
+    undo: todoUndo('page types, redirects and embeds'),
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); return publishLimited(ctx, agent, () => publishTemplate(ctx, actorOf(agent), row.id, { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish a page type draft.', what: 'Runs the same publish as the page type screen, as the token owner.',
     use: 'The person confirmed the page type draft should go live.', not: 'There is no draft.', effect: 'LIVE. The page type changes at once.', returns: '`publishId`, `summary`, `warnings`.',
@@ -599,6 +623,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'install_plugin', action: 'manage_plugins', path: '/manage/plugins/install', input: I.installPlugin,
+    undo: todoUndo('plugins'),
     run: (ctx, agent, input) => installPluginArchive(ctx, actorOf(agent), packFiles(input.files), null, { trustScripts: input.trust_scripts, confirmOrigins: input.confirm_origins }),
     summary: 'Install a declarative plugin from text files, as a self-installed plugin.',
     what: 'Packs the files and installs them the same way Settings, Plugins does (it checks the manifest and test-renders every block). Marked "Self-installed". Shipped scripts return needs_trust until trust_scripts. Outside origins need confirm_origins, or an operator (pending_owner) if the site turned that off.',
@@ -608,6 +633,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'install_plugin_from_repository', action: 'manage_plugins', path: '/manage/plugins/install-from-repository', input: I.installFromRepo,
+    undo: todoUndo('plugins'),
     run: async (ctx, agent, input) => { try { return await installFromRepository(ctx, actorOf(agent), { id: input.plugin_id, version: input.version, repoUrl: input.repo_url, trustScripts: input.trust_scripts, confirmOrigins: input.confirm_origins }) } catch (e) { return wantsRepo(e) } },
     summary: 'Install a plugin from the signed plugin repository.', what: 'Downloads, verifies the signature and installs the named version, the same as the Install button. trust_scripts and confirm_origins work as in install_plugin.',
     use: 'The person chose a plugin from list_plugin_repository.', not: 'You have your own files (install_plugin).', effect: 'LIVE. The plugin is installed, and its sections are allowed on every page type straight away (new sections only on an upgrade).', returns: '`status` (enabled, needs_trust, needs_origin_confirm or pending_owner), `pluginId`, `version`, `pageTypes` (`allowed`, `skipped`) when enabled.',
@@ -615,6 +641,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_plugin_enabled', action: 'manage_plugins', path: '/manage/plugins/enabled', input: z.object({ plugin_id: I.pluginRef, enabled: z.boolean(), reason }).strict(),
+    undo: todoUndo('plugins'),
     run: (ctx, agent, input) => (input.enabled ? enablePlugin(ctx, actorOf(agent), input.plugin_id) : disablePlugin(ctx, actorOf(agent), input.plugin_id)),
     summary: 'Turn a plugin on or off.', what: 'Enables or disables an installed plugin. Pages using its sections are rebuilt.',
     use: 'The person asked to switch a plugin on or off.', not: 'You want to remove it (remove_plugin).', effect: 'LIVE. Public pages are rebuilt.', returns: '`status`, `pluginId`, `version`.',
@@ -622,6 +649,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'remove_plugin', action: 'manage_plugins', path: '/manage/plugins/remove', input: z.object({ plugin_id: I.pluginRef, reason }).strict(),
+    undo: todoUndo('plugins'),
     run: (ctx, agent, input) => uninstallPlugin(ctx, actorOf(agent), input.plugin_id),
     summary: 'Uninstall a plugin. Its stored settings are kept until removed.', what: 'Uninstalls the plugin. Sections that use it stay in drafts but stop rendering.',
     use: 'The person asked to remove a plugin.', not: 'You only want it off for now (set_plugin_enabled).', effect: 'LIVE. The plugin is removed.', returns: 'The result of the uninstall.', hint: HINT_DESTRUCTIVE,
@@ -629,6 +657,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'save_plugin_settings', action: 'manage_plugins', path: '/manage/plugins/settings', input: z.object({ plugin_id: I.pluginRef, settings: z.record(z.string(), z.unknown()).meta({ description: 'Setting values by key, as listed in list_plugins.' }), reason }).strict(),
+    undo: todoUndo('plugins'),
     run: (ctx, agent, input) => savePluginSettings(ctx, actorOf(agent), input.plugin_id, input.settings),
     summary: 'Save a plugin\'s settings.', what: 'Validates and saves setting values for one plugin. Public pages that use it are rebuilt.',
     use: 'The person asked to change a plugin setting.', not: 'The setting is not in list_plugins for that plugin.', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved settings.',
@@ -636,6 +665,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_plugin_css', action: 'manage_plugins', path: '/manage/plugins/css', input: z.object({ plugin_id: I.pluginRef, css: z.string().max(64 * 1024).meta({ description: 'CSS the site keeps on top of the plugin package\'s own, scoped to its blocks. An empty string clears it.' }), reason }).strict(),
+    undo: todoUndo('plugins'),
     run: (ctx, agent, input) => savePluginCss(ctx, actorOf(agent), input.plugin_id, input.css),
     summary: 'Save the site\'s own CSS for a plugin\'s blocks.', what: 'Validates and saves CSS kept on top of the package\'s own CSS, scoped to the plugin\'s blocks, as Settings, Plugins does. Editors and up (the same right as plugin settings). Public pages that use it are rebuilt.',
     use: 'The person asked to restyle a plugin section across the site.', not: 'You want CSS on one section of one page (set_block_css).', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved CSS.',
@@ -643,6 +673,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_component_style', action: 'manage_brand', path: '/manage/components/style',
+    undo: todoUndo('plugins'),
     input: z.object({
       type: z.string().min(1).max(64).meta({ description: 'Section type from list_components, core or plugin.', examples: ['Quote'] }),
       css: z.string().max(16384).optional().meta({ description: 'CSS for every section of this type. Empty clears it.' }),
@@ -657,6 +688,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'remove_plugin_data', action: 'manage_plugins', path: '/manage/plugins/remove-data', input: z.object({ plugin_id: I.pluginRef, confirm: z.string().meta({ description: 'The exact phrase "remove plugin data".' }), reason }).strict(),
+    undo: exemptUndo('Irreversible: permanently deletes leftover plugin data after confirm phrase.'),
     run: (ctx, agent, input) => removePluginData(ctx, actorOf(agent), input.plugin_id, input.confirm),
     summary: 'Delete the leftover data of an uninstalled plugin.', what: 'Permanently deletes the stored settings of a plugin that is no longer installed. Needs the confirm phrase.',
     use: 'The person asked to clear a removed plugin\'s data.', not: 'The plugin is still installed.', effect: 'LIVE. The data is deleted for good.', returns: 'The result.', hint: HINT_DESTRUCTIVE,
@@ -664,6 +696,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'decide_plugin', action: 'manage_plugins', path: '/manage/plugins/decide', input: z.object({ id: ident('A proposal id (pplp_…) or an installed plugin id waiting for an operator.', 'acme-note'), decision: z.enum(['approve', 'reject']), reason }).strict(),
+    undo: todoUndo('plugins'),
     run: async (ctx, agent, input) => (input.decision === 'approve' ? approvePlugin(ctx, actorOf(agent), input.id) : rejectPluginProposal(ctx, actorOf(agent), input.id)),
     summary: 'Approve or reject a waiting plugin: an old proposal, or a plugin that asks for outside origins.',
     what: 'Approving installs an old proposal, or turns on a plugin waiting for an operator (that needs an operator owner). Rejecting applies to proposals.',
@@ -679,6 +712,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_redirect', action: 'manage_redirects', path: '/manage/redirects/create', input: I.createRedirect,
+    undo: todoUndo('page types, redirects and embeds'),
     run: (ctx, agent, i) => createRedirect(ctx, actorOf(agent), { fromPath: i.from_path, toPath: i.to_path, statusCode: i.status_code }),
     summary: 'Add a redirect from an old address to a new one.', what: 'Creates a 301 (default) or 302 redirect. Loops and the home page are refused.',
     use: 'The person moved or removed a page and wants the old address to forward.', not: 'The address is still a live page.', effect: 'LIVE. The redirect works after the next rebuild.', returns: 'The redirect.',
@@ -686,6 +720,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'delete_redirect', action: 'manage_redirects', path: '/manage/redirects/delete', input: z.object({ redirect_id: ident('The redirect id from list_redirects.', 'rdr_01K...'), reason }).strict(),
+    undo: todoUndo('page types, redirects and embeds'),
     run: (ctx, agent, input) => deleteRedirect(ctx, actorOf(agent), input.redirect_id),
     summary: 'Delete a redirect.', what: 'Removes the redirect; the old address then 404s unless a page uses it.', use: 'The person asked to remove a redirect.', not: 'You want to change where it goes (delete and create again).',
     effect: 'LIVE. Applies after the next rebuild.', returns: 'The result.', hint: HINT_DELETE_REDIRECT(), example: { redirect_id: 'rdr_01K...', reason: 'The owner asked to remove it.' },
@@ -698,6 +733,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_embed', action: 'manage_embeds', path: '/manage/embeds/create', input: I.createEmbed,
+    undo: todoUndo('page types, redirects and embeds'),
     run: (ctx, agent, input) => createEmbed(ctx, actorOf(agent), input),
     summary: 'Register an embed or donation form.',
     what: 'Registers an embed for sections.',
@@ -707,6 +743,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   // ------------------------------------------------------------------ pages and media
   m({
     name: 'delete_page', action: 'manage_pages', path: '/manage/pages/delete', input: z.object({ ...pageRef, reason }).strict(),
+    undo: exemptUndo('Soft-deleted to the page bin; restore with restore_deleted_page (not undo_change).'),
     run: (ctx, agent, input) => { const p = resolvePage(ctx, input); binPage(ctx, actorOf(agent), p.id); return { ok: true, page_id: p.id, note: 'The page is in the bin and can be restored with restore_deleted_page.' } },
     summary: 'Move a page to the bin (taking it offline if it was live).', what: 'Bins the page. It can be restored later with restore_deleted_page.', use: 'The person asked to delete a page.', not: 'You only want it offline (unpublish_page).',
     effect: 'LIVE. A live page goes offline after the rebuild.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
@@ -718,12 +755,14 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'restore_deleted_page', action: 'manage_pages', path: '/manage/pages/restore', input: z.object({ page_id: ident('The page id from list_deleted_pages.', 'pg_01K...'), reason }).strict(),
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => restoreFromBin(ctx, actorOf(agent), input.page_id),
     summary: 'Bring a page back from the bin as a draft.', what: 'Restores the page as a draft; if its address is taken it returns with "-restored" on the address.', use: 'The person asked to undelete a page.', not: 'The page was never deleted.',
     effect: 'Restores a DRAFT page. It is not live until published.', returns: 'The restored page.', example: { page_id: 'pg_01K...', reason: 'The owner asked to restore it.' },
   }),
   m({
     name: 'unpublish_page', action: 'manage_pages', path: '/manage/pages/unpublish', input: z.object({ ...pageRef, redirect_to: z.string().max(300).nullable().optional().meta({ description: 'Optionally forward the old address here.' }), reason }).strict(),
+    undo: todoUndo('pages manage'),
     run: (ctx, agent, input) => { const p = resolvePage(ctx, input); return unpublishPage(ctx, actorOf(agent), p.id, input.redirect_to ?? null, `Unpublished by agent "${agent.token.name}" for its owner.`) },
     summary: 'Take a live page offline, optionally forwarding its address.', what: 'The page stays as a draft. Optionally adds a redirect.', use: 'The person asked to take a page down but keep it.', not: 'You want to delete it (delete_page).',
     effect: 'LIVE. The page goes offline after the rebuild.', returns: 'The result.', hint: HINT_DESTRUCTIVE, example: { path: '/summer-sale', reason: 'The sale is over.' },
@@ -735,12 +774,14 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'restore_page_version', action: 'manage_pages', path: '/manage/pages/restore-version', input: z.object({ ...pageRef, version_id: I.pageVersion, reason }).strict(),
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => restoreVersion(ctx, actorOf(agent), resolvePage(ctx, input).id, input.version_id),
     summary: 'Restore an older version of a page as the new draft.', what: 'Copies the old version over the draft. Publish it with a change or the page screen.', use: 'The person asked to go back to an earlier version.', not: 'You want to undo an agent change (undo_change).',
     effect: 'Saves a DRAFT. Not live until published.', returns: 'The result.', example: { path: '/about', version_id: 'ver_01K...', reason: 'The owner preferred the old wording.' },
   }),
   m({
     name: 'delete_media', action: 'manage_media', path: '/manage/media/delete', input: z.object({ media_id: I.mediaRef, reason }).strict(),
+    undo: todoUndo('media'),
     run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true } },
     summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
     effect: 'LIVE. The photo leaves the library at once.', returns: '`{ ok: true }`.', hint: HINT_DESTRUCTIVE, example: { media_id: 'med_01K...', reason: 'The owner asked to delete it.' },
@@ -748,6 +789,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   // ------------------------------------------------------------------ site parts, releases, audit, memory
   m({
     name: 'add_site_part', action: 'manage_pages', path: '/manage/site-parts/add', input: I.createSitePart,
+    undo: DRAFT_UNDO,
     run: (ctx, agent, input) => addSitePart(ctx, actorOf(agent), { kind: input.kind, label: input.label }),
     summary: 'Add a new menu or top banner (a draft until edited and published).', what: 'Creates an extra menu or banner part to edit with the menu and banner tools.', use: 'The person wants a second menu or a banner that does not exist yet.', not: 'It already exists (edit it).',
     effect: 'Saves a DRAFT part. Not live until a change that uses it is published.', returns: '`id`, `key`.', example: { kind: 'banner', label: 'Appeal banner', reason: 'The owner wants a banner.' },
@@ -759,6 +801,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'rollback_site', action: 'rollback_site', path: '/manage/releases/rollback', input: z.object({ release_id: ident('The release id from list_releases.', 'rel_01K...'), reason }).strict(),
+    undo: exemptUndo('Emergency whole-site rollback; reverse by rolling forward to a later release.'),
     run: async (ctx, agent, input) => rollbackSite(ctx, actorOf(agent), input.release_id, input.reason),
     summary: 'Roll the whole live site back to an earlier release.', what: 'Switches the live site to the chosen earlier release at once. Every page goes back, not only one.',
     use: 'Something broke across the site and the person asked for an emergency rollback.', not: 'One page is wrong (restore_page_version or undo_change).', effect: 'LIVE. The whole site changes at once.', returns: 'The new release.',
@@ -778,12 +821,14 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'add_memory', aliases: ['remember'], action: 'manage_memory', path: '/manage/memory/add', input: I.addMemory,
+    undo: todoUndo('memory'),
     run: (ctx, agent, input) => ({ entry: addMemory(ctx, actorOf(agent), { scope: input.scope, text: input.text }) }),
     summary: 'Save a short note in the assistant\'s memory.', what: 'Saves a note of up to 300 characters. Site notes need an admin owner.', use: 'The person asked you to remember something for the assistant.', not: 'It is a personality instruction (update_soul).',
     effect: 'LIVE. Saved at once; the assistant reads it from now on.', returns: '`entry`.', example: { scope: 'site', text: 'We say "supporters", not "donors".', reason: 'The owner asked to remember this.' },
   }),
   m({
     name: 'delete_memory', action: 'manage_memory', path: '/manage/memory/delete', input: z.object({ memory_id: ident('The id from list_memory.', 'mem_01K...'), reason }).strict(),
+    undo: todoUndo('memory'),
     run: (ctx, agent, input) => { deleteMemory(ctx, actorOf(agent), input.memory_id); return { ok: true } },
     summary: 'Delete a memory note.', what: 'Removes one saved note.', use: 'The person asked to forget something.', not: 'You want to change it (delete and add again).', effect: 'LIVE. Removed at once.', returns: '`{ ok: true }`.', example: { memory_id: 'mem_01K...', reason: 'The owner asked to forget it.' },
   }),
@@ -808,6 +853,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_backup', action: 'manage_backups', path: '/manage/backups/create', input: withReason,
+    undo: exemptUndo('Filesystem backup side effect; does not change site content.'),
     run: (ctx, agent) => startBackup(ctx, actorOf(agent)),
     summary: 'Start a backup now.', what: 'Queues a backup job; use get_job to follow it.', use: 'The person asked for a backup before a risky change.', not: 'A backup just ran (list_backups).', effect: 'Queues an install-wide backup to the backup folder (encrypted if that is turned on). Nothing on the site changes.', returns: '`jobId`.', example: { reason: 'The owner wants a backup before the rebrand.' },
   }),

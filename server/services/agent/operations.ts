@@ -31,11 +31,14 @@ import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { can } from '../../../shared/roles'
+import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
 export type { ErrorDoc, StructuredError } from './error-catalog'
 export { ERROR_CATALOG, structuredError } from './error-catalog'
+export type { OperationUndo, UndoSnapshot } from './undo'
+export { DRAFT_UNDO, exemptUndo, isTodoUndo, todoUndo } from './undo'
 
 /** read: nothing changes. draft: saved as a draft inside a change. decide: publishes or discards a change. manage: a site-management tool (settings, users, brand, plugins ...) with the effect its description states. */
 export type OperationLevel = 'read' | 'draft' | 'decide' | 'manage'
@@ -58,14 +61,13 @@ export interface OperationDoc {
   example: { input: Record<string, unknown>; note: string }
 }
 
-export interface Operation {
+interface OperationFields {
   name: string
   /**
    * Alternate names that resolve to this same op in invoke() / call_tool.
    * Listed tools, OpenAPI and generated docs keep the canonical `name` only.
    */
   aliases?: readonly string[]
-  level: OperationLevel
   /** The action name rules refer to, if rules govern this tool. */
   action?: AgentAction | 'any_edit'
   /**
@@ -99,6 +101,11 @@ export interface Operation {
   doc: OperationDoc
 }
 
+/** Read ops have no undo field. Mutating ops must declare how the write is reversed (ADR 0029). */
+export type Operation =
+  | (OperationFields & { level: 'read'; undo?: undefined })
+  | (OperationFields & { level: 'draft' | 'decide' | 'manage'; undo: OperationUndo })
+
 export type OperationSurface = 'mcp' | 'rest' | 'gui' | 'chat'
 
 /** Is the op exposed on this adapter? Ops with no `surfaces` are on all of them. */
@@ -106,16 +113,31 @@ export function onSurface(o: Operation, surface: OperationSurface): boolean {
   return !o.surfaces || o.surfaces.includes(surface)
 }
 
+type OpHandlers<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = {
+  input: T
+  run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown
+  runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<C>) => unknown
+  chatInput?: C
+  runGui?: (ctx: ServiceCtx, principal: Principal, input: z.output<G>) => unknown
+  guiInput?: G
+}
+
+type OpReadDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
+  OpHandlers<T, C, G> & { level: 'read'; undo?: undefined }
+
+type OpDraftDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
+  OpHandlers<T, C, G> & { level: 'draft' | 'decide'; undo?: OperationUndo }
+
+type OpManageDef<T extends z.ZodType, C extends z.ZodType, G extends z.ZodType> = Omit<OperationFields, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> &
+  OpHandlers<T, C, G> & { level: 'manage'; undo: OperationUndo }
+
 const op = <T extends z.ZodType, C extends z.ZodType = T, G extends z.ZodType = T>(
-  o: Omit<Operation, 'run' | 'input' | 'runChat' | 'chatInput' | 'runGui' | 'guiInput'> & {
-    input: T
-    run: (ctx: ServiceCtx, agent: SignedInAgent, input: z.output<T>) => unknown
-    runChat?: (ctx: ServiceCtx, principal: Principal, input: z.output<C>) => unknown
-    chatInput?: C
-    runGui?: (ctx: ServiceCtx, principal: Principal, input: z.output<G>) => unknown
-    guiInput?: G
-  },
-): Operation => o as unknown as Operation
+  o: OpReadDef<T, C, G> | OpDraftDef<T, C, G> | OpManageDef<T, C, G>,
+): Operation => {
+  if (o.level === 'read') return o as Operation
+  const undo = o.undo ?? DRAFT_UNDO
+  return { ...o, undo } as Operation
+}
 
 // Errors: ERROR_CATALOG + structuredError live in ./error-catalog (re-exported above) so the AI
 // harness can format failures without importing the operation table.
@@ -1230,42 +1252,47 @@ gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollb
 // GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
-const guiOnly = <T extends z.ZodType>(o: {
-  name: string
-  level: OperationLevel
-  action?: AgentAction
-  method: 'GET' | 'POST'
-  path: string
-  input: T
-  runGui: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
-  summary: string
-  what: string
-}): Operation =>
-  op({
+const guiOnly = <T extends z.ZodType>(
+  o: {
+    name: string
+    action?: AgentAction
+    method: 'GET' | 'POST'
+    path: string
+    input: T
+    runGui: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
+    summary: string
+    what: string
+  } & ({ level: 'read'; undo?: undefined } | { level: 'draft' | 'decide'; undo?: OperationUndo } | { level: 'manage'; undo: OperationUndo }),
+): Operation => {
+  const doc = {
+    summary: o.summary,
+    what: o.what,
+    useWhen: ['Builder GUI.'],
+    dontUseWhen: ['You are an agent token.'],
+    before: [] as string[],
+    effect: (o.level === 'read' ? READ_EFFECT : 'LIVE. ') + GUI_ONLY_EFFECT,
+    returns: 'Same as the matching builder route.',
+    example: { input: {}, note: 'Builder GUI.' },
+  }
+  const shared = {
     name: o.name,
-    level: o.level,
     action: o.action,
     method: o.method,
     path: o.path,
     input: o.input,
     guiInput: o.input,
-    surfaces: ['gui'],
-    allowGui: true,
+    surfaces: ['gui'] as OperationSurface[],
+    allowGui: true as const,
     run: () => {
       throw new AppError('internal', `${o.name} is GUI-only.`)
     },
     runGui: o.runGui,
-    doc: {
-      summary: o.summary,
-      what: o.what,
-      useWhen: ['Builder GUI.'],
-      dontUseWhen: ['You are an agent token.'],
-      before: [],
-      effect: (o.level === 'read' ? READ_EFFECT : 'LIVE. ') + GUI_ONLY_EFFECT,
-      returns: 'Same as the matching builder route.',
-      example: { input: {}, note: 'Builder GUI.' },
-    },
-  })
+    doc,
+  }
+  if (o.level === 'read') return op({ ...shared, level: 'read' })
+  if (o.level === 'manage') return op({ ...shared, level: 'manage', undo: o.undo })
+  return op({ ...shared, level: o.level, undo: o.undo ?? DRAFT_UNDO })
+}
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
@@ -1292,6 +1319,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'approve_soul_proposal',
+    undo: todoUndo('settings and brand'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1303,6 +1331,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'reject_soul_proposal',
+    undo: todoUndo('settings and brand'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1325,6 +1354,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'test_agent_alerts',
+    undo: exemptUndo('External side effect: fires a test webhook; nothing durable to restore.'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1347,6 +1377,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'reset_user_totp',
+    undo: exemptUndo('Security: TOTP reset is irreversible via undo_change.'),
     level: 'manage',
     action: 'manage_users',
     method: 'POST',
@@ -1369,6 +1400,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'issue_user_token',
+    undo: exemptUndo('Security: returns a new token secret once; cannot restore a prior secret.'),
     level: 'manage',
     action: 'manage_tokens',
     method: 'POST',
@@ -1434,6 +1466,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'archive_embed',
+    undo: todoUndo('page types, redirects and embeds'),
     level: 'manage',
     action: 'manage_embeds',
     method: 'POST',
@@ -1445,6 +1478,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'accept_memory',
+    undo: todoUndo('memory'),
     level: 'manage',
     action: 'manage_memory',
     method: 'POST',
@@ -1456,6 +1490,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'create_backup_key',
+    undo: exemptUndo('Security: backup key is shown once and replaces any prior key.'),
     level: 'manage',
     action: 'manage_backups',
     method: 'POST',
@@ -1467,6 +1502,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'update_backup_settings',
+    undo: todoUndo('settings and brand'),
     level: 'manage',
     action: 'manage_backups',
     method: 'POST',
@@ -1532,6 +1568,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'admin_undo_agent_change',
+    undo: exemptUndo('Is the admin undo path for content changes; not itself snapshotted.'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1649,6 +1686,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'revoke_all_preview_links',
+    undo: todoUndo('preview links'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1723,6 +1761,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'change_domain',
+    undo: exemptUndo('External domain / DNS verification side effects; not restored via undo_change.'),
     level: 'manage',
     action: 'manage_settings',
     method: 'POST',
@@ -1744,6 +1783,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'create_site',
+    undo: exemptUndo('Provisions a new site; not reversible via undo_change.'),
     level: 'manage',
     method: 'POST',
     path: '/gui/sites/create',
@@ -1808,6 +1848,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   }),
   guiOnly({
     name: 'install_plugin_archive',
+    undo: todoUndo('plugins'),
     level: 'manage',
     action: 'manage_plugins',
     method: 'POST',
@@ -1982,6 +2023,11 @@ export function buildOperationByName(ops: readonly Operation[]): Map<string, Ope
 
 /** Every op invoke() can run, including chat-only and GUI-only. OPERATIONS stays the MCP / REST / docs set. */
 export const OPERATION_BY_NAME = buildOperationByName([...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS])
+
+/** Every distinct op invoke() can run (MCP/REST, chat-only, GUI-only). */
+export function allRegisteredOperations(): Operation[] {
+  return [...OPERATIONS, ...CHAT_ONLY_OPERATIONS, ...GUI_ONLY_OPERATIONS]
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Rendering the documentation
