@@ -10,9 +10,9 @@ Hosted builders (Wix, Framer, Webflow) are easier, but you rent the site rather 
 
 ## The idea
 
-A site builder where the main way to make changes is a conversation.
+An AI-first CMS. The main way to build and change the site is to ask an AI over MCP or the API. The builder GUI is there to check and adjust visuals.
 
-A member of staff says "I need a donation page for the winter appeal". The agent asks five or six questions (headline, story, hero image, which donation form, call to action, publish date), builds a draft from the site's blocks and page types, and shows a preview. They go back and forth until it looks right, then publish — as themselves or through their AI token, with the same rights either way. The page is live a few seconds later, fast and on-brand.
+A member of staff says "I need a donation page for the winter appeal". The agent asks a few questions, builds a draft from the site's blocks and page types, and shows a preview. They go back and forth until it looks right, then publish — as themselves or through their AI token, with the same rights either way. The page is live a few seconds later, fast and on-brand.
 
 Underneath, it is an ordinary, very fast static website that the organisation owns outright and can host on one small server.
 

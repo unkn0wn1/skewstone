@@ -1,8 +1,9 @@
 # Docs
 
-Skewstone is an AI-first CMS: connect a chat AI over MCP, ask for a page, and it builds a draft from your own page
-types, blocks and brand that you check and publish. These docs are organised by what you need right now
-([Diátaxis](https://diataxis.fr)): learning, doing a task, looking something up, or understanding why.
+Skewstone is an AI-first CMS: connect a chat AI over MCP or the API, ask for a page, and it builds from your own page
+types and blocks, with the same role checks as a person. The GUI is secondary, for checking visuals. These docs are
+organised by what you need right now ([Diátaxis](https://diataxis.fr)): learning, doing a task, looking something up,
+or understanding why.
 
 The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com) (source in `docs-site/`).
 
@@ -74,9 +75,10 @@ links keep working. Each opens with a status line; "Draft" means the direction i
 
 Locked-in decisions are short records in [decisions/](decisions/README.md). The most load-bearing:
 
-- Static output served by nginx, Cloudflare mandatory: [0002](decisions/0002-no-varnish-cloudflare-mandatory.md), [0003](decisions/0003-static-output.md)
-- Publish is the last gate; access is the only rule (no approvers): [0005](decisions/0005-rollback-and-approval.md)
-- Agent gateway: REST and MCP; a token acts as its owner (access is the only rule): [0018](decisions/0018-agent-gateway.md)
+- Static HTML served by nginx; no Varnish; Cloudflare recommended (not required): [0002](decisions/0002-no-varnish-cloudflare-mandatory.md), [0003](decisions/0003-static-output.md)
+- AI–user parity; access is the only rule (no separate AI rulebook): [0005](decisions/0005-rollback-and-approval.md)
+- One middle tier `invoke(...)`; MCP, agent REST, builder chat and GUI are thin adapters: [02-architecture.md](02-architecture.md), [0018](decisions/0018-agent-gateway.md)
+- Every mutating write declares undo; one `changes` log; `describe_op` shows undo kind; admin undo is `admin_undo_change`: [0029](decisions/0029-every-write-undoable.md)
 - Declarative plugins (official signed or self-installed), installed per site: [0020](decisions/0020-plugins.md)
 - Multisite is core (stages 1 to 6 built and live on the internal install, 7 and 8 planned): [0021](decisions/0021-multisite.md) and [0025](decisions/0025-multisite-delivery-plan.md), superseding part of [0007](decisions/0007-single-site-install.md)
 - Preview links: [0022](decisions/0022-preview-links.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)

@@ -10,18 +10,18 @@ Decisions still to make. v1 decisions made on 17 Nov 2026 are recorded as ADRs 0
 4. **Developer reviewer** for code changes to a site's `site/` layer (reference URL feature, custom blocks): project maintainers, a hosting partner, or the organisation's own technical admin?
 5. **Must list length:** is the v1 must list in [10-essentials.md](10-essentials.md) still too long?
 6. **News or posts** in v1, or soon after?
-7. **The agent never-list:** removed on 2 Dec 2026 ("bin it"). A token edits donation forms, embeds and the `embed`, `source`, `campaignId` and `badgeHtml` props when its owner could in the builder. Managing the embeds themselves needs `embed.manage` (Editor and up). There is an agent tool (`create_embed`) that uses the same check.
-8. **Per-component advanced styling screen:** the Sections screen now edits a type's CSS and defaults with a live preview ([04-gui.md](04-gui.md#sections)). Still open: a visual styling editor beyond the CSS text box. Not built.
+7. **Per-component advanced styling screen:** the Sections screen now edits a type's CSS and defaults with a live preview ([04-gui.md](04-gui.md#sections)). Still open: a visual styling editor beyond the CSS text box. Not built.
 
 ## Answered
 
 - **Licence:** MIT for the whole repository, decided 24 Nov 2026. See [LICENSE](../LICENSE). Font and starter image licences must still allow redistribution when those assets are added.
 - **Name:** the product is Skewstone. The repository remains `sitebuilder` and stays private under unkn0wn1 for now.
-- **TLS and CDN:** Cloudflare in front is mandatory, no Varnish ([ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md)).
+- **TLS and CDN:** no Varnish; Cloudflare recommended, not required (Caddy/VPS path shipped). Historical "mandatory" wording in [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md).
 - **Where the repo lives:** private repo under unkn0wn1.
 - **AI provider default:** Grok for the pilot, any OpenAI-compatible provider by config ([12-ai-harness.md](12-ai-harness.md#bring-your-own-model)).
 - **Publishing approach:** compile once, render changed pages ([ADR 0004](decisions/0004-incremental-publish.md)).
-- **Rollback and self-approval** ([ADR 0005](decisions/0005-rollback-and-approval.md)).
+- **AI–user parity and undo:** access is the only rule; no self-approval / approvers; every mutating op declares undo ([ADR 0005](decisions/0005-rollback-and-approval.md), [ADR 0029](decisions/0029-every-write-undoable.md)).
+- **Agent never-list:** removed 2 Dec 2026. A token edits donation forms, embeds and bound props when its owner could; `create_embed` needs `embed.manage` (Editor and up).
 - **Custom code and upgrades:** `site/` layer ([ADR 0006](decisions/0006-site-layer.md)).
 - **Single or multi-site, install method, Cloudflare Access, operator role** ([ADR 0007](decisions/0007-single-site-install.md); multisite since decided in [ADR 0021](decisions/0021-multisite.md)).
 - **GUI shape, inline editing, flat sections, mobile scope** ([ADR 0008](decisions/0008-editor-shape.md)).

@@ -7,7 +7,7 @@ The same tools are available over MCP (`/agent/mcp`, tool names as below) and RE
 ## What the MCP server tells every AI on connect
 
 ```text
-You are connected to the website builder of a charity. You can read the site and change it. Treat it as a real, public site.
+You are connected to Skewstone, an AI-first CMS. You can read the site and change it. Treat it as a real, public site.
 
 ESSENTIALS (if your client shortened these instructions, read the resource sitebuilder://guide/instructions for all of them)
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
@@ -3073,7 +3073,7 @@ GOAL: a draft page "{title}" exists with content the person gave you, ready for 
 6. If the person wants it in the menu: add_menu_item with label and page_id (use the same change_id so everything is previewed and published together). A menu change shows on every page, so say so.
 7. preview_change. Show the person the new page's preview link and its address. Good practice (not enforced): get a yes before you publish_change.
 
-An agent cannot unpublish or delete a page afterwards; an admin must. Do not add donation forms: not possible.
+If the person later wants the page offline or gone, use unpublish_page or delete_page when your owner's role allows it. Donation or sign-up forms: list_embeds, or create_embed when embed.manage allows, then put the id in a DonationEmbed or Embed section.
 ```
 
 ### Build several pages at once (a small site or a section)
@@ -3090,13 +3090,13 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page.
 5b. FOOTER: if the person gives new contact details, social links, a charity number, a tagline, a layout ("simple" or "columns") or wants a dark or light footer, use set_footer with the SAME change_id. Copy their words exactly. links_menu_key and legal_menu_key must be menus that already exist. null or "" clears one.
 5b2. HEADER: if the person asks for a Donate or Give button, the small utility link, a see-through header, a different header style, a dark or light header, or a heart on the button, use set_header with the SAME change_id. Copy their words. button adds or replaces the button (null removes it); null utility removes the small link; icon "heart" or null only changes the heart.
-5c. If the person wants a donation or sign-up form somewhere, build the page without it, put a plain paragraph where it will go, and tell them an admin must add the form by hand.
+5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.
 6. create_pages with ALL the pages in order (parents before children, linking children with parent_ref). Give each page menu: { label } if it belongs in the menu. Maximum 12 pages per call. For a bigger site, build in several changes by area. It is all or nothing: if it fails, nothing was created; read the message, which names the page, fix it and send the whole list again.
 7. To adjust a page you just made, use the edit tools with the SAME change_id, so it stays one change. Do not start a second change for the same build.
 8. preview_change. Give the person the preview link (change.draft_preview_url) and tell them: the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
-Agents have no tool to unpublish or delete pages: an admin does that. If the person changes their mind before you publish, discard_change throws the whole build away.
+If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.
 ```
 
 ### Publish a change

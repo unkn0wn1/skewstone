@@ -1,6 +1,6 @@
 # 0002: No Varnish, Cloudflare mandatory
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded in part: Cloudflare is recommended, not mandatory (VPS + Caddy path shipped; see README and [docs-site/guide/vps.md](../../docs-site/guide/vps.md)). The no-Varnish decision stands.
 - **Date:** 2026-11-16
 
 ## Context

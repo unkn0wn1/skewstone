@@ -1,6 +1,6 @@
 # 0019: Custom CSS
 
-- **Status:** Accepted
+- **Status:** Accepted. Superseded in part by [ADR 0005](0005-rollback-and-approval.md): CSS follows the parent edit right (`page.edit` / `brand.edit`); the admin-only `design.css` gate and publish-time CSS approval are gone. Historical Decision text below is kept.
 - **Date:** 2026-11-22
 
 ## Context

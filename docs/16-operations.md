@@ -29,7 +29,7 @@ From [ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md):
 
 ## Email
 
-Outbound email is needed for invites, password resets and approvals, so it is part of v1. The transport is decided in [ADR 0015](decisions/0015-gmail-workspace-mail.md).
+Outbound email is needed for invites, password resets and operational notices, so it is part of v1. The transport is decided in [ADR 0015](decisions/0015-gmail-workspace-mail.md).
 
 - **v1: Google Workspace**, through the Gmail API. In Settings > Integrations, add a Google OAuth client (id and secret) and connect a Workspace account such as `noreply@`. No app passwords, and no SMTP settings in v1. SMTP or Postmark can be added later behind the same mail-transport interface.
 - The OAuth client needs the Gmail API enabled and this redirect URI: `{builder origin}/api/v1/settings/mail/google/callback`. The scopes are send-only, plus reading the account's email so Settings can show who is connected. Refresh and access tokens are stored encrypted at rest and are never shown again.
@@ -43,9 +43,7 @@ Outbound email is needed for invites, password resets and approvals, so it is pa
 | --- | --- | --- |
 | Invite | New user | must |
 | Password reset | User | must |
-| Review requested | All approvers (except the submitter) | must |
-| Sent back, with the comment | Submitter | must |
-| Published | Submitter | must |
+| Published | Publisher (the person, or the token owner) | must |
 | Publish failed | Admins | must |
 | Emergency rollback done | Admins | must |
 | Backup failed, disk nearly full | Operators | must |

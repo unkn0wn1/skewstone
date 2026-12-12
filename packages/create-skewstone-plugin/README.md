@@ -1,6 +1,6 @@
 # create-skewstone-plugin
 
-Start a Skewstone site builder plugin: a folder with a valid manifest, a template, scoped CSS and a README, ready to check and pack.
+Start a Skewstone plugin: a folder with a valid manifest, a template, scoped CSS and a README, ready to check and pack.
 
 ```sh
 npx create-skewstone-plugin acme-note --block Note --category Text

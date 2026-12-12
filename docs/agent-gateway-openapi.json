@@ -3,7 +3,7 @@
   "info": {
     "title": "Skewstone agent API",
     "version": "1.0.0",
-    "description": "Read and change the charity website with a scoped token. Every edit is saved as a draft inside a change; nothing goes live until publish_change. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP at /agent/mcp. Start with GET /site. Docs: docs/agent-gateway.md."
+    "description": "Read and change a Skewstone site with a scoped token. Every edit is saved as a draft inside a change; nothing goes live until publish_change. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP at /agent/mcp. Start with GET /site. Docs: docs/agent-gateway.md."
   },
   "servers": [
     {

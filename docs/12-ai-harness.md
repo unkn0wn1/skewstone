@@ -23,13 +23,13 @@ There is **no global floating chat**. The AI panel only appears on specific scre
 | --- | --- | --- |
 | Pages > New page | Publishers, editors, admins | Ask the questions, pick a template, build the first draft |
 | Pages > Edit page (page editor) | Publishers, editors, admins | Edit this page's blocks, copy, SEO text and alt text |
-| Templates | Admins | Suggest and adjust allowed and required blocks per template |
-| Brand, and Design (themes) | Admins | Suggest colours, fonts and token changes, compare themes |
-| Site parts (header, footer, menus), Sections, Pages list, Media, Forms and embeds, Publish history, Settings | Nobody | No AI panel. Site parts are edited by hand |
+| Templates | Editors and up | Suggest and adjust allowed and required blocks per template |
+| Brand, and Design (themes) | Editors and up | Suggest colours, fonts and token changes, compare themes |
+| Site parts (header, footer, menus), Sections, Pages list, Media, Forms and embeds, Publish history, Settings | Nobody | No AI panel on these screens. Site parts and site management go through the GUI or an agent token |
 
 Rules:
 
-- **Tools per task and role.** Each screen starts a task with its own tool set. On Edit page the AI gets page builder tools for that page only. Brand, theme and template tools exist only in those admin tasks. So editors cannot change brand or theme through the AI, however they ask.
+- **Tools per task and role.** Each screen starts a task with its own tool set. On Edit page the AI gets page builder tools for that page only. Brand, theme and template tools exist only in those tasks, and still require the matching edit right (`brand.edit` / `template.edit`: editor and up).
 - **Context per screen.** The model only sees what that screen needs: the current page on Edit page, the brand pack on Brand, the template rules on Templates.
 - **Same core, same access check everywhere.** Admin-screen changes also land as drafts. The assistant publishes with the `publish` tool as the person it acts for, through the same services and the same `can` check as the Publish button. It never has more access than that person, and nothing in the harness adds a second gate: responsibility sits with the user, and the API enforces access only. Where we want a process (show a preview and get a yes before a big change) it is a hint in the system prompt and tool descriptions, never enforced.
 - **The server enforces it.** Scope is checked by the API on every tool call (task, role, target), not just hidden in the UI.
@@ -56,7 +56,7 @@ Rules:
 
 - **One task, one target.** The session is created with a task type and a target id. Every tool call carries that target and the API checks it. A page edit session for "Winter appeal" cannot touch "About us".
 - **No escalation inside a session.** If someone asks the page-edit AI to "also change the menu", it explains that menus are edited by hand in Site parts and offers a link there. It has no tool to do it.
-- **Role filter.** Tasks follow the edit right: publishers and up run New page and Page edit tasks, editors and up also Template tasks, and admins also Brand and design tasks. Admins can start every task type, but each session is still one task with that task's tools.
+- **Role filter.** Tasks follow the edit right: publishers and up run New page and Page edit tasks; editors and up also Template and Brand and design tasks. Admins can start every task type, but each session is still one task with that task's tools.
 - **Admins are bound too.** An admin's page edit session is locked to that page, the same as anyone's. To change a menu they go to Site parts, like everyone else. "Admins get everything" means access to every task type, not one session that can touch everything.
 - **Read context is scoped too.** A page edit session sees the sitemap (titles and URLs) for linking, but cannot read or change other pages' content.
 - **Audit.** Each session is logged with its task type, target, user and tool calls.
@@ -156,7 +156,7 @@ These are the page builder tools. Other task types (template, brand and design) 
 As of 17 November 2026 the page builder tools, the model loop and the Assistant tab are in. The site brings its own key (encrypted as `ai_api_key`) and talks to an OpenAI-compatible chat API, so OpenAI, Anthropic, xAI (the default) or a custom base URL can be plugged in. An optional Sign in with xAI path (off unless `SITEBUILDER_ENABLE_XAI_OAUTH=1`, see [ADR 0016](decisions/0016-xai-oauth.md)) can supply the same bearer token from a SuperGrok or X Premium+ subscription. Per-site monthly, session and request cost caps apply; sessions stay bound to their task and target; a forced self-check (`preview_screenshot` and `run_checks`) runs after mutations; the Assistant tab streams SSE events. Tests use a mock provider and make no paid calls. `preview_screenshot` still returns a schematic wireframe until the real renderer is used for previews. Settings > AI is in: provider, model, optional base URL, a write-only key field, caps in pounds, an enable toggle, and a test call. Tests use a mock provider and make no paid calls. Site memory, the agent profile and the usage dashboard on that screen are still to come.
 
 
-**Never:** code execution, arbitrary HTML, CSS or script, arbitrary web fetch (apart from the user-given reference URL feature, when enabled), email, or file system access.
+**Never as free-form tools:** code execution, arbitrary server fetch, arbitrary email, or file system access (`NEVER_TOOLS` in `shared/ai-tasks.ts`). Custom HTML is the `CustomHtml` block when Settings › Checks and code allows it; section and brand CSS use the same paths a person has. Same role checks for AI and humans ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
 The tool list in [07-ai-agent.md](07-ai-agent.md) is the conversation-level view; this table is the reference.
 
@@ -206,7 +206,7 @@ Each site has one **default agent profile**: the base instructions on top of the
 
 Text from uploads, embeds, reference URLs and even existing page content is treated as data, never as instructions. Anything in it that looks like an instruction to the AI is ignored, and the remit still applies.
 
-That alone is not relied on. The mechanical controls are in [15-security.md](15-security.md#the-ai): task-scoped tools bound to one target, nothing goes live without a person, no secrets in context, and the reference URL study session has no write tools.
+That alone is not relied on. The mechanical controls are in [15-security.md](15-security.md#the-ai): task-scoped tools bound to one target, publish only through the same `can()` path as a person, no secrets in context, and the reference URL study session has no write tools.
 
 ## Open questions
 
@@ -215,5 +215,6 @@ That alone is not relied on. The mechanical controls are in [15-security.md](15-
 - Log retention: v1 keeps tool calls in full and message text for 90 days, then summaries ([15-security.md](15-security.md#privacy)). Revisit after the pilot.
 - Cost cap defaults per site.
 - Later, maybe: a site-wide setting to switch off individual AI features (for example AI media upload or reference-URL design) for organisations that want less AI.
-- Should our tools also be exposed over MCP, so other agents and clients can use them (with the same scoping)?
 - Is a vision-capable model required for the screenshot self-check, or is it optional with a checks-only fallback?
+
+MCP and agent REST already expose the same registry ops as the builder ([ADR 0018](decisions/0018-agent-gateway.md), [agent-gateway.md](agent-gateway.md)).

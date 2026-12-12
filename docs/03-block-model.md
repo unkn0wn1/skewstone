@@ -109,7 +109,7 @@ The schema format is **Zod**, which can also produce JSON Schema for the AI tool
 - When a block's props change in a way old content would not pass, its `version` goes up by one and it registers a migration from the old version.
 - Stored blocks are **migrated forward on read**: before validation, rendering, diffing or rollback. Upgrades also migrate stored drafts and live versions in bulk.
 - Migrations must be pure functions with tests. A block type is never removed while content uses it; it is deprecated (hidden from the palette) first.
-- Template rule changes (for example a newly required block) do not break existing pages. Those pages are flagged and the rule is enforced at their next submission.
+- Template rule changes (for example a newly required block) do not break existing pages. Those pages are flagged and the rule is enforced at their next publish.
 
 ## Brand constraints
 
@@ -119,15 +119,15 @@ Blocks never take raw colours, fonts or spacing. They take tokens from the brand
 
 - Every edit is an operation in an edit log; snapshots of the draft are saved as versions, with autosaves coalesced so history stays readable. Sealed versions never change. See [13-data-model.md](13-data-model.md#versions-drafts-and-autosave).
 - A page has a pointer to its current draft and its current published version.
-- States: `draft`, `in_review`, `approved`, `published`, `unpublished`, defined once in [13-data-model.md](13-data-model.md#page-workflow-states).
-- Page rollback means making an old version the new draft and approving it. Site rollback follows release manifests ([ADR 0005](decisions/0005-rollback-and-approval.md)).
+- States: `draft`, `published`, `unpublished` (and historical review rows kept as publish log), defined once in [13-data-model.md](13-data-model.md#page-workflow-states).
+- Page rollback means making an old version the new draft and publishing it. Site rollback follows release manifests ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
 ## Templates (page types)
 
 A template is a set of rules, not a fixed layout:
 
 - **Allowed blocks:** which block types may be added.
-- **Required blocks:** which must be present before submission (for example a campaign page must have a donation form).
+- **Required blocks:** which must be present before publish (for example a campaign page must have a donation form).
 - **Starting blocks:** the blocks a new page of this type begins with.
 - Order is not enforced in v1.
 

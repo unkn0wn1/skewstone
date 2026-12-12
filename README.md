@@ -43,9 +43,9 @@ Not in core: a payments engine, ecommerce, memberships or visitor accounts, foru
 ## Repo layout
 
 ```
-app/              Builder UI (Nuxt app): pages, editor, preview, chat panel, approvals, settings
-server/api/v1/    HTTP API, thin routes over the services (docs/14-api.md)
-server/services/  Business logic: auth, pages and ops, reviews, publish, jobs, AI tools, plugins
+app/              Builder UI (Nuxt app): pages, editor, preview, chat panel, publish history, settings
+server/api/v1/    HTTP API, thin adapters over invoke() (docs/14-api.md, docs/02-architecture.md)
+server/services/  Business logic in invoke() and services: auth, pages, publish, jobs, AI tools, plugins
 server/db/        Drizzle schema, SQL migrations, migration runner
 server/plugins/   Start-up: Access guard, database, job worker
 shared/           Code shared by app and server: block registry, page model, ops, checks, roles

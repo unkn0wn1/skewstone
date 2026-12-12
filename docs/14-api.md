@@ -1,14 +1,14 @@
 # API contract
 
-**Draft, but the basis for the v1 code.** The builder's HTTP API, served by Nitro. The GUI and the AI harness use the same operations and the same validation, so this API is also the contract the AI tools are built on ([12-ai-harness.md](12-ai-harness.md#tools)). Entities are in [13-data-model.md](13-data-model.md).
+**Draft, but the basis for the v1 code.** The builder's HTTP API (`/api/v1`), served by Nitro. It is a **thin adapter**: most routes call `invoke(ctx, guiPrincipal(actor), name, raw)` and do not hold business logic. The same registry ops back MCP, agent REST and builder chat ([02-architecture.md](02-architecture.md#one-middle-tier), [12-ai-harness.md](12-ai-harness.md#tools)). Permanent HTTP exceptions (auth, binary upload/stream, OAuth, AI SSE) are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts`. Entities are in [13-data-model.md](13-data-model.md).
 
 ## Conventions
 
 - Base path **`/api/v1`**. JSON in and out, UTF-8. On a multisite install ([16-operations.md](16-operations.md#multisite)) every route except sign-in, sign-out, invite, password and the site list is also under **`/api/v1/s/<slug>/`** for another site (for example `/api/v1/s/harbour/pages`); `/api/v1` alone is the first site. A site the person is not a member of answers 404.
 - **Auth:** a session cookie (`sb_session`, `HttpOnly`, `Secure`, `SameSite=Strict`). No tokens in local storage.
 - **CSRF:** cookies are `SameSite=Strict`, and every request that changes something must have an `Origin` header matching the builder's own origin.
-- **Validation:** every body and query is checked with Zod before any work is done.
-- **Permissions:** checked on the server on every route, by role, and for AI calls also by task and target. The GUI hiding a button is never the protection. **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate publish permission, so whoever may edit a thing may publish it, and a human, the assistant and an agent token are all checked by the same core with the user's own rights. Custom CSS on a section follows `page.edit` (whoever can edit the section can write its CSS). Site-wide CSS is a field of the brand and follows `brand.edit` (Editor and up).
+- **Validation:** Zod on the op's input inside `invoke` (routes do not re-implement domain checks).
+- **Permissions:** `can()` inside `invoke` for every principal. The GUI hiding a button is never the protection. **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate publish permission, so whoever may edit a thing may publish it, and a human, the assistant and an agent token are all checked by the same core with the user's own rights. Custom CSS on a section follows `page.edit` (whoever can edit the section can write its CSS). Site-wide CSS is a field of the brand and follows `brand.edit` (Editor and up).
 - **Lists** take `page` and `pageSize` (default 25, maximum 100) and return `{ items, page, pageSize, total }`.
 - **Times** are ISO 8601 UTC.
 - **Ids** are prefixed strings ([13-data-model.md](13-data-model.md#conventions)).
@@ -98,7 +98,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 
 ### Site parts, templates, brand
 
-Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-parts/:id/versions`, `POST /site-parts/:id/ops`, `POST /site-parts/:id/publish` (and `/submit`, an alias; the right to edit a site part is the right to publish it: approvers and admins). Site parts are small, so their one operation is `{ op: 'replace', doc }` with the whole document, checked against the schema for its kind (`shared/site-parts.ts`). Menu links point at page ids, so they follow page moves; a link to a page that no longer exists blocks the edit, and a link to a page that is not live yet is a warning. A page a menu links to can't be binned until the link is removed. Templates and the brand pack follow the same shape under `/templates` and `/brand` (admins only). `GET /brand`, `POST /brand/ops` (`{ op: 'replace', doc }`), `POST /brand/publish` (and `/submit`) and `GET /brand/versions` edit the one brand pack for the site: colours, fonts, logo, active theme, and the menu look (`simple`, `centred`, `mega`, `hamburger`). The menu look changes how the header presents the same menu tree, and the static renderer reads it from the published brand pack (falling back to the header's own style).
+Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-parts/:id/versions`, `POST /site-parts/:id/ops`, `POST /site-parts/:id/publish` (and `/submit`, an alias; the right to edit a site part is the right to publish it: editors and up for `sitePart.edit`). Site parts are small, so their one operation is `{ op: 'replace', doc }` with the whole document, checked against the schema for its kind (`shared/site-parts.ts`). Menu links point at page ids, so they follow page moves; a link to a page that no longer exists blocks the edit, and a link to a page that is not live yet is a warning. A page a menu links to can't be binned until the link is removed. Templates and the brand pack follow the same shape under `/templates` and `/brand` (editors and up: `template.edit` / `brand.edit`). `GET /brand`, `POST /brand/ops` (`{ op: 'replace', doc }`), `POST /brand/publish` (and `/submit`) and `GET /brand/versions` edit the one brand pack for the site: colours, fonts, logo, active theme, and the menu look (`simple`, `centred`, `mega`, `hamburger`). The menu look changes how the header presents the same menu tree, and the static renderer reads it from the published brand pack (falling back to the header's own style).
 
 `GET /components` (Editor+) lists every section type, core or plugin, with the site's CSS and defaults for it. `PUT /components` (Editor+, `{ type, css?, defaults? }`; the type goes in the body because plugin types contain a slash) saves one type's CSS and/or defaults: CSS is checked like custom CSS and re-renders the live site, defaults only affect sections added later. This is what the **Sections** screen uses ([04-gui.md](04-gui.md#sections), [11-theming.md](11-theming.md#section-types)).
 
@@ -156,7 +156,7 @@ The links themselves (`GET /s/<link>`, `/s/<link>/m/…`, `/a/…`, `/f/…`) ar
 | `GET /memory`, `POST /memory`, `DELETE /memory/:id` | Site memory: admins edit, all read. User memory: own | Memory entries |
 | `POST /memory/:id/accept` | Owner (user memory), Admin (site memory) | Save an entry the assistant proposed |
 
-Tools run inside the server. They call the same services as the routes above, so they get the same validation, and on top of that every call is checked by the task scope check (task type, role, bound target) described in [12-ai-harness.md](12-ai-harness.md#task-scoped-tools).
+Builder chat tools call `invoke(chatPrincipal(...))` after the task scope check (task type, role, bound target) in [12-ai-harness.md](12-ai-harness.md#task-scoped-tools). Agent MCP/REST call the same registry through `invoke` with a token principal.
 
 ### Settings, audit, system
 

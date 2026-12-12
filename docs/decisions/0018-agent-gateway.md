@@ -53,6 +53,8 @@ Three things made this a decision rather than a feature:
 
 ## Consequences
 
+> **Historical (pre–2 Dec 2026).** Superseded by [ADR 0005](0005-rollback-and-approval.md) (access is the only rule) and later amendments below: approval-by-rule is gone; agents with the owner's rights can unpublish and delete; deny rules only narrow.
+
 - A new path prefix (`/agent/`) and, in production, a Cloudflare Access bypass for it. The risk accepted is a public endpoint guarded by a bearer token and rate limits.
 - Tables `agent_tokens`, `changes` (renamed from `agent_changes` in ADR 0029), `agent_calls`; migrations `0003_agent_gateway.sql` and `0004_agent_always_allow_permanent.sql`; and an `agent` actor type in the audit log.
 - Approval has a second legitimate source (a rule on a token) and a second one-step undo (an admin). ADR 0005 is amended.

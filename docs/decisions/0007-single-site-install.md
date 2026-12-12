@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-17
-- **Superseded in part (2 Dec 2026, accepted):** "One site per install", the operator flag on a user row, and "the operator cannot edit or publish content" are replaced by [ADR 0021](0021-multisite.md) (operator is install-level god mode). The Compose install and Cloudflare Access decisions stand.
+- **Superseded in part (2 Dec 2026, accepted):** "One site per install", the operator flag on a user row, and "the operator cannot edit or publish content" are replaced by [ADR 0021](0021-multisite.md) (operator is install-level god mode). The Compose install stands. Cloudflare Access is recommended when using Cloudflare; not mandatory for Caddy/VPS installs with optional two-factor.
 
 ## Context
 
