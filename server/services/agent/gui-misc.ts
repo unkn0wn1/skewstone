@@ -8,6 +8,7 @@ import { answerPageBrief, buildPageBrief, getPageBrief, startPageBrief } from '.
 import { listReleases, rollbackSite } from '../publish'
 import { listNotificationsFor } from '../site-admin'
 import { listAgentAudit, presetsView } from './admin'
+import type { ChangeAuthor } from './changes'
 import type { Principal } from './principal'
 
 const none = z.object({}).strict()
@@ -78,6 +79,7 @@ export const GuiMisc = {
   },
   buildPageBrief: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiMiscI.buildPageBrief>) => {
     const { brief_id, ...rest } = input
-    return buildPageBrief(ctx, principal.actor, brief_id, rest)
+    const author: ChangeAuthor = { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }
+    return buildPageBrief(ctx, principal.actor, brief_id, rest, author)
   },
 }

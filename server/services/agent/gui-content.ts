@@ -21,7 +21,7 @@ import {
 } from '../preview-links'
 import { addReviewComment, getReview, listReviews } from '../reviews'
 import { adminUndoChange, getAnyChange, listAllChanges, previewForAdmin } from './admin'
-import { requireChange } from './changes'
+import { BUILDER_CHANGE_REASON, discardAuthoredChange, openSessionPageCreate, runInChangeAs, sendAuthoredChange, undoAuthoredChange, type ChangeAuthor, requireChange } from './changes'
 import type { Principal } from './principal'
 import { undoSnapshotChange } from './snapshot-changes'
 import { findDeletePageChangeId } from './undo-pages'
@@ -30,6 +30,10 @@ const none = z.object({}).strict()
 
 function need(principal: Principal, action: Parameters<typeof can>[1], what: string): void {
   if (!can(principal.actor, action)) throw forbidden(`You may not ${what}.`)
+}
+
+function sessionAuthor(principal: Principal): ChangeAuthor {
+  return { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }
 }
 
 export const GuiContentI = {
@@ -148,11 +152,30 @@ export const GuiContent = {
     return getPage(ctx, input.page_id)
   },
   createPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.createPage>) => {
-    const { page, doc } = createPage(ctx, principal.actor, input)
-    return { page, doc, revision: page.draftRevision }
+    const done = runInChangeAs(ctx, sessionAuthor(principal), { title: `Create page: ${input.title}`, reason: BUILDER_CHANGE_REASON }, (h) => {
+      const created = createPage(ctx, h.actor, input)
+      h.addCreatedPage({ id: created.page.id, title: created.page.title, path: created.page.path, draftRevision: created.page.draftRevision, template: created.page.template }, 'create_page')
+      return created
+    })
+    const { page, doc } = done.result
+    return { page, doc, revision: page.draftRevision, changeId: done.change.id }
   },
-  publishPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.publishPage>) =>
-    publishPage(ctx, principal.actor, input.page_id, { note: input.note, overrideReason: input.overrideReason }),
+  publishPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.publishPage>) => {
+    const open = openSessionPageCreate(ctx, principal.actor, input.page_id)
+    if (!open) return publishPage(ctx, principal.actor, input.page_id, { note: input.note, overrideReason: input.overrideReason })
+    const sent = sendAuthoredChange(ctx, sessionAuthor(principal), open, { note: input.note, overrideReason: input.overrideReason })
+    const sub = sent.subs.find((s) => s.type === 'page' && s.id === input.page_id)
+    if (!sub) throw new AppError('internal', 'Publishing the change did not publish this page.')
+    return { publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings }
+  },
+  undoChange: (ctx: ServiceCtx, principal: Principal, input: { change_id: string; reason: string }) =>
+    undoAuthoredChange(ctx, sessionAuthor(principal), input.change_id, { reason: input.reason }).then((r) => ({
+      result: { undone: r.published, undo_goes_live: r.published, original_change_id: input.change_id, pages_taken_offline: r.pagesTakenOffline },
+    })),
+  discardChange: (ctx: ServiceCtx, principal: Principal, input: { change_id: string; reason?: string }) => {
+    const row = discardAuthoredChange(ctx, sessionAuthor(principal), input.change_id)
+    return { result: { discarded: true, status: row.status } }
+  },
   checkpointPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.checkpointPage>) =>
     checkpoint(ctx, principal.actor, input.page_id, input.summary),
   getPageVersion: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.getPageVersion>) => {

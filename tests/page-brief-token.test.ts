@@ -149,12 +149,12 @@ describe('page briefs on MCP use the same gate and the same undo as doing it by 
     const sessionPlanned = await invoke(w.ctx, guiPrincipal(w.publisher), 'answer_page_brief', { brief_id: sessionStarted.id, questionId: 'audience', chip: 'Existing supporters' }) as { state: string }
     expect(sessionPlanned.state).toBe('planned')
     const sessionBuilt = await invoke(w.ctx, guiPrincipal(w.publisher), 'build_page_brief', { brief_id: sessionStarted.id, saveAsTemplate: true }) as { pageId: string; templateId?: string | null; changeId?: string }
-    expect(sessionBuilt.changeId).toBeUndefined()
+    expect(sessionBuilt.changeId).toMatch(/^chg_/)
     expect(sessionBuilt.templateId ?? null).toBeNull()
     expect(pageShape(w, tokenBuilt.pageId)).toEqual(pageShape(w, sessionBuilt.pageId))
   })
 
-  it('an admin token saves a page type and a content change; a session saves the type and no change', async () => {
+  it('an admin token and an admin session each save a page type and a content change', async () => {
     const w = await world()
     enableAi(w, [PLAN, PLAN])
     const tokenBrief = await plannedBrief(w)
@@ -165,7 +165,7 @@ describe('page briefs on MCP use the same gate and the same undo as doing it by 
     const sessionStarted = await invoke(w.ctx, guiPrincipal(w.admin), 'start_page_brief', { prompt: 'A winter blanket appeal for existing supporters.' }) as { id: string }
     const sessionBuilt = await invoke(w.ctx, guiPrincipal(w.admin), 'build_page_brief', { brief_id: sessionStarted.id, saveAsTemplate: true }) as { pageId: string; templateId: string; changeId?: string }
     expect(sessionBuilt.templateId).toMatch(/^tpl_/)
-    expect(sessionBuilt.changeId).toBeUndefined()
+    expect(sessionBuilt.changeId).toMatch(/^chg_/)
     expect(pageShape(w, tokenBuilt.pageId).types).toEqual(pageShape(w, sessionBuilt.pageId).types)
   })
 

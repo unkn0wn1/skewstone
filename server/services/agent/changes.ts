@@ -7,7 +7,7 @@
 //                     open  ->  discarded                (thrown away before it was sent)
 //                     publishing -> failed               (the publish job gave up)
 import { primaryHostOf } from '../site-host'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { sameDraft } from '../../../shared/clone'
 import { diffPages, type PageDiff } from '../../../shared/diff'
 import { newId } from '../../../shared/ids'
@@ -41,6 +41,24 @@ import type { FieldIssue } from '../../../shared/issues'
 
 export type ChangeRow = typeof changes.$inferSelect
 
+/** Who staged the change. A token carries deny rules. A builder session has none (ADR 0005). */
+export type ChangeAuthor = {
+  actor: ActingAs
+  token: AgentTokenRow | null
+  sessionId: string | null
+}
+
+export const BUILDER_CHANGE_REASON = 'Created in the builder.'
+
+export function authorOf(agent: SignedInAgent): ChangeAuthor {
+  return { actor: agent.actor, token: agent.token, sessionId: null }
+}
+
+function ownsChange(row: ChangeRow, author: ChangeAuthor): boolean {
+  if (author.token) return row.tokenId === author.token.id
+  return row.tokenId == null && row.ownerUserId === author.actor.id
+}
+
 export interface ChangeTarget {
   type: 'page' | 'site_part'
   id: string
@@ -71,14 +89,14 @@ export function changeTargets(row: ChangeRow): ChangeTarget[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Staging
 
-function createChangeRow(ctx: ServiceCtx, agent: SignedInAgent, input: { title: string; reason: string; undoOf?: string }): ChangeRow {
+function createChangeRow(ctx: ServiceCtx, author: ChangeAuthor, input: { title: string; reason: string; undoOf?: string }): ChangeRow {
   const id = newId('agentChange', ctx.now().getTime())
   const now = iso(ctx)
   ctx.db
     .insert(changes)
-    .values({ id, siteId: ctx.siteId, tokenId: agent.token.id, sessionId: null, ownerUserId: agent.actor.id, kind: 'content', title: input.title.slice(0, 120), reason: input.reason, status: 'open', targets: [], snapshot: null, undoOf: input.undoOf ?? null, createdAt: now, updatedAt: now })
+    .values({ id, siteId: ctx.siteId, tokenId: author.token?.id ?? null, sessionId: author.sessionId, ownerUserId: author.actor.id, kind: 'content', title: input.title.slice(0, 120), reason: input.reason, status: 'open', targets: [], snapshot: null, undoOf: input.undoOf ?? null, createdAt: now, updatedAt: now })
     .run()
-  audit(ctx, agent.actor, 'agent.change.created', { type: 'agent_change', id }, { title: input.title, reason: input.reason })
+  audit(ctx, author.actor, 'agent.change.created', { type: 'agent_change', id }, { title: input.title, reason: input.reason })
   return requireChange(ctx, id)
 }
 
@@ -88,10 +106,15 @@ export function requireChange(ctx: ServiceCtx, id: string): ChangeRow {
   return row
 }
 
+function requireOwned(ctx: ServiceCtx, author: ChangeAuthor, id: string): ChangeRow {
+  const row = requireChange(ctx, id)
+  if (!ownsChange(row, author)) throw notFound('That change')
+  return row
+}
+
 /** A change an agent may use: its own token's, and still open. */
 export function requireOpenChange(ctx: ServiceCtx, agent: SignedInAgent, id: string): ChangeRow {
-  const row = requireChange(ctx, id)
-  if (row.tokenId !== agent.token.id) throw notFound('That change')
+  const row = requireOwned(ctx, authorOf(agent), id)
   if (row.status !== 'open') {
     throw new AppError('invalid_state', `Change ${id} is "${row.status}", so it cannot be edited any more. Leave out change_id to start a new change.`, undefined, { status: row.status })
   }
@@ -100,9 +123,18 @@ export function requireOpenChange(ctx: ServiceCtx, agent: SignedInAgent, id: str
 
 /** A change this token made, in any state. */
 export function requireOwnChange(ctx: ServiceCtx, agent: SignedInAgent, id: string): ChangeRow {
-  const row = requireChange(ctx, id)
-  if (row.tokenId !== agent.token.id) throw notFound('That change')
-  return row
+  return requireOwned(ctx, authorOf(agent), id)
+}
+
+/** The one open builder content change that created this page, or null when there isn't exactly one. */
+export function openSessionPageCreate(ctx: ServiceCtx, actor: ActingAs, pageId: string): ChangeRow | null {
+  const rows = ctx.db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.ownerUserId, actor.id), eq(changes.kind, 'content'), eq(changes.status, 'open'), isNull(changes.tokenId)))
+    .all()
+  const hits = rows.filter((row) => changeTargets(row).some((t) => t.type === 'page' && t.id === pageId && t.created))
+  return hits.length === 1 ? hits[0]! : null
 }
 
 function pageHasPendingDraft(ctx: ServiceCtx, page: typeof pages.$inferSelect): boolean {
@@ -124,7 +156,7 @@ function partHasPendingDraft(ctx: ServiceCtx, part: typeof siteParts.$inferSelec
 export class ChangeHandle {
   constructor(
     readonly ctx: ServiceCtx,
-    readonly agent: SignedInAgent,
+    readonly author: ChangeAuthor,
     public row: ChangeRow,
     private targets: ChangeTarget[],
     /** An admin undoing an agent change is not held to the token's rules. */
@@ -136,11 +168,11 @@ export class ChangeHandle {
   }
 
   get actor(): ActingAs {
-    return this.agent.actor
+    return this.author.actor
   }
 
   private rules() {
-    return tokenRules(this.agent.token)
+    return this.author.token ? tokenRules(this.author.token) : []
   }
 
   private deny(action: AgentAction, target: PartTarget) {
@@ -225,13 +257,21 @@ export class ChangeHandle {
  */
 export function runInChange<T>(ctx: ServiceCtx, agent: SignedInAgent, input: { changeId?: string; title: string; reason: string }, fn: (h: ChangeHandle) => T): { change: ChangeRow; result: T } {
   if (agent.token.access !== 'draft') throw new AppError('forbidden', 'This token is read-only. Ask the site owner for a token that can make drafts.')
+  return runInChangeAs(ctx, authorOf(agent), input, fn)
+}
+
+/** Stage into one content change. A session author has no token, so no deny rules and no draft-access check. */
+export function runInChangeAs<T>(ctx: ServiceCtx, author: ChangeAuthor, input: { changeId?: string; title: string; reason: string }, fn: (h: ChangeHandle) => T): { change: ChangeRow; result: T } {
   return inTx(ctx, () => {
-    const row = input.changeId ? requireOpenChange(ctx, agent, input.changeId) : createChangeRow(ctx, agent, input)
-    const handle = new ChangeHandle(ctx, agent, row, structuredClone(changeTargets(row)))
+    const row = input.changeId ? requireOwned(ctx, author, input.changeId) : createChangeRow(ctx, author, input)
+    if (row.status !== 'open') {
+      throw new AppError('invalid_state', `Change ${row.id} is "${row.status}", so it cannot be edited any more. Leave out change_id to start a new change.`, undefined, { status: row.status })
+    }
+    const handle = new ChangeHandle(ctx, author, row, structuredClone(changeTargets(row)))
     const result = fn(handle)
     if (!handle.targetList.length) throw new AppError('no_matches', 'Nothing was changed.')
     handle.save()
-    audit(ctx, agent.actor, 'agent.change.edited', { type: 'agent_change', id: row.id }, { targets: handle.targetList.map((t) => ({ type: t.type, id: t.id, actions: t.actions })) })
+    audit(ctx, author.actor, 'agent.change.edited', { type: 'agent_change', id: row.id }, { targets: handle.targetList.map((t) => ({ type: t.type, id: t.id, actions: t.actions })) })
     return { change: handle.row, result }
   })
 }
@@ -278,7 +318,7 @@ function siteOrigin(ctx: ServiceCtx): string | null {
 }
 
 /** What would happen to each part, and what the rules say. Read-only. */
-export function evaluateTargets(ctx: ServiceCtx, token: AgentTokenRow, targets: ChangeTarget[], opts: { actions?: AgentAction[] } = {}): ChangeEvaluation {
+export function evaluateTargets(ctx: ServiceCtx, token: AgentTokenRow | null, targets: ChangeTarget[], opts: { actions?: AgentAction[] } = {}): ChangeEvaluation {
   const origin = siteOrigin(ctx)
   const out: TargetEvaluation[] = []
   // An undo puts back links that were live before, so they are not "new" links for the rule limits.
@@ -334,8 +374,8 @@ export function evaluateTargets(ctx: ServiceCtx, token: AgentTokenRow, targets: 
   return { decision, targets: out, blocking: out.flatMap((o) => o.blocking) }
 }
 
-function decisionInput(token: AgentTokenRow) {
-  return { rules: tokenRules(token) }
+function decisionInput(token: AgentTokenRow | null) {
+  return { rules: token ? tokenRules(token) : [] }
 }
 
 export function evaluateChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow): ChangeEvaluation {
@@ -351,6 +391,15 @@ interface SendOptions {
   evaluation?: ChangeEvaluation
   /** What the agent said when publishing. */
   note?: string
+  /** Builder Publish-anyway note. The core publish call honours it; a token publish has no override. */
+  overrideReason?: string
+}
+
+export interface SentChange {
+  change: ChangeRow
+  evaluation: ChangeEvaluation
+  published: true
+  subs: { type: ChangeTarget['type']; id: string; publishId: string; reviewId: string; versionId: string; jobId: string; summary: string; warnings: FieldIssue[] }[]
 }
 
 function emailBody(row: ChangeRow, ev: ChangeEvaluation, verb: string): string {
@@ -369,22 +418,29 @@ function emailBody(row: ChangeRow, ev: ChangeEvaluation, verb: string): string {
  * Publish every target through the core publish calls, as the token's owner. One transaction, so there is no
  * half-sent change. Only a deny rule on the token, a failing check, or the owner's own rights can stop it.
  */
-export function sendChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow, opts: SendOptions) {
+export function sendChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow, opts: SendOptions): SentChange {
+  return sendAuthoredChange(ctx, authorOf(agent), row, opts)
+}
+
+export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: ChangeRow, opts: SendOptions): SentChange {
   return inTx(ctx, () => {
-    const ev = opts.evaluation ?? evaluateChange(ctx, agent, row)
+    const ev = opts.evaluation ?? (author.token ? evaluateChange(ctx, { token: author.token, actor: author.actor }, row) : evaluateTargets(ctx, null, changeTargets(row)))
     if (ev.decision.outcome === 'deny' && !opts.adminActor) {
       throw new AppError('rule_denied', ev.decision.reasons[0] ?? 'A rule on this token does not allow this change.', undefined, { reasons: ev.decision.reasons })
     }
     if (!ev.targets.length) throw new AppError('invalid_state', 'This change has no edits yet. Make an edit first.')
     if (ev.targets.every((t) => t.unchanged)) throw new AppError('invalid_state', 'Nothing in this change differs from what is live, so there is nothing to publish. Use discard_change to close it.')
-    if (ev.blocking.length) throw new AppError('validation_failed', 'The change has problems that must be fixed before it can be published. Edit the change to fix them, then try again.', ev.blocking)
-    if (!opts.adminActor) assertCanPublish(ctx, agent.token)
+    if (ev.blocking.length && !opts.overrideReason) throw new AppError('validation_failed', 'The change has problems that must be fixed before it can be published. Edit the change to fix them, then try again.', ev.blocking)
+    if (author.token && !opts.adminActor) assertCanPublish(ctx, author.token)
 
-    const actor = opts.adminActor ?? agent.actor
-    const note = `Published by agent "${agent.token.name}" for its owner. Reason given by the agent: ${row.reason}${opts.note ? ` Note: ${opts.note}` : ''}`
-    const how = { note, basis: basis(opts, agent) }
+    const actor = opts.adminActor ?? author.actor
+    const note = author.token
+      ? `Published by agent "${author.token.name}" for its owner. Reason given by the agent: ${row.reason}${opts.note ? ` Note: ${opts.note}` : ''}`
+      : `${row.reason}${opts.note ? ` Note: ${opts.note}` : ''}`
+    const how = { note, basis: publishBasis(opts, author), overrideReason: opts.overrideReason }
     const targets = changeTargets(row).map((t) => ({ ...t }))
     const jobIds: string[] = []
+    const subs: SentChange['subs'] = []
     for (const t of targets) {
       const evalT = ev.targets.find((e) => e.target.id === t.id && e.target.type === t.type)!
       if (evalT.unchanged) continue
@@ -394,13 +450,14 @@ export function sendChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow
       t.reviewId = sub.reviewId
       t.afterVersionId = sub.versionId
       jobIds.push(sub.jobId)
+      subs.push({ type: t.type, id: t.id, publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings })
     }
 
-    if (!opts.adminActor) takeCall(ctx, agent.token, 'publish')
+    if (author.token && !opts.adminActor) takeCall(ctx, author.token, 'publish')
     const now = iso(ctx)
     ctx.db
       .update(changes)
-      .set({ status: 'publishing', targets, decision: { outcome: 'publish', ruleIds: ev.decision.ruleIds, reasons: ev.decision.reasons, via: opts.adminActor ? 'admin_undo' : 'agent', jobIds }, appliedAt: now, updatedAt: now })
+      .set({ status: 'publishing', targets, decision: { outcome: 'publish', ruleIds: ev.decision.ruleIds, reasons: ev.decision.reasons, via: opts.adminActor ? 'admin_undo' : author.token ? 'agent' : 'builder', jobIds }, appliedAt: now, updatedAt: now })
       .where(eq(changes.id, row.id))
       .run()
     audit(ctx, actor, 'agent.change.published', { type: 'agent_change', id: row.id }, {
@@ -409,19 +466,23 @@ export function sendChange(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow
       reasons: ev.decision.reasons,
       targets: ev.targets.map((t) => ({ type: t.target.type, id: t.target.id, summary: t.summary, stats: t.facts.stats, textChanges: t.textChanges.slice(0, 10) })),
     })
-    notify(ctx, [row.ownerUserId, ...usersWithRoles(ctx, ['admin'])], 'agent_change', `Agent "${agent.token.name}" published: ${row.title}. Change id ${row.id}.`, { type: 'agent_change', id: row.id }, emailBody(row, ev, `Agent "${agent.token.name}" published a change${opts.adminActor ? ' (undo by an admin)' : ''}. To take it back, ask the agent to run undo_change on ${row.id}, or open Settings > Agents > Changes in the builder and press Undo (${(process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')}/settings/agents/changes/${row.id})`))
-    queueWebhook(ctx, 'published', () => ({
-      text: `Agent "${agent.token.name}" published: ${row.title}${opts.adminActor ? ' (undo by an admin)' : ''}. Change ${row.id}.`,
-      token: { id: agent.token.id, name: agent.token.name },
-      change: { id: row.id, title: row.title, status: 'publishing', preview_path: `/settings/agents/changes/${row.id}` },
-      details: { rules: ev.decision.ruleIds, pages: ev.targets.length },
-    }))
-    return { change: requireChange(ctx, row.id), evaluation: ev, published: true }
+    const token = author.token
+    if (token) {
+      notify(ctx, [row.ownerUserId, ...usersWithRoles(ctx, ['admin'])], 'agent_change', `Agent "${token.name}" published: ${row.title}. Change id ${row.id}.`, { type: 'agent_change', id: row.id }, emailBody(row, ev, `Agent "${token.name}" published a change${opts.adminActor ? ' (undo by an admin)' : ''}. To take it back, ask the agent to run undo_change on ${row.id}, or open Settings > Agents > Changes in the builder and press Undo (${(process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')}/settings/agents/changes/${row.id})`))
+      queueWebhook(ctx, 'published', () => ({
+        text: `Agent "${token.name}" published: ${row.title}${opts.adminActor ? ' (undo by an admin)' : ''}. Change ${row.id}.`,
+        token: { id: token.id, name: token.name },
+        change: { id: row.id, title: row.title, status: 'publishing', preview_path: `/settings/agents/changes/${row.id}` },
+        details: { rules: ev.decision.ruleIds, pages: ev.targets.length },
+      }))
+    }
+    return { change: requireChange(ctx, row.id), evaluation: ev, published: true as const, subs }
   })
 }
 
-function basis(opts: SendOptions, agent: SignedInAgent): string {
-  return opts.adminActor ? `Undo by an admin of an agent change (token "${agent.token.name}").` : `Published by agent token "${agent.token.name}" acting as its owner.`
+function publishBasis(opts: SendOptions, author: ChangeAuthor): string {
+  if (!author.token) return opts.adminActor ? 'Undo by an admin of a builder change.' : 'Published from the builder.'
+  return opts.adminActor ? `Undo by an admin of an agent change (token "${author.token.name}").` : `Published by agent token "${author.token.name}" acting as its owner.`
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -477,34 +538,38 @@ export function listChanges(ctx: ServiceCtx, agent: SignedInAgent, q: { status?:
 
 /** Throw away an open change: take the agent's edits back out of the drafts. Refused if someone else has touched them since. */
 export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string) {
+  return discardAuthoredChange(ctx, authorOf(agent), changeId)
+}
+
+export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, changeId: string) {
   return inTx(ctx, () => {
-    const row = requireOwnChange(ctx, agent, changeId)
+    const row = requireOwned(ctx, author, changeId)
     if (row.status !== 'open') throw new AppError('invalid_state', `Change ${row.id} is "${row.status}". Only an open change can be discarded. To take back something that is live, use undo_change.`, undefined, { status: row.status })
     const conflicts: string[] = []
     for (const t of changeTargets(row)) {
       if (t.type === 'page') {
         const page = requirePage(ctx, t.id)
         if (t.created) {
-          binPage(ctx, agent.actor, t.id)
+          binPage(ctx, author.actor, t.id)
           continue
         }
         if (page.draftRevision !== t.revision) {
           conflicts.push(`${page.title}: it was changed by someone else after the agent's edit`)
           continue
         }
-        for (const opId of [...t.opIds].reverse()) undoOp(ctx, agent.actor, t.id, opId)
+        for (const opId of [...t.opIds].reverse()) undoOp(ctx, author.actor, t.id, opId)
       } else {
         const part = requireSitePart(ctx, t.id)
         if (part.draftRevision !== t.revision) {
           conflicts.push(`${part.label}: it was changed by someone else after the agent's edit`)
           continue
         }
-        editSitePart(ctx, agent.actor, t.id, part.draftRevision, t.beforeDoc)
+        editSitePart(ctx, author.actor, t.id, part.draftRevision, t.beforeDoc)
       }
     }
     if (conflicts.length) throw new AppError('conflict', `The change was not discarded, because ${conflicts.join('; ')}. A person can discard the draft in the builder.`, undefined, { conflicts })
     ctx.db.update(changes).set({ status: 'discarded', updatedAt: iso(ctx) }).where(eq(changes.id, row.id)).run()
-    audit(ctx, agent.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id })
+    audit(ctx, author.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id })
     return requireChange(ctx, row.id)
   })
 }
@@ -571,14 +636,18 @@ function assertMayUndoContentChange(
  * rollback then).
  */
 export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
-  const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwnChange(ctx, agent, changeId))
+  return undoAuthoredChange(ctx, authorOf(agent), changeId, input)
+}
+
+export async function undoAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, changeId: string, input: { reason: string; adminActor?: ActingAs }) {
+  const original = refreshChange(ctx, input.adminActor ? requireChange(ctx, changeId) : requireOwned(ctx, author, changeId))
+  const signing = author.token ? { token: author.token, actor: author.actor } : undefined
   if (original.kind === 'snapshot') {
-    const actor = input.adminActor ?? agent.actor
-    // Admin undo: authorize as the admin actor. Token undo: re-check the original op under this agent.
+    const actor = input.adminActor ?? author.actor
     const r = await undoSnapshotChange(ctx, original, {
       reason: input.reason,
       actor,
-      agent: input.adminActor ? undefined : agent,
+      agent: input.adminActor ? undefined : signing,
     })
     return {
       undo: requireChange(ctx, r.undoId),
@@ -604,14 +673,17 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
     // are put back first, then the new pages are taken offline (publish jobs run in order, so menus stop linking to
     // them before they go).
     const created = targets.filter((t) => t.type === 'page' && !t.beforePublishedVersionId)
-    const actor = input.adminActor ?? agent.actor
-    // Re-authorize as the original write(s): owning the change / undo_change alone is not enough.
-    assertMayUndoContentChange(ctx, original, actor, { agent: input.adminActor ? undefined : agent })
-    const undoBasis = input.adminActor ? `Undo by an admin of an agent change ${original.id} (token "${agent.token.name}").` : `Undo of the token's own change ${original.id}.`
-    if (created.length && !input.adminActor) {
+    const actor = input.adminActor ?? author.actor
+    assertMayUndoContentChange(ctx, original, actor, { agent: input.adminActor ? undefined : signing })
+    const undoBasis = author.token
+      ? input.adminActor
+        ? `Undo by an admin of an agent change ${original.id} (token "${author.token.name}").`
+        : `Undo of the token's own change ${original.id}.`
+      : `Undo from the builder of change ${original.id}.`
+    if (created.length && author.token && !input.adminActor) {
       for (const t of created) {
         const page = requirePage(ctx, t.id)
-        const rule = stagingDenial(tokenRules(agent.token), 'undo_change', { type: 'page', id: page.id, path: page.path, template: page.template, label: page.title })
+        const rule = stagingDenial(tokenRules(author.token), 'undo_change', { type: 'page', id: page.id, path: page.path, template: page.template, label: page.title })
         if (rule) throw new AppError('rule_denied', `Rule "${rule.label}" on this token does not allow "undo_change" on "${page.title}", so nothing was changed.`, undefined, { ruleId: rule.id })
       }
     }
@@ -625,16 +697,14 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
       if (created.length) audit(ctx, actor, 'agent.change.pages_taken_offline', { type: 'agent_change', id: original.id }, { pages: created.map((t) => ({ id: t.id, title: t.label, path: t.path })), basis: undoBasis })
     }
     if (!rest.length) {
-      // Nothing to put back, only pages to take down: no undo change is needed.
       takeOffline()
       ctx.db.update(changes).set({ status: 'undone', updatedAt: iso(ctx) }).where(eq(changes.id, original.id)).run()
       audit(ctx, actor, 'agent.change.undone', { type: 'agent_change', id: original.id }, { reason: input.reason, pagesTakenOffline: created.length })
       return { undo: null, original: requireChange(ctx, original.id), evaluation: null, published: true, pagesTakenOffline: created.map((t) => t.label) }
     }
 
-    const undoAgent: SignedInAgent = agent
-    const undoRow = createChangeRow(ctx, undoAgent, { title: `Undo: ${original.title}`, reason: input.reason, undoOf: original.id })
-    const handle = new ChangeHandle(ctx, undoAgent, undoRow, [], !input.adminActor)
+    const undoRow = createChangeRow(ctx, author, { title: `Undo: ${original.title}`, reason: input.reason, undoOf: original.id })
+    const handle = new ChangeHandle(ctx, author, undoRow, [], !input.adminActor)
     for (const t of rest) {
       if (t.type === 'page') {
         handle.touchPage(t.id, 'undo_change')
@@ -644,7 +714,6 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
         tt.revision = restored.revision
         tt.foreignDraft = tt.foreignDraft || page.draftRevision !== t.revision
       } else {
-        // A part that was never live before the change goes back to the document as it was before the agent's edit.
         if (!t.beforePublishedVersionId && !t.beforeDoc) throw new AppError('invalid_state', `The ${t.label.toLowerCase()} had no earlier live version to go back to. Ask an admin to undo it from Settings > Agents, or to roll the site back.`)
         const part = requireSitePart(ctx, t.id)
         const { target } = handle.touchSitePart(t.id, 'undo_change')
@@ -655,8 +724,8 @@ export async function undoChange(ctx: ServiceCtx, agent: SignedInAgent, changeId
     }
     handle.save()
     const row = handle.row
-    const evaluation = evaluateTargets(ctx, agent.token, changeTargets(row), { actions: ['undo_change'] })
-    const sent = sendChange(ctx, agent, row, { evaluation, adminActor: input.adminActor })
+    const evaluation = evaluateTargets(ctx, author.token, changeTargets(row), { actions: ['undo_change'] })
+    const sent = sendAuthoredChange(ctx, author, row, { evaluation, adminActor: input.adminActor })
     if (created.length) takeOffline()
     return { undo: sent.change, original: requireChange(ctx, original.id), evaluation, published: sent.published, pagesTakenOffline: created.map((t) => t.label) }
   })
