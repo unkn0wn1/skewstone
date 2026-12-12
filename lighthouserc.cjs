@@ -21,12 +21,23 @@ module.exports = {
     },
     assert: {
       // Riverside golden baseline (mobile, 3-run median): perf 0.99–1.00, a11y 1.00,
-      // best-practices 1.00, seo 0.69 (demo sets noindex). Thresholds sit just under that.
+      // best-practices 1.00. SEO category stays ~0.69 because the demo sets noindex;
+      // LHCI cannot exclude is-crawlable from that score, so assert the other SEO audits
+      // individually and leave is-crawlable off (do not make the golden indexable for CI).
       assertions: {
         'categories:performance': ['error', { minScore: 0.95 }],
         'categories:accessibility': ['error', { minScore: 0.95 }],
         'categories:best-practices': ['error', { minScore: 0.95 }],
-        'categories:seo': ['error', { minScore: 0.65 }],
+        'is-crawlable': 'off',
+        'document-title': ['error', { minScore: 1 }],
+        'meta-description': ['error', { minScore: 1 }],
+        'http-status-code': ['error', { minScore: 1 }],
+        'link-text': ['error', { minScore: 1 }],
+        'crawlable-anchors': ['error', { minScore: 1 }],
+        'hreflang': ['error', { minScore: 1 }],
+        'canonical': ['error', { minScore: 1 }],
+        'robots-txt': ['error', { minScore: 1 }],
+        'image-alt': ['error', { minScore: 1 }],
       },
     },
     upload: {
