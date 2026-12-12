@@ -494,7 +494,7 @@ describe('MCP contract over Streamable HTTP', () => {
     expect(sessionBuilt.status).toBe(200)
     expect(sessionBuilt.body.pageId).toMatch(/^pg_/)
     expect(sessionBuilt.body.templateId).toMatch(/^tpl_/)
-    expect(sessionBuilt.body.changeId).toBeUndefined()
+    expect(sessionBuilt.body.changeId).toMatch(/^chg_/)
 
     const { client, transport } = await connect(adminSecret)
     try {
