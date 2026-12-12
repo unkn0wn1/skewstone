@@ -1,0 +1,144 @@
+// Snapshot capture/restore for media metadata / upload (ADR 0029).
+// Delete stays soft-bin + restore_deleted_media (exempt), not a blob snapshot.
+import { and, eq } from 'drizzle-orm'
+import { newId } from '../../../shared/ids'
+import { media, mediaCrops } from '../../db/schema'
+import type { ActingAs, ServiceCtx } from '../context'
+import { AppError, notFound } from '../errors'
+import { binMedia, updateMedia, type MediaRow } from '../media'
+import type { OperationUndo } from './undo'
+
+function mediaIdOf(input: unknown): string {
+  const raw = input as { media_id?: string; mediaId?: string }
+  return raw.media_id ?? raw.mediaId ?? ''
+}
+
+function liveRow(ctx: ServiceCtx, id: string): MediaRow {
+  const row = ctx.db.select().from(media).where(and(eq(media.id, id), eq(media.siteId, ctx.siteId))).get()
+  if (!row || row.deletedAt) throw notFound('That image')
+  return row
+}
+
+type MetaSnap = { mediaId: string; alt: string | null; decorative: boolean; focalX: number | null; focalY: number | null }
+
+function captureMeta(ctx: ServiceCtx, input: unknown): MetaSnap {
+  const id = mediaIdOf(input)
+  const row = liveRow(ctx, id)
+  return { mediaId: id, alt: row.alt, decorative: row.decorative, focalX: row.focalX, focalY: row.focalY }
+}
+
+function restoreMeta(ctx: ServiceCtx, snap: unknown, actor: ActingAs) {
+  const s = snap as MetaSnap
+  updateMedia(ctx, actor, s.mediaId, {
+    alt: s.alt,
+    decorative: s.decorative,
+    focalX: s.focalX,
+    focalY: s.focalY,
+  })
+}
+
+/** Alt / decorative / focal metadata patches (MCP set_alt_text, set_media_focal_point, GUI update_media). */
+export const mediaMetaUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: captureMeta,
+  restore: restoreMeta,
+}
+
+type CropSnap = {
+  mediaId: string
+  ratio: string
+  breakpoint: 'all' | 'mobile' | 'desktop'
+  prior: { x: number; y: number; width: number; height: number; approvedBy: string; approvedAt: string } | null
+}
+
+export const approveMediaCropUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: (ctx, input) => {
+    const raw = input as { media_id: string; ratio: string; breakpoint?: 'all' | 'mobile' | 'desktop' }
+    const mediaId = raw.media_id
+    const ratio = raw.ratio
+    const breakpoint = raw.breakpoint ?? 'all'
+    liveRow(ctx, mediaId)
+    const prior = ctx.db
+      .select()
+      .from(mediaCrops)
+      .where(and(eq(mediaCrops.mediaId, mediaId), eq(mediaCrops.ratio, ratio), eq(mediaCrops.breakpoint, breakpoint)))
+      .get()
+    return {
+      mediaId,
+      ratio,
+      breakpoint,
+      prior: prior
+        ? { x: prior.x, y: prior.y, width: prior.width, height: prior.height, approvedBy: prior.approvedBy, approvedAt: prior.approvedAt }
+        : null,
+    } satisfies CropSnap
+  },
+  restore: (ctx, snap, actor) => {
+    const s = snap as CropSnap
+    liveRow(ctx, s.mediaId)
+    ctx.db.delete(mediaCrops).where(and(eq(mediaCrops.mediaId, s.mediaId), eq(mediaCrops.ratio, s.ratio), eq(mediaCrops.breakpoint, s.breakpoint))).run()
+    if (!s.prior) return
+    // Re-insert the prior crop without re-queueing renditions (undo restores the stored rectangle).
+    ctx.db
+      .insert(mediaCrops)
+      .values({
+        id: newId('crop', ctx.now().getTime()),
+        siteId: ctx.siteId,
+        mediaId: s.mediaId,
+        ratio: s.ratio,
+        breakpoint: s.breakpoint,
+        x: s.prior.x,
+        y: s.prior.y,
+        width: s.prior.width,
+        height: s.prior.height,
+        approvedBy: s.prior.approvedBy,
+        approvedAt: s.prior.approvedAt,
+      })
+      .run()
+    void actor
+  },
+}
+
+type UploadSnap = { createdIds: string[] }
+
+function createdIdsFromUploadResult(result: unknown): string[] {
+  if (!result || typeof result !== 'object') return []
+  const r = result as {
+    media?: { id?: string }
+    duplicate?: boolean
+    results?: Array<{ status?: string; duplicate?: boolean; media?: { media_id?: string; id?: string } }>
+  }
+  // GUI upload_media returns `{ media, duplicate }`.
+  if (r.media?.id && !r.duplicate) return [r.media.id]
+  // MCP upload_media returns `{ results: [{ status, duplicate, media }] }`.
+  if (!Array.isArray(r.results)) return []
+  const ids: string[] = []
+  for (const item of r.results) {
+    if (item.status !== 'done' || item.duplicate) continue
+    const id = item.media?.media_id ?? item.media?.id
+    if (id) ids.push(id)
+  }
+  return ids
+}
+
+/** Upload creates library rows; undo bins newly created (non-duplicate) items. */
+export const uploadMediaUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: () => ({ createdIds: [] }) satisfies UploadSnap,
+  after: (_ctx, _input, result) => ({ createdIds: createdIdsFromUploadResult(result) }) satisfies UploadSnap,
+  restore: (ctx, snap, actor) => {
+    const s = snap as UploadSnap
+    for (const id of s.createdIds) {
+      const row = ctx.db.select().from(media).where(and(eq(media.id, id), eq(media.siteId, ctx.siteId))).get()
+      if (!row || row.deletedAt) continue
+      try {
+        binMedia(ctx, actor, id)
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'invalid_state') {
+          throw new AppError('conflict', `Cannot undo this upload: ${id} is on a live page.`, undefined, { conflicts: ['media'] })
+        }
+        throw e
+      }
+    }
+  },
+}

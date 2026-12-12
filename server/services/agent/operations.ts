@@ -44,6 +44,7 @@ import {
 } from './undo-settings-brand'
 import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
 import { installPluginUndo } from './undo-plugins'
+import { approveMediaCropUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 
 export type { Principal, PrincipalVia } from './principal'
 export { agentPrincipal, chatPrincipal, guiPrincipal, actorOf, requireAgentToken } from './principal'
@@ -920,6 +921,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'import_media',
     level: 'draft',
+    undo: exemptUndo('Queues a background fetch; bin unwanted results with delete_media once imported.'),
     method: 'POST',
     path: '/media/imports',
     input: S.importMediaInput,
@@ -939,6 +941,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'upload_media',
     level: 'draft',
+    undo: uploadMediaUndo,
     method: 'POST',
     path: '/media/uploads',
     input: S.uploadMediaInput,
@@ -958,6 +961,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'set_media_focal_point',
     level: 'draft',
+    undo: mediaMetaUndo,
     method: 'POST',
     path: '/media/{media_id}/focal-point',
     input: S.setMediaFocalPointInput,
@@ -994,6 +998,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'set_alt_text',
     level: 'draft',
+    undo: mediaMetaUndo,
     method: 'POST',
     path: '/media/{media_id}/alt',
     input: S.setAltTextInput,
@@ -1236,6 +1241,8 @@ gui('create_redirect', GuiSite.createRedirect as Operation['runGui'], GuiSiteI.c
 gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.deleteRedirect)
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
 gui('delete_media', GuiSite.deleteMedia as Operation['runGui'], GuiSiteI.deleteMedia)
+gui('list_deleted_media', GuiSite.listDeletedMedia as Operation['runGui'], GuiSiteI.listDeletedMedia)
+gui('restore_deleted_media', GuiSite.restoreDeletedMedia as Operation['runGui'], GuiSiteI.restoreDeletedMedia)
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
 gui('list_deleted_pages', GuiSite.listDeletedPages as Operation['runGui'], GuiSiteI.listDeletedPages)
 gui('restore_deleted_page', GuiSite.restoreDeletedPage as Operation['runGui'], GuiSiteI.restoreDeletedPage)
@@ -1817,6 +1824,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'update_media',
     level: 'draft',
+    undo: mediaMetaUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/update',
@@ -1828,6 +1836,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'approve_media_crop',
     level: 'draft',
+    undo: approveMediaCropUndo,
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/crop',
@@ -1839,6 +1848,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'suggest_media_alt',
     level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/suggest-alt',
@@ -1850,6 +1860,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
     name: 'suggest_media_alt_batch',
     level: 'draft',
+    undo: exemptUndo('External side effect: billable AI suggestion; nothing durable is stored until update_media.'),
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/media/suggest-alt-batch',

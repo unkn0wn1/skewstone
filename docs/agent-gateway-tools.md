@@ -167,6 +167,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_page_versions`](#list_page_versions) | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | [`restore_page_version`](#restore_page_version) | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | [`delete_media`](#delete_media) | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
+| [`list_deleted_media`](#list_deleted_media) | site_ops | read | `GET /agent/v1/manage/media/deleted` | List photos in the media bin. |
+| [`restore_deleted_media`](#restore_deleted_media) | site_ops | manage | `POST /agent/v1/manage/media/restore` | Bring a photo back from the media bin into the library. |
 | [`add_site_part`](#add_site_part) | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | [`list_releases`](#list_releases) | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
 | [`rollback_site`](#rollback_site) | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
@@ -2729,13 +2731,60 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/media/delete`.
 ### Description sent to the AI
 
 ```text
-Move a photo to the media bin. Bins the photo; the library no longer offers it.
+Move a photo to the media bin. Bins the photo; the library no longer offers it. Restore with restore_deleted_media.
 Use when: The person asked to delete a photo.
 Not when: You only want to fix its alt text (set_alt_text).
 Effect: LIVE. The photo leaves the library at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_media" closes it.
-Returns: `{ ok: true }`.
+Returns: `{ ok: true, media_id }`.
 Example: {"media_id":"med_01K...","reason":"The owner asked to delete it."}
+```
+
+## list_deleted_media
+
+**List photos in the media bin.**
+
+Group: site_ops. Kind: read. REST: `GET /agent/v1/manage/media/deleted`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List photos in the media bin. Returns binned media, newest first.
+Use when: The person wants a deleted photo back.
+Not when: You want the library (list_media).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`.
+Example: {}
+```
+
+## restore_deleted_media
+
+**Bring a photo back from the media bin into the library.**
+
+Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/media/restore`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `media_id` | string (max 80 chars) | yes | The media id from list_media. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Bring a photo back from the media bin into the library. Clears deletedAt so the library offers it again.
+Use when: The person asked to undelete a photo.
+Not when: The photo was never deleted.
+Effect: Restores the photo to the library at once.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_media" closes it.
+Returns: `id`, `ok`.
+Example: {"media_id":"med_01K...","reason":"The owner asked to restore it."}
 ```
 
 ## add_site_part

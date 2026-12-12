@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { and, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm'
 import sharp, { type Metadata } from 'sharp'
 import { z } from 'zod'
 import { mediaUploadLimits } from '../../shared/choices-media'
@@ -596,6 +596,34 @@ export function binMedia(ctx: ServiceCtx, actor: ActingAs, id: string) {
   if (live.length) throw new AppError('invalid_state', `This image is on live pages: ${live.map((u) => u.title).join(', ')}. Replace it there first.`)
   ctx.db.update(media).set({ deletedAt: iso(ctx) }).where(eq(media.id, id)).run()
   audit(ctx, actor, 'media.binned', { type: 'media', id })
+}
+
+/** Media in the bin, newest first. */
+export function listMediaBin(ctx: ServiceCtx) {
+  return ctx.db
+    .select({
+      id: media.id,
+      kind: media.kind,
+      filename: media.filename,
+      width: media.width,
+      height: media.height,
+      bytes: media.bytes,
+      deletedAt: media.deletedAt,
+    })
+    .from(media)
+    .where(and(eq(media.siteId, ctx.siteId), isNotNull(media.deletedAt)))
+    .orderBy(desc(media.deletedAt))
+    .all()
+}
+
+/** Bring a media item back from the bin into the library. */
+export function restoreMediaFromBin(ctx: ServiceCtx, actor: ActingAs, id: string) {
+  if (!can(actor, 'media.delete')) throw forbidden()
+  const row = ctx.db.select().from(media).where(and(eq(media.id, id), eq(media.siteId, ctx.siteId))).get()
+  if (!row || !row.deletedAt) throw notFound('That image in the bin')
+  ctx.db.update(media).set({ deletedAt: null }).where(eq(media.id, id)).run()
+  audit(ctx, actor, 'media.restored_from_bin', { type: 'media', id })
+  return { id: row.id, ok: true as const }
 }
 
 /**
