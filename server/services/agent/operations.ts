@@ -35,8 +35,6 @@ import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 import { runWithSnapshotUndo, setSnapshotOpResolver } from './snapshot-changes'
 import {
   approveSoulProposalUndo,
-  disconnectGoogleMailUndo,
-  disconnectXaiLoginUndo,
   publishBrandUndo,
   rejectSoulProposalUndo,
   setAgentAlertsUndo,

@@ -49,8 +49,6 @@ import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
 import {
-  disconnectGoogleMailUndo,
-  disconnectXaiLoginUndo,
   publishBrandUndo,
   setAgentAlertsUndo,
   updateSettingsUndo,
@@ -399,7 +397,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_google_mail', action: 'manage_settings', path: '/manage/mail/google/disconnect', input: withReason,
-    undo: disconnectGoogleMailUndo,
+    undo: exemptUndo('Revokes a credential; reconnect via OAuth.'),
     run: (ctx, agent) => { disconnectGoogle(ctx, actorOf(agent)); return { ok: true } },
     summary: 'Disconnect the Google Workspace mail connection.',
     what: 'Deletes the stored Google connection. Mail stops until someone connects again.',
@@ -408,7 +406,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'disconnect_xai_login', action: 'manage_settings', path: '/manage/ai/xai/disconnect', input: withReason,
-    undo: disconnectXaiLoginUndo,
+    undo: exemptUndo('Revokes a credential; reconnect via OAuth.'),
     run: (ctx, agent) => disconnectXaiOauth(ctx, actorOf(agent)),
     summary: 'Disconnect the xAI sign-in used by the builder assistant.',
     what: 'Revokes and deletes the stored xAI sign-in. The assistant stops working until someone signs in again.',
