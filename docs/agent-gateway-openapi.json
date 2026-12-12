@@ -7278,6 +7278,60 @@
         }
       }
     },
+    "/manage/agent/presets": {
+      "get": {
+        "operationId": "agent_presets",
+        "summary": "List ready-made deny-rule presets and the action vocabulary.",
+        "description": "List ready-made deny-rule presets and the action vocabulary. The same list Settings shows when creating a token: read-only, drafts, takedown and copy-editor, plus every action key and its label. The rules are ordinary deny rules. Copy one into create_token or update_token.\nUse when: The person wants a starting rule set for a token, or you need the action names those rules can name.\nNot when: You want this token's own rules (list_tokens) or to change a token (update_token).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `presets` (key, label, access, description, rules) and `actions` (key, label).\nErrors: forbidden: Only someone who may manage settings can see the presets.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`presets` (key, label, access, description, rules) and `actions` (key, label).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
     "/manage/soul": {
       "get": {
         "operationId": "get_soul",

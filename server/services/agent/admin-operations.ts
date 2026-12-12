@@ -39,7 +39,7 @@ import { installFromRepository, listRepository, RepoError } from '../plugins/rep
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { revokeAllPreviewLinks } from '../preview-links'
-import { adminUndoChange } from './admin'
+import { adminUndoChange, presetsView } from './admin'
 import { createEmbed, listEmbeds } from '../site'
 import { binMedia } from '../media'
 import { binPage, listVersions, restoreVersion } from '../pages'
@@ -434,6 +434,15 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. Saved at once.', returns: '`stripped_length`, `limit`, `is_default`.', hint: ' Not enforced, just good practice: show the person the new text before saving.',
     example: { text: 'Be warm and brief. Use British spelling.', reason: 'The owner asked for a warmer, shorter voice.' },
     errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
+  }),
+  m({
+    name: 'agent_presets', action: 'manage_settings', read: true, path: '/manage/agent/presets', input: none,
+    run: (_ctx, agent) => presetsView(actorOf(agent)),
+    summary: 'List ready-made deny-rule presets and the action vocabulary.',
+    what: 'The same list Settings shows when creating a token: read-only, drafts, takedown and copy-editor, plus every action key and its label. The rules are ordinary deny rules. Copy one into create_token or update_token.',
+    use: 'The person wants a starting rule set for a token, or you need the action names those rules can name.', not: 'You want this token\'s own rules (list_tokens) or to change a token (update_token).',
+    returns: '`presets` (key, label, access, description, rules) and `actions` (key, label).', example: {},
+    errors: { forbidden: 'Only someone who may manage settings can see the presets.' },
   }),
   m({
     name: 'get_soul', action: 'manage_settings', read: true, path: '/manage/soul', input: none,

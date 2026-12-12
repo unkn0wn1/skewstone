@@ -94,9 +94,14 @@ export async function adminUndoChange(ctx: ServiceCtx, admin: ActingAs, id: stri
   return { undoChangeId: r.undo?.id ?? null, published: r.published, pagesTakenOffline: r.pagesTakenOffline, original: changeView(ctx, agent, r.original).change }
 }
 
-/** Ready-made rule sets and the action vocabulary, for the Settings screen. */
+/** Ready-made rule sets. Same can() gate for a person and a token (ADR 0005). Not the admin-screen ban. */
+function requirePresets(actor: ActingAs) {
+  if (!can(actor, 'settings.manage')) throw forbidden('Only admins can see agent rule presets.')
+}
+
+/** Ready-made rule sets and the action vocabulary, for Settings and for an admin token. */
 export function presetsView(admin: ActingAs) {
-  requireAdmin(admin)
+  requirePresets(admin)
   return { presets: RULE_PRESETS, actions: AGENT_ACTIONS.map((key) => ({ key, label: ACTION_LABELS[key] })) }
 }
 

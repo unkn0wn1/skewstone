@@ -146,7 +146,7 @@ Builder site-parts, domains, sites, media (except binary view/files streaming), 
 
 ## Amendment, 11 December 2026: GUI releases / briefs + HTTP allowlist
 
-Releases, agent audit/presets, and page briefs call `invoke(guiPrincipal(actor), …)`. `list_notifications` is an ordinary `OPERATIONS` read (ADR 0005, 12 Dec 2026): the signed-in person's own rows, no role gate. Page briefs stay GUI-only until undo of a built page is decided (ADR 0029). AI session SSE and status stay HTTP: content tools already run through `invoke(chatPrincipal)` inside `runAiTurn`. Permanent HTTP paths are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts` (no domain imports / `can()` outside the allowlist).
+Releases, agent audit, and page briefs call `invoke(guiPrincipal(actor), …)`. `agent_presets` is an `ADMIN_OPERATIONS` read (`settings.manage` / `can()`, ADR 0005, 12 Dec 2026). `list_notifications` is an ordinary `OPERATIONS` read: the signed-in person's own rows, no role gate. Page briefs stay GUI-only until undo of a built page is decided (ADR 0029). AI session SSE and status stay HTTP: content tools already run through `invoke(chatPrincipal)` inside `runAiTurn`. Permanent HTTP paths are listed in `server/api/v1/ALLOWLIST.md` and enforced by `tests/api-v1-thin-adapters.test.ts` (no domain imports / `can()` outside the allowlist).
 
 ## Amendment, 11 December 2026: naming aliases + subtract legacy
 
