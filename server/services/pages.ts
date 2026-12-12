@@ -447,11 +447,7 @@ export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string)
   }
   return inTx(ctx, () => {
     const page = ctx.db.select().from(pages).where(and(eq(pages.id, pageId), eq(pages.siteId, ctx.siteId))).get()
-    if (!page || !page.deletedAt) {
-      throw new AppError('conflict', 'Cannot undo this delete: the page is no longer in the bin (it may have been purged).', undefined, {
-        conflicts: [pageId],
-      })
-    }
+    if (!page || !page.deletedAt) throw notFound('That page in the bin')
     const parentOk = !page.parentId || !!ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.id, page.parentId), isNull(pages.deletedAt))).get()
     let parentId = parentOk ? page.parentId : null
     let slug = page.slug
