@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import sharp from 'sharp'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -27,14 +28,24 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
   test.setTimeout(90_000)
   await signIn(page)
 
-  const listed = await apiJson(page, 'GET', '/api/v1/media?pageSize=5')
-  const item = (listed.items as { id: string; alt: string | null }[] | undefined)?.[0]
-  expect(item, JSON.stringify(listed)).toBeTruthy()
-  const before = item!.alt
+  const origin = new URL(page.url()).origin
+  const png = await sharp({ create: { width: 320, height: 200, channels: 3, background: '#4a8' } }).png().toBuffer()
+  const upload = await page.request.fetch('/api/v1/media', {
+    method: 'POST',
+    headers: { Origin: origin },
+    multipart: {
+      file: { name: `undo-alt-${Date.now()}.png`, mimeType: 'image/png', buffer: png },
+    },
+  })
+  const uploadText = await upload.text()
+  expect(upload.ok(), `POST /api/v1/media ${upload.status()}: ${uploadText}`).toBeTruthy()
+  const uploaded = JSON.parse(uploadText) as { media: { id: string; alt: string | null } }
+  const mediaId = uploaded.media.id
+  const before = uploaded.media.alt
 
   const nextAlt = `E2E undo alt ${Date.now()}`
-  await apiJson(page, 'PATCH', `/api/v1/media/${item!.id}`, { alt: nextAlt })
-  const mid = await apiJson(page, 'GET', `/api/v1/media/${item!.id}`)
+  await apiJson(page, 'PATCH', `/api/v1/media/${mediaId}`, { alt: nextAlt })
+  const mid = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
   expect((mid.media as { alt: string }).alt).toBe(nextAlt)
 
   const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
@@ -45,7 +56,7 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
     reason: 'E2E undoing the media alt update.',
   })
 
-  const after = await apiJson(page, 'GET', `/api/v1/media/${item!.id}`)
+  const after = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
   expect((after.media as { alt: string | null }).alt).toBe(before)
 
   const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)

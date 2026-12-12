@@ -35,7 +35,9 @@ describe('upload_media', () => {
     expect([row.focalX, row.focalY]).toEqual([50, 30])
     expect(r.results[1].media.focal).toBeNull()
     expect(w.ctx.db.select().from(auditEvents).all().filter((e) => e.action === 'agent.media.uploaded')).toHaveLength(12)
-    expect(call(w, 'list_changes', {}).changes).toHaveLength(0)
+    // ADR 0029: upload_media records a published snapshot change (undo bins new items).
+    const listed = call(w, 'list_changes', {}).changes as { title: string; status: string; kind?: string }[]
+    expect(listed.some((c) => c.title === 'upload_media' && c.status === 'published')).toBe(true)
   })
 
   it('needs alt text or decorative, and valid base64, and uploads nothing otherwise', async () => {

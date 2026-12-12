@@ -157,7 +157,9 @@ describe('set_alt_text', () => {
     expect(await code(() => call(w, 'set_alt_text', { media_id: 'med_nope', alt: 'x', reason: REASON }))).toBe('not_found')
     const ev = w.ctx.db.select().from(auditEvents).all().find((e) => e.action === 'agent.media.alt_set')!
     expect((ev.details as any).before).toMatchObject({ decorative: true })
-    expect(call(w, 'list_changes', {}).changes).toHaveLength(0)
+    // ADR 0029: set_alt_text records a published snapshot change (undo restores prior alt).
+    const listed = call(w, 'list_changes', {}).changes as { title: string; status: string }[]
+    expect(listed.some((c) => c.title === 'set_alt_text' && c.status === 'published')).toBe(true)
   })
 })
 
