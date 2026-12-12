@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, like, or, sql } from 'drizzle-orm'
 import { diffPages } from '../../../shared/diff'
 import { ACTION_LABELS, AGENT_ACTIONS } from '../../../shared/agent/rules'
 import { RULE_PRESETS } from '../../../shared/agent/presets'
-import { agentChanges, agentTokens, auditEvents } from '../../db/schema'
+import { changes, agentTokens, auditEvents } from '../../db/schema'
 import { audit } from '../audit'
 import { readDoc, requirePage } from '../pages'
 import { readSitePartDoc, requireSitePart } from '../site-parts'
@@ -23,6 +23,7 @@ function requireAdmin(actor: ActingAs) {
 
 /** The token that made a change, wearing the admin's identity. For reading a change the way its token sees it. */
 function agentFor(ctx: ServiceCtx, admin: ActingAs, row: ChangeRow): SignedInAgent {
+  if (!row.tokenId) throw notFound('That change')
   return { token: requireAgentToken(ctx, row.tokenId), actor: admin }
 }
 
@@ -30,9 +31,9 @@ export function listAllChanges(ctx: ServiceCtx, admin: ActingAs, q: { status?: C
   requireAdmin(admin)
   const rows = ctx.db
     .select()
-    .from(agentChanges)
-    .where(and(eq(agentChanges.siteId, ctx.siteId), q.status ? eq(agentChanges.status, q.status) : undefined, q.tokenId ? eq(agentChanges.tokenId, q.tokenId) : undefined))
-    .orderBy(desc(agentChanges.createdAt))
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), q.status ? eq(changes.status, q.status) : undefined, q.tokenId ? eq(changes.tokenId, q.tokenId) : undefined))
+    .orderBy(desc(changes.createdAt))
     .limit(q.limit)
     .all()
   const names = tokenLabels(ctx)
@@ -40,7 +41,7 @@ export function listAllChanges(ctx: ServiceCtx, admin: ActingAs, q: { status?: C
   for (const r of rows) refreshChange(ctx, r)
   return rows.map((r) => {
     const row = requireChange(ctx, r.id)
-    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: names.get(row.tokenId) ?? 'Deleted token', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })) }
+    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: row.tokenId ? (names.get(row.tokenId) ?? 'Deleted token') : 'Builder', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })) }
   })
 }
 
@@ -103,7 +104,7 @@ export function previewForAdmin(ctx: ServiceCtx, admin: ActingAs, id: string) {
     const nowId = finished ? part.publishedVersionId : part.draftVersionId
     return { type: 'site_part' as const, id: part.id, title: part.label, kind: part.kind, doc: nowId ? readSitePartDoc(ctx, part, nowId) : null, hasBefore: !!(finished ? t.beforePublishedVersionId : part.publishedVersionId) }
   })
-  const tokenName = tokenLabels(ctx).get(fresh.tokenId) ?? 'Deleted token'
+  const tokenName = fresh.tokenId ? (tokenLabels(ctx).get(fresh.tokenId) ?? 'Deleted token') : 'Builder'
   const undoable = fresh.status === 'published' && !fresh.undoOf
   return { change: { id: fresh.id, title: fresh.title, status: fresh.status, reasonByAgent: fresh.reason, tokenId: fresh.tokenId, tokenName, createdAt: fresh.createdAt, publishedAt: fresh.publishedAt, undoOf: fresh.undoOf, decision: fresh.decision }, mode: finished ? ('after_publish' as const) : ('draft' as const), undoable, items }
 }

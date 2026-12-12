@@ -31,7 +31,8 @@ describe('migration 0008 agent changes without review', () => {
     insert(sqlite, 'agent_changes', { id: 'chg_published', token_id: 'tok_a', status: 'published' })
     insert(sqlite, 'agent_changes', { id: 'chg_open', token_id: 'tok_b', status: 'open' })
 
-    expect(runMigrations(sqlite, all)[0]).toBe(FILE)
+    const through = all.filter((m) => m.name <= FILE)
+    expect(runMigrations(sqlite, through)[0]).toBe(FILE)
 
     const status = (id: string) => (sqlite.prepare('SELECT status FROM agent_changes WHERE id = ?').get(id) as { status: string }).status
     expect(status('chg_review')).toBe('open')
@@ -39,7 +40,8 @@ describe('migration 0008 agent changes without review', () => {
     expect(status('chg_open')).toBe('open')
     const tokens = sqlite.prepare('SELECT always_allow_until AS until, always_allow_permanent AS permanent FROM agent_tokens').all()
     expect(tokens).toEqual([{ until: null, permanent: 0 }, { until: null, permanent: 0 }])
-    // Running again is a no-op.
+    // Later migrations (including the rename to `changes`) still apply cleanly; re-running is a no-op.
+    expect(runMigrations(sqlite, all).length).toBeGreaterThan(0)
     expect(runMigrations(sqlite, all)).toEqual([])
   })
 })

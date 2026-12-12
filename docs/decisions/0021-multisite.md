@@ -178,7 +178,7 @@ This is the status quo times N. It needs no code change, and gives up one login 
 
 #### `site.db` (per site, the existing schema, minus what moved)
 
-- Keeps: `pages`, `versions`, `draft_ops`, `templates`, `site_parts`, `brand_packs`, `media`, `media_crops`, `embeds`, `redirects`, `releases`, `jobs`, `reviews`, `review_comments`, `audit_events`, `ai_sessions`, `ai_messages`, `memory_entries`, `notifications`, `secrets`, `oauth_states`, `page_briefs`, `agent_tokens`, `agent_changes`, `agent_soul_proposals`, `agent_calls`, `plugins`, `plugin_files`, `plugin_settings`, `plugin_proposals`.
+- Keeps: `pages`, `versions`, `draft_ops`, `templates`, `site_parts`, `brand_packs`, `media`, `media_crops`, `embeds`, `redirects`, `releases`, `jobs`, `reviews`, `review_comments`, `audit_events`, `ai_sessions`, `ai_messages`, `memory_entries`, `notifications`, `secrets`, `oauth_states`, `page_briefs`, `agent_tokens`, `changes`, `agent_soul_proposals`, `agent_calls`, `plugins`, `plugin_files`, `plugin_settings`, `plugin_proposals`.
 - `sites` shrinks to one row: the site's own settings JSON, name, locale. `primary_domain` becomes a read-only cache of `install.db`'s primary domain, then goes away.
 - `users` becomes **`people`**: `id` (equal to the identity id), `display_name`, `email_snapshot`, `role_snapshot`, `status`. It exists so that existing foreign keys (ten foreign keys point at `users`) and audit screens keep working inside one file. It is written by the membership code, never by routes. Authority stays in `install.db`; a snapshot that drifts changes what a name looks like, not what anyone is allowed to do.
 - `sessions` and `auth_tokens` move out. `plugin_files` stays in the site file.

@@ -54,7 +54,7 @@ Three things made this a decision rather than a feature:
 ## Consequences
 
 - A new path prefix (`/agent/`) and, in production, a Cloudflare Access bypass for it. The risk accepted is a public endpoint guarded by a bearer token and rate limits.
-- Three tables (`agent_tokens`, `agent_changes`, `agent_calls`), migrations `0003_agent_gateway.sql` and `0004_agent_always_allow_permanent.sql`, and an `agent` actor type in the audit log.
+- Tables `agent_tokens`, `changes` (renamed from `agent_changes` in ADR 0029), `agent_calls`; migrations `0003_agent_gateway.sql` and `0004_agent_always_allow_permanent.sql`; and an `agent` actor type in the audit log.
 - Approval has a second legitimate source (a rule on a token) and a second one-step undo (an admin). ADR 0005 is amended.
 - A model that is instructed by page content can still do whatever its token's rules allow. The rules, not the model, are the control: keep rules narrow, keep the default (drafts for approval) for anything legal, and read the audit log.
 - A change that touches several pages queues one publish job per page or part. The decision is made once, but the jobs run one after another.
