@@ -1,5 +1,5 @@
 // Optional alert to an address the owner chooses (a chat webhook, an automation, a pager) when an agent publishes,
-// asks for review, is blocked or is paused. See ADR 0018.
+// is blocked or is paused. See ADR 0018. review_requested was removed with ADR 0005 (strip on read in shared/settings).
 //
 // Safety:
 //   - HTTPS only, no credentials in the address, no private, loopback or link-local destinations (checked again at send
@@ -12,7 +12,7 @@ import { createHmac } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
-import { readSettings } from '../../../shared/settings'
+import { AGENT_WEBHOOK_EVENTS, readSettings } from '../../../shared/settings'
 import { sites } from '../../db/schema'
 import { audit } from '../audit'
 import { deleteSecret, getSecret, hasSecret, secretKeyFromEnv, setSecret } from '../auth'
@@ -21,13 +21,11 @@ import { AppError, forbidden } from '../errors'
 import { enqueueJob, type JobHandler } from '../jobs'
 import { assertPublicDestination, checkPublicUrl, defaultResolver, type Resolver } from '../net-guard'
 
-// 'review_requested' is an old setting kept so saved settings still parse. It is never sent and not offered.
-export const WEBHOOK_EVENTS = ['published', 'review_requested', 'blocked', 'token_paused'] as const
+export const WEBHOOK_EVENTS = AGENT_WEBHOOK_EVENTS
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number] | 'test'
 
 export const WEBHOOK_EVENT_LABELS: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
   published: 'An agent published a change (or an admin undid one)',
-  review_requested: 'Old setting, never sent now',
   blocked: 'An agent tried something it may not do (a deny rule, no permission)',
   token_paused: 'A token was paused automatically after repeated blocked attempts',
 }
@@ -59,10 +57,18 @@ export function checkWebhookUrl(raw: string, opts: { allowHttp?: boolean } = {})
 export function webhookView(ctx: ServiceCtx) {
   const row = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
   const w = readSettings(row?.settings).agent.webhook
-  return { url: w.url, events: w.events, secretSet: hasSecret(ctx, 'agent_webhook'), allEvents: WEBHOOK_EVENTS.filter((key) => key !== 'review_requested').map((key) => ({ key, label: WEBHOOK_EVENT_LABELS[key] })) }
+  return { url: w.url, events: w.events, secretSet: hasSecret(ctx, 'agent_webhook'), allEvents: WEBHOOK_EVENTS.map((key) => ({ key, label: WEBHOOK_EVENT_LABELS[key] })) }
 }
 
-const configSchema = z.object({ url: z.string().max(500).nullable(), events: z.array(z.enum(WEBHOOK_EVENTS)).max(4), secret: z.string().min(8).max(200).nullable().optional() }).strict()
+const configSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+    const obj = { ...(raw as Record<string, unknown>) }
+    if (Array.isArray(obj.events)) obj.events = obj.events.filter((e) => e !== 'review_requested')
+    return obj
+  },
+  z.object({ url: z.string().max(500).nullable(), events: z.array(z.enum(WEBHOOK_EVENTS)).max(3), secret: z.string().min(8).max(200).nullable().optional() }).strict(),
+)
 
 function requireManager(actor: ActingAs) {
   if (!can(actor, 'settings.manage')) throw forbidden('Only admins can manage agent alerts.')

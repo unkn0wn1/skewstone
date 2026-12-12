@@ -31,14 +31,13 @@ function code(fn: () => unknown): string {
 describe('settings', () => {
   it('reads defaults, merges patches, validates ids, and is admin only', async () => {
     const s = setup()
-    expect(getSettings(s.ctx).settings.workflow).toEqual({})
     expect(getSettings(s.ctx).secretsSet).toEqual({ ai_api_key: false, cloudflare_token: false, google_oauth_client_secret: false })
     const next = updateSettings(s.ctx, s.admin, { name: 'Animal rescue', tracking: { ga4: 'G-ABC123XYZ' } })
     expect(next.name).toBe('Animal rescue')
     expect(next.settings.tracking).toEqual({ ga4: 'G-ABC123XYZ', gtm: null, plausible: null, cookiebot: null })
     updateSettings(s.ctx, s.admin, { tracking: { plausible: 'example.org' } })
     expect(getSettings(s.ctx).settings.tracking.ga4).toBe('G-ABC123XYZ')
-    expect(code(() => updateSettings(s.ctx, s.editor, { workflow: { selfApproval: true } }))).toBe('forbidden')
+    expect(code(() => updateSettings(s.ctx, s.editor, { name: 'Nope' }))).toBe('forbidden')
   })
 
   it('stores a sanitised robots.txt and rejects HTML', () => {
@@ -51,15 +50,28 @@ describe('settings', () => {
     s.sqlite.close()
   })
 
-  it('ignores a stored or patched selfApproval flag', async () => {
+  it('strips retired workflow.selfApproval on read and on patch', async () => {
     const s = setup()
-    const next = updateSettings(s.ctx, s.admin, { workflow: { selfApproval: true } })
-    expect(next.settings.workflow).toEqual({})
-    expect(getSettings(s.ctx).settings.workflow).toEqual({})
+    const { sites } = await import('../server/db/schema')
+    const { eq } = await import('drizzle-orm')
+    const { readSettings, settingsPatchSchema } = await import('../shared/settings')
+    s.ctx.db
+      .update(sites)
+      .set({ settings: { ...(s.ctx.db.select().from(sites).where(eq(sites.id, s.ctx.siteId)).get()!.settings as object), workflow: { selfApproval: true } } })
+      .where(eq(sites.id, s.ctx.siteId))
+      .run()
+    const loaded = getSettings(s.ctx).settings
+    expect('workflow' in loaded).toBe(false)
+    expect(readSettings({ workflow: { selfApproval: true }, titlePattern: '{page} | {site}' }).titlePattern).toBe('{page} | {site}')
+    const patched = settingsPatchSchema.parse({ workflow: { selfApproval: true }, name: 'Still ok' })
+    expect(patched).toEqual({ name: 'Still ok' })
+    const next = updateSettings(s.ctx, s.admin, { workflow: { selfApproval: true } } as never)
+    expect('workflow' in next.settings).toBe(false)
     const { page } = createPage(s.ctx, s.admin2, { title: 'Contact', template: 'standard' })
     applyPageOps(s.ctx, s.admin2, page.id, 0, [{ op: 'set_seo', description: 'How to reach us' }])
     const { reviewId } = publishPage(s.ctx, s.admin2, page.id)
     expect(reviewId).toBeTruthy()
+    expect(s.ctx.db.select().from(sites).all()).toBeTruthy()
     expect(s.ctx.db.select().from((await import('../server/db/schema')).pages).all().find((p) => p.id === page.id)?.workflowState).toBe('approved')
   })
 
@@ -71,11 +83,10 @@ describe('settings', () => {
     s.sqlite.close()
   })
 
-  it('queues one settings rebuild for a live site, and ignores mail, AI, workflow and embed providers', async () => {
+  it('queues one settings rebuild for a live site, and ignores mail, AI, and embed providers', async () => {
     const s = setup()
     await publishOnePage(s)
     expect(updateSettings(s.ctx, s.admin, { name: 'Test charity', primaryDomain: null, titlePattern: '{page} | {site}' }).rebuilding).toBe(false)
-    expect(updateSettings(s.ctx, s.admin, { workflow: { selfApproval: true } }).rebuilding).toBe(false)
     expect(updateSettings(s.ctx, s.admin, { allowedEmbedProviders: ['youtube'] }).rebuilding).toBe(false)
     expect(updateSettings(s.ctx, s.admin, { ai: { enabled: true } }).rebuilding).toBe(false)
     expect(updateSettings(s.ctx, s.admin, { mail: { from: 'noreply@example.org' } }).rebuilding).toBe(false)

@@ -66,7 +66,7 @@ export const GuiI = {
   setAgentAlerts: z
     .object({
       url: z.string().max(500).nullable(),
-      events: z.array(z.enum(['published', 'review_requested', 'blocked', 'token_paused'])).max(4),
+      events: z.array(z.enum(['published', 'blocked', 'token_paused'])).max(3),
       secret: z.string().min(8).max(200).nullable().optional(),
     })
     .strict(),

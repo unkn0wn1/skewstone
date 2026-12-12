@@ -30,8 +30,7 @@
 
 ### Low
 
-7. **`update_settings` still surfaces `workflow.selfApproval`** in schema paths though ADR 0005 removed approval. Confusing to agents if the field is ignored.
-   *Proposed fix:* Drop dead settings fields from the zod input in a settings cleanup PR.
+7. **`update_settings` still surfaces `workflow.selfApproval`** ~~in schema paths though ADR 0005 removed approval.~~ **Fixed** in #173 (pending): removed from schemas; strip on read / preprocess on patch.
 
 8. **Error usefulness is generally good** (`code`, `message`, `recovery`, `next` via `structuredError`). The contract asserts the forbidden shape once.
    *Proposed fix:* Extend the contract to sample manage validation errors for `recovery`.
@@ -168,7 +167,7 @@
 | `create_preview_link` | content | draft | `edit_sections` | snapshot | no | — |
 | `revoke_preview_link` | content | draft | `edit_sections` | exempt | no | — |
 | `get_settings` | site_admin | read | `manage_settings` | — | yes | — |
-| `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | nested camelCase (28): e.g. patch.primaryDomain, patch.titlePattern, patch.workflow.selfApproval |
+| `update_settings` | site_admin | manage | `manage_settings` | snapshot | yes | nested camelCase (27): e.g. patch.primaryDomain, patch.titlePattern, patch.allowedEmbedProviders |
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `set_agent_alerts` | site_admin | manage | `manage_settings` | snapshot | yes | — |
@@ -250,4 +249,4 @@
 4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).
 5. Multisite and domain MCP twins (finding 3, second slice).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
-7. Drop dead `selfApproval` settings fields (finding 7).
+7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173 pending).

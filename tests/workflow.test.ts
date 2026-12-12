@@ -130,7 +130,7 @@ describe('publish is the last gate', () => {
     expect(after.draftVersionId).not.toBe(after.publishedVersionId)
   })
 
-  it('a stored selfApproval setting is ignored and old pending reviews become drafts', async () => {
+  it('old pending reviews become drafts (approval era settled)', async () => {
     const s = setup()
     const page = ready(s)
     s.ctx.db.insert(reviews).values({

@@ -62,11 +62,12 @@ export function ga4SkippedBecauseGtm(tracking: { ga4?: string | null; gtm?: stri
   return filled(tracking.ga4) && filled(tracking.gtm)
 }
 
+/** Agent alert event names still offered and stored (ADR 0005 removed review_requested). */
+export const AGENT_WEBHOOK_EVENTS = ['published', 'blocked', 'token_paused'] as const
+
 export const siteSettingsSchema = z
   .object({
     titlePattern: z.string().trim().max(80).default('{page} | {site}'),
-    // selfApproval is ignored (removed 2 Dec 2026). Kept in the schema so old stored settings and old PATCH bodies still parse.
-    workflow: z.object({ selfApproval: z.boolean().optional() }).strict().default({}),
     allowedEmbedProviders: z.array(z.enum(EMBED_PROVIDER_KEYS)).optional(),
     tracking: trackingSchema.default({ ga4: null, gtm: null, plausible: null, cookiebot: null }),
     /** Owner choices that used to be hard rules (shared/choices.ts). */
@@ -75,9 +76,9 @@ export const siteSettingsSchema = z
     agent: z
       .object({
         paused: z.boolean().default(false),
-        /** Optional alert to an address you choose when an agent publishes, asks for review, is blocked or is paused (ADR 0018). Changed through /api/v1/agent/webhook. The signing secret is stored encrypted, not here. */
+        /** Optional alert to an address you choose when an agent publishes, is blocked or is paused (ADR 0018). Changed through /api/v1/agent/webhook. The signing secret is stored encrypted, not here. */
         webhook: z
-          .object({ url: z.string().max(500).nullable().default(null), events: z.array(z.enum(['published', 'review_requested', 'blocked', 'token_paused'])).max(4).default(['published', 'blocked', 'token_paused']) })
+          .object({ url: z.string().max(500).nullable().default(null), events: z.array(z.enum(AGENT_WEBHOOK_EVENTS)).max(3).default(['published', 'blocked', 'token_paused']) })
           .strict()
           .default({ url: null, events: ['published', 'blocked', 'token_paused'] }),
       })
@@ -129,13 +130,34 @@ export const siteSettingsSchema = z
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>
 
+/**
+ * Drop approval-era fields ADR 0005 retired so old stored JSON and old PATCH bodies
+ * still load (strip on read / before parse; never crash).
+ */
+export function stripRetiredSettings(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const obj = { ...(raw as Record<string, unknown>) }
+  delete obj.workflow
+  if (obj.agent && typeof obj.agent === 'object' && !Array.isArray(obj.agent)) {
+    const agent = { ...(obj.agent as Record<string, unknown>) }
+    if (agent.webhook && typeof agent.webhook === 'object' && !Array.isArray(agent.webhook)) {
+      const webhook = { ...(agent.webhook as Record<string, unknown>) }
+      if (Array.isArray(webhook.events)) {
+        webhook.events = webhook.events.filter((e) => e !== 'review_requested')
+      }
+      agent.webhook = webhook
+    }
+    obj.agent = agent
+  }
+  return obj
+}
+
 /** What PATCH /settings accepts: any subset, one level of nesting merged. */
-export const settingsPatchSchema = z
+const settingsPatchObject = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
     primaryDomain: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]{3,253}$/, 'Just the domain, like example.org.').nullable().optional(),
     titlePattern: z.string().trim().max(80).optional(),
-    workflow: z.object({ selfApproval: z.boolean().optional() }).strict().optional(),
     allowedEmbedProviders: z.array(z.enum(EMBED_PROVIDER_KEYS)).optional(),
     tracking: trackingSchema.partial().optional(),
     choices: choicesSchema.optional(),
@@ -173,15 +195,19 @@ export const settingsPatchSchema = z
   })
   .strict()
 
-export type SettingsPatch = z.infer<typeof settingsPatchSchema>
+/** Preprocess strips retired approval-era keys (workflow.selfApproval) so old clients do not fail. */
+export const settingsPatchSchema = z.preprocess(stripRetiredSettings, settingsPatchObject)
+
+export type SettingsPatch = z.infer<typeof settingsPatchObject>
 
 /** Read stored settings leniently: unknown or broken values fall back to defaults rather than failing. */
 export function readSettings(raw: unknown): SiteSettings {
-  const parsed = siteSettingsSchema.safeParse(raw ?? {})
+  const cleaned = stripRetiredSettings(raw ?? {})
+  const parsed = siteSettingsSchema.safeParse(cleaned)
   if (parsed.success) return normaliseSettings(parsed.data)
   const base = siteSettingsSchema.parse({})
-  if (raw && typeof raw === 'object') {
-    for (const [key, value] of Object.entries(raw)) {
+  if (cleaned && typeof cleaned === 'object') {
+    for (const [key, value] of Object.entries(cleaned as Record<string, unknown>)) {
       const one = siteSettingsSchema.shape[key as keyof SiteSettings]?.safeParse(value)
       if (one?.success) (base as Record<string, unknown>)[key] = one.data
     }
@@ -191,7 +217,8 @@ export function readSettings(raw: unknown): SiteSettings {
 
 export function mergeSettings(current: SiteSettings, patch: Omit<SettingsPatch, 'name' | 'primaryDomain'>): SiteSettings {
   const next: Record<string, unknown> = cloneDraft(current)
-  for (const [key, value] of Object.entries(patch)) {
+  const cleaned = stripRetiredSettings(patch) as Record<string, unknown>
+  for (const [key, value] of Object.entries(cleaned)) {
     if (value === undefined) continue
     const cur = next[key]
     next[key] = value && typeof value === 'object' && !Array.isArray(value) && cur && typeof cur === 'object' ? { ...cur, ...value } : value
@@ -200,6 +227,5 @@ export function mergeSettings(current: SiteSettings, patch: Omit<SettingsPatch, 
 }
 
 function normaliseSettings(settings: SiteSettings): SiteSettings {
-  // Drop the retired self-approval flag so it is not written back to old databases.
-  return { ...settings, workflow: {}, ai: normaliseAiSettings(settings.ai) }
+  return { ...settings, ai: normaliseAiSettings(settings.ai) }
 }

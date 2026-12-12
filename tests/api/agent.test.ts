@@ -36,7 +36,7 @@ beforeAll(async () => {
   server = await startServer({ SITEBUILDER_AGENT_GATEWAY: '1' })
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
-  expect((await admin.patch('/settings', { workflow: { selfApproval: true } })).status).toBe(200)
+  expect((await admin.patch('/settings', { previewLinks: { enabled: false } })).status).toBe(200)
   const created = await admin.post('/pages', { title: 'Partners', template: 'standard' })
   pageId = created.body.page.id
   const e = await admin.post(`/pages/${pageId}/ops`, { baseRevision: 0, ops: [{ op: 'set_seo', description: 'Our partners' }, { op: 'add_block', block: { type: 'RichText', props: { content: para('our partner') } } }] })
