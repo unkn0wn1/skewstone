@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { OPERATIONS, inputJsonSchema } from '../../server/services/agent/operations'
 import { Client as ApiClient } from './client'
-import { ADMIN_EMAIL, PASSWORD, startServer, type TestServer } from './server'
+import { ADMIN_EMAIL, PASSWORD, lastEmail, startServer, tokenFrom, type TestServer } from './server'
 
 const PREVIEW_ORIGIN = 'https://preview.example.org'
 const REASON = 'MCP contract test: the owner asked for this change.'
@@ -401,5 +401,141 @@ describe('MCP contract over Streamable HTTP', () => {
       await client.close()
       await transport.close()
     }
+  })
+})
+
+// ADR 0031: a token is its person. One person, publisher on the first site and admin on Harbour, nothing on Canal; one
+// token; the site is picked by the URL, as in the builder. On a multisite install every site, the first too, is /agent/s/<slug>/.
+describe('one person, one token, several sites (ADR 0031)', () => {
+  const KATE = 'kate.multisite@example.org'
+  let ms: TestServer
+  let kateSecret = ''
+  let firstSiteOnly = ''
+  let pagePathA = ''
+  let first = ''
+
+  async function connectAt(secret: string, site: string) {
+    const client = new Client({ name: 'skewstone-mcp-contract', version: '1.0.0' })
+    const transport = new StreamableHTTPClientTransport(new URL(`${ms.baseUrl}/agent/s/${site}/mcp?tools=all`), {
+      requestInit: { headers: { authorization: `Bearer ${secret}` } },
+    })
+    await client.connect(transport)
+    return { client, transport, async close() { await client.close(); await transport.close() } }
+  }
+
+  /** A bare MCP initialize, to see the HTTP answer when sign-in is refused. */
+  async function initialize(secret: string, site: string | null) {
+    const res = await fetch(`${ms.baseUrl}/agent${site ? `/s/${site}` : ''}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'probe', version: '1' } } }),
+    })
+    return { status: res.status, body: (await res.json()) as { error?: { code: string; message: string } } }
+  }
+
+  beforeAll(async () => {
+    ms = await startServer({ SITEBUILDER_AGENT_GATEWAY: '1', SITEBUILDER_MULTISITE: '1' })
+    const op = new ApiClient(ms.baseUrl)
+    await op.login(ADMIN_EMAIL, PASSWORD)
+    // A published page on the first site.
+    const page = await op.post('/pages', { title: 'Two sites', template: 'standard' })
+    pagePathA = page.body.page.path
+    const text = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello from the first site.' }] }] }
+    expect((await op.post(`/pages/${page.body.page.id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: text } } }] })).status).toBe(200)
+    expect((await op.job((await op.post(`/pages/${page.body.page.id}/publish`, {})).body.jobId)).state).toBe('done')
+    // Kate: invited by email as a publisher on the first site, as today.
+    expect((await op.post('/users', { email: KATE, name: 'Kate', role: 'publisher' })).status).toBe(200)
+    let invite = ''
+    for (let i = 0; i < 100 && !invite; i++) {
+      await new Promise((r) => setTimeout(r, 100))
+      try {
+        invite = tokenFrom(lastEmail(ms.outbox, KATE).text)
+      } catch {}
+    }
+    const accepted = await new ApiClient(ms.baseUrl).post('/auth/invite/accept', { token: invite, name: 'Kate', password: PASSWORD })
+    expect(accepted.status).toBe(200)
+    // Harbour, where she is an admin, and Canal, where she has nothing.
+    expect((await op.post('/sites', { name: 'Harbour', slug: 'harbour' })).status).toBe(201)
+    expect((await op.post('/sites', { name: 'Canal', slug: 'canal' })).status).toBe(201)
+    const added = await op.post('/s/harbour/users', { email: KATE, name: 'Kate', role: 'admin' })
+    expect(added.status).toBe(200)
+    expect(added.body.existing).toBe(true)
+
+    const kate = new ApiClient(ms.baseUrl)
+    await kate.login(KATE, PASSWORD)
+    const sites = (await kate.get('/sites')).body.sites as { id: string; slug: string; role: string }[]
+    expect(sites.map((x) => [x.slug, x.role])).toEqual([[sites[0]!.slug, 'publisher'], ['harbour', 'admin']])
+    first = sites[0]!.slug
+    // Her own token, made on the first site where she is a publisher: no site list, so every site she can open.
+    const made = await kate.post(`/users/${accepted.body.user.id}/tokens`, { name: 'Kate\'s Claude' })
+    expect(made.status).toBe(200)
+    expect(made.body.token.siteIds).toBeNull()
+    kateSecret = made.body.secret
+    const limited = await kate.post('/s/harbour/agent/tokens', { name: 'First site only', siteIds: [sites[0]!.id] })
+    expect(limited.status).toBe(200)
+    firstSiteOnly = limited.body.secret
+  }, 120_000)
+
+  afterAll(async () => {
+    await ms?.stop()
+  })
+
+  it('publishes on the first site, where she is a publisher', async () => {
+    const a = await connectAt(kateSecret, first)
+    try {
+      const you = (await a.client.callTool({ name: 'get_site', arguments: {} })).structuredContent as { you: { owner_role: string } }
+      expect(you.you.owner_role).toBe('publisher')
+      const edited = await a.client.callTool({ name: 'edit_text', arguments: { path: pagePathA, find: 'Hello from the first site.', replace: 'Hello from Kate.', reason: REASON } })
+      expect(edited.isError).toBeFalsy()
+      const changeId = (edited.structuredContent as { change: { id: string } }).change.id
+      expect((await a.client.callTool({ name: 'publish_change', arguments: { change_id: changeId } })).isError).toBeFalsy()
+      let status = ''
+      for (let i = 0; i < 60 && status !== 'published'; i++) {
+        status = ((await a.client.callTool({ name: 'get_change', arguments: { change_id: changeId } })).structuredContent as { change: { status: string } }).change.status
+        if (status !== 'published') await new Promise((r) => setTimeout(r, 200))
+      }
+      expect(status).toBe('published')
+    } finally {
+      await a.close()
+    }
+  })
+
+  it('runs an admin operation on Harbour, and the same operation is forbidden on the first site', async () => {
+    const b = await connectAt(kateSecret, 'harbour')
+    const a = await connectAt(kateSecret, first)
+    try {
+      expect(((await b.client.callTool({ name: 'get_site', arguments: {} })).structuredContent as { you: { owner_role: string } }).you.owner_role).toBe('admin')
+      const onB = await b.client.callTool({ name: 'update_settings', arguments: { patch: { name: 'Harbour Trust' }, reason: REASON } })
+      expect(onB.isError).toBeFalsy()
+      const onA = await a.client.callTool({ name: 'update_settings', arguments: { patch: { name: 'Nope' }, reason: REASON } })
+      expect(onA.isError).toBe(true)
+      expect((onA.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+      const names = async (c: Client) => new Set((await c.listTools()).tools.map((t) => t.name))
+      expect((await names(b.client)).has('update_settings')).toBe(true)
+      expect((await names(a.client)).has('update_settings')).toBe(false)
+    } finally {
+      await a.close()
+      await b.close()
+    }
+  })
+
+  it('is forbidden on a site where she has no membership', async () => {
+    const r = await initialize(kateSecret, 'canal')
+    expect(r.status).toBe(403)
+    expect(r.body.error).toMatchObject({ code: 'forbidden' })
+    expect(r.body.error!.message).toMatch(/no access to this site/)
+  })
+
+  it('a token limited to the first site is refused on Harbour', async () => {
+    const refused = await initialize(firstSiteOnly, 'harbour')
+    expect(refused.status).toBe(403)
+    expect(refused.body.error!.message).toMatch(/limited to other sites/)
+    expect((await initialize(firstSiteOnly, first)).status).toBe(200)
+  })
+
+  it('the un-prefixed address names the site to use instead', async () => {
+    const r = await initialize(kateSecret, null)
+    expect(r.status).toBe(410)
+    expect(r.body.error!.message).toContain(`/agent/s/${first}/mcp`)
   })
 })

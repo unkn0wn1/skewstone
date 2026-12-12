@@ -34,6 +34,7 @@ READING TOOL DESCRIPTIONS
 
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
+- This connection is for one site, the one in its address. Your owner's role can differ on other sites. To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
 - DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
@@ -2151,7 +2152,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/update`.
 | `user_id` | string (max 80 chars) | yes | The user id from list_users. |
 | `role` | one of "publisher", "editor", "admin", "none" | no | publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only). |
 | `is_operator` | boolean | no | The operator flag (god mode). Only an operator owner may set or clear it. |
-| `status` | one of "active", "deactivated" | no | active or deactivated (for a user); active or paused (for a token). |
+| `status` | one of "active", "deactivated" | no | active or deactivated. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -2179,12 +2180,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-List the agent tokens: name, access, rules, status. Never the secrets. Returns every agent token with its owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.
+List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.
 Use when: Before changing or revoking a token.
 Not when: You want your own permissions (get_site).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `tokens` (id, name, prefix, access, status, rules, limits, expiresAt, lastUsedAt, this_token).
+Returns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).
 Example: {}
 ```
 
@@ -2205,7 +2206,8 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 | `expires_at` | any | no | When the token stops working (ISO date and time), or null for never. |
 | `ip_allow` | any | no | IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere. |
 | `limits` | object | no | Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day. |
-| `status` | one of "active", "paused" | no | active or deactivated (for a user); active or paused (for a token). |
+| `status` | one of "active", "paused" | no | active or paused. |
+| `site_ids` | any | no | Sites it may be used on. null: all the owner's. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -2234,6 +2236,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/create`.
 | `owner_user_id` | string (max 80 chars) | no | The user the token acts as (from list_users). Leave out for your own owner. |
 | `access` | one of "read", "draft" (default "draft") | no | read (cannot change anything) or draft (acts as its owner). |
 | `expires_in_days` | any (default 90) | no | Days until the token stops working. Default 90. null for never. |
+| `site_ids` | any | no | Sites it may be used on. null: all the owner's. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI

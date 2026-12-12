@@ -594,9 +594,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'list_tokens', action: 'manage_tokens', read: true, path: '/manage/tokens', input: none,
     run: (ctx, agent) => ({ tokens: listAgentTokens(ctx, actorOf(agent)).map((t) => ({ ...t, this_token: t.id === agent.token.id })) }),
     summary: 'List the agent tokens: name, access, rules, status. Never the secrets.',
-    what: 'Returns every agent token with its owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.',
+    what: 'Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.',
     use: 'Before changing or revoking a token.', not: 'You want your own permissions (get_site).',
-    returns: '`tokens` (id, name, prefix, access, status, rules, limits, expiresAt, lastUsedAt, this_token).', example: {},
+    returns: '`tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).', example: {},
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,

@@ -4,7 +4,7 @@
 
 ## Conventions
 
-- Base path **`/api/v1`**. JSON in and out, UTF-8. On a multisite install ([16-operations.md](16-operations.md#multisite)) every route except sign-in, sign-out, invite, password and the site list is also under **`/api/v1/s/<slug>/`** for another site (for example `/api/v1/s/harbour/pages`); `/api/v1` alone is the first site. A site the person is not a member of answers 404.
+- Base path **`/api/v1`**. JSON in and out, UTF-8. On a multisite install ([16-operations.md](16-operations.md#multisite)) every route except sign-in, sign-out, invite, password and the site list is also under **`/api/v1/s/<slug>/`** for another site (for example `/api/v1/s/harbour/pages`); `/api/v1` alone is the first site. A site the person is not a member of answers 404. The agent gateway picks its site the same way: `/agent/s/<slug>/mcp` and `/agent/s/<slug>/v1/…`, the first site included (the un-prefixed `/agent/…` answers 410 with the address to use). One AI token works on every site its person can open, with their role there, unless it is limited to some sites (`siteIds`); see [ADR 0031](decisions/0031-person-scoped-tokens.md).
 - **Auth:** a session cookie (`sb_session`, `HttpOnly`, `Secure`, `SameSite=Strict`). No tokens in local storage.
 - **CSRF:** cookies are `SameSite=Strict`, and every request that changes something must have an `Origin` header matching the builder's own origin.
 - **Validation:** Zod on the op's input inside `invoke` (routes do not re-implement domain checks).
@@ -31,7 +31,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | --- | --- | --- |
 | 400 | `validation_failed` | Body or query failed validation, or a section failed its schema or template rules |
 | 401 | `unauthenticated` | No valid session |
-| 403 | `forbidden` | Role, task or target does not allow it |
+| 403 | `forbidden` | Role, task or target does not allow it. For an AI token, also: its owner has no access to this site, or the token is limited to other sites |
 | 403 | `csrf` | Missing or wrong `Origin` |
 | 404 | `not_found` | No such thing on this site |
 | 409 | `conflict` | Someone else changed the same thing since `baseRevision` (body includes `current` and `conflicts`) |
@@ -61,9 +61,11 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `POST /users` | Admin | Invite a user with a role. On the first site this sends an email. On any other site, a brand-new person gets `inviteUrl` (a one-time `/invite#token=…` link, valid 7 days, shown once); someone who already has an account is added and can sign in. `isOperator: true`, or the role `none` (an operator with no site role), needs an operator and is only accepted on the first site: anyone else gets 403 |
 | `PATCH /users/:id` | Admin | Change role or status. Setting or clearing `isOperator`, or setting the role `none`, needs an operator: anyone else gets 403, including on their own account |
 | `GET /users/:id/tokens` | Admin, or the person | A person's AI tokens that are not revoked (metadata only, never a secret) |
-| `POST /users/:id/tokens` | Admin, or the person for themselves | Issue an AI token that acts as that person. Body `{ name?, access?: "read" \| "draft" }`. The secret is in the reply once. A deactivated person gets none |
-| `POST /agent/tokens/:id/regenerate` | Admin, or the token's person | New secret for the same token; the old one stops at once. The secret is in the reply once |
-| `DELETE /agent/tokens/:id` | Admin, or the token's person | Revoke a token |
+| `POST /users/:id/tokens` | Admin, or the person for themselves | Issue an AI token that acts as that person. Body `{ name?, access?: "read" \| "draft" }`. The secret is in the reply once. A deactivated person gets none. Your own token works on every site you can open; one made for someone else is limited to this site |
+| `POST /agent/tokens` | Signed in for yourself; Admin for someone else | Create a token. `siteIds` limits it to some of its owner's sites (`null` or left out: all of them). A token for someone else always has a list (this site when left out), and its maker needs management rights on every site in it |
+| `PATCH /agent/tokens/:id` | Admin | Change a token, `siteIds` included. Changing someone else's token needs management rights on every site it reaches, before and after, and it stays limited. A token cannot change its own list |
+| `POST /agent/tokens/:id/regenerate` | Admin, or the token's person | New secret for the same token; the old one stops at once. The secret is in the reply once. Rotating someone else's unlimited token fixes its list to the sites it reaches now, all of which you must manage |
+| `DELETE /agent/tokens/:id` | Admin, or the token's person | Revoke a token. The person can always revoke their own; an admin needs management rights on every site it reaches |
 | `GET /sites` | Signed in | The sites the person can switch to (all of them for a platform operator); empty without multisite |
 | `POST /sites` | Platform operator | Create a site: `{ name, slug? }`. The creator becomes its first admin. This is also the Settings, Sites screen. Answers `not_set_up` unless multisite is on |
 

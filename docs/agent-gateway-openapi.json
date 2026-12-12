@@ -8559,7 +8559,7 @@
                     "type": "boolean"
                   },
                   "status": {
-                    "description": "active or deactivated (for a user); active or paused (for a token).",
+                    "description": "active or deactivated.",
                     "type": "string",
                     "enum": [
                       "active",
@@ -8596,7 +8596,7 @@
       "get": {
         "operationId": "list_tokens",
         "summary": "List the agent tokens: name, access, rules, status. Never the secrets.",
-        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns every agent token with its owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, expiresAt, lastUsedAt, this_token).\nExample: {}",
+        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -8607,7 +8607,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`tokens` (id, name, prefix, access, status, rules, limits, expiresAt, lastUsedAt, this_token).",
+            "description": "`tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).",
             "content": {
               "application/json": {
                 "schema": {
@@ -8894,8 +8894,7 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        "format": "date-time"
                       },
                       {
                         "type": "null"
@@ -8947,11 +8946,27 @@
                     "additionalProperties": false
                   },
                   "status": {
-                    "description": "active or deactivated (for a user); active or paused (for a token).",
+                    "description": "active or paused.",
                     "type": "string",
                     "enum": [
                       "active",
                       "paused"
+                    ]
+                  },
+                  "site_ids": {
+                    "description": "Sites it may be used on. null: all the owner's.",
+                    "anyOf": [
+                      {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "reason": {
@@ -9075,6 +9090,22 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 3650
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "site_ids": {
+                    "description": "Sites it may be used on. null: all the owner's.",
+                    "anyOf": [
+                      {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       },
                       {
                         "type": "null"

@@ -11,9 +11,10 @@
   make one for you from **Settings, Users, AI access**. You can also use `npm run agent-token -- create --name ... --preset drafts`.
   It starts `sbt_`, acts as its person with their role on this site, and is shown **once** (only a hash is stored, so a
   lost one is regenerated, not recovered).
-- The MCP address: `https://<builder host>/agent/mcp`. REST is at `/agent/v1`. On a multisite install, a site other than
-  the first has its own address, `https://<builder host>/agent/s/<slug>/mcp` (REST `/agent/s/<slug>/v1`), and needs a
-  token made on that site; a token from another site gets `401`. The setup line in the builder shows the right one.
+- The MCP address: `https://<builder host>/agent/mcp`. REST is at `/agent/v1`. On a multisite install every site, the
+  first included, has its own address, `https://<builder host>/agent/s/<slug>/mcp` (REST `/agent/s/<slug>/v1`). Your
+  token works on every site you can open, with your role there; add one connection per site. On a site you cannot open
+  it gets `403`. The setup line in the builder shows the right address.
 
 ## Claude Code
 
