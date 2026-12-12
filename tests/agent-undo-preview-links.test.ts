@@ -1,4 +1,4 @@
-// ADR 0029: preview-link writes are undoable via admin undo.
+// ADR 0029: create_preview_link is snapshot-undoable (undo revokes). Revokes are credential-exempt.
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { changes, previewLinks } from '../server/db/schema'
@@ -50,29 +50,15 @@ describe('preview link snapshot undo', () => {
     expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
   })
 
-  it('GUI: revoke_preview_link then admin undo clears revokedAt', async () => {
+  it('GUI: revoke_preview_link does not write a snapshot change', async () => {
     const { w, pageId } = await ready()
     const created = invoke(w.ctx, guiPrincipal(w.admin), 'create_preview_link', {
       subjectType: 'page',
       subjectId: pageId,
     }) as { link: { id: string } }
+    const before = w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().length
     invoke(w.ctx, guiPrincipal(w.admin), 'revoke_preview_link', { link_id: created.link.id })
     expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, created.link.id)).get()!.revokedAt).toBeTruthy()
-    const row = lastSnapshot(w.ctx, 'revoke_preview_link')
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore the share link.' })
-    expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, created.link.id)).get()!.revokedAt).toBeNull()
-  })
-
-  it('GUI: revoke_all_preview_links then admin undo restores prior active links', async () => {
-    const { w, pageId } = await ready()
-    const a = invoke(w.ctx, guiPrincipal(w.admin), 'create_preview_link', { subjectType: 'page', subjectId: pageId }) as { link: { id: string } }
-    const b = invoke(w.ctx, guiPrincipal(w.admin), 'create_preview_link', { subjectType: 'page', subjectId: pageId }) as { link: { id: string } }
-    invoke(w.ctx, guiPrincipal(w.admin), 'revoke_all_preview_links', {})
-    expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, a.link.id)).get()!.revokedAt).toBeTruthy()
-    expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, b.link.id)).get()!.revokedAt).toBeTruthy()
-    const row = lastSnapshot(w.ctx, 'revoke_all_preview_links')
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore all share links.' })
-    expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, a.link.id)).get()!.revokedAt).toBeNull()
-    expect(w.ctx.db.select().from(previewLinks).where(eq(previewLinks.id, b.link.id)).get()!.revokedAt).toBeNull()
+    expect(w.ctx.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().length).toBe(before)
   })
 })

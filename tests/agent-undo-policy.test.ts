@@ -15,6 +15,7 @@ describe('undo policy on the registry (ADR 0029)', () => {
     for (const o of all) {
       if (o.level === 'read') {
         expect(o.undo, `${o.name} is read and must not declare undo`).toBeUndefined()
+        expect(o.revokesCredential, `${o.name} is read and must not set revokesCredential`).toBeUndefined()
         continue
       }
       expect(o.undo, `${o.name} (${o.level}) is missing undo`).toBeTruthy()
@@ -48,23 +49,31 @@ describe('undo policy on the registry (ADR 0029)', () => {
     }
   })
 
-  it('never marks credential-revoking ops as snapshot (would restore a revoked secret)', () => {
-    // Same class as token revoke: undoing must not silently put a credential back.
-    const credentialRevoking = new Set([
-      'revoke_token',
-      'rotate_token',
-      'create_token',
-      'disconnect_google_mail',
-      'disconnect_xai_login',
-      'reset_user_totp',
-      'create_backup_key',
-    ])
-    const byName = new Map(allRegisteredOperations().map((o) => [o.name, o]))
-    for (const name of credentialRevoking) {
-      const o = byName.get(name)
-      expect(o, name).toBeTruthy()
-      expect(o!.level, name).not.toBe('read')
-      expect(o!.undo?.kind, `${name} must be exempt, not snapshot`).toBe('exempt')
+  it('forces exempt undo on every revokesCredential op (structural; no hand-kept name list)', () => {
+    const flagged = mutating(allRegisteredOperations()).filter((o) => o.revokesCredential === true)
+    expect(flagged.map((o) => o.name).sort()).toEqual(
+      [
+        'create_backup_key',
+        'create_token',
+        'disconnect_google_mail',
+        'disconnect_xai_login',
+        'issue_user_token',
+        'reset_user_totp',
+        'revoke_all_preview_links',
+        'revoke_preview_link',
+        'revoke_token',
+        'rotate_token',
+        'update_token',
+      ].sort(),
+    )
+    for (const o of flagged) {
+      expect(o.undo.kind, `${o.name} revokesCredential ⇒ exempt`).toBe('exempt')
+    }
+    // Snapshot undo must never claim to revoke a credential (would restore it on undo).
+    for (const o of mutating(allRegisteredOperations())) {
+      if (o.undo.kind === 'snapshot') {
+        expect(o.revokesCredential, `${o.name} is snapshot and must not set revokesCredential`).not.toBe(true)
+      }
     }
   })
 })
