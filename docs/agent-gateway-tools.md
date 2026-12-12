@@ -182,6 +182,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
 | [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
+| [`admin_undo_change`](#admin_undo_change) | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
 
 ## get_site
 
@@ -3086,6 +3087,32 @@ Returns: `revoked`.
 Example: {}
 ```
 
+## admin_undo_change
+
+**Undo a published change as an admin (any principal).**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/changes/admin-undo`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_id` | string (max 80 chars) | yes | The published change id to undo (any principal). |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Undo a published change as an admin (any principal). Publishes the undo immediately as the admin owner. Bypasses the original token's deny rules. Refused if later publishes conflict.
+Use when: An admin (or admin token) needs to take back another principal's published change.
+Not when: You own the change: use undo_change.
+Effect: LIVE. The prior content returns (or new pages go offline). Audited as admin undo.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: `undoChangeId`, `published`, `pagesTakenOffline`, `original`.
+Errors: forbidden: Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes. conflict: Later publishes touched the same pages; roll the site back or edit anew.
+Example: {"change_id":"chg_01K...","reason":"The owner asked to reverse that agent publish."}
+```
+
 ## Errors
 
 | Code | HTTP | Meaning | What to do |
@@ -3266,7 +3293,7 @@ GOAL: the site says what it said before change {change_id}.
 4. The undo is a new change published like any other: result.undo_goes_live true = going live now (confirm with get_change on the new change).
 5. Tell the person: it is undone or waiting, the id of the new change.
 
-You can only undo changes made with your own token. An admin can undo any change from the builder.
+You can only undo changes made with your own token. An admin (or admin token) uses admin_undo_change for another principal's publish.
 ```
 
 ### Menu items and the site-wide banner

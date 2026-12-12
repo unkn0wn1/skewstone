@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `109` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `110` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested settings camelCase is noted in the inventory but not failed in the contract test (top-level MCP fields must be snake_case).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **This PR does not fix the findings below** except what the contract needs to pass honestly.
@@ -10,8 +10,7 @@
 
 ### High
 
-1. **`admin_undo_change` is GUI-only.** MCP exposes `undo_change` for a token's own published changes. An admin cannot undo another principal's change over MCP. That breaks ADR 0005 full equality of tools.
-   *Proposed fix:* Promote `admin_undo_change` onto `OPERATIONS` with the same `manage_settings` / `can()` gate as the GUI.
+1. **`admin_undo_change` is GUI-only.** ~~MCP exposes `undo_change` for a token's own published changes. An admin cannot undo another principal's change over MCP.~~ **Fixed** in PR (see CHANGELOG): shared `ADMIN_OPERATIONS` op with `settings.manage` / `can()`; GUI calls the same op.
 
 2. **Nested camelCase in MCP input schemas.** `update_settings.patch.*`, token rule `targets.pageTemplates` / `pagePaths` / `siteParts`, and `define_page_type.rules.*` mirror stored JSON. Agents see mixed casing against the snake_case MCP rule.
    *Proposed fix:* Accept snake_case aliases on MCP (zod preprocess) while keeping stored settings camelCase, or document an explicit exception for settings-shaped patches.
@@ -46,7 +45,7 @@
 | `GuiContentI.listPreviewLinks` | `listPreviewLinksAgent` | same | same |
 | `GuiContentI.createPage` (`parentId`, no `reason`) | `create_page` (`parent_path` / page type, `reason`) | different fields | No. Different identifiers and MCP requires `reason`. |
 | `GuiContentI.publishPage` | `publish_change` (change-scoped) | different model | No. GUI publishes a page; MCP publishes a change. |
-| `admin_undo_change` (GUI only) | `undo_change` (own changes) | — | Different rights. Expose `admin_undo_change` on MCP for ADR 0005. |
+| ~~`admin_undo_change` (GUI only)~~ | `admin_undo_change` (MCP + GUI) / `undo_change` (own) | snake | **Fixed:** one shared ADMIN op; GUI wired via `allowGui`. |
 
 ## GUI-only operations (parity gaps)
 
@@ -76,7 +75,7 @@
 | `get_page_version` | none | Read one sealed page version. |
 | `list_agent_changes` | none | List all agent changes for admins. |
 | `get_agent_change` | none | Read one agent change as an admin. |
-| `admin_undo_change` | near: `undo_change` | Undo a published change as an admin. |
+| ~~`admin_undo_change`~~ | `admin_undo_change` on MCP | **Fixed:** promoted to ADMIN_OPERATIONS. |
 | `restore_page_from_bin` | none | Restore a page from the bin by undoing its delete. |
 | `preview_agent_change` | none | Preview an agent change for admins. |
 | `list_reviews` | none | List reviews visible to this person. |
@@ -231,6 +230,7 @@
 | `create_backup` | site_admin | manage | `manage_backups` | exempt | yes | — |
 | `get_job` | site_admin | read | `—` | — | yes | — |
 | `revoke_all_preview_links` | site_admin | manage | `manage_settings` | exempt | yes | — |
+| `admin_undo_change` | site_admin | manage | `manage_settings` | exempt | yes | — |
 
 <!-- inventory:end -->
 
@@ -238,14 +238,14 @@
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 109 |
-| ADMIN_OPERATIONS (subset) | 62 |
-| GUI_ONLY_OPERATIONS | 57 |
+| OPERATIONS (MCP/REST) | 110 |
+| ADMIN_OPERATIONS (subset) | 63 |
+| GUI_ONLY_OPERATIONS | 56 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 ## Proposed follow-up PRs
 
-1. Expose `admin_undo_change` on MCP (finding 1).
+1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (PR pending number).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
 4. MCP twins for soul proposals and media suggest/crop (finding 3, first slice).

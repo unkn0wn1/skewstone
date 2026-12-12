@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **109** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **110** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -117,5 +117,6 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **109** o
 | `POST` | `/manage/backups/create` | Start a backup now. |
 | `GET` | `/manage/job` | Check a background job (a backup, a publish, an email). |
 | `POST` | `/preview-links/revoke-all` | Revoke every preview link on the site. |
+| `POST` | `/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
 
 The same operations are the tools in [Tools](/reference/tools). Nothing here is copied by hand.

@@ -12291,6 +12291,101 @@
           }
         }
       }
+    },
+    "/manage/changes/admin-undo": {
+      "post": {
+        "operationId": "admin_undo_change",
+        "summary": "Undo a published change as an admin (any principal).",
+        "description": "Undo a published change as an admin (any principal). Publishes the undo immediately as the admin owner. Bypasses the original token's deny rules. Refused if later publishes conflict.\nUse when: An admin (or admin token) needs to take back another principal's published change.\nNot when: You own the change: use undo_change.\nEffect: LIVE. The prior content returns (or new pages go offline). Audited as admin undo.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: `undoChangeId`, `published`, `pagesTakenOffline`, `original`.\nErrors: forbidden: Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes. conflict: Later publishes touched the same pages; roll the site back or edit anew.\nExample: {\"change_id\":\"chg_01K...\",\"reason\":\"The owner asked to reverse that agent publish.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`undoChangeId`, `published`, `pagesTakenOffline`, `original`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_id": "chg_01K...",
+          "reason": "The owner asked to reverse that agent publish."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "change_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The published change id to undo (any principal).",
+                    "examples": [
+                      "chg_01K..."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "change_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "change_id": "chg_01K...",
+                "reason": "The owner asked to reverse that agent publish."
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

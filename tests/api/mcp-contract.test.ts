@@ -156,8 +156,8 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(names).toEqual(expected)
       expect(names).toContain('update_settings')
       expect(names).toContain('invite_user')
+      expect(names).toContain('admin_undo_change')
       expect(names).not.toContain('load_tools')
-      expect(names).not.toContain('admin_undo_change')
     } finally {
       await client.close()
       await transport.close()
@@ -246,12 +246,6 @@ describe('MCP contract over Streamable HTTP', () => {
       const undoId = (undone.structuredContent as { change: { id: string } }).change.id
       await untilPublished(adminSecret, undoId)
 
-      const adminUndo = await client.callTool({
-        name: 'admin_undo_change',
-        arguments: { change_id: undoId, reason: 'Should not be on MCP yet.' },
-      })
-      expect(adminUndo.isError).toBe(true)
-
       const status = await client.callTool({ name: 'preview_links_status', arguments: {} })
       expect(status.isError).toBeFalsy()
       expect((status.structuredContent as { enabled: boolean; configured: boolean }).enabled).toBe(true)
@@ -278,6 +272,85 @@ describe('MCP contract over Streamable HTTP', () => {
     } finally {
       await client.close()
       await transport.close()
+    }
+  })
+
+  it('admin_undo_change: admin token undoes another principal\'s publish; publisher is forbidden', async () => {
+    const page = await admin.post('/pages', { title: 'MCP Admin Undo', template: 'standard' })
+    expect(page.status).toBe(200)
+    const undoPageId = page.body.page.id as string
+    const undoPagePath = page.body.page.path as string
+    const ops = await admin.post(`/pages/${undoPageId}/ops`, {
+      baseRevision: 0,
+      ops: [
+        {
+          op: 'add_block',
+          block: {
+            type: 'RichText',
+            props: {
+              content: {
+                type: 'doc',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Publisher owns this publish.' }] }],
+              },
+            },
+          },
+        },
+      ],
+    })
+    expect(ops.status).toBe(200)
+    const pub = await admin.post(`/pages/${undoPageId}/publish`, {})
+    expect(pub.status).toBe(200)
+    expect((await admin.job(pub.body.jobId)).state).toBe('done')
+
+    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret)
+    const { client: adminClient, transport: adminTransport } = await connect(adminSecret)
+    try {
+      const edited = await pubClient.callTool({
+        name: 'edit_text',
+        arguments: {
+          path: undoPagePath,
+          find: 'Publisher owns this publish.',
+          replace: 'Publisher published this line.',
+          reason: REASON,
+        },
+      })
+      expect(edited.isError).toBeFalsy()
+      const changeId = (edited.structuredContent as { change: { id: string } }).change.id
+
+      const published = await pubClient.callTool({
+        name: 'publish_change',
+        arguments: { change_id: changeId },
+      })
+      expect(published.isError).toBeFalsy()
+      await untilPublished(publisherSecret, changeId)
+
+      const forbidden = await pubClient.callTool({
+        name: 'admin_undo_change',
+        arguments: { change_id: changeId, reason: 'Publisher must not admin-undo.' },
+      })
+      expect(forbidden.isError).toBe(true)
+      const err = (forbidden.structuredContent as { error: { code: string } }).error
+      expect(err.code).toBe('forbidden')
+
+      const adminUndo = await adminClient.callTool({
+        name: 'admin_undo_change',
+        arguments: { change_id: changeId, reason: 'MCP contract: admin undoes publisher publish.' },
+      })
+      expect(adminUndo.isError).toBeFalsy()
+      const body = adminUndo.structuredContent as {
+        undoChangeId?: string
+        published?: boolean
+        original?: { id: string; status: string }
+      }
+      expect(body.published).toBe(true)
+      expect(body.original?.id).toBe(changeId)
+      // Undo row is owned by the original token; poll with the publisher secret.
+      if (body.undoChangeId) await untilPublished(publisherSecret, body.undoChangeId)
+    } finally {
+      await pubClient.close()
+      await pubTransport.close()
+      await adminClient.close()
+      await adminTransport.close()
     }
   })
 

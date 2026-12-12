@@ -35,6 +35,7 @@ import { installFromRepository, listRepository, RepoError } from '../plugins/rep
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { revokeAllPreviewLinks } from '../preview-links'
+import { adminUndoChange } from './admin'
 import { createEmbed, listEmbeds } from '../site'
 import { binMedia } from '../media'
 import { binPage, listVersions, restoreVersion } from '../pages'
@@ -910,6 +911,31 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. Every active share URL 404s. Not undoable.',
     returns: '`revoked`.',
     example: {},
+  }),
+  m({
+    name: 'admin_undo_change',
+    aliases: ['admin_undo_agent_change'],
+    action: 'manage_settings',
+    path: '/manage/changes/admin-undo',
+    input: z
+      .object({
+        change_id: ident('The published change id to undo (any principal).', 'chg_01K...'),
+        reason,
+      })
+      .strict(),
+    undo: exemptUndo('Is the admin undo path for changes; not itself snapshotted.'),
+    run: (ctx, agent, input) => adminUndoChange(ctx, actorOf(agent), input.change_id, input.reason),
+    summary: 'Undo a published change as an admin (any principal).',
+    what: 'Publishes the undo immediately as the admin owner. Bypasses the original token\'s deny rules. Refused if later publishes conflict.',
+    use: 'An admin (or admin token) needs to take back another principal\'s published change.',
+    not: 'You own the change: use undo_change.',
+    effect: 'LIVE. The prior content returns (or new pages go offline). Audited as admin undo.',
+    returns: '`undoChangeId`, `published`, `pagesTakenOffline`, `original`.',
+    example: { change_id: 'chg_01K...', reason: 'The owner asked to reverse that agent publish.' },
+    errors: {
+      forbidden: 'Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes.',
+      conflict: 'Later publishes touched the same pages; roll the site back or edit anew.',
+    },
   }),
 ]
 

@@ -237,7 +237,7 @@ If you get rate_limited, wait the seconds it says. If you get rule_denied or for
 4. The undo is a new change published like any other: result.undo_goes_live true = going live now (confirm with get_change on the new change).
 5. Tell the person: it is undone or waiting, the id of the new change.
 
-You can only undo changes made with your own token. An admin can undo any change from the builder.`,
+You can only undo changes made with your own token. An admin (or admin token) uses admin_undo_change for another principal's publish.`,
   },
   {
     id: 'menu-and-banner',
@@ -303,7 +303,7 @@ Your token has an ACCESS level and RULES. get_site shows both.
 - GOOD PRACTICE, NOT ENFORCED: show the person a preview and get a yes before you publish a big change, several pages, a delete or a bulk edit. Nothing stops you; this is how to be a careful pair of hands.
 - MANAGE THE SITE: settings and domain (get_settings, update_settings), secrets (write_secret, write-only), the AI personality (update_soul), users (list_users, invite_user, update_user), agent tokens (list_tokens, update_token, revoke_token, set_agents_paused: you cannot change your own limits; an admin or operator token can also create_token / rotate_token), brand and site-wide CSS (get_brand, edit_brand, publish_brand), page types (get_page_type, define_page_type, update_page_type, publish_page_type), plugins (list_plugins, install_plugin, install_plugin_from_repository, set_plugin_enabled, remove_plugin, ...), redirects and embeds, deleting, restoring and unpublishing pages, rolling the site back, the audit log, memory, and for an operator owner the system status and backups. Each does what the builder does for your owner and is refused if the owner may not. Restoring a backup is an offline command for people too. A plugin author may mark a block "not meant for agents": that shows up as a plugin_author_hint, a suggestion you weigh, not a refusal.
 - RATE LIMITS: reads, edits and publishes per minute, hour and day are limited per token; rate_limited tells you how long to wait.
-- Everything you do is recorded in the audit log with your token's name, and the owner is emailed when you publish. An admin can pause you or undo any change at any time.`
+- Everything you do is recorded in the audit log with your token's name, and the owner is emailed when you publish. An admin (or admin token) can pause you or undo any change with admin_undo_change.`
 }
 
 function toolsGuide(): string {
