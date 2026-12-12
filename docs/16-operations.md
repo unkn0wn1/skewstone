@@ -53,7 +53,7 @@ Outbound email is needed for invites, password resets and operational notices, s
 
 ## Backups and restore
 
-- **What:** the whole install, nightly: `install.db` (people, roles, the operator flag) and every site's database and media originals, into one folder per run with a manifest and SHA-256 checksums. Renditions and releases are rebuilt on restore. See [ADR 0028](decisions/0028-local-backups.md).
+- **What:** the whole install, nightly: `install.db` (people, roles, the operator flag, AI tokens) and every site's database and media originals, into one folder per run with a manifest and SHA-256 checksums. Renditions and releases are rebuilt on restore. See [ADR 0028](decisions/0028-local-backups.md).
 - **Where:** a folder on the server (Settings › Backups; default `/opt/skewstone/backups`). Copy it off the box yourself. Kept: everything from the last 48 hours, then 14 daily and 8 weekly.
 - **Encryption:** optional, with a dedicated backup key shown once. The secret key is not in any backup; keep it separately ([15-security.md](15-security.md#secrets)).
 - **Status:** every run is `ok`, `failed` or `skipped` with the reason; admins and operators see a banner when a run fails.
@@ -69,13 +69,13 @@ Outbound email is needed for invites, password resets and operational notices, s
 
 ## Multisite
 
-One install can hold several sites: a SQLite file per site plus one small shared `install.db` for people, memberships, sessions, sites and domains ([ADR 0021](decisions/0021-multisite.md), delivered in stages by [ADR 0025](decisions/0025-multisite-delivery-plan.md)). It is **off by default**. Stages 1 to 6, stage 7 import (`scripts/site.ts import`, #72) and the manual-mode Domains screen (#74) are built. Cloudflare for SaaS is not yet. A fresh install runs one site exactly as before.
+One install can hold several sites: a SQLite file per site plus one small shared `install.db` for people, memberships, sessions, AI tokens, sites and domains ([ADR 0021](decisions/0021-multisite.md), delivered in stages by [ADR 0025](decisions/0025-multisite-delivery-plan.md)). It is **off by default**. Stages 1 to 6, stage 7 import (`scripts/site.ts import`, #72) and the manual-mode Domains screen (#74) are built. Cloudflare for SaaS is not yet. A fresh install runs one site exactly as before.
 
 **Flags** (all in the builder's environment, see `deploy/env.example`; each step needs the ones above it):
 
 | Variable | Effect |
 | --- | --- |
-| `SITEBUILDER_INSTALL_DB=/var/lib/sitebuilder/data/install.db` | Where `install.db` lives. Every install has one; the default is next to the site database. At every start-up the site is copied into it (people become identities and memberships, the site becomes site #1 with `storage_ref = legacy`, so its files never move). Roles and the operator flag are copied only for people it does not know yet. A failure is logged (`install.db sync failed`) and the builder carries on. |
+| `SITEBUILDER_INSTALL_DB=/var/lib/sitebuilder/data/install.db` | Where `install.db` lives. Every install has one; the default is next to the site database. At every start-up the site is copied into it (people become identities and memberships, the site becomes site #1 with `storage_ref = legacy`, so its files never move). Roles and the operator flag are copied only for people it does not know yet. AI tokens still in the site file move into it, each limited to that site ([ADR 0031](decisions/0031-person-scoped-tokens.md)); one it already holds is never overwritten. A failure is logged (`install.db sync failed`) and the builder carries on. |
 | `SITEBUILDER_ROLES_FROM_INSTALL` | No longer needed. A person's role on a site always comes from `install.db`: an active identity with an active membership, or the platform operator flag (every site, no membership needed). Changes to people in the builder are written to `install.db` straight away. |
 | `SITEBUILDER_MULTISITE=1` | Sign-in checks `install.db` identities and the session lives there, so one sign-in works on every site the person belongs to, with their role there. Sites are reachable at `/s/<slug>`, `/api/v1/s/<slug>/…` and `/agent/s/<slug>/…`. People sign in again once when it is switched on. |
 | `SITEBUILDER_SITES_ROOT_DOMAIN=skewstone.com` | Optional. Gives each new site a built-in address `<slug>.<root>` (needs the wildcard DNS and edge config below). |
@@ -98,7 +98,7 @@ One install can hold several sites: a SQLite file per site plus one small shared
 
 **Switching it on** is a staged, reversible job with its own checklist: [how-to/multisite-go-live.md](how-to/multisite-go-live.md).
 
-**Rolling back.** Unset `SITEBUILDER_MULTISITE` (and the flags above it if you want) and restart. Site #1 works as before (people sign in again), and new sites stay on disk, unreachable, until it is set again. While only site #1 exists, `install.db` can be rebuilt from the site database (people sign in again). Once other sites exist, back it up with the site databases, because it is then the authority for roles, sessions and sites.
+**Rolling back.** Unset `SITEBUILDER_MULTISITE` (and the flags above it if you want) and restart. Site #1 works as before (people sign in again), and new sites stay on disk, unreachable, until it is set again. While only site #1 exists, `install.db` can be rebuilt from the site database (people sign in again), except AI tokens: they live only in `install.db`, so after a rebuild they stop working and must be made again. Once other sites exist, back it up with the site databases, because it is then the authority for roles, sessions and sites.
 
 **Run the copy by hand.** `npm run install-db -- --site <sitebuilder.db> --install <install.db>` prints what changed. A second run with nothing changed prints all zeros.
 

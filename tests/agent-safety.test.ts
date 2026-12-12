@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm'
 import { agentCalls, agentTokens, auditEvents, reviews } from '../server/db/schema'
 import { ERROR_CATALOG } from '../server/services/agent/operations'
 import * as G from '../server/services/agent/gateway'
+import { tokenById } from '../server/services/agent/token-store'
+import { installOf } from '../server/services/install-db'
 import { adminUndoChange } from '../server/services/agent/admin'
 import { authenticateAgent, createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, updateAgentToken } from '../server/services/agent/tokens'
 import { applyPageOps, getPage, readDoc, requirePage } from '../server/services/pages'
@@ -21,9 +23,11 @@ describe('tokens', () => {
   it('stores only a hash, and signs in with the secret', async () => {
     const w = await world()
     expect(w.secret).toMatch(/^sbt_/)
-    const rows = w.ctx.db.select().from(agentTokens).all()
-    expect(JSON.stringify(rows)).not.toContain(w.secret)
-    expect(rows[0]!.secretHash).toMatch(/^[0-9a-f]{64}$/)
+    const stub = w.ctx.db.select().from(agentTokens).all()
+    const stored = tokenById(installOf(w.ctx), w.tokenId)!
+    expect(JSON.stringify([stub, stored])).not.toContain(w.secret)
+    expect(stored.secretHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(stub.map((r) => r.secretHash)).toEqual([`install:${w.tokenId}`])
     expect(authenticateAgent(w.ctx, w.secret, '203.0.113.9').token.id).toBe(w.tokenId)
   })
 
@@ -184,7 +188,7 @@ describe('no never-list: an agent has exactly its owner’s access, narrowed onl
     const w = await world([{ label: 'Hands off sections', actions: ['edit_sections'], result: 'deny' }])
     for (let i = 0; i < 3; i++) expect(await code(() => call(w, 'add_component', { path: '/events', type: 'Embed', props: {}, reason: REASON }))).toBe('rule_denied')
     expect(w.ctx.db.select().from(agentCalls).all().filter((c) => c.kind === 'violation')).toHaveLength(3)
-    expect(w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, w.tokenId)).get()!.status).toBe('paused')
+    expect(tokenById(installOf(w.ctx), w.tokenId)!.status).toBe('paused')
     expect(await code(() => authenticateAgent(w.ctx, w.secret, null))).toBe('agent_paused')
     const actions = w.ctx.db.select().from(auditEvents).all().map((e) => e.action)
     expect(actions).toContain('agent.token.auto_paused')

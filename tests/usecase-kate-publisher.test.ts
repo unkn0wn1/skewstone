@@ -5,9 +5,11 @@
 // (approvers became admins), no confirm_url (a page just needs an address, any address), main's tools.
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { agentTokens, pages } from '../server/db/schema'
+import { pages } from '../server/db/schema'
 import { createUser } from '../server/services/auth'
+import { setToken } from '../server/services/agent/token-store'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
+import { installOf } from '../server/services/install-db'
 import { editBrand } from '../server/services/brand'
 import { applyPageOps, createPage } from '../server/services/pages'
 import { publishPage } from '../server/services/publish-now'
@@ -39,7 +41,7 @@ type KW = Awaited<ReturnType<typeof kateWorld>>
  */
 function kateToken(w: KW) {
   const made = createAgentToken(w.ctx, w.admin, { name: "Kate's ChatGPT", access: 'draft' })
-  w.ctx.db.update(agentTokens).set({ ownerUserId: w.kate.id }).where(eq(agentTokens.id, made.token.id)).run()
+  setToken(installOf(w.ctx), made.token.id, { ownerUserId: w.kate.id })
   return authenticateAgent(w.ctx, made.secret, null)
 }
 const asKate = (w: KW, agent: ReturnType<typeof kateToken>) => (name: string, input: Record<string, unknown>) => callOperation(w.ctx, agent, name, input) as any

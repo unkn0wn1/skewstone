@@ -2,10 +2,12 @@
 import { accessOf } from '../server/services/people-access'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentTokens, auditEvents, sites, users } from '../server/db/schema'
+import { auditEvents, sites, users } from '../server/db/schema'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { OPERATIONS } from '../server/services/agent/operations'
+import { tokenById } from '../server/services/agent/token-store'
 import { authenticateAgent } from '../server/services/agent/tokens'
+import { installOf } from '../server/services/install-db'
 import { createUser } from '../server/services/auth'
 import { updateUser } from '../server/services/users'
 import { AGENT_ACTIONS, CONTENT_ACTIONS, MANAGE_ACTIONS, isManageAction } from '../shared/agent/rules'
@@ -110,9 +112,9 @@ describe('an admin owner', () => {
     const w = await world()
     const other = addToken(w, { name: 'Other agent', access: 'read' })
     call(w, 'revoke_token', { token_id: other.id })
-    expect(w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, other.id)).get()!.status).toBe('revoked')
+    expect(tokenById(installOf(w.ctx), other.id)!.status).toBe('revoked')
     call(w, 'revoke_token', { token_id: w.tokenId })
-    expect(w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, w.tokenId)).get()!.status).toBe('revoked')
+    expect(tokenById(installOf(w.ctx), w.tokenId)!.status).toBe('revoked')
   })
 
   it('manages redirects, plugins listing and backups the way the builder does', async () => {
@@ -163,7 +165,7 @@ describe('owner deny rules are the only narrowing', () => {
   it('a blocked call counts toward the auto-pause, so a probing token is stopped', async () => {
     const w = await world([{ label: 'No settings', actions: ['manage_settings'], result: 'deny' }])
     for (let i = 0; i < 3; i++) await code(() => call(w, 'update_settings', { patch: { name: 'X' } }))
-    expect(w.ctx.db.select().from(agentTokens).where(eq(agentTokens.id, w.tokenId)).get()!.status).toBe('paused')
+    expect(tokenById(installOf(w.ctx), w.tokenId)!.status).toBe('paused')
   })
 })
 

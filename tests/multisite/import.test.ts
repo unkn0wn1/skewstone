@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
+import { tokenById } from '../../server/services/agent/token-store'
 import { authenticateAgent, createAgentToken } from '../../server/services/agent/tokens'
 import { getSecret, setSecret } from '../../server/services/auth'
 import { importSite } from '../../server/services/multisite/import'
@@ -92,6 +93,9 @@ describe('stage 7: import a standalone install', () => {
     const agent = authenticateAgent(ctx, token, null)
     expect(agent.actor.id).toBe(target.people.admin.id)
     expect(agent.actor.role).toBe('admin')
+    // The token moved into this install.db, pinned to the imported site only (ADR 0031).
+    expect(tokenById(install, agent.token.id)).toMatchObject({ siteIds: [r.siteId], createdSiteId: r.siteId })
+    expect(() => authenticateAgent(target.ctx, token, null)).toThrow(/not valid/)
 
     expect(checkInstallLogin(install, target.people.admin.email, PASSWORD)?.id).toBe(target.people.admin.id)
     expect(principalOnSite(install, target.people.editor.id, r.siteId)?.role).toBe('editor')
@@ -113,6 +117,17 @@ describe('stage 7: import a standalone install', () => {
     const noc = install.prepare("SELECT id, platform_operator FROM identities WHERE email = 'noc@host.example'").get() as { id: string; platform_operator: number }
     expect(noc.platform_operator).toBe(0)
     expect(principalOnSite(install, noc.id, r.siteId)?.role).toBe('admin')
+  })
+
+  it('a failed import takes its tokens back out with the accounts it made', () => {
+    install.prepare("UPDATE identities SET email = 'someone-else@example.org' WHERE email = 'spencer@example.org'").run()
+    install.prepare(`INSERT INTO domains (id, site_id, hostname, kind, role, status, verification, created_at, verified_at)
+      VALUES ('dom_taken', ?, 'skewstone.skewstone.com', 'custom', 'redirect', 'active', '{}', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`).run(target.ctx.siteId)
+    const { from } = sourceDir()
+    expect(() => importSite(install, pool, target.dir, { from, slug: 'skewstone', sourceKey: KEY_OLD, targetKey: KEY_NEW, rootDomain: 'skewstone.com' })).toThrow(/already in use/)
+    expect(install.prepare("SELECT count(*) AS n FROM sites WHERE slug = 'skewstone'").get()).toEqual({ n: 0 })
+    expect(install.prepare("SELECT count(*) AS n FROM identities WHERE email = 'spencer@example.org'").get()).toEqual({ n: 0 })
+    expect(install.prepare('SELECT count(*) AS n FROM agent_tokens').get()).toEqual({ n: 0 })
   })
 
   it('refuses to run twice, and refuses secrets without the keys (leaving nothing behind)', () => {

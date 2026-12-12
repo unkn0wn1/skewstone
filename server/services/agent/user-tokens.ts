@@ -3,15 +3,17 @@
 // people do it for themselves, and a token can do whatever its owner can, minting included (Spencer, 7 Dec 2026).
 // Secrets are stored hashed and shown once, to whoever made them.
 import { randomBytes } from 'node:crypto'
-import { and, desc, eq, ne } from 'drizzle-orm'
-import { agentTokens, users } from '../../db/schema'
+import { and, eq } from 'drizzle-orm'
+import { users } from '../../db/schema'
 import { audit } from '../audit'
 import { sha256 } from '../auth'
 import { inTx, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { currentSandbox } from '../demo-sandbox'
+import { installOf } from '../install-db'
 import { createAgentToken, requireAgentToken, requireCanActAs, requireTokenAdmin, tokenSummary, TOKEN_PREFIX } from './tokens'
+import { setToken, tokenById, tokensOnSite } from './token-store'
 
 function requireUserTokensAccess(ctx: ServiceCtx, actor: ActingAs, userId: string) {
   if (userId !== actor.id && !can(actor, 'settings.manage')) throw forbidden('Only admins can manage other people\'s AI tokens.')
@@ -23,12 +25,8 @@ function requireUserTokensAccess(ctx: ServiceCtx, actor: ActingAs, userId: strin
 /** A person's tokens that are not revoked, newest first. Metadata only. */
 export function listUserTokens(ctx: ServiceCtx, actor: ActingAs, userId: string) {
   requireUserTokensAccess(ctx, actor, userId)
-  return ctx.db
-    .select()
-    .from(agentTokens)
-    .where(and(eq(agentTokens.siteId, ctx.siteId), eq(agentTokens.ownerUserId, userId), ne(agentTokens.status, 'revoked')))
-    .orderBy(desc(agentTokens.createdAt))
-    .all()
+  return tokensOnSite(installOf(ctx), ctx.siteId)
+    .filter((t) => t.ownerUserId === userId && t.status !== 'revoked')
     .map((t) => tokenSummary(t, ctx.now()))
 }
 
@@ -50,13 +48,13 @@ export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: strin
   if (token.expiresAt && Date.parse(token.expiresAt) <= ctx.now().getTime()) throw new AppError('invalid_state', 'This token has expired. Set a new expiry first (update_token), or make a new one.')
   // A token held back by deny rules must not pick up a wider one's secret: it may rotate itself only.
   if (actor.agent && actor.agent.tokenId !== id) {
-    const caller = ctx.db.select({ rules: agentTokens.rules }).from(agentTokens).where(eq(agentTokens.id, actor.agent.tokenId)).get()
+    const caller = tokenById(installOf(ctx), actor.agent.tokenId)
     if (caller && Array.isArray(caller.rules) && caller.rules.length) throw forbidden('A token with deny rules can only rotate itself. Ask the person to rotate this one in Settings, Agents.')
   }
   if (currentSandbox()) throw new AppError('invalid_state', 'Demo tokens cannot be regenerated. Make a new one.')
   const secret = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
   inTx(ctx, () => {
-    ctx.db.update(agentTokens).set({ secretHash: sha256(secret), prefix: secret.slice(0, TOKEN_PREFIX.length + 4), lastUsedAt: null, lastUsedIp: null }).where(eq(agentTokens.id, id)).run()
+    setToken(installOf(ctx), id, { secretHash: sha256(secret), prefix: secret.slice(0, TOKEN_PREFIX.length + 4), lastUsedAt: null, lastUsedIp: null })
     audit(ctx, actor, 'agent.token.regenerated', { type: 'agent_token', id }, { name: token.name, ownerUserId: token.ownerUserId })
   })
   return { token: tokenSummary(requireAgentToken(ctx, id), ctx.now()), secret }
@@ -65,12 +63,5 @@ export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: strin
 /** "Token name (Owner name)" by token id, for the activity and changes lists. */
 export function tokenLabels(ctx: ServiceCtx): Map<string, string> {
   const owners = new Map(ctx.db.select({ id: users.id, name: users.name }).from(users).where(eq(users.siteId, ctx.siteId)).all().map((u) => [u.id, u.name]))
-  return new Map(
-    ctx.db
-      .select({ id: agentTokens.id, name: agentTokens.name, owner: agentTokens.ownerUserId })
-      .from(agentTokens)
-      .where(eq(agentTokens.siteId, ctx.siteId))
-      .all()
-      .map((t) => [t.id, owners.get(t.owner) ? `${t.name} (${owners.get(t.owner)})` : t.name]),
-  )
+  return new Map(tokensOnSite(installOf(ctx), ctx.siteId).map((t) => [t.id, owners.get(t.ownerUserId) ? `${t.name} (${owners.get(t.ownerUserId)})` : t.name]))
 }

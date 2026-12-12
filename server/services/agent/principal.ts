@@ -1,10 +1,10 @@
 // Who is calling the middle tier. Adapters authenticate transport and build a Principal;
 // invoke() runs policy. Rights come only from actor (role / can()); via and ids are for
 // audit and rate-limit / deny-rule bucketing — never for authorization decisions.
-import { and, eq } from 'drizzle-orm'
-import { agentTokens } from '../../db/schema'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError } from '../errors'
+import { installOf } from '../install-db'
+import { listedOn, tokenById } from './token-store'
 import type { SignedInAgent } from './tokens'
 
 export type PrincipalVia = 'gui' | 'chat' | 'mcp' | 'rest'
@@ -49,12 +49,8 @@ export function requireAgentToken(ctx: ServiceCtx, principal: Principal): Signed
   if (!principal.tokenId) {
     throw new AppError('internal', 'invoke() requires tokenId for agent adapters.')
   }
-  const token = ctx.db
-    .select()
-    .from(agentTokens)
-    .where(and(eq(agentTokens.id, principal.tokenId), eq(agentTokens.siteId, ctx.siteId)))
-    .get()
-  if (!token || token.status === 'revoked') {
+  const token = tokenById(installOf(ctx), principal.tokenId)
+  if (!token || !listedOn(token, ctx.siteId) || token.status === 'revoked') {
     throw new AppError('unauthenticated', 'That token is not valid. It may be wrong, expired or revoked.')
   }
   if (token.ownerUserId !== principal.actor.id) {

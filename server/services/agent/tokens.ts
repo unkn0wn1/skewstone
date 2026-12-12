@@ -1,14 +1,15 @@
 // Agent tokens: create, list, change, revoke, and sign in with one. The secret is shown once and stored only as a hash.
 // A token acts as its owner, with the owner's full rights (minting included), and is never made wider than its maker. See ADR 0018.
+// Tokens live in install.db with their owner (ADR 0031); token-store.ts reads and writes them.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { AGENT_RULES_MAX_CHARS } from '../../../shared/agent/context-budget'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { normaliseRules, type AgentRule } from '../../../shared/agent/rules'
 import { newId } from '../../../shared/ids'
 import { actorOf, atLeast, can, effectiveRole } from '../../../shared/roles'
 import { resolveActor } from '../multisite/principal'
-import { agentTokens, sites, users } from '../../db/schema'
+import { sites, users } from '../../db/schema'
 import { audit } from '../audit'
 import { sha256 } from '../auth'
 import { iso, type ActingAs, type ServiceCtx } from '../context'
@@ -16,8 +17,10 @@ import { AppError, forbidden, notFound } from '../errors'
 import { readSettings } from '../../../shared/settings'
 import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
+import { installOf } from '../install-db'
+import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, type AgentTokenRow } from './token-store'
 
-export type AgentTokenRow = typeof agentTokens.$inferSelect
+export type { AgentTokenRow }
 
 export const TOKEN_PREFIX = 'sbt_'
 
@@ -134,7 +137,7 @@ export function requireCanActAs(ctx: ServiceCtx, actor: ActingAs, owner: { id: s
 
 /** The token a call came through, when the actor is an agent. */
 function callingToken(ctx: ServiceCtx, actor: ActingAs): AgentTokenRow | null {
-  return actor.agent ? (ctx.db.select().from(agentTokens).where(eq(agentTokens.id, actor.agent.tokenId)).get() ?? null) : null
+  return actor.agent ? tokenById(installOf(ctx), actor.agent.tokenId) : null
 }
 
 export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInput) {
@@ -170,45 +173,51 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
   let limits = input.limits ?? null
   let expiresAt = expiresIn
   if (sandbox) {
-    const active = ctx.db.select({ id: agentTokens.id }).from(agentTokens).where(and(eq(agentTokens.siteId, ctx.siteId), eq(agentTokens.status, 'active'))).all().length
+    const active = tokensOnSite(installOf(ctx), ctx.siteId).filter((t) => t.status === 'active').length
     if (active >= DEMO_TOKEN_MAX_ACTIVE) throw new AppError('validation_failed', `The demo allows ${DEMO_TOKEN_MAX_ACTIVE} active tokens. Revoke one first.`, [{ path: 'name', message: 'Too many tokens.' }])
     limits = clampDemoLimits(input.limits)
     expiresAt = clampDemoExpiry(input.expiresAt, ctx.now())
   }
   const secret = sandbox ? `${TOKEN_PREFIX}d${sandbox.id}_${randomBytes(32).toString('base64url')}` : `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
   const id = newId('agentToken', ctx.now().getTime())
-  ctx.db
-    .insert(agentTokens)
-    .values({
-      id,
-      siteId: ctx.siteId,
-      ownerUserId,
-      name: input.name,
-      secretHash: sha256(secret),
-      prefix: secret.slice(0, TOKEN_PREFIX.length + 4),
-      access: input.access,
-      rules,
-      limits,
-      ipAllow: ipAllowIn,
-      status: 'active',
-      expiresAt,
-      createdAt: iso(ctx),
-      createdBy: actor.id,
-    })
-    .run()
+  const row: AgentTokenRow = {
+    id,
+    ownerUserId,
+    name: input.name,
+    secretHash: sha256(secret),
+    prefix: secret.slice(0, TOKEN_PREFIX.length + 4),
+    access: input.access,
+    rules,
+    limits,
+    ipAllow: ipAllowIn,
+    siteIds: [ctx.siteId],
+    status: 'active',
+    pausedReason: null,
+    expiresAt,
+    createdAt: iso(ctx),
+    createdBy: actor.id,
+    createdSiteId: ctx.siteId,
+    lastUsedAt: null,
+    lastUsedIp: null,
+    revokedAt: null,
+  }
+  // The stub first: if install.db then refused the row, the stub is inert (it has no secret).
+  ensureTokenStub(ctx, row)
+  insertToken(installOf(ctx), row)
   audit(ctx, actor, 'agent.token.created', { type: 'agent_token', id }, { name: input.name, access: input.access, rules: rules.length, ownerUserId, expiresAt })
   return { token: tokenSummary(requireAgentToken(ctx, id), ctx.now()), secret }
 }
 
+/** A token listed on this site. Tokens of other sites are not found here. */
 export function requireAgentToken(ctx: ServiceCtx, id: string): AgentTokenRow {
-  const row = ctx.db.select().from(agentTokens).where(and(eq(agentTokens.id, id), eq(agentTokens.siteId, ctx.siteId))).get()
-  if (!row) throw notFound('That token')
+  const row = tokenById(installOf(ctx), id)
+  if (!row || !listedOn(row, ctx.siteId)) throw notFound('That token')
   return row
 }
 
 export function listAgentTokens(ctx: ServiceCtx, actor: ActingAs) {
   requireManager(actor)
-  return ctx.db.select().from(agentTokens).where(eq(agentTokens.siteId, ctx.siteId)).orderBy(desc(agentTokens.createdAt)).all().map((t) => tokenSummary(t, ctx.now()))
+  return tokensOnSite(installOf(ctx), ctx.siteId).map((t) => tokenSummary(t, ctx.now()))
 }
 
 export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, raw: TokenPatch) {
@@ -226,7 +235,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
       throw forbidden(`A token cannot change its own ${widened.join(', ') || 'status'}. Its owner's rules and limits are what narrow it, so only a person (or another token) can change them.`)
     }
   }
-  const set: Partial<typeof agentTokens.$inferInsert> = {}
+  const set: Partial<AgentTokenRow> = {}
   if (patch.name !== undefined) set.name = patch.name
   if (patch.access !== undefined) set.access = patch.access
   if (patch.rules !== undefined) set.rules = parseRules(patch.rules)
@@ -241,7 +250,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
     set.status = patch.status
     set.pausedReason = patch.status === 'paused' ? `Paused by an admin at ${iso(ctx)}.` : null
   }
-  ctx.db.update(agentTokens).set(set).where(eq(agentTokens.id, id)).run()
+  setToken(installOf(ctx), id, set)
   audit(ctx, actor, 'agent.token.updated', { type: 'agent_token', id }, { fields: Object.keys(patch) })
   return tokenSummary(requireAgentToken(ctx, id), ctx.now())
 }
@@ -250,7 +259,7 @@ export function revokeAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
   const token = requireAgentToken(ctx, id)
   requireTokenAdmin(actor, token)
   if (token.status === 'revoked') return tokenSummary(token, ctx.now())
-  ctx.db.update(agentTokens).set({ status: 'revoked', revokedAt: iso(ctx) }).where(eq(agentTokens.id, id)).run()
+  setToken(installOf(ctx), id, { status: 'revoked', revokedAt: iso(ctx) })
   audit(ctx, actor, 'agent.token.revoked', { type: 'agent_token', id }, { name: token.name })
   return tokenSummary(requireAgentToken(ctx, id), ctx.now())
 }
@@ -324,9 +333,11 @@ const INVALID = 'That token is not valid. It may be wrong, expired or revoked.'
 export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: string | null): SignedInAgent {
   if (!secret || !secret.startsWith(TOKEN_PREFIX) || secret.length > 200) throw new AppError('unauthenticated', INVALID)
   const hash = sha256(secret)
-  const token = ctx.db.select().from(agentTokens).where(and(eq(agentTokens.secretHash, hash), eq(agentTokens.siteId, ctx.siteId))).get()
+  const install = installOf(ctx)
+  const token = tokenByHash(install, hash)
   // The lookup is by hash, so there is nothing secret left to compare, but keep the check constant-time anyway.
   if (!token || !timingSafeEqual(Buffer.from(token.secretHash), Buffer.from(hash))) throw new AppError('unauthenticated', INVALID)
+  if (!token.siteIds?.includes(ctx.siteId)) throw new AppError('unauthenticated', INVALID)
   if (token.status === 'revoked') throw new AppError('unauthenticated', INVALID)
   if (token.expiresAt && Date.parse(token.expiresAt) <= ctx.now().getTime()) throw new AppError('unauthenticated', INVALID)
   if (!ipAllowed(ip, token.ipAllow)) throw new AppError('forbidden', 'This token cannot be used from this address.')
@@ -335,7 +346,7 @@ export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: st
   const owner = ctx.db.select().from(users).where(eq(users.id, token.ownerUserId)).get()
   if (!owner || owner.status !== 'active') throw new AppError('unauthenticated', INVALID)
   const last = token.lastUsedAt ? Date.parse(token.lastUsedAt) : 0
-  if (ctx.now().getTime() - last > 60_000 || token.lastUsedIp !== ip) ctx.db.update(agentTokens).set({ lastUsedAt: iso(ctx), lastUsedIp: ip }).where(eq(agentTokens.id, token.id)).run()
+  if (ctx.now().getTime() - last > 60_000 || token.lastUsedIp !== ip) setToken(install, token.id, { lastUsedAt: iso(ctx), lastUsedIp: ip })
   const ownerActor = resolveActor(ctx, owner)
   if (!ownerActor) throw new AppError('unauthenticated', INVALID)
   return { token, actor: { ...ownerActor, agent: { tokenId: token.id, tokenName: token.name } } }

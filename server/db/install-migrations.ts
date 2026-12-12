@@ -148,4 +148,36 @@ CREATE INDEX backup_runs_started ON backup_runs (started_at);
 ALTER TABLE identities ADD totp text;
 `,
   },
+  {
+    // Agent tokens belong to a person (ADR 0031). site_ids is a JSON array of site ids, or NULL for every site the
+    // person can open. A site file keeps a stub row per token for its foreign keys.
+    name: '0003_agent_tokens.sql',
+    sql: `
+CREATE TABLE agent_tokens (
+  id text PRIMARY KEY NOT NULL,
+  identity_id text NOT NULL REFERENCES identities(id),
+  name text NOT NULL,
+  secret_hash text NOT NULL,
+  prefix text NOT NULL,
+  access text NOT NULL CHECK (access IN ('read', 'draft')),
+  rules text NOT NULL DEFAULT '[]',
+  limits text,
+  ip_allow text,
+  site_ids text,
+  status text NOT NULL CHECK (status IN ('active', 'paused', 'revoked')),
+  paused_reason text,
+  expires_at text,
+  created_at text NOT NULL,
+  created_by text NOT NULL,
+  created_site_id text NOT NULL,
+  last_used_at text,
+  last_used_ip text,
+  revoked_at text
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX agent_tokens_secret_hash ON agent_tokens (secret_hash);
+--> statement-breakpoint
+CREATE INDEX agent_tokens_identity ON agent_tokens (identity_id);
+`,
+  },
 ]

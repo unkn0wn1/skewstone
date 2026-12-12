@@ -8,7 +8,7 @@
 - **Ids** are prefixed, sortable random strings (for example `pg_01JD...` for a page, `ver_...` for a version). The prefix makes ids readable in logs and stops one kind of id being used as another.
 - **Timestamps** are ISO 8601 text in UTC. The GUI shows them in the user's time zone.
 - **JSON** columns hold documents (page content, settings, manifests) as text.
-- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; the first site keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, the directory of `sites` and their `domains`. Identities carry the same optional `totp` column as `users`. Multisite sign-in reads that one; a single-site install reads `users.totp`. The tables below describe a site's own file.
+- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; the first site keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` and their `domains`. Identities carry the same optional `totp` column as `users`. Multisite sign-in reads that one; a single-site install reads `users.totp`. The tables below describe a site's own file.
 - Soft delete (`deleted_at`) for anything that goes to the bin.
 
 ## Entities
@@ -70,7 +70,7 @@ erDiagram
 | `memory_entries` | Site memory and user memory entries |
 | `notifications` | In-app notifications per user, with read time |
 | `secrets` | Encrypted integration secrets (AI key, Cloudflare token, Google OAuth client secret, Gmail tokens), never returned by the API |
-| `agent_tokens` | AI tokens: owner (a user, whose role the token acts with), name, hashed secret (never shown again) and prefix, access, rules, limits, expiry, status, last used. One site's file holds that site's tokens |
+| `agent_tokens` | A stub per AI token used on this site (id, owner, name, prefix), so `changes` and proposals can point at it. The token itself (hashed secret, access, rules, limits, expiry, status, the sites it may be used on) is in `install.db` ([ADR 0031](decisions/0031-person-scoped-tokens.md)). The stub's `secret_hash` is `install:<id>`, which never matches. A site file from before 0031 has its tokens moved into `install.db` the first time it is opened, each limited to that site |
 | `component_settings` | Per section type (core or plugin): the site's CSS and the defaults for new sections. Pinned on each release |
 
 ## Page workflow states
