@@ -56,7 +56,7 @@ Every token has an **owner**, a person, and acts as them with **their role on th
 
 **Regenerate** gives the same token (name, access, rules, limits) a new secret and the old one stops at once; it also clears the "last used" mark. The secret is stored only as a hash, so it can never be shown again: it appears once, as a ready-made Claude Code setup line, and if it is lost the fix is to regenerate. Issue, regenerate and revoke are audit events (`agent.token.regenerated`, `agent.token.revoked`, and so on). Settings, Agents still shows the activity and the changes, each labelled "token (person)", and its Tokens tab is where rules, limits, expiry and pausing are set (its Make a token button makes one for you, with all the options). A token cannot issue or regenerate tokens, because the secret would reach the AI.
 
-On a multisite install a token lives in one site's database. Use it on that site's address (below); on any other site it gets `401`, which does not reveal whether the site exists.
+On a multisite install one token works on every site its owner can open, with their role on each, the same as their session ([ADR 0031](decisions/0031-person-scoped-tokens.md)). The site is the one in the address (below), so connect once per site. A token can be limited to a list of sites (`site_ids` on `create_token` and `update_token`); a token made for someone else always is. On a site its owner cannot open, or one it is not limited to, it gets `403` with a message that says which. Tokens made before this change keep working on the site they were made on, and only there.
 
 ### Token details
 
@@ -137,7 +137,7 @@ Each tool declares its action, so "take this link down" is `remove_link` even wh
 
 ## Connect a client
 
-The MCP address is `https://<host>/agent/mcp` and the token goes in an `Authorization: Bearer sbt_...` header. On a multisite install, another site's address is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`); the first site keeps `/agent/mcp`. The setup line in the builder already has the right one for the site you are on.
+The MCP address is `https://<host>/agent/mcp` and the token goes in an `Authorization: Bearer sbt_...` header. On a multisite install every site, the first one too, is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`); `/agent/mcp` answers `410` with the address to use. The setup line in the builder already has the right one for the site you are on.
 
 **Claude Code**
 
@@ -324,9 +324,9 @@ Some clients cut text shorter than this. Claude Code keeps 2,048 characters of e
 | --- | --- |
 | `404 not_found` on `/agent/...` | The gateway is off. Set `SITEBUILDER_AGENT_GATEWAY=1`. |
 | An Access sign-in page or `403 Sign in through Cloudflare Access first` | Access is blocking `/agent/`. See [Cloudflare Access](#cloudflare-access). |
-| `401 unauthenticated` | Token missing, wrong, expired or revoked, or a token from one site used on another site's address. |
+| `401 unauthenticated` | Token missing, wrong, expired or revoked, or its owner is deactivated. |
 | `403 agent_paused` | The token was paused (by an admin, or after 3 blocked attempts) or all agents are paused. |
-| `403 forbidden` | The token is read-only, or the call came from an address not on its list. |
+| `403 forbidden` | The token is read-only, the call came from an address not on its list, the token's owner has no access to this site, or the token is limited to other sites. |
 | `403 rule_denied` | A deny rule forbids it. See the message. |
 | `invalid_state` on `publish_change` | The change was already published, discarded or undone. |
 | `403 forbidden` on an edit | The token's owner may not edit that thing (for example site-wide CSS needs brand.edit). A token never has more than its owner. |

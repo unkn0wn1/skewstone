@@ -445,7 +445,7 @@ nothing more. A token stops when its person is deactivated, loses the site, or t
 - **Everyone** can do the same for themselves on **Your account** (click your name in the left rail). An AI token cannot issue or regenerate tokens, because the secret would reach the AI.
 - The secret is stored **hashed**, so it cannot be shown again. It appears once, as a ready-made Claude Code setup line for this site's MCP address. If it is lost, regenerate it.
 - Issue, regenerate and revoke are audited. **Settings, Agents** keeps the activity and the changes, with each token labelled "token (person)", and its Tokens tab is where rules, limits, expiry and pausing are set.
-- On a multisite install a token belongs to one site: it is made on that site, acts with the person's role **there**, and the MCP address is `/agent/mcp` for the first site and `/agent/s/<slug>/mcp` for another. A token used on a different site gets `401`, which does not say whether that site exists.
+- On a multisite install a token works on every site its person can open, with their role on that site, and the MCP address names the site: `/agent/s/<slug>/mcp`, the first site included. A token made for someone else is limited to this site (the API can set a list, `siteIds`), and one made before [ADR 0031](decisions/0031-person-scoped-tokens.md) stays on the site it was made on. Elsewhere it gets `403`.
 
 Tokens made before this change already had an owner (the person they act as, by default whoever made them), so they
 needed no migration and keep working.

@@ -51,7 +51,15 @@ const COLUMNS: Record<keyof AgentTokenRow, string> = {
   revokedAt: 'revoked_at',
 }
 const JSON_FIELDS = new Set<keyof AgentTokenRow>(['rules', 'limits', 'ipAllow', 'siteIds'])
-const SELECT = `SELECT ${Object.entries(COLUMNS).map(([k, c]) => `${c} AS "${k}"`).join(', ')} FROM agent_tokens`
+const SELECT = `SELECT ${Object.entries(COLUMNS).map(([k, c]) => `t.${c} AS "${k}"`).join(', ')} FROM agent_tokens t`
+
+/**
+ * Listed on site @site: made there, named in its list, or, with no list, its owner can open that site (an active
+ * identity with an active membership there, or a platform operator), as `principalOnSite` decides.
+ */
+const LISTED_ON = `(t.created_site_id = @site OR EXISTS (SELECT 1 FROM json_each(t.site_ids) WHERE value = @site)
+  OR (t.site_ids IS NULL AND EXISTS (SELECT 1 FROM identities i WHERE i.id = t.identity_id AND i.status = 'active'
+    AND (i.platform_operator = 1 OR EXISTS (SELECT 1 FROM memberships m WHERE m.identity_id = i.id AND m.site_id = @site AND m.status = 'active')))))`
 
 /** The stub's hash: marks a site-file row as moved, and can never equal a sha-256 hex digest. */
 export const stubHash = (id: string) => `install:${id}`
@@ -68,23 +76,26 @@ function encode(k: keyof AgentTokenRow, v: unknown): unknown {
 }
 
 export function tokenById(install: Database.Database, id: string): AgentTokenRow | null {
-  return decode(install.prepare(`${SELECT} WHERE id = ?`).get(id) as Record<string, unknown> | undefined)
+  return decode(install.prepare(`${SELECT} WHERE t.id = ?`).get(id) as Record<string, unknown> | undefined)
 }
 
 export function tokenByHash(install: Database.Database, hash: string): AgentTokenRow | null {
-  return decode(install.prepare(`${SELECT} WHERE secret_hash = ?`).get(hash) as Record<string, unknown> | undefined)
+  return decode(install.prepare(`${SELECT} WHERE t.secret_hash = ?`).get(hash) as Record<string, unknown> | undefined)
 }
 
-/** Tokens listed on a site: the ones pinned to it, and the ones made on it (so revoked ones stay visible). Newest first. */
+/** Tokens listed on a site: the ones that can reach it, and the ones made on it (so revoked ones stay visible). Newest first. */
 export function tokensOnSite(install: Database.Database, siteId: string): AgentTokenRow[] {
-  return (install
-    .prepare(`${SELECT} WHERE created_site_id = ? OR EXISTS (SELECT 1 FROM json_each(site_ids) WHERE value = ?) ORDER BY created_at DESC, id DESC`)
-    .all(siteId, siteId) as Record<string, unknown>[]).map((r) => decode(r)!)
+  return (install.prepare(`${SELECT} WHERE ${LISTED_ON} ORDER BY t.created_at DESC, t.id DESC`).all({ site: siteId }) as Record<string, unknown>[]).map((r) => decode(r)!)
+}
+
+/** True when the token's site list allows this site. With no list, the owner's membership decides (principalOnSite). */
+export function usableOn(token: Pick<AgentTokenRow, 'siteIds'>, siteId: string): boolean {
+  return token.siteIds === null || token.siteIds.includes(siteId)
 }
 
 /** True when the token is listed on (and may be looked up from) this site. */
-export function listedOn(token: AgentTokenRow, siteId: string): boolean {
-  return token.createdSiteId === siteId || !!token.siteIds?.includes(siteId)
+export function listedOn(install: Database.Database, tokenId: string, siteId: string): boolean {
+  return !!install.prepare(`SELECT 1 FROM agent_tokens t WHERE t.id = @id AND ${LISTED_ON}`).get({ id: tokenId, site: siteId })
 }
 
 export function insertToken(install: Database.Database, row: AgentTokenRow): void {

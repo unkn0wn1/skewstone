@@ -95,7 +95,7 @@ describe('stage 7: import a standalone install', () => {
     expect(agent.actor.role).toBe('admin')
     // The token moved into this install.db, pinned to the imported site only (ADR 0031).
     expect(tokenById(install, agent.token.id)).toMatchObject({ siteIds: [r.siteId], createdSiteId: r.siteId })
-    expect(() => authenticateAgent(target.ctx, token, null)).toThrow(/not valid/)
+    expect(() => authenticateAgent(target.ctx, token, null)).toThrow(/limited to other sites/)
 
     expect(checkInstallLogin(install, target.people.admin.email, PASSWORD)?.id).toBe(target.people.admin.id)
     expect(principalOnSite(install, target.people.editor.id, r.siteId)?.role).toBe('editor')

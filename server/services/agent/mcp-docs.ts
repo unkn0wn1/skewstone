@@ -38,6 +38,7 @@ READING TOOL DESCRIPTIONS
 
 START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
+- This connection is for one site, the one in its address. Your owner's role can differ on other sites. To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is \`get_site.personality\` and the resource \`sitebuilder://soul\` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
 - DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.

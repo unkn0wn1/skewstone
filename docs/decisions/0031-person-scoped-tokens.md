@@ -37,10 +37,10 @@ The site file keeps a stub row in its own `agent_tokens` for each token used the
 
 | Door | Site |
 | --- | --- |
-| `/agent/mcp`, `/agent/v1/…` | the default site (site #1, or the only site) |
-| `/agent/s/<slug>/mcp`, `/agent/s/<slug>/v1/…` | that site |
+| `/agent/mcp`, `/agent/v1/…` | the only site, with multisite off. With multisite on, a 410 naming `/agent/s/<slug>/…` for site #1 (ADR 0021 phase 7) |
+| `/agent/s/<slug>/mcp`, `/agent/s/<slug>/v1/…` | that site (multisite on) |
 
-This is the same rule the builder uses (`/api/v1/s/<slug>/…`), and the same router already does it (`server/services/multisite/route.ts`). An unknown slug is a 404 before sign-in.
+This is the same rule the builder uses (`/api/v1/s/<slug>/…`), and the same router already does it (`server/services/multisite/route.ts`). An unknown slug is a 404 before sign-in. A request with no token or a wrong one gets 401 on a site that exists, so the 403s below tell a signed-in person nothing a stranger could not already learn.
 
 **Why not a `site` parameter:** it would be a new input on every one of the 120+ tools and every OpenAPI path, and each handler would have to honour it. With the URL, the site context exists before sign-in, so pause-all, rate limits, deny rules, audit and `can()` all bind to `ctx.siteId` with no new code path to forget. MCP clients configure one URL per server. One token is pasted into one connection per site.
 

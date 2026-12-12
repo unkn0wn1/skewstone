@@ -1,15 +1,18 @@
 // Agent tokens: create, list, change, revoke, and sign in with one. The secret is shown once and stored only as a hash.
 // A token acts as its owner, with the owner's full rights (minting included), and is never made wider than its maker. See ADR 0018.
-// Tokens live in install.db with their owner (ADR 0031); token-store.ts reads and writes them.
+// Tokens live in install.db with their owner (ADR 0031); token-store.ts reads and writes them. Each call is for the
+// site in its URL, and the owner's membership there decides what it may do, as in the builder. A site list only narrows.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import type Database from 'better-sqlite3'
 import { AGENT_RULES_MAX_CHARS } from '../../../shared/agent/context-budget'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { normaliseRules, type AgentRule } from '../../../shared/agent/rules'
 import { newId } from '../../../shared/ids'
 import { actorOf, atLeast, can, effectiveRole } from '../../../shared/roles'
-import { resolveActor } from '../multisite/principal'
-import { sites, users } from '../../db/schema'
+import { principalOnSite } from '../multisite/principal'
+import { ensurePerson, sitesFor } from '../multisite/sites'
+import { sites } from '../../db/schema'
 import { audit } from '../audit'
 import { sha256 } from '../auth'
 import { iso, type ActingAs, type ServiceCtx } from '../context'
@@ -18,7 +21,7 @@ import { readSettings } from '../../../shared/settings'
 import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
 import { installOf } from '../install-db'
-import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, type AgentTokenRow } from './token-store'
+import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
 
 export type { AgentTokenRow }
 
@@ -56,6 +59,8 @@ export const tokenInputSchema = z
     limits: limitsSchema.optional(),
     /** The person the token acts as (Kate's use case). Default: the admin making it. It can never do more than that person's role. */
     ownerUserId: z.string().trim().min(1).max(80).optional(),
+    /** The sites it may be used on (ADR 0031). Null: every site its owner can open, now and later. It only narrows. */
+    siteIds: z.array(z.string().trim().min(1).max(80)).min(1).max(50).nullable().optional(),
   })
   .strict()
 
@@ -87,6 +92,7 @@ export function tokenSummary(token: AgentTokenRow, now: Date) {
     ipAllow: token.ipAllow ?? null,
     expiresAt: token.expiresAt,
     ownerUserId: token.ownerUserId,
+    siteIds: token.siteIds,
     createdAt: token.createdAt,
     lastUsedAt: token.lastUsedAt,
     lastUsedIp: token.lastUsedIp,
@@ -105,7 +111,7 @@ export function requireTokenAdmin(actor: ActingAs, token: Pick<AgentTokenRow, 'o
 }
 
 /** Fields that decide how much a token may do. A token may not change these on itself: its owner's deny rules and limits would mean nothing. */
-const SELF_LOCKED = ['access', 'rules', 'expiresAt', 'ipAllow', 'limits'] as const
+const SELF_LOCKED = ['access', 'rules', 'expiresAt', 'ipAllow', 'limits', 'siteIds'] as const
 
 function checkIpList(list: string[] | null | undefined) {
   for (const entry of list ?? []) if (!parseIpEntry(entry)) throw new AppError('validation_failed', `"${entry}" is not an IP address or an IPv4 range like 203.0.113.0/24.`, [{ path: 'ipAllow', message: 'Not an IP address or range.' }])
@@ -127,9 +133,9 @@ function parseRules(raw: unknown[]): AgentRule[] {
  * most the actor's, and only an operator may mint for an operator. A token acts with its owner's full rights, so this
  * is the one escalation guard on minting (Spencer, 7 Dec 2026: tokens may mint tokens, never above themselves).
  */
-export function requireCanActAs(ctx: ServiceCtx, actor: ActingAs, owner: { id: string }) {
+export function requireCanActAs(ctx: ServiceCtx, actor: ActingAs, owner: { id: string }, siteId = ctx.siteId) {
   if (owner.id === actor.id) return
-  const target = resolveActor(ctx, owner)
+  const target = principalOnSite(installOf(ctx), owner.id, siteId)
   if (!target) throw new AppError('validation_failed', 'The token owner has no access to this site.', [{ path: 'ownerUserId', message: 'No access here.' }])
   if (target.isOperator && !actor.isOperator) throw forbidden('Only an operator can make or rotate a token that acts as an operator.')
   if (!actor.isOperator && !atLeast(effectiveRole(actor), target.role)) throw forbidden('You cannot make or rotate a token for someone with a higher role than yours.')
@@ -138,6 +144,57 @@ export function requireCanActAs(ctx: ServiceCtx, actor: ActingAs, owner: { id: s
 /** The token a call came through, when the actor is an agent. */
 function callingToken(ctx: ServiceCtx, actor: ActingAs): AgentTokenRow | null {
   return actor.agent ? tokenById(installOf(ctx), actor.agent.tokenId) : null
+}
+
+interface IdentityRow { id: string; email: string; name: string; status: string; platform_operator: number }
+
+function identityOf(install: Database.Database, id: string): IdentityRow | undefined {
+  return install.prepare('SELECT id, email, name, status, platform_operator FROM identities WHERE id = ?').get(id) as IdentityRow | undefined
+}
+
+/** The sites a token can be used on now: its list, or the owner's sites as the builder's site switcher shows them. */
+export function tokenReach(install: Database.Database, token: Pick<AgentTokenRow, 'ownerUserId' | 'siteIds'>): string[] {
+  if (token.siteIds) return token.siteIds
+  const owner = identityOf(install, token.ownerUserId)
+  if (!owner || owner.status !== 'active') return []
+  return sitesFor(install, owner.id, owner.platform_operator === 1).map((s) => s.id)
+}
+
+/** A site list for a token: no repeats, and each one a site its owner can open now. */
+function checkSiteList(install: Database.Database, ownerId: string, list: string[]): string[] {
+  const owner = identityOf(install, ownerId)
+  const open = new Set(owner ? sitesFor(install, owner.id, owner.platform_operator === 1).map((s) => s.id) : [])
+  const bad = list.find((id) => !open.has(id))
+  if (bad) throw new AppError('validation_failed', `The token's owner cannot open the site ${bad}.`, [{ path: 'siteIds', message: 'Not one of the owner\'s sites.' }])
+  return [...new Set(list)]
+}
+
+/** The caller's actor on another site of this install, keeping who it acts through. */
+function actorOn(ctx: ServiceCtx, actor: ActingAs, siteId: string): ActingAs | null {
+  if (siteId === ctx.siteId) return actor
+  const there = principalOnSite(installOf(ctx), actor.id, siteId)
+  return there ? { ...there, agent: actor.agent } : null
+}
+
+/**
+ * Someone else's token is managed on every site it reaches: the caller must manage tokens on each, and, when it gives
+ * the token a site or a new secret, may act as the owner there (requireCanActAs).
+ */
+export function requireOverReach(ctx: ServiceCtx, actor: ActingAs, ownerId: string, sites: string[], actAs: boolean) {
+  for (const siteId of sites) {
+    const there = actorOn(ctx, actor, siteId)
+    if (!there || !can(there, 'settings.manage')) throw forbidden('That token can be used on a site where you cannot manage agent tokens.')
+    if (actAs) requireCanActAs(ctx, there, { id: ownerId }, siteId)
+  }
+}
+
+/** A token limited to some sites cannot make, change or rotate a token that reaches further, now or later (null). */
+export function requireCallerCovers(ctx: ServiceCtx, actor: ActingAs, list: string[] | null) {
+  const caller = callingToken(ctx, actor)
+  if (!caller?.siteIds) return
+  if (list === null || list.some((id) => !caller.siteIds!.includes(id))) {
+    throw forbidden('This token is limited to some sites, so it cannot make, change or rotate a token that reaches other sites.')
+  }
 }
 
 export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInput) {
@@ -150,15 +207,22 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
   const input = parsed.data
   let rules = parseRules(input.rules)
   checkIpList(input.ipAllow)
+  const install = installOf(ctx)
   const ownerUserId = input.ownerUserId ?? actor.id
+  const caller = callingToken(ctx, actor)
+  // The maker of a token for someone else sees its secret, so it is limited to sites where the maker may act as them
+  // (this one unless named). A token minting a token stays inside its own sites.
+  let siteIds = input.siteIds !== undefined ? input.siteIds : ownerUserId !== actor.id ? [ctx.siteId] : (caller?.siteIds ?? null)
   if (ownerUserId !== actor.id) {
-    const owner = ctx.db.select().from(users).where(and(eq(users.id, ownerUserId), eq(users.siteId, ctx.siteId))).get()
-    if (!owner || owner.status !== 'active') throw new AppError('validation_failed', 'The token owner must be an active user on this site.', [{ path: 'ownerUserId', message: 'Not an active user.' }])
-    requireCanActAs(ctx, actor, owner)
+    const owner = identityOf(install, ownerUserId)
+    if (!owner || owner.status !== 'active') throw new AppError('validation_failed', 'The token owner must be an active person.', [{ path: 'ownerUserId', message: 'Not an active person.' }])
+    if (!siteIds) throw new AppError('validation_failed', 'A token made for someone else is limited to named sites. Leave the sites out for this site only.', [{ path: 'siteIds', message: 'Name the sites.' }])
   }
+  if (siteIds) siteIds = checkSiteList(install, ownerUserId, siteIds)
+  if (ownerUserId !== actor.id) requireOverReach(ctx, actor, ownerUserId, siteIds!, true)
+  requireCallerCovers(ctx, actor, siteIds)
   // A minted token is never wider than the one that made it: same or narrower access, the caller's deny rules and
   // address list carried over, and it expires no later than the caller does.
-  const caller = callingToken(ctx, actor)
   let ipAllowIn = input.ipAllow ?? null
   let expiresIn = input.expiresAt ?? null
   if (caller) {
@@ -190,7 +254,7 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
     rules,
     limits,
     ipAllow: ipAllowIn,
-    siteIds: [ctx.siteId],
+    siteIds,
     status: 'active',
     pausedReason: null,
     expiresAt,
@@ -201,17 +265,19 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
     lastUsedIp: null,
     revokedAt: null,
   }
-  // The stub first: if install.db then refused the row, the stub is inert (it has no secret).
-  ensureTokenStub(ctx, row)
-  insertToken(installOf(ctx), row)
-  audit(ctx, actor, 'agent.token.created', { type: 'agent_token', id }, { name: input.name, access: input.access, rules: rules.length, ownerUserId, expiresAt })
+  // The stub first: if install.db then refused the row, the stub is inert (it has no secret). Other sites get theirs
+  // at the token's first call there.
+  if (usableOn(row, ctx.siteId)) ensureTokenStub(ctx, row)
+  insertToken(install, row)
+  audit(ctx, actor, 'agent.token.created', { type: 'agent_token', id }, { name: input.name, access: input.access, rules: rules.length, ownerUserId, expiresAt, siteIds })
   return { token: tokenSummary(requireAgentToken(ctx, id), ctx.now()), secret }
 }
 
 /** A token listed on this site. Tokens of other sites are not found here. */
 export function requireAgentToken(ctx: ServiceCtx, id: string): AgentTokenRow {
-  const row = tokenById(installOf(ctx), id)
-  if (!row || !listedOn(row, ctx.siteId)) throw notFound('That token')
+  const install = installOf(ctx)
+  const row = tokenById(install, id)
+  if (!row || !listedOn(install, id, ctx.siteId)) throw notFound('That token')
   return row
 }
 
@@ -227,6 +293,16 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   const patch = parsed.data
   const token = requireAgentToken(ctx, id)
   if (token.status === 'revoked') throw new AppError('invalid_state', 'This token was revoked. Make a new one.')
+  const install = installOf(ctx)
+  const siteIds = patch.siteIds === undefined || patch.siteIds === null ? patch.siteIds : checkSiteList(install, token.ownerUserId, patch.siteIds)
+  if (token.ownerUserId !== actor.id) {
+    if (siteIds === null) throw new AppError('validation_failed', 'A token for someone else stays limited to named sites.', [{ path: 'siteIds', message: 'Name the sites.' }])
+    const before = tokenReach(install, token)
+    requireOverReach(ctx, actor, token.ownerUserId, before, false)
+    if (siteIds) requireOverReach(ctx, actor, token.ownerUserId, siteIds.filter((s) => !before.includes(s)), true)
+  }
+  requireCallerCovers(ctx, actor, token.siteIds)
+  if (siteIds !== undefined) requireCallerCovers(ctx, actor, siteIds)
   // One gate for invoke and snapshot undo (actor.agent is set when a token calls either path).
   // Look at what the caller sent, not the parsed patch: the schema fills in defaults.
   if (actor.agent?.tokenId === id) {
@@ -246,6 +322,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
     set.ipAllow = patch.ipAllow
   }
   if (patch.limits !== undefined) set.limits = sandbox ? clampDemoLimits(patch.limits) : (patch.limits as Record<string, number>)
+  if (siteIds !== undefined) set.siteIds = siteIds
   if (patch.status !== undefined) {
     set.status = patch.status
     set.pausedReason = patch.status === 'paused' ? `Paused by an admin at ${iso(ctx)}.` : null
@@ -258,6 +335,11 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
 export function revokeAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
   const token = requireAgentToken(ctx, id)
   requireTokenAdmin(actor, token)
+  // The owner may always revoke their own token.
+  if (token.ownerUserId !== actor.id) {
+    requireOverReach(ctx, actor, token.ownerUserId, tokenReach(installOf(ctx), token), false)
+    requireCallerCovers(ctx, actor, token.siteIds)
+  }
   if (token.status === 'revoked') return tokenSummary(token, ctx.now())
   setToken(installOf(ctx), id, { status: 'revoked', revokedAt: iso(ctx) })
   audit(ctx, actor, 'agent.token.revoked', { type: 'agent_token', id }, { name: token.name })
@@ -337,17 +419,23 @@ export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: st
   const token = tokenByHash(install, hash)
   // The lookup is by hash, so there is nothing secret left to compare, but keep the check constant-time anyway.
   if (!token || !timingSafeEqual(Buffer.from(token.secretHash), Buffer.from(hash))) throw new AppError('unauthenticated', INVALID)
-  if (!token.siteIds?.includes(ctx.siteId)) throw new AppError('unauthenticated', INVALID)
   if (token.status === 'revoked') throw new AppError('unauthenticated', INVALID)
   if (token.expiresAt && Date.parse(token.expiresAt) <= ctx.now().getTime()) throw new AppError('unauthenticated', INVALID)
   if (!ipAllowed(ip, token.ipAllow)) throw new AppError('forbidden', 'This token cannot be used from this address.')
+  if (!usableOn(token, ctx.siteId)) throw new AppError('forbidden', 'This token is limited to other sites. Use it on one of them, or ask for this site to be added.')
   if (agentsPaused(ctx)) throw new AppError('agent_paused', 'An admin has paused all agent access to this site.')
   if (token.status === 'paused') throw new AppError('agent_paused', token.pausedReason ?? 'This token is paused. Ask the site owner to resume it.')
-  const owner = ctx.db.select().from(users).where(eq(users.id, token.ownerUserId)).get()
+  const owner = identityOf(install, token.ownerUserId)
   if (!owner || owner.status !== 'active') throw new AppError('unauthenticated', INVALID)
+  // The role on this site, exactly as a builder session gets it.
+  const ownerActor = principalOnSite(install, owner.id, ctx.siteId)
+  if (!ownerActor) throw new AppError('forbidden', 'The token\'s owner has no access to this site.')
+  // The site file's people row and token stub, so its foreign keys hold. Site #1's people rows are the source install.db
+  // mirrors from, so they are left alone (as api-auth does).
+  const storage = (install.prepare('SELECT storage_ref FROM sites WHERE id = ?').get(ctx.siteId) as { storage_ref: string } | undefined)?.storage_ref
+  if (storage === 'v2') ensurePerson(ctx, { id: owner.id, email: owner.email, name: owner.name, status: 'active' })
+  ensureTokenStub(ctx, token)
   const last = token.lastUsedAt ? Date.parse(token.lastUsedAt) : 0
   if (ctx.now().getTime() - last > 60_000 || token.lastUsedIp !== ip) setToken(install, token.id, { lastUsedAt: iso(ctx), lastUsedIp: ip })
-  const ownerActor = resolveActor(ctx, owner)
-  if (!ownerActor) throw new AppError('unauthenticated', INVALID)
   return { token, actor: { ...ownerActor, agent: { tokenId: token.id, tokenName: token.name } } }
 }

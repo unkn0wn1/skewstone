@@ -2148,7 +2148,16 @@ export function toolDescription(o: Operation): string {
 export function inputJsonSchema(o: Operation): Record<string, unknown> {
   const schema = z.toJSONSchema(o.input, { io: 'input', unrepresentable: 'any', target: 'draft-2020-12' }) as Record<string, unknown>
   delete schema.$schema
-  return schema
+  return withoutDateTimePatterns(schema) as Record<string, unknown>
+}
+
+/** Zod adds a long regex to every ISO date-time; `format: date-time` already says it, and the server still validates. */
+function withoutDateTimePatterns(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutDateTimePatterns)
+  if (!node || typeof node !== 'object') return node
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(node)) if (!(k === 'pattern' && (node as Record<string, unknown>).format === 'date-time')) out[k] = withoutDateTimePatterns(v)
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
