@@ -36,11 +36,20 @@
  *  and airy spacing). 104 + 129 + 2 + 2 = 237.
  *  A brand with no shape adds nothing, so the shell measurement stays 29732 of 29751.
  *  Do not fold the theme layer, the chrome reserve, the focal reserve or the shape
- *  allowance into the shell cap. */
+ *  allowance into the shell cap.
+ *  SK_PRIMITIVES_CSS is 1203 and CARD_LAYOUT_CSS is 1086. The primitive sheet is
+ *  emitted only when a section uses a primitive. The card-layout sheet is emitted
+ *  only when a CardGrid uses plain, overlay, rows or a label. The allowance grew
+ *  by those 2289 bytes, to 18879. The fourteen block sheets measure 18860, so the
+ *  19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
-export const BLOCK_CSS_MAX_BYTES = 16590
+/** Shared primitives (columns, treatments, media ratios, a text link). Exact bytes of SK_PRIMITIVES_CSS. */
+export const PRIMITIVES_CSS_MAX_BYTES = 1203
+/** CardGrid plain, overlay, rows and the label. Exact bytes of CARD_LAYOUT_CSS. */
+export const CARD_LAYOUT_CSS_MAX_BYTES = 1086
+export const BLOCK_CSS_MAX_BYTES = 18879
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

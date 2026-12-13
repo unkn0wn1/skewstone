@@ -38,17 +38,32 @@ const HERO_LAYOUT_NAMES: Record<string, string> = {
   'video-carousel': 'Video carousel',
 }
 
+const CARD_LAYOUT_NAMES: Record<string, string> = {
+  cards: 'Boxed cards',
+  plain: 'Plain',
+  overlay: 'Photo overlay',
+  rows: 'Rows',
+}
+
 function enumOptions(field: FieldSpec) {
   return (field.options ?? []).map((option) => ({
     value: option,
-    name: props.type === 'Hero' && field.name === 'mode' ? (HERO_LAYOUT_NAMES[option] ?? option) : option.replace(/-/g, ' '),
+    name: optionName(field, option),
   }))
 }
 
-/** An empty Hero layout displays as Single photo and is stored only when the person changes it. */
+function optionName(field: FieldSpec, option: string): string {
+  if (props.type === 'Hero' && field.name === 'mode') return HERO_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'CardGrid' && field.name === 'layout') return CARD_LAYOUT_NAMES[option] ?? option
+  return option.replace(/-/g, ' ')
+}
+
+/** An empty Hero layout displays as Single photo, and an empty card layout as Boxed cards. Stored only when changed. */
 function enumValue(field: FieldSpec): string {
   const value = textValue(field.path)
   if (props.type === 'Hero' && field.name === 'mode' && !value) return 'image'
+  if (props.type === 'CardGrid' && field.name === 'layout' && !value) return 'cards'
+  if (props.type === 'CardGrid' && field.name === 'columns' && !value) return '3'
   return value
 }
 

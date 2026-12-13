@@ -829,6 +829,60 @@ export const HERO_LAYOUT_CSS = `
 }
 `
 
+/** Column counts, card treatments, media ratios and a text link. Emitted only when a section on the page uses one.
+ *  Selectors stay at (0, 1, 1) or below. No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const SK_PRIMITIVES_CSS = `
+@media (min-width:700px){
+.sk-c2,.sk-c4{grid-template-columns:1fr 1fr}
+}
+@media (min-width:1024px){
+.sk-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.sk-flat{background:transparent;border:0;box-shadow:none}
+.sk-bare{background:transparent;border:0;box-shadow:none;border-radius:0}
+.sk-fill{background:var(--surface)}
+.sk-r1{display:block;aspect-ratio:1;overflow:hidden;object-fit:cover}
+.sk-r43{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:var(--radius-media);object-fit:cover}
+.sk-r1 img,.sk-r43 img{width:100%;height:100%;object-fit:cover}
+.sk-avatar{width:4.5rem;aspect-ratio:1;border-radius:50%;object-fit:cover}
+.sk-list{grid-template-columns:1fr;gap:0}
+.sk-rules{border-bottom:1px solid var(--line)}
+.sk-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.35rem 1rem}
+.sk-center{text-align:center}
+.btn-link{display:inline-flex;align-items:center;min-height:44px;padding:0;background:transparent;color:var(--accent-strong);font-weight:700;text-decoration:underline;text-underline-offset:.18em;box-shadow:none}
+:where(.btn-link):hover{color:var(--accent)}
+:where(.btn-link):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+`
+
+/** CardGrid layout. `cards` is today's boxed grid. The sheet below is emitted only for plain, overlay, rows, or a label. */
+export const CARD_LAYOUTS = ['cards', 'plain', 'overlay', 'rows'] as const
+export type CardLayout = (typeof CARD_LAYOUTS)[number]
+export const CARD_COLUMNS = ['2', '3', '4'] as const
+
+/** Plain, overlay and rows, plus the card label. Appended only when a CardGrid uses one.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector.
+ *  The only literal colour is #fff, and only on text that sits on the overlay scrim. */
+export const CARD_LAYOUT_CSS = `
+:where(.cards-plain) .card-body{padding-inline:0}
+:where(.cards-plain) .card img{border-radius:var(--radius-media)}
+:where(.cards-overlay) .card{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:18rem;color:#fff}
+:where(.cards-overlay) .card picture{position:absolute;inset:0;aspect-ratio:auto}
+:where(.cards-overlay) .card img{width:100%;height:100%;object-fit:cover}
+:where(.cards-overlay) .card-body{position:relative;z-index:1;background:color-mix(in srgb, var(--ink) 82%, transparent)}
+:where(.cards-overlay) .card-body p{color:#fff}
+:where(.cards-overlay) .btn-link{color:#fff}
+:where(.cards-overlay) :where(.btn-link):focus-visible{outline-color:#fff}
+:where(.cards-rows) .card{display:grid;gap:1rem;align-items:center;padding-block:1rem}
+:where(.cards-rows) .card-body{padding:0}
+:where(.cards-rows) h3{margin:0}
+:where(.cards-rows) picture.sk-r43{aspect-ratio:4/3;border-radius:var(--radius-media)}
+@media (min-width:700px){
+:where(.cards-rows) .cards-row-photo{grid-template-columns:11rem minmax(0,1fr)}
+}
+.card-label{margin:0 0 .4rem}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

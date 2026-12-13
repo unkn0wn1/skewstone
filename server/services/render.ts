@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -300,6 +300,61 @@ function widthsForMedia(entry: MediaCatalogEntry | undefined, cropRatio?: string
 const HERO_SIZES = '100vw'
 const GRID_SIZES = '(min-width: 1160px) 364px, (min-width: 1024px) 33vw, (min-width: 700px) 50vw, 100vw'
 const HALF_SIZES = '(min-width: 1160px) 560px, (min-width: 700px) 50vw, 100vw'
+const CARD_COL4_SIZES = '(min-width: 1160px) 270px, (min-width: 1024px) 25vw, (min-width: 700px) 50vw, 100vw'
+const CARD_ROW_SIZES = '(min-width: 700px) 192px, 100vw'
+
+type CardLayoutName = 'cards' | 'plain' | 'overlay' | 'rows'
+
+interface CardFields {
+  title?: string
+  label?: unknown
+  text?: string
+  image?: ImageRef
+  link?: { label: string; href: string }
+}
+
+function cardLayoutName(props: Record<string, unknown>): CardLayoutName {
+  return props.layout === 'plain' || props.layout === 'overlay' || props.layout === 'rows' ? props.layout : 'cards'
+}
+
+function cardColumnCount(props: Record<string, unknown>): '2' | '4' | undefined {
+  return props.columns === '2' || props.columns === '4' ? props.columns : undefined
+}
+
+function cardItems(props: Record<string, unknown>): CardFields[] {
+  return Array.isArray(props.cards) ? (props.cards as CardFields[]) : []
+}
+
+function cardLabelText(card: CardFields): string {
+  return typeof card.label === 'string' ? card.label.trim() : ''
+}
+
+/** True when the rendered cards use a class from SK_PRIMITIVES_CSS. */
+export function cardGridUsesPrimitives(props: Record<string, unknown>): boolean {
+  const layout = cardLayoutName(props)
+  if (layout === 'plain' || layout === 'rows') return true
+  if (cardColumnCount(props)) return true
+  if (layout === 'overlay') return cardItems(props).some((card) => typeof card?.link?.href === 'string' && card.link.href.length > 0)
+  return false
+}
+
+/** True when the rendered cards need CARD_LAYOUT_CSS. `cards` with no label does not. */
+export function cardGridUsesLayoutSheet(props: Record<string, unknown>): boolean {
+  if (cardLayoutName(props) !== 'cards') return true
+  return cardItems(props).some((card) => cardLabelText(card).length > 0)
+}
+
+function cardGridClass(props: Record<string, unknown>): string {
+  const layout = cardLayoutName(props)
+  const columns = cardColumnCount(props)
+  const classes = ['cards']
+  if (layout === 'plain') classes.push('cards-plain')
+  if (layout === 'overlay') classes.push('cards-overlay')
+  if (layout === 'rows') classes.push('cards-rows', 'sk-list')
+  if (layout !== 'rows' && columns === '2') classes.push('sk-c2')
+  if (layout !== 'rows' && columns === '4') classes.push('sk-c4')
+  return classes.join(' ')
+}
 const FIGURE_SIZES = '(min-width: 1160px) 70rem, calc(100vw - 2.5rem)'
 const TRUST_SIZES = '10rem'
 const LOGO_SLOT = { width: 320, height: 160 }
@@ -931,22 +986,29 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       ], p)
     }
     case 'CardGrid': {
-      const cards = (p.cards as { title: string; text?: string; image?: ImageRef; link?: { label: string; href: string } }[] | undefined) ?? []
+      const layout = cardLayoutName(p)
+      const columns = cardColumnCount(p)
+      const cards = cardItems(p)
+      const linkClass = layout === 'overlay' || layout === 'rows' ? 'btn-link' : 'btn'
+      const sizes = layout === 'rows' ? CARD_ROW_SIZES : columns === '2' ? HALF_SIZES : columns === '4' ? CARD_COL4_SIZES : GRID_SIZES
       return wrapSection([
         p.heading ? h('h2', String(p.heading)) : null,
         h(
           'div',
-          { class: 'cards' },
-          cards.map((card) =>
-            h('article', { class: 'card' }, [
-              pictureVNode(card.image, site, bag, { slot: { width: 640, height: 480 }, sizes: GRID_SIZES }),
-              h('div', { class: 'card-body' }, [
-                h('h3', card.title),
-                card.text ? h('p', card.text) : null,
-                linkButton(card.link, bag),
-              ]),
-            ]),
-          ),
+          { class: cardGridClass(p) },
+          cards.map((card) => {
+            const label = cardLabelText(card)
+            const title = h('h3', card.title ?? '')
+            const labelNode = label ? h('p', { class: 'eyebrow card-label' }, label) : null
+            const head = layout === 'rows' && labelNode ? h('div', { class: 'sk-head' }, [title, labelNode]) : null
+            const body = head
+              ? [head, card.text ? h('p', card.text) : null, linkButton(card.link, bag, linkClass)]
+              : [labelNode, title, card.text ? h('p', card.text) : null, linkButton(card.link, bag, linkClass)].filter((node, index) => index > 0 || node)
+            return h('article', { class: layout === 'plain' ? 'card sk-flat' : layout === 'rows' ? (card.image ? 'card sk-bare sk-rules cards-row-photo' : 'card sk-bare sk-rules') : 'card' }, [
+              pictureVNode(card.image, site, bag, { slot: { width: 640, height: 480 }, sizes, ...(layout === 'rows' ? { class: 'sk-r43' } : {}) }),
+              h('div', { class: 'card-body' }, body),
+            ])
+          }),
         ),
       ], p)
     }
@@ -2423,6 +2485,8 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) ? SK_PRIMITIVES_CSS : ''
+  const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2433,7 +2497,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

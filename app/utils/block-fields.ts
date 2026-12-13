@@ -135,6 +135,9 @@ export function visibleFieldsForBlock(type: string, props: Record<string, unknow
 /** Slide subfields. A photo carousel hides the video id; a video carousel keeps it. */
 export function visibleListItemFields(type: string, field: FieldSpec, props: Record<string, unknown>): FieldSpec[] {
   const items = field.item ?? []
+  if (type === 'CardGrid' && field.name === 'cards' && props.layout === 'overlay') {
+    return items.map((sub) => (sub.name === 'image' ? { ...sub, optional: false } : sub))
+  }
   if (type !== 'Hero' || field.name !== 'slides') return items
   if (heroLayout(props) === 'video-carousel') return items
   return items.filter((sub) => sub.name !== 'video')

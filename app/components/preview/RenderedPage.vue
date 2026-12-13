@@ -7,7 +7,7 @@ import { api, ApiError } from '../../utils/api'
 import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
-import { scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../../utils/theme-css'
+import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../../utils/theme-css'
 import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
@@ -195,7 +195,9 @@ function applyCanvasBlockCss(doc: Document) {
   const hasBtnRow = !!doc.querySelector('.btn-row')
   const hasLogoCloud = !!doc.querySelector('.logo-cloud')
   const hasHeroLayout = !!doc.querySelector('.hero-open')
-  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout)
+  const hasPrimitives = !!doc.querySelector('.sk-c2, .sk-c4, .sk-flat, .sk-bare, .sk-fill, .sk-r1, .sk-r43, .sk-avatar, .sk-list, .sk-rules, .sk-head, .sk-center, .btn-link')
+  const hasCardLayout = !!doc.querySelector('.cards-plain, .cards-overlay, .cards-rows, .card-label')
+  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout || hasPrimitives || hasCardLayout)
   injectScopedSheet(doc, 'data-sb-hero-carousel', hasCarousel, scopedHeroCarouselCss())
   injectScopedSheet(doc, 'data-sb-thermometer', hasThermometer, scopedThermometerCss())
   injectScopedSheet(doc, 'data-sb-picker', hasPicker, scopedPickerCss())
@@ -206,6 +208,8 @@ function applyCanvasBlockCss(doc: Document) {
   injectScopedSheet(doc, 'data-sb-btn-row', hasBtnRow, scopedButtonRowCss())
   injectScopedSheet(doc, 'data-sb-logo-cloud', hasLogoCloud, scopedLogoCloudCss())
   injectScopedSheet(doc, 'data-sb-hero-layout', hasHeroLayout, scopedHeroLayoutCss())
+  injectScopedSheet(doc, 'data-sb-primitives', hasPrimitives, scopedPrimitivesCss())
+  injectScopedSheet(doc, 'data-sb-card-layout', hasCardLayout, scopedCardLayoutCss())
 }
 
 function onLoad(i: number) {
