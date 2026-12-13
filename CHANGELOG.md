@@ -5,6 +5,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **Contact details on starter page types.** Home, Standard and Campaign allow a Contact details section. A page type saved with the original full library gains it when its rules are read, so an existing site can place the section without republishing the type. A person adds it in the editor and an agent adds it with `add_component`; both are checked by the same page validation. Story does not allow it.
 - **Divider and Spacer (#108):** two core sections. A divider is a horizontal rule (`<hr>`). A spacer is empty vertical space and is hidden from assistive technology. Both take `space` of `small`, `medium` or `large` (one `--space`, twice `--space`, or `--section-y`), never a length in pixels. The editor, the assistant and an agent token add them through the same section ops. Existing page types that already allowed the previous library gain them on read. The sheet is one shared step plus the hairline, emitted only on a page that uses one, so the section goldens stay byte-identical. The block allowance grows by that sheet (243 bytes), and the spare under it stays 164.
 - Sidebar group labels and the Add-panel section counts meet contrast. The page preview can be focused, so the keyboard can scroll it.
 - **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).

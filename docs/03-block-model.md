@@ -131,6 +131,8 @@ A template is a set of rules, not a fixed layout:
 - **Starting blocks:** the blocks a new page of this type begins with.
 - Order is not enforced in v1.
 
+The starter Home, Standard and Campaign types allow Contact details. A page type saved with the original full library gains Contact details when its rules are read, so an existing site can place the section without republishing the type. Story does not allow Contact details.
+
 ## Starter blocks (MVP)
 
 Hero (a single photo, a single video, a photo carousel, or a video carousel), VideoHero (a single muted looping video with a poster), RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, ButtonGroup (one to four buttons, primary or secondary, wrapping on a narrow screen), FAQ, DonationEmbed, Embed (allow-listed), ImpactTiers (tier buttons scroll to `#donate` and pre-fill the Virtuous form via documented `amount` and `frequency` URL params plus `RaiseDonorsForms.settings.giftInfo`, with a highlighted amount hint as fallback), StripeDonation (amount buttons that are links to the owner's own Stripe Payment Links, with an optional other-amount link and an optional monthly group; no script and no Stripe API), DonationProgress, MatchBanner, StoryBeforeAfter, TrustStrip, ContactDetails (address, phone, email and optional opening hours), LogoCloud (partner or supporter logos in the existing cards grid: each is a media-library image with required alt text and an optional link; greyscale reuses the trust-logo filter, and the only added CSS is the logo link colour), plus the header and footer from the shell.
