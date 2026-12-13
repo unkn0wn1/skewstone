@@ -29,7 +29,10 @@ docker compose -f deploy/skewstone/docker-compose.yml exec -T builder npm run de
 ```
 
 For a release, use `deploy/skewstone/deploy-demo.sh <tag>` instead: it rebuilds the golden in the new image, with
-backups and a rollback. Do a manual rebuild after a plugin release (so new visitors get the new version) or a change to the demo's starting content.
+backups and a rollback. It reads `/srv/skewstone/plugins` on this host (Proxmox CT 117) and installs every index
+entry. That path is not the public catalogue (`plugins.skewstone.com` on CT 119, `/srv/skewstone-public/plugins`).
+Update both before this rebuild ([plugins-and-signing](plugins-and-signing.md)). Do a manual rebuild after a plugin
+release (so new visitors get the new version) or a change to the demo's starting content.
 Back up the current golden directory first. Existing sandboxes keep their copy until they reset.
 
 ## The hourly sweep

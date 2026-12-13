@@ -23,8 +23,12 @@ after every merge. Versions follow semantic versioning; while the version is 0.x
 3. Create the GitHub Release from the tag, pasting that version's CHANGELOG section as the notes:
    `gh release create vX.Y.Z --title vX.Y.Z --notes-file <notes.md>`.
 4. Optionally move the public demo to the tag with `deploy/skewstone/deploy-demo.sh vX.Y.Z` (see
-   [deploy/skewstone/README.md](../deploy/skewstone/README.md)). It has its own rollback. Rebuild and sign the plugin
-   repository first if the official plugins changed.
+   [deploy/skewstone/README.md](../deploy/skewstone/README.md)). It has its own rollback. If the official plugins
+   changed, sign the repository and publish it to both trees first
+   ([how-to/plugins-and-signing.md](how-to/plugins-and-signing.md)): CT 119
+   (`/srv/skewstone-public/plugins`, served as `plugins.skewstone.com`) and CT 117
+   (`/srv/skewstone/plugins`, the demo golden). The golden build installs every index entry, so that index must
+   not list a version this tag rejects.
 
 There is no published Docker image yet. Self-hosters build the image from the tag (`docker compose build`), as in
 [operations](16-operations.md#upgrades).

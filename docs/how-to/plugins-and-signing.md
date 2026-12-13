@@ -36,14 +36,41 @@ This packs every package in `plugins/official/`, signs each archive and the inde
 `index.json.sig`, `index.html` and `packages/<id>/<version>/...`. Sign one archive by hand with
 `scripts/plugin-pack.ts` then `scripts/plugin-sign.ts` (see [plugins.md, Pack and sign](../plugins.md#pack-and-sign)).
 
-## 4. Publish to plugins.skewstone.com
+## 4. Publish both copies
 
-Copy the output to the plugins host's tree (`/srv/skewstone/plugins` on the Skewstone edge), keeping the previous
-tree beside it for rollback:
+The same signed output goes to two trees. Back up each one, then swap. Every install fetches the public one.
+The demo golden reads the other and installs every index entry (`server/services/demo-riverside.ts`), so that
+index must not list a version the core on the demo host rejects.
+
+- **Public repository.** nginx on the internal/public host (Proxmox CT 119, the public marketing host) serves
+  `https://plugins.skewstone.com` from `/srv/skewstone-public/plugins`.
+- **Demo golden.** The demo host (Proxmox CT 117) reads `/srv/skewstone/plugins`. Nothing serves that tree.
+  `deploy-demo.sh` only reads it, when it builds the golden snapshot.
+
+`PVE` is the Proxmox node's SSH host, as in the other deploy scripts. There is no default.
 
 ```bash
-rsync -a --delete /tmp/plugin-repo/ edge:/srv/skewstone/plugins.next/
-ssh edge 'cd /srv/skewstone && mv plugins plugins.prev-$(date +%Y%m%d-%H%M%S) && mv plugins.next plugins'
+set -euo pipefail
+: "${PVE:?Set PVE to the Proxmox SSH host}"
+STAMP=$(date -u +%Y%m%d-%H%M%S)
+tar -C /tmp/plugin-repo -czf /tmp/plugin-repo.tgz .
+scp -q /tmp/plugin-repo.tgz "$PVE":/tmp/plugin-repo.tgz
+# ct:directory. 119 is the public catalogue, 117 is the demo golden input.
+for spec in "119:/srv/skewstone-public" "117:/srv/skewstone"; do
+  ct=${spec%%:*}
+  dir=${spec#*:}
+  ssh "$PVE" "pct push $ct /tmp/plugin-repo.tgz /tmp/plugin-repo.tgz"
+  ssh "$PVE" "pct exec $ct -- bash -s" <<REMOTE
+set -euo pipefail
+cd "$dir"
+rm -rf plugins.next && mkdir plugins.next
+tar -xzf /tmp/plugin-repo.tgz -C plugins.next && rm /tmp/plugin-repo.tgz
+test -f plugins.next/index.json && test -f plugins.next/index.json.sig
+mv plugins "plugins.prev-$STAMP" && mv plugins.next plugins
+REMOTE
+done
+ssh "$PVE" rm /tmp/plugin-repo.tgz
+rm -f /tmp/plugin-repo.tgz
 ```
 
 Check `https://plugins.skewstone.com/index.json` shows the new version.
@@ -54,10 +81,11 @@ In each site: **Settings, Plugins**. Remove the old version, then **Add from the
 the new one. Sections already on pages keep their content (migrations run forward on read). Republish pages that
 use the plugin if you want the live HTML updated straight away.
 
-For the public demo, rebuild the golden snapshot so new visitors get the new version:
-see [how-to/demo-mode.md](demo-mode.md#rebuild-the-golden-snapshot).
+For the public demo, rebuild the golden snapshot so new visitors get the new version. That rebuild installs
+whatever is in CT 117's `/srv/skewstone/plugins` after the publish above.
+See [how-to/demo-mode.md](demo-mode.md#rebuild-the-golden-snapshot).
 
 ## Roll back
 
-Put the previous `plugins.prev-*` tree back on the plugins host, and reinstall the previous version on the sites
-that took the new one.
+On CT 119 (`/srv/skewstone-public`) and on CT 117 (`/srv/skewstone`), move that host's `plugins.prev-*` back to
+`plugins`. Reinstall the previous version on the sites that took the new one.

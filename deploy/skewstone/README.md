@@ -18,7 +18,7 @@ Include `nginx.conf` from the `http { }` block. Copy `deploy/cloudflare-real-ip.
 
 `cloudflared-ingress.example.yml` is a historical note that the tunnels are gone. It has no tunnel id, token, or credentials.
 
-A copy of the plugins tree may still sit in `/srv/skewstone/plugins` so `deploy-demo.sh` can bake a golden snapshot. It is not served from this host.
+The golden build reads a signed plugin tree at `/srv/skewstone/plugins` on this host (Proxmox CT 117). It is not served from here. `https://plugins.skewstone.com` is nginx on the internal/public host (Proxmox CT 119, the public marketing host) at `/srv/skewstone-public/plugins`. A plugin publish updates both trees, backing up each before the swap ([how to release a plugin](../../docs/how-to/plugins-and-signing.md)). `deploy-demo.sh` only reads the tree on this host.
 
 ## Demo builder
 
@@ -53,7 +53,7 @@ DEMO_HOST_CMD='ssh <proxmox-host> pct exec <container-id> --' deploy/skewstone/d
 
 It backs up first (`/root/backup-demo-pre-<tag>-<stamp>`: image tag `sitebuilder:rollback-<stamp>`, `golden.tar`, nginx config and maps, compose file), builds the image from the tag on the host, builds the golden snapshot in that image with the signed packages from `/srv/skewstone/plugins`, writes the host maps and checks `nginx -t`, then swaps golden and image, moves old sandboxes to `sandboxes.prev-<stamp>`, restarts the builder and reloads nginx. The previous golden stays as `golden.prev-<stamp>`.
 
-The signed repository in `/srv/skewstone/plugins` must list packages whose `core` range includes the tag's version. If it does not, the golden build fails before anything is swapped. Rebuild it from `plugins/official` with `scripts/plugin-repo-build.ts` and the signing key on a maintainer's machine, then copy it over.
+The signed repository in `/srv/skewstone/plugins` must list packages whose `core` range includes the tag's version. The golden build installs every index entry, and it fails before anything is swapped if one is rejected. Rebuild and sign it from `plugins/official` on a maintainer's machine (`scripts/plugin-repo-build.ts`), then publish both copies ([how to release a plugin](../../docs/how-to/plugins-and-signing.md)). The signing key stays off this host.
 
 Undo it with `deploy-demo.sh --rollback <stamp>`.
 

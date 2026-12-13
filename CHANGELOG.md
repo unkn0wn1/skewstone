@@ -6,6 +6,10 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 ## Unreleased
 
 - **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).
+- **Plugin publish:** the signed repository is published to both trees, with a backup of each before the swap.
+  `plugins.skewstone.com` is nginx on the internal/public host (Proxmox CT 119, `/srv/skewstone-public/plugins`).
+  The demo golden on CT 117 reads `/srv/skewstone/plugins` and installs every index entry. `deploy-demo.sh` still
+  only reads the demo copy.
 
 ## v0.2.0 (2026-12-13)
 
