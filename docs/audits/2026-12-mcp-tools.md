@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `144` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `156` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). ~~Sites~~ **Fixed** with person-scoped tokens (ADR 0031): `list_sites` is an ADMIN read with the default gate (every signed-in token passes it), returning the person's switcher list, and `create_site` is an ADMIN op with action `operator` (operators only, as in the builder). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). ~~Page briefs~~ **Fixed:** `start_page_brief`, `get_page_brief`, `answer_page_brief` and `build_page_brief` are OPERATIONS (`page.edit` / `can()`). Start and answer are exempt (a billable interview, nothing published). Build composes `create_page` (draft undo) and, when a type is saved, `define_page_type` (draft until `publish_page_type`). `get_media` is a shared read. `update_media` is gone: the builder calls `set_alt_text` and `set_media_focal_point`. ADR 0005 parity gaps that remain are the builder lists and settings screens.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). ~~Sites~~ **Fixed** with person-scoped tokens (ADR 0031): `list_sites` is an ADMIN read with the default gate (every signed-in token passes it), returning the person's switcher list, and `create_site` is an ADMIN op with action `operator` (operators only, as in the builder). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). ~~Page briefs~~ **Fixed:** `start_page_brief`, `get_page_brief`, `answer_page_brief` and `build_page_brief` are OPERATIONS (`page.edit` / `can()`). Start and answer are exempt (a billable interview, nothing published). Build composes `create_page` (draft undo) and, when a type is saved, `define_page_type` (draft until `publish_page_type`). `get_media` is a shared read. `update_media` is gone: the builder calls `set_alt_text` and `set_media_focal_point`. The builder lists and settings screens are shared ops. What stays GUI-only is the owner security set and the builder's live OT transport, plus the two review stubs that always return `invalid_state`.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -54,24 +54,12 @@ Held back, not parity gaps:
 
 | name | level | action | undo | summary | note |
 | --- | --- | --- | --- | --- | --- |
-| `get_agent_alerts` | read | `manage_settings` | — | Read agent alert settings. | Parity gap. |
-| `test_agent_alerts` | manage | `manage_settings` | exempt | Queue a test agent alert. | Parity gap. |
-| `list_ai_models` | read | `manage_settings` | — | List AI models for Settings. | Parity gap. |
 | `reset_user_totp` | manage | `manage_users` | exempt | Reset a user's two-factor sign-in. | An owner security decision is pending. |
 | `list_user_tokens` | read | `manage_tokens` | — | List one person's agent tokens. | An owner security decision is pending. |
 | `issue_user_token` | manage | `manage_tokens` | exempt | Issue an agent token for a person. | An owner security decision is pending. |
-| `list_templates` | read | `manage_brand` | — | List page types for the builder. | Parity gap. |
-| `list_template_versions` | read | `manage_brand` | — | List saved versions of a page type. | Parity gap. |
-| `list_component_styles` | read | `manage_brand` | — | List section types with site CSS and defaults. | Parity gap. |
-| `plugin_catalog` | read | `—` | — | Section picker catalog for signed-in builders. | Parity gap. |
-| `embed_screen` | read | `manage_embeds` | — | Forms screen: embeds plus allowed providers. | Parity gap. |
-| `archive_embed` | manage | `manage_embeds` | snapshot | Archive an embed. | Parity gap. |
-| `accept_memory` | manage | `manage_memory` | snapshot | Accept a proposed memory note. | Parity gap. |
 | `create_backup_key` | manage | `manage_backups` | exempt | Create or replace the backup encryption key. | An owner security decision is pending. |
-| `update_backup_settings` | manage | `manage_backups` | snapshot | Update backup folder and encryption settings. | Parity gap. |
 | `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
 | `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
-| `install_plugin_archive` | manage | `manage_plugins` | snapshot | Install a plugin from a multipart archive. | Parity gap. |
 | `apply_page_ops` | draft | `edit_sections` | draft | Apply a batch of page draft operations (OT) from the builder. | The builder's live OT transport. MCP has its own page edit tools. |
 | `undo_page_op` | draft | `edit_sections` | draft | Undo one page draft operation by id. | The builder's live OT transport. MCP has its own page edit tools. |
 | `list_page_ops` | read | `—` | — | List page draft ops since a revision. | The builder's live OT transport. MCP has its own page edit tools. |
@@ -103,6 +91,7 @@ Held back, not parity gaps:
 | `list_site_part_versions` | content | read | `—` | — | no | — |
 | `edit_site_part` | content | draft | `edit_menu` | draft | no | — |
 | `list_components` | content | read | `—` | — | no | — |
+| `plugin_catalog` | content | read | `—` | — | no | — |
 | `list_page_types` | content | read | `—` | — | no | — |
 | `search_content` | content | read | `—` | — | no | — |
 | `find_links` | content | read | `—` | — | no | — |
@@ -234,6 +223,17 @@ Held back, not parity gaps:
 | `get_job` | site_admin | read | `—` | — | yes | — |
 | `revoke_all_preview_links` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `admin_undo_change` | site_admin | manage | `manage_settings` | exempt | yes | — |
+| `list_templates` | design | read | `manage_brand` | — | yes | — |
+| `list_template_versions` | design | read | `manage_brand` | — | yes | — |
+| `list_component_styles` | design | read | `manage_brand` | — | yes | — |
+| `embed_screen` | site_ops | read | `manage_embeds` | — | yes | — |
+| `archive_embed` | site_ops | manage | `manage_embeds` | snapshot | yes | — |
+| `accept_memory` | site_admin | manage | `manage_memory` | snapshot | yes | — |
+| `get_agent_alerts` | site_admin | read | `manage_settings` | — | yes | — |
+| `test_agent_alerts` | site_admin | manage | `manage_settings` | exempt | yes | — |
+| `list_ai_models` | site_admin | read | `manage_settings` | — | yes | — |
+| `update_backup_settings` | site_admin | manage | `manage_backups` | snapshot | yes | — |
+| `install_plugin_archive` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 
 <!-- inventory:end -->
 
@@ -242,9 +242,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 144 |
-| ADMIN_OPERATIONS (subset) | 77 |
-| GUI_ONLY_OPERATIONS | 21 |
+| OPERATIONS (MCP/REST) | 156 |
+| ADMIN_OPERATIONS (subset) | 88 |
+| GUI_ONLY_OPERATIONS | 9 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->
@@ -254,7 +254,7 @@ Held back, not parity gaps:
 1. ~~Expose `admin_undo_change` on MCP (finding 1).~~ **Done** (#171).
 2. Snake_case aliases for settings/token/page-type nested MCP inputs (finding 2).
 3. Preview-link schema unification (finding 5).
-4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. ~~`get_media`~~ **Done:** shared read. `list_media` does not return crops or which pages use the file. ~~`update_media`~~ **Done:** the builder calls `set_alt_text` and `set_media_focal_point`. A click stores focal pixels on the GUI input so it is not rounded onto the percent grid.
+4. ~~MCP twins for soul proposals (finding 3, first slice).~~ **Done** (#175). ~~Media suggest/crop~~ **Done** in #176. ~~`get_media`~~ **Done:** shared read. `list_media` does not return crops or which pages use the file. ~~`update_media`~~ **Done:** the builder calls `set_alt_text` and `set_media_focal_point`. A click stores focal pixels on the GUI input so it is not rounded onto the percent grid. ~~Builder lists and settings~~ **Done:** `list_templates`, `list_template_versions`, `list_component_styles`, `plugin_catalog`, `embed_screen`, `archive_embed`, `accept_memory`, `get_agent_alerts`, `test_agent_alerts`, `list_ai_models`, `update_backup_settings` and `install_plugin_archive` are shared ops. A plugin archive is multipart in the builder and base64 on MCP.
 5. ~~Domain MCP twins (`list_domains`, `change_domain`).~~ **Done** (#177). ~~`list_sites` and `create_site`~~ **Done** with person-scoped tokens (ADR 0031).
 6. ~~Decide whether `tools/list` should role-filter (finding 4).~~ **Done** (#172).
 7. ~~Drop dead `selfApproval` settings fields (finding 7).~~ **Done** (#173).

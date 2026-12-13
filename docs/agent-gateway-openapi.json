@@ -1226,6 +1226,60 @@
         ]
       }
     },
+    "/plugins/catalog": {
+      "get": {
+        "operationId": "plugin_catalog",
+        "summary": "Section picker: plugin blocks and the site defaults for a new section.",
+        "description": "Section picker: plugin blocks and the site defaults for a new section. What the builder shows when someone adds a section. list_components is the props catalogue. list_plugins is what is installed.\nUse when: You need the add-section picker, including plugin blocks and site defaults.\nNot when: You need a section's props: list_components. You need installed plugins: list_plugins.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocks` and `defaults`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`blocks` and `defaults`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
     "/page-types": {
       "get": {
         "operationId": "list_page_types",
@@ -8873,7 +8927,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 24,000 characters; the raw text can be at most 200,000.",
+                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 9,000 characters; the raw text can be at most 200,000.",
                     "examples": [
                       "Be warm and brief. Use British spelling."
                     ]
@@ -15419,6 +15473,820 @@
               "example": {
                 "change_id": "chg_01K...",
                 "reason": "The owner asked to reverse that agent publish."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/templates": {
+      "get": {
+        "operationId": "list_templates",
+        "summary": "List page types as the builder does, with live and unpublished flags.",
+        "description": "List page types as the builder does, with live and unpublished flags. list_page_types is the rules an agent uses to build a page. This is the page-type list on the builder screen: id, key, label, and whether it is live or has a draft.\nUse when: You need the builder's page-type list, including unpublished drafts.\nNot when: You need which sections a type allows: list_page_types.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/templates/{template_id}/versions": {
+      "get": {
+        "operationId": "list_template_versions",
+        "summary": "List saved versions of one page type.",
+        "description": "List saved versions of one page type. The history rail for a page type. list_brand_versions is the brand, not a page type.\nUse when: The person asks what a page type used to allow.\nNot when: You want the brand history: list_brand_versions.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {\"template_id\":\"tpl_01K...\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "template_id": "tpl_01K..."
+        },
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "description": "The page type id from list_templates.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/manage/component-styles": {
+      "get": {
+        "operationId": "list_component_styles",
+        "summary": "List section types with the site CSS and defaults from the Sections screen.",
+        "description": "List section types with the site CSS and defaults from the Sections screen. list_components is the agent catalogue (purpose, props schema). This is the Sections screen: each type's saved CSS, defaults and sample.\nUse when: Before set_component_style, to see the CSS and defaults already saved.\nNot when: You need a section's props schema: list_components.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `components`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`components`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/embeds/screen": {
+      "get": {
+        "operationId": "embed_screen",
+        "summary": "The Forms screen: embeds plus which providers and hosts are allowed.",
+        "description": "The Forms screen: embeds plus which providers and hosts are allowed. list_embeds is the registered embeds. This also returns the allowed providers, extra hosts and whether any host is allowed.\nUse when: You need the Forms screen, not only the embed ids.\nNot when: You only need an embed id: list_embeds.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`, `allowedProviders`, `embedHosts`, `embedAnyHost`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`, `allowedProviders`, `embedHosts`, `embedAnyHost`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/embeds/archive": {
+      "post": {
+        "operationId": "archive_embed",
+        "summary": "Archive an embed.",
+        "description": "Archive an embed. Soft-deletes a registered embed. It leaves the list. Undo puts it back.\nUse when: The person asked to archive a form or embed.\nNot when: You want to register one: create_embed.\nEffect: LIVE. The embed is archived. Undo restores it.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_embeds\" closes it.\nReturns: `ok`.\nExample: {\"embed_id\":\"emb_01K...\",\"reason\":\"The owner retired that form.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "embed_id": "emb_01K...",
+          "reason": "The owner retired that form."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "embed_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The embed id from list_embeds or embed_screen.",
+                    "examples": [
+                      "emb_01K..."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "embed_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "embed_id": "emb_01K...",
+                "reason": "The owner retired that form."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/memory/accept": {
+      "post": {
+        "operationId": "accept_memory",
+        "summary": "Accept a proposed memory note.",
+        "description": "Accept a proposed memory note. Turns a proposal into an active note. A person can accept their own user note. A site note needs an admin.\nUse when: A proposed note should become part of the assistant's memory.\nNot when: You want to add a note: add_memory. You want to remove one: delete_memory.\nEffect: LIVE. The note becomes active. Undo returns it to proposed.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_memory\" closes it.\nReturns: `entry`.\nExample: {\"memory_id\":\"mem_01K...\",\"reason\":\"The owner accepted this note.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`entry`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "memory_id": "mem_01K...",
+          "reason": "The owner accepted this note."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memory_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The memory id from list_memory.",
+                    "examples": [
+                      "mem_01K..."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "memory_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "memory_id": "mem_01K...",
+                "reason": "The owner accepted this note."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/agent-alerts/current": {
+      "get": {
+        "operationId": "get_agent_alerts",
+        "summary": "Read the agent alert address and events.",
+        "description": "Read the agent alert address and events. The Settings alert form: address, events, and whether a secret is set. The secret itself is not returned.\nUse when: Before set_agent_alerts, to see what is configured.\nNot when: You want to change it: set_agent_alerts.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The alert view.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alert view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/agent-alerts/test": {
+      "post": {
+        "operationId": "test_agent_alerts",
+        "summary": "Send one test agent alert.",
+        "description": "Send one test agent alert. Queues one test delivery to the configured address. Nothing is stored that undo can restore.\nUse when: The person wants to see an alert arrive.\nNot when: No address is set yet: set_agent_alerts first.\nEffect: Sends a test alert. Not undoable.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_settings\" closes it.\nReturns: `queued` and `jobId`, or an error when no address is set.\nExample: {\"reason\":\"The owner asked to test alerts.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`queued` and `jobId`, or an error when no address is set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "reason": "The owner asked to test alerts."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "The owner asked to test alerts."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/ai/models": {
+      "get": {
+        "operationId": "list_ai_models",
+        "summary": "List AI models for the Settings picker.",
+        "description": "List AI models for the Settings picker. The model ids the Settings screen offers. Not the model the site is using this minute: that is in settings.\nUse when: The person asks which models they can pick.\nNot when: You want the current settings: get_settings.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The model list.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The model list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/backups/settings": {
+      "post": {
+        "operationId": "update_backup_settings",
+        "summary": "Update the backup folder and encryption.",
+        "description": "Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.\nUse when: The person asked to change where backups go, or whether they are encrypted.\nNot when: You want a backup now: create_backup. You want the key: that stays in the builder.\nEffect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_backups\" closes it.\nReturns: The backup status.\nExample: {\"encrypt\":true,\"reason\":\"The owner asked for encrypted backups.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The backup status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "encrypt": true,
+          "reason": "The owner asked for encrypted backups."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dir": {
+                    "description": "Backup folder. Null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "encrypt": {
+                    "description": "Encrypt backup archives.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "encrypt": true,
+                "reason": "The owner asked for encrypted backups."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/plugins/install-archive": {
+      "post": {
+        "operationId": "install_plugin_archive",
+        "summary": "Install a plugin from a .tar.gz you send.",
+        "description": "Install a plugin from a .tar.gz you send. The builder uploads the file as multipart. A token sends the same bytes base64. Undo removes the plugin.\nUse when: The person gave you a plugin archive.\nNot when: It is in the plugin repository: install_plugin_from_repository.\nEffect: LIVE. The plugin is installed. Undo removes it.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_plugins\" closes it.\nReturns: The install result.\nExample: {\"archive_base64\":\"H4sIAAAAAAAA\",\"reason\":\"The owner gave you this plugin archive.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The install result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "archive_base64": "H4sIAAAAAAAA",
+          "reason": "The owner gave you this plugin archive."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archive_base64": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The plugin .tar.gz, base64, without a data: prefix."
+                  },
+                  "signature_base64": {
+                    "description": "Detached signature, base64. Leave out when the archive is unsigned.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "trust_scripts": {
+                    "description": "True only once the person agrees this plugin may run its own JavaScript on the public site.",
+                    "type": "boolean"
+                  },
+                  "confirm_origins": {
+                    "description": "True once the person agrees to the external addresses the plugin asks for.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "archive_base64",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "archive_base64": "H4sIAAAAAAAA",
+                "reason": "The owner gave you this plugin archive."
               }
             }
           }

@@ -24,7 +24,10 @@
 // Revised 13 Dec 2026: admin change screens took 1k into toolList from the soul cap (27,000 characters down
 // to 24,000). Measured tool list 276.6k chars against the 92k cap.
 // Revised 13 Dec 2026: get_media fit in the 93k tool-list cap. Measured tool list 277.9k of 279k characters
-// (about 1.1k to spare). The next tool needs a move from the soul cap.
+// (about 1.1k to spare).
+// Revised 13 Dec 2026: builder lists and settings screens took 5k into toolList from the soul cap
+// (24,000 characters the AI sees, down to 9,000). Measured tool list 290.6k chars against the 93k cap.
+// Guides were 42,666 of 45,000. The personality text the AI sees is unchanged.
 // Measured tool list about 257.5k chars against the previous 85k-token cap. get_site at the rules cap is 26.3k of 30k.
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,
@@ -45,7 +48,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 3_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 93_000,
+  toolList: 98_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
   guides: 15_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
@@ -53,7 +56,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** Ready-made behaviours (not built yet). The reserve was spent on the tool list (12 Dec 2026). */
   behaviours: 0,
   /** soul.md, the admin-edited AI personality (shared/soul; comments stripped before counting). */
-  soul: 8_000,
+  soul: 3_000,
   /** Unallocated, so one item can grow without re-planning. Spent on the domain tools (12 Dec 2026). */
   headroom: 0,
 } as const
