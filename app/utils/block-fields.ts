@@ -100,9 +100,14 @@ export function fieldsForBlock(type: string): FieldSpec[] {
   return pluginByType(type)?.fields ?? []
 }
 
-/** Missing Hero layout is the single photo. Hiding a field does not remove its saved value. */
+/** Missing Hero media mode is the single photo. Hiding a field does not remove its saved value. */
 export function heroLayout(props: Record<string, unknown>): string {
   return typeof props.mode === 'string' && props.mode ? props.mode : 'image'
+}
+
+/** Missing Hero composition is the full-bleed photo. */
+export function heroComposition(props: Record<string, unknown>): 'cover' | 'split' | 'text' {
+  return props.layout === 'split' || props.layout === 'text' ? props.layout : 'cover'
 }
 
 /** Fields the inspector shows for the current props. Other section types show every field. */
@@ -110,11 +115,20 @@ export function visibleFieldsForBlock(type: string, props: Record<string, unknow
   const fields = fieldsForBlock(type)
   if (type !== 'Hero') return fields
   const mode = heroLayout(props)
-  return fields.filter((field) => {
-    if (field.name === 'image') return mode === 'image' || mode === 'video'
-    if (field.name === 'poster' || field.name === 'video') return mode === 'video'
-    if (field.name === 'slides') return mode === 'image-carousel' || mode === 'video-carousel'
-    return true
+  const composition = heroComposition(props)
+  return fields.flatMap((field) => {
+    if (composition !== 'cover') {
+      if (field.name === 'mode' || field.name === 'poster' || field.name === 'video' || field.name === 'slides') return []
+      if (field.name === 'image') return composition === 'split' ? [{ ...field, optional: false }] : []
+    } else if (field.name === 'image') {
+      if (mode !== 'image' && mode !== 'video') return []
+      return [{ ...field, optional: false }]
+    } else if (field.name === 'poster' || field.name === 'video') {
+      if (mode !== 'video') return []
+    } else if (field.name === 'slides' && mode !== 'image-carousel' && mode !== 'video-carousel') {
+      return []
+    }
+    return [field]
   })
 }
 

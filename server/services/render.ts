@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -374,6 +374,33 @@ function focalCss(bag: Collector): string {
 
 function heroSizeClass(p: Record<string, unknown>): string {
   return typeof p.size === 'string' && (HERO_SIZE_KEYS as readonly string[]).includes(p.size) ? ` hero-${p.size}` : ''
+}
+
+/** cover is the full-bleed photo. Anything else is a split or text opening. */
+function heroComposition(p: Record<string, unknown>): 'cover' | 'split' | 'text' {
+  return p.layout === 'split' || p.layout === 'text' ? p.layout : 'cover'
+}
+
+function heroOpenButtons(p: Record<string, unknown>, bag: Collector): VNode | null {
+  const primary = linkButton(p.cta as { label: string; href: string } | undefined, bag, 'hero-btn')
+  const secondary = linkButton(p.secondary as { label: string; href: string } | undefined, bag, 'hero-btn hero-btn-secondary')
+  if (!primary && !secondary) return null
+  return h('div', { class: 'hero-actions' }, [primary, secondary])
+}
+
+/** Text beside a photo, or a text band with no photo. Not the full-bleed cover, so the header is not drawn over it. */
+function renderHeroOpen(p: Record<string, unknown>, site: SiteRenderContext, bag: Collector, firstHero: boolean, composition: 'split' | 'text'): VNode {
+  const toneClass = p.tone === 'neutral' ? ' hero-band' : p.tone === 'accent' ? ' hero-accent' : ''
+  const copy = h('div', { class: 'hero-copy' }, [
+    p.eyebrow ? h('p', { class: 'eyebrow' }, String(p.eyebrow)) : null,
+    h('h1', String(p.heading ?? '')),
+    p.subheading ? h('p', { class: 'lede' }, String(p.subheading)) : null,
+    heroOpenButtons(p, bag),
+  ])
+  const photo = composition === 'split'
+    ? pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero, class: 'hero-photo', sizes: HALF_SIZES })
+    : null
+  return h('section', { class: `hero-open hero-${composition}${toneClass}${heroSizeClass(p)}`, 'aria-label': String(p.heading ?? '') }, [copy, photo])
 }
 
 const SPACE_CLASS = { small: 'sp-s', medium: 'sp-m', large: 'sp-l' } as const
@@ -826,6 +853,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
   const p = block.props as Record<string, unknown>
   switch (block.type) {
     case 'Hero': {
+      const composition = heroComposition(p)
+      if (composition !== 'cover') return renderHeroOpen(p, site, bag, firstHero, composition)
       if (p.mode === 'video' || (p.mode === 'video-carousel' && !heroCarouselActive(block))) {
         return renderVideoHeroSection(
           p.heading,
@@ -1878,8 +1907,12 @@ function reserveBar(site: SiteRenderContext, bag: Collector): VNode {
 
 function leadingOverHero(doc: PageDoc, overHero: boolean): boolean {
   if (!overHero) return false
-  const type = doc.blocks[0]?.type
-  return type === 'Hero' || type === 'VideoHero'
+  const block = doc.blocks[0]
+  if (!block) return false
+  if (block.type === 'VideoHero') return true
+  if (block.type !== 'Hero') return false
+  // Split and text are not photos. A see-through bar would sit on the type, so the header stays solid.
+  return heroComposition(block.props as Record<string, unknown>) === 'cover'
 }
 
 function faviconTags(site: SiteRenderContext): string {
@@ -2389,6 +2422,7 @@ export async function renderPageHtml(input: {
   const buttonRowCss = doc.blocks.some((block) => block.type === 'ButtonGroup') ? BUTTON_ROW_CSS : ''
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
+  const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2399,7 +2433,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''
@@ -2463,10 +2497,12 @@ export async function renderPageHtml(input: {
 }
 
 function firstHeroPreload(block: StoredBlock, site: SiteRenderContext): string {
-  const props = block.props as { image?: ImageRef; poster?: ImageRef; mode?: unknown }
+  const props = block.props as { image?: ImageRef; poster?: ImageRef; mode?: unknown; layout?: unknown }
+  if (block.type === 'Hero' && props.layout === 'text') return ''
   let image = props.image ?? props.poster
-  if (block.type === 'Hero' && props.mode === 'video') image = props.poster ?? props.image
-  if (heroCarouselActive(block)) {
+  if (block.type === 'Hero' && props.layout === 'split') image = props.image
+  else if (block.type === 'Hero' && props.mode === 'video') image = props.poster ?? props.image
+  if (block.type === 'Hero' && props.layout !== 'split' && heroCarouselActive(block)) {
     const first = heroSlides(block.props)[0]
     image = (first?.image as ImageRef | undefined) ?? props.poster ?? props.image
   }

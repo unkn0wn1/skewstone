@@ -15,9 +15,13 @@ describe('block fields', () => {
     expect(byName.image).toMatchObject({ kind: 'image', label: 'Photo' })
     expect(byName.cta).toMatchObject({ kind: 'link', label: 'Button', optional: true })
     expect(byName.tone).toMatchObject({ kind: 'enum', options: ['primary', 'neutral', 'accent'] })
+    expect(byName.layout).toMatchObject({ kind: 'enum', label: 'Layout', options: ['cover', 'split', 'text'], optional: false })
+    expect(byName.eyebrow).toMatchObject({ kind: 'text', label: 'Eyebrow', max: 40, optional: true })
+    expect(byName.secondary).toMatchObject({ kind: 'link', label: 'Second button', optional: true })
+    expect(byName.image?.optional).toBe(true)
     expect(byName.mode).toMatchObject({
       kind: 'enum',
-      label: 'Layout',
+      label: 'Media',
       options: ['image', 'video', 'image-carousel', 'video-carousel'],
     })
     expect(byName.slides).toMatchObject({ kind: 'list', label: 'Slides' })
@@ -49,6 +53,14 @@ describe('block fields', () => {
     const faq = fieldsForBlock('FAQ').find((field) => field.name === 'items')!
     expect(visibleListItemFields('FAQ', faq, { mode: 'image-carousel' }).map((field) => field.name)).toEqual(faq.item?.map((field) => field.name))
     expect(visibleFieldsForBlock('FAQ', {}).map((field) => field.name)).toEqual(fieldsForBlock('FAQ').map((field) => field.name))
+    const textNames = visibleFieldsForBlock('Hero', { layout: 'text', mode: 'video', image: { media: 'med_x', alt: 'A dog' } }).map((field) => field.name)
+    for (const hidden of ['image', 'mode', 'video', 'poster', 'slides']) expect(textNames).not.toContain(hidden)
+    expect(textNames).toEqual(expect.arrayContaining(['heading', 'layout', 'eyebrow', 'secondary', 'tone']))
+    const split = visibleFieldsForBlock('Hero', { layout: 'split' })
+    expect(split.find((field) => field.name === 'image')).toMatchObject({ optional: false })
+    expect(split.map((field) => field.name)).not.toContain('mode')
+    expect(visibleFieldsForBlock('Hero', {}).find((field) => field.name === 'image')?.optional).toBe(false)
+
     expect(oldHero).toEqual({ heading: 'Keep them warm', image: { media: 'med_x', alt: 'A dog' } })
   })
 

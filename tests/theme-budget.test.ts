@@ -29,6 +29,7 @@ import {
   FOOTER_COLUMNS_CSS,
   HEART_CSS,
   HERO_CAROUSEL_CSS,
+  HERO_LAYOUT_CSS,
   HERO_SIZE_CSS,
   HERO_VIDEO_CSS,
   LOGO_CLOUD_CSS,
@@ -76,21 +77,22 @@ describe('theme budget', () => {
     expect(SHELL_CSS_MAX_BYTES).toBe(29751)
     expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
     expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
+    expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2750)
     expect(Buffer.byteLength(SPACE_CSS, 'utf8')).toBe(243)
     expect(Buffer.byteLength(PROSE_QUOTE_CSS, 'utf8')).toBe(160)
     expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(13840)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(16590)
     expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
     const shell = Buffer.byteLength(
       THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
       'utf8',
     )
     const blocks = Buffer.byteLength(
-      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS,
+      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS,
       'utf8',
     )
     expect(shell).toBe(29732)
-    expect(blocks).toBe(13821)
+    expect(blocks).toBe(16571)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
@@ -156,7 +158,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(116650)
+    expect(STYLE_MAX_BYTES).toBe(119400)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
@@ -182,6 +184,7 @@ describe('theme budget', () => {
       const props = { ...(block.sample as Record<string, unknown>) }
       if (block.type === 'Hero') {
         props.mode = 'image-carousel'
+        props.layout = 'split'
         props.size = 'tall'
         props.slides = [
           { image: props.image, heading: 'A warm bed tonight' },
@@ -273,12 +276,13 @@ describe('theme budget', () => {
     if (style === undefined) throw new Error('missing style tag')
     const bytes = Buffer.byteLength(style, 'utf8')
     const shell = Buffer.byteLength(THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS, 'utf8')
-    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS, 'utf8')
+    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS, 'utf8')
     const focal = Buffer.byteLength(pairs.map(([x, y]) => focalRule(x, y)).join(''), 'utf8')
     const accounted = shell + fontBytes + Buffer.byteLength(chrome, 'utf8') + blocks + THEME_LAYER_CSS_MAX_BYTES + glassBytes + SITE_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + SECTION_CSS_MAX_BYTES + focal + Buffer.byteLength(CONSENT_CSS, 'utf8')
     expect(style).toContain('.split picture::before')
     expect(style).toContain(HERO_VIDEO_CSS.trim())
     expect(style).toContain(HERO_SIZE_CSS)
+    expect(style).toContain(HERO_LAYOUT_CSS.trim())
     expect(style).toContain(CONSENT_CSS)
     expect(style).toContain('fp-100-100')
     expect(bytes).toBe(accounted)

@@ -7,7 +7,7 @@ import { api, ApiError } from '../../utils/api'
 import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
-import { scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../../utils/theme-css'
+import { scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../../utils/theme-css'
 import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
@@ -194,7 +194,8 @@ function applyCanvasBlockCss(doc: Document) {
   const hasSpace = !!doc.querySelector('.divider, .spacer')
   const hasBtnRow = !!doc.querySelector('.btn-row')
   const hasLogoCloud = !!doc.querySelector('.logo-cloud')
-  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud)
+  const hasHeroLayout = !!doc.querySelector('.hero-open')
+  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout)
   injectScopedSheet(doc, 'data-sb-hero-carousel', hasCarousel, scopedHeroCarouselCss())
   injectScopedSheet(doc, 'data-sb-thermometer', hasThermometer, scopedThermometerCss())
   injectScopedSheet(doc, 'data-sb-picker', hasPicker, scopedPickerCss())
@@ -204,6 +205,7 @@ function applyCanvasBlockCss(doc: Document) {
   injectScopedSheet(doc, 'data-sb-space', hasSpace, scopedSpaceCss())
   injectScopedSheet(doc, 'data-sb-btn-row', hasBtnRow, scopedButtonRowCss())
   injectScopedSheet(doc, 'data-sb-logo-cloud', hasLogoCloud, scopedLogoCloudCss())
+  injectScopedSheet(doc, 'data-sb-hero-layout', hasHeroLayout, scopedHeroLayoutCss())
 }
 
 function onLoad(i: number) {
