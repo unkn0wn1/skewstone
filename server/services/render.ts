@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, SECTION_SPACES, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -372,6 +372,11 @@ function focalCss(bag: Collector): string {
 
 function heroSizeClass(p: Record<string, unknown>): string {
   return typeof p.size === 'string' && (HERO_SIZE_KEYS as readonly string[]).includes(p.size) ? ` hero-${p.size}` : ''
+}
+
+function sectionSpaceClass(value: unknown): string {
+  const space = typeof value === 'string' && (SECTION_SPACES as readonly string[]).includes(value) ? value : 'medium'
+  return `space-${space}`
 }
 
 const themeSheets = new Map<string, string>()
@@ -978,6 +983,10 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       collectCustomHtml(html, bag)
       return wrapSection(h('div', { class: 'custom-html', innerHTML: html }), p)
     }
+    case 'Divider':
+      return h('section', { class: `divider ${sectionSpaceClass(p.space)}` }, [h('div', { class: 'wrap' }, [h('hr')])])
+    case 'Spacer':
+      return h('div', { class: `spacer ${sectionSpaceClass(p.space)}`, 'aria-hidden': 'true' })
     default:
       throw new Error(`Unknown section type "${block.type}" cannot be published.`)
   }
@@ -2294,6 +2303,7 @@ export async function renderPageHtml(input: {
   const donateCss = doc.blocks.some((block) => block.type === 'DonationEmbed') ? DONATE_PREVIEW_CSS : ''
   const rhythmCss = doc.blocks.some((block) => block.props.background === 'card' || block.props.background === 'warm') ? RHYTHM_CSS : ''
   const contactCss = doc.blocks.some((block) => block.type === 'ContactDetails') ? CONTACT_CSS : ''
+  const spaceCss = doc.blocks.some((block) => block.type === 'Divider' || block.type === 'Spacer') ? SPACE_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2304,7 +2314,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

@@ -7,7 +7,7 @@ import { api, ApiError } from '../../utils/api'
 import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
-import { scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedPickerCss, scopedRhythmCss, scopedThermometerCss } from '../../utils/theme-css'
+import { scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../../utils/theme-css'
 import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
@@ -191,13 +191,15 @@ function applyCanvasBlockCss(doc: Document) {
   const hasDonate = !!doc.querySelector('.donate-preview')
   const hasRhythm = !!doc.querySelector('.bg-card, .bg-warm')
   const hasContact = !!doc.querySelector('.contact')
-  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact)
+  const hasSpace = !!doc.querySelector('.divider, .spacer')
+  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace)
   injectScopedSheet(doc, 'data-sb-hero-carousel', hasCarousel, scopedHeroCarouselCss())
   injectScopedSheet(doc, 'data-sb-thermometer', hasThermometer, scopedThermometerCss())
   injectScopedSheet(doc, 'data-sb-picker', hasPicker, scopedPickerCss())
   injectScopedSheet(doc, 'data-sb-donate-preview', hasDonate, scopedDonatePreviewCss())
   injectScopedSheet(doc, 'data-sb-rhythm', hasRhythm, scopedRhythmCss())
   injectScopedSheet(doc, 'data-sb-contact', hasContact, scopedContactCss())
+  injectScopedSheet(doc, 'data-sb-space', hasSpace, scopedSpaceCss())
 }
 
 function onLoad(i: number) {

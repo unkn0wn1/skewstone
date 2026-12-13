@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { defineBlock, text } from '../shared/blocks/define'
 import { createDefaultRegistry, createRegistry } from '../shared/blocks/registry'
-import { Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, STARTER_BLOCKS, VideoHero } from '../shared/blocks/library'
+import { Divider, Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, STARTER_BLOCKS, Spacer, VideoHero } from '../shared/blocks/library'
+import { describeProps } from '../shared/blocks/fields'
 import { checkTemplateRules, withLibraryBlockUpdates } from '../shared/templates'
 import { migratePageDoc, PageMigrationError } from '../shared/page'
 
@@ -116,5 +117,28 @@ describe('template library updates', () => {
     expect(story.allowedBlocks).not.toContain('ImpactTiers')
     expect(story.allowedBlocks).not.toContain('MatchThermometer')
     expect(story.allowedBlocks).not.toContain('StripeDonation')
+  })
+})
+
+describe('divider and spacer', () => {
+  const registry = createDefaultRegistry()
+
+  it('accepts the three theme steps, fills medium when space is left out, and rejects a length', () => {
+    for (const type of ['Divider', 'Spacer'] as const) {
+      const def = type === 'Divider' ? Divider : Spacer
+      const sample = registry.validate({ id: 'b_space01', type, v: 1, props: def.sample as Record<string, unknown> })
+      expect(sample.ok, type).toBe(true)
+      for (const space of ['small', 'medium', 'large']) {
+        expect(registry.validate({ id: 'b_space01', type, v: 1, props: { space } }).ok, space).toBe(true)
+      }
+      const omitted = registry.validate({ id: 'b_space01', type, v: 1, props: {} })
+      expect(omitted.ok).toBe(true)
+      if (omitted.ok) expect(omitted.props).toEqual({ space: 'medium' })
+      expect(registry.validate({ id: 'b_space01', type, v: 1, props: { space: '12px' } }).ok).toBe(false)
+      expect(registry.validate({ id: 'b_space01', type, v: 1, props: { space: 24 } }).ok).toBe(false)
+      expect(registry.validate({ id: 'b_space01', type, v: 1, props: { space: 'medium', height: '40px' } }).ok).toBe(false)
+    }
+    const space = describeProps(Divider.props).find((field) => field.name === 'space')
+    expect(space).toMatchObject({ kind: 'enum', options: ['small', 'medium', 'large'] })
   })
 })
