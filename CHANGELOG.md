@@ -5,6 +5,8 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).
+
 ## v0.2.0 (2026-12-13)
 
 Self-hosting without Cloudflare, install-wide backups, tokens that mint tokens, consent that starts denied, owner
