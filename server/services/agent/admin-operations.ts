@@ -7,6 +7,7 @@
 // create_token and rotate_token, and gets the new secret back once, never above its own rights (services/agent/tokens.ts).
 // Not here, on purpose: restoring a backup (an offline command-line step for people too: `npm run backup -- restore`).
 import { z } from 'zod'
+import { CHANGE_STATUSES } from '../../db/schema'
 import { ROLES_WITH_NONE, can, type Action } from '../../../shared/roles'
 import type { ManageAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
@@ -477,6 +478,46 @@ export const ADMIN_OPERATIONS: Operation[] = [
     what: 'Settings, Agents, Activity: tokens made or changed, edits, publishes, blocked attempts.',
     use: 'The person asks what agents did, or why a token was paused.', not: 'This token\'s own changes: list_changes.',
     returns: '`items` (with `tokenName`), `page`, `pageSize`, `total`.', example: {},
+  }),
+  m({
+    name: 'list_agent_changes', action: 'manage_settings', read: true, path: '/manage/agent/changes',
+    input: z.object({
+      status: z.enum(CHANGE_STATUSES).optional().meta({ description: 'Only changes in this state. Leave out for every state.', examples: ['published'] }),
+      token_id: z.string().trim().max(80).optional().meta({ description: 'Only changes made by this token.', examples: ['tok_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      limit: z.coerce.number().int().min(1).max(200).optional().meta({ description: 'How many rows to return, up to 200. Default 50.' }),
+    }).strict(),
+    run: (ctx, agent, input) => GuiContent.listAgentChanges(ctx, agentPrincipal(agent, 'rest'), { status: input.status, tokenId: input.token_id, limit: input.limit }),
+    summary: 'List every agent change on this site.',
+    what: 'Settings, Agent changes: every token change, not only the ones this token made. list_agent_audit is the audit log (agent events). This is the change rows.',
+    use: 'The person asks what agents changed, or you need a change id for get_agent_change or preview_agent_change.',
+    not: 'You want your own open changes (list_changes) or the audit log (list_agent_audit).',
+    returns: '`changes` (id, title, status, reason, token, targets).',
+    example: {},
+    errors: { forbidden: 'Only someone who may manage settings can see every agent change.' },
+  }),
+  m({
+    name: 'get_agent_change', action: 'manage_settings', read: true, path: '/manage/agent/changes/get',
+    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict(),
+    run: (ctx, agent, input) => GuiContent.getAgentChange(ctx, agentPrincipal(agent, 'rest'), input),
+    summary: 'Read one agent change as an admin.',
+    what: 'The full change, including one this token did not make. list_agent_audit does not return the change document.',
+    use: 'The person asks what one agent change contains.',
+    not: 'You made it yourself and have the id: get_change. You want the audit log: list_agent_audit.',
+    returns: 'The change view.',
+    example: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' },
+    errors: { forbidden: 'Only someone who may manage settings can read another principal\'s change.', not_found: 'No change with that id.' },
+  }),
+  m({
+    name: 'preview_agent_change', action: 'manage_settings', read: true, path: '/manage/agent/changes/preview',
+    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict(),
+    run: (ctx, agent, input) => GuiContent.previewAgentChange(ctx, agentPrincipal(agent, 'rest'), input),
+    summary: 'Preview an agent change for an admin.',
+    what: 'Documents and diffs for the pages and site parts the change touches. This is the Settings preview, not list_agent_audit.',
+    use: 'The person wants to see what an agent change would publish before deciding.',
+    not: 'You want the audit log (list_agent_audit) or your own preview (preview_change).',
+    returns: 'Docs and diffs.',
+    example: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' },
+    errors: { forbidden: 'Only someone who may manage settings can preview every agent change.', not_found: 'No change with that id.' },
   }),
   m({
     name: 'get_soul', action: 'manage_settings', read: true, path: '/manage/soul', input: none,

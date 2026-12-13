@@ -1816,6 +1816,9 @@ gui('set_plugin_css', GuiPlugins.setCss as Operation['runGui'], GuiPluginI.setCs
 gui('remove_plugin_data', GuiPlugins.removeData as Operation['runGui'], GuiPluginI.removeData)
 gui('decide_plugin', GuiPlugins.decide as Operation['runGui'], GuiPluginI.decide)
 gui('set_component_style', GuiPlugins.setComponentStyle as Operation['runGui'], GuiPluginI.setComponentStyle)
+gui('list_agent_changes', GuiContent.listAgentChanges as Operation['runGui'], GuiContentI.listAgentChanges)
+gui('get_agent_change', GuiContent.getAgentChange as Operation['runGui'], GuiContentI.getAgentChange)
+gui('preview_agent_change', GuiContent.previewAgentChange as Operation['runGui'], GuiContentI.previewAgentChange)
 
 // Site ops (PR7d): redirects, pages/media manage, memory, audit, backups, jobs, system.
 gui('list_redirects', GuiSite.listRedirects as Operation['runGui'], GuiSiteI.listRedirects)
@@ -2090,39 +2093,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiSite.backupSettings,
     summary: 'Update backup folder and encryption settings.',
     what: 'Saves backup settings for the install.',
-  }),
-  guiOnly({
-    name: 'list_agent_changes',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent/changes',
-    input: GuiContentI.listAgentChanges,
-    runGui: GuiContent.listAgentChanges,
-    summary: 'List all agent changes for admins.',
-    what: 'Admin view of every token change on the site.',
-  }),
-  guiOnly({
-    name: 'get_agent_change',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent/changes/get',
-    input: GuiContentI.getAgentChange,
-    runGui: GuiContent.getAgentChange,
-    summary: 'Read one agent change as an admin.',
-    what: 'Full change view for Settings › Agent changes.',
-  }),
-  guiOnly({
-    name: 'preview_agent_change',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent/changes/preview',
-    input: GuiContentI.previewAgentChange,
-    runGui: GuiContent.previewAgentChange,
-    summary: 'Preview an agent change for admins.',
-    what: 'Docs and diffs for pages and site parts the change touches.',
   }),
   guiOnly({
     name: 'review_approve_removed',

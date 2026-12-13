@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `140` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `143` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -69,9 +69,6 @@ Held back, not parity gaps:
 | `accept_memory` | manage | `manage_memory` | snapshot | Accept a proposed memory note. | Parity gap. |
 | `create_backup_key` | manage | `manage_backups` | exempt | Create or replace the backup encryption key. | An owner security decision is pending. |
 | `update_backup_settings` | manage | `manage_backups` | snapshot | Update backup folder and encryption settings. | Parity gap. |
-| `list_agent_changes` | read | `manage_settings` | — | List all agent changes for admins. | Parity gap. |
-| `get_agent_change` | read | `manage_settings` | — | Read one agent change as an admin. | Parity gap. |
-| `preview_agent_change` | read | `manage_settings` | — | Preview an agent change for admins. | Parity gap. |
 | `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
 | `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
 | `get_media` | read | `—` | — | Read one media item for the builder. | Parity gap. |
@@ -171,6 +168,9 @@ Held back, not parity gaps:
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `agent_presets` | site_admin | read | `manage_settings` | — | yes | — |
 | `list_agent_audit` | site_admin | read | `manage_settings` | — | yes | — |
+| `list_agent_changes` | site_admin | read | `manage_settings` | — | yes | — |
+| `get_agent_change` | site_admin | read | `manage_settings` | — | yes | — |
+| `preview_agent_change` | site_admin | read | `manage_settings` | — | yes | — |
 | `get_soul` | site_admin | read | `manage_settings` | — | yes | — |
 | `list_soul_proposals` | site_admin | read | `manage_settings` | — | yes | — |
 | `approve_soul_proposal` | site_admin | manage | `manage_settings` | snapshot | yes | — |
@@ -243,9 +243,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 140 |
-| ADMIN_OPERATIONS (subset) | 74 |
-| GUI_ONLY_OPERATIONS | 26 |
+| OPERATIONS (MCP/REST) | 143 |
+| ADMIN_OPERATIONS (subset) | 77 |
+| GUI_ONLY_OPERATIONS | 23 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

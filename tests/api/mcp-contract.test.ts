@@ -271,6 +271,9 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('get_site_part_doc')).toBe(true)
       expect(pubNames.has('list_site_part_versions')).toBe(true)
       expect(pubNames.has('edit_site_part')).toBe(false)
+      expect(pubNames.has('list_agent_changes')).toBe(false)
+      expect(pubNames.has('get_agent_change')).toBe(false)
+      expect(pubNames.has('preview_agent_change')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
