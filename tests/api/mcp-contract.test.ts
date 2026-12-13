@@ -320,6 +320,16 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(spec.inputSchema.type).toBe('object')
       expect(spec.inputSchema.properties.page_id).toBeTruthy()
 
+      const loaded = await client.callTool({ name: 'load_tools', arguments: { names: ['get_page', 'edit_text'] } })
+      expect(loaded.isError).toBeFalsy()
+      const schemas = (loaded.structuredContent as { tools: { name: string; inputSchema: { properties: Record<string, unknown> } }[] }).tools
+      expect(schemas.map((t) => t.name)).toEqual(['get_page', 'edit_text'])
+      expect(schemas[0]!.inputSchema.properties.page_id).toBeTruthy()
+      const dumped = await client.callTool({ name: 'load_tools', arguments: { groups: ['content'] } })
+      expect(dumped.isError).toBe(true)
+      expect((dumped.structuredContent as { error: { code: string; message: string } }).error.code).toBe('validation_failed')
+      expect((dumped.structuredContent as { error: { message: string } }).error.message).toMatch(/names, not groups/)
+
       const called = await client.callTool({
         name: 'call_tool',
         arguments: { name: 'get_page', arguments: { page_id: pageId } },

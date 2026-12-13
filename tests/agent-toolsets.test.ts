@@ -45,20 +45,24 @@ describe('tool groups', () => {
 })
 
 describe('load_tools and call_tool', () => {
-  it('load_tools lists the groups, then returns full schemas for the ones asked for, and changes nothing', async () => {
+  it('load_tools returns schemas for the names asked, and refuses a group', async () => {
     const w = await world()
-    const index = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: {} })) as any).result
-    expect(index.isError).toBe(false)
-    expect(index.structuredContent.groups.map((g: any) => g.name)).toEqual([...TOOL_GROUPS])
-    expect(index.structuredContent.next_steps).toContain('list_ops')
-    expect(index.structuredContent.groups[0].tools).toBeUndefined()
-    const loaded = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: { groups: ['site_admin'] } })) as any).result.structuredContent
-    const tool = loaded.groups[0].tools.find((t: any) => t.name === 'update_settings')
+    const loaded = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: { names: ['update_settings'] } })) as any).result
+    expect(loaded.isError).toBe(false)
+    const tool = loaded.structuredContent.tools.find((t: any) => t.name === 'update_settings')
     expect(tool.inputSchema.type).toBe('object')
     expect(tool.description.length).toBeGreaterThan(50)
-    const bad = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: { groups: ['everything'] } })) as any).result
-    expect(bad.isError).toBe(true)
-    expect(bad.structuredContent.error.code).toBe('validation_failed')
+    expect(loaded.structuredContent.next_steps).toContain('call_tool')
+    const groups = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: { groups: ['site_admin'] } })) as any).result
+    expect(groups.isError).toBe(true)
+    expect(groups.structuredContent.error.code).toBe('validation_failed')
+    expect(groups.structuredContent.error.message).toMatch(/names, not groups/)
+    const empty = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: {} })) as any).result
+    expect(empty.isError).toBe(true)
+    expect(empty.structuredContent.error.code).toBe('validation_failed')
+    const many = (handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'load_tools', arguments: { names: Array.from({ length: 9 }, (_, i) => `tool_${i}`) } })) as any).result
+    expect(many.isError).toBe(true)
+    expect(many.structuredContent.error.code).toBe('validation_failed')
   })
 
   it('call_tool runs a hidden tool with the same access, deny rules and audit as a direct call', async () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../server/services/errors'
-import { handleRpc, loadTools, parseRpc, toolList, type RpcRequest } from '../server/services/agent/mcp'
+import { handleRpc, loadTools, parseRpc, toolList, LOAD_TOOLS_MAX_NAMES, type RpcRequest } from '../server/services/agent/mcp'
 import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS } from '../shared/agent/toolsets'
 import { PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS } from '../server/services/agent/mcp-docs'
 import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
-import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, toolDescription } from '../server/services/agent/operations'
+import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, toolDescription } from '../server/services/agent/operations'
 import { listOpsFor } from '../server/services/agent/discovery'
 import { SIGNUP, world } from './agent-helpers'
 
@@ -26,13 +26,17 @@ describe('the documentation an AI reads', () => {
   })
 
   it('keeps the default list plus the largest working set inside their budget', () => {
-    // A connection with no ?tools= loads the core list. A task then loads one group. Those two together
-    // are the tool text in the 128k. There is no separate cap for every schema.
+    // A connection with no ?tools= loads the core list. A task then loads at most 8 schemas.
+    // Those two together are the tool text in the 128k. The working set is the fattest 8 names,
+    // which is the largest reply load_tools can return.
     const shown = JSON.stringify(toolList())
     expect(shown.length).toBeLessThan(budgetChars(DEFAULT_TOOL_LIST_TOKENS))
-    const groups = TOOL_GROUPS.map((g) => JSON.stringify(loadTools({ groups: [g] })).length)
-    const largest = Math.max(...groups)
-    expect(largest).toBe(groups[TOOL_GROUPS.indexOf('content')])
+    const bySize = OPERATIONS.filter((o) => onSurface(o, 'mcp'))
+      .map((o) => ({ name: o.name, n: JSON.stringify(loadTools({ names: [o.name] })).length }))
+      .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+    expect(bySize.length).toBeGreaterThan(LOAD_TOOLS_MAX_NAMES)
+    const fattest = bySize.slice(0, LOAD_TOOLS_MAX_NAMES).map((o) => o.name)
+    const largest = JSON.stringify(loadTools({ names: fattest })).length
     expect(largest).toBeLessThan(budgetChars(AGENT_BUDGET_TOKENS.workingSet))
     expect(shown.length + largest).toBeLessThan(budgetChars(DEFAULT_TOOL_LIST_TOKENS + AGENT_BUDGET_TOKENS.workingSet))
   })
@@ -43,6 +47,10 @@ describe('the documentation an AI reads', () => {
       const d = toolDescription(o)
       expect(d.length, o.name).toBeLessThanOrEqual(TOOL_DESCRIPTION_MAX_CHARS)
       expect(Buffer.byteLength(d.split('\n')[0]!), `${o.name} first line`).toBeLessThanOrEqual(TOOL_SUMMARY_MAX_BYTES)
+    }
+    for (const t of toolList()) {
+      expect(t.description.length, t.name).toBeLessThanOrEqual(TOOL_DESCRIPTION_MAX_CHARS)
+      expect(Buffer.byteLength(t.description.split('\n')[0]!), `${t.name} first line`).toBeLessThanOrEqual(TOOL_SUMMARY_MAX_BYTES)
     }
   })
 

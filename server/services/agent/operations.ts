@@ -207,14 +207,14 @@ export const OPERATIONS: Operation[] = [
       return {
         ops,
         total,
-        next_steps: 'Call describe_op with a name for its full schema and example, or call_tool / the tool by name. Listing is filtered to what this token may call; invoke still re-checks.',
+        next_steps: 'Call describe_op for one schema, or load_tools with the few names this task will call (at most 8). Then call_tool or the tool by name. Listing is filtered to what this token may call; invoke still re-checks.',
       }
     },
     doc: {
       summary: 'Cheap index: every tool this token may call (name, one-line summary, group).',
       what: 'Returns the tools your owner\'s role and this token\'s deny rules allow, each with name, summary, group and level. Optional group filter. Much smaller than tools/list of every schema.',
       useWhen: ['After get_site, to see what you can call.', 'When looking for a tool by job ("settings", "menu") without loading every schema.'],
-      dontUseWhen: ['You already know the tool name and need its schema: use describe_op.', 'You need full schemas for a whole group: use load_tools with groups.'],
+      dontUseWhen: ['You already know the tool name and need its schema: use describe_op.', 'You are about to call a few tools and want their schemas together: use load_tools with those names (at most 8).'],
       before: [],
       effect: READ_EFFECT,
       returns: '`ops[]` (name, summary, group, level), `total`, `next_steps`.',
@@ -257,7 +257,7 @@ export const OPERATIONS: Operation[] = [
       summary: 'Full input schema, description and example for one tool.',
       what: 'Returns everything tools/list would for one operation: description, JSON Schema, annotations, the documented example, and (for mutating tools) `undo` kind from ADR 0029. Says whether this token may call it.',
       useWhen: ['list_ops named a tool and you need its arguments before calling it.'],
-      dontUseWhen: ['You want every callable name: use list_ops.', 'You want schemas for a whole group: use load_tools with groups.'],
+      dontUseWhen: ['You want every callable name: use list_ops.', 'You want schemas for several tools at once: use load_tools with those names (at most 8).'],
       before: ['A tool name from list_ops (or one you already know).'],
       effect: READ_EFFECT,
       returns: '`name`, `summary`, `group`, `level`, `callable`, `description`, `inputSchema`, `annotations`, `example`, and for mutating tools `undo` (`kind` of draft|snapshot|exempt, plus `reason` when exempt). `why_not` when not callable.',

@@ -3,13 +3,15 @@
 // Models we target have at least 256k tokens (22 Nov 2026). Half of that, 128k, is everything a
 // normal connection loads. The other half stays for the conversation. A normal connection is the
 // server instructions, the core tools/list, the guides and recipes, get_site (rules), behaviours
-// and soul.md, plus one group fetched with load_tools. With no `?tools=` the list is the core set
-// (get_site, list_ops, describe_op, load_tools, call_tool). Schemas for the rest arrive when the
-// agent calls load_tools. A named `?tools=` group registers those schemas as native tools and is
-// not this 128k. There is no `?tools=all`: clients that can only call listed tools use call_tool.
+// and soul.md, plus one load_tools reply. With no `?tools=` the list is the core set
+// (get_site, list_ops, describe_op, load_tools, call_tool). The agent reads names from list_ops,
+// then describe_op for one schema or load_tools for at most 8 names it is about to call.
+// A named `?tools=` group registers those schemas as native tools and is not this 128k.
+// There is no `?tools=all`: clients that can only call listed tools use call_tool.
+// The server does not send tools/list_changed, so load_tools does not register tools.
 //
-// The working set is the largest single load_tools group. That is content (pages, menus, media):
-// a typical edit loads that group, not every group. get_site also embeds the personality. That
+// The working set is the largest load_tools reply: the 8 biggest schemas, plus a margin.
+// A typical edit names fewer, smaller tools. get_site also embeds the personality. That
 // text is the soul line, so the rules check uses the default personality.
 //
 // Characters are counted at 3 a token. tests/agent-mcp.test.ts holds the real text to these.
@@ -31,10 +33,10 @@ export const AGENT_BUDGET_TOKENS = {
   /** Default tools/list: the core discovery set plus load_tools and call_tool. */
   defaultToolList: 8_000,
   /**
-   * Schemas load_tools returns for one group. content is the largest, so a page task is the
-   * worst case this line covers. Other groups are smaller.
+   * One load_tools reply: at most 8 tool schemas. The line covers the 8 largest schemas
+   * plus a margin. A group does not fit in one call.
    */
-  workingSet: 60_000,
+  workingSet: 18_000,
   /** Every guide and recipe, including sitebuilder://guide/instructions (the server instructions again). */
   guides: 18_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
@@ -44,7 +46,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** soul.md, the admin-edited AI personality, after comments are stripped. 13k tokens is 39,000 characters. */
   soul: 13_000,
   /** Unallocated, so one item can grow without taking from the others. */
-  headroom: 7_000,
+  headroom: 49_000,
 } as const
 
 /**
