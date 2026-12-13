@@ -250,6 +250,7 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('approve_media_crop')).toBe(true)
       expect(pubNames.has('suggest_media_alt')).toBe(true)
       expect(pubNames.has('suggest_media_alt_batch')).toBe(true)
+      expect(pubNames.has('get_media')).toBe(true)
       expect(pubNames.has('list_domains')).toBe(false)
       expect(pubNames.has('change_domain')).toBe(false)
       expect(pubNames.has('list_notifications')).toBe(true)
@@ -280,6 +281,29 @@ describe('MCP contract over Streamable HTTP', () => {
       await adminTransport.close()
       await pubClient.close()
       await pubTransport.close()
+    }
+  })
+
+  it('get_media matches a session: metadata, crops and usage', async () => {
+    const list = await admin.get('/media')
+    expect(list.status).toBe(200)
+    const mediaId = (list.body.items as { id: string }[])[0]?.id
+    expect(mediaId).toBeTruthy()
+    const session = await admin.get(`/media/${mediaId}`)
+    expect(session.status).toBe(200)
+
+    const { client, transport } = await connect(adminSecret)
+    try {
+      const token = await client.callTool({ name: 'get_media', arguments: { media_id: mediaId } })
+      expect(token.isError).toBeFalsy()
+      const body = { ...(token.structuredContent as Record<string, unknown>) }
+      delete body.site_content_notice
+      expect(body.media).toEqual(session.body.media)
+      expect(body.crops).toEqual(session.body.crops)
+      expect(body.usedOn).toEqual(session.body.usedOn)
+    } finally {
+      await client.close()
+      await transport.close()
     }
   })
 

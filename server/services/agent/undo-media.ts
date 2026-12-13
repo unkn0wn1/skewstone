@@ -37,7 +37,7 @@ function restoreMeta(ctx: ServiceCtx, snap: unknown, actor: ActingAs) {
   })
 }
 
-/** Alt / decorative / focal metadata patches (MCP set_alt_text, set_media_focal_point, GUI update_media). */
+/** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */
 export const mediaMetaUndo: OperationUndo = {
   kind: 'snapshot',
   capture: captureMeta,

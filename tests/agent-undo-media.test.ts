@@ -36,12 +36,13 @@ describe('media undo (ADR 0029)', () => {
     expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
   })
 
-  it('GUI: update_media then admin_undo_agent_change restores focal', async () => {
+  it('GUI: set_media_focal_point stores the clicked pixels, then admin undo restores them', async () => {
     const w = await world()
     const before = w.ctx.db.select().from(media).where(eq(media.id, SAMPLE)).get()!
-    invoke(w.ctx, guiPrincipal(w.admin), 'update_media', { media_id: SAMPLE, focalX: 100, focalY: 80 })
+    invoke(w.ctx, guiPrincipal(w.admin), 'set_media_focal_point', { media_id: SAMPLE, focalX: 100, focalY: 80 })
     expect(w.ctx.db.select().from(media).where(eq(media.id, SAMPLE)).get()!.focalX).toBe(100)
-    const row = lastSnapshot(w.ctx, 'update_media')
+    expect(w.ctx.db.select().from(media).where(eq(media.id, SAMPLE)).get()!.focalY).toBe(80)
+    const row = lastSnapshot(w.ctx, 'set_media_focal_point')
     expect(row.tokenId).toBeNull()
     await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Restore focal.' })
     const after = w.ctx.db.select().from(media).where(eq(media.id, SAMPLE)).get()!

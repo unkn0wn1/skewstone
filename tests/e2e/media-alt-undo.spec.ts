@@ -49,7 +49,7 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
   expect((mid.media as { alt: string }).alt).toBe(nextAlt)
 
   const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
-  const change = (changes.changes as { id: string; title: string }[]).find((c) => c.title === 'update_media')
+  const change = (changes.changes as { id: string; title: string }[]).find((c) => c.title === 'set_alt_text')
   expect(change, JSON.stringify(changes)).toBeTruthy()
 
   await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, {

@@ -147,7 +147,7 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 
 - **Parity.** Storing a crop and asking the configured model for alt text are ordinary media tools. `approve_media_crop`, `suggest_media_alt` and `suggest_media_alt_batch` live in `OPERATIONS` with the same `can(actor, 'media.upload')` gate the builder used (publisher and up). They have no manage action: an `edit_sections` deny rule does not close them, matching `set_alt_text`. The GUI calls the shared ops (`allowGui` / `runGui`); there is no GUI-only twin. MCP inputs add `reason`. The builder body omits it. Crop fields are already snake_case.
 - **Tokens.** A publisher token may crop and request suggestions over MCP/REST. A principal with no content role (`none`, not an operator) is forbidden exactly like a session with that role. Every real membership role may upload, so that is the denial.
-- **Undo.** `approve_media_crop` is snapshot (ADR 0029): undo deletes the new crop or puts the previous rectangle back. The suggest ops are exempt. They spend a model call and store nothing until `set_alt_text` or `update_media`.
+- **Undo.** `approve_media_crop` is snapshot (ADR 0029): undo deletes the new crop or puts the previous rectangle back. The suggest ops are exempt. They spend a model call and store nothing until `set_alt_text`.
 - **Chat.** `crop_media` stays chat-only. It proposes a rectangle for a person to adjust. It does not store a crop. Storing one is `approve_media_crop`.
 
 ## Amendment, 12 December 2026: soul proposals on MCP
