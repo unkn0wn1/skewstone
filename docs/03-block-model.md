@@ -66,7 +66,7 @@ Notes:
 - `schemaVersion` is the page document format; `v` is the version of that block type when it was written. Both are migrated forward on read (see below).
 - Slug, path, parent, locale and template live on the page record, not in the document. See [13-data-model.md](13-data-model.md).
 - **Blocks are a flat list in v1** ([ADR 0008](decisions/0008-editor-shape.md)). Layout variety comes from options on a block (for example `layout: "image-left"`). Nested containers may come later behind a `schemaVersion` bump.
-- **Rich text is structured JSON**, not HTML: paragraphs, headings (levels 2 to 4), bullet and numbered lists, and text with bold, italic and links (`https:`, `http:`, `mailto:`, `tel:` or a site path). The renderer produces the HTML, so there is nothing to sanitise and nowhere to hide a script.
+- **Rich text is structured JSON**, not HTML: paragraphs, headings (levels 2 to 4), bullet and numbered lists, quotes (a `blockquote` of paragraphs), and text with bold, italic and links (`https:`, `http:`, `mailto:`, `tel:` or a site path). The renderer produces the HTML, so there is nothing to sanitise and nowhere to hide a script.
 - Donation forms are picked by registered embed id, never by pasting code.
 - Images refer to media by id. The renderer turns that into a full `srcset`. See [05-image-pipeline.md](05-image-pipeline.md).
 

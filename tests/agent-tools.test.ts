@@ -127,6 +127,22 @@ describe('editing text', () => {
     expect(await code(() => call(w, 'insert_rich_text', { path: '/events', block_id: blockOf(w, 'Hero').id, markdown: 'x', reason: REASON }))).toBe('validation_failed')
     expect(await code(() => call(w, 'insert_rich_text', { path: '/events', block_id: rt.id, markdown: '[x](javascript:alert(1))', reason: REASON }))).toBe('validation_failed')
   })
+
+  it('adds a quote through the same insert op a token uses', async () => {
+    const w = await world()
+    const rt = blockOf(w, 'RichText')
+    const r = call(w, 'insert_rich_text', {
+      path: '/events',
+      block_id: rt.id,
+      markdown: '> They gave him a second chance.',
+      position: 'end',
+      reason: REASON,
+    })
+    expect(r.result.now_reads).toContain('> They gave him a second chance.')
+    const content = blockOf(w, 'RichText').props.content as { content: { type: string }[] }
+    expect(content.content.map((node) => node.type)).toContain('blockquote')
+    expect(await code(() => call(w, 'insert_rich_text', { path: '/events', block_id: rt.id, markdown: '> [x](javascript:alert(1))', reason: REASON }))).toBe('validation_failed')
+  })
 })
 
 describe('editing links', () => {

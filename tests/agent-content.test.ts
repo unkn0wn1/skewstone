@@ -113,6 +113,21 @@ describe('markdown', () => {
 
   it('refuses unsafe links and HTML-looking input it cannot represent', () => {
     expect(markdownToRichText('[x](javascript:alert(1))').ok).toBe(false)
+    expect(markdownToRichText('> [x](javascript:alert(1))').ok).toBe(false)
+  })
+
+  it('turns quote lines into one blockquote and back, and finds the words inside it', () => {
+    const r = markdownToRichText('Before\n\n> They gave him a **second** chance.\n> [Read on](https://example.org/story)\n\nAfter')
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.doc.content.map((n) => n.type)).toEqual(['paragraph', 'blockquote', 'paragraph'])
+    const quote = r.doc.content[1]
+    expect(quote?.type).toBe('blockquote')
+    expect(richTextToMarkdown(r.doc)).toBe('Before\n\n> They gave him a **second** chance.\n> [Read on](https://example.org/story)\n\nAfter')
+    const replaced = replaceText(r.doc, 'second', 'another')
+    expect(replaced.replacements).toHaveLength(1)
+    expect(richTextToMarkdown(replaced.value)).toContain('**another**')
+    expect(findLinks(r.doc, 'block').map((hit) => hit.href)).toContain('https://example.org/story')
   })
 
   it('inserts at the start, end, or after some words', () => {

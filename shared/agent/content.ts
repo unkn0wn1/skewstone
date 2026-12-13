@@ -58,6 +58,7 @@ export function textLeaves(root: unknown): TextLeaf[] {
       value.content.forEach((node, i) => {
         const base: Path = [...path, 'content', i]
         if (node.type === 'paragraph' || node.type === 'heading') visitInline(node.content, [...base, 'content'])
+        else if (node.type === 'blockquote') node.content.forEach((p, j) => visitInline(p.content, [...base, 'content', j, 'content']))
         else node.content.forEach((item, j) => item.content.forEach((p, k) => visitInline(p.content, [...base, 'content', j, 'content', k, 'content'])))
       })
       return
@@ -447,13 +448,14 @@ function parseInline(text: string, marks: Mark[] = []): Run[] {
 
 /**
  * Turn simple markdown into rich text: blank-line separated paragraphs, "## " headings (## ### ####),
- * "- " bullet lines, "1. " numbered lines, and **bold**, *italic* and [text](https://link) inside text.
+ * "- " bullet lines, "1. " numbered lines, "> " quote lines, and **bold**, *italic* and [text](https://link) inside text.
  */
 export function markdownToRichText(markdown: string): { ok: true; doc: RichTextDoc } | { ok: false; message: string } {
   const content: unknown[] = []
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   let para: string[] = []
   let list: { ordered: boolean; items: string[] } | null = null
+  let quote: string[] | null = null
   const flushPara = () => {
     if (para.length) content.push({ type: 'paragraph', content: parseInline(para.join(' ').trim()) })
     para = []
@@ -465,31 +467,46 @@ export function markdownToRichText(markdown: string): { ok: true; doc: RichTextD
     }
     list = null
   }
+  const flushQuote = () => {
+    if (!quote) return
+    const paragraphs = quote.filter((t) => t.length > 0).map((t) => ({ type: 'paragraph', content: parseInline(t) }))
+    content.push({ type: 'blockquote', content: paragraphs.length ? paragraphs : [{ type: 'paragraph' }] })
+    quote = null
+  }
+  const flush = () => {
+    flushPara()
+    flushList()
+    flushQuote()
+  }
   for (const raw of lines) {
     const line = raw.trimEnd()
     const heading = /^(#{2,4})\s+(.+)$/.exec(line)
+    const quoted = /^>\s?(.*)$/.exec(line)
     const bullet = /^[-*]\s+(.+)$/.exec(line)
     const numbered = /^\d+[.)]\s+(.+)$/.exec(line)
-    if (!line.trim()) {
-      flushPara()
-      flushList()
-    } else if (heading) {
-      flushPara()
-      flushList()
+    if (!line.trim()) flush()
+    else if (heading) {
+      flush()
       content.push({ type: 'heading', level: heading[1]!.length, content: parseInline(heading[2]!.trim()) })
+    } else if (line.startsWith('>') && quoted) {
+      flushPara()
+      flushList()
+      quote ??= []
+      quote.push((quoted[1] ?? '').trim())
     } else if (bullet || numbered) {
       flushPara()
+      flushQuote()
       const ordered = !!numbered
       if (list && list.ordered !== ordered) flushList()
       list ??= { ordered, items: [] }
       list.items.push((bullet ?? numbered)![1]!.trim())
     } else {
       flushList()
+      flushQuote()
       para.push(line.trim())
     }
   }
-  flushPara()
-  flushList()
+  flush()
   if (content.length === 0) return { ok: false, message: 'There is no text to add.' }
   const parsed = richTextDoc.safeParse({ type: 'doc', content })
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? 'That text cannot be turned into a section.' }
@@ -518,6 +535,7 @@ export function richTextToMarkdown(doc: RichTextDoc): string {
     .map((node) => {
       if (node.type === 'paragraph') return inlineMarkdown(node.content)
       if (node.type === 'heading') return `${'#'.repeat(node.level)} ${inlineMarkdown(node.content)}`
+      if (node.type === 'blockquote') return node.content.map((p) => `> ${inlineMarkdown(p.content)}`).join('\n')
       return node.content.map((item, i) => `${node.type === 'orderedList' ? `${i + 1}.` : '-'} ${item.content.map((p) => inlineMarkdown(p.content)).join(' ')}`).join('\n')
     })
     .join('\n\n')

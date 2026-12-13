@@ -31,7 +31,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **158** o
 | `POST` | `/edits/text` | Replace words on one page, or everywhere on the site. |
 | `POST` | `/edits/remove-link` | Take a link down: remove every link to an address on a page or the whole site. |
 | `POST` | `/edits/replace-link` | Point every link to one address at a different address. |
-| `POST` | `/edits/insert-rich-text` | Add paragraphs, headings or lists to a text section, written in simple markdown. |
+| `POST` | `/edits/insert-rich-text` | Add paragraphs, headings, lists or quotes to a text section, written in simple markdown. |
 | `POST` | `/edits/component` | Change props of one section, for example a heading, button or list of cards. |
 | `POST` | `/edits/block-css` | Set or clear the custom CSS on one section. |
 | `POST` | `/edits/add-component` | Add a section to a page. |

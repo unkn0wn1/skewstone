@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { FieldSpec } from '#shared/blocks/fields'
 import { imageSlotFor, isMissingPlugin, visibleFieldsForBlock, visibleListItemFields } from '../../utils/block-fields'
-import { richTextFromParagraphs, richTextToPlain, type RichTextDoc } from '#shared/richtext'
+import { richTextFromParagraphs, type RichTextDoc } from '#shared/richtext'
+import RichTextField from './RichTextField.vue'
 import { parseRatio } from '#shared/crop'
 import { api } from '../../utils/api'
 import { mediaPublicPath } from '#shared/media-files'
@@ -123,14 +124,10 @@ function setNumber(path: string, raw: string) {
   set(path, Number.isFinite(n) ? n : undefined)
 }
 
-function richValue(path: string): string {
+function richDoc(path: string): RichTextDoc {
   const value = get(path)
-  if (value && typeof value === 'object' && 'content' in (value as object)) return richTextToPlain(value as RichTextDoc)
-  return typeof value === 'string' ? value : ''
-}
-
-function setRich(path: string, text: string) {
-  set(path, richTextFromParagraphs(text.split(/\n+/).filter((l) => l.length > 0).length ? text.split(/\n+/) : ['']))
+  if (value && typeof value === 'object' && 'content' in (value as object)) return value as RichTextDoc
+  return { type: 'doc', content: [] }
 }
 
 function listItems(field: FieldSpec): Record<string, unknown>[] {
@@ -319,12 +316,18 @@ function openCrop(field: FieldSpec) {
       </p>
       <FieldErrors v-if="field.kind === 'text'" :issues="issues" :path="issuePath(field.path)" />
 
-      <FwbTextarea
-        v-else-if="field.kind === 'textarea' || field.kind === 'richtext'"
-        :model-value="field.kind === 'richtext' ? richValue(field.path) : textValue(field.path)"
+      <RichTextField
+        v-else-if="field.kind === 'richtext'"
+        :model-value="richDoc(field.path)"
         :label="field.label"
-        :rows="field.kind === 'richtext' ? 6 : 3"
-        @update:model-value="field.kind === 'richtext' ? setRich(field.path, String($event)) : set(field.path, $event)"
+        @update:model-value="set(field.path, $event)"
+      />
+      <FwbTextarea
+        v-else-if="field.kind === 'textarea'"
+        :model-value="textValue(field.path)"
+        :label="field.label"
+        :rows="3"
+        @update:model-value="set(field.path, $event)"
       />
       <FieldErrors v-if="field.kind === 'textarea' || field.kind === 'richtext'" :issues="issues" :path="issuePath(field.path)" include-children />
 
@@ -406,12 +409,19 @@ function openCrop(field: FieldSpec) {
         <div v-for="(item, index) in listItems(field)" :key="index" class="mb-3 border-b border-gray-100 dark:border-gray-800 pb-3 last:mb-0 last:border-0 last:pb-0">
           <FieldErrors :issues="issues" :path="issuePath(`${field.path}.${index}`)" />
           <div v-for="sub in slideFields(field)" :key="sub.name" class="mb-2">
+            <RichTextField
+              v-if="sub.kind === 'richtext'"
+              :model-value="(item[sub.name] as RichTextDoc) ?? { type: 'doc', content: [] }"
+              :label="sub.label"
+              :rows="3"
+              @update:model-value="updateItem(field, index, sub.name, $event)"
+            />
             <FwbTextarea
-              v-if="sub.kind === 'richtext' || sub.kind === 'textarea'"
-              :model-value="sub.kind === 'richtext' ? richTextToPlain((item[sub.name] as RichTextDoc) ?? { type: 'doc', content: [] }) : String(item[sub.name] ?? '')"
+              v-else-if="sub.kind === 'textarea'"
+              :model-value="String(item[sub.name] ?? '')"
               :label="sub.label"
               :rows="sub.name === 'badgeHtml' ? 5 : 3"
-              @update:model-value="updateItem(field, index, sub.name, sub.kind === 'richtext' ? richTextFromParagraphs(String($event).split(/\n+/)) : $event)"
+              @update:model-value="updateItem(field, index, sub.name, $event)"
             />
             <p v-if="sub.name === 'badgeHtml'" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               Optional. Only scripts and images from known hosts (Charity Navigator, Candid, TripAdvisor and similar) are kept. Inline scripts are removed. Prefer an uploaded logo when you can.

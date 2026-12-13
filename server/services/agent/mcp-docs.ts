@@ -252,7 +252,7 @@ const COMPONENT_GUIDE = `# How the site is built
 - A PAGE has a title, an address (path, like /privacy), a page type, SEO details, and an ordered list of SECTIONS (also called components or blocks). build_page_brief undoes like create_page.
 - Each SECTION has a block_id, a type (for example RichText, Hero, CallToAction, FAQ), and props. get_page shows them; list_components explains every type. Custom CSS is separate: get_page shows css when custom_css is true, and set_block_css drafts it. It needs the same right as editing the section (page.edit). Site-wide CSS is edit_brand (customCss), then publish_brand, and needs brand.edit.
 - SITE PARTS show on every page: the header, the footer, menus and the banner. Each is one document. get_site_part shows them.
-- RICH TEXT is a structured document of paragraphs, headings and bullet or numbered lists, with bold, italic and links inside. get_page shows each rich-text prop as markdown for reading; insert_rich_text takes the same markdown to add text.
+- RICH TEXT is a structured document of paragraphs, headings, lists and quotes, with bold, italic and links inside. get_page shows each rich-text prop as markdown for reading; insert_rich_text takes the same markdown to add text.
 - LINKS appear in four kinds: in rich text (words that link), in button props (a label and an href), in menu items, header, footer and banner (a link to a page on the site by id, or to an address), and social links in the footer. find_links finds all of them; remove_link and replace_link change all of them.
 - A DRAFT is the working copy. LIVE is what visitors see. Editing makes a draft; only publishing changes live, and publishing happens as the person whose token you hold.
 - Donation forms (DonationEmbed, Embed) and the props that bind a section to a form or data source (embed, source, campaignId, badgeHtml) are ordinary sections and props for you, with your owner's access. Good practice (not enforced): they carry real money, so say what you will change and let the person confirm first.
@@ -263,7 +263,8 @@ const MARKDOWN_GUIDE = `# Markdown accepted by insert_rich_text
 - Headings: "## Title", "### Smaller" or "#### Smallest".
 - Bullets: lines starting "- ". Numbered: lines starting "1. ".
 - **bold**, *italic*, [link text](https://address). Links must start with https://, http://, mailto:, tel:, / or #.
-- Nothing else is interpreted: no HTML, images, tables, code or block quotes. Do not use them.
+- Quotes: lines starting "> ".
+- Nothing else is interpreted: no HTML, images, tables or code.
 - Do not use a first-level heading ("# "): the page title is already one.`
 
 function rulesGuide(): string {

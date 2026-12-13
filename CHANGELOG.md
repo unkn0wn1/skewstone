@@ -11,6 +11,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 - **Plugin publish:** the release notes name both plugin trees, the public catalogue and the demo golden's copy.
 - **Tracking presets (#115):** Settings › Tracking takes Matomo (https address and site id), Umami (https address and website id) and Fathom (site id). Each is a `tracking.scripts` entry, so a person and a token set it with the same `update_settings` op. Matomo waits for consent. Umami and Fathom do not use cookies and load straight away. The page CSP allows only the hosts that provider's script calls.
 - **Button group section (#109).** A page can hold one to four buttons side by side (label, link, primary or secondary). Links use the same rules as other buttons. The row uses the existing button styles and stacks on a narrow screen. An agent adds it with `add_component`, the same draft the editor saves.
+- **Rich text quotes (#112).** A quote is a `blockquote` node of paragraphs. The inspector Quote control and `insert_rich_text` lines starting `> ` write the same node. Published HTML is `<blockquote>` inside prose, with a left rule only on pages that contain one. Older documents still validate. The block allowance grows by that sheet (160 bytes), and the spare under it stays 19.
 
 ## v0.2.0 (2026-12-13)
 

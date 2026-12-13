@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { richTextFromParagraphs, richTextToPlain } from '#shared/richtext'
+import { emptyRichText, richTextToPlain, type RichTextDoc } from '#shared/richtext'
+import RichTextField from '../editor/RichTextField.vue'
 import { SOCIAL_NETWORKS, type FooterDoc } from '#shared/site-parts'
 import { type SitePartListItem } from '../../utils/site-parts'
 import SocialRow from './SocialRow.vue'
@@ -23,9 +24,8 @@ function patch(update: Partial<FooterDoc>) {
   emit('update:modelValue', { ...props.modelValue, ...update })
 }
 
-function setText(value: string) {
-  const paragraphs = value.split('\n').map((line) => line.trim()).filter(Boolean)
-  patch({ text: paragraphs.length ? richTextFromParagraphs(paragraphs) : null })
+function setText(doc: RichTextDoc) {
+  patch({ text: richTextToPlain(doc).trim() ? doc : null })
 }
 
 function setContact(field: 'email' | 'phone' | 'address', value: string) {
@@ -91,13 +91,7 @@ function removeSocial(index: number) {
 
     <UiSection title="About and contact">
       <div>
-        <label class="mb-2 block text-sm font-medium text-gray-900 dark:text-white">About this organisation</label>
-        <textarea
-          class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-          rows="3"
-          :value="modelValue.text ? richTextToPlain(modelValue.text) : ''"
-          @input="setText(($event.target as HTMLTextAreaElement).value)"
-        />
+        <RichTextField :model-value="modelValue.text ?? emptyRichText()" label="About this organisation" :rows="3" @update:model-value="setText" />
       </div>
       <FwbInput :model-value="modelValue.contact.email ?? ''" label="Email" type="email" @update:model-value="setContact('email', String($event))" />
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

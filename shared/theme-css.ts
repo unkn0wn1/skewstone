@@ -548,6 +548,13 @@ export const BUTTON_ROW_CSS = `
 }
 `
 
+/** Body-size quotation inside prose. Appended only when a page or the footer stores a rich-text quote. The Quote section keeps .quote. */
+export const PROSE_QUOTE_CSS = `
+.prose blockquote{margin:0 0 1rem;padding-left:1rem;border-left:3px solid var(--decor)}
+.prose blockquote p{margin:0}
+.prose blockquote p+p{margin-top:.75rem}
+`
+
 /** Contact details block: the address (not italic) and the opening-hours table. Appended only when a page has a ContactDetails block. */
 export const CONTACT_CSS = `
 .contact{display:grid;gap:1.5rem}
