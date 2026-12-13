@@ -1014,12 +1014,16 @@ describe('one person, one token, several sites (ADR 0031)', () => {
       const users = await harbour.client.callTool({ name: 'list_users', arguments: {} })
       expect(users.isError).toBeFalsy()
       const people = (users.structuredContent as { items: { id: string; email: string }[] }).items
-      const someone = people.find((u) => u.email !== KATE)
+      const operator = people.find((u) => u.email !== KATE)
       const kate = people.find((u) => u.email === KATE)
-      expect(someone?.id).toBeTruthy()
+      expect(operator?.id).toBeTruthy()
       expect(kate?.id).toBeTruthy()
+      // The other person on Harbour is the operator who created it. Kate is an admin, so that reset is above her.
+      const invited = await opHarbour.client.callTool({ name: 'invite_user', arguments: { email: 'harbour-editor@example.org', name: 'Harbour Editor', role: 'editor', active: true, reason: REASON } })
+      expect(invited.isError).toBeFalsy()
+      const editorId = (invited.structuredContent as { user: { id: string } }).user.id
 
-      const reset = await harbour.client.callTool({ name: 'reset_user_totp', arguments: { user_id: someone!.id, reason: REASON } })
+      const reset = await harbour.client.callTool({ name: 'reset_user_totp', arguments: { user_id: editorId, reason: REASON } })
       expect(reset.isError).toBeFalsy()
       expect(reset.structuredContent).toMatchObject({ ok: true })
 
@@ -1028,7 +1032,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
       expect(homeProbe.isError).toBeFalsy()
       const home = await connectAt((homeProbe.structuredContent as { secret: string }).secret, first)
       try {
-        const onHome = await home.client.callTool({ name: 'reset_user_totp', arguments: { user_id: someone!.id, reason: REASON } })
+        const onHome = await home.client.callTool({ name: 'reset_user_totp', arguments: { user_id: editorId, reason: REASON } })
         expect(onHome.isError).toBe(true)
         expect((onHome.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
         const keyAtHome = await home.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
@@ -1042,6 +1046,9 @@ describe('one person, one token, several sites (ADR 0031)', () => {
       expect(harbourProbe.isError).toBeFalsy()
       const harbourAdmin = await connectAt((harbourProbe.structuredContent as { secret: string }).secret, 'harbour')
       try {
+        const above = await harbourAdmin.client.callTool({ name: 'reset_user_totp', arguments: { user_id: operator!.id, reason: REASON } })
+        expect(above.isError).toBe(true)
+        expect((above.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
         const keyOnHarbour = await harbourAdmin.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
         expect(keyOnHarbour.isError).toBe(true)
         expect((keyOnHarbour.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')

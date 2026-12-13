@@ -2791,9 +2791,9 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/reset-totp`.
 ### Description sent to the AI
 
 ```text
-Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account.
+Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account. Their role on this site cannot be above yours.
 Use when: The person asked to turn off someone else's two-factor sign-in.
-Not when: You want to turn off your own. Do that from the account screen.
+Not when: You want to turn off your own. Do that from the account screen. Or their role on this site is above yours: only an operator can reset an operator.
 Effect: LIVE. Two-factor is off at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_users".
 Returns: `{ ok: true }`.

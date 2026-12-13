@@ -15,11 +15,14 @@ import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
 import { listXaiModels } from '../ai-models'
 import { resetTotp } from '../two-factor'
+import { installOf } from '../install-db'
+import { principalOnSite } from '../multisite/principal'
 import {
   agentsPaused,
   createAgentToken,
   listAgentTokens,
   revokeAgentToken,
+  roleCeiling,
   setAgentsPaused,
   tokenInputSchema,
   tokenPatchSchema,
@@ -188,6 +191,11 @@ export const GuiAdmin = {
   },
   resetUserTotp: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.resetUserTotp>) => {
     need(principal, 'users.manage', 'manage users')
+    // Same ceiling as minting a token. Self is left to resetTotp, which refuses it.
+    if (principal.actor.id !== input.user_id) {
+      const target = principalOnSite(installOf(ctx), input.user_id, ctx.siteId)
+      if (target && roleCeiling(principal.actor, target) !== 'ok') throw forbidden('You cannot reset two-factor sign-in for someone with a higher role than yours.')
+    }
     resetTotp(ctx, principal.actor, input.user_id)
     return { ok: true as const }
   },

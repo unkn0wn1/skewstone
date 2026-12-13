@@ -10521,7 +10521,7 @@
       "post": {
         "operationId": "reset_user_totp",
         "summary": "Reset a user's two-factor sign-in.",
-        "description": "Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account.\nUse when: The person asked to turn off someone else's two-factor sign-in.\nNot when: You want to turn off your own. Do that from the account screen.\nEffect: LIVE. Two-factor is off at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `{ ok: true }`.\nExample: {\"user_id\":\"usr_01K...\",\"reason\":\"The owner asked to reset Sam's two-factor sign-in.\"}",
+        "description": "Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account. Their role on this site cannot be above yours.\nUse when: The person asked to turn off someone else's two-factor sign-in.\nNot when: You want to turn off your own. Do that from the account screen. Or their role on this site is above yours: only an operator can reset an operator.\nEffect: LIVE. Two-factor is off at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `{ ok: true }`.\nExample: {\"user_id\":\"usr_01K...\",\"reason\":\"The owner asked to reset Sam's two-factor sign-in.\"}",
         "tags": [
           "Manage the site"
         ],
