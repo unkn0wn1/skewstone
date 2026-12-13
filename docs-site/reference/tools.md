@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **156** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **158** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -102,6 +102,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **156** tools
 | `list_users` | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
 | `invite_user` | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
 | `update_user` | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
+| `reset_user_totp` | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `list_tokens` | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
 | `update_token` | site_admin | manage | `POST /agent/v1/manage/tokens/update` | Change another agent token: name, access, deny rules, limits, expiry, pause or resume. |
 | `create_token` | site_admin | manage | `POST /agent/v1/manage/tokens/create` | Make an agent token for a user (or your own owner). Returns the secret once. |
@@ -150,6 +151,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **156** tools
 | `get_system_status` | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
 | `list_backups` | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | `create_backup` | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
+| `create_backup_key` | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |
 | `get_job` | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | `revoke_all_preview_links` | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `admin_undo_change` | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |

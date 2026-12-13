@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `156` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `158` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -13,7 +13,7 @@
 
 2. **Nested camelCase in MCP input schemas.** ~~`update_settings.patch.*`, token rule targets, and `define_page_type.rules.*` mirrored stored JSON.~~ **Fixed** in #174: `mcpSnakeSchema` maps snake_case MCP inputs to camelCase storage; contract asserts nested property names.
 
-3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). ~~Sites~~ **Fixed** with person-scoped tokens (ADR 0031): `list_sites` is an ADMIN read with the default gate (every signed-in token passes it), returning the person's switcher list, and `create_site` is an ADMIN op with action `operator` (operators only, as in the builder). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). ~~Page briefs~~ **Fixed:** `start_page_brief`, `get_page_brief`, `answer_page_brief` and `build_page_brief` are OPERATIONS (`page.edit` / `can()`). Start and answer are exempt (a billable interview, nothing published). Build composes `create_page` (draft undo) and, when a type is saved, `define_page_type` (draft until `publish_page_type`). `get_media` is a shared read. `update_media` is gone: the builder calls `set_alt_text` and `set_media_focal_point`. The builder lists and settings screens are shared ops. Per-user token list and issue are `list_tokens` and `create_token`: the users routes call those ops, and a minted token's role still cannot exceed the minter's. What stays GUI-only is `reset_user_totp`, `create_backup_key`, the builder's live OT transport, and the two review stubs that always return `invalid_state`.
+3. **GUI-only manage/read tools with no MCP twin.** ~~Soul proposals UI~~ **Fixed** in #175. ~~Media crop and alt suggest~~ **Fixed** in #176 (`approve_media_crop`, `suggest_media_alt`, `suggest_media_alt_batch`, `media.upload` / `can()`). ~~Site domains~~ **Fixed** in #177: `list_domains` and `change_domain` are `ADMIN_OPERATIONS` (`settings.manage` / `can()`). ~~Sites~~ **Fixed** with person-scoped tokens (ADR 0031): `list_sites` is an ADMIN read with the default gate (every signed-in token passes it), returning the person's switcher list, and `create_site` is an ADMIN op with action `operator` (operators only, as in the builder). ~~Notifications~~ **Fixed** in #178: `list_notifications` is an OPERATIONS read with no role gate (the person's own rows). ~~Agent presets~~ **Fixed** in #179: `agent_presets` is an ADMIN read (`settings.manage` / `can()`). ~~Agent audit~~ **Fixed** in #180: `list_agent_audit` is an ADMIN read (`settings.manage` / `can()`), and the `requireAdmin` token ban on the change list, change read and change preview is gone (those stay builder screens, gated by `can()` alone). ~~Page briefs~~ **Fixed:** `start_page_brief`, `get_page_brief`, `answer_page_brief` and `build_page_brief` are OPERATIONS (`page.edit` / `can()`). Start and answer are exempt (a billable interview, nothing published). Build composes `create_page` (draft undo) and, when a type is saved, `define_page_type` (draft until `publish_page_type`). `get_media` is a shared read. `update_media` is gone: the builder calls `set_alt_text` and `set_media_focal_point`. The builder lists and settings screens are shared ops. Per-user token list and issue are `list_tokens` and `create_token`. `reset_user_totp` (`manage_users`) and `create_backup_key` (`manage_backups`) are shared ops: the same role check as the builder, exempt undo, and the backup key is returned once and kept out of the audit log. What stays GUI-only is the builder's live OT transport and the two review stubs that always return `invalid_state`.
    *Proposed fix:* One follow-up PR per family. Soul proposals and media suggest/crop are done. Next: multisite, if it is the same kind of change.
 
 ### Medium
@@ -49,13 +49,10 @@ Generated from `GUI_ONLY_OPERATIONS`. A name here is not on MCP. Ops that moved 
 
 Held back, not parity gaps:
 
-- `reset_user_totp`, `create_backup_key`: An owner security decision is pending.
 - `apply_page_ops`, `undo_page_op`, `list_page_ops`: The builder's live OT transport. MCP has its own page edit tools.
 
 | name | level | action | undo | summary | note |
 | --- | --- | --- | --- | --- | --- |
-| `reset_user_totp` | manage | `manage_users` | exempt | Reset a user's two-factor sign-in. | An owner security decision is pending. |
-| `create_backup_key` | manage | `manage_backups` | exempt | Create or replace the backup encryption key. | An owner security decision is pending. |
 | `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
 | `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
 | `apply_page_ops` | draft | `edit_sections` | draft | Apply a batch of page draft operations (OT) from the builder. | The builder's live OT transport. MCP has its own page edit tools. |
@@ -170,6 +167,7 @@ Held back, not parity gaps:
 | `list_users` | site_admin | read | `manage_users` | — | yes | — |
 | `invite_user` | site_admin | manage | `manage_users` | snapshot | yes | — |
 | `update_user` | site_admin | manage | `manage_users` | snapshot | yes | — |
+| `reset_user_totp` | site_admin | manage | `manage_users` | exempt | yes | — |
 | `list_tokens` | site_admin | read | `manage_tokens` | — | yes | — |
 | `update_token` | site_admin | manage | `manage_tokens` | snapshot | yes | — |
 | `create_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
@@ -218,6 +216,7 @@ Held back, not parity gaps:
 | `get_system_status` | site_admin | read | `operator` | — | yes | — |
 | `list_backups` | site_admin | read | `manage_backups` | — | yes | — |
 | `create_backup` | site_admin | manage | `manage_backups` | exempt | yes | — |
+| `create_backup_key` | site_admin | manage | `manage_backups` | exempt | yes | — |
 | `get_job` | site_admin | read | `—` | — | yes | — |
 | `revoke_all_preview_links` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `admin_undo_change` | site_admin | manage | `manage_settings` | exempt | yes | — |
@@ -240,9 +239,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 156 |
-| ADMIN_OPERATIONS (subset) | 88 |
-| GUI_ONLY_OPERATIONS | 7 |
+| OPERATIONS (MCP/REST) | 158 |
+| ADMIN_OPERATIONS (subset) | 90 |
+| GUI_ONLY_OPERATIONS | 5 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

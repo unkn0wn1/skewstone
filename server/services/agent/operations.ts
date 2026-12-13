@@ -1846,6 +1846,7 @@ gui('disconnect_xai_login', GuiAdmin.disconnectXai as Operation['runGui'], GuiI.
 gui('list_users', GuiAdmin.listUsers as Operation['runGui'], GuiI.listUsers)
 gui('invite_user', GuiAdmin.inviteUser as Operation['runGui'], GuiI.inviteUser)
 gui('update_user', GuiAdmin.updateUser as Operation['runGui'], GuiI.updateUser)
+gui('reset_user_totp', GuiAdmin.resetUserTotp as Operation['runGui'], GuiI.resetUserTotp)
 gui('list_tokens', GuiAdmin.listTokens as Operation['runGui'], GuiI.listTokens)
 gui('create_token', GuiAdmin.createToken as Operation['runGui'], GuiI.createToken)
 gui('update_token', GuiAdmin.updateToken as Operation['runGui'], GuiI.updateToken)
@@ -1895,6 +1896,7 @@ gui('delete_memory', GuiSite.deleteMemory as Operation['runGui'], GuiSiteI.delet
 gui('read_audit_log', GuiSite.readAudit as Operation['runGui'], GuiSiteI.readAudit)
 gui('list_backups', GuiSite.listBackups as Operation['runGui'], GuiSiteI.listBackups)
 gui('create_backup', GuiSite.createBackup as Operation['runGui'], GuiSiteI.createBackup)
+gui('create_backup_key', GuiSite.backupKey as Operation['runGui'], GuiSiteI.backupKey)
 gui('get_job', GuiSite.getJob as Operation['runGui'], GuiSiteI.getJob)
 gui('get_system_status', GuiSite.getSystem as Operation['runGui'], GuiSiteI.getSystem)
 
@@ -1920,7 +1922,7 @@ gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listR
 gui('list_notifications', GuiMisc.listNotifications as Operation['runGui'], GuiMiscI.listNotifications)
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
-// GUI-only (surfaces: ['gui']): builder OT and the credential extras that are not on MCP yet. Not in OPERATIONS.
+// GUI-only (surfaces: ['gui']): the builder's live OT transport, and the two review stubs. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
 const guiOnly = <T extends z.ZodType>(
@@ -1978,32 +1980,6 @@ const guiOnly = <T extends z.ZodType>(
 }
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
-  guiOnly({
-    name: 'reset_user_totp',
-    revokesCredential: true,
-    undo: exemptUndo('Security: TOTP reset is irreversible via undo_change.'),
-    level: 'manage',
-    action: 'manage_users',
-    method: 'POST',
-    path: '/gui/users/reset-totp',
-    input: GuiI.resetUserTotp,
-    runGui: GuiAdmin.resetUserTotp,
-    summary: 'Reset a user\'s two-factor sign-in.',
-    what: 'Clears TOTP so they can enrol again.',
-  }),
-  guiOnly({
-    name: 'create_backup_key',
-    revokesCredential: true,
-    undo: exemptUndo('Security: backup key is shown once and replaces any prior key.'),
-    level: 'manage',
-    action: 'manage_backups',
-    method: 'POST',
-    path: '/gui/backups/key',
-    input: GuiSiteI.backupKey,
-    runGui: GuiSite.backupKey,
-    summary: 'Create or replace the backup encryption key.',
-    what: 'Returns the key once; stored copy is encrypted.',
-  }),
   guiOnly({
     name: 'review_approve_removed',
     level: 'draft',

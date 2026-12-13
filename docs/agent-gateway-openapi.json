@@ -10517,6 +10517,101 @@
         }
       }
     },
+    "/manage/users/reset-totp": {
+      "post": {
+        "operationId": "reset_user_totp",
+        "summary": "Reset a user's two-factor sign-in.",
+        "description": "Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account.\nUse when: The person asked to turn off someone else's two-factor sign-in.\nNot when: You want to turn off your own. Do that from the account screen.\nEffect: LIVE. Two-factor is off at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `{ ok: true }`.\nExample: {\"user_id\":\"usr_01K...\",\"reason\":\"The owner asked to reset Sam's two-factor sign-in.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{ ok: true }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "user_id": "usr_01K...",
+          "reason": "The owner asked to reset Sam's two-factor sign-in."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The user id from list_users.",
+                    "examples": [
+                      "usr_01K..."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "user_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "user_id": "usr_01K...",
+                "reason": "The owner asked to reset Sam's two-factor sign-in."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/tokens": {
       "get": {
         "operationId": "list_tokens",
@@ -15245,6 +15340,93 @@
         }
       }
     },
+    "/manage/backups/key": {
+      "post": {
+        "operationId": "create_backup_key",
+        "summary": "Create or replace the backup encryption key.",
+        "description": "Create or replace the backup encryption key. Returns the key once, the same way Settings does. Only a fingerprint is stored in the audit log. The key itself is stored encrypted and is not shown again.\nUse when: The person asked for a backup key, or to replace the one they have.\nNot when: You only want to turn encryption on (update_backup_settings).\nEffect: LIVE. The key is stored at once. Replacing an existing key needs replace. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_backups\".\nReturns: `key` (shown once), `fingerprint`, `replaced` (the previous fingerprint, or null).\nExample: {\"reason\":\"The owner asked for a backup encryption key.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`key` (shown once), `fingerprint`, `replaced` (the previous fingerprint, or null).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "reason": "The owner asked for a backup encryption key."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "replace": {
+                    "description": "True to replace the existing key. Older encrypted backups still need the old key.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "The owner asked for a backup encryption key."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/job": {
       "get": {
         "operationId": "get_job",
@@ -16092,7 +16274,7 @@
       "post": {
         "operationId": "update_backup_settings",
         "summary": "Update the backup folder and encryption.",
-        "description": "Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.\nUse when: The person asked to change where backups go, or whether they are encrypted.\nNot when: You want a backup now: create_backup. You want the key: that stays in the builder.\nEffect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.\nWho: Draft tokens. Rule action: \"manage_backups\".\nReturns: The backup status.\nExample: {\"encrypt\":true,\"reason\":\"The owner asked for encrypted backups.\"}",
+        "description": "Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.\nUse when: The person asked to change where backups go, or whether they are encrypted.\nNot when: You want a backup now: create_backup. You want a new key: create_backup_key.\nEffect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.\nWho: Draft tokens. Rule action: \"manage_backups\".\nReturns: The backup status.\nExample: {\"encrypt\":true,\"reason\":\"The owner asked for encrypted backups.\"}",
         "tags": [
           "Manage the site"
         ],

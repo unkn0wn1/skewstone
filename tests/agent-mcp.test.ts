@@ -131,7 +131,10 @@ describe('MCP protocol', () => {
     const w = await world()
     const tools = (handleRpc(w.ctx, w.agent, rpc('tools/list')) as any).result.tools
     // By default: core discovery, then load_tools and call_tool.
-    expect(tools.map((t: any) => t.name)).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
+    const names = tools.map((t: any) => t.name)
+    expect(names).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
+    expect(names).not.toContain('reset_user_totp')
+    expect(names).not.toContain('create_backup_key')
     expect(tools.length).toBe(toolList().length)
     const all = (handleRpc(w.ctx, w.agent, rpc('tools/list'), { groups: TOOL_GROUPS }) as any).result.tools
     // Role-filtered: same canCallOperation set as list_ops (admin world has no operator → no get_system_status).

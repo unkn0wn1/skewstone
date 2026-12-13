@@ -20,12 +20,13 @@ describe('MCP tools audit', () => {
     expect(doc).toContain(`All \`${OPERATIONS.length}\` tools`)
   })
 
-  it('lists every GUI-only op once and holds the two out-of-scope groups', () => {
+  it('lists every GUI-only op once and holds the OT transport', () => {
     const doc = readFileSync(AUDIT_PATH, 'utf8')
     const section = doc.match(/<!-- gui-only:begin -->([\s\S]*?)<!-- gui-only:end -->/)?.[1] ?? ''
     const names = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]!)
     expect(names.sort()).toEqual(GUI_ONLY_OPERATIONS.map((o) => o.name).sort())
-    expect(section).toContain('An owner security decision is pending.')
+    expect(section).not.toContain('reset_user_totp')
+    expect(section).not.toContain('create_backup_key')
     expect(section).toContain("The builder's live OT transport. MCP has its own page edit tools.")
     for (const shared of ['publish_page', 'publish_site_part', 'list_sites', 'create_site']) {
       expect(names, shared).not.toContain(shared)

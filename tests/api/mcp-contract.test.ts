@@ -245,13 +245,20 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('get_page_brief')
       expect(adminNames).toContain('answer_page_brief')
       expect(adminNames).toContain('build_page_brief')
+      expect(adminNames).toContain('reset_user_totp')
+      expect(adminNames).toContain('create_backup_key')
       expect(adminNames).not.toContain('load_tools')
+      const offered = (await adminClient.listTools()).tools.map((t) => t.name)
+      expect(offered).not.toContain('reset_user_totp')
+      expect(offered).not.toContain('create_backup_key')
 
       const pubNames = new Set((pubOps.structuredContent as { ops: { name: string }[] }).ops.map((o) => o.name))
       expect(pubNames.has('get_site')).toBe(true)
       expect(pubNames.has('edit_text')).toBe(true)
       expect(pubNames.has('update_settings')).toBe(false)
       expect(pubNames.has('invite_user')).toBe(false)
+      expect(pubNames.has('reset_user_totp')).toBe(false)
+      expect(pubNames.has('create_backup_key')).toBe(false)
       expect(pubNames.has('admin_undo_change')).toBe(false)
       expect(pubNames.has('get_soul')).toBe(false)
       expect(pubNames.has('approve_soul_proposal')).toBe(false)
@@ -810,6 +817,68 @@ describe('MCP contract over Streamable HTTP', () => {
       await transport.close()
     }
   })
+
+  it('reset_user_totp and create_backup_key: an admin succeeds, a publisher is forbidden, and the key is not audited', async () => {
+    const { client: adminClient, transport: adminTransport } = await connect(adminSecret)
+    // A fresh publisher token. The shared one is already near the auto-pause limit (three blocked calls).
+    let lowerClose: (() => Promise<void>) | undefined
+    try {
+      const users = await adminClient.callTool({ name: 'list_users', arguments: {} })
+      expect(users.isError).toBeFalsy()
+      const pub = (users.structuredContent as { items: { id: string; email: string }[] }).items.find((u) => u.email === 'mcp-pub@example.org')
+      expect(pub?.id).toBeTruthy()
+
+      const reset = await adminClient.callTool({ name: 'reset_user_totp', arguments: { user_id: pub!.id, reason: REASON } })
+      expect(reset.isError).toBeFalsy()
+      expect(reset.structuredContent).toMatchObject({ ok: true })
+      expect(JSON.stringify(reset)).not.toMatch(/otpauth:|BEGIN/)
+
+      const minted = await admin.post('/agent/tokens', { name: 'Lower role probe', ownerUserId: pub!.id })
+      expect(minted.status).toBe(200)
+      const lower = await connect(minted.body.secret as string)
+      lowerClose = async () => { await lower.client.close(); await lower.transport.close() }
+
+      const deniedReset = await lower.client.callTool({ name: 'reset_user_totp', arguments: { user_id: pub!.id, reason: REASON } })
+      expect(deniedReset.isError).toBe(true)
+      expect((deniedReset.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+
+      const made = await adminClient.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+      expect(made.isError).toBeFalsy()
+      const key = (made.structuredContent as { key: string; fingerprint: string; replaced: string | null })
+      expect(key.key.length).toBeGreaterThan(20)
+      expect(key.fingerprint.length).toBeGreaterThan(8)
+      expect(key.replaced).toBeNull()
+
+      const again = await adminClient.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+      expect(again.isError).toBe(true)
+      expect((again.structuredContent as { error: { code: string } }).error.code).toBe('conflict')
+      expect(JSON.stringify(again)).not.toContain(key.key)
+
+      const deniedKey = await lower.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+      expect(deniedKey.isError).toBe(true)
+      expect((deniedKey.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+
+      const audit = await adminClient.callTool({ name: 'read_audit_log', arguments: { page_size: 50 } })
+      expect(audit.isError).toBeFalsy()
+      const events = (audit.structuredContent as { items: { action: string; details: unknown }[] }).items
+      const created = events.find((event) => event.action === 'backup.key_created')
+      expect(created).toBeTruthy()
+      const details = JSON.stringify(created!.details)
+      expect(details).toContain(key.fingerprint)
+      expect(details).not.toContain(key.key)
+      expect(JSON.stringify(audit)).not.toContain(key.key)
+
+      const backups = await adminClient.callTool({ name: 'list_backups', arguments: {} })
+      expect(backups.isError).toBeFalsy()
+      const listed = JSON.stringify(backups)
+      expect(listed).not.toContain(key.key)
+      expect(listed).toContain(key.fingerprint)
+    } finally {
+      await lowerClose?.()
+      await adminClient.close()
+      await adminTransport.close()
+    }
+  })
 })
 
 // ADR 0031: a token is its person. One person, publisher on the first site and admin on Harbour, nothing on Canal; one
@@ -930,6 +999,70 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     } finally {
       await a.close()
       await b.close()
+    }
+  })
+
+  it('credential ops use her role on the site in the URL, and a backup key is refused off site #1', async () => {
+    const wrongSite = await initialize(firstSiteOnly, 'harbour')
+    expect(wrongSite.status).toBe(403)
+    expect(wrongSite.body.error).toMatchObject({ code: 'forbidden' })
+
+    const harbour = await connectAt(kateSecret, 'harbour')
+    const op = await connectAt(opSecret, first)
+    const opHarbour = await connectAt(opSecret, 'harbour')
+    try {
+      const users = await harbour.client.callTool({ name: 'list_users', arguments: {} })
+      expect(users.isError).toBeFalsy()
+      const people = (users.structuredContent as { items: { id: string; email: string }[] }).items
+      const someone = people.find((u) => u.email !== KATE)
+      const kate = people.find((u) => u.email === KATE)
+      expect(someone?.id).toBeTruthy()
+      expect(kate?.id).toBeTruthy()
+
+      const reset = await harbour.client.callTool({ name: 'reset_user_totp', arguments: { user_id: someone!.id, reason: REASON } })
+      expect(reset.isError).toBeFalsy()
+      expect(reset.structuredContent).toMatchObject({ ok: true })
+
+      // Fresh tokens so these refusals do not pause Kate's shared token (three blocked calls pauses it).
+      const homeProbe = await op.client.callTool({ name: 'create_token', arguments: { name: 'Publisher probe', owner_user_id: kate!.id, reason: REASON } })
+      expect(homeProbe.isError).toBeFalsy()
+      const home = await connectAt((homeProbe.structuredContent as { secret: string }).secret, first)
+      try {
+        const onHome = await home.client.callTool({ name: 'reset_user_totp', arguments: { user_id: someone!.id, reason: REASON } })
+        expect(onHome.isError).toBe(true)
+        expect((onHome.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+        const keyAtHome = await home.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+        expect(keyAtHome.isError).toBe(true)
+        expect((keyAtHome.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+      } finally {
+        await home.close()
+      }
+
+      const harbourProbe = await opHarbour.client.callTool({ name: 'create_token', arguments: { name: 'Harbour admin probe', owner_user_id: kate!.id, reason: REASON } })
+      expect(harbourProbe.isError).toBeFalsy()
+      const harbourAdmin = await connectAt((harbourProbe.structuredContent as { secret: string }).secret, 'harbour')
+      try {
+        const keyOnHarbour = await harbourAdmin.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+        expect(keyOnHarbour.isError).toBe(true)
+        expect((keyOnHarbour.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+      } finally {
+        await harbourAdmin.close()
+      }
+
+      const made = await op.client.callTool({ name: 'create_backup_key', arguments: { reason: REASON } })
+      expect(made.isError).toBeFalsy()
+      const key = (made.structuredContent as { key?: string; fingerprint: string }).key
+      expect(key && key.length).toBeGreaterThan(20)
+      const audit = await op.client.callTool({ name: 'read_audit_log', arguments: { page_size: 20 } })
+      const events = (audit.structuredContent as { items: { action: string; details: unknown }[] }).items
+      const created = events.find((event) => event.action === 'backup.key_created')
+      expect(created).toBeTruthy()
+      expect(JSON.stringify(created!.details)).toContain((made.structuredContent as { fingerprint: string }).fingerprint)
+      expect(JSON.stringify(audit)).not.toContain(key)
+    } finally {
+      await harbour.close()
+      await op.close()
+      await opHarbour.close()
     }
   })
 

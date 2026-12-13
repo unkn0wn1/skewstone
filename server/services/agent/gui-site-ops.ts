@@ -1,5 +1,5 @@
 // GUI adapters for redirects, embeds, media bin, page manage, memory, audit, backups, jobs, system.
-// Binary media upload/view, auth, preview stay HTTP. The backup key stays GUI-only.
+// Binary media upload/view, auth, preview stay HTTP. The backup key is the shared create_backup_key op.
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
