@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ga4SkippedBecauseGtm } from '#shared/settings'
+import { ga4SkippedBecauseGtm, type TrackingScript } from '#shared/settings'
 import { api, ApiError } from '../../utils/api'
 import { emptyToNull, type SettingsPayload } from '../../utils/settings'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
@@ -17,6 +17,11 @@ const gtm = ref('')
 const plausible = ref('')
 const cookiebot = ref('')
 const cloudflareWebAnalytics = ref(false)
+const matomoUrl = ref('')
+const matomoSiteId = ref('')
+const umamiUrl = ref('')
+const umamiWebsiteId = ref('')
+const fathomSiteId = ref('')
 const consent = ref<'banner' | 'none'>('banner')
 const tagsBeforeConsent = ref(false)
 const bannerText = ref('')
@@ -35,6 +40,27 @@ function parseScripts(text: string): ScriptEntry[] {
 }
 const ga4Skipped = computed(() => ga4SkippedBecauseGtm({ ga4: ga4.value, gtm: gtm.value }))
 
+function originInput(value: string): string {
+  return value.trim().replace(/\/$/, '')
+}
+
+function isPreset<P extends 'matomo' | 'umami' | 'fathom'>(script: TrackingScript, preset: P): script is Extract<TrackingScript, { preset: P }> {
+  return 'preset' in script && script.preset === preset
+}
+
+function presetScripts(): TrackingScript[] {
+  const scripts: TrackingScript[] = []
+  const matomoBase = originInput(matomoUrl.value)
+  const matomoId = matomoSiteId.value.trim()
+  if (matomoBase || matomoId) scripts.push({ preset: 'matomo', baseUrl: matomoBase, siteId: matomoId })
+  const umamiBase = originInput(umamiUrl.value)
+  const umamiId = umamiWebsiteId.value.trim()
+  if (umamiBase || umamiId) scripts.push({ preset: 'umami', baseUrl: umamiBase, websiteId: umamiId })
+  const fathomId = fathomSiteId.value.trim()
+  if (fathomId) scripts.push({ preset: 'fathom', siteId: fathomId })
+  return scripts
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -46,10 +72,19 @@ async function load() {
     plausible.value = t.plausible ?? ''
     cookiebot.value = t.cookiebot ?? ''
     cloudflareWebAnalytics.value = t.cloudflareWebAnalytics ?? false
+    const scripts = t.scripts ?? []
+    const matomo = scripts.find((script) => isPreset(script, 'matomo'))
+    matomoUrl.value = matomo?.baseUrl ?? ''
+    matomoSiteId.value = matomo?.siteId ?? ''
+    const umami = scripts.find((script) => isPreset(script, 'umami'))
+    umamiUrl.value = umami?.baseUrl ?? ''
+    umamiWebsiteId.value = umami?.websiteId ?? ''
+    const fathom = scripts.find((script) => isPreset(script, 'fathom'))
+    fathomSiteId.value = fathom?.siteId ?? ''
     consent.value = t.consent ?? 'banner'
     tagsBeforeConsent.value = t.tagsBeforeConsent ?? false
     bannerText.value = t.bannerText ?? ''
-    scriptsText.value = (t.scripts ?? []).map((x) => `${x.src} ${x.consent}`).join('\n')
+    scriptsText.value = scripts.filter((script): script is Extract<TrackingScript, { src: string }> => 'src' in script).map((script) => `${script.src} ${script.consent}`).join('\n')
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not load settings.'
   } finally {
@@ -64,7 +99,7 @@ async function save() {
   try {
     const data = await api<SettingsPayload>('/settings', {
       method: 'PATCH',
-      body: { tracking: { ga4: emptyToNull(ga4.value), gtm: emptyToNull(gtm.value), plausible: emptyToNull(plausible.value), cookiebot: emptyToNull(cookiebot.value), cloudflareWebAnalytics: cloudflareWebAnalytics.value, consent: consent.value, tagsBeforeConsent: tagsBeforeConsent.value, bannerText: emptyToNull(bannerText.value), scripts: parseScripts(scriptsText.value) } },
+      body: { tracking: { ga4: emptyToNull(ga4.value), gtm: emptyToNull(gtm.value), plausible: emptyToNull(plausible.value), cookiebot: emptyToNull(cookiebot.value), cloudflareWebAnalytics: cloudflareWebAnalytics.value, consent: consent.value, tagsBeforeConsent: tagsBeforeConsent.value, bannerText: emptyToNull(bannerText.value), scripts: [...presetScripts(), ...parseScripts(scriptsText.value)] } },
     })
     saved.value = data.rebuilding ? 'Saved. Updating the live site now.' : 'Saved.'
   } catch (err) {
@@ -84,7 +119,7 @@ onMounted(load)
         <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">Tracking</h1>
       </template>
     </SettingsNav>
-    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">These IDs are added to the public site when set. Tag Manager can load any script, so only add it if you trust what is in that container. Leave a field blank to turn that tool off.</p>
+    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">These IDs are added to the public site when set. Matomo, Umami and Fathom are presets: an address or a site id, not a script you paste. Tag Manager can load any script, so only add it if you trust what is in that container. Leave a field blank to turn that tool off.</p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading settings…</p>
     <form v-else class="max-w-xl" @submit.prevent="save">
       <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
@@ -108,16 +143,34 @@ onMounted(load)
         <FwbInput v-model="cookiebot" label="Cookiebot domain group id" />
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">A 36-character id from Cookiebot, if you use it for consent.</p>
       </div>
+      <div class="mb-4">
+        <FwbInput v-model="matomoUrl" label="Matomo address" placeholder="https://matomo.example.org" />
+        <div class="mt-2">
+          <FwbInput v-model="matomoSiteId" label="Matomo site id" placeholder="1" />
+        </div>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">An https address, like https://matomo.example.org, and the numeric site id. Matomo sets cookies, so it waits until a visitor accepts. With Don't ask, it loads straight away.</p>
+      </div>
+      <div class="mb-4">
+        <FwbInput v-model="umamiUrl" label="Umami address" placeholder="https://umami.example.org" />
+        <div class="mt-2">
+          <FwbInput v-model="umamiWebsiteId" label="Umami website id" placeholder="94db1cb1-74f4-4a40-ad6c-962362670409" />
+        </div>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">An https address, like https://umami.example.org or https://cloud.umami.is, and the website id. Umami's tracker does not use cookies, so it does not show the banner.</p>
+      </div>
+      <div class="mb-6">
+        <FwbInput v-model="fathomSiteId" label="Fathom site id" placeholder="ABCDEFG" />
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">The site id from Fathom, like ABCDEFG. Fathom does not use cookies. The script loads from cdn.usefathom.com.</p>
+      </div>
       <div class="mb-6">
         <label for="extra-scripts" class="mb-1 block text-sm font-medium text-gray-900 dark:text-gray-100">Other scripts (optional)</label>
-        <textarea id="extra-scripts" v-model="scriptsText" rows="3" class="w-full rounded-lg border border-gray-300 bg-white p-2 font-mono text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" placeholder="https://cdn.usefathom.com/script.js analytics" />
+        <textarea id="extra-scripts" v-model="scriptsText" rows="3" class="w-full rounded-lg border border-gray-300 bg-white p-2 font-mono text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" placeholder="https://example.org/badge.js necessary" />
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">One per line: an https address, then <code>analytics</code>, <code>marketing</code> or <code>necessary</code>. Analytics and marketing scripts wait for consent; necessary ones load straight away. Their addresses are added to the page's security policy.</p>
       </div>
       <fieldset class="mb-4">
         <legend class="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">Consent for Google tags</legend>
         <label class="mb-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input v-model="consent" type="radio" value="banner" name="consent" /> Ask visitors first (built-in banner, or Cookiebot if set)</label>
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input v-model="consent" type="radio" value="none" name="consent" /> Don't ask (no Consent Mode; only where cookie laws don't apply)</label>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Google Consent Mode starts as denied until a visitor accepts. Plausible and Cloudflare Web Analytics are cookieless, so they never need the banner.</p>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Google Consent Mode starts as denied until a visitor accepts. Plausible, Umami, Fathom and Cloudflare Web Analytics are cookieless, so they never need the banner. Matomo waits for consent.</p>
       </fieldset>
       <div v-if="consent === 'banner'" class="mb-4">
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input v-model="tagsBeforeConsent" type="checkbox" /> Load Google tags before consent (cookieless pings while denied)</label>

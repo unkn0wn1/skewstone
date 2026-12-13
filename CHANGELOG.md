@@ -8,6 +8,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 - Sidebar group labels and the Add-panel section counts meet contrast. The page preview can be focused, so the keyboard can scroll it.
 - **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).
 - **Plugin publish:** the release notes name both plugin trees, the public catalogue and the demo golden's copy.
+- **Tracking presets (#115):** Settings › Tracking takes Matomo (https address and site id), Umami (https address and website id) and Fathom (site id). Each is a `tracking.scripts` entry, so a person and a token set it with the same `update_settings` op. Matomo waits for consent. Umami and Fathom do not use cookies and load straight away. The page CSP allows only the hosts that provider's script calls.
 
 ## v0.2.0 (2026-12-13)
 
