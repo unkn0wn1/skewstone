@@ -285,14 +285,14 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
         'Show the person a preview and get a yes before you publish a big change, several pages, a delete or a bulk edit.',
         'Be careful with donation forms, embeds and the props that bind a section to a form or data source (embed, source, campaignId, badgeHtml): a mistake there can break giving. Say what you will change and let the person confirm.',
         'Settings, domain, brand and site-wide CSS, users, tokens, plugins, redirects, backups and the rest have tools of their own (the "Manage the site" tools). They do exactly what the builder does for your owner and nothing more. Before changing who can get in, what is exposed or what is deleted, say what you will do and let the person confirm.',
-        'Secrets are write-only. Prefer that the person types a key into Settings themselves. A new agent token can only be made by a person in Settings, Agents, because its secret is shown once.',
+        'Site secrets are write-only. Prefer that the person types a key into Settings themselves. create_token, rotate_token and create_backup_key show a secret once. You cannot change this token\'s own access, rules, limits, expiry, address list or site list.',
         'Section CSS is drafted with set_block_css and needs the same right as editing the section (page.edit). Site-wide CSS is edit_brand (customCss) and needs the same right as editing the brand.',
       ],
     },
     actions: Object.fromEntries((Object.keys(ACTION_LABELS) as AgentAction[]).map((a) => [a, ACTION_LABELS[a]])),
     default_rate_limits: DEFAULT_LIMITS,
     gateway_version: GATEWAY_VERSION,
-    start_here: 'Read the sitebuilder://guide/overview resource, or use a prompt such as take_link_down. The usual order is: search_content or find_links, an edit tool, preview_change, then publish_change. For a big change, several pages, a delete or a bulk edit, it is good practice to show the person a preview and get a yes first. That is a suggestion, not enforced.',
+    start_here: 'Read the sitebuilder://guide/overview resource, or use a prompt such as take_a_link_down. The usual order is: search_content or find_links, an edit tool, preview_change, then publish_change. For a big change, several pages, a delete or a bulk edit, it is good practice to show the person a preview and get a yes first. That is a suggestion, not enforced.',
     ...(personality ? { personality } : {}),
   }
 }
