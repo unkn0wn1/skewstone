@@ -89,7 +89,7 @@ describe('cheap discovery', () => {
   it('tools/list with agent uses the same canCallOperation filter as list_ops', async () => {
     const w = await world()
     const pub = addToken(w, { name: 'Pat AI', access: 'draft', ownerUserId: w.publisher.id })
-    const selection = parseToolGroups('all')
+    const selection = parseToolGroups(TOOL_GROUPS.join(','))
     const adminListed = new Set(toolList(selection, w.agent).map((t) => t.name))
     const pubListed = new Set(toolList(selection, pub.agent).map((t) => t.name))
     const adminOps = new Set(listOpsFor(w.agent, OPERATIONS).ops.map((o) => o.name))

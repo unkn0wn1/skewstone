@@ -2,7 +2,7 @@
 import { defineEventHandler, getQuery, readBody, setResponseHeader, setResponseStatus } from 'h3'
 import { randomBytes } from 'node:crypto'
 import { handleRpc, parseRpc, type RpcReply } from '../../services/agent/mcp'
-import { parseToolGroups } from '../../../shared/agent/toolsets'
+import { parseToolGroups, requestsEveryTool } from '../../../shared/agent/toolsets'
 import { AppError } from '../../services/errors'
 import { agentGatewayEnabled, agentHeaders, checkOrigin, errorStatus, gatewayOff, signIn } from '../../utils/agent'
 import { useServiceCtx } from '../../utils/state'
@@ -30,8 +30,13 @@ export default defineEventHandler(async (event) => {
       setResponseStatus(event, 400)
       return parsed.error
     }
-    // ?tools=content,site_admin or ?tools=all picks what tools/list shows. Empty = core discovery set. Every tool stays callable.
-    const selection = parseToolGroups(getQuery(event).tools)
+    // ?tools=content,site_admin registers those schemas. Empty = core discovery set. Every tool stays callable.
+    // ?tools=all is refused: call_tool runs any tool by name, and no documented client asks for every schema.
+    const toolsQuery = getQuery(event).tools
+    if (requestsEveryTool(toolsQuery)) {
+      throw new AppError('validation_failed', 'There is no ?tools=all connection. Connect to /agent/mcp with no tools query. Call list_ops for names, describe_op for one schema, and call_tool to run a tool your client did not list.')
+    }
+    const selection = parseToolGroups(toolsQuery)
     const replies: RpcReply[] = []
     for (const m of parsed.messages) {
       try {

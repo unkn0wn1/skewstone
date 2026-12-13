@@ -3,7 +3,7 @@ import { AppError } from '../server/services/errors'
 import { handleRpc, loadTools, parseRpc, toolList, type RpcRequest } from '../server/services/agent/mcp'
 import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS } from '../shared/agent/toolsets'
 import { PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS } from '../server/services/agent/mcp-docs'
-import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, FULL_TOOL_LIST_TOKENS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
+import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
 import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, toolDescription } from '../server/services/agent/operations'
@@ -25,21 +25,16 @@ describe('the documentation an AI reads', () => {
     }
   })
 
-  it('keeps a normal connection inside the 128k, and the opt-in full list under its own cap', () => {
-    // 22 Nov 2026: 128k tokens for everything a normal connection loads. ?tools=all is outside that.
-    const tools = JSON.stringify(toolList([...TOOL_GROUPS]))
-    expect(tools.length).toBeLessThan(budgetChars(FULL_TOOL_LIST_TOKENS))
-    // The default list (core discovery plus the two helpers) is what a connection with no ?tools= loads.
+  it('keeps the default list plus the largest working set inside their budget', () => {
+    // A connection with no ?tools= loads the core list. A task then loads one group. Those two together
+    // are the tool text in the 128k. There is no separate cap for every schema.
     const shown = JSON.stringify(toolList())
     expect(shown.length).toBeLessThan(budgetChars(DEFAULT_TOOL_LIST_TOKENS))
-    expect(shown.length).toBeLessThan(tools.length * 0.05)
-    // One load_tools group is the on-demand working set. content is the largest.
     const groups = TOOL_GROUPS.map((g) => JSON.stringify(loadTools({ groups: [g] })).length)
     const largest = Math.max(...groups)
     expect(largest).toBe(groups[TOOL_GROUPS.indexOf('content')])
     expect(largest).toBeLessThan(budgetChars(AGENT_BUDGET_TOKENS.workingSet))
-    // Explicit content group is still under the old half-list ceiling.
-    expect(JSON.stringify(toolList(DEFAULT_TOOL_GROUPS)).length).toBeLessThan(tools.length * 0.65)
+    expect(shown.length + largest).toBeLessThan(budgetChars(DEFAULT_TOOL_LIST_TOKENS + AGENT_BUDGET_TOKENS.workingSet))
   })
 
   it('fits strict clients: every description within 2048 characters, and its first line within 1000 bytes', () => {

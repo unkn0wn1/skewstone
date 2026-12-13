@@ -5,8 +5,8 @@
 // server instructions, the core tools/list, the guides and recipes, get_site (rules), behaviours
 // and soul.md, plus one group fetched with load_tools. With no `?tools=` the list is the core set
 // (get_site, list_ops, describe_op, load_tools, call_tool). Schemas for the rest arrive when the
-// agent calls load_tools. `/agent/mcp?tools=all` (and any named `?tools=` group) is opt-in and is
-// not this 128k. The full reply has its own cap below.
+// agent calls load_tools. A named `?tools=` group registers those schemas as native tools and is
+// not this 128k. There is no `?tools=all`: clients that can only call listed tools use call_tool.
 //
 // The working set is the largest single load_tools group. That is content (pages, menus, media):
 // a typical edit loads that group, not every group. get_site also embeds the personality. That
@@ -28,7 +28,7 @@ export const CHARS_PER_TOKEN = 3
 export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 4_000,
-  /** Default tools/list: the core discovery set plus load_tools and call_tool. Not `?tools=all`. */
+  /** Default tools/list: the core discovery set plus load_tools and call_tool. */
   defaultToolList: 8_000,
   /**
    * Schemas load_tools returns for one group. content is the largest, so a page task is the
@@ -52,13 +52,6 @@ export const AGENT_BUDGET_TOKENS = {
  * so it is inside the 128k and not a second copy.
  */
 export const DEFAULT_TOOL_LIST_TOKENS = AGENT_BUDGET_TOKENS.defaultToolList
-
-/**
- * tools/list when the address is `/agent/mcp?tools=all`: every name, description, input schema and
- * annotation. Opt-in for a client that wants every schema up front. Outside the 128k. Measured
- * 276,829 characters; the cap leaves about 53,000 characters so the next tools land here.
- */
-export const FULL_TOOL_LIST_TOKENS = 110_000
 
 /** Soft target for list_ops JSON (names, one-line summaries and group), role-filtered. A tool result, not part of the 128k load. */
 export const LIST_OPS_TOKENS = 6_000

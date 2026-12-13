@@ -1,7 +1,8 @@
 // Tool groups for the MCP door (2 Dec 2026). Groups decide which schemas tools/list may show; with a signed-in token
 // the list is also role- and deny-filtered (same canCallOperation as list_ops / load_tools). Invoke always re-checks.
-// REST and OpenAPI still document every tool. Pick groups in the MCP address (/agent/mcp?tools=content,site_admin or
-// ?tools=all), or ask with the load_tools tool. Default (no ?tools=) is the core discovery set (11 Dec 2026).
+// REST and OpenAPI still document every tool. A named list in the address (/agent/mcp?tools=content,site_admin)
+// registers those schemas as native tools, because the server does not send tools/list_changed. Default (no ?tools=)
+// is the core discovery set (11 Dec 2026). There is no ?tools=all (13 Dec 2026): call_tool runs any tool by name.
 
 export const TOOL_GROUPS = ['content', 'site_admin', 'design', 'plugins', 'site_ops'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
@@ -44,16 +45,28 @@ export type ToolListSelection =
   | { mode: 'core'; groups: readonly ToolGroup[]; unknown: string[] }
   | { mode: 'groups'; groups: ToolGroup[]; unknown: string[] }
 
+function toolQueryNames(raw: unknown): string[] {
+  const text = Array.isArray(raw) ? raw.join(',') : typeof raw === 'string' ? raw : ''
+  return text.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+}
+
 /**
- * Read the `tools` value from the MCP address. Empty means the core discovery set. "all" means every group.
- * Unknown names are returned so the caller can say so; the known ones still apply. Naming any group includes
- * "content" as well (same as before), so site_admin alone still lists content tools.
+ * `all` used to mean every schema in tools/list. It is not a group. The HTTP door rejects it, so a client
+ * does not silently get the content list under that address.
+ */
+export function requestsEveryTool(raw: unknown): boolean {
+  return toolQueryNames(raw).includes('all')
+}
+
+/**
+ * Read the `tools` value from the MCP address. Empty means the core discovery set. Unknown names are
+ * returned so the caller can say so; the known ones still apply. Naming any group includes "content"
+ * as well (same as before), so site_admin alone still lists content tools. The word "all" is an unknown
+ * name here; the route refuses the request before this runs.
  */
 export function parseToolGroups(raw: unknown): ToolListSelection {
-  const text = Array.isArray(raw) ? raw.join(',') : typeof raw === 'string' ? raw : ''
-  const names = text.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+  const names = toolQueryNames(raw)
   if (!names.length) return { mode: 'core', groups: [], unknown: [] }
-  if (names.includes('all')) return { mode: 'groups', groups: [...TOOL_GROUPS], unknown: names.filter((n) => n !== 'all' && !isToolGroup(n)) }
   const groups = new Set<ToolGroup>(DEFAULT_TOOL_GROUPS)
   const unknown: string[] = []
   for (const n of names) {
