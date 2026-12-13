@@ -6478,6 +6478,190 @@
         }
       }
     },
+    "/pages/{page_id}/versions/{version_id}": {
+      "get": {
+        "operationId": "get_page_version",
+        "summary": "Read one sealed page version.",
+        "description": "Read one sealed page version. Version metadata and the document snapshot for one page version. list_page_versions lists the ids. This reads one.\nUse when: The person asks what a page said in an earlier version. Before restore_page_version, to see the document you would copy back.\nNot when: You want the current draft: get_page. You only need the list of versions: list_page_versions.\nFirst: list_page_versions, for the version id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `version` (id, number, kind, summary, createdAt) and `doc`.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"version_id\":\"ver_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`version` (id, number, kind, summary, createdAt) and `doc`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "version_id": "ver_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "description": "A version id from list_page_versions.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/pages/{page_id}/checkpoint": {
+      "post": {
+        "operationId": "checkpoint_page",
+        "summary": "Save a named page checkpoint.",
+        "description": "Save a named page checkpoint. Seals the current draft as a checkpoint version. The live page does not change, and nothing is published.\nUse when: The person wants a named point in the page history before more edits.\nNot when: You want the page live: publish_page or publish_change. You want to copy an old version into the draft: restore_page_version.\nFirst: The page exists.\nEffect: Needs DRAFT access and page.edit, as in the builder. Seals a checkpoint. The live page is unchanged. Undo does not apply.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `versionId`.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"summary\":\"Before the fair\",\"reason\":\"The owner asked to mark this draft.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`versionId`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "summary": "Before the fair",
+          "reason": "The owner asked to mark this draft."
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page to checkpoint.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Name for this checkpoint, shown in the history rail.",
+                    "examples": [
+                      "Before the fair"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "summary",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "summary": "Before the fair",
+                "reason": "The owner asked to mark this draft."
+              }
+            }
+          }
+        }
+      }
+    },
     "/changes/{change_id}/discard": {
       "post": {
         "operationId": "discard_change",
@@ -8031,7 +8215,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 48,000 characters; the raw text can be at most 200,000.",
+                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 39,000 characters; the raw text can be at most 200,000.",
                     "examples": [
                       "Be warm and brief. Use British spelling."
                     ]
@@ -12804,6 +12988,101 @@
               "example": {
                 "path": "/old-event",
                 "reason": "The owner asked to delete the old event page."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/pages/restore": {
+      "post": {
+        "operationId": "restore_page_from_bin",
+        "summary": "Restore a page from the bin by undoing its delete.",
+        "description": "Restore a page from the bin by undoing its delete. Finds the published delete_page snapshot for this page and undoes it, the same undo undo_change runs for a snapshot. undo_change only undoes a change the caller owns. This finds the row from the page id, for anyone who may restore from the bin. If the old address is taken, the page comes back as a draft at a free address.\nUse when: The person asks to bring a binned page back.\nNot when: You deleted it yourself and have the change id: undo_change is the same undo. Or the page was purged: there is no snapshot left.\nFirst: The page is in the bin. list_pages with deleted true shows it.\nEffect: Needs page.restoreFromBin, as in the builder. Undoes delete_page. A free address republishes the prior live version. A taken address comes back as a draft. This op does not write its own snapshot.\nWho: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for \"manage_pages\" closes it.\nReturns: `ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.\nErrors: conflict: No undoable delete remains, or the page was published again since.\nExample: {\"page_id\":\"pg_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"reason\":\"The owner asked to bring the events page back.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "reason": "The owner asked to bring the events page back."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "page_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The page in the bin, from list_pages with deleted true.",
+                    "examples": [
+                      "pg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.",
+                    "examples": [
+                      "The owner asked in chat to turn on indexing."
+                    ]
+                  }
+                },
+                "required": [
+                  "page_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "page_id": "pg_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "reason": "The owner asked to bring the events page back."
               }
             }
           }

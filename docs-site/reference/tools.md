@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **130** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **133** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -59,6 +59,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **130** tools
 | `publish_change` | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `publish_page` | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | `publish_site_part` | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
+| `get_page_version` | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
+| `checkpoint_page` | content | draft | `POST /agent/v1/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
 | `discard_change` | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `undo_change` | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | `preview_links_status` | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |
@@ -121,6 +123,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **130** tools
 | `list_embeds` | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | `create_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
 | `delete_page` | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
+| `restore_page_from_bin` | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Restore a page from the bin by undoing its delete. |
 | `unpublish_page` | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | `list_page_versions` | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | `restore_page_version` | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |

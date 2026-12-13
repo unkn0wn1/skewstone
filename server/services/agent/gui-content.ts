@@ -129,7 +129,7 @@ export const GuiContentI = {
     })
     .strict(),
   revokeAllPreviewLinks: none,
-  /** Builder bin Restore: undo the matching delete_page snapshot (not an MCP tool). */
+  /** Builder bin Restore: undo the matching delete_page snapshot. The MCP tool is the same op and adds reason. */
   restorePageFromBin: z.object({ page_id: z.string().trim().min(1).max(80) }).strict(),
 }
 
@@ -174,11 +174,11 @@ export const GuiContent = {
     const row = discardAuthoredChange(ctx, sessionAuthor(principal), input.change_id)
     return { result: { discarded: true, status: row.status } }
   },
-  checkpointPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.checkpointPage>) =>
-    checkpoint(ctx, principal.actor, input.page_id, input.summary),
-  getPageVersion: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.getPageVersion>) => {
+  checkpointPage: (ctx: ServiceCtx, principal: Principal, input: { page_id?: string; pageId?: string; summary: string }) =>
+    checkpoint(ctx, principal.actor, inputId(input, ['pageId', 'page_id']), input.summary),
+  getPageVersion: (ctx: ServiceCtx, principal: Principal, input: { page_id?: string; pageId?: string; version_id?: string; versionId?: string }) => {
     need(principal, 'page.read', 'read pages')
-    return getVersion(ctx, input.page_id, input.version_id)
+    return getVersion(ctx, inputId(input, ['pageId', 'page_id']), inputId(input, ['versionId', 'version_id']))
   },
   listAgentChanges: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listAgentChanges>) => ({
     changes: listAllChanges(ctx, principal.actor, {
@@ -191,24 +191,25 @@ export const GuiContent = {
     getAnyChange(ctx, principal.actor, input.change_id),
   adminUndoAgentChange: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.adminUndoAgentChange>) =>
     adminUndoChange(ctx, principal.actor, input.change_id, input.reason),
-  restorePageFromBin: async (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.restorePageFromBin>) => {
+  restorePageFromBin: async (ctx: ServiceCtx, principal: Principal, input: { page_id?: string; pageId?: string }) => {
     need(principal, 'page.restoreFromBin', 'restore pages from the bin')
-    const changeId = findDeletePageChangeId(ctx, input.page_id)
+    const pageId = inputId(input, ['pageId', 'page_id'])
+    const changeId = findDeletePageChangeId(ctx, pageId)
     if (!changeId) {
       throw new AppError('conflict', 'Cannot restore this page: there is no undoable delete in the change log (it may have been purged).', undefined, {
-        conflicts: [input.page_id],
+        conflicts: [pageId],
       })
     }
     const row = requireChange(ctx, changeId)
     const beforePath = (row.snapshot as { before?: { path?: string } } | null)?.before?.path
     const r = await undoSnapshotChange(ctx, row, { reason: 'Restored from the bin.', actor: principal.actor })
-    const page = requirePage(ctx, input.page_id)
+    const page = requirePage(ctx, pageId)
     const moved = !!beforePath && page.path !== beforePath
     return {
       ok: true as const,
       page,
       moved,
-      page_id: input.page_id,
+      page_id: pageId,
       undo_change_id: r.undoId,
       original_change_id: r.originalId,
     }

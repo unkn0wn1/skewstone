@@ -51,6 +51,8 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   create_embed: 'embed.manage',
   unpublish_page: 'page.unpublish',
   list_page_versions: 'page.read',
+  // Bin Restore finds the delete snapshot by page id. undo_change only undoes a change the caller owns.
+  restore_page_from_bin: 'page.restoreFromBin',
   add_site_part: 'sitePart.edit',
   list_releases: 'release.read',
   // User-scope memory and own jobs: callable without memory.site / admin.

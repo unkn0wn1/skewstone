@@ -26,9 +26,11 @@ const fullscreen = ref(false)
 const box = ref<HTMLTextAreaElement | null>(null)
 const proposals = ref<{ load: () => Promise<void> } | null>(null)
 
+const limit = ref(0)
+
 const counterText = computed(() => {
   const seen = stripSoulComments(text.value).length.toLocaleString('en-GB')
-  return `${seen} of 48,000 characters the AI sees (comments not counted)`
+  return `${seen} of ${limit.value.toLocaleString('en-GB')} characters the AI sees (comments not counted)`
 })
 
 function grow() {
@@ -42,6 +44,7 @@ function apply(view: SoulView) {
   text.value = view.text
   savedText.value = view.text
   defaultText.value = view.defaultText
+  limit.value = view.limit
   void nextTick(grow)
 }
 

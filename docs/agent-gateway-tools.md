@@ -125,6 +125,8 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | [`publish_page`](#publish_page) | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | [`publish_site_part`](#publish_site_part) | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
+| [`get_page_version`](#get_page_version) | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
+| [`checkpoint_page`](#checkpoint_page) | content | draft | `POST /agent/v1/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | [`preview_links_status`](#preview_links_status) | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |
@@ -187,6 +189,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_embeds`](#list_embeds) | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | [`create_embed`](#create_embed) | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
 | [`delete_page`](#delete_page) | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
+| [`restore_page_from_bin`](#restore_page_from_bin) | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Restore a page from the bin by undoing its delete. |
 | [`unpublish_page`](#unpublish_page) | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | [`list_page_versions`](#list_page_versions) | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | [`restore_page_version`](#restore_page_version) | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
@@ -1658,6 +1661,59 @@ Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
 Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to publish the new banner."}
 ```
 
+## get_page_version
+
+**Read one sealed page version.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/pages/{page_id}/versions/{version_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page. |
+| `version_id` | string (max 80 chars) | yes | A version id from list_page_versions. |
+
+### Description sent to the AI
+
+```text
+Read one sealed page version. Version metadata and the document snapshot for one page version. list_page_versions lists the ids. This reads one.
+Use when: The person asks what a page said in an earlier version. Before restore_page_version, to see the document you would copy back.
+Not when: You want the current draft: get_page. You only need the list of versions: list_page_versions.
+First: list_page_versions, for the version id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `version` (id, number, kind, summary, createdAt) and `doc`.
+Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","version_id":"ver_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## checkpoint_page
+
+**Save a named page checkpoint.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/pages/{page_id}/checkpoint`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page to checkpoint. |
+| `summary` | string (max 200 chars) | yes | Name for this checkpoint, shown in the history rail. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Save a named page checkpoint. Seals the current draft as a checkpoint version. The live page does not change, and nothing is published.
+Use when: The person wants a named point in the page history before more edits.
+Not when: You want the page live: publish_page or publish_change. You want to copy an old version into the draft: restore_page_version.
+First: The page exists.
+Effect: Needs DRAFT access and page.edit, as in the builder. Seals a checkpoint. The live page is unchanged. Undo does not apply.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `versionId`.
+Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","summary":"Before the fair","reason":"The owner asked to mark this draft."}
+```
+
 ## discard_change
 
 **Throw away an open change you do not want. Live pages are untouched.**
@@ -1996,7 +2052,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 48,000 characters; the raw text can be at most 200,000. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 39,000 characters; the raw text can be at most 200,000. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -3232,6 +3288,33 @@ Effect: LIVE. A live page goes offline after the rebuild; the page is in the bin
 Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
 Returns: `ok`, `page_id`.
 Example: {"path":"/old-event","reason":"The owner asked to delete the old event page."}
+```
+
+## restore_page_from_bin
+
+**Restore a page from the bin by undoing its delete.**
+
+Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/restore`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page in the bin, from list_pages with deleted true. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Restore a page from the bin by undoing its delete. Finds the published delete_page snapshot for this page and undoes it, the same undo undo_change runs for a snapshot. undo_change only undoes a change the caller owns. This finds the row from the page id, for anyone who may restore from the bin. If the old address is taken, the page comes back as a draft at a free address.
+Use when: The person asks to bring a binned page back.
+Not when: You deleted it yourself and have the change id: undo_change is the same undo. Or the page was purged: there is no snapshot left.
+First: The page is in the bin. list_pages with deleted true shows it.
+Effect: Needs page.restoreFromBin, as in the builder. Undoes delete_page. A free address republishes the prior live version. A taken address comes back as a draft. This op does not write its own snapshot.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Returns: `ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.
+Errors: conflict: No undoable delete remains, or the page was published again since.
+Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to bring the events page back."}
 ```
 
 ## unpublish_page

@@ -259,10 +259,67 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('get_page_brief')).toBe(true)
       expect(pubNames.has('answer_page_brief')).toBe(true)
       expect(pubNames.has('build_page_brief')).toBe(true)
+      expect(pubNames.has('get_page_version')).toBe(true)
+      expect(pubNames.has('checkpoint_page')).toBe(true)
+      expect(pubNames.has('restore_page_from_bin')).toBe(true)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
       await adminTransport.close()
+      await pubClient.close()
+      await pubTransport.close()
+    }
+  })
+
+  it('page history matches a session: one version, a checkpoint, and a bin restore', async () => {
+    const page = await admin.get(`/pages/${pageId}`)
+    const versionId = page.body.page.publishedVersionId as string
+    const sessionVersion = await admin.get(`/pages/${pageId}/versions/${versionId}`)
+    expect(sessionVersion.status).toBe(200)
+
+    const { client, transport } = await connect(adminSecret)
+    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret)
+    try {
+      const tokenVersion = await client.callTool({ name: 'get_page_version', arguments: { page_id: pageId, version_id: versionId } })
+      expect(tokenVersion.isError).toBeFalsy()
+      const tokenBody = tokenVersion.structuredContent as { version: unknown; doc: unknown }
+      expect(tokenBody.version).toEqual(sessionVersion.body.version)
+      expect(tokenBody.doc).toEqual(sessionVersion.body.doc)
+      const pubVersion = await pubClient.callTool({ name: 'get_page_version', arguments: { page_id: pageId, version_id: versionId } })
+      expect(pubVersion.isError).toBeFalsy()
+      expect((pubVersion.structuredContent as { version: unknown }).version).toEqual(sessionVersion.body.version)
+
+      const sessionCp = await admin.post(`/pages/${pageId}/checkpoint`, { summary: 'Contract checkpoint' })
+      expect(sessionCp.status).toBe(200)
+      expect(sessionCp.body.versionId).toMatch(/^ver_/)
+      const tokenCp = await client.callTool({
+        name: 'checkpoint_page',
+        arguments: { page_id: pageId, summary: 'Contract checkpoint', reason: REASON },
+      })
+      expect(tokenCp.isError).toBeFalsy()
+      expect((tokenCp.structuredContent as { versionId: string }).versionId).toMatch(/^ver_/)
+
+      const made = await admin.post('/pages', { title: 'Bin contract', template: 'standard', slug: `bin-contract-${Date.now()}` })
+      expect(made.status).toBe(200)
+      const binId = made.body.page.id as string
+      const deleted = await client.callTool({ name: 'delete_page', arguments: { page_id: binId, reason: REASON } })
+      expect(deleted.isError).toBeFalsy()
+      const restored = await client.callTool({ name: 'restore_page_from_bin', arguments: { page_id: binId, reason: REASON } })
+      expect(restored.isError).toBeFalsy()
+      expect((restored.structuredContent as { ok: boolean; moved: boolean }).ok).toBe(true)
+      expect((restored.structuredContent as { moved: boolean }).moved).toBe(false)
+      expect((await admin.get(`/pages/${binId}`)).body.page.deletedAt).toBeNull()
+
+      const sessionMade = await admin.post('/pages', { title: 'Bin session', template: 'standard', slug: `bin-session-${Date.now()}` })
+      const sessionId = sessionMade.body.page.id as string
+      expect((await admin.del(`/pages/${sessionId}`)).status).toBe(200)
+      const sessionRestored = await admin.post(`/pages/${sessionId}/restore`, {})
+      expect(sessionRestored.status).toBe(200)
+      expect(sessionRestored.body).toMatchObject({ ok: true, moved: false, page_id: sessionId })
+      expect((await admin.get(`/pages/${sessionId}`)).body.page.deletedAt).toBeNull()
+    } finally {
+      await client.close()
+      await transport.close()
       await pubClient.close()
       await pubTransport.close()
     }

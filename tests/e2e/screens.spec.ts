@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { SOUL_CHAR_LIMIT } from '../../shared/soul'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -45,7 +46,7 @@ test('settings, media library and inspector crop', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'AI personality' })).toBeVisible({ timeout: 20_000 })
   const personality = page.getByRole('textbox', { name: 'Personality' })
   await expect(personality).toHaveValue(/Write in plain English, with British spelling\./, { timeout: 20_000 })
-  await expect(page.getByText('of 48,000 characters the AI sees')).toBeVisible()
+  await expect(page.getByText(`of ${SOUL_CHAR_LIMIT.toLocaleString('en-GB')} characters the AI sees`)).toBeVisible()
   await docsShot(page, 'ai-personality.png')
 
   // An agent edit keeps the British spelling sentence and adds one line. Skip when the gateway is off.

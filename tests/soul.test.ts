@@ -11,7 +11,7 @@ import { createPage } from '../server/services/pages'
 import { interviewSystemPrompt } from '../server/services/page-brief'
 import { getSoul, saveSoul } from '../server/services/soul'
 import { auditEvents, sites } from '../server/db/schema'
-import { DEFAULT_SOUL, personalitySection, soulForPrompt, storedSoul, stripSoulComments } from '../shared/soul'
+import { DEFAULT_SOUL, SOUL_CHAR_LIMIT, personalitySection, soulForPrompt, storedSoul, stripSoulComments } from '../shared/soul'
 import { mergeSettings, readSettings, settingsPatchSchema, siteSettingsSchema } from '../shared/settings'
 import { world } from './agent-helpers'
 import { setup } from './helpers'
@@ -87,22 +87,23 @@ describe('storage', () => {
     expect(JSON.stringify(audit.at(-1)?.details)).not.toContain(ANCHOR)
   })
 
-  it('refuses a stripped personality over 48,000 and a raw text over 200,000', () => {
+  it('refuses a stripped personality over the soul cap and a raw text over 200,000', () => {
     const s = open()
     const before = getSoul(s.ctx)
+    const over = SOUL_CHAR_LIMIT + 1
     try {
-      saveSoul(s.ctx, s.admin, 'a'.repeat(48_001))
+      saveSoul(s.ctx, s.admin, 'a'.repeat(over))
       expect.unreachable()
     } catch (error) {
       expect(error).toBeInstanceOf(AppError)
       const app = error as AppError
       expect(app.code).toBe('validation_failed')
-      expect(app.message).toContain('48,000')
-      expect(app.message).toContain('48001')
+      expect(app.message).toContain(SOUL_CHAR_LIMIT.toLocaleString('en-GB'))
+      expect(app.message).toContain(String(over))
     }
     expect(getSoul(s.ctx).text).toBe(before.text)
-    const allowed = saveSoul(s.ctx, s.admin, 'a'.repeat(48_000))
-    expect(allowed.strippedLength).toBe(48_000)
+    const allowed = saveSoul(s.ctx, s.admin, 'a'.repeat(SOUL_CHAR_LIMIT))
+    expect(allowed.strippedLength).toBe(SOUL_CHAR_LIMIT)
     expect(allowed.isDefault).toBe(false)
     try {
       saveSoul(s.ctx, s.admin, 'b'.repeat(200_001))
@@ -111,7 +112,7 @@ describe('storage', () => {
       expect((error as AppError).code).toBe('validation_failed')
       expect((error as AppError).message).toContain('200,000')
     }
-    expect(getSoul(s.ctx).text).toBe('a'.repeat(48_000))
+    expect(getSoul(s.ctx).text).toBe('a'.repeat(SOUL_CHAR_LIMIT))
     expect(() => saveSoul(s.ctx, s.editor, 'no')).toThrow(AppError)
     // No AI-specific gate (ADR 0005, 2 Dec 2026): an AI session acting for an admin may save, like the admin.
     expect(saveSoul(s.ctx, { ...s.admin, aiSessionId: 'ai_test' }, 'fine').isDefault).toBe(false)
