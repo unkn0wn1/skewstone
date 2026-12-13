@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built, see [agent-gateway-plan.md](../agent-gateway-plan.md)).
 - **Date:** 2026-11-20
-- **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them.
+- **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them. [0032](0032-credential-actions-follow-role.md): two-factor reset and the backup key are ordinary operations, authorized by the role. The 11 Dec note that they stayed GUI-only is the hold this replaces.
 
 ## Context
 
