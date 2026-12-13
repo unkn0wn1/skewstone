@@ -2,7 +2,7 @@
 import { api, ApiError } from '../../utils/api'
 import { can } from '#shared/roles'
 import { defaultBrandDoc, type BrandDoc, type BrandTokens } from '#shared/brand'
-import { logoPillColour, themeCssFromTokens } from '#shared/theme-css'
+import { DEFAULT_BRAND_SHAPE, logoPillColour, themeCssFromTokens, type BrandShape } from '#shared/theme-css'
 import { THEMES, THEME_KEYS } from '#shared/themes'
 import { scopeThemeCss } from '../../utils/theme-css'
 import { mediaFileUrl, type MediaItem } from '../../utils/media'
@@ -68,7 +68,8 @@ const canSubmitNow = computed(() => {
   return hasUnpublishedChanges.value
 })
 
-const previewCss = computed(() => scopeThemeCss(themeCssFromTokens(doc.value.tokens, doc.value.fonts), '.sb-brand-preview'))
+const previewCss = computed(() => scopeThemeCss(themeCssFromTokens(doc.value.tokens, doc.value.fonts, doc.value.shape), '.sb-brand-preview'))
+const shape = computed(() => ({ ...DEFAULT_BRAND_SHAPE, ...doc.value.shape }))
 const logoPillPicker = computed(() => {
   const colour = logoPillColour(doc.value.tokens.logoPill)
   if (!colour) return '#ffffff'
@@ -198,6 +199,14 @@ function setToken(key: ColourToken, value: string) {
   scheduleSave()
 }
 
+function setShape(key: keyof BrandShape, value: string) {
+  const current = doc.value.shape?.[key] ?? DEFAULT_BRAND_SHAPE[key]
+  if (value === current) return
+  const next = { ...DEFAULT_BRAND_SHAPE, ...doc.value.shape, [key]: value } as BrandShape
+  doc.value = { ...doc.value, shape: next }
+  scheduleSave()
+}
+
 function setLogoPill(value: string) {
   const trimmed = value.trim()
   const white = !trimmed || /^#f{3}$|^#f{6}$/i.test(trimmed)
@@ -295,6 +304,70 @@ onBeforeUnmount(() => {
             <li v-for="(issue, i) in fontWarnings" :key="i">{{ issue.message }}</li>
           </ul>
         </section>
+        <section class="rounded-xl border border-gray-200/90 bg-white p-5 dark:border-gray-800 dark:bg-gray-900" data-testid="brand-shape">
+          <h2 class="mt-0 mb-1 text-base font-semibold text-gray-900 dark:text-white">Shape</h2>
+          <p class="mt-0 mb-3 text-sm text-gray-500 dark:text-gray-400">Corners, shadow, spacing and type for every page.</p>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Corners</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.corners" :disabled="!canEdit" @change="setShape('corners', ($event.target as HTMLSelectElement).value)">
+                <option value="soft">Soft</option>
+                <option value="subtle">Subtle</option>
+                <option value="round">Round</option>
+                <option value="none">Square</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Buttons and menus</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.controls" :disabled="!canEdit" @change="setShape('controls', ($event.target as HTMLSelectElement).value)">
+                <option value="pill">Pill</option>
+                <option value="rounded">Rounded</option>
+                <option value="square">Square</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Shadow</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.shadow" :disabled="!canEdit" @change="setShape('shadow', ($event.target as HTMLSelectElement).value)">
+                <option value="soft">Soft</option>
+                <option value="none">None</option>
+                <option value="lifted">Lifted</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Section spacing</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.density" :disabled="!canEdit" @change="setShape('density', ($event.target as HTMLSelectElement).value)">
+                <option value="compact">Compact</option>
+                <option value="regular">Regular</option>
+                <option value="airy">Airy</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Type scale</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.scale" :disabled="!canEdit" @change="setShape('scale', ($event.target as HTMLSelectElement).value)">
+                <option value="calm">Calm</option>
+                <option value="regular">Regular</option>
+                <option value="bold">Bold</option>
+                <option value="display">Display</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Headings</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.headings" :disabled="!canEdit" @change="setShape('headings', ($event.target as HTMLSelectElement).value)">
+                <option value="light">Light</option>
+                <option value="regular">Regular</option>
+                <option value="heavy">Heavy</option>
+                <option value="caps">Capitals</option>
+              </select>
+            </label>
+            <label class="text-sm">
+              <span class="block font-medium text-gray-800 dark:text-gray-200">Photos</span>
+              <select class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1 dark:border-gray-600 dark:bg-gray-800" :value="shape.images" :disabled="!canEdit" @change="setShape('images', ($event.target as HTMLSelectElement).value)">
+                <option value="plain">Plain</option>
+                <option value="framed">Framed</option>
+              </select>
+            </label>
+          </div>
+        </section>
         <section v-if="canEdit" class="rounded-xl border border-gray-200/90 bg-white p-5 dark:border-gray-800 dark:bg-gray-900" data-testid="custom-css">
           <h2 class="mt-0 mb-3 text-base font-semibold text-gray-900 dark:text-white">Custom CSS (advanced)</h2>
           <p class="mt-0 mb-3 text-sm text-gray-600 dark:text-gray-400">This is applied when the site is published.</p>
@@ -370,6 +443,22 @@ onBeforeUnmount(() => {
               <p class="mt-3">Body text on the page background, with a <a href="#">link in the accent colour</a>.</p>
               <a class="btn mt-4 inline-block" href="#">Donate now</a>
             </div>
+            <section class="section">
+              <div class="wrap">
+                <h2>Section heading</h2>
+                <div class="cards">
+                  <article class="card">
+                    <div class="card-body">
+                      <h3>A card</h3>
+                      <p>Body text on a card.</p>
+                    </div>
+                  </article>
+                </div>
+                <figure class="figure">
+                  <img alt="" width="640" height="200" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='200'%3E%3Crect width='640' height='200' fill='%23cfc4b6'/%3E%3C/svg%3E" />
+                </figure>
+              </div>
+            </section>
           </div>
         </div>
       </div>

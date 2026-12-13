@@ -172,3 +172,40 @@ test('undoing a published brand change restores the prior live look', async ({ p
     return 'no-base'
   }, { timeout: 60_000 }).toBe('ready')
 })
+
+test('publishing a corner choice updates the live CSS, and undo puts the previous radii back', async ({ page }) => {
+  test.setTimeout(180_000)
+  await signIn(page)
+  await publishAPage(page)
+
+  await page.goto('/brand')
+  await expect(page.getByRole('heading', { name: 'Brand and Design' })).toBeVisible({ timeout: 20_000 })
+  await expectSaved(page)
+  const saved = brandOpsSaved(page, '"corners":"round"')
+  await page.getByTestId('brand-shape').getByLabel('Corners').selectOption('round')
+  await saved
+  await expectSaved(page)
+  await page.reload()
+  await expect(page.getByTestId('brand-shape').getByLabel('Corners')).toHaveValue('round', { timeout: 15_000 })
+
+  await apiJson(page, 'POST', '/api/v1/brand/publish', {})
+  await expect.poll(() => {
+    const html = publishedHomeHtml()
+    if (!html) return 'missing'
+    return html.includes('--radius-card: 28px') ? 'ready' : 'waiting'
+  }, { timeout: 60_000 }).toBe('ready')
+
+  const listed = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  const change = (listed.changes as { id: string; title: string }[]).find((c) => c.title === 'publish_brand')
+  expect(change, JSON.stringify(listed)).toBeTruthy()
+  await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, {
+    reason: 'E2E undoing the shape publish.',
+  })
+
+  await expect.poll(() => {
+    const html = publishedHomeHtml()
+    if (!html) return 'missing'
+    if (html.includes('--radius-card: 28px')) return 'still-round'
+    return html.includes('--radius-card: 20px') ? 'ready' : 'other'
+  }, { timeout: 60_000 }).toBe('ready')
+})

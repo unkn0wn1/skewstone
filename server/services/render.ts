@@ -386,7 +386,7 @@ function sectionSpaceClass(value: unknown): string {
 const themeSheets = new Map<string, string>()
 /** The brand's built-in theme layer, through the same sanitiser as the site's CSS. */
 function emitThemeCss(brand: SiteRenderContext['brand']): string {
-  const raw = themeLayerCss(brand?.theme)
+  const raw = themeLayerCss(brand?.theme, { omitRoot: brand?.shape != null })
   if (!raw) return ''
   let sheet = themeSheets.get(raw)
   if (sheet === undefined) {
@@ -2557,7 +2557,7 @@ export function loadSiteRenderContext(ctx: ServiceCtx, manifest: ReleaseManifest
     const parsed = validateBrandDoc(migrateBrandDoc(raw))
     if (parsed.ok) brand = parsed.doc
   }
-  const themeCss = brand ? themeCssFromTokens(brand.tokens, brand.fonts) : undefined
+  const themeCss = brand ? themeCssFromTokens(brand.tokens, brand.fonts, brand.shape) : undefined
 
   return {
     name: siteRow.name,

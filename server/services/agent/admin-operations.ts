@@ -187,8 +187,8 @@ const I = {
   getBrand: none,
   editBrand: z
     .object({
-      set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." } or { "tokens": {...} }). Read get_brand first for the shape.' }),
-      unset: z.array(z.string().max(40)).max(20).optional().meta({ description: 'Top-level brand fields to remove (for example "customCss" to clear site-wide CSS).' }),
+      set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." }, { "tokens": {...} } or { "shape": { "corners": "round" } }). Read get_brand first. shape replaces the whole object: a field you leave out uses today\'s value.' }),
+      unset: z.array(z.string().max(40)).max(20).optional().meta({ description: 'Top-level brand fields to remove (for example "customCss" to clear site-wide CSS, or "shape" to restore today\'s radii, shadow, spacing and type).' }),
       reason,
     })
     .strict(),
@@ -745,8 +745,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'get_brand', action: 'manage_brand', read: true, path: '/manage/brand', input: I.getBrand,
     run: (ctx, agent) => { need(agent, 'page.read', 'read the brand'); const b = getBrand(ctx); return { revision: b.revision, doc: b.doc, checks: b.checks, state: b.pack.workflowState, has_unpublished_changes: b.pack.draftVersionId !== b.pack.publishedVersionId } },
-    summary: 'Read the brand draft: colours, fonts, logo, theme and site-wide CSS.',
-    what: 'Returns the draft brand document (including `customCss`, the site-wide CSS), its revision, contrast checks and whether it has unpublished changes.',
+    summary: 'Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS.',
+    what: 'Returns the draft brand document (including `customCss`, the site-wide CSS, and `shape` when one is set), its revision, contrast checks and whether it has unpublished changes.',
     use: 'Before changing the look of the whole site.', not: 'You want one section\'s CSS (set_block_css).',
     returns: '`revision`, `doc`, `checks`, `state`, `has_unpublished_changes`.', example: {},
   }),
@@ -760,9 +760,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
       const out = editBrand(ctx, actorOf(agent), cur.revision, doc)
       return { revision: out.revision, doc: out.doc, warnings: out.warnings, next_steps: 'This is a DRAFT. Call publish_brand to put it live.' }
     },
-    summary: 'Change the brand draft: colours, fonts, logo, theme, site-wide CSS.',
-    what: 'Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. Nothing is live until publish_brand.',
-    use: 'The person asked to change colours, fonts, the look or site-wide CSS.', not: 'You want it live straight away (follow with publish_brand).',
+    summary: 'Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS.',
+    what: 'Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. `shape` sets corners (soft, none, subtle, round), controls (pill, rounded, square), shadow (soft, none, lifted), density (regular, compact, airy), scale (regular, calm, bold, display), headings (heavy, regular, light, caps) and images (plain, framed). The first of each is today\'s look. Leave `shape` out to keep it. Omitting a field uses today\'s value. `unset` of `shape` removes it. When `shape` is set, the showcase layer drops its :root block so the brand wins. Nothing is live until publish_brand.',
+    use: 'The person asked to change colours, shape, fonts, the look or site-wide CSS.', not: 'You want it live straight away (follow with publish_brand).',
     effect: 'Saves a DRAFT brand. Nothing on the live site changes until publish_brand.', returns: '`revision`, `doc`, `warnings`, `next_steps`.',
     example: { set: { customCss: '.site-footer { padding-block: 3rem; }' }, reason: 'The owner asked for more space in the footer.' },
   }),

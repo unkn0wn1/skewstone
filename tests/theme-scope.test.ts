@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { scopeThemeCss, scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
+import { BUTTON_ROW_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -21,6 +21,11 @@ describe('theme canvas scope', () => {
     expect(custom).toContain('--accent: #113399;')
     expect(custom).toContain('--highlight: #f3b53f;')
     expect(custom).toContain('--decor:')
+    const shaped = themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, { ...DEFAULT_BRAND_SHAPE, headings: 'caps', images: 'framed' })
+    expect(shaped).not.toContain('@keyframes')
+    expect(unscopedRuleLines(scopeThemeCss(shaped))).toEqual([])
+    expect(scopeThemeCss(shaped)).toContain('.sb-canvas h1')
+    expect(scopeThemeCss(shaped)).toContain('.sb-canvas .split img')
   })
 
   it('scopes the carousel sheet, with no keyframes', () => {

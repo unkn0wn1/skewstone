@@ -168,7 +168,13 @@ export function isThemeKey(value: unknown): value is ThemeKey {
   return typeof value === 'string' && (THEME_KEYS as readonly string[]).includes(value)
 }
 
-/** The CSS a theme adds. Unknown names add nothing. */
-export function themeLayerCss(theme: string | null | undefined): string {
-  return isThemeKey(theme) ? THEME_CSS[theme] : ''
+/** The CSS a theme adds. Unknown names add nothing.
+ *  omitRoot drops the showcase layer's leading :root block, so a brand shape's radii, shadow,
+ *  spacing and type win. The rest of the layer stays. */
+export function themeLayerCss(theme: string | null | undefined, options?: { omitRoot?: boolean }): string {
+  const css = isThemeKey(theme) ? THEME_CSS[theme] : ''
+  if (!options?.omitRoot || !css.startsWith(':root{')) return css
+  const close = css.indexOf('}')
+  if (close < 0) return css
+  return css.slice(close + (css[close + 1] === '\n' ? 2 : 1))
 }

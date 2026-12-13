@@ -11558,8 +11558,8 @@
     "/manage/brand": {
       "get": {
         "operationId": "get_brand",
-        "summary": "Read the brand draft: colours, fonts, logo, theme and site-wide CSS.",
-        "description": "Read the brand draft: colours, fonts, logo, theme and site-wide CSS. Returns the draft brand document (including `customCss`, the site-wide CSS), its revision, contrast checks and whether it has unpublished changes.\nUse when: Before changing the look of the whole site.\nNot when: You want one section's CSS (set_block_css).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `revision`, `doc`, `checks`, `state`, `has_unpublished_changes`.\nExample: {}",
+        "summary": "Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS.",
+        "description": "Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. Returns the draft brand document (including `customCss`, the site-wide CSS, and `shape` when one is set), its revision, contrast checks and whether it has unpublished changes.\nUse when: Before changing the look of the whole site.\nNot when: You want one section's CSS (set_block_css).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `revision`, `doc`, `checks`, `state`, `has_unpublished_changes`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -11612,8 +11612,8 @@
     "/manage/brand/edit": {
       "post": {
         "operationId": "edit_brand",
-        "summary": "Change the brand draft: colours, fonts, logo, theme, site-wide CSS.",
-        "description": "Change the brand draft: colours, fonts, logo, theme, site-wide CSS. Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. Nothing is live until publish_brand.\nUse when: The person asked to change colours, fonts, the look or site-wide CSS.\nNot when: You want it live straight away (follow with publish_brand).\nEffect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `revision`, `doc`, `warnings`, `next_steps`.\nExample: {\"set\":{\"customCss\":\".site-footer { padding-block: 3rem; }\"},\"reason\":\"The owner asked for more space in the footer.\"}",
+        "summary": "Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS.",
+        "description": "Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. `shape` sets corners (soft, none, subtle, round), controls (pill, rounded, square), shadow (soft, none, lifted), density (regular, compact, airy), scale (regular, calm, bold, display), headings (heavy, regular, light, caps) and images (plain, framed). The first of each is today's look. Leave `shape` out to keep it. Omitting a field uses today's value. `unset` of `shape` removes it. When `shape` is set, the showcase layer drops its :root block so the brand wins. Nothing is live until publish_brand.\nUse when: The person asked to change colours, shape, fonts, the look or site-wide CSS.\nNot when: You want it live straight away (follow with publish_brand).\nEffect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `revision`, `doc`, `warnings`, `next_steps`.\nExample: {\"set\":{\"customCss\":\".site-footer { padding-block: 3rem; }\"},\"reason\":\"The owner asked for more space in the footer.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11673,7 +11673,7 @@
                 "type": "object",
                 "properties": {
                   "set": {
-                    "description": "Brand fields to set, merged over the current draft at the top level (for example { \"customCss\": \"...\" } or { \"tokens\": {...} }). Read get_brand first for the shape.",
+                    "description": "Brand fields to set, merged over the current draft at the top level (for example { \"customCss\": \"...\" }, { \"tokens\": {...} } or { \"shape\": { \"corners\": \"round\" } }). Read get_brand first. shape replaces the whole object: a field you leave out uses today's value.",
                     "type": "object",
                     "propertyNames": {
                       "type": "string"
@@ -11681,7 +11681,7 @@
                     "additionalProperties": {}
                   },
                   "unset": {
-                    "description": "Top-level brand fields to remove (for example \"customCss\" to clear site-wide CSS).",
+                    "description": "Top-level brand fields to remove (for example \"customCss\" to clear site-wide CSS, or \"shape\" to restore today's radii, shadow, spacing and type).",
                     "maxItems": 20,
                     "type": "array",
                     "items": {

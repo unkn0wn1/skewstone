@@ -26,8 +26,13 @@
  *  maximum (218), and the body stack grown from the 59-character default to 160
  *  (101). FOCAL_CSS_MAX_BYTES is 1024. The longest focal rule is 41 bytes and the
  *  next is 39, so 26 distinct worst-case rules are 1016 and 8 bytes remain.
- *  Do not fold the theme layer, the chrome reserve or the focal reserve into the
- *  shell cap. */
+ *  SHAPE_CSS_MAX_BYTES is the longest brand-shape rewrite of the theme sheet: the caps
+ *  heading rule (104), the framed-photo rule (129), two newlines (one between the rules
+ *  and one after) and the longest :root growth past today's values (2, a lifted shadow
+ *  and airy spacing). 104 + 129 + 2 + 2 = 237.
+ *  A brand with no shape adds nothing, so the shell measurement stays 29732 of 29751.
+ *  Do not fold the theme layer, the chrome reserve, the focal reserve or the shape
+ *  allowance into the shell cap. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -45,7 +50,9 @@ export const THEME_LAYER_CSS_MAX_BYTES = 10076
 export const CHROME_CSS_MAX_BYTES = 2330
 /** Focal-point rules. 26 longest distinct rules are 1016 bytes; 8 bytes remain. */
 export const FOCAL_CSS_MAX_BYTES = 1024
-export const STYLE_MAX_BYTES = SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES
+/** Caps headings (104), framed photos (129), the newline between those rules, and the longest :root growth (2). */
+export const SHAPE_CSS_MAX_BYTES = 237
+export const STYLE_MAX_BYTES = SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES
 /** Raised from 200 (no-nanny G7). The byte caps above still size the per-page style budget. */
 export const MAX_RULES = 1000
 export const DATA_URL_MAX_CHARS = 4096

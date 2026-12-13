@@ -142,8 +142,8 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`rotate_token`](#rotate_token) | site_admin | manage | `POST /agent/v1/manage/tokens/rotate` | Give a token a new secret. The old secret stops at once. Returns the new one once. |
 | [`revoke_token`](#revoke_token) | site_admin | manage | `POST /agent/v1/manage/tokens/revoke` | Revoke an agent token for good. Revoking your own ends this connection. |
 | [`set_agents_paused`](#set_agents_paused) | site_admin | manage | `POST /agent/v1/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
-| [`get_brand`](#get_brand) | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, fonts, logo, theme and site-wide CSS. |
-| [`edit_brand`](#edit_brand) | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, fonts, logo, theme, site-wide CSS. |
+| [`get_brand`](#get_brand) | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
+| [`edit_brand`](#edit_brand) | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
 | [`publish_brand`](#publish_brand) | design | manage | `POST /agent/v1/manage/brand/publish` | Publish the brand draft, putting the new look live. |
 | [`list_brand_versions`](#list_brand_versions) | design | read | `GET /agent/v1/manage/brand/versions` | List earlier saved versions of the brand. |
 | [`get_page_type`](#get_page_type) | design | read | `GET /agent/v1/manage/page-types/get` | Read a page type's rules: which sections it allows, requires and orders. |
@@ -2931,7 +2931,7 @@ Example: {"paused":true,"reason":"The owner asked to stop all agents."}
 
 ## get_brand
 
-**Read the brand draft: colours, fonts, logo, theme and site-wide CSS.**
+**Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS.**
 
 Group: design. Kind: read. REST: `GET /agent/v1/manage/brand`.
 
@@ -2942,7 +2942,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Read the brand draft: colours, fonts, logo, theme and site-wide CSS. Returns the draft brand document (including `customCss`, the site-wide CSS), its revision, contrast checks and whether it has unpublished changes.
+Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. Returns the draft brand document (including `customCss`, the site-wide CSS, and `shape` when one is set), its revision, contrast checks and whether it has unpublished changes.
 Use when: Before changing the look of the whole site.
 Not when: You want one section's CSS (set_block_css).
 Effect: Nothing changes. Safe to call at any time.
@@ -2953,7 +2953,7 @@ Example: {}
 
 ## edit_brand
 
-**Change the brand draft: colours, fonts, logo, theme, site-wide CSS.**
+**Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS.**
 
 Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/edit`.
 
@@ -2961,15 +2961,15 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/edit`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `set` | object | no | Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." } or { "tokens": {...} }). Read get_brand first for the shape. |
-| `unset` | array | no | Top-level brand fields to remove (for example "customCss" to clear site-wide CSS). |
+| `set` | object | no | Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." }, { "tokens": {...} } or { "shape": { "corners": "round" } }). Read get_brand first. shape replaces the whole object: a field you leave out uses today's value. |
+| `unset` | array | no | Top-level brand fields to remove (for example "customCss" to clear site-wide CSS, or "shape" to restore today's radii, shadow, spacing and type). |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Change the brand draft: colours, fonts, logo, theme, site-wide CSS. Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. Nothing is live until publish_brand.
-Use when: The person asked to change colours, fonts, the look or site-wide CSS.
+Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. `shape` sets corners (soft, none, subtle, round), controls (pill, rounded, square), shadow (soft, none, lifted), density (regular, compact, airy), scale (regular, calm, bold, display), headings (heavy, regular, light, caps) and images (plain, framed). The first of each is today's look. Leave `shape` out to keep it. Omitting a field uses today's value. `unset` of `shape` removes it. When `shape` is set, the showcase layer drops its :root block so the brand wins. Nothing is live until publish_brand.
+Use when: The person asked to change colours, shape, fonts, the look or site-wide CSS.
 Not when: You want it live straight away (follow with publish_brand).
 Effect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.
 Who: Draft tokens. Rule action: "manage_brand".

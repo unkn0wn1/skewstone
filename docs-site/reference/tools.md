@@ -109,8 +109,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **158** tools
 | `rotate_token` | site_admin | manage | `POST /agent/v1/manage/tokens/rotate` | Give a token a new secret. The old secret stops at once. Returns the new one once. |
 | `revoke_token` | site_admin | manage | `POST /agent/v1/manage/tokens/revoke` | Revoke an agent token for good. Revoking your own ends this connection. |
 | `set_agents_paused` | site_admin | manage | `POST /agent/v1/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
-| `get_brand` | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, fonts, logo, theme and site-wide CSS. |
-| `edit_brand` | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, fonts, logo, theme, site-wide CSS. |
+| `get_brand` | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
+| `edit_brand` | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
 | `publish_brand` | design | manage | `POST /agent/v1/manage/brand/publish` | Publish the brand draft, putting the new look live. |
 | `list_brand_versions` | design | read | `GET /agent/v1/manage/brand/versions` | List earlier saved versions of the brand. |
 | `get_page_type` | design | read | `GET /agent/v1/manage/page-types/get` | Read a page type's rules: which sections it allows, requires and orders. |

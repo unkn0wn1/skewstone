@@ -18,9 +18,138 @@ export type ThemeTokens = { [K in keyof typeof DEFAULT_THEME_TOKENS]: string }
 
 export const BUNDLE_ID = "theme-default-5"
 
+/** Brand shape. The first value of each list is today's look. An absent shape uses these and adds no rules. */
+export const SHAPE_CORNERS = ['soft', 'none', 'subtle', 'round'] as const
+export const SHAPE_CONTROLS = ['pill', 'rounded', 'square'] as const
+export const SHAPE_SHADOWS = ['soft', 'none', 'lifted'] as const
+export const SHAPE_DENSITIES = ['regular', 'compact', 'airy'] as const
+export const SHAPE_SCALES = ['regular', 'calm', 'bold', 'display'] as const
+export const SHAPE_HEADINGS = ['heavy', 'regular', 'light', 'caps'] as const
+export const SHAPE_IMAGES = ['plain', 'framed'] as const
+
+export type ShapeCorners = (typeof SHAPE_CORNERS)[number]
+export type ShapeControls = (typeof SHAPE_CONTROLS)[number]
+export type ShapeShadow = (typeof SHAPE_SHADOWS)[number]
+export type ShapeDensity = (typeof SHAPE_DENSITIES)[number]
+export type ShapeScale = (typeof SHAPE_SCALES)[number]
+export type ShapeHeadings = (typeof SHAPE_HEADINGS)[number]
+export type ShapeImages = (typeof SHAPE_IMAGES)[number]
+
+export type BrandShape = {
+  corners: ShapeCorners
+  controls: ShapeControls
+  shadow: ShapeShadow
+  density: ShapeDensity
+  scale: ShapeScale
+  headings: ShapeHeadings
+  images: ShapeImages
+}
+
+export const DEFAULT_BRAND_SHAPE: BrandShape = {
+  corners: 'soft',
+  controls: 'pill',
+  shadow: 'soft',
+  density: 'regular',
+  scale: 'regular',
+  headings: 'heavy',
+  images: 'plain',
+}
+
+/** --radius-card, --radius-tile, --radius-media. soft is today's 20/14/12. */
+export const SHAPE_CORNER_CSS: Record<ShapeCorners, { card: string; tile: string; media: string }> = {
+  soft: { card: '20px', tile: '14px', media: '12px' },
+  none: { card: '0', tile: '0', media: '0' },
+  subtle: { card: '6px', tile: '4px', media: '4px' },
+  round: { card: '28px', tile: '20px', media: '18px' },
+}
+
+/** --radius-pill. pill is today's 999px. */
+export const SHAPE_CONTROL_CSS: Record<ShapeControls, string> = {
+  pill: '999px',
+  rounded: '10px',
+  square: '0',
+}
+
+/** --shadow-card and --shadow-raised. none leaves the hairline borders the cards already have. */
+export const SHAPE_SHADOW_CSS: Record<ShapeShadow, { card: string; raised: string }> = {
+  soft: {
+    card: '0 8px 28px color-mix(in srgb, var(--ink) 10%, transparent)',
+    raised: '0 12px 36px color-mix(in srgb, var(--ink) 12%, transparent)',
+  },
+  none: { card: 'none', raised: 'none' },
+  lifted: {
+    card: '0 16px 40px color-mix(in srgb, var(--ink) 18%, transparent)',
+    raised: '0 22px 52px color-mix(in srgb, var(--ink) 22%, transparent)',
+  },
+}
+
+/** --section-y. regular is today's clamp. compact is about 32–52px, airy about 64–128px. */
+export const SHAPE_DENSITY_CSS: Record<ShapeDensity, string> = {
+  regular: 'clamp(48px, 6vw, 72px)',
+  compact: 'clamp(32px, 4vw, 52px)',
+  airy: 'clamp(64px, 8vw, 128px)',
+}
+
+/**
+ * --fs-display, --fs-h2, --fs-h3, --fs-big. regular is today.
+ * display's floors stay small enough that a heading wraps inside the column at 320px
+ * (the preferred vw is below the floor there, so the floor is what a phone uses).
+ */
+export const SHAPE_SCALE_CSS: Record<ShapeScale, { display: string; h2: string; h3: string; big: string }> = {
+  regular: {
+    display: 'clamp(28px, 6.2vw, 52px)',
+    h2: 'clamp(26px, 7vw, 42px)',
+    h3: 'clamp(20px, 4.5vw, 28px)',
+    big: 'clamp(44px, 13vw, 72px)',
+  },
+  calm: {
+    display: 'clamp(24px, 4.8vw, 40px)',
+    h2: 'clamp(22px, 4vw, 32px)',
+    h3: 'clamp(18px, 3.2vw, 22px)',
+    big: 'clamp(36px, 10vw, 56px)',
+  },
+  bold: {
+    display: 'clamp(32px, 7.4vw, 64px)',
+    h2: 'clamp(28px, 6vw, 48px)',
+    h3: 'clamp(22px, 4.8vw, 32px)',
+    big: 'clamp(52px, 15vw, 88px)',
+  },
+  display: {
+    display: 'clamp(34px, 8.5vw, 84px)',
+    h2: 'clamp(30px, 6vw, 56px)',
+    h3: 'clamp(22px, 4.2vw, 32px)',
+    big: 'clamp(48px, 16vw, 96px)',
+  },
+}
+
+/**
+ * One rule after the theme, only when headings is not heavy.
+ * caps changes case with text-transform and leaves the stored text as it was written.
+ * .hero h1 and .cta-band h2 set their own tracking, so they are in the selector or the brand would not reach them.
+ */
+export const SHAPE_HEADING_CSS: Record<ShapeHeadings, string> = {
+  heavy: '',
+  regular: 'h1, h2, h3, h4, .hero h1, .cta-band h2 { font-weight:600;letter-spacing:0;}',
+  light: 'h1, h2, h3, h4, .hero h1, .cta-band h2 { font-weight:400;letter-spacing:0;}',
+  caps: 'h1, h2, h3, h4, .hero h1, .cta-band h2 { font-weight:700;letter-spacing:.03em;text-transform:uppercase;}',
+}
+
+/** A surface-coloured border and the card shadow on the same photos that use --radius-media. Only when images is framed. */
+export const SHAPE_FRAMED_CSS = '.split img, .figure img, .gallery img, .before-after figure img { border:8px solid var(--surface);box-shadow:var(--shadow-card);}'
+
+function shapeOf<T>(map: Record<string, T>, key: string | undefined, fallback: string): T {
+  return Object.hasOwn(map, key ?? '') ? map[key as string]! : map[fallback]!
+}
+
 /** The single :root block. themeCssFromTokens replaces this whole block, so derived values stay with the brand tokens.
+ *  An absent shape, or the default shape, writes today's values so the sheet stays byte-identical.
  *  --fs-h3 is clamp(20px, 4.5vw, 28px): a step between the 17px body and the section h2 scale. */
-function rootBlock(tokens: ThemeTokens): string {
+function rootBlock(tokens: ThemeTokens, shape?: BrandShape): string {
+  const corners = shapeOf(SHAPE_CORNER_CSS, shape?.corners, 'soft')
+  const controls = shapeOf(SHAPE_CONTROL_CSS, shape?.controls, 'pill')
+  const shadow = shapeOf(SHAPE_SHADOW_CSS, shape?.shadow, 'soft')
+  const density = shapeOf(SHAPE_DENSITY_CSS, shape?.density, 'regular')
+  const scale = shapeOf(SHAPE_SCALE_CSS, shape?.scale, 'regular')
   return `:root {
   --ink: ${tokens.ink};
   --paper: ${tokens.paper};
@@ -35,25 +164,36 @@ function rootBlock(tokens: ThemeTokens): string {
   --surface: color-mix(in srgb, var(--paper) 25%, white);
   --accent-strong: color-mix(in srgb, var(--accent) 82%, black);
   --decor: color-mix(in srgb, var(--accent) 45%, var(--highlight));
-  --radius-pill: 999px;
-  --radius-card: 20px;
-  --radius-tile: 14px;
-  --radius-media: 12px;
-  --shadow-card: 0 8px 28px color-mix(in srgb, var(--ink) 10%, transparent);
-  --shadow-raised: 0 12px 36px color-mix(in srgb, var(--ink) 12%, transparent);
+  --radius-pill: ${controls};
+  --radius-card: ${corners.card};
+  --radius-tile: ${corners.tile};
+  --radius-media: ${corners.media};
+  --shadow-card: ${shadow.card};
+  --shadow-raised: ${shadow.raised};
   --shadow-selected: 0 4px 14px color-mix(in srgb, var(--decor) 18%, transparent);
   --fs-body: 17px;
   --lh-body: 1.6;
-  --fs-display: clamp(28px, 6.2vw, 52px);
-  --fs-h2: clamp(26px, 7vw, 42px);
-  --fs-h3: clamp(20px, 4.5vw, 28px);
-  --fs-big: clamp(44px, 13vw, 72px);
+  --fs-display: ${scale.display};
+  --fs-h2: ${scale.h2};
+  --fs-h3: ${scale.h3};
+  --fs-big: ${scale.big};
   --fs-stat: clamp(19px, 5.6vw, 26px);
   --fs-eyebrow: 13px;
-  --section-y: clamp(48px, 6vw, 72px);
+  --section-y: ${density};
   --max: 70rem;
   --space: 1.25rem;
 }`
+}
+
+/** Heading and framed-photo rules. Empty when the shape is absent or still on today's headings and photos. */
+function shapeRules(shape?: BrandShape): string {
+  if (!shape) return ''
+  const parts: string[] = []
+  const heading = shapeOf(SHAPE_HEADING_CSS, shape.headings, 'heavy')
+  if (heading) parts.push(heading)
+  if (shape.images === 'framed') parts.push(SHAPE_FRAMED_CSS)
+  if (!parts.length) return ''
+  return `${parts.join('\n')}\n`
 }
 
 export const THEME_CSS = `${rootBlock(DEFAULT_THEME_TOKENS)}
@@ -588,12 +728,15 @@ export const DONATE_PREVIEW_CSS = `
 .donate-preview button{width:100%;min-height:52px;border:0;border-radius:99px;font-weight:800;opacity:1}
 `
 
-/** Build public CSS from a brand pack, keeping the default rules and swapping tokens and fonts.
- *  Replaces the whole :root block, including --highlight and the derived variables. */
-export function themeCssFromTokens(tokens: ThemeTokens, fonts?: { body: string; heading: string | null; hosted?: readonly HostedFontKey[] }): string {
-  let css = hostedFontFaceCss(fonts?.hosted) + THEME_CSS.replace(/:root \{[^}]+\}/, rootBlock(tokens))
+/** Build public CSS from a brand pack, keeping the default rules and swapping tokens, fonts and shape.
+ *  Replaces the whole :root block, including --highlight and the derived variables.
+ *  Heading and framed-photo rules are appended only when those shape fields are not today's values. */
+export function themeCssFromTokens(tokens: ThemeTokens, fonts?: { body: string; heading: string | null; hosted?: readonly HostedFontKey[] }, shape?: BrandShape): string {
+  let css = hostedFontFaceCss(fonts?.hosted) + THEME_CSS.replace(/:root \{[^}]+\}/, rootBlock(tokens, shape))
   if (fonts?.body) css = css.replace(/font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;/, `font-family: ${fonts.body};`)
   if (fonts?.heading) css += `\nh1, h2, h3, h4, .site-title, .hero h1 { font-family: ${fonts.heading}; }\n`
+  const extra = shapeRules(shape)
+  if (extra) css += (css.endsWith('\n') ? '' : '\n') + extra
   return css
 }
 

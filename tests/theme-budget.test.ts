@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ButtonGroup, Divider, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS } from '../shared/blocks/library'
 import { defaultBrandDoc } from '../shared/brand'
 import { componentCss } from '../shared/css/component'
-import { BLOCK_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES } from '../shared/css/limits'
+import { BLOCK_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES } from '../shared/css/limits'
 import { sanitizeCss } from '../shared/css/sanitize'
 import { HOSTED_FONT_KEYS, hostedFontFaceCss } from '../shared/fonts'
 import { GLASS_PLUGIN_STEP_ASIDE_CSS as GLASS_PLUGIN_CSS, GLASS_STEP_ASIDE_CSS, isGlassType } from '../shared/glass'
@@ -14,7 +14,17 @@ import {
   BANNER_ACCENT_CSS,
   BUTTON_ROW_CSS,
   CONTACT_CSS,
+  DEFAULT_BRAND_SHAPE,
   DEFAULT_THEME_TOKENS,
+  SHAPE_CONTROLS,
+  SHAPE_CORNERS,
+  SHAPE_DENSITIES,
+  SHAPE_FRAMED_CSS,
+  SHAPE_HEADING_CSS,
+  SHAPE_HEADINGS,
+  SHAPE_IMAGES,
+  SHAPE_SCALES,
+  SHAPE_SHADOWS,
   DONATE_PREVIEW_CSS,
   FOOTER_COLUMNS_CSS,
   HEART_CSS,
@@ -33,6 +43,7 @@ import {
   UTILITY_CSS,
   brandChromeCss,
   themeCssFromTokens,
+  type BrandShape,
 } from '../shared/theme-css'
 import { THEME_KEYS, themeLayerCss } from '../shared/themes'
 import type { PluginBlockRuntime } from '../server/services/plugins/runtime'
@@ -116,11 +127,37 @@ describe('theme budget', () => {
     expect(41 + 26 * 39).toBeGreaterThan(FOCAL_CSS_MAX_BYTES)
     expect(FOCAL_CSS_MAX_BYTES).toBe(1024)
 
+    expect(Buffer.byteLength(SHAPE_HEADING_CSS.regular, 'utf8')).toBe(75)
+    expect(Buffer.byteLength(SHAPE_HEADING_CSS.light, 'utf8')).toBe(75)
+    expect(Buffer.byteLength(SHAPE_HEADING_CSS.caps, 'utf8')).toBe(104)
+    expect(Buffer.byteLength(SHAPE_FRAMED_CSS, 'utf8')).toBe(129)
+    expect(themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, DEFAULT_BRAND_SHAPE)).toBe(THEME_CSS)
+    let shapeAddition = 0
+    for (const corners of SHAPE_CORNERS) {
+      for (const controls of SHAPE_CONTROLS) {
+        for (const shadow of SHAPE_SHADOWS) {
+          for (const density of SHAPE_DENSITIES) {
+            for (const scale of SHAPE_SCALES) {
+              for (const headings of SHAPE_HEADINGS) {
+                for (const images of SHAPE_IMAGES) {
+                  const shape: BrandShape = { corners, controls, shadow, density, scale, headings, images }
+                  const added = Buffer.byteLength(themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, shape), 'utf8') - Buffer.byteLength(THEME_CSS, 'utf8')
+                  if (added > shapeAddition) shapeAddition = added
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(shapeAddition).toBe(104 + 129 + 2 + 2)
+    expect(shapeAddition).toBe(SHAPE_CSS_MAX_BYTES)
+
     expect(STYLE_MAX_BYTES).toBe(
-      SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES,
+      SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(116413)
-    expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26).toBeLessThanOrEqual(STYLE_MAX_BYTES)
+    expect(STYLE_MAX_BYTES).toBe(116650)
+    expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
   it('renders a showcase page with every sheet and every reserve full', async () => {
@@ -247,7 +284,7 @@ describe('theme budget', () => {
     expect(bytes).toBe(accounted)
     expect(bytes).toBeLessThanOrEqual(STYLE_MAX_BYTES)
     expect(STYLE_MAX_BYTES - bytes).toBe(
-      (SHELL_CSS_MAX_BYTES - shell) + (BLOCK_CSS_MAX_BYTES - blocks) + (GLASS_CSS_PAGE_MAX_BYTES - glassBytes) + (FOCAL_CSS_MAX_BYTES - focal),
+      (SHELL_CSS_MAX_BYTES - shell) + SHAPE_CSS_MAX_BYTES + (BLOCK_CSS_MAX_BYTES - blocks) + (GLASS_CSS_PAGE_MAX_BYTES - glassBytes) + (FOCAL_CSS_MAX_BYTES - focal),
     )
     // The same page was over the previous 100,349-byte cap.
     expect(bytes).toBeGreaterThan(100349)
