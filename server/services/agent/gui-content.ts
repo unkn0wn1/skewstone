@@ -100,7 +100,6 @@ export const GuiContentI = {
       blockId: z.string().max(32).optional(),
     })
     .strict(),
-  reviewStub: none,
   previewLinksStatus: none,
   /** One snake_case schema for GUI HTTP + MCP (no camelCase twin). */
   listPreviewLinks: z
@@ -223,14 +222,6 @@ export const GuiContent = {
     getReview(ctx, principal.actor, inputId(input, ['reviewId', 'review_id'])),
   addReviewComment: (ctx: ServiceCtx, principal: Principal, input: { review_id?: string; reviewId?: string; body: string; blockId?: string; block_id?: string }) =>
     addReviewComment(ctx, principal.actor, inputId(input, ['reviewId', 'review_id']), input.body, input.blockId ?? input.block_id),
-  reviewApproveRemoved: (_ctx: ServiceCtx, principal: Principal) => {
-    if (!principal.actor) throw forbidden()
-    throw new AppError('invalid_state', 'Approvals were removed. Click Publish on the page, site part, brand or page type instead.')
-  },
-  reviewSendBackRemoved: (_ctx: ServiceCtx, principal: Principal) => {
-    if (!principal.actor) throw forbidden()
-    throw new AppError('invalid_state', 'Approvals were removed. Click Publish on the page, site part, brand or page type instead.')
-  },
   previewLinksStatus: (ctx: ServiceCtx) => previewLinksStatus(ctx),
   listPreviewLinks: (ctx: ServiceCtx, principal: { actor: Principal['actor'] }, input: z.output<typeof GuiContentI.listPreviewLinks>) => ({
     ...previewLinksStatus(ctx),

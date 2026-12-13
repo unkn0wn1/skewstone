@@ -174,7 +174,7 @@ curl -s -X POST https://builder.example.org/agent/v1/edits/remove-link -H "Autho
 
 ### Tool groups
 
-To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool`. A task then calls `list_ops` for names, `describe_op` for one schema, or `load_tools` for at most 8 names it is about to call. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`, and the measured sizes are in the table below. The site-management tools are in four groups besides content, used when a connection registers schemas in the address:
+To keep a model's context small, MCP `tools/list` is the core discovery set: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool`. A task then calls `list_ops` for names, `describe_op` for one schema, or `load_tools` for at most 8 names it is about to call. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`, and the measured sizes are in the table below. The names below are labels on this reference and on `list_ops` (`group`). They are not registered at connect time. No client config in [how-to/connect-mcp.md](how-to/connect-mcp.md), [tutorials/first-page-with-mcp.md](tutorials/first-page-with-mcp.md) or the docs site puts a `tools` query on the address:
 
 | Group | What it has |
 | --- | --- |
@@ -184,10 +184,7 @@ To keep a model's context small, MCP `tools/list` shows a **core discovery set**
 | `plugins` | Install, enable, configure and remove plugins |
 | `site_ops` | Redirects, embeds, deleting and restoring pages, versions, media deletes, new menus and banners, releases and rollback |
 
-Two ways to load full schemas up front:
-
-- **In the address (opt-in).** Name groups: `?tools=content,site_admin,design`. Naming any group still includes content. The server does not add tools after connect (`tools.listChanged` is false), so this is how a connection registers those schemas as native tools. A normal connection does not do this. There is no `?tools=all`.
-- **On request.** `load_tools` takes `names` (1 to 8 tools this task will call) and returns those schemas. It does not register tools. `call_tool` runs any tool by name. Prefer `list_ops` / `describe_op` when you need one schema. Clients that can only call listed tools use `call_tool`. Clients that let a model call a tool by name can call it directly too.
+Full schemas are loaded on request. `load_tools` takes `names` (1 to 8 tools this task will call) and returns those schemas. It does not register tools (`tools.listChanged` is false). `call_tool` runs any tool by name. Prefer `list_ops` / `describe_op` when you need one schema. Clients that can only call listed tools use `call_tool`. Clients that let a model call a tool by name can call it directly too. Any `?tools=` value, including `all` and a group name, is `400 validation_failed`.
 
 With a signed-in token, `tools/list` is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools` (12 Dec 2026). A group-hidden tool can still be named via `call_tool` or a direct call; invoke re-checks access, deny rules and rate limits. REST and the OpenAPI file still document every tool.
 
@@ -301,7 +298,7 @@ We design for models with at least 256k tokens of context, and keep everything a
 | soul.md (AI personality) | 13,000 | Settings, AI personality; saves over 39,000 characters (comments not counted) are refused |
 | Headroom | 49,000 | unallocated |
 
-A named `?tools=` list is not in the table. It registers that group's schemas as native tools for one connection. Claude Code, Cursor, ChatGPT, claude.ai and Grok connect with no query ([how-to/connect-mcp.md](how-to/connect-mcp.md)). `?tools=all` is refused: those clients can only call tools from `tools/list`, and `call_tool` is in that list.
+A `?tools=` query is not in the table. Any value is refused, including `all` and a group name (`content`, `site_admin`, `design`, `plugins`, `site_ops`). Claude Code, Cursor, ChatGPT, claude.ai and Grok connect with no query ([how-to/connect-mcp.md](how-to/connect-mcp.md)). Those clients can only call tools from `tools/list`, and `call_tool` is in that list. `list_ops` still takes an optional `group` to filter the name index. That filter is not connect-time registration.
 
 Some clients cut text shorter than this. Claude Code keeps 2,048 characters of each tool description and of the server instructions, and Codex keeps about 1,000 bytes of a tool description for plugin-installed servers. So every tool description stays within 2,048 characters, its first line (what the tool is and does) within 1,000 bytes, and the server instructions open with a short ESSENTIALS block that stands alone within 2,048 characters. The full instructions are also the resource `sitebuilder://guide/instructions`.
 

@@ -52,7 +52,7 @@ export function renderToolsDoc(): string {
     '',
     '## Tool groups (MCP)',
     '',
-    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. With a signed-in token it is role- and deny-filtered with the same \`canCallOperation\` predicate as \`list_ops\` / \`load_tools\`. Use \`list_ops\` for the cheap name index, \`describe_op\` for one schema, and \`load_tools\` with at most 8 names for the tools this task will call. \`load_tools\` does not register tools (\`tools.listChanged\` is false). \`?tools=content,site_admin\` names groups to register at connect time (still filtered). There is no \`?tools=all\`: a client that only calls listed tools uses \`call_tool\`. Invoke re-checks access. REST route tables are unchanged.`,
+    `MCP \`tools/list\` is the core set (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. With a signed-in token it is role- and deny-filtered with the same \`canCallOperation\` predicate as \`list_ops\` / \`load_tools\`. Use \`list_ops\` for the cheap name index, \`describe_op\` for one schema, and \`load_tools\` with at most 8 names for the tools this task will call. \`load_tools\` does not register tools (\`tools.listChanged\` is false). Any \`?tools=\` value is refused, including \`all\` and a group name. A client that only calls listed tools uses \`call_tool\`. The groups below are labels on this reference and on \`list_ops\` (\`group\`). Invoke re-checks access. REST route tables are unchanged.`,
     '',
     '| Group | What it has |',
     '| --- | --- |',

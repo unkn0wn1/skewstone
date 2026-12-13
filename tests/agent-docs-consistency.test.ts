@@ -1,8 +1,7 @@
 // Gap list G5/G9: tools accept what their docs promise, and the docs say what the tools do.
 import { describe, expect, it } from 'vitest'
 import { auditEvents } from '../server/db/schema'
-import { toolList } from '../server/services/agent/mcp'
-import { TOOL_GROUPS } from '../shared/agent/toolsets'
+import { OPERATIONS, inputJsonSchema, toolDescription } from '../server/services/agent/operations'
 import { PUBLISH_ALL, drain, world, type World, callOperation } from './agent-helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
@@ -36,7 +35,7 @@ describe('home page by slug ""', () => {
   })
 
   it('the docs say so, and no longer say site-wide CSS has no agent tool', () => {
-    const text = JSON.stringify(toolList([...TOOL_GROUPS]))
+    const text = OPERATIONS.map((o) => `${toolDescription(o)}\n${JSON.stringify(inputJsonSchema(o))}`).join('\n')
     expect(text).toContain('makes the home page (/)')
     expect(text).not.toContain('Site-wide CSS has no agent tool')
   })

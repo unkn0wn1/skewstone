@@ -95,8 +95,9 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | --- | --- | --- |
 | `GET /reviews` | Editor+ | Publish history (who published what) |
 | `GET /reviews/:id` | Editor+ | One publish record, pinned version, diff against what was live |
-| `POST /reviews/:id/approve` and `.../send-back` | — | Removed. Returns `invalid_state`. Click Publish instead ([ADR 0005](decisions/0005-rollback-and-approval.md)) |
 | `POST /reviews/:id/comments` | Editor+ | `{ body, blockId? }` (kept for notes on a publish record) |
+
+Approve and send-back are not routes. Publish the page, site part, brand or page type ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
 ### Site parts, templates, brand
 

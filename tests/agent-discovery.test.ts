@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { handleRpc, loadTools, toolList, type RpcRequest } from '../server/services/agent/mcp'
 import { canCallOperation, listOpsFor } from '../server/services/agent/discovery'
 import { OPERATIONS, invoke, agentPrincipal } from '../server/services/agent/operations'
-import { CORE_MCP_TOOL_NAMES, parseToolGroups, TOOL_GROUPS } from '../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES } from '../shared/agent/toolsets'
 import { CHARS_PER_TOKEN, DEFAULT_TOOL_LIST_TOKENS, LIST_OPS_TOKENS, budgetChars } from '../shared/agent/context-budget'
 import { addToken, world } from './agent-helpers'
 
@@ -15,7 +15,6 @@ export const BEFORE_DEFAULT_TOOL_LIST_CHARS = 113_774
 
 describe('cheap discovery', () => {
   it('default tools/list is the core set plus load_tools and call_tool', () => {
-    expect(parseToolGroups(undefined).mode).toBe('core')
     const names = toolList().map((t) => t.name)
     expect(names).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
     const shown = JSON.stringify(toolList())
@@ -86,19 +85,15 @@ describe('cheap discovery', () => {
     expect(() => loadTools({ groups: ['site_admin'] }, w.agent)).toThrow(/names, not groups/)
   })
 
-  it('tools/list with agent uses the same canCallOperation filter as list_ops', async () => {
+  it('default tools/list uses the same canCallOperation filter as list_ops', async () => {
     const w = await world()
     const pub = addToken(w, { name: 'Pat AI', access: 'draft', ownerUserId: w.publisher.id })
-    const selection = parseToolGroups(TOOL_GROUPS.join(','))
-    const adminListed = new Set(toolList(selection, w.agent).map((t) => t.name))
-    const pubListed = new Set(toolList(selection, pub.agent).map((t) => t.name))
-    const adminOps = new Set(listOpsFor(w.agent, OPERATIONS).ops.map((o) => o.name))
-    const pubOps = new Set(listOpsFor(pub.agent, OPERATIONS).ops.map((o) => o.name))
-    expect(adminListed.has('update_settings')).toBe(true)
-    expect(pubListed.has('update_settings')).toBe(false)
-    expect(pubListed.has('admin_undo_change')).toBe(false)
-    for (const name of pubOps) expect(pubListed.has(name)).toBe(true)
-    for (const name of adminOps) expect(adminListed.has(name)).toBe(true)
-    expect([...pubListed].every((n) => pubOps.has(n) || n === 'load_tools' || n === 'call_tool')).toBe(true)
+    for (const agent of [w.agent, pub.agent]) {
+      const listed = toolList(agent).map((t) => t.name)
+      const ops = new Set(listOpsFor(agent, OPERATIONS).ops.map((o) => o.name))
+      expect(listed.filter((name) => name !== 'load_tools' && name !== 'call_tool')).toEqual([...CORE_MCP_TOOL_NAMES])
+      for (const name of CORE_MCP_TOOL_NAMES) expect(ops.has(name), name).toBe(true)
+      expect(listed).not.toContain('update_settings')
+    }
   })
 })
