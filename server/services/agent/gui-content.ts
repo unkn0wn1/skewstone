@@ -219,10 +219,10 @@ export const GuiContent = {
   listReviews: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.listReviews>) => ({
     items: listReviews(ctx, principal.actor, input.state),
   }),
-  getReview: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.getReview>) =>
-    getReview(ctx, principal.actor, input.review_id),
-  addReviewComment: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.addReviewComment>) =>
-    addReviewComment(ctx, principal.actor, input.review_id, input.body, input.blockId),
+  getReview: (ctx: ServiceCtx, principal: Principal, input: { review_id?: string; reviewId?: string }) =>
+    getReview(ctx, principal.actor, inputId(input, ['reviewId', 'review_id'])),
+  addReviewComment: (ctx: ServiceCtx, principal: Principal, input: { review_id?: string; reviewId?: string; body: string; blockId?: string; block_id?: string }) =>
+    addReviewComment(ctx, principal.actor, inputId(input, ['reviewId', 'review_id']), input.body, input.blockId ?? input.block_id),
   reviewApproveRemoved: (_ctx: ServiceCtx, principal: Principal) => {
     if (!principal.actor) throw forbidden()
     throw new AppError('invalid_state', 'Approvals were removed. Click Publish on the page, site part, brand or page type instead.')

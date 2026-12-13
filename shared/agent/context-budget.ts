@@ -17,6 +17,8 @@
 // and 1k into guides. The tools glance lists every name, and it no longer fit. Both came from the soul cap
 // (48,000 characters the AI sees, down to 39,000). The personality text the AI sees is unchanged.
 // Measured tool list 262.7k chars. Guides were 42,052 against the previous 42k cap.
+// Revised 13 Dec 2026: publish records (list_reviews, get_review, add_review_comment) took 1k into toolList
+// from the soul cap (39,000 characters down to 36,000). Measured tool list 266.9k chars against the 88k cap.
 // Measured tool list about 257.5k chars against the previous 85k-token cap. get_site at the rules cap is 26.3k of 30k.
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,
@@ -37,7 +39,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
   serverInstructions: 3_000,
   /** The whole tools/list reply with every group shown (?tools=all): every name, description, input schema and annotation. */
-  toolList: 88_000,
+  toolList: 89_000,
   /** Every guide and recipe resource, including the full instructions (prompts reuse the recipe text). */
   guides: 15_000,
   /** get_site / sitebuilder://you for one token, including all its rules at their largest. */
@@ -45,7 +47,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** Ready-made behaviours (not built yet). The reserve was spent on the tool list (12 Dec 2026). */
   behaviours: 0,
   /** soul.md, the admin-edited AI personality (shared/soul; comments stripped before counting). */
-  soul: 13_000,
+  soul: 12_000,
   /** Unallocated, so one item can grow without re-planning. Spent on the domain tools (12 Dec 2026). */
   headroom: 0,
 } as const
@@ -57,8 +59,8 @@ export const AGENT_BUDGET_TOKENS = {
  */
 export const DEFAULT_TOOL_LIST_TOKENS = 8_000
 
-/** Soft target for list_ops JSON (names + one-line summaries + group), role-filtered. Admin index is ~4–5k tokens. */
-export const LIST_OPS_TOKENS = 5_000
+/** Soft target for list_ops JSON (names + one-line summaries + group), role-filtered. Admin index is a tool result, not part of the 128k load. Publish records pushed it past 15,000 characters (13 Dec 2026). */
+export const LIST_OPS_TOKENS = 6_000
 
 export const budgetChars = (tokens: number) => tokens * CHARS_PER_TOKEN
 

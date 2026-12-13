@@ -127,6 +127,9 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`publish_site_part`](#publish_site_part) | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | [`get_page_version`](#get_page_version) | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
 | [`checkpoint_page`](#checkpoint_page) | content | draft | `POST /agent/v1/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
+| [`list_reviews`](#list_reviews) | content | read | `GET /agent/v1/reviews` | List publish records this person can see. |
+| [`get_review`](#get_review) | content | read | `GET /agent/v1/reviews/{review_id}` | Read one publish record. |
+| [`add_review_comment`](#add_review_comment) | content | draft | `POST /agent/v1/reviews/{review_id}/comments` | Add a comment on a publish record. |
 | [`discard_change`](#discard_change) | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | [`undo_change`](#undo_change) | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | [`preview_links_status`](#preview_links_status) | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |
@@ -1714,6 +1717,86 @@ Returns: `versionId`.
 Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","summary":"Before the fair","reason":"The owner asked to mark this draft."}
 ```
 
+## list_reviews
+
+**List publish records this person can see.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/reviews`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `state` | one of "pending", "sent_back", "withdrawn", "approved", "published", "failed" | no | Only publish records in this state. Leave out for every state. |
+
+### Description sent to the AI
+
+```text
+List publish records this person can see. Each row is the record of one publish. Someone who may read the publish log sees every record. Anyone else sees only the ones they published.
+Use when: The person asks what was published, or who published it.
+Not when: You want the page itself: get_page. You want one record and you have its id: get_review.
+First: The person is asking about publishes, not the current draft.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`. Each item is a publish record with title and names.
+Example: {}
+```
+
+## get_review
+
+**Read one publish record.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/reviews/{review_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `review_id` | string (max 80 chars) | yes | The publish record id from list_reviews. |
+
+### Description sent to the AI
+
+```text
+Read one publish record. The record, the document that was published, the live document when there is one, and the comments. The submitter can read their own. Anyone who may read the publish log can read any record.
+Use when: The person asks what a particular publish contained, or what was said on it.
+Not when: You only need the list: list_reviews. You want the current draft: get_page.
+First: list_reviews, for the id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `review`, `target`, `doc`, `comments`, and names.
+Errors: forbidden: This record is not yours, and you may not read the publish log. not_found: No record with that id.
+Example: {"review_id":"rev_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## add_review_comment
+
+**Add a comment on a publish record.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/reviews/{review_id}/comments`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `review_id` | string (max 80 chars) | yes | The publish record id from list_reviews. |
+| `body` | string (max 2000 chars) | yes | The comment, as the person asked you to write it. |
+| `block_id` | string (max 32 chars) | no | A block id on the published document, when the comment is about one block. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Add a comment on a publish record. Stores a comment. The published page or site part does not change.
+Use when: The person asked you to leave a note on a publish record.
+Not when: You want to change the page: edit it, then publish. You may not see this record.
+First: get_review, so you know the record is one this person may comment on.
+Effect: Needs DRAFT access and page.edit, as in the builder. Stores a comment. The published page does not change. Undo does not apply.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `id`.
+Errors: forbidden: This record is not yours, and you may not read the publish log.
+Example: {"review_id":"rev_01KABCDEFGHJKMNPQRSTVWXYZ0","body":"The heading is the line we agreed.","reason":"The owner asked to note that on the publish."}
+```
+
 ## discard_change
 
 **Throw away an open change you do not want. Live pages are untouched.**
@@ -2052,7 +2135,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 39,000 characters; the raw text can be at most 200,000. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 36,000 characters; the raw text can be at most 200,000. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI

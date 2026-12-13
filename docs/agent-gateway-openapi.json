@@ -6662,6 +6662,261 @@
         }
       }
     },
+    "/reviews": {
+      "get": {
+        "operationId": "list_reviews",
+        "summary": "List publish records this person can see.",
+        "description": "List publish records this person can see. Each row is the record of one publish. Someone who may read the publish log sees every record. Anyone else sees only the ones they published.\nUse when: The person asks what was published, or who published it.\nNot when: You want the page itself: get_page. You want one record and you have its id: get_review.\nFirst: The person is asking about publishes, not the current draft.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`. Each item is a publish record with title and names.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`. Each item is a publish record with title and names.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Only publish records in this state. Leave out for every state.",
+            "schema": {
+              "description": "Only publish records in this state. Leave out for every state.",
+              "examples": [
+                "published"
+              ],
+              "type": "string",
+              "enum": [
+                "pending",
+                "sent_back",
+                "withdrawn",
+                "approved",
+                "published",
+                "failed"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/reviews/{review_id}": {
+      "get": {
+        "operationId": "get_review",
+        "summary": "Read one publish record.",
+        "description": "Read one publish record. The record, the document that was published, the live document when there is one, and the comments. The submitter can read their own. Anyone who may read the publish log can read any record.\nUse when: The person asks what a particular publish contained, or what was said on it.\nNot when: You only need the list: list_reviews. You want the current draft: get_page.\nFirst: list_reviews, for the id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `review`, `target`, `doc`, `comments`, and names.\nErrors: forbidden: This record is not yours, and you may not read the publish log. not_found: No record with that id.\nExample: {\"review_id\":\"rev_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`review`, `target`, `doc`, `comments`, and names.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "review_id": "rev_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "description": "The publish record id from list_reviews.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/reviews/{review_id}/comments": {
+      "post": {
+        "operationId": "add_review_comment",
+        "summary": "Add a comment on a publish record.",
+        "description": "Add a comment on a publish record. Stores a comment. The published page or site part does not change.\nUse when: The person asked you to leave a note on a publish record.\nNot when: You want to change the page: edit it, then publish. You may not see this record.\nFirst: get_review, so you know the record is one this person may comment on.\nEffect: Needs DRAFT access and page.edit, as in the builder. Stores a comment. The published page does not change. Undo does not apply.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `id`.\nErrors: forbidden: This record is not yours, and you may not read the publish log.\nExample: {\"review_id\":\"rev_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"body\":\"The heading is the line we agreed.\",\"reason\":\"The owner asked to note that on the publish.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "review_id": "rev_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "body": "The heading is the line we agreed.",
+          "reason": "The owner asked to note that on the publish."
+        },
+        "parameters": [
+          {
+            "name": "review_id",
+            "in": "path",
+            "required": true,
+            "description": "The publish record id from list_reviews.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The comment, as the person asked you to write it.",
+                    "examples": [
+                      "The heading is the line we agreed."
+                    ]
+                  },
+                  "block_id": {
+                    "description": "A block id on the published document, when the comment is about one block.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "body",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "review_id": "rev_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "body": "The heading is the line we agreed.",
+                "reason": "The owner asked to note that on the publish."
+              }
+            }
+          }
+        }
+      }
+    },
     "/changes/{change_id}/discard": {
       "post": {
         "operationId": "discard_change",
@@ -8215,7 +8470,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 39,000 characters; the raw text can be at most 200,000.",
+                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 36,000 characters; the raw text can be at most 200,000.",
                     "examples": [
                       "Be warm and brief. Use British spelling."
                     ]

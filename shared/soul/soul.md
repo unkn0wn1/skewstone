@@ -10,7 +10,7 @@ HOW THIS FILE WORKS
   next person who edits this page.
 - Everything outside comments is sent to the AI, as written. Plain sentences work best. Headings help you
   keep things in order; the AI does not need them.
-- The AI sees up to 39,000 characters. Comments do not count. Shorter is better: a page of clear guidance
+- The AI sees up to 36,000 characters. Comments do not count. Shorter is better: a page of clear guidance
   beats ten pages of detail.
 
 WHAT DOES NOT GO HERE

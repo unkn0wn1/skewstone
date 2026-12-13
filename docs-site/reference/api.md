@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **133** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **136** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -61,6 +61,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **133** o
 | `POST` | `/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | `GET` | `/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
 | `POST` | `/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
+| `GET` | `/reviews` | List publish records this person can see. |
+| `GET` | `/reviews/{review_id}` | Read one publish record. |
+| `POST` | `/reviews/{review_id}/comments` | Add a comment on a publish record. |
 | `POST` | `/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `POST` | `/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | `GET` | `/preview-links/status` | Whether preview links are on. |
