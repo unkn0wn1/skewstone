@@ -72,18 +72,18 @@ describe('cheap discovery', () => {
     expect(closed.undo).toEqual({ kind: 'snapshot' })
   })
 
-  it('load_tools empty no longer dumps every tool name; with groups it filters to callable', async () => {
+  it('load_tools returns the named schemas and skips tools this token cannot call', async () => {
     const w = await world()
-    const index = loadTools({}, w.agent) as any
-    expect(index.groups.map((g: { name: string }) => g.name)).toEqual([...TOOL_GROUPS])
-    expect(index.groups[0].tools).toBeUndefined()
-    expect(index.next_steps).toContain('list_ops')
+    const loaded = loadTools({ names: ['update_settings', 'list_memory'] }, w.agent) as any
+    expect(loaded.tools.map((t: { name: string }) => t.name)).toEqual(['update_settings', 'list_memory'])
+    expect(loaded.tools[0].inputSchema.type).toBe('object')
+    expect(loaded.skipped).toBeUndefined()
 
     const pub = addToken(w, { name: 'Pat AI', access: 'draft', ownerUserId: w.publisher.id })
-    const loaded = loadTools({ groups: ['site_admin'] }, pub.agent) as any
-    const names = loaded.groups[0].tools.map((t: { name: string }) => t.name)
-    expect(names).not.toContain('update_settings')
-    expect(names).toContain('list_memory')
+    const filtered = loadTools({ names: ['update_settings', 'list_memory'] }, pub.agent) as any
+    expect(filtered.tools.map((t: { name: string }) => t.name)).toEqual(['list_memory'])
+    expect(filtered.skipped.map((s: { name: string }) => s.name)).toEqual(['update_settings'])
+    expect(() => loadTools({ groups: ['site_admin'] }, w.agent)).toThrow(/names, not groups/)
   })
 
   it('tools/list with agent uses the same canCallOperation filter as list_ops', async () => {

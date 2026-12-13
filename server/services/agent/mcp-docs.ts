@@ -40,7 +40,7 @@ START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - This connection is for one site, the one in its address. Your owner's role can differ on other sites (list_sites). To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is \`get_site.personality\` and the resource \`sitebuilder://soul\` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
-- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. A client that only calls listed tools uses call_tool. There is no /agent/mcp?tools=all. Invoke re-checks access.
+- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index. describe_op opens one schema. load_tools opens at most 8, the names this task will call, not a group. A client that only calls listed tools uses call_tool. There is no /agent/mcp?tools=all. load_tools returns schemas in its reply and does not add tools to tools/list. Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
@@ -314,7 +314,8 @@ function toolsGuide(): string {
   return `# The tools at a glance
 ${rows.join('\n')}
 
-Order: get_site, then find the page, edit, preview_change, publish_change, get_change.`
+Order: get_site, then find the page, edit, preview_change, publish_change, get_change.
+Schemas: list_ops for names, describe_op for one, load_tools for at most 8 names this task will call. Then call_tool, or the tool by name if your client listed it.`
 }
 
 function untrustedGuide(): string {
@@ -345,11 +346,12 @@ You can read this Skewstone site and change it as the token's owner. The owner d
 
 THE LOOP
 1. get_site: what am I allowed to do?
-2. Find: search_content (words), find_links (links), list_pages / get_page (pages), get_site_part (header, footer, menu, banner).
-3. Edit: edit_text, remove_link, replace_link, insert_rich_text, edit_component, set_block_css, add_component, remove_component, move_component, set_page_details, create_page, create_pages, remove_menu_item, add_menu_item, rename_menu_item, set_menu_item_tile, set_banner, set_header, set_footer. These make DRAFTS and return a change. set_block_css needs the same right as editing the section. Site-wide CSS is edit_brand. Everything else a person can do is in the Manage-the-site tools below.
-4. preview_change: what will differ, and whether a deny rule refuses it.
-5. Decide: publish_change (live now, as the person you act for), or discard_change.
-6. Confirm: get_change. Tell the person what happened. undo_change if wrong.
+2. Schemas: list_ops names what you may call. describe_op opens one. load_tools opens at most 8, only the names this task will call. Then call_tool, or the tool by name if your client listed it. Do not load a whole group.
+3. Find: search_content (words), find_links (links), list_pages / get_page (pages), get_site_part (header, footer, menu, banner).
+4. Edit: edit_text, remove_link, replace_link, insert_rich_text, edit_component, set_block_css, add_component, remove_component, move_component, set_page_details, create_page, create_pages, remove_menu_item, add_menu_item, rename_menu_item, set_menu_item_tile, set_banner, set_header, set_footer. These make DRAFTS and return a change. set_block_css needs the same right as editing the section. Site-wide CSS is edit_brand. Everything else a person can do is in the Manage-the-site tools below.
+5. preview_change: what will differ, and whether a deny rule refuses it.
+6. Decide: publish_change (live now, as the person you act for), or discard_change.
+7. Confirm: get_change. Tell the person what happened. undo_change if wrong.
 
 GROUND RULES
 ${ZERO_DOUBT_RULES.map((r) => `- ${r}`).join('\n')}

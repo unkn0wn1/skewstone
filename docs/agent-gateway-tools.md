@@ -36,7 +36,7 @@ START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - This connection is for one site, the one in its address. Your owner's role can differ on other sites (list_sites). To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
-- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. A client that only calls listed tools uses call_tool. There is no /agent/mcp?tools=all. Invoke re-checks access.
+- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index. describe_op opens one schema. load_tools opens at most 8, the names this task will call, not a group. A client that only calls listed tools uses call_tool. There is no /agent/mcp?tools=all. load_tools returns schemas in its reply and does not add tools to tools/list. Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
@@ -60,7 +60,7 @@ RULES YOU MUST FOLLOW
 
 ## Tool groups (MCP)
 
-MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. With a signed-in token it is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools`. Use `list_ops` for the cheap name index and `describe_op` for one full schema. `?tools=content,site_admin` names groups (still filtered). There is no `?tools=all`: a client that only calls listed tools uses `call_tool`. Invoke re-checks access. REST route tables are unchanged.
+MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. With a signed-in token it is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools`. Use `list_ops` for the cheap name index, `describe_op` for one schema, and `load_tools` with at most 8 names for the tools this task will call. `load_tools` does not register tools (`tools.listChanged` is false). `?tools=content,site_admin` names groups to register at connect time (still filtered). There is no `?tools=all`: a client that only calls listed tools uses `call_tool`. Invoke re-checks access. REST route tables are unchanged.
 
 | Group | What it has |
 | --- | --- |
@@ -270,7 +270,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/ops`.
 ```text
 Cheap index: every tool this token may call (name, one-line summary, group). Returns the tools your owner's role and this token's deny rules allow, each with name, summary, group and level. Optional group filter. Much smaller than tools/list of every schema.
 Use when: After get_site, to see what you can call. When looking for a tool by job ("settings", "menu") without loading every schema.
-Not when: You already know the tool name and need its schema: use describe_op. You need full schemas for a whole group: use load_tools with groups.
+Not when: You already know the tool name and need its schema: use describe_op. You are about to call a few tools and want their schemas together: use load_tools with those names (at most 8).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `ops[]` (name, summary, group, level), `total`, `next_steps`.
@@ -294,7 +294,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/ops/describe`.
 ```text
 Full input schema, description and example for one tool. Returns everything tools/list would for one operation: description, JSON Schema, annotations, the documented example, and (for mutating tools) `undo` kind from ADR 0029. Says whether this token may call it.
 Use when: list_ops named a tool and you need its arguments before calling it.
-Not when: You want every callable name: use list_ops. You want schemas for a whole group: use load_tools with groups.
+Not when: You want every callable name: use list_ops. You want schemas for several tools at once: use load_tools with those names (at most 8).
 First: A tool name from list_ops (or one you already know).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
