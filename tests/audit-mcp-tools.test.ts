@@ -27,7 +27,7 @@ describe('MCP tools audit', () => {
     expect(names.sort()).toEqual(GUI_ONLY_OPERATIONS.map((o) => o.name).sort())
     expect(section).not.toContain('reset_user_totp')
     expect(section).not.toContain('create_backup_key')
-    expect(section).toContain("The builder's live OT transport. MCP has its own page edit tools.")
+    expect(section).toContain('Justified exception to ADR 0005 parity (ADR 0033)')
     for (const shared of ['publish_page', 'publish_site_part', 'list_sites', 'create_site']) {
       expect(names, shared).not.toContain(shared)
     }

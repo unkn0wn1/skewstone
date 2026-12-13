@@ -16,7 +16,7 @@ export const AUDIT_PATH = 'docs/audits/2026-12-mcp-tools.md'
 const HELD_GROUPS: { names: string[]; reason: string }[] = [
   {
     names: ['apply_page_ops', 'undo_page_op', 'list_page_ops'],
-    reason: "The builder's live OT transport. MCP has its own page edit tools.",
+    reason: 'Justified exception to ADR 0005 parity (ADR 0033): the editor\'s live page OT, whose drafts the block-edit ops also write.',
   },
 ]
 

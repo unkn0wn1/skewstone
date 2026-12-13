@@ -36,3 +36,4 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0030](0030-preview-links-role-parity.md) | Preview links follow access, not principal kind (supersedes 0022 D3) | Accepted |
 | [0031](0031-person-scoped-tokens.md) | An agent token belongs to a person (install.db); each call is for the site in its URL, authorized by `canOnSite`; optional narrowing to sites (supersedes per-site tokens in 0021 and 0018) | Accepted |
 | [0032](0032-credential-actions-follow-role.md) | Credential actions follow the role alone; `create_token(owner_user_id)` stays inside the role ceiling; deny rules narrow; step-up considered and deferred | Accepted |
+| [0033](0033-page-ot-stays-gui-only.md) | `apply_page_ops`, `undo_page_op` and `list_page_ops` stay GUI-only: the editor's page OT, a deliberate exception to 0005 parity | Accepted |
