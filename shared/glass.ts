@@ -24,7 +24,7 @@ export interface GlassHookRule {
  * `SiteHeader` and `SiteFooter` are site parts, not section types.
  */
 export const GLASS_HOOKS = {
-  Hero: [{ kind: 'button', cls: 'btn' }],
+  Hero: [{ kind: 'button', cls: 'btn' }, { kind: 'button', cls: 'hero-btn' }],
   VideoHero: [{ kind: 'button', cls: 'btn' }],
   CallToAction: [{ kind: 'button', cls: 'btn' }],
   CardGrid: [{ kind: 'card', cls: 'card' }],

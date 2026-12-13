@@ -778,6 +778,57 @@ export const SPACE_CSS = `
 .divider hr{border:0;border-top:1px solid var(--line);height:0;margin:0}
 `
 
+/** Hero composition. `cover` is today's full-bleed photo. The sheet below is emitted only for `split` and `text`. */
+export const HERO_LAYOUTS = ['cover', 'split', 'text'] as const
+export type HeroLayout = (typeof HERO_LAYOUTS)[number]
+
+/** Split (text beside the photo) and text (no photo) heroes, including their tone bands.
+ *  Appended only when a page uses one, so a cover hero stays byte-identical.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const HERO_LAYOUT_CSS = `
+.hero-open{color:var(--ink);background:var(--paper)}
+.hero-band{background:var(--band)}
+.hero-accent{background:var(--accent);color:var(--accent-ink)}
+.hero-split{display:grid}
+:where(.hero-open) .hero-copy{min-width:0;padding:clamp(2.5rem,7vw,5rem) var(--space);max-width:40rem}
+:where(.hero-split) .hero-copy{align-self:center}
+:where(.hero-text) .hero-copy{width:min(100% - 2 * var(--space),46rem);max-width:none;margin-inline:auto;padding-block:clamp(3.5rem,10vw,6.5rem)}
+:where(.hero-open) h1{font-size:var(--fs-display);line-height:1.05;letter-spacing:-.01em;margin:0 0 .5rem;max-width:18ch}
+:where(.hero-accent) .eyebrow,:where(.hero-accent) .lede{color:inherit}
+.hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+:where(.hero-open) .hero-actions{margin-top:.25rem}
+.hero-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:.75rem 1.65rem;border-radius:var(--radius-pill);min-height:48px;font-weight:800;line-height:1.2;background:var(--accent);color:var(--accent-ink);border:0}
+.hero-btn-secondary{background:var(--surface);color:var(--ink);border:2px solid var(--line)}
+:where(.hero-btn):hover{background:var(--accent-strong)}
+:where(.hero-btn-secondary):hover{background:var(--surface)}
+:where(.hero-btn):focus-visible{outline:2px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--paper)}
+:where(.hero-accent) .hero-btn{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised)}
+:where(.hero-accent) .hero-btn-secondary{background:transparent;color:inherit;border-color:currentColor;box-shadow:none}
+:where(.hero-accent) :where(.hero-btn):hover{background:var(--paper)}
+:where(.hero-accent) :where(.hero-btn-secondary):hover{background:transparent}
+:where(.hero-split) picture{display:block;min-height:12rem;background:var(--band)}
+:where(.hero-split) img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:16/9}
+:where(.hero-open).hero-short{min-height:min(46vh,26rem)}
+:where(.hero-open).hero-medium{min-height:min(68vh,36rem)}
+:where(.hero-open).hero-tall{min-height:min(90vh,54rem)}
+:where(.hero-open).hero-full{min-height:100vh;min-height:100svh}
+@media (min-width:700px){
+  .hero-split{grid-template-columns:1fr 1fr;min-height:min(70vh,36rem)}
+  :where(.hero-split) picture{height:100%;min-height:100%}
+  :where(.hero-split) img{height:100%;aspect-ratio:auto}
+}
+@media (max-width:700px){
+  :where(.hero-open).hero-short{min-height:min(40svh,20rem)}
+  :where(.hero-open).hero-medium{min-height:min(56svh,26rem)}
+  :where(.hero-open).hero-tall{min-height:min(82svh,38rem)}
+}
+@media (max-width:480px){
+  :where(.hero-open) .hero-actions{flex-direction:column;align-items:stretch}
+  :where(.hero-open) .hero-btn{width:100%}
+}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

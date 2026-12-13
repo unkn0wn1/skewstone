@@ -141,6 +141,8 @@ Divider and Spacer are core sections too. A divider is a horizontal rule (`<hr>`
 
 Hero's `mode`, `video`, `poster` and `slides` props were added on version 1, with no migration. Documents that omit them still validate, because `mode` defaults to `image` and the other fields are optional. That follows the rule already in [ADR 0010](decisions/0010-zod-versioned-blocks-structured-rich-text.md) and [Schema versions and migrations](#schema-versions-and-migrations): the version goes up only when a change would make old content fail. Without JavaScript a carousel keeps the first slide visible and hides the controls. The page references `/hero.js` only when a Hero is in a carousel mode with at least two slides, and the release writes that file only then. The look of these blocks is in [11-theming.md](11-theming.md).
 
+Hero's `layout` is `cover`, `split` or `text`, also on version 1. Left out, it is `cover`: the full-bleed photo, and a saved page that omits `layout` renders the same HTML as before. `split` puts the heading beside the photo. `text` has no photo, and the photo is optional only then. `eyebrow` (40 characters) and `secondary` (a second button) are optional. On `split` and `text`, `tone` colours the band. On `cover` it is stored and not drawn, so an existing cover page stays the same. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

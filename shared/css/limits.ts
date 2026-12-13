@@ -19,7 +19,9 @@
  *  Honest budget: every built-in sheet has a named allowance, and the page cap is
  *  the sum. The block allowance grew by HERO_VIDEO_CSS (2217) and HERO_SIZE_CSS
  *  (417), to 13840. The eleven block sheets measure 13821, so the 19-byte spare
- *  stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
+ *  stays. HERO_LAYOUT_CSS is 2750 and is emitted only when a Hero uses split or
+ *  text. The allowance grew by those 2750 bytes, to 16590. The twelve block
+ *  sheets measure 16571, so the 19-byte spare stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
  *  (source 10650, emitted 10076). CHROME_CSS_MAX_BYTES is the consent banner (916),
  *  both logo-pill rules (113) and the font reserve (1301): @font-face for every
  *  hosted family the brand schema allows (982), a heading rule at the 160-character
@@ -36,7 +38,7 @@
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
-export const BLOCK_CSS_MAX_BYTES = 13840
+export const BLOCK_CSS_MAX_BYTES = 16590
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

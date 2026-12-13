@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
+import { scopeThemeCss, scopedButtonRowCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../app/utils/theme-css'
+import { BUTTON_ROW_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -91,6 +91,15 @@ describe('theme canvas scope', () => {
     expect(unscopedRuleLines(scoped)).toEqual([])
     expect(scoped).toContain('.sb-canvas .contact address')
     expect(scoped).toContain('.sb-canvas table.hours td')
+  })
+
+  it('scopes the hero layout sheet, with no keyframes', () => {
+    expect(HERO_LAYOUT_CSS).not.toContain('@keyframes')
+    const scoped = scopedHeroLayoutCss()
+    expect(scoped).toBe(scopeThemeCss(HERO_LAYOUT_CSS))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .hero-split')
+    expect(scoped).toContain('.sb-canvas :where(.hero-text)')
   })
 
   it('scopes the divider and spacer sheet, with no keyframes', () => {

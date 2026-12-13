@@ -156,6 +156,7 @@ type RequiredToken = Exclude<keyof BrandTokens, 'logoPill'>
 
 const CONTRAST_PAIRS: { path: string; label: string; fg: RequiredToken; bg: RequiredToken; min: number }[] = [
   { path: 'tokens.ink', label: 'Body text on the page background', fg: 'ink', bg: 'paper', min: 4.5 },
+  { path: 'tokens.ink', label: 'Text on the warm band', fg: 'ink', bg: 'band', min: 4.5 },
   { path: 'tokens.muted', label: 'Muted text on the page background', fg: 'muted', bg: 'paper', min: 4.5 },
   { path: 'tokens.accentInk', label: 'Button text on the accent colour', fg: 'accentInk', bg: 'accent', min: 4.5 },
   { path: 'tokens.accent', label: 'Links on the page background', fg: 'accent', bg: 'paper', min: 3 },

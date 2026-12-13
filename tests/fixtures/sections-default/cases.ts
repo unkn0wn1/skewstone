@@ -163,4 +163,38 @@ export const HERO_MODE_CASES: SectionCase[] = [
   },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES]
+/** One page per non-cover layout and tone. Cover stays in the mode fixtures. */
+export const HERO_LAYOUT_CASES: SectionCase[] = [
+  { name: 'hero-split-primary', doc: heroPage('b_herosplitp', { ...heroSample, layout: 'split', tone: 'primary' }), site: sectionSite() },
+  { name: 'hero-split-neutral', doc: heroPage('b_herosplitn', { ...heroSample, layout: 'split', tone: 'neutral', eyebrow: 'Winter appeal' }), site: sectionSite() },
+  {
+    name: 'hero-split-accent',
+    doc: heroPage('b_herosplita', { ...heroSample, layout: 'split', tone: 'accent', secondary: { label: 'Our work', href: '/our-work' } }),
+    site: sectionSite(),
+  },
+  {
+    name: 'hero-text-primary',
+    doc: heroPage('b_herotextp', { heading: heroSample.heading, subheading: heroSample.subheading, layout: 'text', tone: 'primary' }),
+    site: sectionSite(),
+  },
+  {
+    name: 'hero-text-neutral',
+    doc: heroPage('b_herotextn', { heading: heroSample.heading, subheading: heroSample.subheading, layout: 'text', tone: 'neutral', cta: heroSample.cta }),
+    site: sectionSite(),
+  },
+  {
+    name: 'hero-text-accent',
+    doc: heroPage('b_herotexta', {
+      heading: heroSample.heading,
+      subheading: heroSample.subheading,
+      layout: 'text',
+      tone: 'accent',
+      eyebrow: 'This season',
+      cta: heroSample.cta,
+      secondary: { label: 'Our work', href: '/our-work' },
+    }),
+    site: sectionSite(),
+  },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES]

@@ -39,7 +39,7 @@ function photo(): MediaCatalogEntry {
   }
 }
 
-function pageDoc(kind: 'image' | 'carousel'): PageDoc {
+function pageDoc(kind: 'image' | 'carousel' | 'split' | 'text'): PageDoc {
   const image = { media: PHOTO, alt: 'A dog in care' }
   const hero = kind === 'image'
     ? {
@@ -48,7 +48,21 @@ function pageDoc(kind: 'image' | 'carousel'): PageDoc {
         v: 1,
         props: { heading: 'Keep them warm', subheading: 'Blankets and food for every kennel.', image },
       }
-    : {
+    : kind === 'split'
+      ? {
+          id: 'b_hero0001',
+          type: 'Hero',
+          v: 1,
+          props: { layout: 'split', heading: 'Keep them warm', subheading: 'Blankets and food for every kennel.', image, cta: { label: 'Donate', href: '/donate' } },
+        }
+      : kind === 'text'
+        ? {
+            id: 'b_hero0001',
+            type: 'Hero',
+            v: 1,
+            props: { layout: 'text', heading: 'Keep them warm', subheading: 'Blankets and food for every kennel.', cta: { label: 'Donate', href: '/donate' } },
+          }
+        : {
         id: 'b_hero0001',
         type: 'Hero',
         v: 1,
@@ -251,4 +265,64 @@ test('phone Menu opens from the keyboard without a nested scroll box', async ({ 
   expect(open?.headerOverflow).not.toBe('auto')
   expect(open?.headerOverflow).not.toBe('scroll')
   expect(open?.solid).toBe(true)
+})
+
+test('a split or text hero keeps the header solid, with CLS under 0.02', async ({ page }) => {
+  await page.route('**/media/**', (route) => {
+    route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+  })
+  await page.addInitScript(() => {
+    const w = window as Window & { __cls?: number }
+    w.__cls = 0
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & { hadRecentInput?: boolean; value?: number }
+        if (!shift.hadRecentInput) w.__cls = (w.__cls ?? 0) + (shift.value ?? 0)
+      }
+    })
+    observer.observe({ type: 'layout-shift', buffered: true })
+  })
+
+  for (const kind of ['split', 'text'] as const) {
+    for (const bannerOn of [false, true]) {
+      for (const viewport of [
+        { width: 1280, height: 800 },
+        { width: 375, height: 812 },
+      ]) {
+        for (const script of ['run', 'omit'] as const) {
+          const label = `${kind} banner=${bannerOn} ${viewport.width} ${script}`
+          await page.setViewportSize(viewport)
+          const rendered = await renderPageHtml({ doc: pageDoc(kind), pageId: 'pg_home', versionId: 'ver_1', path: '/', site: site(bannerOn) })
+          const body = rendered.html.slice(rendered.html.indexOf('<body'))
+          expect(body, label).not.toMatch(/\bjs-over\b/)
+          expect(body, label).not.toContain('hero-reserve')
+          expect(body, label).not.toContain('over-frame')
+          await page.setContent(browserHtml(rendered.html, script), { waitUntil: 'load' })
+          await page.evaluate(() => new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          }))
+          const fit = await page.evaluate(() => {
+            const header = document.querySelector('header')!
+            const hero = document.querySelector('main > .hero-open')!
+            const photo = document.querySelector('.hero-photo')
+            const box = header.getBoundingClientRect()
+            const opening = hero.getBoundingClientRect()
+            return {
+              jsOver: header.classList.contains('js-over'),
+              position: getComputedStyle(header).position,
+              headerBottom: box.bottom,
+              heroTop: opening.top,
+              photoTop: photo ? photo.getBoundingClientRect().top : null,
+              cls: (window as Window & { __cls?: number }).__cls ?? 0,
+            }
+          })
+          expect(fit.cls, label).toBeLessThan(0.02)
+          expect(fit.jsOver, label).toBe(false)
+          expect(fit.position, label).toBe('relative')
+          expect(fit.headerBottom, label).toBeLessThanOrEqual(fit.heroTop + 1)
+          if (kind === 'split') expect(fit.photoTop, label).toBeGreaterThanOrEqual(fit.headerBottom - 1)
+        }
+      }
+    }
+  }
 })
