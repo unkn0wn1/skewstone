@@ -174,7 +174,7 @@ curl -s -X POST https://builder.example.org/agent/v1/edits/remove-link -H "Autho
 
 ### Tool groups
 
-To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool` (6,751 characters, about 2,300 tokens). A task then calls `load_tools` for one group. The largest group is content, about 151,000 characters. `/agent/mcp?tools=all` is opt-in and about 277,000 characters. It is not what a normal connection loads, and it has its own cap, outside the 128k below. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`. `list_ops` returns the role- and deny-filtered name index (name, one-line summary, group); `describe_op` returns one full schema. The site-management tools are in four more groups (content is a fifth):
+To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool`. A task then calls `load_tools` for one group. The largest group is content. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`, and the measured sizes are in the table below. `list_ops` returns the role- and deny-filtered name index (name, one-line summary, group); `describe_op` returns one full schema. The site-management tools are in four more groups (content is a fifth):
 
 | Group | What it has |
 | --- | --- |
@@ -186,8 +186,8 @@ To keep a model's context small, MCP `tools/list` shows a **core discovery set**
 
 Two ways to load full schemas up front:
 
-- **In the address (opt-in).** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=content,site_admin,design`. Naming any group still includes content. Use this for an agent whose job is site administration. A normal connection does not do this, and `?tools=all` is capped on its own (`FULL_TOOL_LIST_TOKENS`), not inside the 128k load.
-- **On request.** The default list has `load_tools` (no arguments: group labels; with `groups`: full schemas of callable tools in those groups) and `call_tool` (run any tool by name). Prefer `list_ops` / `describe_op` for cheap discovery. Clients that let a model call a tool by name can call it directly too.
+- **In the address (opt-in).** Name groups: `?tools=content,site_admin,design`. Naming any group still includes content. The server does not add tools after connect (`tools.listChanged` is false), so this is how a connection registers those schemas as native tools. A normal connection does not do this. There is no `?tools=all`.
+- **On request.** The default list has `load_tools` (no arguments: group labels; with `groups`: full schemas of callable tools in those groups) and `call_tool` (run any tool by name). Prefer `list_ops` / `describe_op` for cheap discovery. Clients that can only call listed tools use `call_tool`. Clients that let a model call a tool by name can call it directly too.
 
 With a signed-in token, `tools/list` is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools` (12 Dec 2026). A group-hidden tool can still be named via `call_tool` or a direct call; invoke re-checks access, deny rules and rate limits. REST and the OpenAPI file still document every tool.
 
@@ -292,16 +292,16 @@ We design for models with at least 256k tokens of context, and keep everything a
 
 | Item | Budget (tokens) | Today |
 | --- | --- | --- |
-| Server instructions | 4,000 | 8,190 characters |
-| Default tools/list (core discovery) | 8,000 | 6,751 characters |
+| Server instructions | 4,000 | 8,149 characters |
+| Default tools/list (core discovery) | 8,000 | 6,763 characters |
 | On-demand working set (largest `load_tools` group, content) | 60,000 | 151,066 characters |
-| Guides and recipes | 18,000 | 42,700 characters |
+| Guides and recipes | 18,000 | 42,659 characters |
 | Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters |
 | Behaviours | 8,000 | not built; reserved |
 | soul.md (AI personality) | 13,000 | Settings, AI personality; saves over 39,000 characters (comments not counted) are refused |
 | Headroom | 7,000 | unallocated |
 
-`?tools=all` is opt-in and not in the table. Its own cap is 110,000 tokens (330,000 characters). The reply is 276,829 characters, so about 53,000 characters remain for new tools. A connection with no `?tools=` does not load that reply.
+A named `?tools=` list is not in the table. It registers that group's schemas as native tools for one connection. Claude Code, Cursor, ChatGPT, claude.ai and Grok connect with no query ([how-to/connect-mcp.md](how-to/connect-mcp.md)). `?tools=all` is refused: those clients can only call tools from `tools/list`, and `call_tool` is in that list.
 
 Some clients cut text shorter than this. Claude Code keeps 2,048 characters of each tool description and of the server instructions, and Codex keeps about 1,000 bytes of a tool description for plugin-installed servers. So every tool description stays within 2,048 characters, its first line (what the tool is and does) within 1,000 bytes, and the server instructions open with a short ESSENTIALS block that stands alone within 2,048 characters. The full instructions are also the resource `sitebuilder://guide/instructions`.
 

@@ -51,11 +51,13 @@ let pageId = ''
 let reviewId = ''
 let pagePath = ''
 
-function mcpUrl(tools = 'all') {
-  return new URL(`${server.baseUrl}/agent/mcp?tools=${tools}`)
+function mcpUrl(tools?: string) {
+  const url = new URL(`${server.baseUrl}/agent/mcp`)
+  if (tools) url.searchParams.set('tools', tools)
+  return url
 }
 
-async function connect(secret: string, tools = 'all') {
+async function connect(secret: string, tools?: string) {
   const client = new Client({ name: 'skewstone-mcp-contract', version: '1.0.0' })
   const transport = new StreamableHTTPClientTransport(mcpUrl(tools), {
     requestInit: { headers: { authorization: `Bearer ${secret}` } },
@@ -209,12 +211,19 @@ afterAll(async () => {
 })
 
 describe('MCP contract over Streamable HTTP', () => {
-  it('tools/list with tools=all is role-filtered: admin sees manage ops, publisher does not', async () => {
-    const { client: adminClient, transport: adminTransport } = await connect(adminSecret, 'all')
-    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret, 'all')
+  it('the default tools/list is the core set; list_ops is the role-filtered catalog', async () => {
+    const { client: adminClient, transport: adminTransport } = await connect(adminSecret)
+    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret)
     try {
-      const adminListed = await adminClient.listTools()
-      const adminNames = adminListed.tools.map((t) => t.name).sort()
+      const core = ['call_tool', 'describe_op', 'get_site', 'list_ops', 'load_tools']
+      expect((await adminClient.listTools()).tools.map((t) => t.name).sort()).toEqual(core)
+      expect((await pubClient.listTools()).tools.map((t) => t.name).sort()).toEqual(core)
+
+      const adminOps = await adminClient.callTool({ name: 'list_ops', arguments: {} })
+      const pubOps = await pubClient.callTool({ name: 'list_ops', arguments: {} })
+      expect(adminOps.isError).toBeFalsy()
+      expect(pubOps.isError).toBeFalsy()
+      const adminNames = (adminOps.structuredContent as { ops: { name: string }[] }).ops.map((o) => o.name).sort()
       const expected = OPERATIONS.map((o) => o.name).sort()
       expect(adminNames).toEqual(expected)
       expect(adminNames).toContain('update_settings')
@@ -238,8 +247,7 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(adminNames).toContain('build_page_brief')
       expect(adminNames).not.toContain('load_tools')
 
-      const pubListed = await pubClient.listTools()
-      const pubNames = new Set(pubListed.tools.map((t) => t.name))
+      const pubNames = new Set((pubOps.structuredContent as { ops: { name: string }[] }).ops.map((o) => o.name))
       expect(pubNames.has('get_site')).toBe(true)
       expect(pubNames.has('edit_text')).toBe(true)
       expect(pubNames.has('update_settings')).toBe(false)
@@ -293,6 +301,34 @@ describe('MCP contract over Streamable HTTP', () => {
       await adminTransport.close()
       await pubClient.close()
       await pubTransport.close()
+    }
+  })
+
+  it('discovers a tool, reads its schema, and calls it through call_tool', async () => {
+    const { client, transport } = await connect(adminSecret)
+    try {
+      const found = await client.callTool({ name: 'list_ops', arguments: { group: 'content' } })
+      expect(found.isError).toBeFalsy()
+      const names = (found.structuredContent as { ops: { name: string }[] }).ops.map((o) => o.name)
+      expect(names).toContain('get_page')
+      expect(names).not.toContain('update_settings')
+
+      const described = await client.callTool({ name: 'describe_op', arguments: { name: 'get_page' } })
+      expect(described.isError).toBeFalsy()
+      const spec = described.structuredContent as { callable: boolean; inputSchema: { type: string; properties: Record<string, unknown> } }
+      expect(spec.callable).toBe(true)
+      expect(spec.inputSchema.type).toBe('object')
+      expect(spec.inputSchema.properties.page_id).toBeTruthy()
+
+      const called = await client.callTool({
+        name: 'call_tool',
+        arguments: { name: 'get_page', arguments: { page_id: pageId } },
+      })
+      expect(called.isError).toBeFalsy()
+      expect((called.structuredContent as { page: { page_id: string } }).page.page_id).toBe(pageId)
+    } finally {
+      await client.close()
+      await transport.close()
     }
   })
 
@@ -780,7 +816,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
 
   async function connectAt(secret: string, site: string) {
     const client = new Client({ name: 'skewstone-mcp-contract', version: '1.0.0' })
-    const transport = new StreamableHTTPClientTransport(new URL(`${ms.baseUrl}/agent/s/${site}/mcp?tools=all`), {
+    const transport = new StreamableHTTPClientTransport(new URL(`${ms.baseUrl}/agent/s/${site}/mcp`), {
       requestInit: { headers: { authorization: `Bearer ${secret}` } },
     })
     await client.connect(transport)
@@ -878,7 +914,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
       const onA = await a.client.callTool({ name: 'update_settings', arguments: { patch: { name: 'Nope' }, reason: REASON } })
       expect(onA.isError).toBe(true)
       expect((onA.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
-      const names = async (c: Client) => new Set((await c.listTools()).tools.map((t) => t.name))
+      const names = async (c: Client) => new Set(((await c.callTool({ name: 'list_ops', arguments: {} })).structuredContent as { ops: { name: string }[] }).ops.map((o) => o.name))
       expect((await names(b.client)).has('update_settings')).toBe(true)
       expect((await names(a.client)).has('update_settings')).toBe(false)
     } finally {

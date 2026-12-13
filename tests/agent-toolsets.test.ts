@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { handleRpc, toolGroup, toolList, type RpcRequest } from '../server/services/agent/mcp'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { OPERATIONS } from '../server/services/agent/operations'
-import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS, parseToolGroups } from '../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS, parseToolGroups, requestsEveryTool } from '../shared/agent/toolsets'
 import { addToken, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
@@ -18,8 +18,13 @@ describe('tool groups', () => {
 
   it('reads the tools= value from the address', () => {
     expect(parseToolGroups(undefined)).toEqual({ mode: 'core', groups: [], unknown: [] })
-    expect(parseToolGroups('all').groups).toEqual([...TOOL_GROUPS])
-    expect(parseToolGroups('all').mode).toBe('groups')
+    // "all" is not every group. The HTTP door rejects it before this runs.
+    expect(requestsEveryTool('all')).toBe(true)
+    expect(requestsEveryTool('ALL,site_admin')).toBe(true)
+    expect(requestsEveryTool('site_admin')).toBe(false)
+    expect(requestsEveryTool(undefined)).toBe(false)
+    expect(parseToolGroups('all')).toEqual({ mode: 'groups', groups: ['content'], unknown: ['all'] })
+    expect(parseToolGroups(TOOL_GROUPS.join(',')).groups).toEqual([...TOOL_GROUPS])
     expect(parseToolGroups('site_admin, Plugins').groups).toEqual(['content', 'site_admin', 'plugins'])
     expect(parseToolGroups(['design', 'nope'])).toEqual({ mode: 'groups', groups: ['content', 'design'], unknown: ['nope'] })
   })

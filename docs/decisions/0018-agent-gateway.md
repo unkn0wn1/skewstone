@@ -164,3 +164,7 @@ Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if th
 - **Audit.** `user.created`, `agent.token.created` (owner, access, expiry), `agent.token.regenerated` and `agent.token.revoked`, each with the acting token in `details.agent`, plus `agent.tool` with the reason. Secrets are never logged.
 - **Cost accepted.** Minted secrets sit in the chat history and the AI provider's logs. Operators should run such agents on a provider or plan that does not train on chats and keeps minimal or zero data, use expiries, and rotate or revoke when in doubt.
 - **Context budget.** The two tools took 2k tokens from headroom (`toolList` 68k to 70k).
+
+## Amendment, 13 December 2026: no `?tools=all`
+
+`/agent/mcp?tools=all` is refused. No client in [how-to/connect-mcp.md](../how-to/connect-mcp.md) (Claude Code, Cursor, ChatGPT, claude.ai, Grok) puts a `tools` query on the address, and neither do the e2e tests or the docs site. Clients that can only call tools returned by `tools/list` call `call_tool`, which is in the default list and runs any gateway tool by name. Invoke still re-checks access. The server sets `tools.listChanged` to false, so `load_tools` returns schemas in the tool result and does not register tools. `FULL_TOOL_LIST_TOKENS` is removed. A named `?tools=` list remains the way to register one group's schemas at connect time. Nothing we document uses it.
