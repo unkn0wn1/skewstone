@@ -1,8 +1,8 @@
 /** Byte caps for custom CSS. Checked as UTF-8, not JavaScript string length.
- *  STYLE_MAX_BYTES started at 65536. The extra 11206 (BLOCK_CSS_MAX_BYTES, 10240
+ *  STYLE_MAX_BYTES started at 65536. The block allowance was 11206 (10240
  *  plus 512 for the contact details sheet, 243 for the divider and spacer sheet,
  *  160 for the prose quote sheet, and 51 for the logo-cloud link rule)
- *  is the inline block-sheet allowance for sheets such as the match thermometer, the gift picker,
+ *  before the video hero and the hero size moved into it. It covers sheets such as the match thermometer, the gift picker,
  *  contact details, the divider and spacer, a button group, a rich-text quote, and a logo cloud.
  *  The button group sheet fits in the spare under the previous 10995. Those sheets are appended only on pages that use them.
  *  Do not derive the shell cap from STYLE_MAX_BYTES - SITE_CSS_MAX_BYTES -
@@ -12,14 +12,26 @@
  *  rule, and the eight shell sheets still measured 29751 bytes. The cap is that
  *  measurement: 24576 plus the 5175 byte overrun. STYLE_MAX_BYTES grew by the
  *  same 5175, to 80951. Plugin CSS then reserves another 8192
- *  (PLUGIN_CSS_PAGE_MAX_BYTES). A worst-case page is shell + block sheets +
- *  site CSS + one section + that plugin reserve, and that sum must stay within
- *  STYLE_MAX_BYTES. Do not fold the plugin reserve into the shell cap.
- *  Per-type site CSS (component_settings, 3 Dec 2026) reserves another 8192. */
+ *  (PLUGIN_CSS_PAGE_MAX_BYTES). A worst-case page is every named allowance at
+ *  its cap, and that sum is STYLE_MAX_BYTES. Do not fold the plugin reserve
+ *  into the shell cap.
+ *  Per-type site CSS (component_settings, 3 Dec 2026) reserves another 8192.
+ *  Honest budget: every built-in sheet has a named allowance, and the page cap is
+ *  the sum. The block allowance grew by HERO_VIDEO_CSS (2217) and HERO_SIZE_CSS
+ *  (417), to 13840. The eleven block sheets measure 13821, so the 19-byte spare
+ *  stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
+ *  (source 10650, emitted 10076). CHROME_CSS_MAX_BYTES is the consent banner (916),
+ *  both logo-pill rules (113) and the font reserve (1301): @font-face for every
+ *  hosted family the brand schema allows (982), a heading rule at the 160-character
+ *  maximum (218), and the body stack grown from the 59-character default to 160
+ *  (101). FOCAL_CSS_MAX_BYTES is 1024. The longest focal rule is 41 bytes and the
+ *  next is 39, so 26 distinct worst-case rules are 1016 and 8 bytes remain.
+ *  Do not fold the theme layer, the chrome reserve or the focal reserve into the
+ *  shell cap. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
-export const BLOCK_CSS_MAX_BYTES = 11206
+export const BLOCK_CSS_MAX_BYTES = 13840
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096
@@ -27,7 +39,13 @@ export const COMPONENT_CSS_PAGE_MAX_BYTES = 8192
 /** Liquid Glass (ADR 0027): the step-aside rules, the plugin step-aside rules and one tint rule per hookable type
  *  (tests/glass.test.ts sums them). Emitted only on glass pages, so a full page with glass on is not rejected. */
 export const GLASS_CSS_PAGE_MAX_BYTES = 2048
-export const STYLE_MAX_BYTES = SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES
+/** Largest built-in theme layer, as the page ships it (sanitiser emit, not the source text). */
+export const THEME_LAYER_CSS_MAX_BYTES = 10076
+/** Consent banner, both logo-pill rules, and the largest font rewrite of the theme sheet. */
+export const CHROME_CSS_MAX_BYTES = 2330
+/** Focal-point rules. 26 longest distinct rules are 1016 bytes; 8 bytes remain. */
+export const FOCAL_CSS_MAX_BYTES = 1024
+export const STYLE_MAX_BYTES = SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES
 /** Raised from 200 (no-nanny G7). The byte caps above still size the per-page style budget. */
 export const MAX_RULES = 1000
 export const DATA_URL_MAX_CHARS = 4096
