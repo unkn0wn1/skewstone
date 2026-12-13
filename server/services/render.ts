@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -302,6 +302,7 @@ const GRID_SIZES = '(min-width: 1160px) 364px, (min-width: 1024px) 33vw, (min-wi
 const HALF_SIZES = '(min-width: 1160px) 560px, (min-width: 700px) 50vw, 100vw'
 const FIGURE_SIZES = '(min-width: 1160px) 70rem, calc(100vw - 2.5rem)'
 const TRUST_SIZES = '10rem'
+const LOGO_SLOT = { width: 320, height: 160 }
 
 export function pictureVNode(
   image: ImageRef | undefined,
@@ -999,6 +1000,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
         ]),
       ], p)
     }
+    case 'LogoCloud':
+      return renderLogoCloud(block.id, p, site, bag)
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -1416,6 +1419,49 @@ interface TrustItem {
   href?: string
   badgeHtml?: string
   group?: string
+}
+
+interface LogoItem {
+  logo?: ImageRef
+  href?: string
+}
+
+function logoPicture(image: ImageRef | undefined, site: SiteRenderContext, bag: Collector, greyscale: boolean): VNode | null {
+  if (!image) return null
+  const entry = site.media[image.media]
+  const known = !!(entry?.width && entry.height)
+  const cropped = !!entry?.cropRatios.includes('2:1')
+  return pictureVNode(image, site, bag, {
+    ...(greyscale ? { class: 'trust-logo' } : {}),
+    sizes: GRID_SIZES,
+    ...(known && !cropped ? {} : { slot: LOGO_SLOT }),
+  })
+}
+
+function renderLogoCloud(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
+  const greyscale = p.greyscale === true
+  const items = (p.logos as LogoItem[] | undefined) ?? []
+  const logos = items.flatMap((item) => {
+    const picture = logoPicture(item.logo, site, bag, greyscale)
+    if (!picture) return []
+    const href = typeof item.href === 'string' && isSafeHref(item.href) ? resolvedHref(item.href, bag) : ''
+    const inner = href ? h('a', { href }, [picture]) : picture
+    return [h('div', { role: 'listitem' }, [inner])]
+  })
+  const heading = typeof p.heading === 'string' ? p.heading.trim() : ''
+  const headingId = heading ? `${blockId}-heading` : undefined
+  return wrapSection([
+    heading ? h('h2', { id: headingId }, heading) : null,
+    h(
+      'div',
+      {
+        class: 'cards logo-cloud',
+        role: 'list',
+        ...(headingId ? { 'aria-labelledby': headingId } : { 'aria-label': 'Partner and supporter logos' }),
+      },
+      logos,
+    ),
+  ], p)
 }
 
 function renderTrustStrip(p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
@@ -2342,6 +2388,7 @@ export async function renderPageHtml(input: {
   const spaceCss = doc.blocks.some((block) => block.type === 'Divider' || block.type === 'Spacer') ? SPACE_CSS : ''
   const buttonRowCss = doc.blocks.some((block) => block.type === 'ButtonGroup') ? BUTTON_ROW_CSS : ''
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
+  const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2352,7 +2399,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''
