@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **133** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **136** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -61,6 +61,9 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **133** tools
 | `publish_site_part` | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | `get_page_version` | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
 | `checkpoint_page` | content | draft | `POST /agent/v1/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
+| `list_reviews` | content | read | `GET /agent/v1/reviews` | List publish records this person can see. |
+| `get_review` | content | read | `GET /agent/v1/reviews/{review_id}` | Read one publish record. |
+| `add_review_comment` | content | draft | `POST /agent/v1/reviews/{review_id}/comments` | Add a comment on a publish record. |
 | `discard_change` | content | decide | `POST /agent/v1/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `undo_change` | content | decide | `POST /agent/v1/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | `preview_links_status` | content | read | `GET /agent/v1/preview-links/status` | Whether preview links are on. |

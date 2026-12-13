@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `133` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `136` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -72,9 +72,6 @@ Held back, not parity gaps:
 | `list_agent_changes` | read | `manage_settings` | — | List all agent changes for admins. | Parity gap. |
 | `get_agent_change` | read | `manage_settings` | — | Read one agent change as an admin. | Parity gap. |
 | `preview_agent_change` | read | `manage_settings` | — | Preview an agent change for admins. | Parity gap. |
-| `list_reviews` | read | `—` | — | List reviews visible to this person. | Parity gap. |
-| `get_review` | read | `—` | — | Read one review. | Parity gap. |
-| `add_review_comment` | draft | `edit_sections` | exempt | Add a comment on a review. | Parity gap. |
 | `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
 | `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
 | `list_site_parts` | read | `—` | — | List site parts for the builder. | Parity gap. |
@@ -155,6 +152,9 @@ Held back, not parity gaps:
 | `publish_site_part` | content | decide | `edit_menu` | snapshot | no | — |
 | `get_page_version` | content | read | `—` | — | no | — |
 | `checkpoint_page` | content | draft | `edit_sections` | exempt | no | — |
+| `list_reviews` | content | read | `—` | — | no | — |
+| `get_review` | content | read | `—` | — | no | — |
+| `add_review_comment` | content | draft | `edit_sections` | exempt | no | — |
 | `discard_change` | content | decide | `—` | draft | no | — |
 | `undo_change` | content | decide | `undo_change` | draft | no | — |
 | `preview_links_status` | content | read | `—` | — | no | — |
@@ -243,9 +243,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 133 |
+| OPERATIONS (MCP/REST) | 136 |
 | ADMIN_OPERATIONS (subset) | 74 |
-| GUI_ONLY_OPERATIONS | 33 |
+| GUI_ONLY_OPERATIONS | 30 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

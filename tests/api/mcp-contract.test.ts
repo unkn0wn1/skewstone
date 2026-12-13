@@ -48,6 +48,7 @@ let admin: ApiClient
 let adminSecret = ''
 let publisherSecret = ''
 let pageId = ''
+let reviewId = ''
 let pagePath = ''
 
 function mcpUrl(tools = 'all') {
@@ -165,6 +166,7 @@ beforeAll(async () => {
   expect(ops.status).toBe(200)
   const pub = await admin.post(`/pages/${pageId}/publish`, {})
   expect(pub.status).toBe(200)
+  reviewId = pub.body.reviewId as string
   expect((await admin.job(pub.body.jobId)).state).toBe('done')
 
   expect((await admin.patch('/settings', { previewLinks: { enabled: true } })).status).toBe(200)
@@ -262,6 +264,9 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('get_page_version')).toBe(true)
       expect(pubNames.has('checkpoint_page')).toBe(true)
       expect(pubNames.has('restore_page_from_bin')).toBe(true)
+      expect(pubNames.has('list_reviews')).toBe(true)
+      expect(pubNames.has('get_review')).toBe(true)
+      expect(pubNames.has('add_review_comment')).toBe(true)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
@@ -322,6 +327,38 @@ describe('MCP contract over Streamable HTTP', () => {
       await transport.close()
       await pubClient.close()
       await pubTransport.close()
+    }
+  })
+
+  it('a publish record matches a session: the list, one record, and a comment', async () => {
+    const sessionList = await admin.get('/reviews')
+    expect(sessionList.status).toBe(200)
+    const sessionGet = await admin.get(`/reviews/${reviewId}`)
+    expect(sessionGet.status).toBe(200)
+
+    const { client, transport } = await connect(adminSecret)
+    try {
+      const tokenList = await client.callTool({ name: 'list_reviews', arguments: {} })
+      expect(tokenList.isError).toBeFalsy()
+      const tokenItems = (tokenList.structuredContent as { items: { id: string }[] }).items
+      expect(tokenItems.map((row) => row.id)).toEqual(sessionList.body.items.map((row: { id: string }) => row.id))
+
+      const tokenGet = await client.callTool({ name: 'get_review', arguments: { review_id: reviewId } })
+      expect(tokenGet.isError).toBeFalsy()
+      expect((tokenGet.structuredContent as { review: { id: string } }).review.id).toBe(sessionGet.body.review.id)
+
+      const sessionComment = await admin.post(`/reviews/${reviewId}/comments`, { body: 'From the session.' })
+      expect(sessionComment.status).toBe(200)
+      expect(sessionComment.body.id).toMatch(/^cmt_/)
+      const tokenComment = await client.callTool({
+        name: 'add_review_comment',
+        arguments: { review_id: reviewId, body: 'From the token.', reason: REASON },
+      })
+      expect(tokenComment.isError).toBeFalsy()
+      expect((tokenComment.structuredContent as { id: string }).id).toMatch(/^cmt_/)
+    } finally {
+      await client.close()
+      await transport.close()
     }
   })
 
