@@ -602,6 +602,19 @@ export function brandChromeCss(
   return parts.length ? `\n${parts.join('\n')}\n` : ''
 }
 
+/** Vertical space for a Divider or a Spacer. small is `--space`, medium is twice that, large is `--section-y`. */
+export const SECTION_SPACES = ['small', 'medium', 'large'] as const
+
+/** Divider and Spacer. One custom property, three steps of the theme scale. Appended only when a page has either. */
+export const SPACE_CSS = `
+.sp-s{--sk-gap:var(--space)}
+.sp-m{--sk-gap:calc(var(--space) * 2)}
+.sp-l{--sk-gap:var(--section-y)}
+.divider{padding-block:var(--sk-gap)}
+.spacer{height:var(--sk-gap)}
+.divider hr{border:0;border-top:1px solid var(--line);height:0;margin:0}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

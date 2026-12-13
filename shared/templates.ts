@@ -50,7 +50,7 @@ export function templateChecks(rules: TemplateRules): { blocking: FieldIssue[]; 
 }
 
 /** Block types added after the first starter library shipped. Existing templates that already allowed the original set gain these on read. */
-export const NEW_LIBRARY_BLOCKS = ['ImpactTiers', 'DonationProgress', 'MatchBanner', 'MatchThermometer', 'StoryBeforeAfter', 'TrustStrip', 'StripeDonation'] as const
+export const NEW_LIBRARY_BLOCKS = ['ImpactTiers', 'DonationProgress', 'MatchBanner', 'MatchThermometer', 'StoryBeforeAfter', 'TrustStrip', 'StripeDonation', 'Divider', 'Spacer'] as const
 
 const PREVIOUS_ALL = ['Hero', 'VideoHero', 'RichText', 'TextAndImage', 'Image', 'Gallery', 'Quote', 'Stats', 'CardGrid', 'CallToAction', 'FAQ', 'DonationEmbed', 'Embed']
 const PREVIOUS_STORY = ['Hero', 'VideoHero', 'RichText', 'TextAndImage', 'Image', 'Gallery', 'Quote', 'CallToAction', 'DonationEmbed']
@@ -62,7 +62,7 @@ export function withLibraryBlockUpdates(rules: TemplateRules): TemplateRules {
   if (PREVIOUS_ALL.every((type) => have.has(type))) {
     for (const type of NEW_LIBRARY_BLOCKS) if (!have.has(type)) add.push(type)
   } else if (PREVIOUS_STORY.every((type) => have.has(type))) {
-    for (const type of ['StoryBeforeAfter', 'TrustStrip'] as const) if (!have.has(type)) add.push(type)
+    for (const type of ['StoryBeforeAfter', 'TrustStrip', 'Divider', 'Spacer'] as const) if (!have.has(type)) add.push(type)
   }
   if (!add.length) return rules
   return { ...rules, allowedBlocks: [...rules.allowedBlocks, ...add] }

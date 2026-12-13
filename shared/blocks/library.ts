@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { HERO_SIZES } from '../theme-css'
+import { HERO_SIZES, SECTION_SPACES } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -997,7 +997,45 @@ export const CustomHtml = defineBlock({
   sample: { html: '<p>Hello from custom HTML.</p>' },
 })
 
+const sectionSpace = z.enum(SECTION_SPACES).default('medium')
+
+export const Divider = defineBlock({
+  type: 'Divider',
+  version: 1,
+  label: 'Divider',
+  category: 'Text',
+  ai: {
+    purpose: 'A horizontal rule that marks a break between neighbouring sections.',
+    useWhen: 'Two sections need a visible line between them.',
+    pairsWith: ['RichText', 'Quote'],
+    avoidWhen: 'You only want empty space, with no line. Use Spacer. Do not stack a divider on a spacer.',
+    fields: 'space is small, medium or large. Small is one --space, medium is two, large is --section-y. There is no pixel height.',
+    good: { note: 'A medium rule between a story and a quote.', props: { space: 'medium' } },
+    bad: { note: 'A height in pixels, or a line where a blank gap was asked for.', props: { space: 'large' } },
+  },
+  props: z.object({ space: sectionSpace }).strict(),
+  sample: { space: 'medium' },
+})
+
+export const Spacer = defineBlock({
+  type: 'Spacer',
+  version: 1,
+  label: 'Spacer',
+  category: 'Text',
+  ai: {
+    purpose: 'Empty vertical space between sections, with no line and nothing to read.',
+    useWhen: 'Neighbouring sections need more air than the theme already gives them.',
+    pairsWith: ['Hero', 'CallToAction'],
+    avoidWhen: 'You want a visible line. Use Divider. Do not invent a pixel height, and do not stack several large spacers.',
+    fields: 'space is small, medium or large, from the theme scale: --space, twice --space, or --section-y.',
+    good: { note: 'A small gap before a closing ask.', props: { space: 'small' } },
+    bad: { note: 'Several large spacers in a row, or a height written in pixels.', props: { space: 'large' } },
+  },
+  props: z.object({ space: sectionSpace }).strict(),
+  sample: { space: 'small' },
+})
+
 export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails]
 
-/** Every core block: the starter library, Stripe donation links, and Custom HTML (drawn only when the admin allows custom code). */
-export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml]
+/** Every core block: the starter library, Stripe donation links, Custom HTML, and the divider and spacer. */
+export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer]
