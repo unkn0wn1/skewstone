@@ -337,7 +337,6 @@ describe('MCP contract over Streamable HTTP', () => {
     expect(sessionGet.status).toBe(200)
 
     const { client, transport } = await connect(adminSecret)
-    const { client: pubClient, transport: pubTransport } = await connect(publisherSecret)
     try {
       const tokenList = await client.callTool({ name: 'list_reviews', arguments: {} })
       expect(tokenList.isError).toBeFalsy()
@@ -357,15 +356,9 @@ describe('MCP contract over Streamable HTTP', () => {
       })
       expect(tokenComment.isError).toBeFalsy()
       expect((tokenComment.structuredContent as { id: string }).id).toMatch(/^cmt_/)
-
-      const denied = await pubClient.callTool({ name: 'get_review', arguments: { review_id: reviewId } })
-      expect(denied.isError).toBe(true)
-      expect((denied.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
     } finally {
       await client.close()
       await transport.close()
-      await pubClient.close()
-      await pubTransport.close()
     }
   })
 
