@@ -5,6 +5,8 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **Official signing key rotated.** New packages are signed with key `163f93187b8d9a6e`. Key `94a55397b13824c3` stays, so packages already published still verify. Both private keys stay outside the repository.
+
 - **MCP `set_page_details` matches chat.** One change schema covers both. MCP takes `parent_id`, `image` and `canonical` (snake_case through `mcpSnakeSchema`); chat still sends `parentId`. Both write through `applyPageOps`, so the draft is undoable. A page cannot sit inside itself, the parent must be on this site, the canonical URL must be https, and the social image must already be in this site's library. Needs `page.edit`, the same as chat. A read-only token is forbidden.
 
 - **Page OT stays GUI-only (ADR 0033).** `apply_page_ops`, `undo_page_op` and `list_page_ops` stay the editor's live transport, a deliberate exception to ADR 0005 parity. The AI writes the same drafts with the block-edit ops (`add_component`, `edit_component`, `move_component`, `remove_component`, `set_block_css`, `set_page_details`), which call the same `applyPageOps` and are undoable as content changes. `set_page_details` on MCP and in chat both set the parent, the social image and the canonical URL. `create_page` and `create_pages` set the parent when the page is created.
