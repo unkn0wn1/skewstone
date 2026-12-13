@@ -52,7 +52,7 @@ export function renderToolsDoc(): string {
     '',
     '## Tool groups (MCP)',
     '',
-    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. With a signed-in token it is role- and deny-filtered with the same \`canCallOperation\` predicate as \`list_ops\` / \`load_tools\`. Use \`list_ops\` for the cheap name index and \`describe_op\` for one full schema. Connect with \`/agent/mcp?tools=all\` or \`?tools=content,site_admin\` to list more schemas up front (still filtered). Invoke re-checks access. REST route tables are unchanged.`,
+    `MCP \`tools/list\` shows the core set by default (${CORE_MCP_TOOL_NAMES.join(', ')}), plus \`load_tools\` and \`call_tool\`. With a signed-in token it is role- and deny-filtered with the same \`canCallOperation\` predicate as \`list_ops\` / \`load_tools\`. Use \`list_ops\` for the cheap name index and \`describe_op\` for one full schema. \`/agent/mcp?tools=all\` is opt-in for every schema up front, and \`?tools=content,site_admin\` names groups (still filtered). Invoke re-checks access. REST route tables are unchanged.`,
     '',
     '| Group | What it has |',
     '| --- | --- |',

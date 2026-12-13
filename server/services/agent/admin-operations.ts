@@ -22,6 +22,7 @@ import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
 import { SOUL_CHAR_LIMIT, SOUL_RAW_MAX } from '../../../shared/soul'
+import { reason } from './schemas'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify, listAudit, jobStatus, listBackups, startBackup } from '../site-admin'
@@ -101,13 +102,6 @@ import type { SignedInAgent } from './tokens'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Inputs
-
-const reason = z
-  .string()
-  .trim()
-  .min(5, { message: 'Say why in a sentence (at least 5 characters).' })
-  .max(500)
-  .meta({ description: 'Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here.', examples: ['The owner asked in chat to turn on indexing.'] })
 
 const ident = (what: string, example: string) => z.string().trim().min(1).max(80).meta({ description: what, examples: [example] })
 const pageRef = {
@@ -491,7 +485,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'list_agent_changes', action: 'manage_settings', read: true, path: '/manage/agent/changes',
     input: z.object({
       status: z.enum(CHANGE_STATUSES).optional().meta({ description: 'Only changes in this state. Leave out for every state.', examples: ['published'] }),
-      token_id: z.string().trim().max(80).optional().meta({ description: 'Only changes made by this token.', examples: ['tok_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      token_id: z.string().trim().max(80).optional().meta({ description: 'Only changes made by this token.', examples: ['tok_01K'] }),
       limit: z.coerce.number().int().min(1).max(200).optional().meta({ description: 'How many rows to return, up to 200. Default 50.' }),
     }).strict(),
     run: (ctx, agent, input) => GuiContent.listAgentChanges(ctx, agentPrincipal(agent, 'rest'), { status: input.status, tokenId: input.token_id, limit: input.limit }),
@@ -505,26 +499,26 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'get_agent_change', action: 'manage_settings', read: true, path: '/manage/agent/changes/get',
-    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict(),
+    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01K') }).strict(),
     run: (ctx, agent, input) => GuiContent.getAgentChange(ctx, agentPrincipal(agent, 'rest'), input),
     summary: 'Read one agent change as an admin.',
     what: 'The full change, including one this token did not make. list_agent_audit does not return the change document.',
     use: 'The person asks what one agent change contains.',
     not: 'You made it yourself and have the id: get_change. You want the audit log: list_agent_audit.',
     returns: 'The change view.',
-    example: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' },
+    example: { change_id: 'chg_01K' },
     errors: { forbidden: 'Only someone who may manage settings can read another principal\'s change.', not_found: 'No change with that id.' },
   }),
   m({
     name: 'preview_agent_change', action: 'manage_settings', read: true, path: '/manage/agent/changes/preview',
-    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict(),
+    input: z.object({ change_id: ident('The change id from list_agent_changes.', 'chg_01K') }).strict(),
     run: (ctx, agent, input) => GuiContent.previewAgentChange(ctx, agentPrincipal(agent, 'rest'), input),
     summary: 'Preview an agent change for an admin.',
     what: 'Documents and diffs for the pages and site parts the change touches. This is the Settings preview, not list_agent_audit.',
     use: 'The person wants to see what an agent change would publish before deciding.',
     not: 'You want the audit log (list_agent_audit) or your own preview (preview_change).',
     returns: 'Docs and diffs.',
-    example: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' },
+    example: { change_id: 'chg_01K' },
     errors: { forbidden: 'Only someone who may manage settings can preview every agent change.', not_found: 'No change with that id.' },
   }),
   m({
@@ -552,7 +546,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     use: 'An admin asked you to apply one of the leftover proposals.', not: 'You are writing a new personality (update_soul). The proposal is not pending.',
     effect: 'LIVE. The personality changes at once.', returns: 'The saved personality view, plus `proposalId` and `status` ("approved").',
     hint: ' Not enforced, just good practice: show the person the proposed text before approving.',
-    example: { proposal_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to apply this leftover personality proposal.' },
+    example: { proposal_id: 'sp_01K', reason: 'The owner asked to apply this leftover personality proposal.' },
     errors: {
       forbidden: 'Only someone who may manage settings can approve. An editor is refused.',
       conflict: 'The proposal is stale, or the personality changed again after current_hash was taken.',
@@ -568,7 +562,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     what: 'Marks the proposal rejected. The live personality does not change.',
     use: 'An admin asked you to close a leftover proposal without using its text.', not: 'You want to change the voice (update_soul) or apply the proposal (approve_soul_proposal).',
     effect: 'LIVE. The proposal is closed. The personality is unchanged.', returns: '`proposalId`, `status` ("rejected").',
-    example: { proposal_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', note: 'Not our voice.', reason: 'The owner asked to reject this leftover proposal.' },
+    example: { proposal_id: 'sp_01K', note: 'Not our voice.', reason: 'The owner asked to reject this leftover proposal.' },
     errors: { forbidden: 'Only someone who may manage settings can reject.', invalid_state: 'The proposal is not pending.', validation_failed: 'The note is over 500 characters.' },
   }),
   m({
@@ -991,7 +985,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. A live page goes offline after the rebuild; the page is in the bin at once.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
   }),
   m({
-    name: 'restore_page_from_bin', action: 'manage_pages', path: '/manage/pages/restore', input: z.object({ page_id: ident('The page in the bin, from list_pages with deleted true.', 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0'), reason }).strict(),
+    name: 'restore_page_from_bin', action: 'manage_pages', path: '/manage/pages/restore', input: z.object({ page_id: ident('The page in the bin, from list_pages with deleted true.', 'pg_01K'), reason }).strict(),
     undo: exemptUndo('Undoes the delete_page snapshot. The undo row is that undo, not a second snapshot.'),
     run: (ctx, agent, input) => GuiContent.restorePageFromBin(ctx, agentPrincipal(agent, 'rest'), input),
     summary: 'Restore a page from the bin by undoing its delete.',
@@ -1002,7 +996,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'Needs page.restoreFromBin, as in the builder. Undoes delete_page. A free address republishes the prior live version. A taken address comes back as a draft. This op does not write its own snapshot.',
     returns: '`ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.',
     errors: { conflict: 'No undoable delete remains, or the page was published again since.' },
-    example: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to bring the events page back.' },
+    example: { page_id: 'pg_01K', reason: 'The owner asked to bring the events page back.' },
     exampleNote: 'The builder calls the same op and omits reason.',
   }),
   m({

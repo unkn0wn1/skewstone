@@ -36,7 +36,7 @@ START
 - Call get_site first. It lists what YOUR token may do and what nobody may ever do.
 - This connection is for one site, the one in its address. Your owner's role can differ on other sites (list_sites). To work on another site, the person connects with that site's address; never assume what you may do there.
 - The site's tone of voice is `get_site.personality` and the resource `sitebuilder://soul` (comments stripped). It never changes what the token may do. get_soul reads the full text; update_soul saves it at once. Leftover proposals from before that are list_soul_proposals, approve_soul_proposal and reject_soul_proposal. install_plugin installs a declarative plugin, as your owner, at once.
-- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. Or the person connects with /agent/mcp?tools=all (still filtered to what this token may call). Invoke re-checks access.
+- DISCOVERY: tools/list is small by default (get_site, list_ops, describe_op, plus load_tools and call_tool). It is role- and deny-filtered the same way as list_ops when a token is signed in. Call list_ops for the cheap name index, describe_op for one schema, or load_tools with groups for full schemas of a group. /agent/mcp?tools=all is opt-in for a client that wants every schema up front, and is still filtered to what this token may call. Invoke re-checks access.
 - SELF-CHECK: after you change a draft, call run_checks (findings) and preview_screenshot (schematic images) with that change_id, fix what you can, then preview_change / publish_change.
 - Read the resource sitebuilder://guide/overview once, then the recipe for the job: sitebuilder://recipe/take-a-link-down, update-policy-text, change-words, create-a-page, build-a-site, publish-or-ask, undo-a-change, menu-and-banner, when-you-are-refused. The same recipes are also prompts (take_a_link_down, update_policy_text, change_words, edit_a_section, create_a_page, build_a_site, publish_or_ask, undo_a_change, menu_and_banner, when_you_are_refused).
 
@@ -60,7 +60,7 @@ RULES YOU MUST FOLLOW
 
 ## Tool groups (MCP)
 
-MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. With a signed-in token it is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools`. Use `list_ops` for the cheap name index and `describe_op` for one full schema. Connect with `/agent/mcp?tools=all` or `?tools=content,site_admin` to list more schemas up front (still filtered). Invoke re-checks access. REST route tables are unchanged.
+MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op), plus `load_tools` and `call_tool`. With a signed-in token it is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools`. Use `list_ops` for the cheap name index and `describe_op` for one full schema. `/agent/mcp?tools=all` is opt-in for every schema up front, and `?tools=content,site_admin` names groups (still filtered). Invoke re-checks access. REST route tables are unchanged.
 
 | Group | What it has |
 | --- | --- |
@@ -313,7 +313,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/checks`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 
@@ -327,7 +327,7 @@ First: An open change_id from an edit tool, or a page id/address (or a chat sess
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `blocking` and `warnings` (path + message). With only change_id: also `pages[]` and `change_id`. With one page: `page_id`, `path`.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## preview_screenshot
@@ -340,7 +340,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/preview-screenshot`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `device` | one of "mobile", "tablet", "desktop" | no | A named width: mobile 390, tablet 768, desktop 1280. Leave out with no widths for desktop and mobile. |
@@ -357,7 +357,7 @@ First: An open change_id, or a page id/address (or a chat session bound to a pag
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0","device":"desktop"}
+Example: {"change_id":"chg_01K","device":"desktop"}
 ```
 
 ## list_pages
@@ -486,7 +486,7 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `part`, `doc`, `revision`, `review`, `checks`.
 Errors: not_found: No site part has that id.
-Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"site_part_id":"sp_01K"}
 ```
 
 ## list_site_part_versions
@@ -511,7 +511,7 @@ First: list_site_parts, for the id.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `items`.
-Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"site_part_id":"sp_01K"}
 ```
 
 ## edit_site_part
@@ -527,7 +527,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/site-parts/{site_part_id}/ops
 | `site_part_id` | string (max 80 chars) | yes | The site part id from list_site_parts. |
 | `base_revision` | integer (0..9007199254740991) | yes | The revision from get_site_part_doc. A save is refused if someone else changed it since. |
 | `ops` | array | yes | Exactly one replace of the whole draft. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -540,7 +540,7 @@ Effect: Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. 
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.
 Errors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.
-Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","base_revision":1,"ops":[{"op":"replace","doc":{"schemaVersion":1,"items":[]}}],"reason":"The owner asked to clear the menu draft."}
+Example: {"site_part_id":"sp_01K","base_revision":1,"ops":[{"op":"replace","doc":{"schemaVersion":1,"items":[]}}],"reason":"The owner asked to clear the menu draft."}
 ```
 
 ## list_components
@@ -710,7 +710,7 @@ First: A change id from an edit tool or list_changes.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## preview_change
@@ -735,7 +735,7 @@ First: An open change.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## edit_text
@@ -752,13 +752,13 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/text`.
 | `replace` | string (max 2000 chars) | yes | What to put instead. Use an empty string to delete the words. Plain text only: markdown and HTML are not interpreted. |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
-| `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
-| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
+| `everywhere` | boolean | no | True: every page, and the header, footer, menus and banner. Not together with page_id or path. Also pass expected_matches. |
+| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. A different count changes nothing and returns match_count_mismatch with the real list. |
+| `skip_blocked` | boolean | no | Default false. A page being published stops the whole edit and names that page. True skips those pages and lists them in skipped. |
 | `case_sensitive` | boolean (default true) | no | Default true. |
 | `whole_word` | boolean (default false) | no | Default false. True matches only whole words (so "cat" does not match "category"). |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -767,7 +767,7 @@ Replace words on one page, or everywhere on the site. Finds the exact words (cas
 Use when: A phone number, name, date, price or sentence must change. Updating a policy where one phrase changes.
 Not when: You are adding a whole new paragraph or section of text: use insert_rich_text. You are changing or removing a link address: use replace_link or remove_link; the words on the link are not the address. The words are split by bold or a link: change each part, or use insert_rich_text or edit_component.
 First: Run search_content so you know the real count and wording. Say where: page_id or path, or everywhere: true with expected_matches.
-Effect: Replaces text in the matching places. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).
+Effect: Replaces text in the matching places. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).
 Who: Draft tokens. Rule action: "edit_text".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Errors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.
@@ -788,12 +788,12 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/remove-link`.
 | `match` | one of "exact", "prefix", "domain" (default "exact") | no | "exact" (default): the link must be the same address (ignoring http/https, "www.", a trailing slash and upper/lower case in the domain). "prefix": the link must start with the address you give, for example https://example.org/old/ matches everything under /old/. "domain": every link to that domain, whatever the path; give just the domain, for example example.org. |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
-| `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
-| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
+| `everywhere` | boolean | no | True: every page, and the header, footer, menus and banner. Not together with page_id or path. Also pass expected_matches. |
+| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. A different count changes nothing and returns match_count_mismatch with the real list. |
+| `skip_blocked` | boolean | no | Default false. A page being published stops the whole edit and names that page. True skips those pages and lists them in skipped. |
 | `skip_unremovable` | boolean | no | Default false. Some links cannot be removed on their own, for example a section that requires its button, or a menu item that has sub-items. By default that stops the edit and lists them. Set true to remove the others and list these in `could_not_remove` (the result then says `complete: false`). |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -802,7 +802,7 @@ Take a link down: remove every link to an address on a page or the whole site. F
 Use when: The person says "take this link down", "remove the link to X", "that partner is gone". A page or site you linked to no longer exists.
 Not when: The link should point somewhere else: use replace_link. You want to delete a whole section or page: use remove_component. Agents cannot delete pages. You are removing the words as well: use edit_text.
 First: Run find_links and pass its `total` as expected_matches. Choose `match`: "exact" for one address, "domain" for a whole site.
-Effect: Removes the links. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
+Effect: Removes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
 Who: Draft tokens. Rule action: "remove_link".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.could_not_remove` lists links left in place and `result.complete` says whether every link went.
 Errors: validation_failed: Some links cannot be removed on their own. Read `could_not_remove`. Remove the section (remove_component), remove the menu item (remove_menu_item), or point the link elsewhere (replace_link). Or call again with skip_unremovable: true to remove the rest and tell the person about these. no_matches: No link matches. Run find_links with other match settings.
@@ -824,11 +824,11 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/replace-link`.
 | `match` | one of "exact", "prefix", "domain" (default "exact") | no | "exact" (default): the link must be the same address (ignoring http/https, "www.", a trailing slash and upper/lower case in the domain). "prefix": the link must start with the address you give, for example https://example.org/old/ matches everything under /old/. "domain": every link to that domain, whatever the path; give just the domain, for example example.org. |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
-| `everywhere` | boolean | no | Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed. |
-| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended. |
-| `skip_blocked` | boolean | no | Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `everywhere` | boolean | no | True: every page, and the header, footer, menus and banner. Not together with page_id or path. Also pass expected_matches. |
+| `expected_matches` | integer (0..10000) | no | How many matches you expect, from search_content or find_links. A different count changes nothing and returns match_count_mismatch with the real list. |
+| `skip_blocked` | boolean | no | Default false. A page being published stops the whole edit and names that page. True skips those pages and lists them in skipped. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -837,7 +837,7 @@ Point every link to one address at a different address. Changes where matching l
 Use when: A page moved, a partner changed their address, or a donate link moved. A link cannot be removed (a required button) but is wrong.
 Not when: The link should disappear: use remove_link.
 First: Run find_links and pass its total as expected_matches. The new address must be a real address. Do not invent one.
-Effect: Changes the links. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).
+Effect: Changes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).
 Who: Draft tokens. Rule action: "add_link".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Example: {"url":"https://old.example.org/donate","new_url":"https://new.example.org/donate","everywhere":true,"expected_matches":3,"reason":"The partner moved their donate page."}
@@ -859,8 +859,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/insert-rich-text`.
 | `prop` | string (default "content", max 60 chars) | no | Which prop of the section holds the rich text. Default "content", which is right for "RichText" sections. get_page lists rich-text props under `rich_text[].prop`. |
 | `markdown` | string (max 20000 chars) | yes | The text to add, in simple markdown: blank lines separate paragraphs; "## Heading" (## ### ####); lines starting "- " are bullets; lines starting "1. " are numbered; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables). |
 | `position` | any (default "end") | no | "end" (default) adds after the existing text; "start" adds before it; { "after_text": "some words" } adds after the first paragraph, heading or list that contains those words. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -869,7 +869,7 @@ Add paragraphs, headings or lists to a text section, written in simple markdown.
 Use when: "Update the privacy policy to say we use X": add a paragraph or section. Adding a bullet list or a heading.
 Not when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).
 First: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.
-Effect: Adds the text. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Adds the text. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_text".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.
 Example: {"path":"/privacy","block_id":"b_k3j9x2ab","markdown":"## Analytics\n\nWe use Plausible analytics. It sets no cookies and does not identify you.","position":"end","reason":"The owner asked to add our analytics provider to the privacy policy."}
@@ -890,8 +890,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/component`.
 | `block_id` | string (max 40 chars) | yes | The section to change: its `block_id` from get_page. |
 | `props` | object (default {}) | no | Props to set, as a JSON object. Only the props you send are changed; others stay. A prop you send replaces the whole prop (for an array, send the whole new array). Shapes: see list_components, `props_schema`. |
 | `unset` | array | no | Names of optional props to remove. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -900,11 +900,11 @@ Change props of one section, for example a heading, button or list of cards. Set
 Use when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.
 Not when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS on one section: use set_block_css. A css key in props or unset is refused. Site-wide CSS or defaults for a section type: use edit_brand or set_component_style.
 First: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.
-Effect: Changes the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Changes the section. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Errors: validation_failed: The new props are not valid for this section. `error.fields` says which. Fix and call again.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","block_id":"b_k3j9x2ab","props":{"heading":"Help us this winter"},"reason":"The owner asked to reword the heading."}
+Example: {"page_id":"pg_01K","block_id":"b_k3j9x2ab","props":{"heading":"Help us this winter"},"reason":"The owner asked to reword the heading."}
 ```
 
 ## set_block_css
@@ -921,8 +921,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/block-css`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section: its `block_id` from get_page. |
 | `css` | string (max 8192 chars) | yes | The custom CSS for this section. Blank removes it. It is checked on save and, once published, scoped to this section. Site-wide CSS is the brand's customCss (edit_brand). |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -931,11 +931,11 @@ Set or clear the custom CSS on one section. Saves the CSS you give on that secti
 Use when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.
 Not when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.
 First: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).
-Effect: Sets the section CSS. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.
+Effect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.
 Who: Draft tokens. Rule action: "edit_css".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Errors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","block_id":"b_k3j9x2ab","css":"a { text-underline-offset: 0.15em; }","reason":"The owner asked for links in this section to sit a little further from the words."}
+Example: {"page_id":"pg_01K","block_id":"b_k3j9x2ab","css":"a { text-underline-offset: 0.15em; }","reason":"The owner asked for links in this section to sit a little further from the words."}
 ```
 
 ## add_component
@@ -954,8 +954,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/add-component`.
 | `props` | object (default {}) | no | The props for the new section, matching `props_schema` from list_components. Required props must be present. |
 | `after_block_id` | string (max 40 chars) | no | Put the new section after this section (its block_id). Give this or `index`; if neither, it goes at the end. |
 | `index` | integer (0..100) | no | Position from the top, starting at 0. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -964,7 +964,7 @@ Add a section to a page. Adds a new section of the given type with the given pro
 Use when: The person asks for a new block of content on an existing page.
 Not when: Adding a whole new page: create_page. Adding words to an existing text section: insert_rich_text. Building a whole new page: create_page.
 First: list_components for the type and props_schema. list_page_types or get_page to check the page type allows the section.
-Effect: Adds the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Adds the section. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.
 Example: {"path":"/about","type":"RichText","props":{"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Our story starts in 1998."}]}]}},"reason":"The owner asked for a short story section."}
@@ -983,8 +983,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/remove-component`.
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section to remove: its `block_id` from get_page. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -993,7 +993,7 @@ Remove one section from a page. Removes the section from the draft. The page mus
 Use when: A whole section must go, for example a call-to-action pointing at something that no longer exists.
 Not when: Only a link or some words must go: remove_link or edit_text.
 First: get_page for the block_id.
-Effect: Removes the section. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
+Effect: Removes the section. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Example: {"path":"/events","block_id":"b_k3j9x2ab","reason":"The event is cancelled, so the sign-up section should go."}
@@ -1013,8 +1013,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/move-component`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section to move: its `block_id` from get_page. |
 | `to_index` | integer (0..100) | yes | Where it should end up, from the top, starting at 0. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1023,7 +1023,7 @@ Move a section up or down a page. Moves the section to a new position.
 Use when: The person wants the order changed.
 Not when: You only need to move a section that is already in the right place.
 First: get_page for the block_id and the current order.
-Effect: Reorders the page. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Reorders the page. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Example: {"path":"/about","block_id":"b_k3j9x2ab","to_index":0,"reason":"The owner wants the story at the top."}
@@ -1046,8 +1046,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/page-details`.
 | `seo_title` | any | no | Search-engine title, up to 70 characters. null clears it (the page title is used). |
 | `seo_description` | any | no | Search-engine description, up to 160 characters. null clears it. |
 | `noindex` | boolean | no | True asks search engines not to list the page. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1056,7 +1056,7 @@ Change a page's title, address, or search-engine title and description. Changes 
 Use when: The title or search description needs updating. A page address must change (a redirect is added on publish).
 Not when: Changing the words inside the page: edit_text.
 First: Changing an address breaks links by hand-typed address elsewhere; run find_links first.
-Effect: Changes the details. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Changes the details. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_page_details".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Example: {"path":"/privacy","seo_description":"How we look after your information.","reason":"The owner asked for a better search description."}
@@ -1077,8 +1077,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/create-page`.
 | `slug` | string (max 80 chars) | no | The address ending, for example "volunteers". "" (empty) makes the home page (/). Default: made from the title. |
 | `parent_path` | string (max 300 chars) | no | The address of the page this one sits under, for example "/about". Leave out for the top level. |
 | `sections` | array (default []) | no | The sections to start the page with, in order, each { "type", "props" } as for add_component. Leave empty for just the page type's starting sections. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1087,7 +1087,7 @@ Create a new page as a draft. Creates a page of a page type with optional starti
 Use when: The person asks for a new page.
 Not when: The page already exists: use get_page and edit it.
 First: list_page_types for the page_type. list_pages in case a similar page exists.
-Effect: Creates the page. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). An agent has no tool to unpublish or delete a page afterwards: use discard_change before publishing, undo_change after, or ask an admin.
+Effect: Creates the page. DRAFT, inside a change, until publish_change. An agent has no tool to unpublish or delete a page afterwards: use discard_change before publishing, undo_change after, or ask an admin.
 Who: Draft tokens. Rule action: "create_page".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.page_id` and `result.path`.
 Example: {"title":"Our volunteers","page_type":"standard","sections":[{"type":"RichText","props":{"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Thank you to everyone who gives their time."}]}]}}}],"reason":"The owner asked for a volunteers page."}
@@ -1104,8 +1104,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/create-pages`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `pages` | array | yes | The pages to create, in order, 1 to 12. All of them are created in ONE change, or none are. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1114,7 +1114,7 @@ Build several new pages (and menu entries) as one draft change. Creates 1 to 12 
 Use when: The person asks for a site, a section or more than one new page. You want the person to review the whole set together.
 Not when: Only one page is needed: use create_page. The pages already exist: edit them. A page needs a donation form or embed that is not registered yet: register it first with create_embed (site_ops tools), then use its id in a DonationEmbed or Embed section. list_embeds shows the ones already registered.
 First: get_site, list_page_types, list_components and list_pages (no duplicates). Agree titles, order and menu entries with the person.
-Effect: Creates the pages, and edits a menu if you asked for menu entries. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Only an admin can delete a page afterwards. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
+Effect: Creates the pages, and edits a menu if you asked for menu entries. DRAFT, inside a change, until publish_change. Only an admin can delete a page afterwards. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
 Who: Draft tokens. Rule action: "create_page".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.pages_created` (each with ref, page_id, path, title and added_to_menu), `result.menus_edited`.
 Errors: validation_failed: Nothing was created. The message names the page and the problem. Fix it and send the whole list again.
@@ -1135,8 +1135,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/remove-item`.
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
 | `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `remove_children` | boolean | no | Default false. If the item has sub-items you must set true to remove them with it. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1145,7 +1145,7 @@ Remove an item from a menu. Removes a menu item by id or by its words. Items wit
 Use when: A menu entry should disappear.
 Not when: You are taking a link down everywhere: remove_link does menus too.
 First: get_site_part with kind "menu" for ids.
-Effect: Removes the menu item. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Menus show on every page. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
+Effect: Removes the menu item. DRAFT, inside a change, until publish_change. Menus show on every page. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.
 Example: {"label":"Shop","reason":"The shop has closed."}
@@ -1167,8 +1167,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/add-item`.
 | `page_id` | string (max 80 chars) | no | A page on this site to link to (follows the page if its address changes). Give this or `url`. |
 | `parent_item_id` | string (max 40 chars) | no | Put it inside this item as a sub-item (the parent's id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items. |
 | `position` | integer (0..12) | no | Position among its siblings, starting at 0. Default: the end. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1177,7 +1177,7 @@ Add an item to a menu. Adds a top-level item or a sub-item that links to an addr
 Use when: A new page needs a menu entry.
 Not when: The menu already has it (get_site_part first).
 First: The page exists (list_pages) or you have the exact address.
-Effect: Adds the item. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Adds the item. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.
 Example: {"label":"Volunteers","url":"/volunteers","reason":"The owner asked for a menu entry for the new page."}
@@ -1197,8 +1197,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/rename-item`.
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
 | `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `new_label` | string (max 40 chars) | yes | The new words (1 to 40 characters). |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1207,7 +1207,7 @@ Change the words on a menu item. Changes the label only. The link stays.
 Use when: A menu item needs new words.
 Not when: The link must change: remove it and add it again, or use replace_link.
 First: get_site_part with kind "menu" for ids.
-Effect: Renames the item. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Renames the item. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.
 Example: {"label":"Donate","new_label":"Give","reason":"The owner prefers \"Give\"."}
@@ -1228,8 +1228,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/set-tile`.
 | `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `featured` | boolean | no | True shows this sub-item as a photo tile in the mega menu. False removes that flag. Leave out to keep it. At most 5 tiles per menu item. |
 | `image` | any | no | The tile photo: { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. Alt text is required unless decorative is true. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1238,10 +1238,10 @@ Set or clear a photo tile on a mega-menu sub-item. Sets the featured flag and th
 Use when: The person wants a photo tile in the mega menu, or wants one taken down.
 Not when: The header is not mega, or this is not the header's menu. Adding, removing or renaming the item itself.
 First: get_site_part for the header (style and menu) and for the sub-item id. list_media for a real media id. Alt text must describe the photo, unless it is decorative.
-Effect: Sets the tile. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Sets the tile. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.
-Example: {"item_id":"b_tile0001","featured":true,"image":{"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","alt":"A row of kennels in the rescue yard."},"reason":"The owner asked for a photo tile on Kennel in the mega menu."}
+Example: {"item_id":"b_tile0001","featured":true,"image":{"media_id":"med_01K","alt":"A row of kennels in the rescue yard."},"reason":"The owner asked for a photo tile on Kennel in the mega menu."}
 ```
 
 ## set_banner
@@ -1258,8 +1258,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/banner`.
 | `message` | string (max 160 chars) | no | The banner words, up to 160 characters. Plain text. |
 | `link` | any | no | A link on the banner: { "label": "Read more", "url": "https://..." } or { "label": ..., "page_id": ... }. Optional icon "heart". null removes the link. |
 | `tone` | one of "info", "urgent", "celebrate", "accent" | no | The look: "info" (calm), "urgent", "celebrate" or "accent". |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1268,7 +1268,7 @@ Show, change or hide the site-wide banner. Changes the banner that shows on ever
 Use when: A closure, emergency or news notice must go up or come down.
 Not when: The notice belongs on one page only: use edit_text or add_component.
 First: Words must come from the person. Do not invent opening hours, dates or claims.
-Effect: Changes the banner. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Changes the banner. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_banner".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.banner_now`.
 Example: {"enabled":true,"message":"Our shop is closed on Monday for the bank holiday.","tone":"info","reason":"The owner asked for a closure notice."}
@@ -1291,8 +1291,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 | `style` | one of "simple", "centred", "mega", "hamburger" | no | The header layout: "simple" (Logo and links in a row, with dropdowns for sub-items.) "centred" (Logo above the menu, centred.) "mega" (Wide dropdown panels for sub-items, still from the same menu tree.) "hamburger" (A Menu button on every screen, including computers.) Leave out to keep it. |
 | `appearance` | one of "light", "dark" | no | "light" is the bar on the page background. "dark" is the bar on the brand's dark ink colour with light text. Leave out to keep it. |
 | `menu_key` | string (max 40 chars) | no | The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1301,10 +1301,10 @@ Change the header: its button (Donate, Give), the heart, the small link, see-thr
 Use when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.
 Not when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.
 First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.
-Effect: Changes the header. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Changes the header. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_header".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.
-Example: {"button":{"label":"Give food","page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","icon":"heart"},"over_hero":true,"reason":"The owner asked for a Give food button with a heart, over the hero."}
+Example: {"button":{"label":"Give food","page_id":"pg_01K","icon":"heart"},"over_hero":true,"reason":"The owner asked for a Give food button with a heart, over the hero."}
 ```
 
 ## set_footer
@@ -1329,8 +1329,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 | `links_title` | any | no | Heading over the links column. null or "" removes it. |
 | `legal_text` | any | no | The small print line, for example "© 2026 Example Charity". null or "" removes it. |
 | `charity_number` | any | no | The registered charity number, exactly as the person gave it. null or "" removes it. |
-| `change_id` | string (max 80 chars) | no | An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1339,7 +1339,7 @@ Change the footer words, contact, social links, tagline, layout, appearance (lig
 Use when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.
 Not when: A link in the footer links column: those are a menu (get_site_part kind "footer" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.
 First: get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.
-Effect: Changes the footer. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Changes the footer. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_footer".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.
 Example: {"contact":{"phone":"+91 98290 00000"},"reason":"The owner gave the new helpline number for the footer."}
@@ -1396,7 +1396,7 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `media`, `preview`, `renditions`, `crops` and `usedOn`.
 Errors: not_found: No file has that id. forbidden: You may not read media.
-Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"media_id":"med_01K"}
 ```
 
 ## import_media
@@ -1415,7 +1415,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/imports`.
 | `filename` | string (max 120 chars) | no | A file name to show in the library. Default: the last part of the address. |
 | `focal` | object | no | Point to keep in view when the photo is cropped to fit (the subject), in percent from the top-left. |
 | `items` | array | no | Up to 25 photos, each { url, alt or decorative, filename?, focal? }. Instead of url. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1442,7 +1442,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/uploads`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `files` | array | yes | 1 to 20 files, under 20 MB together. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1470,7 +1470,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/focal-point`
 | --- | --- | --- | --- |
 | `media_id` | string (max 80 chars) | yes | The media_id from list_media, upload_media or get_media_import. |
 | `focal` | any | yes | { x, y } percent, or null for the centre. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1482,7 +1482,7 @@ First: list_media or get_page, for the media_id.
 Effect: DRAFT tokens, no rule or approval. Saved and audited at once; live pages use it after their next publish.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `media` (as in list_media, with `focal`) and a `note`.
-Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","focal":{"x":50,"y":30},"reason":"Faces were cut off in the hero."}
+Example: {"media_id":"med_01K","focal":{"x":50,"y":30},"reason":"Faces were cut off in the hero."}
 ```
 
 ## get_media_import
@@ -1507,7 +1507,7 @@ First: import_media, for the import_id.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.
-Example: {"import_id":"job_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"import_id":"job_01K"}
 ```
 
 ## set_alt_text
@@ -1523,7 +1523,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/alt`.
 | `media_id` | string (max 80 chars) | yes | The media_id from list_media or get_media_import. |
 | `alt` | string (max 250 chars) | no | What the photo shows, for people who cannot see it, in one plain sentence (up to 250 characters). Describe only what is visible. Required unless decorative is true. |
 | `decorative` | boolean | no | True if the photo adds nothing for someone who cannot see it (a pattern, a texture). Then no alt text is needed. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1535,7 +1535,7 @@ First: list_media or get_page, for the media_id.
 Effect: Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The new text is saved on the photo straight away and audited. Live pages show it after their next publish.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `media` (as in list_media) and a `note`.
-Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","alt":"Volunteers lifting a cow onto a stretcher.","reason":"The owner described the photo for its alt text."}
+Example: {"media_id":"med_01K","alt":"Volunteers lifting a cow onto a stretcher.","reason":"The owner described the photo for its alt text."}
 ```
 
 ## approve_media_crop
@@ -1552,7 +1552,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/crop`.
 | `ratio` | string | yes | Aspect ratio, like 16:9 or 1:1. |
 | `breakpoint` | one of "all", "mobile", "desktop" (default "all") | no | Which layout the crop is for: all (default), mobile, or desktop. |
 | `rect` | object | yes | Crop rectangle on the stored upright image. It must match ratio (about 2%) and stay inside the photo. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1564,7 +1564,7 @@ First: list_media or get_media_import, for the media_id and the photo size.
 Effect: Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The crop is saved at once and audited. Live pages use the new renditions after their next publish. Undo with undo_change.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `cropId` and `jobId` (the rendition job).
-Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","ratio":"16:9","breakpoint":"all","rect":{"x":0,"y":120,"width":1600,"height":900},"reason":"The hero needs a wide crop of the field."}
+Example: {"media_id":"med_01K","ratio":"16:9","breakpoint":"all","rect":{"x":0,"y":120,"width":1600,"height":900},"reason":"The hero needs a wide crop of the field."}
 ```
 
 ## suggest_media_alt
@@ -1578,7 +1578,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/suggest-alt`
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `media_id` | string (max 80 chars) | yes | The media_id from list_media, upload_media or get_media_import. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1590,7 +1590,7 @@ First: list_media, for the media_id.
 Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.
-Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The photo has no alt text."}
+Example: {"media_id":"med_01K","reason":"The photo has no alt text."}
 ```
 
 ## suggest_media_alt_batch
@@ -1605,7 +1605,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/suggest-alt`.
 | --- | --- | --- | --- |
 | `ids` | array | no | Media ids to suggest for, at most 20. Leave out to take ready images that still need alt text. |
 | `limit` | integer (1..20) | no | How many to suggest, at most 20. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1617,7 +1617,7 @@ First: list_media, if you want to choose the ids.
 Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `items` (one suggestion each) and `remaining` (how many were not included).
-Example: {"ids":["med_01KABCDEFGHJKMNPQRSTVWXYZ0"],"limit":5,"reason":"Fill missing alt text for the library."}
+Example: {"ids":["med_01K"],"limit":5,"reason":"Fill missing alt text for the library."}
 ```
 
 ## start_page_brief
@@ -1631,7 +1631,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `prompt` | string (max 4000 chars) | yes | What the new page is for, in the person's words. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1668,7 +1668,7 @@ First: A brief id from start_page_brief.
 Effect: Nothing changes. Safe to call at any time. Needs page.edit, as in the builder.
 Who: Read-only tokens too.
 Returns: `id`, `state`, and `question`, `plan` or `pageId` when set.
-Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"brief_id":"pbr_01K"}
 ```
 
 ## answer_page_brief
@@ -1686,7 +1686,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs/{brief_id}/answer
 | `prompt` | string (max 280 chars) | no | The question text, if you still have it. |
 | `chip` | string (max 80 chars) | no | A suggested answer the person chose. |
 | `text` | string (max 2000 chars) | no | The person's own words. Give chip or text. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1698,7 +1698,7 @@ First: The brief id and a chip or the person's text.
 Effect: Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the answer. Nothing is published. Undo does not apply.
 Who: Draft tokens. Rule action: "create_page".
 Returns: `state`, and `question` or `plan`.
-Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0","question_id":"cta","chip":"Give through our donation form","reason":"The owner chose the donation form."}
+Example: {"brief_id":"pbr_01K","question_id":"cta","chip":"Give through our donation form","reason":"The owner chose the donation form."}
 ```
 
 ## build_page_brief
@@ -1714,7 +1714,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/page-briefs/{brief_id}/build`
 | `brief_id` | string (max 80 chars) | yes | The brief id. The brief must already have a plan. |
 | `save_as_template` | boolean | no | Also save a draft page type. Needs template.edit, same as define_page_type. Ignored otherwise. |
 | `sections` | array | no | Plan sections to keep, in order. Leave out to build the whole plan. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1723,10 +1723,10 @@ Build a draft page from a page brief. Creates the page the same way create_page 
 Use when: The person confirmed the plan.
 Not when: No plan yet: answer_page_brief first. You want it live now: publish_change after.
 First: A brief whose state is planned.
-Effect: Creates the page. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change). Undo matches create_page. A saved type matches define_page_type.
+Effect: Creates the page. DRAFT, inside a change, until publish_change. Undo matches create_page. A saved type matches define_page_type.
 Who: Draft tokens. Rule action: "create_page".
 Returns: `state` `built`, `pageId`, `templateId` when a type was saved, and `changeId`.
-Example: {"brief_id":"pbr_01KABCDEFGHJKMNPQRSTVWXYZ0","save_as_template":false,"reason":"The owner confirmed the plan."}
+Example: {"brief_id":"pbr_01K","save_as_template":false,"reason":"The owner confirmed the plan."}
 ```
 
 ## list_notifications
@@ -1776,7 +1776,7 @@ Effect: LIVE. The public site changes within seconds, the audit log records the 
 Who: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.published` (true = going live).
 Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## publish_page
@@ -1792,7 +1792,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/pages/{page_id}/publish`.
 | `page_id` | string (max 80 chars) | yes | The page to publish. |
 | `note` | string (max 1000 chars) | no | A short note stored on the publish. |
 | `override_reason` | string (max 500 chars) | no | Why you are publishing past a check. Same note as Publish anyway in the builder. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1804,7 +1804,7 @@ First: The page exists and the person asked for it to go live.
 Effect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to publish the events page."}
+Example: {"page_id":"pg_01K","reason":"The owner asked to publish the events page."}
 ```
 
 ## publish_site_part
@@ -1819,7 +1819,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/site-parts/{site_part_id}/pu
 | --- | --- | --- | --- |
 | `site_part_id` | string (max 80 chars) | yes | The menu, header, footer or banner to publish. |
 | `note` | string (max 1000 chars) | no | A short note stored on the publish. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1831,7 +1831,7 @@ First: The site part exists and the person asked for it to go live.
 Effect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
-Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to publish the new banner."}
+Example: {"site_part_id":"sp_01K","reason":"The owner asked to publish the new banner."}
 ```
 
 ## get_page_version
@@ -1857,7 +1857,7 @@ First: list_page_versions, for the version id.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `version` (id, number, kind, summary, createdAt) and `doc`.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","version_id":"ver_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"page_id":"pg_01K","version_id":"ver_01K"}
 ```
 
 ## checkpoint_page
@@ -1872,7 +1872,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/pages/{page_id}/checkpoint`.
 | --- | --- | --- | --- |
 | `page_id` | string (max 80 chars) | yes | The page to checkpoint. |
 | `summary` | string (max 200 chars) | yes | Name for this checkpoint, shown in the history rail. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1884,7 +1884,7 @@ First: The page exists.
 Effect: Needs DRAFT access and page.edit, as in the builder. Seals a checkpoint. The live page is unchanged. Undo does not apply.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: `versionId`.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","summary":"Before the fair","reason":"The owner asked to mark this draft."}
+Example: {"page_id":"pg_01K","summary":"Before the fair","reason":"The owner asked to mark this draft."}
 ```
 
 ## list_reviews
@@ -1935,7 +1935,7 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `review`, `target`, `doc`, `comments`, and names.
 Errors: forbidden: This record is not yours, and you may not read the publish log. not_found: No record with that id.
-Example: {"review_id":"rev_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"review_id":"rev_01K"}
 ```
 
 ## add_review_comment
@@ -1951,7 +1951,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/reviews/{review_id}/comments`
 | `review_id` | string (max 80 chars) | yes | The publish record id from list_reviews. |
 | `body` | string (max 2000 chars) | yes | The comment, as the person asked you to write it. |
 | `block_id` | string (max 32 chars) | no | A block id on the published document, when the comment is about one block. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -1964,7 +1964,7 @@ Effect: Needs DRAFT access and page.edit, as in the builder. Stores a comment. T
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: `id`.
 Errors: forbidden: This record is not yours, and you may not read the publish log.
-Example: {"review_id":"rev_01KABCDEFGHJKMNPQRSTVWXYZ0","body":"The heading is the line we agreed.","reason":"The owner asked to note that on the publish."}
+Example: {"review_id":"rev_01K","body":"The heading is the line we agreed.","reason":"The owner asked to note that on the publish."}
 ```
 
 ## discard_change
@@ -1991,7 +1991,7 @@ Effect: Only drafts change. The live site is never touched.
 Who: Draft tokens, own changes only.
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).
 Errors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## undo_change
@@ -2005,7 +2005,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/{change_id}/undo`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `change_id` | string (max 80 chars) | yes | The change to act on: the `change.id` returned by an edit tool. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2018,7 +2018,7 @@ Effect: LIVE within seconds. The original change becomes "undone" once the undo 
 Who: Draft tokens. Rule action: "undo_change".
 Returns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).
 Errors: conflict: The page has changed since. Run get_page, tell the person, and make the fix with edit tools instead. invalid_state: Only published changes can be undone, and only once.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner said the event is back on, so the link should return."}
+Example: {"change_id":"chg_01K","reason":"The owner said the event is back on, so the link should return."}
 ```
 
 ## preview_links_status
@@ -2091,7 +2091,7 @@ Create a preview link. Read-only pinned draft link for a page (publisher+) or ch
 Use when: Someone without a builder login must see a draft.
 Not when: No unpublished changes. Feature off (preview_links_status).
 First: Draft page id or open change id.
-Effect: Creates a share link on the preview host. It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).
+Effect: Creates a share link on the preview host. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_sections".
 Returns: `link` and `url` (url only here).
 Example: {"subject_type":"page","subject_id":"pg_01K...","days":7,"label":"Trustees"}
@@ -2155,7 +2155,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2164,7 +2164,7 @@ Change site settings: name, public domain, title pattern, tracking, SEO, AI, mai
 Use when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.
 Not when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).
 Effect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: The settings as get_settings returns them, plus `rebuilding`.
 Example: {"patch":{"seo":{"allow_indexing":true}},"reason":"The owner asked to let search engines index the site."}
 ```
@@ -2206,7 +2206,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/domains/change`.
 | `id` | string (max 80 chars) | no | The domain id from list_domains. Needed for confirm, fail, primary and remove. |
 | `hostname` | string (max 253 chars) | no | The address to add, like www.example.org. Used when change is add. |
 | `fail_reason` | string (max 300 chars) | no | When change is fail, the note stored on the address. Leave out for the default note. This is not the audit reason. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2215,7 +2215,7 @@ Add, confirm, fail, make primary, or remove a site address. The same changes as 
 Use when: The person asked to add an address, choose the primary, or remove one on this site.
 Not when: You want another site (connect to its address) or the Settings, General public domain (update_settings).
 Effect: LIVE. The address list and the edge config change at once. Not undoable. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: The domain list, as list_domains returns it.
 Errors: forbidden: Only someone who may manage settings can change domains. Confirm and fail also need the operator flag, for a person and for a token. invalid_state: This site's address is set in Settings, General, or the address is not in a state that allows this change. validation_failed: The hostname is missing, too long, or not allowed (for example a built-in address).
 Example: {"change":"add","hostname":"www.harbour.example","reason":"The owner asked to add this address."}
@@ -2255,7 +2255,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 | --- | --- | --- | --- |
 | `name` | string (max 120 chars) | yes | A name, in plain words. |
 | `slug` | string (max 48 chars) | no | Leave out to derive it from the name. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2264,7 +2264,7 @@ Operator only: create a new site. As Settings, Sites: a new empty site, your own
 Use when: An operator asked for a new site.
 Not when: The owner is not an operator (it refuses).
 Effect: LIVE. The site exists at once. Not undoable.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "operator" closes it.
+Who: Draft tokens. Rule action: "operator".
 Returns: `siteId`, `slug`.
 Example: {"name":"Harbour Trust","reason":"The owner asked for a site for the Harbour Trust."}
 ```
@@ -2281,7 +2281,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/secrets`.
 | --- | --- | --- | --- |
 | `name` | one of "ai_api_key", "cloudflare_token", "google_oauth_client_secret" | yes | A name, in plain words. |
 | `value` | string (max 4000 chars) | yes | The new secret value. It is stored encrypted and can never be read back. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2290,7 +2290,7 @@ Store an API key or secret (write-only). It can never be read back. Stores ai_ap
 Use when: The person gave you a key and asked you to save it.
 Not when: You want to read a secret. That is not possible, by design.
 Effect: LIVE. The secret is replaced at once. Not enforced, just good practice: prefer that the person types a secret into Settings themselves, because anything you are given passes through this chat.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `{ ok: true }`.
 Example: {"name":"cloudflare_token","value":"<the key the person gave you>","reason":"The owner asked to connect Cloudflare cache purging."}
 ```
@@ -2305,8 +2305,8 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 9,000 characters; the raw text can be at most 200,000. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 39,000 characters; the raw text can be at most 200,000. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2315,7 +2315,7 @@ Change the AI personality (tone of voice) the builder assistant uses. Saves new 
 Use when: The person asked to change how the assistant sounds.
 Not when: You want to change permissions or any other setting.
 Effect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `stripped_length`, `limit`, `is_default`.
 Errors: validation_failed: The text is over the limit. The message names the count and the limit.
 Example: {"text":"Be warm and brief. Use British spelling.","reason":"The owner asked for a warmer, shorter voice."}
@@ -2419,7 +2419,7 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: The change view.
 Errors: forbidden: Only someone who may manage settings can read another principal's change. not_found: No change with that id.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## preview_agent_change
@@ -2444,7 +2444,7 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: Docs and diffs.
 Errors: forbidden: Only someone who may manage settings can preview every agent change. not_found: No change with that id.
-Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+Example: {"change_id":"chg_01K"}
 ```
 
 ## get_soul
@@ -2504,7 +2504,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul/proposals/approve`.
 | `proposal_id` | string (max 80 chars) | yes | The proposal id from list_soul_proposals. |
 | `overwrite` | boolean | no | True only after you have read the diff against the current personality and still want this text. |
 | `current_hash` | any | no | currentHash from list_soul_proposals. Send it with overwrite so a change made after you looked is not overwritten. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2513,10 +2513,10 @@ Approve a leftover AI personality proposal. Saves the proposed text as the perso
 Use when: An admin asked you to apply one of the leftover proposals.
 Not when: You are writing a new personality (update_soul). The proposal is not pending.
 Effect: LIVE. The personality changes at once. Not enforced, just good practice: show the person the proposed text before approving.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: The saved personality view, plus `proposalId` and `status` ("approved").
 Errors: forbidden: Only someone who may manage settings can approve. An editor is refused. conflict: The proposal is stale, or the personality changed again after current_hash was taken. invalid_state: The proposal is not pending. validation_failed: The proposed text is over the personality limit.
-Example: {"proposal_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to apply this leftover personality proposal."}
+Example: {"proposal_id":"sp_01K","reason":"The owner asked to apply this leftover personality proposal."}
 ```
 
 ## reject_soul_proposal
@@ -2531,7 +2531,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul/proposals/reject`.
 | --- | --- | --- | --- |
 | `proposal_id` | string (max 80 chars) | yes | The proposal id from list_soul_proposals. |
 | `note` | string (max 500 chars) | no | Optional note stored with the rejection, under 500 characters. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2540,10 +2540,10 @@ Reject a leftover AI personality proposal. Marks the proposal rejected. The live
 Use when: An admin asked you to close a leftover proposal without using its text.
 Not when: You want to change the voice (update_soul) or apply the proposal (approve_soul_proposal).
 Effect: LIVE. The proposal is closed. The personality is unchanged.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `proposalId`, `status` ("rejected").
 Errors: forbidden: Only someone who may manage settings can reject. invalid_state: The proposal is not pending. validation_failed: The note is over 500 characters.
-Example: {"proposal_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","note":"Not our voice.","reason":"The owner asked to reject this leftover proposal."}
+Example: {"proposal_id":"sp_01K","note":"Not our voice.","reason":"The owner asked to reject this leftover proposal."}
 ```
 
 ## set_agent_alerts
@@ -2559,7 +2559,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agent-alerts`.
 | `url` | any | yes | The https address that receives alerts, or null to turn alerts off. |
 | `events` | array | yes | Which alerts to send: published, blocked, token_paused. |
 | `secret` | any | no | Signing secret (write-only). A string sets it, null removes it, leave out to keep it. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2568,7 +2568,7 @@ Set where agent alerts (published, blocked, paused) are sent. Saves the alert ad
 Use when: The person asked to be alerted when agents publish, are blocked or are paused.
 Not when: You want to pause agents (set_agents_paused).
 Effect: LIVE. Saved at once. Not enforced, just good practice: prefer that the person types a secret into Settings themselves, because anything you are given passes through this chat.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `url` (shortened), `events`, `secretSet`.
 Example: {"url":"https://hooks.example.org/agents","events":["published","blocked"],"reason":"The owner wants alerts in their chat."}
 ```
@@ -2584,7 +2584,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/mail/test`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `to` | string (max 254 chars) | no | Where to send it. Default: the owner's own address. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2593,7 +2593,7 @@ Send a test email through the site's mail setup. Sends a short test message to t
 Use when: The person wants to check that mail is connected.
 Not when: You want to email someone about anything else. This sends only the fixed test message.
 Effect: Sends one email now.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `sent`, `to`.
 Example: {"reason":"The owner asked to check that mail works."}
 ```
@@ -2608,7 +2608,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/ai/test`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2617,7 +2617,7 @@ Check that the AI provider settings work. Makes one small request to the configu
 Use when: The person changed AI settings or a key and wants to check them.
 Not when: You want to change the AI settings (update_settings, write_secret).
 Effect: Makes one small, billable AI request.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `ok`, `model`, `reply`, `tokensIn`, `tokensOut`.
 Example: {"reason":"The owner just added the AI key."}
 ```
@@ -2632,7 +2632,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/mail/google/start`
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2641,7 +2641,7 @@ Start connecting Google Workspace for mail. Returns a sign-in link for a person 
 Use when: The person wants mail sent through their Google account.
 Not when: Google client id or secret are not set yet (update_settings, write_secret first).
 Effect: Nothing changes until a person completes the sign-in.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `url` for the person to open.
 Example: {"reason":"The owner asked to connect Google mail."}
 ```
@@ -2656,7 +2656,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/mail/google/discon
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2665,7 +2665,7 @@ Disconnect the Google Workspace mail connection. Deletes the stored Google conne
 Use when: The person asked to disconnect Google mail.
 Not when: You only want to change the from address (update_settings).
 Effect: LIVE. The connection is removed at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `{ ok: true }`.
 Example: {"reason":"The owner is changing mail provider."}
 ```
@@ -2680,7 +2680,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/ai/xai/disconnect`
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2689,7 +2689,7 @@ Disconnect the xAI sign-in used by the builder assistant. Revokes and deletes th
 Use when: The person asked to disconnect xAI.
 Not when: You only want to change the model (update_settings).
 Effect: LIVE. The sign-in is removed at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `{ ok: true }`.
 Example: {"reason":"The owner asked to disconnect xAI."}
 ```
@@ -2731,7 +2731,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 | `role` | one of "publisher", "editor", "admin", "none" | yes | publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only). |
 | `is_operator` | boolean | no | Operator flag (god mode). Only an operator owner may set it. |
 | `active` | boolean | no | true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2740,7 +2740,7 @@ Invite a person and give them a role. They get an invite email, or with `active:
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
 Effect: LIVE. The account exists at once and an email is queued. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_users" closes it.
+Who: Draft tokens. Rule action: "manage_users".
 Returns: `user` (id, email, name, role, status).
 Example: {"email":"sam@example.org","name":"Sam Lee","role":"editor","reason":"The owner asked to add Sam as an editor."}
 ```
@@ -2759,7 +2759,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/update`.
 | `role` | one of "publisher", "editor", "admin", "none" | no | publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only). |
 | `is_operator` | boolean | no | The operator flag (god mode). Only an operator owner may set or clear it. |
 | `status` | one of "active", "deactivated" | no | active or deactivated. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2768,7 +2768,7 @@ Change a user's role, operator flag or active status. Changes the role, deactiva
 Use when: The person asked to change what someone can do, or to remove their access.
 Not when: You want to invite someone new (invite_user).
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_users" closes it.
+Who: Draft tokens. Rule action: "manage_users".
 Returns: `{ ok: true }`.
 Example: {"user_id":"usr_01K...","role":"editor","reason":"The owner asked to promote Sam."}
 ```
@@ -2814,7 +2814,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 | `limits` | object | no | Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day. |
 | `status` | one of "active", "paused" | no | active or paused. |
 | `site_ids` | any | no | Sites it may be used on. null: all the owner's. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2823,7 +2823,7 @@ Change another agent token: name, access, deny rules, limits, expiry, pause or r
 Use when: The person asked to narrow, widen, rename, pause or resume a token.
 Not when: You want to change your own limits. Ask the person to do it in Settings, Agents.
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_tokens" closes it.
+Who: Draft tokens. Rule action: "manage_tokens".
 Returns: The token summary.
 Example: {"token_id":"agt_01K...","status":"paused","reason":"The owner asked to pause the drafting token."}
 ```
@@ -2843,7 +2843,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/create`.
 | `access` | one of "read", "draft" (default "draft") | no | read (cannot change anything) or draft (acts as its owner). |
 | `expires_in_days` | any (default 90) | no | Days until the token stops working. Default 90. null for never. |
 | `site_ids` | any | no | Sites it may be used on. null: all the owner's. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2852,7 +2852,7 @@ Make an agent token for a user (or your own owner). Returns the secret once. Act
 Use when: The person asked for a token for themselves, a colleague or another AI.
 Not when: You want a new secret for an existing token (rotate_token).
 Effect: LIVE. Works at once. Hand the secret over once; do not repeat it.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_tokens" closes it.
+Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `token` (summary) and `secret` (shown once).
 Example: {"name":"Sam's AI","owner_user_id":"usr_01K...","expires_in_days":90,"reason":"The owner asked for a token for Sam's assistant."}
 ```
@@ -2868,7 +2868,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/rotate`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `token_id` | string (max 80 chars) | yes | The token id from list_tokens. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2877,7 +2877,7 @@ Give a token a new secret. The old secret stops at once. Returns the new one onc
 Use when: The person asked to rotate a token, or its secret leaked.
 Not when: You want to cut a token off for good (revoke_token).
 Effect: LIVE. The old secret stops at once.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_tokens" closes it.
+Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `token` (summary) and `secret` (shown once).
 Example: {"token_id":"agt_01K...","reason":"The owner thinks the old secret leaked."}
 ```
@@ -2893,7 +2893,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/revoke`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `token_id` | string (max 80 chars) | yes | The token id from list_tokens. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2902,7 +2902,7 @@ Revoke an agent token for good. Revoking your own ends this connection. Marks th
 Use when: The person asked to cut off a token.
 Not when: You only want a pause (update_token with status "paused").
 Effect: LIVE. The token stops working at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_tokens" closes it.
+Who: Draft tokens. Rule action: "manage_tokens".
 Returns: The token summary.
 Example: {"token_id":"agt_01K...","reason":"The owner lost the laptop that held this token."}
 ```
@@ -2918,7 +2918,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agents/pause`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `paused` | boolean | yes | true stops every token at once (this one too, after this call). false resumes. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2927,7 +2927,7 @@ Pause or resume every agent token at once (the kill switch). While paused, every
 Use when: The person asked to stop all agent access.
 Not when: You only want to stop one token (update_token).
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_tokens" closes it.
+Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `{ paused }`.
 Example: {"paused":true,"reason":"The owner asked to stop all agents."}
 ```
@@ -2966,7 +2966,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/edit`.
 | --- | --- | --- | --- |
 | `set` | object | no | Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." } or { "tokens": {...} }). Read get_brand first for the shape. |
 | `unset` | array | no | Top-level brand fields to remove (for example "customCss" to clear site-wide CSS). |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -2975,7 +2975,7 @@ Change the brand draft: colours, fonts, logo, theme, site-wide CSS. Merges `set`
 Use when: The person asked to change colours, fonts, the look or site-wide CSS.
 Not when: You want it live straight away (follow with publish_brand).
 Effect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: `revision`, `doc`, `warnings`, `next_steps`.
 Example: {"set":{"customCss":".site-footer { padding-block: 3rem; }"},"reason":"The owner asked for more space in the footer."}
 ```
@@ -2991,7 +2991,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/publish`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `note` | string (max 1000 chars) | no | An optional note kept with the publish record. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3000,7 +3000,7 @@ Publish the brand draft, putting the new look live. Runs the same publish as the
 Use when: The person confirmed the brand draft should go live.
 Not when: There is no draft (edit_brand first).
 Effect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: `publishId`, `summary`, `warnings`.
 Example: {"reason":"The owner approved the new colours."}
 ```
@@ -3064,7 +3064,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/create`.
 | --- | --- | --- | --- |
 | `key` | string (max 40 chars) | yes | A short key like "campaign": letters, numbers and hyphens, starting with a letter. |
 | `rules` | object | yes | The rules (snake_case: schema_version, allowed_blocks, required_blocks, starting_blocks); copy the shape from get_page_type and convert keys. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3073,7 +3073,7 @@ Create a new page type (template) as a draft. Creates a page type with its rules
 Use when: The person wants a new kind of page with its own allowed sections.
 Not when: You want to change an existing one (update_page_type).
 Effect: Saves a DRAFT page type. Nothing is live until publish_page_type.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: `id`, `key`, `label`.
 Example: {"key":"event","rules":{"label":"Event","allowed_blocks":["Hero","RichText"]},"reason":"The owner asked for an event page type."}
 ```
@@ -3092,7 +3092,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/update`.
 | `key` | string (max 40 chars) | no | Or its key, like "campaign". |
 | `set` | object | no | Rule fields to set, merged over the draft at the top level. |
 | `unset` | array | no | Top-level fields to remove. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3101,7 +3101,7 @@ Change a page type's rules (draft). Merges `set` over the draft rules and remove
 Use when: The person asked to change which sections a page type allows or requires.
 Not when: You want it live straight away (follow with publish_page_type).
 Effect: Saves a DRAFT. Nothing is live until publish_page_type.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: The new `revision` and `doc`.
 Example: {"key":"campaign","set":{"label":"Campaign page"},"reason":"The owner asked to rename the type."}
 ```
@@ -3119,7 +3119,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/page-types/publish`.
 | `id` | string (max 80 chars) | no | The page type id from list_page_types. |
 | `key` | string (max 40 chars) | no | Or its key, like "campaign". |
 | `note` | string (max 1000 chars) | no | An optional note kept with the publish record. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3128,7 +3128,7 @@ Publish a page type draft. Runs the same publish as the page type screen, as the
 Use when: The person confirmed the page type draft should go live.
 Not when: There is no draft.
 Effect: LIVE. The page type changes at once.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: `publishId`, `summary`, `warnings`.
 Example: {"key":"campaign","reason":"The owner approved the new rules."}
 ```
@@ -3246,7 +3246,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/install`.
 | `files` | object | yes | Text files for one plugin, keyed by path inside the package. Only .json, .html, .css, .svg, .js. At most 32 files and 512 KiB. Include plugin.json. |
 | `trust_scripts` | boolean | no | True only once the person agrees this self-installed plugin may run its own JavaScript on the public site. |
 | `confirm_origins` | boolean | no | True once the person agrees to the external addresses it asks for (when the site lets installers confirm them). |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3255,7 +3255,7 @@ Install a declarative plugin from text files, as a self-installed plugin. Packs 
 Use when: The person gave you a plugin's files and asked you to install it.
 Not when: The package has files other than json, html, css, svg, js, or more than 32 text files or 512 KiB. A person uploads that in Settings, Plugins.
 Effect: LIVE. The plugin is installed and, unless it needs an operator, turned on. Its sections are allowed on every page type straight away (no update_page_type needed); a page type with unpublished changes is skipped and listed. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: `status` (enabled, needs_trust, needs_origin_confirm or pending_owner), `pluginId`, `version`, `pageTypes` (`allowed` keys, `skipped` with reasons) when enabled.
 Example: {"files":{"plugin.json":"{\"id\":\"acme-note\"}","note.html":"<section>Hello</section>"},"reason":"The owner asked for a note section."}
 ```
@@ -3275,7 +3275,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/install-from-
 | `repo_url` | string (max 300 chars) | no | Optional: a different https plugin repository. Leave out for the official one. |
 | `trust_scripts` | boolean | no | True only once the person agrees this self-installed plugin may run its own JavaScript on the public site. |
 | `confirm_origins` | boolean | no | True once the person agrees to the external addresses it asks for (when the site lets installers confirm them). |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3284,7 +3284,7 @@ Install a plugin from the signed plugin repository. Downloads, verifies the sign
 Use when: The person chose a plugin from list_plugin_repository.
 Not when: You have your own files (install_plugin).
 Effect: LIVE. The plugin is installed, and its sections are allowed on every page type straight away (new sections only on an upgrade). Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: `status` (enabled, needs_trust, needs_origin_confirm or pending_owner), `pluginId`, `version`, `pageTypes` (`allowed`, `skipped`) when enabled.
 Example: {"plugin_id":"faq-accordion","version":"1.0.0","reason":"The owner chose the FAQ plugin."}
 ```
@@ -3301,7 +3301,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/enabled`.
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
 | `enabled` | boolean | yes | true to turn on, false to turn off. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3310,7 +3310,7 @@ Turn a plugin on or off. Enables or disables an installed plugin. Pages using it
 Use when: The person asked to switch a plugin on or off.
 Not when: You want to remove it (remove_plugin).
 Effect: LIVE. Public pages are rebuilt.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: `status`, `pluginId`, `version`.
 Example: {"plugin_id":"faq-accordion","enabled":false,"reason":"The owner asked to switch it off."}
 ```
@@ -3326,7 +3326,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/remove`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3335,7 +3335,7 @@ Uninstall a plugin. Its stored settings are kept until removed. Uninstalls the p
 Use when: The person asked to remove a plugin.
 Not when: You only want it off for now (set_plugin_enabled).
 Effect: LIVE. The plugin is removed. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The result of the uninstall.
 Example: {"plugin_id":"faq-accordion","reason":"The owner no longer uses it."}
 ```
@@ -3352,7 +3352,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/settings`.
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
 | `settings` | object | yes | Setting values by key, as listed in list_plugins. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3361,7 +3361,7 @@ Save a plugin's settings. Validates and saves setting values for one plugin. Pub
 Use when: The person asked to change a plugin setting.
 Not when: The setting is not in list_plugins for that plugin.
 Effect: LIVE. Public pages are rebuilt.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The saved settings.
 Example: {"plugin_id":"acme-note","settings":{"greeting":"Hello"},"reason":"The owner asked to change the greeting."}
 ```
@@ -3378,7 +3378,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/css`.
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
 | `css` | string (max 65536 chars) | yes | CSS the site keeps on top of the plugin package's own, scoped to its blocks. An empty string clears it. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3387,7 +3387,7 @@ Save the site's own CSS for a plugin's blocks. Validates and saves CSS kept on t
 Use when: The person asked to restyle a plugin section across the site.
 Not when: You want CSS on one section of one page (set_block_css).
 Effect: LIVE. Public pages are rebuilt.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The saved CSS.
 Example: {"plugin_id":"acme-note","css":".note { padding: 2rem; }","reason":"The owner asked for more space around the note."}
 ```
@@ -3405,7 +3405,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/components/style`.
 | `type` | string (max 64 chars) | yes | Section type from list_components, core or plugin. |
 | `css` | string (max 16384 chars) | no | CSS for every section of this type. Empty clears it. |
 | `defaults` | object | no | Default props for new sections of this type; {} clears. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3414,7 +3414,7 @@ Style a section type site-wide, or set its defaults for new sections. As the Sec
 Use when: Restyle all sections of a type.
 Not when: One section (set_block_css).
 Effect: LIVE when CSS changes: public pages are rebuilt.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_brand" closes it.
+Who: Draft tokens. Rule action: "manage_brand".
 Returns: Saved `css`, `defaults`, `rebuilding`.
 Example: {"type":"Quote","css":"blockquote { font-style: italic; }","reason":"The owner asked for italic quotes."}
 ```
@@ -3431,7 +3431,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/remove-data`.
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
 | `confirm` | string | yes | The exact phrase "remove plugin data". |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3440,7 +3440,7 @@ Delete the leftover data of an uninstalled plugin. Permanently deletes the store
 Use when: The person asked to clear a removed plugin's data.
 Not when: The plugin is still installed.
 Effect: LIVE. The data is deleted for good. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The result.
 Example: {"plugin_id":"acme-note","confirm":"remove plugin data","reason":"The owner asked to clear it."}
 ```
@@ -3457,7 +3457,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/decide`.
 | --- | --- | --- | --- |
 | `id` | string (max 80 chars) | yes | A proposal id (pplp_…) or an installed plugin id waiting for an operator. |
 | `decision` | one of "approve", "reject" | yes | approve or reject. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3466,7 +3466,7 @@ Approve or reject a waiting plugin: an old proposal, or a plugin that asks for o
 Use when: list_plugins shows something waiting and the person said what to do.
 Not when: Nothing is waiting.
 Effect: LIVE. The plugin is installed or turned on. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The result.
 Example: {"id":"acme-note","decision":"approve","reason":"The owner reviewed the outside origins."}
 ```
@@ -3506,7 +3506,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/redirects/create`.
 | `from_path` | string (max 300 chars) | yes | The old address, starting with /. |
 | `to_path` | string (max 500 chars) | yes | Where it goes: an address on this site or a full https link. |
 | `status_code` | any | no | 301 (permanent, the default) or 302 (temporary). |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3515,7 +3515,7 @@ Add a redirect from an old address to a new one. Creates a 301 (default) or 302 
 Use when: The person moved or removed a page and wants the old address to forward.
 Not when: The address is still a live page.
 Effect: LIVE. The redirect works after the next rebuild.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_redirects" closes it.
+Who: Draft tokens. Rule action: "manage_redirects".
 Returns: The redirect.
 Example: {"from_path":"/old","to_path":"/new","reason":"The owner renamed the page."}
 ```
@@ -3531,7 +3531,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/redirects/delete`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `redirect_id` | string (max 80 chars) | yes | The redirect id from list_redirects. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3540,7 +3540,7 @@ Delete a redirect. Removes the redirect; the old address then 404s unless a page
 Use when: The person asked to remove a redirect.
 Not when: You want to change where it goes (delete and create again).
 Effect: LIVE. Applies after the next rebuild. Not enforced, just good practice: say which address will stop forwarding and let the person confirm.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_redirects" closes it.
+Who: Draft tokens. Rule action: "manage_redirects".
 Returns: The result.
 Example: {"redirect_id":"rdr_01K...","reason":"The owner asked to remove it."}
 ```
@@ -3580,7 +3580,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/create`.
 | `provider` | string (max 40 chars) | yes | virtuous, youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe. |
 | `name` | string (max 100 chars) | yes | A name, in plain words. |
 | `config` | object | yes | formId, videoId, url or eventId. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3589,7 +3589,7 @@ Register an embed or donation form. Registers an embed for sections.
 Use when: The person gave you an id or address to register.
 Not when: It is already registered (list_embeds).
 Effect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_embeds" closes it.
+Who: Draft tokens. Rule action: "manage_embeds".
 Returns: The embed.
 Example: {"provider":"tally","name":"Volunteer form","config":{"formId":"abc123"},"reason":"The owner asked to add the volunteer form."}
 ```
@@ -3606,7 +3606,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/delete`.
 | --- | --- | --- | --- |
 | `page_id` | string (max 80 chars) | no | The page id from list_pages. Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address, for example "/privacy". Give this or `page_id`. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3615,7 +3615,7 @@ Move a page to the bin (taking it offline if it was live). Bins the page. A live
 Use when: The person asked to delete a page.
 Not when: You only want it offline (unpublish_page).
 Effect: LIVE. A live page goes offline after the rebuild; the page is in the bin at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Who: Draft tokens. Rule action: "manage_pages".
 Returns: `ok`, `page_id`.
 Example: {"path":"/old-event","reason":"The owner asked to delete the old event page."}
 ```
@@ -3631,7 +3631,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/restore`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `page_id` | string (max 80 chars) | yes | The page in the bin, from list_pages with deleted true. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3641,10 +3641,10 @@ Use when: The person asks to bring a binned page back.
 Not when: You deleted it yourself and have the change id: undo_change is the same undo. Or the page was purged: there is no snapshot left.
 First: The page is in the bin. list_pages with deleted true shows it.
 Effect: Needs page.restoreFromBin, as in the builder. Undoes delete_page. A free address republishes the prior live version. A taken address comes back as a draft. This op does not write its own snapshot.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Who: Draft tokens. Rule action: "manage_pages".
 Returns: `ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.
 Errors: conflict: No undoable delete remains, or the page was published again since.
-Example: {"page_id":"pg_01KABCDEFGHJKMNPQRSTVWXYZ0","reason":"The owner asked to bring the events page back."}
+Example: {"page_id":"pg_01K","reason":"The owner asked to bring the events page back."}
 ```
 
 ## unpublish_page
@@ -3660,7 +3660,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/unpublish`.
 | `page_id` | string (max 80 chars) | no | The page id from list_pages. Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address, for example "/privacy". Give this or `page_id`. |
 | `redirect_to` | any | no | Optionally forward the old address here. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3669,7 +3669,7 @@ Take a live page offline, optionally forwarding its address. The page stays as a
 Use when: The person asked to take a page down but keep it.
 Not when: You want to delete it (delete_page).
 Effect: LIVE. The page goes offline after the rebuild. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Who: Draft tokens. Rule action: "manage_pages".
 Returns: The result.
 Example: {"path":"/summer-sale","reason":"The sale is over."}
 ```
@@ -3712,7 +3712,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/pages/restore-versio
 | `page_id` | string (max 80 chars) | no | The page id from list_pages. Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address, for example "/privacy". Give this or `page_id`. |
 | `version_id` | string (max 80 chars) | yes | The version id from list_page_versions. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3721,7 +3721,7 @@ Restore an older version of a page as the new draft. Copies the old version over
 Use when: The person asked to go back to an earlier version.
 Not when: You want to undo an agent change (undo_change).
 Effect: Saves a DRAFT. Not live until published.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Who: Draft tokens. Rule action: "manage_pages".
 Returns: The result.
 Example: {"path":"/about","version_id":"ver_01K...","reason":"The owner preferred the old wording."}
 ```
@@ -3737,7 +3737,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/media/delete`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `media_id` | string (max 80 chars) | yes | The media id from list_media. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3746,7 +3746,7 @@ Move a photo to the media bin. Bins the photo; the library no longer offers it. 
 Use when: The person asked to delete a photo.
 Not when: You only want to fix its alt text (set_alt_text).
 Effect: LIVE. The photo leaves the library at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_media" closes it.
+Who: Draft tokens. Rule action: "manage_media".
 Returns: `{ ok: true, media_id }`.
 Example: {"media_id":"med_01K...","reason":"The owner asked to delete it."}
 ```
@@ -3763,7 +3763,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/site-parts/add`.
 | --- | --- | --- | --- |
 | `kind` | one of "menu", "banner" | yes | menu or banner. |
 | `label` | string (max 60 chars) | yes | A short label for people to recognise it. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3772,7 +3772,7 @@ Add a new menu or top banner (a draft until edited and published). Creates an ex
 Use when: The person wants a second menu or a banner that does not exist yet.
 Not when: It already exists (edit it).
 Effect: Saves a DRAFT part. Not live until a change that uses it is published.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_pages" closes it.
+Who: Draft tokens. Rule action: "manage_pages".
 Returns: `id`, `key`.
 Example: {"kind":"banner","label":"Appeal banner","reason":"The owner wants a banner."}
 ```
@@ -3810,7 +3810,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/releases/rollback`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `release_id` | string (max 80 chars) | yes | The release id from list_releases. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3819,7 +3819,7 @@ Roll the whole live site back to an earlier release. Switches the live site to t
 Use when: Something broke across the site and the person asked for an emergency rollback.
 Not when: One page is wrong (restore_page_version or undo_change).
 Effect: LIVE. The whole site changes at once. Not enforced, just good practice: say what will be lost and let the person confirm first, unless they asked for exactly this.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "rollback_site" closes it.
+Who: Draft tokens. Rule action: "rollback_site".
 Returns: The new release.
 Example: {"release_id":"rel_01K...","reason":"The owner asked to roll back after a broken publish."}
 ```
@@ -3886,7 +3886,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/memory/add`.
 | --- | --- | --- | --- |
 | `scope` | one of "site", "user" | yes | site (everyone, admins only) or user (the owner's own notes). |
 | `text` | string (max 300 chars) | yes | The note, up to 300 characters. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3895,7 +3895,7 @@ Save a short note in the assistant's memory. Saves a note of up to 300 character
 Use when: The person asked you to remember something for the assistant.
 Not when: It is a personality instruction (update_soul).
 Effect: LIVE. Saved at once; the assistant reads it from now on.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_memory" closes it.
+Who: Draft tokens. Rule action: "manage_memory".
 Returns: `entry`.
 Example: {"scope":"site","text":"We say \"supporters\", not \"donors\".","reason":"The owner asked to remember this."}
 ```
@@ -3911,7 +3911,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/memory/delete`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `memory_id` | string (max 80 chars) | yes | The id from list_memory. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3920,7 +3920,7 @@ Delete a memory note. Removes one saved note.
 Use when: The person asked to forget something.
 Not when: You want to change it (delete and add again).
 Effect: LIVE. Removed at once.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_memory" closes it.
+Who: Draft tokens. Rule action: "manage_memory".
 Returns: `{ ok: true }`.
 Example: {"memory_id":"mem_01K...","reason":"The owner asked to forget it."}
 ```
@@ -3979,7 +3979,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/create`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -3988,7 +3988,7 @@ Start a backup now. Queues a backup job; use get_job to follow it.
 Use when: The person asked for a backup before a risky change.
 Not when: A backup just ran (list_backups).
 Effect: Queues an install-wide backup to the backup folder (encrypted if that is turned on). Nothing on the site changes.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_backups" closes it.
+Who: Draft tokens. Rule action: "manage_backups".
 Returns: `jobId`.
 Example: {"reason":"The owner wants a backup before the rebrand."}
 ```
@@ -4034,7 +4034,7 @@ Revoke every preview link on the site. Admin bulk revoke. Not undoable.
 Use when: An admin wants every share ended.
 Not when: One link: revoke_preview_link.
 Effect: LIVE. Every active share URL 404s. Not undoable.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `revoked`.
 Example: {}
 ```
@@ -4050,7 +4050,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/changes/admin-undo
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `change_id` | string (max 80 chars) | yes | The published change id to undo (any principal). |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4059,7 +4059,7 @@ Undo a published change as an admin (any principal). Publishes the undo immediat
 Use when: An admin (or admin token) needs to take back another principal's published change.
 Not when: You own the change: use undo_change.
 Effect: LIVE. The prior content returns (or new pages go offline). Audited as admin undo.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `undoChangeId`, `published`, `pagesTakenOffline`, `original`.
 Errors: forbidden: Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes. conflict: Later publishes touched the same pages; roll the site back or edit anew.
 Example: {"change_id":"chg_01K...","reason":"The owner asked to reverse that agent publish."}
@@ -4166,7 +4166,7 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/archive`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `embed_id` | string (max 80 chars) | yes | The embed id from list_embeds or embed_screen. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4175,7 +4175,7 @@ Archive an embed. Soft-deletes a registered embed. It leaves the list. Undo puts
 Use when: The person asked to archive a form or embed.
 Not when: You want to register one: create_embed.
 Effect: LIVE. The embed is archived. Undo restores it.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_embeds" closes it.
+Who: Draft tokens. Rule action: "manage_embeds".
 Returns: `ok`.
 Example: {"embed_id":"emb_01K...","reason":"The owner retired that form."}
 ```
@@ -4191,7 +4191,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/memory/accept`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `memory_id` | string (max 80 chars) | yes | The memory id from list_memory. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4200,7 +4200,7 @@ Accept a proposed memory note. Turns a proposal into an active note. A person ca
 Use when: A proposed note should become part of the assistant's memory.
 Not when: You want to add a note: add_memory. You want to remove one: delete_memory.
 Effect: LIVE. The note becomes active. Undo returns it to proposed.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_memory" closes it.
+Who: Draft tokens. Rule action: "manage_memory".
 Returns: `entry`.
 Example: {"memory_id":"mem_01K...","reason":"The owner accepted this note."}
 ```
@@ -4237,7 +4237,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agent-alerts/test`
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4246,7 +4246,7 @@ Send one test agent alert. Queues one test delivery to the configured address. N
 Use when: The person wants to see an alert arrive.
 Not when: No address is set yet: set_agent_alerts first.
 Effect: Sends a test alert. Not undoable.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Who: Draft tokens. Rule action: "manage_settings".
 Returns: `queued` and `jobId`, or an error when no address is set.
 Example: {"reason":"The owner asked to test alerts."}
 ```
@@ -4285,7 +4285,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
 | --- | --- | --- | --- |
 | `dir` | any | no | Backup folder. Null clears it. |
 | `encrypt` | boolean | no | Encrypt backup archives. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4294,7 +4294,7 @@ Update the backup folder and encryption. Saves install-wide backup settings. The
 Use when: The person asked to change where backups go, or whether they are encrypted.
 Not when: You want a backup now: create_backup. You want the key: that stays in the builder.
 Effect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_backups" closes it.
+Who: Draft tokens. Rule action: "manage_backups".
 Returns: The backup status.
 Example: {"encrypt":true,"reason":"The owner asked for encrypted backups."}
 ```
@@ -4313,7 +4313,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/install-archi
 | `signature_base64` | string | no | Detached signature, base64. Leave out when the archive is unsigned. |
 | `trust_scripts` | boolean | no | True only once the person agrees this plugin may run its own JavaScript on the public site. |
 | `confirm_origins` | boolean | no | True once the person agrees to the external addresses the plugin asks for. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4322,7 +4322,7 @@ Install a plugin from a .tar.gz you send. The builder uploads the file as multip
 Use when: The person gave you a plugin archive.
 Not when: It is in the plugin repository: install_plugin_from_repository.
 Effect: LIVE. The plugin is installed. Undo removes it.
-Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The install result.
 Example: {"archive_base64":"H4sIAAAAAAAA","reason":"The owner gave you this plugin archive."}
 ```

@@ -17,8 +17,8 @@ export const reason = z
   .max(500)
   .meta({
     description:
-      'Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.',
-    examples: ['The owner asked in chat to take down the link to old-partner.example.org because the partnership ended.'],
+      'Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.',
+    examples: ['The owner asked to change the office phone number.'],
   })
 
 export const changeId = z
@@ -28,8 +28,8 @@ export const changeId = z
   .optional()
   .meta({
     description:
-      'An open change id from an earlier edit, to add this edit to it (previewed and published together). Leave out to start a new change; changes that are published, discarded or undone cannot be added to.',
-    examples: ['chg_01KABCDEFGHJKMNPQRSTVWXYZ0'],
+      'An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended.',
+    examples: ['chg_01K'],
   })
 
 const matchMode = z
@@ -41,7 +41,7 @@ const matchMode = z
   })
 
 const pageRef = {
-  page_id: z.string().trim().max(80).optional().meta({ description: 'The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+  page_id: z.string().trim().max(80).optional().meta({ description: 'The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.', examples: ['pg_01K'] }),
   path: z.string().trim().max(300).optional().meta({ description: 'The page address on the site, for example "/privacy". Give this or `page_id`.', examples: ['/privacy'] }),
 }
 
@@ -50,18 +50,18 @@ const scope = {
   everywhere: z
     .boolean()
     .optional()
-    .meta({ description: 'Set true to apply to every page and to the header, footer, menus and banner. Give this OR a page (page_id or path), never both. When you use it, also pass `expected_matches` so a surprise is caught before anything is changed.' }),
+    .meta({ description: 'True: every page, and the header, footer, menus and banner. Not together with page_id or path. Also pass expected_matches.' }),
   expected_matches: z
     .number()
     .int()
     .min(0)
     .max(10000)
     .optional()
-    .meta({ description: 'How many matches you expect, from search_content or find_links. If the real number differs, nothing is changed and you get error `match_count_mismatch` with the real list. Strongly recommended.' }),
+    .meta({ description: 'How many matches you expect, from search_content or find_links. A different count changes nothing and returns match_count_mismatch with the real list.' }),
   skip_blocked: z
     .boolean()
     .optional()
-    .meta({ description: 'Default false. A page that is being published cannot be edited, and by default that stops the whole edit with an error naming the page. Set true to skip those pages instead; they are listed in `skipped` so you can tell the owner.' }),
+    .meta({ description: 'Default false. A page being published stops the whole edit and names that page. True skips those pages and lists them in skipped.' }),
 }
 
 const empty = z.object({}).strict()
@@ -164,7 +164,7 @@ export const listChangesInput = z
     limit: z.coerce.number().int().min(1).max(100).default(20).meta({ description: 'Most changes to return, newest first (1 to 100).' }),
   })
   .strict()
-export const getChangeInput = z.object({ change_id: id('The change id.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict()
+export const getChangeInput = z.object({ change_id: id('The change id.', 'chg_01K') }).strict()
 export const previewChangeInput = getChangeInput
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -418,7 +418,7 @@ export const setBannerInput = z
 // ---------------------------------------------------------------------------------------------------------------------
 // Decide
 
-const needsChange = z.object({ change_id: id('The change to act on: the `change.id` returned by an edit tool.', 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0') })
+const needsChange = z.object({ change_id: id('The change to act on: the `change.id` returned by an edit tool.', 'chg_01K') })
 // reason is optional here (the edits already carry one), but accepted like on every other write tool.
 const optionalReason = z.string().trim().min(1).max(500).optional().meta({ description: 'Optional: why, for the record.' })
 export const publishChangeInput = needsChange.extend({ note: z.string().trim().max(500).optional().meta({ description: 'A short note for the record, saying what this publish is for.' }), reason: optionalReason }).strict()
@@ -445,7 +445,7 @@ export const setFooterInput = z
       .optional()
       .meta({ description: 'Contact details. Only the fields you give change.' }),
     social: z
-      .array(z.object({ network: z.enum(SOCIAL_NETWORKS).meta({ description: `One of: ${SOCIAL_NETWORKS.join(', ')}.` }), url: z.string().trim().max(2048).meta({ description: 'The full https:// address of the profile.' }) }).strict())
+      .array(z.object({ network: z.enum(SOCIAL_NETWORKS).meta({ description: 'Which profile.' }), url: z.string().trim().max(2048).meta({ description: 'The full https:// address of the profile.' }) }).strict())
       .max(8)
       .optional()
       .meta({ description: 'The FULL list of social links, in order (it replaces the list). Read it first with get_site_part kind "footer" and send it back with your change. [] removes them all.' }),
@@ -532,7 +532,7 @@ export const setMenuItemTileInput = z
       .union([
         z
           .object({
-            media_id: id('A media id from list_media or get_media_import. Photos and videos already in the library are both allowed.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+            media_id: id('A media id from list_media or get_media_import. Photos and videos already in the library are both allowed.', 'med_01K'),
             alt: altText.optional(),
             decorative,
           })
@@ -580,7 +580,7 @@ export const importMediaInput = z
   .strict()
   .refine((v) => (v.url === undefined) !== (v.items === undefined), { message: 'Give url (one photo) or items (several), not both.' })
 
-export const getMediaImportInput = z.object({ import_id: id('The import_id that import_media returned.', 'job_01KABCDEFGHJKMNPQRSTVWXYZ0') }).strict()
+export const getMediaImportInput = z.object({ import_id: id('The import_id that import_media returned.', 'job_01K') }).strict()
 
 export const uploadMediaInput = z
   .object({
@@ -605,7 +605,7 @@ export const uploadMediaInput = z
 
 export const setMediaFocalPointInput = z
   .object({
-    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01K'),
     focal: z.union([focalPoint, z.null()]).meta({ description: '{ x, y } percent, or null for the centre.' }),
     reason,
   })
@@ -613,7 +613,7 @@ export const setMediaFocalPointInput = z
 
 export const setAltTextInput = z
   .object({
-    media_id: id('The media_id from list_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    media_id: id('The media_id from list_media or get_media_import.', 'med_01K'),
     alt: altText.optional(),
     decorative,
     reason,
@@ -632,7 +632,7 @@ const cropRect = z
 
 export const approveMediaCropInput = z
   .object({
-    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01K'),
     ratio: z.string().regex(/^\d{1,2}:\d{1,2}$/).meta({ description: 'Aspect ratio, like 16:9 or 1:1.', examples: ['16:9'] }),
     breakpoint: z.enum(['all', 'mobile', 'desktop']).default('all').meta({ description: 'Which layout the crop is for: all (default), mobile, or desktop.' }),
     rect: cropRect,
@@ -642,7 +642,7 @@ export const approveMediaCropInput = z
 
 export const suggestMediaAltInput = z
   .object({
-    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01KABCDEFGHJKMNPQRSTVWXYZ0'),
+    media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01K'),
     reason,
   })
   .strict()

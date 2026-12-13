@@ -174,7 +174,7 @@ curl -s -X POST https://builder.example.org/agent/v1/edits/remove-link -H "Autho
 
 ### Tool groups
 
-To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool` (about 3–4k tokens instead of ~38k for the old content default, or ~70k for every tool; measured at 3 characters a token in `shared/agent/context-budget.ts`). `list_ops` returns the role- and deny-filtered name index (name, one-line summary, group); `describe_op` returns one full schema. The site-management tools are in four more groups (content is a fifth):
+To keep a model's context small, MCP `tools/list` shows a **core discovery set** by default: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool` (6,751 characters, about 2,300 tokens). A task then calls `load_tools` for one group. The largest group is content, about 151,000 characters. `/agent/mcp?tools=all` is opt-in and about 277,000 characters. It is not what a normal connection loads, and it has its own cap, outside the 128k below. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`. `list_ops` returns the role- and deny-filtered name index (name, one-line summary, group); `describe_op` returns one full schema. The site-management tools are in four more groups (content is a fifth):
 
 | Group | What it has |
 | --- | --- |
@@ -186,7 +186,7 @@ To keep a model's context small, MCP `tools/list` shows a **core discovery set**
 
 Two ways to load full schemas up front:
 
-- **In the address.** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=content,site_admin,design`. Naming any group still includes content. Use this for an agent whose job is site administration.
+- **In the address (opt-in).** Connect with `https://<host>/agent/mcp?tools=all`, or name groups: `?tools=content,site_admin,design`. Naming any group still includes content. Use this for an agent whose job is site administration. A normal connection does not do this, and `?tools=all` is capped on its own (`FULL_TOOL_LIST_TOKENS`), not inside the 128k load.
 - **On request.** The default list has `load_tools` (no arguments: group labels; with `groups`: full schemas of callable tools in those groups) and `call_tool` (run any tool by name). Prefer `list_ops` / `describe_op` for cheap discovery. Clients that let a model call a tool by name can call it directly too.
 
 With a signed-in token, `tools/list` is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools` (12 Dec 2026). A group-hidden tool can still be named via `call_tool` or a direct call; invoke re-checks access, deny rules and rate limits. REST and the OpenAPI file still document every tool.
@@ -206,7 +206,7 @@ All of it is reproduced in [agent-gateway-tools.md](agent-gateway-tools.md) so a
 
 ## AI personality
 
-A token whose owner may manage settings (an admin or an operator) changes the personality with `update_soul` (`POST /agent/v1/soul`). Send the full text and a reason. It applies at once, exactly like a save in the builder, and is audited as `settings.soul.updated` with the token. The text is not copied into the audit log. Read tokens, owners who are not admins and tokens with an owner deny rule on `manage_settings` (or an unscoped deny of every action) are refused. A deny scoped to some pages or parts does not apply.
+A token whose owner may manage settings (an admin or an operator) changes the personality with `update_soul` (`POST /agent/v1/soul`). Send the full text and a reason. The assistant sees at most 39,000 characters. Comments are not counted. It applies at once, exactly like a save in the builder, and is audited as `settings.soul.updated` with the token. The text is not copied into the audit log. Read tokens, owners who are not admins and tokens with an owner deny rule on `manage_settings` (or an unscoped deny of every action) are refused. A deny scoped to some pages or parts does not apply.
 
 Proposals made before 2 December 2026 can still be approved or rejected on Settings, AI personality, with `POST /api/v1/settings/soul/proposals/:id/approve` and `/reject`, or with `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal` (the same ops; `settings.manage`). Nothing creates new ones, and `get_site` no longer has a `soul_proposal` field.
 
@@ -288,17 +288,20 @@ Per-token limits can be changed when the token is made or edited.
 
 ### How much an AI has to load
 
-We design for models with at least 256k tokens of context, and keep everything an agent loads from us inside 128k tokens, so the other half is free for the conversation. The split lives in `shared/agent/context-budget.ts` and `tests/agent-mcp.test.ts` checks the real text against it. Characters are counted at 3 a token, which overcounts English and is about right for JSON.
+We design for models with at least 256k tokens of context, and keep everything a normal connection loads inside 128k tokens, so the other half is free for the conversation. That is the server instructions, the default tools/list, one on-demand tool group, the guides and recipes, the token's rules, behaviours and soul.md. The split lives in `shared/agent/context-budget.ts` and `tests/agent-mcp.test.ts` checks the real text against it. Characters are counted at 3 a token, which overcounts English and is about right for JSON.
 
 | Item | Budget (tokens) | Today |
 | --- | --- | --- |
-| Server instructions | 3,000 | about 8,200 characters |
-| Tool list (`tools/list`: names, descriptions, schemas) | 98,000 | about 291,000 characters |
-| Guides and recipes | 15,000 | about 42,000 characters |
-| Rules (`get_site` with a token's rules) | 9,000 | rules are refused on save above 18,000 characters |
-| Behaviours | 0 | spent on the tool list |
-| soul.md (AI personality) | 3,000 | Settings, AI personality; saves over 9,000 characters (comments not counted) are refused |
-| Headroom | 0 | spent on the tool list |
+| Server instructions | 4,000 | 8,190 characters |
+| Default tools/list (core discovery) | 8,000 | 6,751 characters |
+| On-demand working set (largest `load_tools` group, content) | 60,000 | 151,066 characters |
+| Guides and recipes | 18,000 | 42,700 characters |
+| Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters |
+| Behaviours | 8,000 | not built; reserved |
+| soul.md (AI personality) | 13,000 | Settings, AI personality; saves over 39,000 characters (comments not counted) are refused |
+| Headroom | 7,000 | unallocated |
+
+`?tools=all` is opt-in and not in the table. Its own cap is 110,000 tokens (330,000 characters). The reply is 276,829 characters, so about 53,000 characters remain for new tools. A connection with no `?tools=` does not load that reply.
 
 Some clients cut text shorter than this. Claude Code keeps 2,048 characters of each tool description and of the server instructions, and Codex keeps about 1,000 bytes of a tool description for plugin-installed servers. So every tool description stays within 2,048 characters, its first line (what the tool is and does) within 1,000 bytes, and the server instructions open with a short ESSENTIALS block that stands alone within 2,048 characters. The full instructions are also the resource `sitebuilder://guide/instructions`.
 
