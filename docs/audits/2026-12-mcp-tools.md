@@ -1,9 +1,9 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `128` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `130` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
-**Regenerate inventory:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked inventory section).
+**Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
 
 ## Findings (ranked)
 
@@ -42,67 +42,56 @@
 | `GuiContentI.publishPage` | `publish_change` (change-scoped) | different model | No. GUI publishes a page; MCP publishes a change. |
 | ~~`admin_undo_change` (GUI only)~~ | `admin_undo_change` (MCP + GUI) / `undo_change` (own) | snake | **Fixed:** one shared ADMIN op; GUI wired via `allowGui`. |
 
-## GUI-only operations (parity gaps)
+<!-- gui-only:begin -->
+## GUI-only operations
 
-| GUI-only name | MCP equivalent | Summary |
-| --- | --- | --- |
-| ~~`get_soul`~~ | `get_soul` on MCP | **Fixed** in #175: ADMIN_OPERATIONS, `settings.manage`. |
-| ~~`list_soul_proposals`~~ | `list_soul_proposals` on MCP | **Fixed** in #175. |
-| ~~`approve_soul_proposal`~~ | `approve_soul_proposal` on MCP | **Fixed** in #175: snapshot undo. |
-| ~~`reject_soul_proposal`~~ | `reject_soul_proposal` on MCP | **Fixed** in #175: snapshot undo. |
-| `get_agent_alerts` | none | Read agent alert settings. |
-| `test_agent_alerts` | none | Queue a test agent alert. |
-| `list_ai_models` | none | List AI models for Settings. |
-| `reset_user_totp` | none | Reset a user's two-factor sign-in. |
-| `list_user_tokens` | none | List one person's agent tokens. |
-| `issue_user_token` | none | Issue an agent token for a person. |
-| `list_templates` | none | List page types for the builder. |
-| `list_template_versions` | none | List saved versions of a page type. |
-| `list_component_styles` | none | List section types with site CSS and defaults. |
-| `plugin_catalog` | none | Section picker catalog for signed-in builders. |
-| `embed_screen` | none | Forms screen: embeds plus allowed providers. |
-| `archive_embed` | none | Archive an embed. |
-| `accept_memory` | none | Accept a proposed memory note. |
-| `create_backup_key` | none | Create or replace the backup encryption key. |
-| `update_backup_settings` | none | Update backup folder and encryption settings. |
-| `publish_page` | none | Publish a page from the builder. |
-| `checkpoint_page` | none | Save a named page checkpoint. |
-| `get_page_version` | none | Read one sealed page version. |
-| `list_agent_changes` | none | List all agent changes for admins. |
-| `get_agent_change` | none | Read one agent change as an admin. |
-| ~~`admin_undo_change`~~ | `admin_undo_change` on MCP | **Fixed:** promoted to ADMIN_OPERATIONS. |
-| `restore_page_from_bin` | none | Restore a page from the bin by undoing its delete. |
-| `preview_agent_change` | none | Preview an agent change for admins. |
-| `list_reviews` | none | List reviews visible to this person. |
-| `get_review` | none | Read one review. |
-| `add_review_comment` | none | Add a comment on a review. |
-| `review_approve_removed` | none | Stub: approvals were removed. |
-| `review_send_back_removed` | none | Stub: send-back was removed. |
-| `list_site_parts` | none | List site parts for the builder. |
-| `get_site_part_doc` | none | Read one site part document by id. |
-| `edit_site_part` | none | Replace a site part draft document. |
-| `publish_site_part` | none | Publish a site part from the builder. |
-| `list_site_part_versions` | none | List versions of a site part. |
-| ~~`list_domains`~~ | `list_domains` on MCP | **Fixed** in #177: ADMIN_OPERATIONS, `settings.manage`. |
-| ~~`change_domain`~~ | `change_domain` on MCP | **Fixed** in #177: ADMIN_OPERATIONS, `settings.manage`. Exempt undo (DNS / edge). |
-| `list_sites` | none | List sites the person can switch to. |
-| `create_site` | none | Provision a new site (operators). |
-| `get_media` | none | Still open. Builder inspector (usage and crops). `list_media` is the MCP read. |
-| `update_media` | none | Still open. Same alt and focal writes as `set_alt_text` and `set_media_focal_point`. |
-| `approve_media_crop` | `approve_media_crop` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Snapshot undo. |
-| `suggest_media_alt` | `suggest_media_alt` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt (billable suggestion, nothing stored). |
-| `suggest_media_alt_batch` | `suggest_media_alt_batch` | **Fixed** in #176. Shared op, `media.upload` / `can()`. Exempt. |
-| `install_plugin_archive` | none | Install a plugin from a multipart archive. |
-| ~~`list_notifications`~~ | `list_notifications` on MCP | **Fixed** in #178: own rows, no role gate. |
-| ~~`start_page_brief`~~ | `start_page_brief` on MCP | **Fixed:** shared op, `page.edit` / `can()`. Exempt (billable interview, nothing published). |
-| ~~`get_page_brief`~~ | `get_page_brief` on MCP | **Fixed:** shared read, `page.edit` / `can()` (same gate as the builder, not `page.read`). |
-| ~~`answer_page_brief`~~ | `answer_page_brief` on MCP | **Fixed:** shared op, `page.edit` / `can()`. Exempt. |
-| ~~`build_page_brief`~~ | `build_page_brief` on MCP | **Fixed:** shared op, `page.edit` / `can()`. Composes `create_page` (draft undo) and `define_page_type` when a type is saved. |
-| ~~`list_agent_audit`~~ | `list_agent_audit` on MCP | **Fixed** in #180: ADMIN read, `settings.manage` / `can()`. The token ban on the admin change screens is gone. |
-| ~~`agent_presets`~~ | `agent_presets` on MCP | **Fixed** in #179: ADMIN read, `settings.manage` / `can()`. |
-| `apply_page_ops` | none | Apply a batch of page draft operations (OT) from the builder. |
-| `undo_page_op` | none | Undo one page draft operation by id. |
-| `list_page_ops` | none | List page draft ops since a revision. |
+Generated from `GUI_ONLY_OPERATIONS`. A name here is not on MCP. Ops that moved to `OPERATIONS` are in the inventory below, not in this table.
+
+Held back, not parity gaps:
+
+- `reset_user_totp`, `issue_user_token`, `list_user_tokens`, `create_backup_key`: An owner security decision is pending.
+- `apply_page_ops`, `undo_page_op`, `list_page_ops`: The builder's live OT transport. MCP has its own page edit tools.
+
+| name | level | action | undo | summary | note |
+| --- | --- | --- | --- | --- | --- |
+| `get_agent_alerts` | read | `manage_settings` | — | Read agent alert settings. | Parity gap. |
+| `test_agent_alerts` | manage | `manage_settings` | exempt | Queue a test agent alert. | Parity gap. |
+| `list_ai_models` | read | `manage_settings` | — | List AI models for Settings. | Parity gap. |
+| `reset_user_totp` | manage | `manage_users` | exempt | Reset a user's two-factor sign-in. | An owner security decision is pending. |
+| `list_user_tokens` | read | `manage_tokens` | — | List one person's agent tokens. | An owner security decision is pending. |
+| `issue_user_token` | manage | `manage_tokens` | exempt | Issue an agent token for a person. | An owner security decision is pending. |
+| `list_templates` | read | `manage_brand` | — | List page types for the builder. | Parity gap. |
+| `list_template_versions` | read | `manage_brand` | — | List saved versions of a page type. | Parity gap. |
+| `list_component_styles` | read | `manage_brand` | — | List section types with site CSS and defaults. | Parity gap. |
+| `plugin_catalog` | read | `—` | — | Section picker catalog for signed-in builders. | Parity gap. |
+| `embed_screen` | read | `manage_embeds` | — | Forms screen: embeds plus allowed providers. | Parity gap. |
+| `archive_embed` | manage | `manage_embeds` | snapshot | Archive an embed. | Parity gap. |
+| `accept_memory` | manage | `manage_memory` | snapshot | Accept a proposed memory note. | Parity gap. |
+| `create_backup_key` | manage | `manage_backups` | exempt | Create or replace the backup encryption key. | An owner security decision is pending. |
+| `update_backup_settings` | manage | `manage_backups` | snapshot | Update backup folder and encryption settings. | Parity gap. |
+| `checkpoint_page` | draft | `edit_sections` | exempt | Save a named page checkpoint. | Parity gap. |
+| `get_page_version` | read | `—` | — | Read one sealed page version. | Parity gap. |
+| `list_agent_changes` | read | `manage_settings` | — | List all agent changes for admins. | Parity gap. |
+| `get_agent_change` | read | `manage_settings` | — | Read one agent change as an admin. | Parity gap. |
+| `restore_page_from_bin` | manage | `manage_pages` | exempt | Restore a page from the bin by undoing its delete. | Parity gap. |
+| `preview_agent_change` | read | `manage_settings` | — | Preview an agent change for admins. | Parity gap. |
+| `list_reviews` | read | `—` | — | List reviews visible to this person. | Parity gap. |
+| `get_review` | read | `—` | — | Read one review. | Parity gap. |
+| `add_review_comment` | draft | `edit_sections` | exempt | Add a comment on a review. | Parity gap. |
+| `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
+| `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
+| `list_site_parts` | read | `—` | — | List site parts for the builder. | Parity gap. |
+| `get_site_part_doc` | read | `—` | — | Read one site part document by id. | Parity gap. |
+| `edit_site_part` | draft | `edit_menu` | draft | Replace a site part draft document. | Parity gap. |
+| `list_site_part_versions` | read | `—` | — | List versions of a site part. | Parity gap. |
+| `get_media` | read | `—` | — | Read one media item for the builder. | Parity gap. |
+| `update_media` | draft | `edit_sections` | snapshot | Patch media alt, decorative, or focal point. | Parity gap. |
+| `install_plugin_archive` | manage | `manage_plugins` | snapshot | Install a plugin from a multipart archive. | Parity gap. |
+| `apply_page_ops` | draft | `edit_sections` | draft | Apply a batch of page draft operations (OT) from the builder. | The builder's live OT transport. MCP has its own page edit tools. |
+| `undo_page_op` | draft | `edit_sections` | draft | Undo one page draft operation by id. | The builder's live OT transport. MCP has its own page edit tools. |
+| `list_page_ops` | read | `—` | — | List page draft ops since a revision. | The builder's live OT transport. MCP has its own page edit tools. |
+
+<!-- gui-only:end -->
 
 ## Chat-only (not MCP)
 
@@ -165,6 +154,8 @@
 | `build_page_brief` | content | draft | `create_page` | draft | no | — |
 | `list_notifications` | content | read | `—` | — | no | — |
 | `publish_change` | content | decide | `—` | draft | no | — |
+| `publish_page` | content | decide | `edit_sections` | snapshot | no | — |
+| `publish_site_part` | content | decide | `edit_menu` | snapshot | no | — |
 | `discard_change` | content | decide | `—` | draft | no | — |
 | `undo_change` | content | decide | `undo_change` | draft | no | — |
 | `preview_links_status` | content | read | `—` | — | no | — |
@@ -247,14 +238,17 @@
 
 <!-- inventory:end -->
 
+<!-- counts:begin -->
 ## Counts
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 128 |
+| OPERATIONS (MCP/REST) | 130 |
 | ADMIN_OPERATIONS (subset) | 73 |
-| GUI_ONLY_OPERATIONS | 38 |
+| GUI_ONLY_OPERATIONS | 36 |
 | CHAT_ONLY_OPERATIONS | 4 |
+
+<!-- counts:end -->
 
 ## Proposed follow-up PRs
 
