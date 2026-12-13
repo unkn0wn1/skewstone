@@ -111,7 +111,7 @@ A token's rules can only **narrow** it. There are no publish rules, no review ou
 | `add_link` | `replace_link` | Add a link, or point one somewhere new. |
 | `edit_sections` | `edit_component`, `add_component`, `remove_component`, `move_component` | Anything beyond plain text. |
 | `edit_css` | `set_block_css` | Change custom CSS on a section. Needs the same right as editing the section (`page.edit`), like everyone. Site-wide CSS is `edit_brand`. |
-| `edit_page_details` | `set_page_details` | Title, address, search settings. |
+| `edit_page_details` | `set_page_details` | Title, address, parent, search title and description, social image, canonical URL. |
 | `create_page` | `create_page`, `create_pages` | New pages, one or many in a change. |
 | `edit_menu` | `remove_menu_item`, `add_menu_item`, `rename_menu_item`, `set_menu_item_tile` | Menu items. Photo tiles only on a sub-item of the draft header's menu, and only while that header is mega. |
 | `edit_banner` | `set_banner` | The site-wide banner. |

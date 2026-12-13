@@ -15,6 +15,7 @@ import { AppError } from '../errors'
 import { addMemory } from '../memory'
 import { resolveCrop } from '../media'
 import { applyPageOps, getPage, requirePage, slugify } from '../pages'
+import { pageDetailOps } from './gateway'
 import { publishBrand, publishPage, publishTemplate } from '../publish-now'
 import { getTemplateRules } from '../templates'
 import type { AiSession } from '../ai'
@@ -119,40 +120,14 @@ export function chatSetPageDetails(
     title?: string
     slug?: string
     parentId?: string | null
-    seo_title?: string | null
-    seo_description?: string | null
+    seoTitle?: string | null
+    seoDescription?: string | null
     noindex?: boolean
     image?: string | null
     canonical?: string | null
   },
 ) {
-  const ops: Op[] = []
-  if (input.title !== undefined || input.slug !== undefined || input.parentId !== undefined) {
-    ops.push({
-      op: 'set_meta',
-      ...(input.title !== undefined ? { title: input.title } : {}),
-      ...(input.slug !== undefined ? { slug: input.slug } : {}),
-      ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
-    })
-  }
-  if (
-    input.seo_title !== undefined ||
-    input.seo_description !== undefined ||
-    input.noindex !== undefined ||
-    input.image !== undefined ||
-    input.canonical !== undefined
-  ) {
-    ops.push({
-      op: 'set_seo',
-      ...(input.seo_title !== undefined ? { title: input.seo_title } : {}),
-      ...(input.seo_description !== undefined ? { description: input.seo_description } : {}),
-      ...(input.image !== undefined ? { image: input.image } : {}),
-      ...(input.canonical !== undefined ? { canonical: input.canonical } : {}),
-      ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
-    })
-  }
-  if (!ops.length) throw new AppError('validation_failed', 'Give at least one thing to change.')
-  return applyBound(ctx, principal, ops)
+  return applyBound(ctx, principal, pageDetailOps(ctx, input))
 }
 
 export function chatGetPage(ctx: ServiceCtx, principal: Principal) {
@@ -353,7 +328,7 @@ export function chatCropMedia(ctx: ServiceCtx, principal: Principal, args: Recor
 export { CHAT_REASON }
 
 /**
- * Translate a chat tool call into registry invoke input (inject page_id, reason, snake_case).
+ * Translate a chat tool call into registry invoke input (inject the bound page and a reason).
  * Returns the registry op name and parsed-ready raw input.
  */
 export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, session: AiSession): { name: string; input: Record<string, unknown> } {
@@ -394,7 +369,7 @@ export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, se
       return {
         name,
         input: {
-          page_id,
+          pageId: page_id,
           ...(typeof args.title === 'string' ? { title: args.title } : {}),
           ...(typeof args.slug === 'string' ? { slug: args.slug } : {}),
           ...(args.parentId !== undefined ? { parentId: args.parentId } : {}),
@@ -405,9 +380,9 @@ export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, se
       return {
         name,
         input: {
-          page_id,
-          ...(args.title !== undefined ? { seo_title: args.title } : {}),
-          ...(args.description !== undefined ? { seo_description: args.description } : {}),
+          pageId: page_id,
+          ...(args.title !== undefined ? { seoTitle: args.title } : {}),
+          ...(args.description !== undefined ? { seoDescription: args.description } : {}),
           ...(args.noindex !== undefined ? { noindex: args.noindex } : {}),
           ...(args.image !== undefined ? { image: args.image } : {}),
           ...(args.canonical !== undefined ? { canonical: args.canonical } : {}),

@@ -6,6 +6,7 @@ import { settingsPatchObject, stripRetiredSettings } from '../shared/settings'
 import { agentRuleSchema } from '../shared/agent/rules'
 import { templateRulesSchema } from '../shared/templates'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
+import { OPERATIONS } from '../server/services/agent/operations'
 
 describe('mcpSnakeSchema', () => {
   it('renames nested object keys in JSON Schema and maps parse output to camelCase', () => {
@@ -78,6 +79,40 @@ describe('mcpSnakeSchema', () => {
       assertProps(z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'any' }), name, failures)
     }
     expect(failures).toEqual([])
+  })
+
+  it('set_page_details chat and MCP inputs are one change schema', () => {
+    const op = OPERATIONS.find((item) => item.name === 'set_page_details')!
+    const mcp = z.toJSONSchema(op.input, { io: 'input', unrepresentable: 'any' }) as {
+      properties: Record<string, { description?: string }>
+    }
+    const chat = z.toJSONSchema(op.chatInput!, { io: 'input', unrepresentable: 'any' }) as {
+      properties: Record<string, { description?: string }>
+    }
+    expect(Object.keys(mcp.properties)).toEqual(expect.arrayContaining(['parent_id', 'image', 'canonical', 'seo_title', 'page_id', 'reason']))
+    expect(Object.keys(mcp.properties)).not.toContain('parentId')
+    expect(Object.keys(chat.properties)).toEqual(expect.arrayContaining(['parentId', 'image', 'canonical', 'seoTitle']))
+    expect(Object.keys(chat.properties)).not.toContain('parent_id')
+    expect(mcp.properties.parent_id!.description).toBe(chat.properties.parentId!.description)
+    expect(mcp.properties.seo_title!.description).toBe(chat.properties.seoTitle!.description)
+    expect(mcp.properties.image!.description).toBe(chat.properties.image!.description)
+    expect(mcp.properties.canonical!.description).toBe(chat.properties.canonical!.description)
+    const mediaId = 'med_00000000000000000000000001'
+    expect(
+      op.input.parse({
+        page_id: 'pg_1',
+        parent_id: 'pg_2',
+        image: mediaId,
+        canonical: 'https://example.org/a',
+        reason: 'The owner asked for this.',
+      }),
+    ).toMatchObject({ pageId: 'pg_1', parentId: 'pg_2', image: mediaId, canonical: 'https://example.org/a' })
+    expect(op.chatInput!.parse({ parentId: 'pg_2', image: mediaId, canonical: 'https://example.org/a' })).toMatchObject({
+      parentId: 'pg_2',
+      image: mediaId,
+    })
+    expect(op.input.safeParse({ page_id: 'pg_1', parentId: 'pg_2', reason: 'The owner asked for this.' }).success).toBe(false)
+    expect(op.input.safeParse({ page_id: 'pg_1', canonical: 'http://example.org/a', reason: 'The owner asked for this.' }).success).toBe(false)
   })
 
   it('mapKeysDeep round-trips camel ↔ snake', () => {

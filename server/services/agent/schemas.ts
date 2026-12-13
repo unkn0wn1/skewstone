@@ -2,6 +2,8 @@
 // site: they say what a field means, what values are allowed, and what to do if unsure. They become the
 // JSON Schema in MCP tools/list and in the OpenAPI file, so they are the documentation the model reads.
 import { z } from 'zod'
+import { mediaId } from '../../../shared/blocks/define'
+import { mcpSnakeSchema } from '../../../shared/mcp-snake'
 import { ALT_TEXT_BATCH_LIMIT } from '../alt-text'
 import { AGENT_ACTIONS } from '../../../shared/agent/rules'
 import { TOOL_GROUPS } from '../../../shared/agent/toolsets'
@@ -288,20 +290,54 @@ export const moveComponentInput = z
   .strict()
   .refine((v) => !!(v.page_id || v.path), { message: 'Give page_id or path.' })
 
-export const setPageDetailsInput = z
+/**
+ * One camelCase change schema. Chat uses it directly. MCP wraps it with mcpSnakeSchema,
+ * so callers send parent_id, seo_title and seo_description, and the handler sees parentId.
+ */
+const pageDetailsChange = {
+  title: z.string().trim().min(1).max(120).optional().meta({ description: 'The new page title (1 to 120 characters).' }),
+  slug: z.string().trim().max(80).optional().meta({ description: 'The new address ending, lower-case letters, numbers and single dashes, for example "privacy-policy". Changing the address of a live page adds a redirect from the old one when it is published.' }),
+  parentId: z.string().trim().min(1).max(80).nullable().optional().meta({ description: 'The id of the page this one sits under, from list_pages or get_page. null moves it to the top level. The parent must already be on this site, and a page cannot sit inside itself.' }),
+  seoTitle: z.string().trim().max(70).nullable().optional().meta({ description: 'Search-engine title, up to 70 characters. null clears it (the page title is used).' }),
+  seoDescription: z.string().trim().max(160).nullable().optional().meta({ description: 'Search-engine description, up to 160 characters. null clears it.' }),
+  noindex: z.boolean().optional().meta({ description: 'True asks search engines not to list the page.' }),
+  image: mediaId.nullable().optional().meta({ description: 'Social image: a media id from list_media. null clears it. It must already be in this site\'s library.' }),
+  canonical: z.url({ protocol: /^https$/, message: 'Use a full https:// address.' }).nullable().optional().meta({ description: 'Canonical URL: a full https:// address. null clears it.' }),
+}
+
+const PAGE_DETAIL_KEYS = ['title', 'slug', 'parentId', 'seoTitle', 'seoDescription', 'noindex', 'image', 'canonical'] as const
+
+function hasPageDetail(value: Record<string, unknown>): boolean {
+  return PAGE_DETAIL_KEYS.some((key) => value[key] !== undefined)
+}
+
+const setPageDetailsMcpObject = z
   .object({
-    ...pageRef,
-    title: z.string().trim().min(1).max(120).optional().meta({ description: 'The new page title (1 to 120 characters).' }),
-    slug: z.string().trim().max(80).optional().meta({ description: 'The new address ending, lower-case letters, numbers and single dashes, for example "privacy-policy". Changing the address of a live page adds a redirect from the old one when it is published.' }),
-    seo_title: z.string().trim().max(70).nullable().optional().meta({ description: 'Search-engine title, up to 70 characters. null clears it (the page title is used).' }),
-    seo_description: z.string().trim().max(160).nullable().optional().meta({ description: 'Search-engine description, up to 160 characters. null clears it.' }),
-    noindex: z.boolean().optional().meta({ description: 'True asks search engines not to list the page.' }),
-    change_id: changeId,
+    pageId: z.string().trim().max(80).optional().meta({ description: 'The page id from list_pages or get_page, for example pg_01K.... Give this or `path`.', examples: ['pg_01K'] }),
+    path: z.string().trim().max(300).optional().meta({ description: 'The page address on the site, for example "/privacy". Give this or `page_id`.', examples: ['/privacy'] }),
+    ...pageDetailsChange,
+    changeId,
     reason,
   })
   .strict()
-  .refine((v) => !!(v.page_id || v.path), { message: 'Give page_id or path.' })
-  .refine((v) => [v.title, v.slug, v.seo_title, v.seo_description, v.noindex].some((x) => x !== undefined), { message: 'Give at least one thing to change.' })
+
+/** MCP / agent REST input. Snake_case on the wire; the parsed value is the camelCase schema above. */
+export const setPageDetailsInput = mcpSnakeSchema(setPageDetailsMcpObject)
+  .refine((value) => {
+    const page = value as { pageId?: string; path?: string }
+    return !!(page.pageId || page.path)
+  }, { message: 'Give page_id or path.' })
+  .refine((value) => hasPageDetail(value as Record<string, unknown>), { message: 'Give at least one thing to change.' })
+
+/** In-app chat input. The same change fields, with no page address and no change id. */
+export const setPageDetailsChatInput = z
+  .object({
+    pageId: z.string().trim().max(80).optional(),
+    ...pageDetailsChange,
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((value) => hasPageDetail(value), { message: 'Give at least one thing to change.' })
 
 export const createPageInput = z
   .object({

@@ -70,7 +70,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`add_component`](#add_component) | content | draft | `POST /agent/v1/edits/add-component` | Add a section to a page. |
 | [`remove_component`](#remove_component) | content | draft | `POST /agent/v1/edits/remove-component` | Remove one section from a page. |
 | [`move_component`](#move_component) | content | draft | `POST /agent/v1/edits/move-component` | Move a section up or down a page. |
-| [`set_page_details`](#set_page_details) | content | draft | `POST /agent/v1/edits/page-details` | Change a page's title, address, or search-engine title and description. |
+| [`set_page_details`](#set_page_details) | content | draft | `POST /agent/v1/edits/page-details` | Change a page's title, address, parent, or search settings. |
 | [`create_page`](#create_page) | content | draft | `POST /agent/v1/edits/create-page` | Create a new page as a draft. |
 | [`create_pages`](#create_pages) | content | draft | `POST /agent/v1/edits/create-pages` | Build several new pages (and menu entries) as one draft change. |
 | [`remove_menu_item`](#remove_menu_item) | content | draft | `POST /agent/v1/edits/menu/remove-item` | Remove an item from a menu. |
@@ -1000,7 +1000,7 @@ Example: {"path":"/about","block_id":"b_k3j9x2ab","to_index":0,"reason":"The own
 
 ## set_page_details
 
-**Change a page's title, address, or search-engine title and description.**
+**Change a page's title, address, parent, or search settings.**
 
 Group: content. Kind: draft. REST: `POST /agent/v1/edits/page-details`.
 
@@ -1012,19 +1012,22 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/page-details`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `title` | string (max 120 chars) | no | The new page title (1 to 120 characters). |
 | `slug` | string (max 80 chars) | no | The new address ending, lower-case letters, numbers and single dashes, for example "privacy-policy". Changing the address of a live page adds a redirect from the old one when it is published. |
+| `parent_id` | any | no | The id of the page this one sits under, from list_pages or get_page. null moves it to the top level. The parent must already be on this site, and a page cannot sit inside itself. |
 | `seo_title` | any | no | Search-engine title, up to 70 characters. null clears it (the page title is used). |
 | `seo_description` | any | no | Search-engine description, up to 160 characters. null clears it. |
 | `noindex` | boolean | no | True asks search engines not to list the page. |
+| `image` | any | no | Social image: a media id from list_media. null clears it. It must already be in this site's library. |
+| `canonical` | any | no | Canonical URL: a full https:// address. null clears it. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Change a page's title, address, or search-engine title and description. Changes the title, the address ending (slug), the SEO title and description, and whether search engines may list the page.
-Use when: The title or search description needs updating. A page address must change (a redirect is added on publish).
+Change a page's title, address, parent, or search settings. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, and whether search engines may list the page.
+Use when: The title or search description needs updating. A page address must change (a redirect is added on publish). The page should sit under another page, or move to the top level. The social image or canonical URL should change.
 Not when: Changing the words inside the page: edit_text.
-First: Changing an address breaks links by hand-typed address elsewhere; run find_links first.
+First: Changing an address breaks links by hand-typed address elsewhere; run find_links first. list_pages for a parent id. list_media for a social image.
 Effect: Changes the details. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_page_details".
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).

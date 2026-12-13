@@ -192,6 +192,25 @@ describe('sections, details, pages, menus and banner', () => {
     expect(await code(() => call(w, 'set_page_details', { path: '/whats-on', reason: REASON }))).toBe('validation_failed')
   })
 
+  it('reparents, sets the social image and canonical URL, and refuses a cycle or a missing image', async () => {
+    const w = await world()
+    const parent = createPage(w.ctx, w.editor, { title: 'About', template: 'standard', slug: 'about' }).page
+    const child = createPage(w.ctx, w.editor, { title: 'Team', template: 'standard', slug: 'team' }).page
+    const moved = call(w, 'set_page_details', { page_id: child.id, parent_id: parent.id, reason: REASON })
+    expect(moved.result.path).toBe('/about/team')
+    expect(moved.change.id).toMatch(/^chg_/)
+    const pictured = call(w, 'set_page_details', { page_id: child.id, image: IMG.media, canonical: 'https://example.org/team', change_id: moved.change.id, reason: REASON })
+    expect(pictured.result.seo).toMatchObject({ image: IMG.media, canonical: 'https://example.org/team' })
+    expect(await code(() => call(w, 'set_page_details', { page_id: parent.id, parent_id: child.id, reason: REASON }))).toBe('validation_failed')
+    expect(await code(() => call(w, 'set_page_details', { page_id: child.id, parent_id: 'pg_missing', reason: REASON }))).toBe('not_found')
+    expect(await code(() => call(w, 'set_page_details', { page_id: child.id, image: 'med_00000000000000000000000099', reason: REASON }))).toBe('validation_failed')
+    expect(await code(() => call(w, 'set_page_details', { page_id: child.id, canonical: 'http://example.org/team', reason: REASON }))).toBe('validation_failed')
+    call(w, 'discard_change', { change_id: moved.change.id })
+    expect(getPage(w.ctx, child.id).page.path).toBe('/team')
+    const none = { ...w.agent, actor: { ...w.agent.actor, role: 'none' as const, isOperator: false } }
+    expect(await code(() => callOperation(w.ctx, none, 'set_page_details', { page_id: child.id, title: 'Nope', reason: REASON }))).toBe('forbidden')
+  })
+
   it('creates a page as a draft, and discarding removes it', async () => {
     const w = await world()
     const r = call(w, 'create_page', { title: 'Our volunteers', page_type: 'standard', sections: [{ type: 'RichText', props: { content: richTextFromParagraphs(['Thank you.']) } }], reason: REASON })

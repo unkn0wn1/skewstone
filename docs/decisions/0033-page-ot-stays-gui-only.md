@@ -24,9 +24,9 @@ Checked against the client op schema (`opSchema` in `shared/ops.ts`). Nothing a 
 | `remove_block` | removal | `remove_component` |
 | `set_block_css` | section CSS | `set_block_css` |
 | `set_meta` title and slug | title and address | `set_page_details`, on MCP and in chat |
-| `set_meta` `parentId` | the parent page | chat `set_page_details` (`parentId`). `create_page` and `create_pages` set the parent when the page is created (`parent_path`, or `parent_ref` inside one `create_pages` call). MCP `set_page_details` does not reparent. |
+| `set_meta` `parentId` | the parent page | `set_page_details` on MCP (`parent_id`) and in chat (`parentId`). `create_page` and `create_pages` still set the parent when the page is created (`parent_path`, or `parent_ref` inside one `create_pages` call). |
 | `set_seo` title, description, noindex | search title, description, and whether search engines may list the page | `set_page_details`, on MCP and in chat |
-| `set_seo` image and canonical | social image and canonical URL | chat `set_page_details` (`image`, `canonical`). MCP `set_page_details` does not. |
+| `set_seo` image and canonical | social image and canonical URL | `set_page_details` on MCP and in chat (`image`, `canonical`). |
 
 `restore_block` is the inverse stored for undo. It is not a client op.
 
@@ -38,4 +38,10 @@ The page inspector sends title, address, search title, search description and no
 
 - `GUI_ONLY_OPERATIONS` is these three. The audit holds them as a justified exception (`scripts/audit-mcp-tools.ts`), not a parity gap.
 - Do not add MCP twins of `apply_page_ops`, `undo_page_op` or `list_page_ops`.
-- MCP `set_page_details` stays the narrower input: title, slug, search title, search description and noindex. Reparenting an existing page, and setting the social image or canonical URL, go through the chat input of the same op.
+- MCP `set_page_details` was the narrower input when this was accepted: title, slug, search title, search description and noindex. The amendment below gives it the parent, the social image and the canonical URL.
+
+## Amendment, 13 December 2026: MCP set_page_details matches chat
+
+The check above found three draft fields only the chat input wrote: the parent, the social image and the canonical URL. That split was two input schemas for one op. Both surfaces now derive from `pageDetailsChange` in `server/services/agent/schemas.ts`. MCP wraps it with `mcpSnakeSchema`, so the parent is `parent_id`. Chat still sends `parentId`. Both call `pageDetailOps`, then `applyPageOps`, and the write stays a content change (`discard_change` while it is open, `undo_change` after publish).
+
+The checks are the ones the page draft already applies. A parent that is missing or on another site is not found (`requirePage` is site-scoped). A cycle is refused (`A page can't be inside itself`). The canonical URL must be `https`. The social image must be a media id that is already in this site's library. `page.edit` is still the right, for a token and for chat.
