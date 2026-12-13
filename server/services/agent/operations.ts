@@ -168,7 +168,7 @@ const op = <T extends z.ZodType, C extends z.ZodType = T, G extends z.ZodType = 
 // The table
 
 const READ_EFFECT = 'Nothing changes. Safe to call at any time.'
-const DRAFT_EFFECT = (what: string) => `${what} It is saved as a DRAFT inside a change. Nothing on the live site changes until the change is published (publish_change).`
+const DRAFT_EFFECT = (what: string) => `${what} DRAFT, inside a change, until publish_change.`
 // Soft hints. Nothing enforces these: the API checks access and nothing else, and the responsibility sits with the person
 // the agent acts for. They only suggest a good way to work (ADR 0005, amended 2 Dec 2026).
 const HINT_PUBLISH = ' Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.'
@@ -282,7 +282,7 @@ export const OPERATIONS: Operation[] = [
       before: ['An open change_id from an edit tool, or a page id/address (or a chat session bound to a page).'],
       effect: READ_EFFECT,
       returns: '`blocking` and `warnings` (path + message). With only change_id: also `pages[]` and `change_id`. With one page: `page_id`, `path`.',
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Check every page in that change.' },
+      example: { input: { change_id: 'chg_01K' }, note: 'Check every page in that change.' },
     },
   }),
   op({
@@ -302,7 +302,7 @@ export const OPERATIONS: Operation[] = [
       before: ['An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).'],
       effect: READ_EFFECT,
       returns: '`kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.',
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0', device: 'desktop' }, note: 'One desktop wireframe of the change\'s first page.' },
+      example: { input: { change_id: 'chg_01K', device: 'desktop' }, note: 'One desktop wireframe of the change\'s first page.' },
     },
   }),
   op({
@@ -390,7 +390,7 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/site-parts/{site_part_id}',
     input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiInfraI.getSitePart,
@@ -405,7 +405,7 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`part`, `doc`, `revision`, `review`, `checks`.',
       errors: { not_found: 'No site part has that id.' },
-      example: { input: { site_part_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Read one part by id.' },
+      example: { input: { site_part_id: 'sp_01K' }, note: 'Read one part by id.' },
     },
   }),
   op({
@@ -414,7 +414,7 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/site-parts/{site_part_id}/versions',
     input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiInfraI.listSitePartVersions,
@@ -428,7 +428,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_site_parts, for the id.'],
       effect: READ_EFFECT,
       returns: '`items`.',
-      example: { input: { site_part_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Versions of one site part.' },
+      example: { input: { site_part_id: 'sp_01K' }, note: 'Versions of one site part.' },
     },
   }),
   op({
@@ -439,7 +439,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/site-parts/{site_part_id}/ops',
     input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
       baseRevision: z.number().int().min(0).meta({ description: 'The revision from get_site_part_doc. A save is refused if someone else changed it since.' }),
       ops: z.array(z.object({
         op: z.literal('replace').meta({ description: 'Replace the whole draft. This is the only op.' }),
@@ -460,7 +460,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.',
       returns: '`revision`, `doc`, `warnings`, `reviewWithdrawn`.',
       errors: { conflict: 'Someone else saved since base_revision.', forbidden: 'You may not edit site parts.', validation_failed: 'The document is not valid for this kind of part.' },
-      example: { input: { site_part_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder calls the same op and omits reason. Send the document with the keys get_site_part_doc returned.' },
+      example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder calls the same op and omits reason. Send the document with the keys get_site_part_doc returned.' },
     },
   }),
   op({
@@ -594,7 +594,7 @@ export const OPERATIONS: Operation[] = [
       before: ['A change id from an edit tool or list_changes.'],
       effect: READ_EFFECT,
       returns: CHANGE_RETURNS,
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Replace with a real id.' },
+      example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
     },
   }),
   op({
@@ -612,7 +612,7 @@ export const OPERATIONS: Operation[] = [
       before: ['An open change.'],
       effect: READ_EFFECT,
       returns: CHANGE_RETURNS,
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Replace with a real id.' },
+      example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
     },
   }),
 
@@ -718,7 +718,7 @@ export const OPERATIONS: Operation[] = [
       effect: DRAFT_EFFECT('Changes the section.'),
       returns: CHANGE_RETURNS,
       errors: { validation_failed: 'The new props are not valid for this section. `error.fields` says which. Fix and call again.' },
-      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', block_id: 'b_k3j9x2ab', props: { heading: 'Help us this winter' }, reason: 'The owner asked to reword the heading.' }, note: 'Change one prop.' },
+      example: { input: { page_id: 'pg_01K', block_id: 'b_k3j9x2ab', props: { heading: 'Help us this winter' }, reason: 'The owner asked to reword the heading.' }, note: 'Change one prop.' },
     },
   }),
   op({
@@ -743,7 +743,7 @@ export const OPERATIONS: Operation[] = [
         rule_denied: 'A rule on this token forbids edit_css. No draft was made.',
       },
       example: {
-        input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', block_id: 'b_k3j9x2ab', css: 'a { text-underline-offset: 0.15em; }', reason: 'The owner asked for links in this section to sit a little further from the words.' },
+        input: { page_id: 'pg_01K', block_id: 'b_k3j9x2ab', css: 'a { text-underline-offset: 0.15em; }', reason: 'The owner asked for links in this section to sit a little further from the words.' },
         note: 'A harmless rule. Preview and publish like any other draft.',
       },
     },
@@ -971,7 +971,7 @@ export const OPERATIONS: Operation[] = [
       before: ['get_site_part for the header (style and menu) and for the sub-item id.', 'list_media for a real media id. Alt text must describe the photo, unless it is decorative.'],
       effect: DRAFT_EFFECT('Sets the tile.'),
       returns: `${CHANGE_RETURNS} \`result.menu_now\`.`,
-      example: { input: { item_id: 'b_tile0001', featured: true, image: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', alt: 'A row of kennels in the rescue yard.' }, reason: 'The owner asked for a photo tile on Kennel in the mega menu.' }, note: 'Feature one sub-item with a photo.' },
+      example: { input: { item_id: 'b_tile0001', featured: true, image: { media_id: 'med_01K', alt: 'A row of kennels in the rescue yard.' }, reason: 'The owner asked for a photo tile on Kennel in the mega menu.' }, note: 'Feature one sub-item with a photo.' },
     },
   }),
   op({
@@ -1010,7 +1010,7 @@ export const OPERATIONS: Operation[] = [
       before: ['get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now.', 'The site must already have a header. Agents cannot create the header part itself.', 'Words and addresses must come from the person. Do not invent them.'],
       effect: DRAFT_EFFECT('Changes the header.'),
       returns: `${CHANGE_RETURNS} \`result.changed\` (the fields changed) and \`result.header_now\`.`,
-      example: { input: { button: { label: 'Give food', page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', icon: 'heart' }, over_hero: true, reason: 'The owner asked for a Give food button with a heart, over the hero.' }, note: 'Add the header button.' },
+      example: { input: { button: { label: 'Give food', page_id: 'pg_01K', icon: 'heart' }, over_hero: true, reason: 'The owner asked for a Give food button with a heart, over the hero.' }, note: 'Add the header button.' },
     },
   }),
 
@@ -1067,7 +1067,7 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/media/{media_id}',
     input: mcpSnakeSchema(z.object({
-      mediaId: z.string().trim().min(1).max(80).meta({ description: 'The media_id from list_media.', examples: ['med_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      mediaId: z.string().trim().min(1).max(80).meta({ description: 'The media_id from list_media.', examples: ['med_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiInfraI.getMedia,
@@ -1082,7 +1082,7 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`media`, `preview`, `renditions`, `crops` and `usedOn`.',
       errors: { not_found: 'No file has that id.', forbidden: 'You may not read media.' },
-      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'One file, with crops and the pages that use it.' },
+      example: { input: { media_id: 'med_01K' }, note: 'One file, with crops and the pages that use it.' },
     },
   }),
   op({
@@ -1144,7 +1144,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_media or get_page, for the media_id.'],
       effect: 'DRAFT tokens, no rule or approval. Saved and audited at once; live pages use it after their next publish.',
       returns: '`media` (as in list_media, with `focal`) and a `note`.',
-      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', focal: { x: 50, y: 30 }, reason: 'Faces were cut off in the hero.' }, note: 'Keep the upper middle in view.' },
+      example: { input: { media_id: 'med_01K', focal: { x: 50, y: 30 }, reason: 'Faces were cut off in the hero.' }, note: 'Keep the upper middle in view.' },
     },
   }),
   op({
@@ -1162,7 +1162,7 @@ export const OPERATIONS: Operation[] = [
       before: ['import_media, for the import_id.'],
       effect: READ_EFFECT,
       returns: '`status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.',
-      example: { input: { import_id: 'job_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Check an import.' },
+      example: { input: { import_id: 'job_01K' }, note: 'Check an import.' },
     },
   }),
   op({
@@ -1184,7 +1184,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_media or get_page, for the media_id.'],
       effect: 'Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The new text is saved on the photo straight away and audited. Live pages show it after their next publish.',
       returns: '`media` (as in list_media) and a `note`.',
-      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', alt: 'Volunteers lifting a cow onto a stretcher.', reason: 'The owner described the photo for its alt text.' }, note: 'Fix missing alt text.' },
+      example: { input: { media_id: 'med_01K', alt: 'Volunteers lifting a cow onto a stretcher.', reason: 'The owner described the photo for its alt text.' }, note: 'Fix missing alt text.' },
     },
   }),
   op({
@@ -1203,7 +1203,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_media or get_media_import, for the media_id and the photo size.'],
       effect: 'Needs a token with DRAFT access. No rule or approval is needed: the media library is open to draft tokens. The crop is saved at once and audited. Live pages use the new renditions after their next publish. Undo with undo_change.',
       returns: '`cropId` and `jobId` (the rendition job).',
-      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', ratio: '16:9', breakpoint: 'all', rect: { x: 0, y: 120, width: 1600, height: 900 }, reason: 'The hero needs a wide crop of the field.' }, note: 'Store a 16:9 crop.' },
+      example: { input: { media_id: 'med_01K', ratio: '16:9', breakpoint: 'all', rect: { x: 0, y: 120, width: 1600, height: 900 }, reason: 'The hero needs a wide crop of the field.' }, note: 'Store a 16:9 crop.' },
     },
   }),
   op({
@@ -1222,7 +1222,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_media, for the media_id.'],
       effect: 'Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.',
       returns: '`mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.',
-      example: { input: { media_id: 'med_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The photo has no alt text.' }, note: 'Suggest alt text. Do not treat the suggestion as saved.' },
+      example: { input: { media_id: 'med_01K', reason: 'The photo has no alt text.' }, note: 'Suggest alt text. Do not treat the suggestion as saved.' },
     },
   }),
   op({
@@ -1241,7 +1241,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_media, if you want to choose the ids.'],
       effect: 'Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.',
       returns: '`items` (one suggestion each) and `remaining` (how many were not included).',
-      example: { input: { ids: ['med_01KABCDEFGHJKMNPQRSTVWXYZ0'], limit: 5, reason: 'Fill missing alt text for the library.' }, note: 'Suggestions only. Save the good ones with set_alt_text.' },
+      example: { input: { ids: ['med_01K'], limit: 5, reason: 'Fill missing alt text for the library.' }, note: 'Suggestions only. Save the good ones with set_alt_text.' },
     },
   }),
 
@@ -1279,7 +1279,7 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/page-briefs/{brief_id}',
     input: mcpSnakeSchema(z.object({
-      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id from start_page_brief.', examples: ['pbr_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id from start_page_brief.', examples: ['pbr_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiMiscI.getPageBrief,
@@ -1293,7 +1293,7 @@ export const OPERATIONS: Operation[] = [
       before: ['A brief id from start_page_brief.'],
       effect: READ_EFFECT + ' Needs page.edit, as in the builder.',
       returns: '`id`, `state`, and `question`, `plan` or `pageId` when set.',
-      example: { input: { brief_id: 'pbr_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Replace with a real id.' },
+      example: { input: { brief_id: 'pbr_01K' }, note: 'Replace with a real id.' },
     },
   }),
   op({
@@ -1304,7 +1304,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/page-briefs/{brief_id}/answers',
     input: mcpSnakeSchema(z.object({
-      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id from start_page_brief.', examples: ['pbr_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id from start_page_brief.', examples: ['pbr_01K'] }),
       questionId: z.enum(BRIEF_QUESTION_IDS).meta({ description: 'purpose, audience, usage, content, cta or look. Default: the question just asked.' }).optional(),
       prompt: z.string().max(280).meta({ description: 'The question text, if you still have it.' }).optional(),
       chip: z.string().trim().max(80).meta({ description: 'A suggested answer the person chose.' }).optional(),
@@ -1323,7 +1323,7 @@ export const OPERATIONS: Operation[] = [
       before: ['The brief id and a chip or the person\'s text.'],
       effect: 'Needs DRAFT access and page.edit, as in the builder. Calls the model (it can cost money) and stores the answer. Nothing is published. Undo does not apply.',
       returns: '`state`, and `question` or `plan`.',
-      example: { input: { brief_id: 'pbr_01KABCDEFGHJKMNPQRSTVWXYZ0', question_id: 'cta', chip: 'Give through our donation form', reason: 'The owner chose the donation form.' }, note: 'Answer the call-to-action question.' },
+      example: { input: { brief_id: 'pbr_01K', question_id: 'cta', chip: 'Give through our donation form', reason: 'The owner chose the donation form.' }, note: 'Answer the call-to-action question.' },
     },
   }),
   op({
@@ -1334,7 +1334,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/page-briefs/{brief_id}/build',
     input: mcpSnakeSchema(z.object({
-      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id. The brief must already have a plan.', examples: ['pbr_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      briefId: z.string().trim().min(1).max(80).meta({ description: 'The brief id. The brief must already have a plan.', examples: ['pbr_01K'] }),
       saveAsTemplate: z.boolean().meta({ description: 'Also save a draft page type. Needs template.edit, same as define_page_type. Ignored otherwise.' }).optional(),
       sections: z.array(plannedSectionSchema).min(1).max(16).meta({ description: 'Plan sections to keep, in order. Leave out to build the whole plan.' }).optional(),
       reason: S.reason,
@@ -1351,7 +1351,7 @@ export const OPERATIONS: Operation[] = [
       before: ['A brief whose state is planned.'],
       effect: DRAFT_EFFECT('Creates the page.') + ' Undo matches create_page. A saved type matches define_page_type.',
       returns: '`state` `built`, `pageId`, `templateId` when a type was saved, and `changeId`.',
-      example: { input: { brief_id: 'pbr_01KABCDEFGHJKMNPQRSTVWXYZ0', save_as_template: false, reason: 'The owner confirmed the plan.' }, note: 'Build the draft. Then preview_change and publish_change.' },
+      example: { input: { brief_id: 'pbr_01K', save_as_template: false, reason: 'The owner confirmed the plan.' }, note: 'Build the draft. Then preview_change and publish_change.' },
     },
   }),
 
@@ -1391,7 +1391,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'LIVE. The public site changes within seconds, the audit log records the publish (as the person, via "token"), and the owner is emailed. Check with get_change that status is "published". Undo with undo_change.' + HINT_PUBLISH,
       returns: `${CHANGE_RETURNS} \`result.published\` (true = going live).`,
       errors: { rule_denied: 'A rule refuses this change. Do not retry. Discard it and tell the person.', rate_limited: 'Too many publishes. Wait the seconds it says.' },
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Replace with a real id.' },
+      example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
     },
   }),
   op({
@@ -1402,7 +1402,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/pages/{page_id}/publish',
     input: mcpSnakeSchema(z.object({
-      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to publish.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to publish.', examples: ['pg_01K'] }),
       note: z.string().trim().max(1000).optional().meta({ description: 'A short note stored on the publish.' }),
       overrideReason: z.string().trim().min(5).max(500).optional().meta({ description: 'Why you are publishing past a check. Same note as Publish anyway in the builder.' }),
       reason: S.reason,
@@ -1419,7 +1419,7 @@ export const OPERATIONS: Operation[] = [
       before: ['The page exists and the person asked for it to go live.'],
       effect: 'LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.',
       returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
-      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to publish the events page.' }, note: 'The builder calls the same op and omits reason.' },
+      example: { input: { page_id: 'pg_01K', reason: 'The owner asked to publish the events page.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
   op({
@@ -1430,7 +1430,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/site-parts/{site_part_id}/publish',
     input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The menu, header, footer or banner to publish.', examples: ['sp_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The menu, header, footer or banner to publish.', examples: ['sp_01K'] }),
       note: z.string().trim().max(1000).optional().meta({ description: 'A short note stored on the publish.' }),
       reason: S.reason,
     }).strict()),
@@ -1446,7 +1446,7 @@ export const OPERATIONS: Operation[] = [
       before: ['The site part exists and the person asked for it to go live.'],
       effect: 'LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.',
       returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
-      example: { input: { site_part_id: 'sp_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to publish the new banner.' }, note: 'The builder calls the same op and omits reason.' },
+      example: { input: { site_part_id: 'sp_01K', reason: 'The owner asked to publish the new banner.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
   op({
@@ -1455,8 +1455,8 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/pages/{page_id}/versions/{version_id}',
     input: mcpSnakeSchema(z.object({
-      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
-      versionId: z.string().trim().min(1).max(80).meta({ description: 'A version id from list_page_versions.', examples: ['ver_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page.', examples: ['pg_01K'] }),
+      versionId: z.string().trim().min(1).max(80).meta({ description: 'A version id from list_page_versions.', examples: ['ver_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiContentI.getPageVersion,
@@ -1470,7 +1470,7 @@ export const OPERATIONS: Operation[] = [
       before: ['list_page_versions, for the version id.'],
       effect: READ_EFFECT,
       returns: '`version` (id, number, kind, summary, createdAt) and `doc`.',
-      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', version_id: 'ver_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Read one sealed version.' },
+      example: { input: { page_id: 'pg_01K', version_id: 'ver_01K' }, note: 'Read one sealed version.' },
     },
   }),
   op({
@@ -1481,7 +1481,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/pages/{page_id}/checkpoint',
     input: mcpSnakeSchema(z.object({
-      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to checkpoint.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to checkpoint.', examples: ['pg_01K'] }),
       summary: z.string().trim().min(1).max(200).meta({ description: 'Name for this checkpoint, shown in the history rail.', examples: ['Before the fair'] }),
       reason: S.reason,
     }).strict()),
@@ -1497,7 +1497,7 @@ export const OPERATIONS: Operation[] = [
       before: ['The page exists.'],
       effect: 'Needs DRAFT access and page.edit, as in the builder. Seals a checkpoint. The live page is unchanged. Undo does not apply.',
       returns: '`versionId`.',
-      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', summary: 'Before the fair', reason: 'The owner asked to mark this draft.' }, note: 'The builder calls the same op and omits reason.' },
+      example: { input: { page_id: 'pg_01K', summary: 'Before the fair', reason: 'The owner asked to mark this draft.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
   op({
@@ -1529,7 +1529,7 @@ export const OPERATIONS: Operation[] = [
     method: 'GET',
     path: '/reviews/{review_id}',
     input: mcpSnakeSchema(z.object({
-      reviewId: z.string().trim().min(1).max(80).meta({ description: 'The publish record id from list_reviews.', examples: ['rev_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      reviewId: z.string().trim().min(1).max(80).meta({ description: 'The publish record id from list_reviews.', examples: ['rev_01K'] }),
     }).strict()),
     allowGui: true,
     guiInput: GuiContentI.getReview,
@@ -1544,7 +1544,7 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`review`, `target`, `doc`, `comments`, and names.',
       errors: { forbidden: 'This record is not yours, and you may not read the publish log.', not_found: 'No record with that id.' },
-      example: { input: { review_id: 'rev_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Read one publish record.' },
+      example: { input: { review_id: 'rev_01K' }, note: 'Read one publish record.' },
     },
   }),
   op({
@@ -1555,7 +1555,7 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/reviews/{review_id}/comments',
     input: mcpSnakeSchema(z.object({
-      reviewId: z.string().trim().min(1).max(80).meta({ description: 'The publish record id from list_reviews.', examples: ['rev_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      reviewId: z.string().trim().min(1).max(80).meta({ description: 'The publish record id from list_reviews.', examples: ['rev_01K'] }),
       body: z.string().trim().min(1).max(2000).meta({ description: 'The comment, as the person asked you to write it.', examples: ['The heading is the line we agreed.'] }),
       blockId: z.string().max(32).optional().meta({ description: 'A block id on the published document, when the comment is about one block.' }),
       reason: S.reason,
@@ -1573,7 +1573,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'Needs DRAFT access and page.edit, as in the builder. Stores a comment. The published page does not change. Undo does not apply.',
       returns: '`id`.',
       errors: { forbidden: 'This record is not yours, and you may not read the publish log.' },
-      example: { input: { review_id: 'rev_01KABCDEFGHJKMNPQRSTVWXYZ0', body: 'The heading is the line we agreed.', reason: 'The owner asked to note that on the publish.' }, note: 'The builder calls the same op and omits reason.' },
+      example: { input: { review_id: 'rev_01K', body: 'The heading is the line we agreed.', reason: 'The owner asked to note that on the publish.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
   op({
@@ -1592,7 +1592,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'Only drafts change. The live site is never touched.',
       returns: CHANGE_RETURNS,
       errors: { conflict: 'Someone has edited a draft you touched since. It is left as it is. Tell the person.', invalid_state: 'The change is not open.' },
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Replace with a real id.' },
+      example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
     },
   }),
   op({
@@ -1612,7 +1612,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'LIVE within seconds. The original change becomes "undone" once the undo is live.' + HINT_PUBLISH,
       returns: `${CHANGE_RETURNS} \`result.undo_goes_live\`, \`result.pages_taken_offline\` (titles).`,
       errors: { conflict: 'The page has changed since. Run get_page, tell the person, and make the fix with edit tools instead.', invalid_state: 'Only published changes can be undone, and only once.' },
-      example: { input: { change_id: 'chg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner said the event is back on, so the link should return.' }, note: 'Replace with a real id.' },
+      example: { input: { change_id: 'chg_01K', reason: 'The owner said the event is back on, so the link should return.' }, note: 'Replace with a real id.' },
     },
   }),
   op({
@@ -2199,7 +2199,7 @@ export function operationAnnotations(o: Operation) {
 
 function permissionText(o: Operation): string {
   if (o.level === 'read') return 'Read-only tokens too.'
-  if (o.level === 'manage') return `Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "${o.action}" closes it.`
+  if (o.level === 'manage') return `Draft tokens. Rule action: "${o.action}".`
   if (o.name === 'publish_change') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
   if (o.name === 'discard_change') return 'Draft tokens, own changes only.'
   if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop' || o.name === 'suggest_media_alt' || o.name === 'suggest_media_alt_batch') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'

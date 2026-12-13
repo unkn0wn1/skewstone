@@ -84,17 +84,20 @@ export const ruleTargetsSchema = z
   })
   .strict()
 
+/** Old publish-rule fields. Accepted so a saved rule still loads. Each one is ignored. */
+const OLD_LIMIT = 'Ignored. Old publish-rule field; a saved rule may still include it.'
+
 /** Limits belonged to publish rules. They are accepted so old rules parse, and ignored. */
 export const ruleLimitsSchema = z
   .object({
-    maxSections: z.number().int().min(0).max(100).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    maxWords: z.number().int().min(0).max(100000).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    allowNewLinks: z.boolean().optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    allowedLinkDomains: z.array(z.string().trim().toLowerCase().min(1).max(253)).max(50).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    maxPerHour: z.number().int().min(1).max(1000).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    allowMoneyPages: z.boolean().optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    maxNewPages: z.number().int().min(1).max(12).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
-    withinHours: z.number().int().min(1).max(24 * 365).optional().meta({ description: 'Old publish-rule limit. Accepted so saved rules still load; it does nothing now.' }),
+    maxSections: z.number().int().min(0).max(100).optional().meta({ description: OLD_LIMIT }),
+    maxWords: z.number().int().min(0).max(100000).optional().meta({ description: OLD_LIMIT }),
+    allowNewLinks: z.boolean().optional().meta({ description: OLD_LIMIT }),
+    allowedLinkDomains: z.array(z.string().trim().toLowerCase().min(1).max(253)).max(50).optional().meta({ description: OLD_LIMIT }),
+    maxPerHour: z.number().int().min(1).max(1000).optional().meta({ description: OLD_LIMIT }),
+    allowMoneyPages: z.boolean().optional().meta({ description: OLD_LIMIT }),
+    maxNewPages: z.number().int().min(1).max(12).optional().meta({ description: OLD_LIMIT }),
+    withinHours: z.number().int().min(1).max(24 * 365).optional().meta({ description: OLD_LIMIT }),
   })
   .strict()
 
