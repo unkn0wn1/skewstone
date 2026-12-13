@@ -50,7 +50,7 @@ export function buildOpenApi(): Record<string, unknown> {
       title: 'Skewstone agent API',
       version: SERVER_VERSION,
       description:
-        'Read and change a Skewstone site with a scoped token. Every edit is saved as a draft inside a change; nothing goes live until publish_change. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP at /agent/mcp. Start with GET /site. Docs: docs/agent-gateway.md.',
+        'Read and change a Skewstone site with a scoped token. Page and site-part edits are drafts until publish_change. A write tool\'s Effect line says DRAFT or LIVE. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP. Start with GET /site. Docs: docs/agent-gateway.md.',
     },
     servers: [{ url: '/agent/v1' }],
     security: [{ bearer: [] }],

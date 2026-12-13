@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
     // ?tools=all is refused: call_tool runs any tool by name, and no documented client asks for every schema.
     const toolsQuery = getQuery(event).tools
     if (requestsEveryTool(toolsQuery)) {
-      throw new AppError('validation_failed', 'There is no ?tools=all connection. Connect to /agent/mcp with no tools query. Call list_ops for names, describe_op for one schema, and call_tool to run a tool your client did not list.')
+      throw new AppError('validation_failed', 'There is no ?tools=all connection. Omit the tools query. Call list_ops for names, describe_op for one schema, and call_tool to run a tool your client did not list.')
     }
     const selection = parseToolGroups(toolsQuery)
     const replies: RpcReply[] = []
