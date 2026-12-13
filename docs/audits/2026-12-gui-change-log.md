@@ -12,7 +12,7 @@
 | (b) | The handler writes durable state and does not write a `changes` row, and the op is not exempt. |
 | (c) | `undo.kind === 'exempt'` with a permanent reason, or an allowlisted HTTP route whose reason is that same exempt class (credential, OAuth, mail, irreversible sandbox). |
 
-Reads are omitted. `review_approve_removed` and `review_send_back_removed` throw `invalid_state` and write nothing. They stay GUI-only because the builder routes still call them, and they are not tools. Preview `POST` routes render HTML and do not store a draft (`server/api/v1/preview/render.post.ts:13`). AI session routes are the chat transport. Tool calls inside a turn already use `invoke(chatPrincipal)` (`server/api/v1/ALLOWLIST.md:17`).
+Reads are omitted. Preview `POST` routes render HTML and do not store a draft (`server/api/v1/preview/render.post.ts:13`). AI session routes are the chat transport. Tool calls inside a turn already use `invoke(chatPrincipal)` (`server/api/v1/ALLOWLIST.md:17`).
 
 ## Counts
 

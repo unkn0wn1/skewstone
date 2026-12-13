@@ -73,9 +73,6 @@ const DRAFT_PIPELINE = new Set([
 // The change log itself. Not a second write that needs its own snapshot.
 const CHANGE_LOG = new Set(['discard_change', 'undo_change'])
 
-// Throw invalid_state and store nothing. The audit omits them.
-const WRITES_NOTHING = new Set(['review_approve_removed', 'review_send_back_removed'])
-
 function unclassifiedGuiWrites(): string[] {
   const found: string[] = []
   for (const op of allRegisteredOperations()) {
@@ -83,7 +80,6 @@ function unclassifiedGuiWrites(): string[] {
     const guiOnly = op.run.toString().includes('GUI-only')
     const gui = Boolean(op.allowGui && op.runGui)
     if (!gui && !guiOnly) continue
-    if (WRITES_NOTHING.has(op.name)) continue
     const kind = op.undo?.kind
     if (kind === 'snapshot' || kind === 'exempt') continue
     if (kind === 'draft' && (DRAFT_PIPELINE.has(op.name) || CHANGE_LOG.has(op.name))) continue

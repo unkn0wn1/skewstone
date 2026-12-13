@@ -10,7 +10,7 @@ import { structuredError } from './error-catalog'
 import { canCallOperation, toolGroupOf } from './discovery'
 import { OPERATIONS, agentPrincipal, invoke, inputJsonSchema, onSurface, operationAnnotations, toolDescription, type Operation } from './operations'
 import type { SignedInAgent } from './tokens'
-import { CORE_MCP_TOOL_NAMES, TOOL_GROUPS, type ToolGroup, type ToolListSelection } from '../../../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES, type ToolGroup } from '../../../shared/agent/toolsets'
 
 export const MCP_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
 export const SERVER_VERSION = '1.0.0'
@@ -47,7 +47,7 @@ function metaTools() {
     {
       name: 'load_tools',
       title: 'Load full schemas for the few tools this task will call.',
-      description: `Returns the full description and input schema of the tools you name (at most ${LOAD_TOOLS_MAX_NAMES}), so you can call them with call_tool. Use list_ops for names and describe_op for one tool. Name only the tools this task will call, not a group. This does not register tools: the server does not send tools/list_changed. A connection that wants schemas in tools/list names groups in the address (?tools=site_admin). Loading changes nothing on the site and is not a permission.`,
+      description: `Returns the full description and input schema of the tools you name (at most ${LOAD_TOOLS_MAX_NAMES}), so you can call them with call_tool. Use list_ops for names and describe_op for one tool. Name only the tools this task will call, not a group. This does not register tools: the server does not send tools/list_changed. Loading changes nothing on the site and is not a permission.`,
       inputSchema: { type: 'object', properties: { names: { type: 'array', items: { type: 'string', maxLength: 64 }, minItems: 1, maxItems: LOAD_TOOLS_MAX_NAMES, description: `Tool names from list_ops. At most ${LOAD_TOOLS_MAX_NAMES}, the ones this task will call.`, examples: [['get_page', 'edit_text']] } }, required: ['names'], additionalProperties: false },
       annotations: { title: 'Load tool schemas', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -72,18 +72,9 @@ function coreToolList(agent?: SignedInAgent) {
   return [...listed, ...metaTools()]
 }
 
-function groupsToolList(groups: readonly ToolGroup[], agent?: SignedInAgent) {
-  const shown = new Set(groups)
-  const listed = OPERATIONS.filter((o) => shown.has(toolGroup(o))).filter((o) => callableOnMcp(agent, o)).map(toolEntry)
-  const hidden = TOOL_GROUPS.filter((g) => !shown.has(g))
-  return hidden.length ? [...listed, ...metaTools()] : listed
-}
-
-/** tools/list for the chosen selection. Core is the default; with every group shown there are no helper tools. When `agent` is set, filter with canCallOperation (same as list_ops / load_tools). */
-export function toolList(selection: ToolListSelection | readonly ToolGroup[] = { mode: 'core', groups: [], unknown: [] }, agent?: SignedInAgent) {
-  if (!selection || typeof selection !== 'object' || !('mode' in selection)) return groupsToolList(selection as readonly ToolGroup[], agent)
-  if (selection.mode === 'core') return coreToolList(agent)
-  return groupsToolList(selection.groups, agent)
+/** Default tools/list. When `agent` is set, filter with canCallOperation (same as list_ops / load_tools). */
+export function toolList(agent?: SignedInAgent) {
+  return coreToolList(agent)
 }
 
 /** The reply of load_tools: schemas for the named tools this task will call. A group does not fit. */
@@ -166,7 +157,7 @@ function toolResult(ctx: ServiceCtx, agent: SignedInAgent, params: Record<string
 }
 
 /** Handle one JSON-RPC message. Returns null for notifications (the HTTP layer answers 202). */
-export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest, opts: { selection?: ToolListSelection; groups?: readonly ToolGroup[] } = {}): RpcReply | Promise<RpcReply> | null {
+export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest): RpcReply | Promise<RpcReply> | null {
   const id = msg.id ?? null
   const isNotification = msg.id === undefined
   const params = msg.params ?? {}
@@ -184,10 +175,8 @@ export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest
     }
     case 'ping':
       return ok(id, {})
-    case 'tools/list': {
-      const selection = opts.selection ?? (opts.groups ? { mode: 'groups' as const, groups: [...opts.groups], unknown: [] } : { mode: 'core' as const, groups: [], unknown: [] })
-      return ok(id, { tools: toolList(selection, agent) })
-    }
+    case 'tools/list':
+      return ok(id, { tools: toolList(agent) })
     case 'tools/call': {
       const produced = toolResult(ctx, agent, params)
       if (produced instanceof Promise) return produced.then((value) => ok(id, value))

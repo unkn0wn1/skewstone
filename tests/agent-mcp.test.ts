@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../server/services/errors'
 import { handleRpc, loadTools, parseRpc, toolList, LOAD_TOOLS_MAX_NAMES, type RpcRequest } from '../server/services/agent/mcp'
-import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS } from '../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES } from '../shared/agent/toolsets'
 import { PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS } from '../server/services/agent/mcp-docs'
 import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
-import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, toolDescription } from '../server/services/agent/operations'
-import { listOpsFor } from '../server/services/agent/discovery'
+import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, operationAnnotations, toolDescription } from '../server/services/agent/operations'
 import { SIGNUP, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>, id: number | string = 1): RpcRequest => ({ jsonrpc: '2.0', id, method, params })
@@ -26,7 +25,7 @@ describe('the documentation an AI reads', () => {
   })
 
   it('keeps the default list plus the largest working set inside their budget', () => {
-    // A connection with no ?tools= loads the core list. A task then loads at most 8 schemas.
+    // tools/list is the core set. A task then loads at most 8 schemas.
     // Those two together are the tool text in the 128k. The working set is the fattest 8 names,
     // which is the largest reply load_tools can return.
     const shown = JSON.stringify(toolList())
@@ -136,13 +135,9 @@ describe('MCP protocol', () => {
     expect(names).not.toContain('reset_user_totp')
     expect(names).not.toContain('create_backup_key')
     expect(tools.length).toBe(toolList().length)
-    const all = (handleRpc(w.ctx, w.agent, rpc('tools/list'), { groups: TOOL_GROUPS }) as any).result.tools
-    // Role-filtered: same canCallOperation set as list_ops (admin world has no operator → no get_system_status).
-    expect(all.map((t: any) => t.name)).toEqual(listOpsFor(w.agent, OPERATIONS).ops.map((o) => o.name))
-    expect(all.map((t: any) => t.name)).not.toContain('get_system_status')
+    expect(names).not.toContain('get_system_status')
     expect(tools.find((t: any) => t.name === 'get_site').annotations.readOnlyHint).toBe(true)
-    const contentList = toolList(DEFAULT_TOOL_GROUPS)
-    expect(contentList.find((t) => t.name === 'publish_change')!.annotations.destructiveHint).toBe(true)
+    expect(operationAnnotations(OPERATIONS.find((o) => o.name === 'publish_change')!).destructiveHint).toBe(true)
     const res = (handleRpc(w.ctx, w.agent, rpc('resources/list')) as any).result.resources
     expect(res.map((r: any) => r.uri)).toContain('sitebuilder://guide/overview')
     const read = (handleRpc(w.ctx, w.agent, rpc('resources/read', { uri: 'sitebuilder://recipe/take-a-link-down' })) as any).result.contents[0]

@@ -1,9 +1,9 @@
-// Tool groups on the MCP door: core discovery by default; full groups on request; always callable via call_tool.
+// Tool groups label list_ops and the reference. tools/list is the core set. Any ?tools= value is refused.
 import { describe, expect, it } from 'vitest'
 import { handleRpc, toolGroup, toolList, type RpcRequest } from '../server/services/agent/mcp'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { OPERATIONS } from '../server/services/agent/operations'
-import { CORE_MCP_TOOL_NAMES, DEFAULT_TOOL_GROUPS, TOOL_GROUPS, parseToolGroups, requestsEveryTool } from '../shared/agent/toolsets'
+import { CORE_MCP_TOOL_NAMES, TOOL_GROUPS, TOOLS_QUERY_REFUSED, hasToolsQuery } from '../shared/agent/toolsets'
 import { addToken, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
@@ -16,31 +16,24 @@ describe('tool groups', () => {
     for (const g of TOOL_GROUPS) expect(OPERATIONS.some((o) => toolGroup(o) === g), g).toBe(true)
   })
 
-  it('reads the tools= value from the address', () => {
-    expect(parseToolGroups(undefined)).toEqual({ mode: 'core', groups: [], unknown: [] })
-    // "all" is not every group. The HTTP door rejects it before this runs.
-    expect(requestsEveryTool('all')).toBe(true)
-    expect(requestsEveryTool('ALL,site_admin')).toBe(true)
-    expect(requestsEveryTool('site_admin')).toBe(false)
-    expect(requestsEveryTool(undefined)).toBe(false)
-    expect(parseToolGroups('all')).toEqual({ mode: 'groups', groups: ['content'], unknown: ['all'] })
-    expect(parseToolGroups(TOOL_GROUPS.join(',')).groups).toEqual([...TOOL_GROUPS])
-    expect(parseToolGroups('site_admin, Plugins').groups).toEqual(['content', 'site_admin', 'plugins'])
-    expect(parseToolGroups(['design', 'nope'])).toEqual({ mode: 'groups', groups: ['content', 'design'], unknown: ['nope'] })
+  it('treats any tools query as a value, and an empty one as none', () => {
+    expect(hasToolsQuery(undefined)).toBe(false)
+    expect(hasToolsQuery('')).toBe(false)
+    expect(hasToolsQuery('   ')).toBe(false)
+    expect(hasToolsQuery([])).toBe(false)
+    for (const raw of ['all', 'ALL', 'site_admin', 'content', 'content,site_admin', 'nope', ['design', 'plugins']]) {
+      expect(hasToolsQuery(raw), String(raw)).toBe(true)
+    }
+    expect(TOOLS_QUERY_REFUSED).toMatch(/no \?tools=/)
+    expect(TOOLS_QUERY_REFUSED).toMatch(/\?tools=all/)
+    expect(TOOLS_QUERY_REFUSED).toMatch(/call_tool/)
+    expect(TOOLS_QUERY_REFUSED).toMatch(/list_ops/)
   })
 
-  it('lists core discovery by default, content+helpers when asked, and every tool with no helpers when all groups are shown', () => {
+  it('lists the core discovery set, and nothing else', () => {
     expect(names(toolList())).toEqual([...CORE_MCP_TOOL_NAMES, 'load_tools', 'call_tool'])
-    const content = names(toolList(DEFAULT_TOOL_GROUPS))
-    expect(content).toContain('edit_text')
-    expect(content).toContain('list_ops')
-    expect(content).not.toContain('update_settings')
-    expect(content.slice(-2)).toEqual(['load_tools', 'call_tool'])
-    expect(names(toolList([...TOOL_GROUPS]))).toEqual(OPERATIONS.map((o) => o.name))
-    const some = names(toolList(['content', 'plugins']))
-    expect(some).toContain('install_plugin')
-    expect(some).not.toContain('invite_user')
-    expect(some).toContain('load_tools')
+    expect(names(toolList())).not.toContain('update_settings')
+    expect(names(toolList())).not.toContain('edit_text')
   })
 })
 

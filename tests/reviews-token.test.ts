@@ -48,7 +48,6 @@ describe('reviews on MCP use the same gate as the builder', () => {
     expect(operationRight(comment)).toBe('page.edit')
     const guiOnly = new Set(GUI_ONLY_OPERATIONS.map((o) => o.name))
     for (const name of ['list_reviews', 'get_review', 'add_review_comment']) expect(guiOnly.has(name), name).toBe(false)
-    for (const name of ['review_approve_removed', 'review_send_back_removed']) expect(guiOnly.has(name), name).toBe(true)
 
     const w = await world()
     const editor = addToken(w, { name: 'Editor reviews', access: 'draft', ownerUserId: w.editor.id })

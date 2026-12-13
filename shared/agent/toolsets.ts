@@ -1,14 +1,9 @@
-// Tool groups for the MCP door (2 Dec 2026). Groups decide which schemas tools/list may show; with a signed-in token
-// the list is also role- and deny-filtered (same canCallOperation as list_ops / load_tools). Invoke always re-checks.
-// REST and OpenAPI still document every tool. A named list in the address (/agent/mcp?tools=content,site_admin)
-// registers those schemas as native tools, because the server does not send tools/list_changed. Default (no ?tools=)
-// is the core discovery set (11 Dec 2026). There is no ?tools=all (13 Dec 2026): call_tool runs any tool by name.
+// Tool groups label tools for list_ops and the reference (2 Dec 2026). They are not a connect-time
+// registration. REST and OpenAPI still document every tool. Default tools/list (no tools query) is the
+// core discovery set (11 Dec 2026). Any ?tools= value is refused (13 Dec 2026): call_tool runs any tool by name.
 
 export const TOOL_GROUPS = ['content', 'site_admin', 'design', 'plugins', 'site_ops'] as const
 export type ToolGroup = (typeof TOOL_GROUPS)[number]
-
-/** Legacy: what used to be the default before cheap discovery. Still used when ?tools=content (or other groups) is set. */
-export const DEFAULT_TOOL_GROUPS: readonly ToolGroup[] = ['content']
 
 /** Names in the default MCP tools/list (full schemas). Role-filtered index is list_ops. */
 export const CORE_MCP_TOOL_NAMES = ['get_site', 'list_ops', 'describe_op'] as const
@@ -41,37 +36,15 @@ export const MANAGE_ACTION_GROUP: Record<string, ToolGroup> = {
 
 export const isToolGroup = (s: string): s is ToolGroup => (TOOL_GROUPS as readonly string[]).includes(s)
 
-export type ToolListSelection =
-  | { mode: 'core'; groups: readonly ToolGroup[]; unknown: string[] }
-  | { mode: 'groups'; groups: ToolGroup[]; unknown: string[] }
-
-function toolQueryNames(raw: unknown): string[] {
-  const text = Array.isArray(raw) ? raw.join(',') : typeof raw === 'string' ? raw : ''
-  return text.split(/[,\s]+/).map((s) => s.trim().toLowerCase()).filter(Boolean)
-}
-
 /**
- * `all` used to mean every schema in tools/list. It is not a group. The HTTP door rejects it, so a client
- * does not silently get the content list under that address.
+ * Any non-empty `tools` query. `all` and the old group names (`content`, `site_admin`, `design`,
+ * `plugins`, `site_ops`) used to register schemas at connect time. No documented client config uses one.
  */
-export function requestsEveryTool(raw: unknown): boolean {
-  return toolQueryNames(raw).includes('all')
+export function hasToolsQuery(raw: unknown): boolean {
+  const text = Array.isArray(raw) ? raw.filter((part) => typeof part === 'string').join(',') : typeof raw === 'string' ? raw : ''
+  return text.split(/[,\s]+/).some((part) => part.trim().length > 0)
 }
 
-/**
- * Read the `tools` value from the MCP address. Empty means the core discovery set. Unknown names are
- * returned so the caller can say so; the known ones still apply. Naming any group includes "content"
- * as well (same as before), so site_admin alone still lists content tools. The word "all" is an unknown
- * name here; the route refuses the request before this runs.
- */
-export function parseToolGroups(raw: unknown): ToolListSelection {
-  const names = toolQueryNames(raw)
-  if (!names.length) return { mode: 'core', groups: [], unknown: [] }
-  const groups = new Set<ToolGroup>(DEFAULT_TOOL_GROUPS)
-  const unknown: string[] = []
-  for (const n of names) {
-    if (isToolGroup(n)) groups.add(n)
-    else unknown.push(n)
-  }
-  return { mode: 'groups', groups: TOOL_GROUPS.filter((g) => groups.has(g)), unknown }
-}
+/** Same next step as the old `?tools=all` refusal. One message for every non-empty value. */
+export const TOOLS_QUERY_REFUSED =
+  'There is no ?tools= connection, including ?tools=all and a group name. Omit the tools query. Call list_ops for names, describe_op for one schema, and call_tool to run a tool your client did not list.'

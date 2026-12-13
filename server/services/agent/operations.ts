@@ -1922,86 +1922,10 @@ gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listR
 gui('list_notifications', GuiMisc.listNotifications as Operation['runGui'], GuiMiscI.listNotifications)
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
-// GUI-only (surfaces: ['gui']): the builder's live OT transport, and the two review stubs. Not in OPERATIONS.
+// GUI-only (surfaces: ['gui']): the builder's live OT transport. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
-const guiOnly = <T extends z.ZodType>(
-  o: {
-    name: string
-    aliases?: readonly string[]
-    action?: AgentAction
-    method: 'GET' | 'POST'
-    path: string
-    input: T
-    runGui: (ctx: ServiceCtx, principal: Principal, input: z.output<T>) => unknown
-    summary: string
-    what: string
-  } & (
-    | { level: 'read'; undo?: undefined; revokesCredential?: undefined }
-    | ({ level: 'draft' | 'decide' } & ({ revokesCredential: true; undo: ExemptUndo } | { revokesCredential?: false; undo?: OperationUndo }))
-    | ({ level: 'manage' } & MutatingUndoFields)
-  ),
-): Operation => {
-  const doc = {
-    summary: o.summary,
-    what: o.what,
-    useWhen: ['Builder GUI.'],
-    dontUseWhen: ['You are an agent token.'],
-    before: [] as string[],
-    effect: (o.level === 'read' ? READ_EFFECT : 'LIVE. ') + GUI_ONLY_EFFECT,
-    returns: 'Same as the matching builder route.',
-    example: { input: {}, note: 'Builder GUI.' },
-  }
-  const shared = {
-    name: o.name,
-    ...(o.aliases ? { aliases: o.aliases } : {}),
-    action: o.action,
-    method: o.method,
-    path: o.path,
-    input: o.input,
-    guiInput: o.input,
-    surfaces: ['gui'] as OperationSurface[],
-    allowGui: true as const,
-    run: () => {
-      throw new AppError('internal', `${o.name} is GUI-only.`)
-    },
-    runGui: o.runGui,
-    doc,
-  }
-  if (o.level === 'read') return op({ ...shared, level: 'read' })
-  if (o.level === 'manage') {
-    return o.revokesCredential
-      ? op({ ...shared, level: 'manage', revokesCredential: true, undo: o.undo })
-      : op({ ...shared, level: 'manage', undo: o.undo })
-  }
-  return o.revokesCredential
-    ? op({ ...shared, level: o.level, revokesCredential: true, undo: o.undo })
-    : op({ ...shared, level: o.level, undo: o.undo ?? DRAFT_UNDO })
-}
-
 export const GUI_ONLY_OPERATIONS: Operation[] = [
-  guiOnly({
-    name: 'review_approve_removed',
-    level: 'draft',
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/reviews/approve',
-    input: GuiContentI.reviewStub,
-    runGui: GuiContent.reviewApproveRemoved,
-    summary: 'Stub: approvals were removed.',
-    what: 'Always returns invalid_state; clients should Publish instead.',
-  }),
-  guiOnly({
-    name: 'review_send_back_removed',
-    level: 'draft',
-    action: 'edit_sections',
-    method: 'POST',
-    path: '/gui/reviews/send-back',
-    input: GuiContentI.reviewStub,
-    runGui: GuiContent.reviewSendBackRemoved,
-    summary: 'Stub: send-back was removed.',
-    what: 'Always returns invalid_state; clients should Publish instead.',
-  }),
   op({
     name: 'apply_page_ops',
     level: 'draft',

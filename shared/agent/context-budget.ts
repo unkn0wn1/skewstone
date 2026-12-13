@@ -3,11 +3,10 @@
 // Models we target have at least 256k tokens (22 Nov 2026). Half of that, 128k, is everything a
 // normal connection loads. The other half stays for the conversation. A normal connection is the
 // server instructions, the core tools/list, the guides and recipes, get_site (rules), behaviours
-// and soul.md, plus one load_tools reply. With no `?tools=` the list is the core set
+// and soul.md, plus one load_tools reply. tools/list is the core set
 // (get_site, list_ops, describe_op, load_tools, call_tool). The agent reads names from list_ops,
 // then describe_op for one schema or load_tools for at most 8 names it is about to call.
-// A named `?tools=` group registers those schemas as native tools and is not this 128k.
-// There is no `?tools=all`: clients that can only call listed tools use call_tool.
+// Any `?tools=` value is refused. Clients that can only call listed tools use call_tool.
 // The server does not send tools/list_changed, so load_tools does not register tools.
 //
 // The working set is the largest load_tools reply: the 8 biggest schemas, plus a margin.
