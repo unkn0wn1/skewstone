@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **130** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **133** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -59,6 +59,8 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **130** o
 | `POST` | `/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
 | `POST` | `/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | `POST` | `/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
+| `GET` | `/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
+| `POST` | `/pages/{page_id}/checkpoint` | Save a named page checkpoint. |
 | `POST` | `/changes/{change_id}/discard` | Throw away an open change you do not want. Live pages are untouched. |
 | `POST` | `/changes/{change_id}/undo` | Undo a change that went live: restore the earlier content as a new change. |
 | `GET` | `/preview-links/status` | Whether preview links are on. |
@@ -121,6 +123,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **130** o
 | `GET` | `/manage/embeds` | List registered donation forms and embeds. |
 | `POST` | `/manage/embeds/create` | Register an embed or donation form. |
 | `POST` | `/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
+| `POST` | `/manage/pages/restore` | Restore a page from the bin by undoing its delete. |
 | `POST` | `/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
 | `GET` | `/manage/pages/versions` | List the saved versions of a page. |
 | `POST` | `/manage/pages/restore-version` | Restore an older version of a page as the new draft. |

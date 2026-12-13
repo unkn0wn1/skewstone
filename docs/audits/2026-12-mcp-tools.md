@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `130` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `133` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -69,11 +69,8 @@ Held back, not parity gaps:
 | `accept_memory` | manage | `manage_memory` | snapshot | Accept a proposed memory note. | Parity gap. |
 | `create_backup_key` | manage | `manage_backups` | exempt | Create or replace the backup encryption key. | An owner security decision is pending. |
 | `update_backup_settings` | manage | `manage_backups` | snapshot | Update backup folder and encryption settings. | Parity gap. |
-| `checkpoint_page` | draft | `edit_sections` | exempt | Save a named page checkpoint. | Parity gap. |
-| `get_page_version` | read | `—` | — | Read one sealed page version. | Parity gap. |
 | `list_agent_changes` | read | `manage_settings` | — | List all agent changes for admins. | Parity gap. |
 | `get_agent_change` | read | `manage_settings` | — | Read one agent change as an admin. | Parity gap. |
-| `restore_page_from_bin` | manage | `manage_pages` | exempt | Restore a page from the bin by undoing its delete. | Parity gap. |
 | `preview_agent_change` | read | `manage_settings` | — | Preview an agent change for admins. | Parity gap. |
 | `list_reviews` | read | `—` | — | List reviews visible to this person. | Parity gap. |
 | `get_review` | read | `—` | — | Read one review. | Parity gap. |
@@ -156,6 +153,8 @@ Held back, not parity gaps:
 | `publish_change` | content | decide | `—` | draft | no | — |
 | `publish_page` | content | decide | `edit_sections` | snapshot | no | — |
 | `publish_site_part` | content | decide | `edit_menu` | snapshot | no | — |
+| `get_page_version` | content | read | `—` | — | no | — |
+| `checkpoint_page` | content | draft | `edit_sections` | exempt | no | — |
 | `discard_change` | content | decide | `—` | draft | no | — |
 | `undo_change` | content | decide | `undo_change` | draft | no | — |
 | `preview_links_status` | content | read | `—` | — | no | — |
@@ -218,6 +217,7 @@ Held back, not parity gaps:
 | `list_embeds` | site_ops | read | `manage_embeds` | — | yes | — |
 | `create_embed` | site_ops | manage | `manage_embeds` | snapshot | yes | — |
 | `delete_page` | site_ops | manage | `manage_pages` | snapshot | yes | — |
+| `restore_page_from_bin` | site_ops | manage | `manage_pages` | exempt | yes | — |
 | `unpublish_page` | site_ops | manage | `manage_pages` | snapshot | yes | — |
 | `list_page_versions` | site_ops | read | `manage_pages` | — | yes | — |
 | `restore_page_version` | site_ops | manage | `manage_pages` | draft | yes | — |
@@ -243,9 +243,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 130 |
-| ADMIN_OPERATIONS (subset) | 73 |
-| GUI_ONLY_OPERATIONS | 36 |
+| OPERATIONS (MCP/REST) | 133 |
+| ADMIN_OPERATIONS (subset) | 74 |
+| GUI_ONLY_OPERATIONS | 33 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

@@ -1,6 +1,7 @@
 // update_soul over HTTP: it applies at once, as the token's owner (no proposals since 2 Dec 2026). Own server: the shared API server does not turn the gateway on.
 // The orchestrator runs this file (npm run test:api). It is not part of the unit vitest run.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { SOUL_CHAR_LIMIT } from '../../shared/soul'
 import { Client } from './client'
 import { ADMIN_EMAIL, PASSWORD, lastEmail, startServer, tokenFrom, type TestServer } from './server'
 
@@ -108,10 +109,10 @@ describe('update_soul over the gateway', () => {
     expect(raw.body.error.message).toContain('200001')
     expect(raw.body.error.message).toContain('200,000')
 
-    const stripped = await rest('/soul', { method: 'POST', body: { text: 'b'.repeat(48_001), reason: REASON } })
+    const stripped = await rest('/soul', { method: 'POST', body: { text: 'b'.repeat(SOUL_CHAR_LIMIT + 1), reason: REASON } })
     expect(stripped.status).toBe(400)
-    expect(stripped.body.error.message).toContain('48001')
-    expect(stripped.body.error.message).toContain('48,000')
+    expect(stripped.body.error.message).toContain(String(SOUL_CHAR_LIMIT + 1))
+    expect(stripped.body.error.message).toContain(SOUL_CHAR_LIMIT.toLocaleString('en-GB'))
 
     const denied = await rest('/soul', { method: 'POST', token: denySecret, body: { text: 'Be warm and brief.', reason: REASON } })
     expect(denied.status).toBe(403)

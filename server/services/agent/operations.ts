@@ -1302,6 +1302,57 @@ export const OPERATIONS: Operation[] = [
     },
   }),
   op({
+    name: 'get_page_version',
+    level: 'read',
+    method: 'GET',
+    path: '/pages/{page_id}/versions/{version_id}',
+    input: mcpSnakeSchema(z.object({
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      versionId: z.string().trim().min(1).max(80).meta({ description: 'A version id from list_page_versions.', examples: ['ver_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+    }).strict()),
+    allowGui: true,
+    guiInput: GuiContentI.getPageVersion,
+    runGui: GuiContent.getPageVersion,
+    run: (ctx, agent, input) => GuiContent.getPageVersion(ctx, agentPrincipal(agent, 'rest'), input),
+    doc: {
+      summary: 'Read one sealed page version.',
+      what: 'Version metadata and the document snapshot for one page version. list_page_versions lists the ids. This reads one.',
+      useWhen: ['The person asks what a page said in an earlier version.', 'Before restore_page_version, to see the document you would copy back.'],
+      dontUseWhen: ['You want the current draft: get_page.', 'You only need the list of versions: list_page_versions.'],
+      before: ['list_page_versions, for the version id.'],
+      effect: READ_EFFECT,
+      returns: '`version` (id, number, kind, summary, createdAt) and `doc`.',
+      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', version_id: 'ver_01KABCDEFGHJKMNPQRSTVWXYZ0' }, note: 'Read one sealed version.' },
+    },
+  }),
+  op({
+    name: 'checkpoint_page',
+    level: 'draft',
+    action: 'edit_sections',
+    undo: exemptUndo('A named checkpoint is additive history. It does not change the published page.'),
+    method: 'POST',
+    path: '/pages/{page_id}/checkpoint',
+    input: mcpSnakeSchema(z.object({
+      pageId: z.string().trim().min(1).max(80).meta({ description: 'The page to checkpoint.', examples: ['pg_01KABCDEFGHJKMNPQRSTVWXYZ0'] }),
+      summary: z.string().trim().min(1).max(200).meta({ description: 'Name for this checkpoint, shown in the history rail.', examples: ['Before the fair'] }),
+      reason: S.reason,
+    }).strict()),
+    allowGui: true,
+    guiInput: GuiContentI.checkpointPage,
+    runGui: GuiContent.checkpointPage,
+    run: (ctx, agent, input) => GuiContent.checkpointPage(ctx, agentPrincipal(agent, 'rest'), input),
+    doc: {
+      summary: 'Save a named page checkpoint.',
+      what: 'Seals the current draft as a checkpoint version. The live page does not change, and nothing is published.',
+      useWhen: ['The person wants a named point in the page history before more edits.'],
+      dontUseWhen: ['You want the page live: publish_page or publish_change.', 'You want to copy an old version into the draft: restore_page_version.'],
+      before: ['The page exists.'],
+      effect: 'Needs DRAFT access and page.edit, as in the builder. Seals a checkpoint. The live page is unchanged. Undo does not apply.',
+      returns: '`versionId`.',
+      example: { input: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', summary: 'Before the fair', reason: 'The owner asked to mark this draft.' }, note: 'The builder calls the same op and omits reason.' },
+    },
+  }),
+  op({
     name: 'discard_change',
     level: 'decide',
     method: 'POST',
@@ -1596,6 +1647,7 @@ gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.d
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
 gui('delete_media', GuiSite.deleteMedia as Operation['runGui'], GuiSiteI.deleteMedia)
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
+gui('restore_page_from_bin', GuiContent.restorePageFromBin as Operation['runGui'], GuiContentI.restorePageFromBin)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
 gui('list_page_versions', GuiSite.listPageVersions as Operation['runGui'], GuiSiteI.listPageVersions)
 gui('restore_page_version', GuiSite.restorePageVersion as Operation['runGui'], GuiSiteI.restorePageVersion)
@@ -1863,28 +1915,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     what: 'Saves backup settings for the install.',
   }),
   guiOnly({
-    name: 'checkpoint_page',
-    level: 'draft',
-    action: 'edit_sections',
-    undo: exemptUndo('A named checkpoint is additive history. It does not change the published page.'),
-    method: 'POST',
-    path: '/gui/pages/checkpoint',
-    input: GuiContentI.checkpointPage,
-    runGui: GuiContent.checkpointPage,
-    summary: 'Save a named page checkpoint.',
-    what: 'Seals the draft head as a checkpoint version.',
-  }),
-  guiOnly({
-    name: 'get_page_version',
-    level: 'read',
-    method: 'GET',
-    path: '/gui/pages/version',
-    input: GuiContentI.getPageVersion,
-    runGui: GuiContent.getPageVersion,
-    summary: 'Read one sealed page version.',
-    what: 'Returns version metadata and the document snapshot.',
-  }),
-  guiOnly({
     name: 'list_agent_changes',
     level: 'read',
     action: 'manage_settings',
@@ -1905,18 +1935,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiContent.getAgentChange,
     summary: 'Read one agent change as an admin.',
     what: 'Full change view for Settings › Agent changes.',
-  }),
-  guiOnly({
-    name: 'restore_page_from_bin',
-    undo: exemptUndo('Builder bin Restore: undoes the delete_page snapshot; not itself snapshotted.'),
-    level: 'manage',
-    action: 'manage_pages',
-    method: 'POST',
-    path: '/gui/pages/restore-from-bin',
-    input: GuiContentI.restorePageFromBin,
-    runGui: GuiContent.restorePageFromBin,
-    summary: 'Restore a page from the bin by undoing its delete.',
-    what: 'Finds the delete_page change for the page and undoes it (exact path; republishes the prior live version when it was published).',
   }),
   guiOnly({
     name: 'preview_agent_change',

@@ -20,6 +20,7 @@ import { USER_SECRET_NAMES } from '../auth'
 import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
+import { SOUL_CHAR_LIMIT, SOUL_RAW_MAX } from '../../../shared/soul'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify, listAudit, jobStatus, listBackups, startBackup } from '../site-admin'
@@ -58,6 +59,8 @@ import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { updateTokenUndo } from './undo-tokens'
 import { inviteUserUndo, setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
+import { GuiContent } from './gui-content'
+import { agentPrincipal } from './principal'
 import { deletePageUndo } from './undo-pages'
 import { unpublishPageUndo } from './undo-unpublish'
 import {
@@ -447,7 +450,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'LIVE. The secret is replaced at once.', returns: '`{ ok: true }`.', hint: HINT_SECRET, example: { name: 'cloudflare_token', value: '<the key the person gave you>', reason: 'The owner asked to connect Cloudflare cache purging.' },
   }),
   m({
-    name: 'update_soul', action: 'manage_settings', path: '/soul', input: z.object({ text: z.string().meta({ description: 'The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 48,000 characters; the raw text can be at most 200,000.', examples: ['Be warm and brief. Use British spelling.'] }), reason }).strict(),
+    name: 'update_soul', action: 'manage_settings', path: '/soul', input: z.object({ text: z.string().meta({ description: `The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most ${SOUL_CHAR_LIMIT.toLocaleString('en-GB')} characters; the raw text can be at most ${SOUL_RAW_MAX.toLocaleString('en-GB')}.`, examples: ['Be warm and brief. Use British spelling.'] }), reason }).strict(),
     undo: updateSoulUndo,
     run: (ctx, agent, input) => { const v = saveSoul(ctx, actorOf(agent), input.text); return { stripped_length: v.strippedLength, limit: v.limit, is_default: v.isDefault } },
     summary: 'Change the AI personality (tone of voice) the builder assistant uses.',
@@ -937,6 +940,21 @@ export const ADMIN_OPERATIONS: Operation[] = [
     what: 'Bins the page. A live page goes offline first. Undo with undo_change: restores the prior live version when the old address is free; if the path or parent is taken, comes back as a draft at a free address. List the bin with list_pages deleted: true.',
     use: 'The person asked to delete a page.', not: 'You only want it offline (unpublish_page).',
     effect: 'LIVE. A live page goes offline after the rebuild; the page is in the bin at once.', returns: '`ok`, `page_id`.', hint: HINT_DESTRUCTIVE, example: { path: '/old-event', reason: 'The owner asked to delete the old event page.' },
+  }),
+  m({
+    name: 'restore_page_from_bin', action: 'manage_pages', path: '/manage/pages/restore', input: z.object({ page_id: ident('The page in the bin, from list_pages with deleted true.', 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0'), reason }).strict(),
+    undo: exemptUndo('Undoes the delete_page snapshot. The undo row is that undo, not a second snapshot.'),
+    run: (ctx, agent, input) => GuiContent.restorePageFromBin(ctx, agentPrincipal(agent, 'rest'), input),
+    summary: 'Restore a page from the bin by undoing its delete.',
+    what: 'Finds the published delete_page snapshot for this page and undoes it, the same undo undo_change runs for a snapshot. undo_change only undoes a change the caller owns. This finds the row from the page id, for anyone who may restore from the bin. If the old address is taken, the page comes back as a draft at a free address.',
+    use: 'The person asks to bring a binned page back.',
+    not: 'You deleted it yourself and have the change id: undo_change is the same undo. Or the page was purged: there is no snapshot left.',
+    before: 'The page is in the bin. list_pages with deleted true shows it.',
+    effect: 'Needs page.restoreFromBin, as in the builder. Undoes delete_page. A free address republishes the prior live version. A taken address comes back as a draft. This op does not write its own snapshot.',
+    returns: '`ok`, `page`, `moved`, `page_id`, `undo_change_id`, `original_change_id`.',
+    errors: { conflict: 'No undoable delete remains, or the page was published again since.' },
+    example: { page_id: 'pg_01KABCDEFGHJKMNPQRSTVWXYZ0', reason: 'The owner asked to bring the events page back.' },
+    exampleNote: 'The builder calls the same op and omits reason.',
   }),
   m({
     name: 'unpublish_page', action: 'manage_pages', path: '/manage/pages/unpublish', input: z.object({ ...pageRef, redirect_to: z.string().max(300).nullable().optional().meta({ description: 'Optionally forward the old address here.' }), reason }).strict(),

@@ -1,5 +1,6 @@
 import sharp from 'sharp'
 import { beforeAll, describe, expect, inject, it } from 'vitest'
+import { SOUL_CHAR_LIMIT } from '../../shared/soul'
 import { Client } from './client'
 
 const baseUrl = inject('baseUrl')
@@ -50,11 +51,11 @@ describe('settings, secrets, redirects, memory, system', () => {
     const reset = await admin.put('/settings/soul', { text: first.body.text })
     expect(reset.status).toBe(200)
     expect(reset.body.isDefault).toBe(true)
-    const refused = await admin.put('/settings/soul', { text: 'a'.repeat(48_001) })
+    const refused = await admin.put('/settings/soul', { text: 'a'.repeat(SOUL_CHAR_LIMIT + 1) })
     expect(refused.status).toBe(400)
     expect(refused.body.error.code).toBe('validation_failed')
-    expect(refused.body.error.message).toContain('48,000')
-    expect(refused.body.error.message).toContain('48001')
+    expect(refused.body.error.message).toContain(SOUL_CHAR_LIMIT.toLocaleString('en-GB'))
+    expect(refused.body.error.message).toContain(String(SOUL_CHAR_LIMIT + 1))
     const after = await admin.get('/settings/soul')
     expect(after.body.isDefault).toBe(true)
     expect(after.body.text).toBe(first.body.text)
