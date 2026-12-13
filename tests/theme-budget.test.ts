@@ -21,7 +21,8 @@ describe('theme budget', () => {
   it('keeps shell sheets, block sheets and a full page inside their own caps', () => {
     // The shell cap is not STYLE_MAX - site - section. That subtraction now includes the block and plugin allowances.
     expect(SHELL_CSS_MAX_BYTES).toBe(29751)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(11264)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(10995)
+    expect(Buffer.byteLength(SPACE_CSS, 'utf8')).toBe(243)
     expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
     expect(STYLE_MAX_BYTES).toBe(SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES)
     const shell = Buffer.byteLength(

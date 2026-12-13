@@ -78,6 +78,7 @@ describe('theme canvas scope', () => {
     expect(scoped).toBe(scopeThemeCss(SPACE_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
     expect(scoped).toContain('.sb-canvas .divider hr')
-    expect(scoped).toContain('.sb-canvas .spacer.space-large')
+    expect(scoped).toContain('.sb-canvas .sp-l')
+    expect(scoped).toContain('.sb-canvas .spacer')
   })
 })

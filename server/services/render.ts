@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, SECTION_SPACES, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, OVER_HERO_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -374,9 +374,11 @@ function heroSizeClass(p: Record<string, unknown>): string {
   return typeof p.size === 'string' && (HERO_SIZE_KEYS as readonly string[]).includes(p.size) ? ` hero-${p.size}` : ''
 }
 
+const SPACE_CLASS = { small: 'sp-s', medium: 'sp-m', large: 'sp-l' } as const
+
 function sectionSpaceClass(value: unknown): string {
-  const space = typeof value === 'string' && (SECTION_SPACES as readonly string[]).includes(value) ? value : 'medium'
-  return `space-${space}`
+  if (value === 'small' || value === 'large') return SPACE_CLASS[value]
+  return SPACE_CLASS.medium
 }
 
 const themeSheets = new Map<string, string>()

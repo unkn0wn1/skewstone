@@ -57,16 +57,19 @@ describe('divider and spacer rendering', () => {
       { id: 'b_gap01', type: 'Spacer', v: 1, props: {} },
     ]
     const rendered = await renderPageHtml({ doc, pageId: 'pg_breaks', versionId: 'ver_1', path: '/breaks', site: site() })
-    expect(rendered.html).toContain('<section class="divider space-large"><div class="wrap"><hr></div></section>')
-    expect(rendered.html).toContain('<div class="spacer space-medium" aria-hidden="true"></div>')
+    expect(rendered.html).toContain('<section class="divider sp-l"><div class="wrap"><hr></div></section>')
+    expect(rendered.html).toContain('<div class="spacer sp-m" aria-hidden="true"></div>')
     expect(rendered.html).not.toMatch(/<section class="divider[^"]*" aria-hidden/)
     const css = styleOf(rendered.html)
     expect(css).toContain(SPACE_CSS)
-    expect(css).toContain('padding-block:var(--section-y)')
-    expect(css).toContain('height:var(--space)')
+    expect(css).toContain('--sk-gap:var(--section-y)')
+    expect(css).toContain('--sk-gap:var(--space)')
+    expect(css).toContain('--sk-gap:calc(var(--space) * 2)')
+    expect(css).toContain('padding-block:var(--sk-gap)')
+    expect(css).toContain('height:var(--sk-gap)')
     expect(css).toContain('border-top:1px solid var(--line)')
-    expect(css).not.toMatch(/\.spacer[^{]*\{[^}]*\d+px/)
-    expect(css).not.toMatch(/\.divider\.space-[a-z]+\{[^}]*\d+px/)
+    expect(css).not.toMatch(/\.spacer\{[^}]*\d+px/)
+    expect(css).not.toMatch(/\.sp-[sml]\{[^}]*\d+px/)
 
     const plain = emptyPageDoc('Plain')
     plain.blocks = [{ id: 'b_text01', type: 'RichText', v: 1, props: { content: richTextFromParagraphs(['Hello']) } }]
@@ -82,8 +85,8 @@ describe('divider and spacer rendering', () => {
       path: '/breaks',
       site: site({ brand: { ...defaultBrandDoc(), theme: 'showcase' } }),
     })
-    expect(showcase.html).toContain('<section class="divider space-large"><div class="wrap"><hr></div></section>')
-    expect(showcase.html).toContain('<div class="spacer space-medium" aria-hidden="true"></div>')
+    expect(showcase.html).toContain('<section class="divider sp-l"><div class="wrap"><hr></div></section>')
+    expect(showcase.html).toContain('<div class="spacer sp-m" aria-hidden="true"></div>')
     const showcaseCss = styleOf(showcase.html)
     expect(showcaseCss).toContain('var(--section-y)')
     expect(showcaseCss).toMatch(/--section-y:\s*clamp\(60px/)
@@ -135,8 +138,8 @@ describe('divider and spacer for an agent', () => {
       path: '/events',
       site: site(),
     })
-    expect(html.html).toContain('<section class="divider space-large"><div class="wrap"><hr></div></section>')
-    expect(html.html).toContain('<div class="spacer space-medium" aria-hidden="true"></div>')
+    expect(html.html).toContain('<section class="divider sp-l"><div class="wrap"><hr></div></section>')
+    expect(html.html).toContain('<div class="spacer sp-m" aria-hidden="true"></div>')
     expect(styleOf(html.html)).toContain('var(--space)')
 
     await call(w, 'undo_change', { change_id: added.change.id, reason: REASON })
