@@ -800,6 +800,343 @@
         ]
       }
     },
+    "/site-parts": {
+      "get": {
+        "operationId": "list_site_parts",
+        "summary": "List menus, the header, the footer and banners, with their ids.",
+        "description": "List menus, the header, the footer and banners, with their ids. Every site part on this site, including the id the builder uses. get_site_part reads one part by kind and key and does not list them.\nUse when: You need a site part id before get_site_part_doc, edit_site_part or list_site_part_versions.\nNot when: You already know the kind and key: get_site_part. You want page content: list_pages.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/site-parts/{site_part_id}": {
+      "get": {
+        "operationId": "get_site_part_doc",
+        "summary": "Read one site part document by id.",
+        "description": "Read one site part document by id. The draft document, the revision to send back with edit_site_part, and the checks. get_site_part addresses a part by kind and key. This one addresses it by id.\nUse when: Before edit_site_part, so you have the revision and the current document.\nNot when: You know the kind and key and only want the document: get_site_part.\nFirst: list_site_parts, for the id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `part`, `doc`, `revision`, `review`, `checks`.\nErrors: not_found: No site part has that id.\nExample: {\"site_part_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`part`, `doc`, `revision`, `review`, `checks`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "site_part_id",
+            "in": "path",
+            "required": true,
+            "description": "The site part id from list_site_parts.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/site-parts/{site_part_id}/versions": {
+      "get": {
+        "operationId": "list_site_part_versions",
+        "summary": "List the saved versions of one site part.",
+        "description": "List the saved versions of one site part. Sealed and draft heads for the history rail. list_page_versions is for a page. This is for a menu, header, footer or banner.\nUse when: The person asks what a menu or banner used to say.\nNot when: You want a page's versions: list_page_versions. You want the current draft: get_site_part_doc.\nFirst: list_site_parts, for the id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {\"site_part_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`items`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "site_part_id",
+            "in": "path",
+            "required": true,
+            "description": "The site part id from list_site_parts.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/site-parts/{site_part_id}/ops": {
+      "post": {
+        "operationId": "edit_site_part",
+        "summary": "Replace a site part draft with a whole document.",
+        "description": "Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.\nUse when: The person asked to replace the whole draft of a menu, header, footer or banner.\nNot when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.\nFirst: get_site_part_doc, for the revision and the current document.\nEffect: Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.\nExample: {\"site_part_id\":\"sp_01KABCDEFGHJKMNPQRSTVWXYZ0\",\"base_revision\":1,\"ops\":[{\"op\":\"replace\",\"doc\":{\"schemaVersion\":1,\"items\":[]}}],\"reason\":\"The owner asked to clear the menu draft.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`revision`, `doc`, `warnings`, `reviewWithdrawn`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+          "base_revision": 1,
+          "ops": [
+            {
+              "op": "replace",
+              "doc": {
+                "schemaVersion": 1,
+                "items": []
+              }
+            }
+          ],
+          "reason": "The owner asked to clear the menu draft."
+        },
+        "parameters": [
+          {
+            "name": "site_part_id",
+            "in": "path",
+            "required": true,
+            "description": "The site part id from list_site_parts.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The revision from get_site_part_doc. A save is refused if someone else changed it since."
+                  },
+                  "ops": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "op": {
+                          "type": "string",
+                          "const": "replace",
+                          "description": "Replace the whole draft. This is the only op."
+                        },
+                        "doc": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {},
+                          "description": "The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on)."
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "doc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Exactly one replace of the whole draft."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here.",
+                    "examples": [
+                      "The owner asked in chat to take down the link to old-partner.example.org because the partnership ended."
+                    ]
+                  }
+                },
+                "required": [
+                  "base_revision",
+                  "ops",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "site_part_id": "sp_01KABCDEFGHJKMNPQRSTVWXYZ0",
+                "base_revision": 1,
+                "ops": [
+                  {
+                    "op": "replace",
+                    "doc": {
+                      "schemaVersion": 1,
+                      "items": []
+                    }
+                  }
+                ],
+                "reason": "The owner asked to clear the menu draft."
+              }
+            }
+          }
+        }
+      }
+    },
     "/components": {
       "get": {
         "operationId": "list_components",
@@ -8470,7 +8807,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 36,000 characters; the raw text can be at most 200,000.",
+                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 27,000 characters; the raw text can be at most 200,000.",
                     "examples": [
                       "Be warm and brief. Use British spelling."
                     ]

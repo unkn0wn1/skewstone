@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **136** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **140** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -16,6 +16,10 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **136** tools
 | `list_pages` | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | `get_page` | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `get_site_part` | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
+| `list_site_parts` | content | read | `GET /agent/v1/site-parts` | List menus, the header, the footer and banners, with their ids. |
+| `get_site_part_doc` | content | read | `GET /agent/v1/site-parts/{site_part_id}` | Read one site part document by id. |
+| `list_site_part_versions` | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
+| `edit_site_part` | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `list_components` | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
 | `list_page_types` | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | `search_content` | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |

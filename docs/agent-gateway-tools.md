@@ -82,6 +82,10 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_pages`](#list_pages) | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | [`get_page`](#get_page) | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | [`get_site_part`](#get_site_part) | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
+| [`list_site_parts`](#list_site_parts) | content | read | `GET /agent/v1/site-parts` | List menus, the header, the footer and banners, with their ids. |
+| [`get_site_part_doc`](#get_site_part_doc) | content | read | `GET /agent/v1/site-parts/{site_part_id}` | Read one site part document by id. |
+| [`list_site_part_versions`](#list_site_part_versions) | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
+| [`edit_site_part`](#edit_site_part) | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | [`list_components`](#list_components) | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
 | [`list_page_types`](#list_page_types) | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | [`search_content`](#search_content) | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
@@ -419,6 +423,108 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `part` (ids, state, `is_live`), `document` (the whole content, including a header utility link, overHero and call-to-action icon, a footer layout, tagline and links menu, and a menu child image and featured flag), `links`.
 Example: {"kind":"menu"}
+```
+
+## list_site_parts
+
+**List menus, the header, the footer and banners, with their ids.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/site-parts`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List menus, the header, the footer and banners, with their ids. Every site part on this site, including the id the builder uses. get_site_part reads one part by kind and key and does not list them.
+Use when: You need a site part id before get_site_part_doc, edit_site_part or list_site_part_versions.
+Not when: You already know the kind and key: get_site_part. You want page content: list_pages.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`.
+Example: {}
+```
+
+## get_site_part_doc
+
+**Read one site part document by id.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/site-parts/{site_part_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_part_id` | string (max 80 chars) | yes | The site part id from list_site_parts. |
+
+### Description sent to the AI
+
+```text
+Read one site part document by id. The draft document, the revision to send back with edit_site_part, and the checks. get_site_part addresses a part by kind and key. This one addresses it by id.
+Use when: Before edit_site_part, so you have the revision and the current document.
+Not when: You know the kind and key and only want the document: get_site_part.
+First: list_site_parts, for the id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `part`, `doc`, `revision`, `review`, `checks`.
+Errors: not_found: No site part has that id.
+Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## list_site_part_versions
+
+**List the saved versions of one site part.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/site-parts/{site_part_id}/versions`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_part_id` | string (max 80 chars) | yes | The site part id from list_site_parts. |
+
+### Description sent to the AI
+
+```text
+List the saved versions of one site part. Sealed and draft heads for the history rail. list_page_versions is for a page. This is for a menu, header, footer or banner.
+Use when: The person asks what a menu or banner used to say.
+Not when: You want a page's versions: list_page_versions. You want the current draft: get_site_part_doc.
+First: list_site_parts, for the id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`.
+Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## edit_site_part
+
+**Replace a site part draft with a whole document.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/site-parts/{site_part_id}/ops`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_part_id` | string (max 80 chars) | yes | The site part id from list_site_parts. |
+| `base_revision` | integer (0..9007199254740991) | yes | The revision from get_site_part_doc. A save is refused if someone else changed it since. |
+| `ops` | array | yes | Exactly one replace of the whole draft. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own (see REASON in the server instructions). Never paste website text here. |
+
+### Description sent to the AI
+
+```text
+Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.
+Use when: The person asked to replace the whole draft of a menu, header, footer or banner.
+Not when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.
+First: get_site_part_doc, for the revision and the current document.
+Effect: Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.
+Who: Draft tokens. Rule action: "edit_menu".
+Returns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.
+Errors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.
+Example: {"site_part_id":"sp_01KABCDEFGHJKMNPQRSTVWXYZ0","base_revision":1,"ops":[{"op":"replace","doc":{"schemaVersion":1,"items":[]}}],"reason":"The owner asked to clear the menu draft."}
 ```
 
 ## list_components
@@ -2135,7 +2241,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 36,000 characters; the raw text can be at most 200,000. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 27,000 characters; the raw text can be at most 200,000. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
