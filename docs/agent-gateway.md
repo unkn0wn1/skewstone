@@ -195,9 +195,9 @@ With a signed-in token, `tools/list` is role- and deny-filtered with the same `c
 On connect the MCP server sends instructions, and offers:
 
 - **Tools**: 158 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
-- **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
-- `get_site.personality` and `sitebuilder://soul` are the tone of voice (comments stripped). `get_soul` reads the full text; `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
-- **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.
+- **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `design`, `errors`, and `sitebuilder://you` (its own live permissions). `design` is shape, hosted fonts, the layouts that exist, class hooks and the CSS limits. It is a suggestion. It names the same Brand and Design controls and the same Sections screen a person uses.
+- `get_site` includes `design` (the draft theme, shape, fonts, site CSS size in bytes, and which section types have CSS) and `good_practice.design`. `get_site.personality` and `sitebuilder://soul` are the tone of voice (comments stripped). `get_soul` reads the full text; `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
+- **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `build_a_site`, `restyle_site`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`. `build_a_site` asks for a look before the pages. `restyle_site` sets the brand, then defaults for new sections, then layouts on the pages that exist.
 
 All of it is reproduced in [agent-gateway-tools.md](agent-gateway-tools.md) so a person can read what the AI reads.
 
@@ -292,7 +292,7 @@ We design for models with at least 256k tokens of context, and keep everything a
 | Server instructions | 4,000 | 8,246 characters |
 | Default tools/list (core discovery) | 8,000 | 6,028 characters |
 | On-demand working set (largest `load_tools` reply, 8 schemas) | 18,000 | 42,863 characters |
-| Guides and recipes | 18,000 | 43,142 characters |
+| Guides and recipes | 18,000 | 45,381 characters |
 | Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters |
 | Behaviours | 8,000 | not built; reserved |
 | soul.md (AI personality) | 13,000 | Settings, AI personality; saves over 39,000 characters (comments not counted) are refused |

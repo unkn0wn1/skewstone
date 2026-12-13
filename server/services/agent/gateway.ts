@@ -30,7 +30,9 @@ import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
 import type { FieldIssue } from '../../../shared/issues'
 import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
-import { pages, sites, siteParts } from '../../db/schema'
+import { brandPacks, pages, sites, siteParts } from '../../db/schema'
+import { defaultBrandDoc, type BrandDoc } from '../../../shared/brand'
+import { readBrandDoc } from '../brand'
 import { strippedSoul } from '../soul'
 import type { ServiceCtx } from '../context'
 import { audit } from '../audit'
@@ -60,6 +62,35 @@ type In<S extends z.ZodType> = z.infer<S>
 import type * as S from './schemas'
 
 const GATEWAY_VERSION = '1'
+
+/**
+ * A suggestion, not a rule (ADR 0005). Points at sitebuilder://guide/design.
+ * Site kits are not on the site yet, so this names the brand tools a person already has.
+ */
+export const DESIGN_HINT =
+  'Design is part of the job. Read sitebuilder://guide/design. Before building, agree a look with the person: colours, fonts and shape (edit_brand). Vary section layouts so pages do not all open with a photo hero and a grid of boxed cards. When a default does not suit the brand, change it: edit_brand customCss for the whole site, set_component_style for every section of a type, set_block_css for one section. Keep text contrast and visible focus; the publish checks still run.'
+
+/** The draft look Brand and Design shows, plus which section types have CSS on the Sections screen. Read-only: it does not create a brand. */
+export function designState(ctx: ServiceCtx) {
+  const doc = draftBrand(ctx)
+  const css = doc.customCss ?? ''
+  return {
+    theme: doc.theme,
+    shape: doc.shape ?? null,
+    fonts: {
+      body: doc.fonts.body,
+      heading: doc.fonts.heading,
+      hosted: doc.fonts.hosted ?? [],
+    },
+    site_css_bytes: Buffer.byteLength(css, 'utf8'),
+    types_with_css: Object.keys(readComponentCss(ctx)),
+  }
+}
+
+function draftBrand(ctx: ServiceCtx): BrandDoc {
+  const pack = ctx.db.select().from(brandPacks).where(eq(brandPacks.siteId, ctx.siteId)).get()
+  return pack ? readBrandDoc(ctx, pack) : defaultBrandDoc()
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Shared helpers
@@ -281,7 +312,9 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
     },
     good_practice: {
       meaning: 'Suggestions, not rules. You act with exactly your owner\'s access, and nothing here is enforced. The person is responsible for what you publish.',
+      design: DESIGN_HINT,
     },
+    design: designState(ctx),
     actions: Object.fromEntries((Object.keys(ACTION_LABELS) as AgentAction[]).map((a) => [a, ACTION_LABELS[a]])),
     default_rate_limits: DEFAULT_LIMITS,
     gateway_version: GATEWAY_VERSION,
@@ -403,7 +436,7 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
           ...site(def.type),
         }
       }),
-      note: 'Summary only. Fields marked * are required. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema of the types you will use.',
+      note: 'Summary only. Fields marked * are required. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).',
     }
   }
   return {
