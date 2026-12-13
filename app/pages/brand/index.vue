@@ -2,6 +2,7 @@
 import { api, ApiError } from '../../utils/api'
 import { can } from '#shared/roles'
 import { defaultBrandDoc, type BrandDoc, type BrandTokens } from '#shared/brand'
+import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONTS, type HostedFontKey } from '#shared/fonts'
 import { DEFAULT_BRAND_SHAPE, logoPillColour, themeCssFromTokens, type BrandShape } from '#shared/theme-css'
 import { THEMES, THEME_KEYS } from '#shared/themes'
 import { scopeThemeCss } from '../../utils/theme-css'
@@ -207,6 +208,35 @@ function setShape(key: keyof BrandShape, value: string) {
   scheduleSave()
 }
 
+const hostedChoices = HOSTED_FONT_KEYS.map((key) => ({ key, ...HOSTED_FONTS[key] }))
+
+function hostedOn(key: HostedFontKey): boolean {
+  return (doc.value.fonts.hosted ?? []).includes(key)
+}
+
+function hostedFull(key: HostedFontKey): boolean {
+  return !hostedOn(key) && (doc.value.fonts.hosted ?? []).length >= HOSTED_FONT_LIMIT
+}
+
+function setHosted(key: HostedFontKey, on: boolean) {
+  const current = doc.value.fonts.hosted ?? []
+  if (on && hostedFull(key)) return
+  const hosted = on ? (current.includes(key) ? current : [...current, key]) : current.filter((item) => item !== key)
+  patch({ fonts: { ...doc.value.fonts, hosted: hosted.length ? hosted : undefined } })
+}
+
+function useHostedFont(key: HostedFontKey, role: 'body' | 'heading') {
+  if (hostedFull(key)) return
+  const current = doc.value.fonts.hosted ?? []
+  const hosted = current.includes(key) ? current : [...current, key]
+  const fonts = {
+    ...doc.value.fonts,
+    hosted,
+    ...(role === 'body' ? { body: HOSTED_FONTS[key].stack } : { heading: HOSTED_FONTS[key].stack }),
+  }
+  patch({ fonts })
+}
+
 function setLogoPill(value: string) {
   const trimmed = value.trim()
   const white = !trimmed || /^#f{3}$|^#f{6}$/i.test(trimmed)
@@ -300,6 +330,21 @@ onBeforeUnmount(() => {
           <div class="mt-3">
             <FwbInput :model-value="doc.fonts.heading ?? ''" label="Heading font (optional)" :disabled="!canEdit" @update:model-value="patch({ fonts: { ...doc.fonts, heading: String($event).trim() || null } })" />
           </div>
+          <fieldset class="mt-4 border-0 p-0" data-testid="hosted-fonts">
+            <legend class="mb-1 text-sm font-medium text-gray-900 dark:text-gray-100">Hosted fonts</legend>
+            <p class="mt-0 mb-3 text-sm text-gray-600 dark:text-gray-400">These files load from this site. Choose at most three. More than two slows the first page. Atkinson Hyperlegible is the clearest body face.</p>
+            <ul class="m-0 list-none space-y-2 p-0">
+              <li v-for="font in hostedChoices" :key="font.key" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <label class="inline-flex items-center gap-2 text-gray-800 dark:text-gray-200">
+                  <input type="checkbox" :checked="hostedOn(font.key)" :disabled="!canEdit || hostedFull(font.key)" :title="hostedFull(font.key) ? 'A site can load three hosted fonts.' : undefined" @change="setHosted(font.key, ($event.target as HTMLInputElement).checked)" />
+                  <span>{{ font.family }}</span>
+                  <span class="text-gray-500 dark:text-gray-400">{{ font.kind === 'serif' ? 'serif' : 'sans' }}</span>
+                </label>
+                <button type="button" class="rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="!canEdit || hostedFull(font.key)" :aria-label="`Use ${font.family} for body`" @click="useHostedFont(font.key, 'body')">Body</button>
+                <button type="button" class="rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="!canEdit || hostedFull(font.key)" :aria-label="`Use ${font.family} for headings`" @click="useHostedFont(font.key, 'heading')">Headings</button>
+              </li>
+            </ul>
+          </fieldset>
           <ul v-if="fontWarnings.length" class="mt-3 mb-0 list-disc space-y-1 pl-5 text-sm text-amber-800">
             <li v-for="(issue, i) in fontWarnings" :key="i">{{ issue.message }}</li>
           </ul>

@@ -33,7 +33,7 @@ Measured on the sample pages for every theme, on Lighthouse's mobile profile. CI
 | JavaScript on a page without interactive sections | 0 KB |
 | JavaScript on a page with interactive sections (excluding third-party embeds) | under 20 KB |
 | Hero image at 640 pixels wide (AVIF) | under 120 KB |
-| Fonts | at most 2 families, 4 files, self-hosted, `font-display: swap` |
+| Fonts | at most 2 families, 4 files, self-hosted, `font-display: swap` (a third family warns; a fourth is refused) |
 
 The speed advisor in the builder uses the same numbers, so what CI enforces on sample pages, the advisor checks on real pages.
 

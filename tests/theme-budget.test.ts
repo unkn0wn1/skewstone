@@ -4,7 +4,7 @@ import { defaultBrandDoc } from '../shared/brand'
 import { componentCss } from '../shared/css/component'
 import { BLOCK_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES } from '../shared/css/limits'
 import { sanitizeCss } from '../shared/css/sanitize'
-import { HOSTED_FONT_KEYS, hostedFontFaceCss } from '../shared/fonts'
+import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, hostedFontFaceCss, type HostedFontKey } from '../shared/fonts'
 import { GLASS_PLUGIN_STEP_ASIDE_CSS as GLASS_PLUGIN_CSS, GLASS_STEP_ASIDE_CSS, isGlassType } from '../shared/glass'
 import { emptyPageDoc, type PageDoc } from '../shared/page'
 import { compileTemplate } from '../shared/plugins/template'
@@ -51,6 +51,13 @@ import type { PluginBlockRuntime } from '../server/services/plugins/runtime'
 import { CONSENT_CSS, renderPageHtml, type MediaCatalogEntry, type SiteRenderContext } from '../server/services/render'
 
 const DEFAULT_BODY = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+
+/** The families with the longest @font-face rules, up to the schema cap. A page cannot load more than that. */
+function longestHostedKeys(limit = HOSTED_FONT_LIMIT): HostedFontKey[] {
+  return [...HOSTED_FONT_KEYS]
+    .sort((a, b) => Buffer.byteLength(hostedFontFaceCss([b]), 'utf8') - Buffer.byteLength(hostedFontFaceCss([a]), 'utf8') || a.localeCompare(b))
+    .slice(0, limit)
+}
 
 function focalRule(x: number, y: number): string {
   return `img.fp-${x}-${y}{object-position:${x}% ${y}%}`
@@ -109,17 +116,19 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(CONSENT_CSS, 'utf8')).toBe(916)
     const chrome = brandChromeCss({ logoPill: '#123456' }, { columns: true, overHero: true })
     expect(Buffer.byteLength(chrome, 'utf8')).toBe(113)
-    expect(Buffer.byteLength(hostedFontFaceCss(HOSTED_FONT_KEYS), 'utf8')).toBe(982)
+    const longestHosted = longestHostedKeys()
+    expect(longestHosted).toEqual(['atkinson-hyperlegible', 'source-serif-4', 'space-grotesk'])
+    expect(Buffer.byteLength(hostedFontFaceCss(longestHosted), 'utf8')).toBe(1014)
     const heading = `\nh1, h2, h3, h4, .site-title, .hero h1 { font-family: ${'A'.repeat(160)}; }\n`
     expect(Buffer.byteLength(heading, 'utf8')).toBe(218)
     expect(Buffer.byteLength(DEFAULT_BODY, 'utf8')).toBe(59)
     const fontReserve = Buffer.byteLength(
-      themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: [...HOSTED_FONT_KEYS] }),
+      themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: longestHosted }),
       'utf8',
     ) - Buffer.byteLength(THEME_CSS, 'utf8')
-    expect(fontReserve).toBe(982 + 218 + (160 - 59))
+    expect(fontReserve).toBe(1014 + 218 + (160 - 59))
     expect(Buffer.byteLength(CONSENT_CSS, 'utf8') + Buffer.byteLength(chrome, 'utf8') + fontReserve).toBe(CHROME_CSS_MAX_BYTES)
-    expect(CHROME_CSS_MAX_BYTES).toBe(2330)
+    expect(CHROME_CSS_MAX_BYTES).toBe(2362)
 
     expect(Buffer.byteLength(focalRule(100, 100), 'utf8')).toBe(41)
     expect(Buffer.byteLength(focalRule(100, 99), 'utf8')).toBe(39)
@@ -158,7 +167,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(119400)
+    expect(STYLE_MAX_BYTES).toBe(119432)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
@@ -226,7 +235,7 @@ describe('theme budget', () => {
     const glassBytes = Buffer.byteLength(GLASS_STEP_ASIDE_CSS + GLASS_PLUGIN_CSS['gift-tiers/Tiers'] + GLASS_PLUGIN_CSS['testimonials/Testimonials'] + tintCss, 'utf8')
     expect(glassBytes).toBeLessThanOrEqual(GLASS_CSS_PAGE_MAX_BYTES)
 
-    const fonts = { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: [...HOSTED_FONT_KEYS] }
+    const fonts = { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: longestHostedKeys() }
     const themeCss = themeCssFromTokens(DEFAULT_THEME_TOKENS, fonts)
     const fontBytes = Buffer.byteLength(themeCss, 'utf8') - Buffer.byteLength(THEME_CSS, 'utf8')
     const chrome = brandChromeCss({ logoPill: '#123456' }, { columns: true, overHero: true })
