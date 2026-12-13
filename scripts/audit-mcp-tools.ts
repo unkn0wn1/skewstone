@@ -15,10 +15,6 @@ export const AUDIT_PATH = 'docs/audits/2026-12-mcp-tools.md'
  */
 const HELD_GROUPS: { names: string[]; reason: string }[] = [
   {
-    names: ['reset_user_totp', 'create_backup_key'],
-    reason: 'An owner security decision is pending.',
-  },
-  {
     names: ['apply_page_ops', 'undo_page_op', 'list_page_ops'],
     reason: "The builder's live OT transport. MCP has its own page edit tools.",
   },

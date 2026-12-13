@@ -168,6 +168,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_users`](#list_users) | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
 | [`invite_user`](#invite_user) | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
 | [`update_user`](#update_user) | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
+| [`reset_user_totp`](#reset_user_totp) | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | [`list_tokens`](#list_tokens) | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
 | [`update_token`](#update_token) | site_admin | manage | `POST /agent/v1/manage/tokens/update` | Change another agent token: name, access, deny rules, limits, expiry, pause or resume. |
 | [`create_token`](#create_token) | site_admin | manage | `POST /agent/v1/manage/tokens/create` | Make an agent token for a user (or your own owner). Returns the secret once. |
@@ -216,6 +217,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`get_system_status`](#get_system_status) | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
 | [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
+| [`create_backup_key`](#create_backup_key) | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |
 | [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | [`admin_undo_change`](#admin_undo_change) | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
@@ -2773,6 +2775,31 @@ Returns: `{ ok: true }`.
 Example: {"user_id":"usr_01K...","role":"editor","reason":"The owner asked to promote Sam."}
 ```
 
+## reset_user_totp
+
+**Reset a user's two-factor sign-in.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/reset-totp`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `user_id` | string (max 80 chars) | yes | The user id from list_users. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Reset a user's two-factor sign-in. Clears two-factor sign-in so they can enrol again. The stored secret is not returned. Resetting your own is refused: turn it off from your account.
+Use when: The person asked to turn off someone else's two-factor sign-in.
+Not when: You want to turn off your own. Do that from the account screen.
+Effect: LIVE. Two-factor is off at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
+Who: Draft tokens. Rule action: "manage_users".
+Returns: `{ ok: true }`.
+Example: {"user_id":"usr_01K...","reason":"The owner asked to reset Sam's two-factor sign-in."}
+```
+
 ## list_tokens
 
 **List the agent tokens: name, access, rules, status. Never the secrets.**
@@ -3993,6 +4020,31 @@ Returns: `jobId`.
 Example: {"reason":"The owner wants a backup before the rebrand."}
 ```
 
+## create_backup_key
+
+**Create or replace the backup encryption key.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/key`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `replace` | boolean | no | True to replace the existing key. Older encrypted backups still need the old key. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Create or replace the backup encryption key. Returns the key once, the same way Settings does. Only a fingerprint is stored in the audit log. The key itself is stored encrypted and is not shown again.
+Use when: The person asked for a backup key, or to replace the one they have.
+Not when: You only want to turn encryption on (update_backup_settings).
+Effect: LIVE. The key is stored at once. Replacing an existing key needs replace. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
+Who: Draft tokens. Rule action: "manage_backups".
+Returns: `key` (shown once), `fingerprint`, `replaced` (the previous fingerprint, or null).
+Example: {"reason":"The owner asked for a backup encryption key."}
+```
+
 ## get_job
 
 **Check a background job (a backup, a publish, an email).**
@@ -4292,7 +4344,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
 ```text
 Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.
 Use when: The person asked to change where backups go, or whether they are encrypted.
-Not when: You want a backup now: create_backup. You want the key: that stays in the builder.
+Not when: You want a backup now: create_backup. You want a new key: create_backup_key.
 Effect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.
 Who: Draft tokens. Rule action: "manage_backups".
 Returns: The backup status.

@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **156** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **158** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -102,6 +102,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **156** o
 | `GET` | `/manage/users` | List the people who can sign in, with their role and status. |
 | `POST` | `/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
 | `POST` | `/manage/users/update` | Change a user's role, operator flag or active status. |
+| `POST` | `/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `GET` | `/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
 | `POST` | `/manage/tokens/update` | Change another agent token: name, access, deny rules, limits, expiry, pause or resume. |
 | `POST` | `/manage/tokens/create` | Make an agent token for a user (or your own owner). Returns the secret once. |
@@ -150,6 +151,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **156** o
 | `GET` | `/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
 | `GET` | `/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | `POST` | `/manage/backups/create` | Start a backup now. |
+| `POST` | `/manage/backups/key` | Create or replace the backup encryption key. |
 | `GET` | `/manage/job` | Check a background job (a backup, a publish, an email). |
 | `POST` | `/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `POST` | `/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
