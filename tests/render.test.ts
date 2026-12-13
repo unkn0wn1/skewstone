@@ -13,7 +13,7 @@ import { applyPageOps, createPage, getPage } from '../server/services/pages'
 import { createPublishHandler, currentRelease, unpublishPage } from '../server/services/publish'
 import { createFileReleaseWriter, readCurrentReleaseId } from '../server/services/release'
 import { EMBED_JS, HERO_JS, THERMOMETER_JS, STYLE_HASH, THEME_CSS, buildCsp, cspWithFrameAncestors, escapeHtml, htmlPathFor, nginxMapLines, publicUrl, redirectsMap, renderAnalyticsJs, renderPageHtml, robotsTxt, siteOrigin, sitemapXml, styleHash, type SiteRenderContext } from '../server/services/render'
-import { CssRejected } from '../shared/css/sanitize'
+import { CssRejected, STYLE_MAX_BYTES } from '../shared/css/sanitize'
 import { Hero, MatchThermometer, TrustStrip } from '../shared/blocks/library'
 import { emptyPageDoc } from '../shared/page'
 import { defaultBrandDoc, validateBrandDoc } from '../shared/brand'
@@ -890,14 +890,14 @@ describe('custom CSS in rendered HTML', () => {
     const doc = emptyPageDoc('Big')
     const rule = `.a{${'color:#112233;'.repeat(500)}}`
     expect(Buffer.byteLength(rule, 'utf8')).toBeLessThanOrEqual(8192)
-    doc.blocks = Array.from({ length: 12 }, (_, i) => ({
+    doc.blocks = Array.from({ length: 20 }, (_, i) => ({
       id: `b_big${String(i).padStart(2, '0')}`,
       type: 'Hero' as const,
       v: 1,
       props: { heading: 'Big', image: IMG },
       css: rule,
     }))
-    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow('This page CSS is over the 100,349 byte limit.')
+    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow(`This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   })
 
   it('throws on hostile stored CSS and does not return HTML', async () => {
