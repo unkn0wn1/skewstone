@@ -1,6 +1,8 @@
 // AI tokens belong to a person and inherit their role (Spencer, 3 Dec 2026). Site A tokens on site B: tests/multisite/stage6.test.ts.
 import { describe, expect, it } from 'vitest'
 import { auditEvents } from '../server/db/schema'
+import { createUser } from '../server/services/auth'
+import { guiPrincipal, invoke, OPERATION_BY_NAME } from '../server/services/agent/operations'
 import { authenticateAgent, createAgentToken, listAgentTokens, revokeAgentToken } from '../server/services/agent/tokens'
 import { issueUserToken, listUserTokens, regenerateAgentToken, tokenLabels } from '../server/services/agent/user-tokens'
 import { claudeSnippet, mcpUrl } from '../app/utils/ai-access'
@@ -57,6 +59,46 @@ describe('AI tokens that belong to a person', () => {
     expect(listUserTokens(s.ctx, s.admin, s.admin.id).map((t) => t.id)).toContain(legacy.token.id)
     expect(authenticateAgent(s.ctx, legacy.secret, null).actor.id).toBe(s.admin.id)
     expect(tokenLabels(s.ctx).get(legacy.token.id)).toMatch(/^Old bot \(.+\)$/)
+  })
+
+  it('the users screen lists and issues through list_tokens and create_token, and cannot mint above itself', async () => {
+    const s = setup()
+    expect(OPERATION_BY_NAME.has('list_user_tokens')).toBe(false)
+    expect(OPERATION_BY_NAME.has('issue_user_token')).toBe(false)
+
+    const made = invoke(s.ctx, guiPrincipal(s.admin), 'create_token', { user_id: s.editor.id }) as {
+      secret: string
+      token: { id: string; ownerUserId: string; access: string; name: string; siteIds: string[] | null }
+    }
+    expect(made.secret).toMatch(/^sbt_/)
+    expect(made.token).toMatchObject({ ownerUserId: s.editor.id, access: 'draft', name: "asha's AI", siteIds: [s.ctx.siteId] })
+
+    const listed = invoke(s.ctx, guiPrincipal(s.admin), 'list_tokens', { user_id: s.editor.id }) as { tokens: { id: string }[]; allPaused?: boolean }
+    expect(listed.tokens.map((t) => t.id)).toEqual([made.token.id])
+    expect(listed.allPaused).toBeUndefined()
+
+    const settingsMade = invoke(s.ctx, guiPrincipal(s.admin), 'create_token', { name: 'Laptop', access: 'read', ipAllow: null }) as {
+      token: { name: string; access: string; ownerUserId: string; siteIds: string[] | null }
+    }
+    expect(settingsMade.token).toMatchObject({ name: 'Laptop', access: 'read', ownerUserId: s.admin.id, siteIds: null })
+
+    const settings = invoke(s.ctx, guiPrincipal(s.admin), 'list_tokens', {}) as { tokens: { id: string }[]; allPaused: boolean; gatewayEnabled: boolean }
+    expect(settings.tokens.map((t) => t.id)).toContain(made.token.id)
+    expect(typeof settings.allPaused).toBe('boolean')
+    expect(typeof settings.gatewayEnabled).toBe('boolean')
+
+    const self = invoke(s.ctx, guiPrincipal(s.editor), 'create_token', { user_id: s.editor.id, name: 'Mine' }) as { token: { name: string; siteIds: string[] | null } }
+    expect(self.token).toMatchObject({ name: 'Mine', siteIds: null })
+    const own = invoke(s.ctx, guiPrincipal(s.editor), 'list_tokens', { user_id: s.editor.id }) as { tokens: { id: string }[] }
+    expect(own.tokens.map((t) => t.id)).toContain(made.token.id)
+
+    expect(await code(() => invoke(s.ctx, guiPrincipal(s.editor), 'create_token', { user_id: s.admin.id }))).toBe('forbidden')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(s.editor), 'list_tokens', { user_id: s.admin.id }))).toBe('forbidden')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(s.editor), 'list_tokens', {}))).toBe('forbidden')
+
+    const op = createUser(s.ctx, { email: 'op@example.org', name: 'Op', role: 'admin', isOperator: true, password: 'a-long-test-password' }).user
+    expect(await code(() => invoke(s.ctx, guiPrincipal(s.admin), 'create_token', { user_id: op.id, name: 'Op AI' }))).toBe('forbidden')
+    expect(JSON.stringify(s.ctx.db.select().from(auditEvents).all())).not.toContain(made.secret)
   })
 
   it('the setup line points at this site', () => {

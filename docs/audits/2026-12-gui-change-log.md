@@ -20,8 +20,8 @@ Reads are omitted. `review_approve_removed` and `review_send_back_removed` throw
 | --- | ---: | ---: | ---: |
 | (a) shared op, right record | 48 | 0 | 48 |
 | (b) write, no change row | 0 | 0 | 0 |
-| (c) documented exempt | 28 | 13 | 41 |
-| **Total** | **76** | **13** | **89** |
+| (c) documented exempt | 27 | 13 | 40 |
+| **Total** | **75** | **13** | **88** |
 
 `discard_change` and `undo_change` have been GUI writes since the session content change landed. They are the change log, so they are (a), and the registry total includes them. There are no (b) rows.
 
@@ -65,7 +65,7 @@ No `changes` row at edit time. ADR 0029 treats the draft (and, for pages, the OT
 
 ## (c) Registry exempt
 
-`change_domain`, `create_site`, `write_secret`, `send_test_email`, `test_ai_connection`, `start_google_mail_connect`, `disconnect_google_mail`, `disconnect_xai_login`, `create_token`, `rotate_token`, `revoke_token`, `remove_plugin_data`, `create_backup`, `revoke_preview_link`, `revoke_all_preview_links`, `admin_undo_change`, `suggest_media_alt`, `suggest_media_alt_batch`, `rollback_site`, `start_page_brief`, `answer_page_brief`, `test_agent_alerts`, `reset_user_totp`, `issue_user_token`, `create_backup_key`, `restore_page_from_bin`, `checkpoint_page`, `add_review_comment`.
+`change_domain`, `create_site`, `write_secret`, `send_test_email`, `test_ai_connection`, `start_google_mail_connect`, `disconnect_google_mail`, `disconnect_xai_login`, `create_token`, `rotate_token`, `revoke_token`, `remove_plugin_data`, `create_backup`, `revoke_preview_link`, `revoke_all_preview_links`, `admin_undo_change`, `suggest_media_alt`, `suggest_media_alt_batch`, `rollback_site`, `start_page_brief`, `answer_page_brief`, `test_agent_alerts`, `reset_user_totp`, `create_backup_key`, `restore_page_from_bin`, `checkpoint_page`, `add_review_comment`.
 
 Each reason is the `undo` on that op. They match ADR 0029 (credential, external side effect, billable call, an undo that is itself the undo path, or additive history and conversation that never change the published output). `checkpoint_page` seals a named version (`gui-content.ts:177`). `add_review_comment` appends a comment (`gui-content.ts:224`). Neither changes the published page or site part.
 

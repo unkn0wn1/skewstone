@@ -1920,7 +1920,7 @@ gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listR
 gui('list_notifications', GuiMisc.listNotifications as Operation['runGui'], GuiMiscI.listNotifications)
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
-// GUI-only (surfaces: ['gui']): builder OT + settings/users extras with no MCP twin. Not in OPERATIONS.
+// GUI-only (surfaces: ['gui']): builder OT and the credential extras that are not on MCP yet. Not in OPERATIONS.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
 const guiOnly = <T extends z.ZodType>(
@@ -1990,30 +1990,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiAdmin.resetUserTotp,
     summary: 'Reset a user\'s two-factor sign-in.',
     what: 'Clears TOTP so they can enrol again.',
-  }),
-  guiOnly({
-    name: 'list_user_tokens',
-    level: 'read',
-    action: 'manage_tokens',
-    method: 'GET',
-    path: '/gui/users/tokens',
-    input: GuiI.listUserTokens,
-    runGui: GuiAdmin.listUserTokens,
-    summary: 'List one person\'s agent tokens.',
-    what: 'Metadata only for that user\'s non-revoked tokens.',
-  }),
-  guiOnly({
-    name: 'issue_user_token',
-    revokesCredential: true,
-    undo: exemptUndo('Security: returns a new token secret once; cannot restore a prior secret.'),
-    level: 'manage',
-    action: 'manage_tokens',
-    method: 'POST',
-    path: '/gui/users/tokens/create',
-    input: GuiI.issueUserToken,
-    runGui: GuiAdmin.issueUserToken,
-    summary: 'Issue an agent token for a person.',
-    what: 'Returns the secret once.',
   }),
   guiOnly({
     name: 'create_backup_key',
