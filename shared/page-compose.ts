@@ -82,6 +82,10 @@ const TYPE_ALIASES: Record<string, string> = {
   trust: 'TrustStrip',
   partners: 'TrustStrip',
   badges: 'TrustStrip',
+  logocloud: 'LogoCloud',
+  'logo cloud': 'LogoCloud',
+  logos: 'LogoCloud',
+  supporters: 'LogoCloud',
 }
 
 const STORY_ALLOWED = new Set([
@@ -315,6 +319,16 @@ function placeholderSample(type: string, sample: Record<string, unknown>, opts: 
       after: imageRef(opts, 'After: add a recovery photo', 1),
       afterCaption: markPlaceholder('After'),
       cta: { label: ctaLabel, href: ctaHref },
+    }
+  }
+  if (type === 'LogoCloud') {
+    return {
+      heading: markPlaceholder('Partners and supporters'),
+      greyscale: true,
+      logos: [
+        { logo: imageRef(opts, 'Partner logo') },
+        { logo: imageRef(opts, 'Supporter logo', 1) },
+      ],
     }
   }
   if (type === 'TrustStrip') {

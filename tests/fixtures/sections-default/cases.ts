@@ -39,6 +39,7 @@ const BLOCK_IDS: Record<string, string> = {
   StoryBeforeAfter: 'b_storybeforeafter',
   TrustStrip: 'b_truststrip',
   ContactDetails: 'b_contactdetails',
+  LogoCloud: 'b_logocloud',
 }
 
 const image: MediaCatalogEntry = {

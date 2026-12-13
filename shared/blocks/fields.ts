@@ -84,6 +84,8 @@ function labelize(name: string): string {
     after: 'After photo',
     afterCaption: 'After caption',
     logo: 'Logo',
+    logos: 'Logos',
+    greyscale: 'Greyscale',
     note: 'Note',
     matched: 'Matched',
     donors: 'Donors',

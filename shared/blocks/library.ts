@@ -770,8 +770,8 @@ export const TrustStrip = defineBlock({
   ai: {
     purpose: 'A quiet row of real trust marks, ratings or partners.',
     useWhen: 'You have genuine seals or partner logos. Group regulators separately from travel or review sites.',
-    pairsWith: ['DonationEmbed', 'CallToAction', 'Stats'],
-    avoidWhen: 'You would have to invent ratings, or mix regulator badges with travel reviews in one group.',
+    pairsWith: ['DonationEmbed', 'CallToAction', 'Stats', 'LogoCloud'],
+    avoidWhen: 'You would have to invent ratings, or mix regulator badges with travel reviews in one group. A row of partner logos with no ratings belongs on LogoCloud.',
     fields: 'heading, intro, items with name, optional logo or an allow-listed badge snippet, note, href and group.',
     good: {
       note: 'Genuine seals or partner logos, grouped so regulator ratings stay separate from travel or review sites.',
@@ -950,6 +950,71 @@ export const ContactDetails = defineBlock({
   sample: { heading: 'Visit us', address: '12 High Street, Anytown AB1 2CD', phone: '01234 567890', email: 'hello@example.org', hours: [{ day: 'Monday to Friday', hours: '9am to 5pm' }, { day: 'Saturday', hours: '10am to 2pm' }, { day: 'Sunday', hours: 'Closed' }] },
 })
 
+const logoImage = z
+  .object({
+    media: mediaId,
+    alt: z.string().trim().min(1, { message: 'Add alt text for this logo.' }).max(250, { message: 'Keep alt text under 250 characters.' }),
+  })
+  .strict()
+
+/** A row or grid of supporter or partner logos. Alt text is required; the link is optional. */
+export const LogoCloud = defineBlock({
+  type: 'LogoCloud',
+  version: 1,
+  label: 'Logo cloud',
+  category: 'Media',
+  ai: {
+    purpose: 'A row or grid of real supporter or partner logos.',
+    useWhen: 'You have genuine logos in the media library, each with a name for alt text.',
+    pairsWith: ['TrustStrip', 'CallToAction', 'Hero'],
+    avoidWhen: 'You would have to invent partners, or the marks are regulator seals and ratings (use TrustStrip).',
+    fields: 'optional heading, logos (at least two: logo media id and required alt text, optional href), optional greyscale. Leave greyscale out to keep the original colours.',
+    good: {
+      note: 'Real partner logos from the library, each named in alt text, with a link only where one exists.',
+      props: {
+        heading: 'Our partners',
+        greyscale: true,
+        logos: [
+          { logo: { media: SAMPLE_MEDIA_ID, alt: 'Northwind Rescue' } },
+          { logo: { media: SAMPLE_MEDIA_ID, alt: 'Harbour Animal Hospital' }, href: 'https://example.org' },
+        ],
+      },
+    },
+    bad: {
+      note: 'Invented partners, or logos with no alt text.',
+      props: { heading: 'Everyone supports us', logos: [{ logo: { media: SAMPLE_MEDIA_ID } }, { logo: { media: SAMPLE_MEDIA_ID, alt: '' } }] },
+    },
+  },
+  props: z
+    .object({
+      heading: text({ max: 80 }),
+      logos: z
+        .array(
+          z
+            .object({
+              logo: logoImage,
+              href: safeHref.optional(),
+            })
+            .strict(),
+        )
+        .min(2, { message: 'Add at least 2 logos.' })
+        .max(16, { message: 'Show at most 16 logos.' }),
+      greyscale: z.boolean().optional(),
+      background: sectionBackground,
+    })
+    .strict(),
+  imageSlots: { 'logos.logo': { width: 320, height: 160 } },
+  headingProps: ['heading'],
+  sample: {
+    heading: 'Our partners',
+    greyscale: true,
+    logos: [
+      { logo: { media: SAMPLE_MEDIA_ID, alt: 'Northwind Rescue' } },
+      { logo: { media: SAMPLE_MEDIA_ID, alt: 'Harbour Animal Hospital' }, href: 'https://example.org' },
+    ],
+  },
+})
+
 const stripeTier = z
   .object({
     amount: text({ max: 24, required: true }),
@@ -1088,7 +1153,7 @@ export const Spacer = defineBlock({
   sample: { space: 'small' },
 })
 
-export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails]
+export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud]
 
 /** Every core block: the starter library, Stripe donation links, Custom HTML, the divider and spacer, and the button group. */
 export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup]

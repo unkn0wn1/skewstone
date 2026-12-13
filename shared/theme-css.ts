@@ -271,7 +271,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .trust-group-label { font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 .75rem;}
 .trust-strip{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;}
 .trust-item, .trust-link { display:flex;flex-direction:column;align-items:center;gap:.35rem;text-align:center;text-decoration:none;color:inherit;max-width:9rem;}
-.trust-logo, .trust-item picture, .trust-item img { max-height:2rem;}
+.trust-item picture, .trust-item img { max-height:2rem;}
 .trust-logo, .trust-item img { filter:grayscale(1);}
 .trust-item:hover .trust-logo, .trust-item:hover img, .trust-item:focus-within .trust-logo, .trust-item:focus-within img { filter:none;}
 .trust-name { font-size:.9rem;font-weight:600;}
@@ -563,6 +563,11 @@ table.hours{width:100%;max-width:28rem;border-collapse:collapse}
 table.hours caption{padding-bottom:.5rem;text-align:left;font-weight:800}
 table.hours th,table.hours td{padding:.4rem 0;border-bottom:1px solid var(--line);text-align:left}
 table.hours th{padding-right:1.5rem;font-weight:600}
+`
+
+/** Logo links sit on the picture, so they keep the text colour and have no underline. Appended only when a page has a LogoCloud. */
+export const LOGO_CLOUD_CSS = `
+.logo-cloud a{color:inherit;text-decoration:none}
 `
 
 /** Static donation form picture. Appended only when a page has a DonationEmbed. Hidden once the provider script loads. */
