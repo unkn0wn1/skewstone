@@ -129,6 +129,17 @@ function parseRules(raw: unknown[]): AgentRule[] {
 }
 
 /**
+ * The minting ceiling (Spencer, 7 Dec 2026). `ok` for yourself and for an equal role (`atLeast`). An operator sits
+ * above every site role, so only an operator passes an operator. `reset_user_totp` uses the same comparison.
+ */
+export function roleCeiling(actor: ActingAs, target: Pick<ActingAs, 'id' | 'role' | 'isOperator'>): 'ok' | 'operator' | 'higher' {
+  if (target.id === actor.id) return 'ok'
+  if (target.isOperator && !actor.isOperator) return 'operator'
+  if (!actor.isOperator && !atLeast(effectiveRole(actor), target.role)) return 'higher'
+  return 'ok'
+}
+
+/**
  * May this actor hold a token that acts as `owner`? Never more than the actor's own rights: the owner's role must be at
  * most the actor's, and only an operator may mint for an operator. A token acts with its owner's full rights, so this
  * is the one escalation guard on minting (Spencer, 7 Dec 2026: tokens may mint tokens, never above themselves).
@@ -137,8 +148,9 @@ export function requireCanActAs(ctx: ServiceCtx, actor: ActingAs, owner: { id: s
   if (owner.id === actor.id) return
   const target = principalOnSite(installOf(ctx), owner.id, siteId)
   if (!target) throw new AppError('validation_failed', 'The token owner has no access to this site.', [{ path: 'ownerUserId', message: 'No access here.' }])
-  if (target.isOperator && !actor.isOperator) throw forbidden('Only an operator can make or rotate a token that acts as an operator.')
-  if (!actor.isOperator && !atLeast(effectiveRole(actor), target.role)) throw forbidden('You cannot make or rotate a token for someone with a higher role than yours.')
+  const ceiling = roleCeiling(actor, target)
+  if (ceiling === 'operator') throw forbidden('Only an operator can make or rotate a token that acts as an operator.')
+  if (ceiling === 'higher') throw forbidden('You cannot make or rotate a token for someone with a higher role than yours.')
 }
 
 /** The token a call came through, when the actor is an agent. */
