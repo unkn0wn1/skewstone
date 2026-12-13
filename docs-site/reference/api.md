@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **136** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **140** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -16,6 +16,10 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **136** o
 | `GET` | `/pages` | List the pages of the site, with their address, type and state. |
 | `GET` | `/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | `GET` | `/site-part` | Read the header, footer, a menu, or the banner. |
+| `GET` | `/site-parts` | List menus, the header, the footer and banners, with their ids. |
+| `GET` | `/site-parts/{site_part_id}` | Read one site part document by id. |
+| `GET` | `/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
+| `POST` | `/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `GET` | `/components` | The section types a page can be built from, with guidance and the exact props of each. |
 | `GET` | `/page-types` | The page types (templates) and which sections each allows or requires. |
 | `GET` | `/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |

@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `136` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `140` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -74,10 +74,6 @@ Held back, not parity gaps:
 | `preview_agent_change` | read | `manage_settings` | — | Preview an agent change for admins. | Parity gap. |
 | `review_approve_removed` | draft | `edit_sections` | draft | Stub: approvals were removed. | Parity gap. |
 | `review_send_back_removed` | draft | `edit_sections` | draft | Stub: send-back was removed. | Parity gap. |
-| `list_site_parts` | read | `—` | — | List site parts for the builder. | Parity gap. |
-| `get_site_part_doc` | read | `—` | — | Read one site part document by id. | Parity gap. |
-| `edit_site_part` | draft | `edit_menu` | draft | Replace a site part draft document. | Parity gap. |
-| `list_site_part_versions` | read | `—` | — | List versions of a site part. | Parity gap. |
 | `get_media` | read | `—` | — | Read one media item for the builder. | Parity gap. |
 | `update_media` | draft | `edit_sections` | snapshot | Patch media alt, decorative, or focal point. | Parity gap. |
 | `install_plugin_archive` | manage | `manage_plugins` | snapshot | Install a plugin from a multipart archive. | Parity gap. |
@@ -107,6 +103,10 @@ Held back, not parity gaps:
 | `list_pages` | content | read | `—` | — | no | — |
 | `get_page` | content | read | `—` | — | no | — |
 | `get_site_part` | content | read | `—` | — | no | — |
+| `list_site_parts` | content | read | `—` | — | no | — |
+| `get_site_part_doc` | content | read | `—` | — | no | — |
+| `list_site_part_versions` | content | read | `—` | — | no | — |
+| `edit_site_part` | content | draft | `edit_menu` | draft | no | — |
 | `list_components` | content | read | `—` | — | no | — |
 | `list_page_types` | content | read | `—` | — | no | — |
 | `search_content` | content | read | `—` | — | no | — |
@@ -243,9 +243,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 136 |
+| OPERATIONS (MCP/REST) | 140 |
 | ADMIN_OPERATIONS (subset) | 74 |
-| GUI_ONLY_OPERATIONS | 30 |
+| GUI_ONLY_OPERATIONS | 26 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

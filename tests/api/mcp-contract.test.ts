@@ -267,6 +267,10 @@ describe('MCP contract over Streamable HTTP', () => {
       expect(pubNames.has('list_reviews')).toBe(true)
       expect(pubNames.has('get_review')).toBe(true)
       expect(pubNames.has('add_review_comment')).toBe(true)
+      expect(pubNames.has('list_site_parts')).toBe(true)
+      expect(pubNames.has('get_site_part_doc')).toBe(true)
+      expect(pubNames.has('list_site_part_versions')).toBe(true)
+      expect(pubNames.has('edit_site_part')).toBe(false)
       expect(pubNames.has('load_tools')).toBe(false)
     } finally {
       await adminClient.close()
@@ -356,6 +360,30 @@ describe('MCP contract over Streamable HTTP', () => {
       })
       expect(tokenComment.isError).toBeFalsy()
       expect((tokenComment.structuredContent as { id: string }).id).toMatch(/^cmt_/)
+    } finally {
+      await client.close()
+      await transport.close()
+    }
+  })
+
+  it('a site part by id matches a session', async () => {
+    const sessionList = await admin.get('/site-parts')
+    expect(sessionList.status).toBe(200)
+    const sessionItems = sessionList.body.items as { id: string }[]
+    const { client, transport } = await connect(adminSecret)
+    try {
+      const tokenList = await client.callTool({ name: 'list_site_parts', arguments: {} })
+      expect(tokenList.isError).toBeFalsy()
+      const tokenItems = (tokenList.structuredContent as { items: { id: string }[] }).items
+      expect(tokenItems.map((row) => row.id)).toEqual(sessionItems.map((row) => row.id))
+      const id = sessionItems[0]?.id
+      if (!id) return
+      const sessionGet = await admin.get(`/site-parts/${id}`)
+      expect(sessionGet.status).toBe(200)
+      const tokenGet = await client.callTool({ name: 'get_site_part_doc', arguments: { site_part_id: id } })
+      expect(tokenGet.isError).toBeFalsy()
+      expect((tokenGet.structuredContent as { revision: number; part: { id: string } }).part.id).toBe(id)
+      expect((tokenGet.structuredContent as { revision: number }).revision).toBe(sessionGet.body.revision)
     } finally {
       await client.close()
       await transport.close()
