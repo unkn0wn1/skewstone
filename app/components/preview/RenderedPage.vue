@@ -288,7 +288,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="host" class="relative min-h-0 min-w-0 flex-1 overflow-auto" data-rendered-page>
+  <div ref="host" tabindex="0" class="relative min-h-0 min-w-0 flex-1 overflow-auto" data-rendered-page>
     <p v-if="scale < 1" class="pointer-events-none sticky top-2 z-10 m-0 flex justify-center"><span class="rounded-full bg-gray-900/70 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur">{{ Math.round(scale * 100) }}%</span></p>
     <p v-if="error" class="sticky top-0 z-10 m-0 border-b border-amber-300 bg-amber-50 px-4 py-1 text-center text-xs text-amber-900" role="status">{{ error }} Showing the last version that could be drawn.</p>
     <slot name="above" />
