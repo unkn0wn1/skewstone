@@ -5,6 +5,8 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- Sidebar group labels and the Add-panel section counts meet contrast. The page preview can be focused, so the keyboard can scroll it.
+
 ## v0.2.0 (2026-12-13)
 
 Self-hosting without Cloudflare, install-wide backups, tokens that mint tokens, consent that starts denied, owner

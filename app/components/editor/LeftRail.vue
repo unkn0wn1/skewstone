@@ -82,7 +82,7 @@ function onOutlineKey(event: KeyboardEvent, id: string, index: number) {
       <div v-else-if="editor.leftTab === 'add'">
         <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">Add a section to this {{ editor.templateLabel.toLowerCase() }} page.</p>
         <details v-for="[category, items] in catalog" :key="category" class="mb-3" :open="!collapsed.has(category)" data-testid="add-group" @toggle="onToggle(category, $event)">
-          <summary class="mb-1 cursor-pointer select-none rounded px-1 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800">{{ category }} <span class="font-normal normal-case text-gray-400">({{ items.length }})</span></summary>
+          <summary class="mb-1 cursor-pointer select-none rounded px-1 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800">{{ category }} <span class="font-normal normal-case">({{ items.length }})</span></summary>
           <button
             v-for="item in items"
             :key="item.type"

@@ -1,33 +1,68 @@
 import { AxeBuilder } from '@axe-core/playwright'
+import type { NodeResult, Result } from 'axe-core'
 import { expect, test } from 'playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const pages = [
-  { name: 'home', path: '/' },
-  { name: 'about', path: '/about/' },
-  { name: 'stories', path: '/stories/' },
-  { name: 'give-food', path: '/give-food/' },
+const themes = [
+  {
+    theme: 'showcase',
+    origin: process.env.SITE_QUALITY_ORIGIN ?? 'http://127.0.0.1:4173',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'about', path: '/about/' },
+      { name: 'stories', path: '/stories/' },
+      { name: 'give-food', path: '/give-food/' },
+      { name: 'get-food', path: '/get-food/' },
+    ],
+  },
+  {
+    theme: 'default',
+    origin: process.env.SITE_QUALITY_DEFAULT_ORIGIN ?? 'http://127.0.0.1:4174',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'about', path: '/about/' },
+      { name: 'services', path: '/services/' },
+      { name: 'news', path: '/news/' },
+      { name: 'news-story', path: '/news/harbour-district-heat-network/' },
+      { name: 'contact', path: '/contact/' },
+    ],
+  },
 ] as const
 
 const outDir = 'tests/a11y-results'
+const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
-for (const pageSpec of pages) {
-  test(`axe: ${pageSpec.name} (${pageSpec.path})`, async ({ page }) => {
-    const res = await page.goto(pageSpec.path, { waitUntil: 'networkidle' })
-    expect(res?.ok(), `GET ${pageSpec.path} failed`).toBeTruthy()
+function selector(target: NodeResult['target']): string {
+  return target.flat().join(' ')
+}
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze()
+function describe(violations: Result[]): string {
+  return violations
+    .map((violation) => {
+      const where = violation.nodes.map((node) => selector(node.target)).join(', ')
+      return `${violation.id} (${violation.impact}): ${violation.help}${where ? ` [${where}]` : ''}`
+    })
+    .join('\n')
+}
 
-    mkdirSync(outDir, { recursive: true })
-    writeFileSync(join(outDir, `axe-${pageSpec.name}.json`), `${JSON.stringify(results, null, 2)}\n`)
+for (const theme of themes) {
+  for (const pageSpec of theme.pages) {
+    test(`axe ${theme.theme}: ${pageSpec.name} (${pageSpec.path})`, async ({ page }) => {
+      const url = new URL(pageSpec.path, theme.origin).href
+      const res = await page.goto(url, { waitUntil: 'networkidle' })
+      expect(res?.ok(), `GET ${url} failed`).toBeTruthy()
 
-    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    expect(
-      serious,
-      serious.map((v) => `${v.id} (${v.impact}): ${v.help}`).join('\n') || 'serious/critical axe violations',
-    ).toEqual([])
-  })
+      const results = await new AxeBuilder({ page }).withTags(tags).analyze()
+
+      mkdirSync(outDir, { recursive: true })
+      writeFileSync(join(outDir, `axe-${theme.theme}-${pageSpec.name}.json`), `${JSON.stringify(results, null, 2)}\n`)
+
+      const serious = results.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+      const noted = results.violations.filter((violation) => violation.impact !== 'serious' && violation.impact !== 'critical')
+      const notedIds = [...new Set(noted.map((violation) => violation.id))]
+      console.log(`axe published/${theme.theme}/${pageSpec.name}: ${serious.length} serious/critical; ${noted.length} moderate/minor${notedIds.length ? ` (${notedIds.join(', ')})` : ''}`)
+      expect(describe(serious), 'serious/critical axe violations').toBe('')
+    })
+  }
 }

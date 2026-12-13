@@ -166,7 +166,7 @@ const rail = computed(() => !!props.editor)
 
       <nav aria-label="Builder" class="flex-1 px-3 pb-3" :class="rail ? 'lg:px-2' : ''">
         <div v-for="group in groups" :key="group.label" class="mt-4 first:mt-1">
-          <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500" :class="rail ? 'lg:sr-only' : ''">{{ group.label }}</p>
+          <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400" :class="rail ? 'lg:sr-only' : ''">{{ group.label }}</p>
           <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
             <li v-for="item in group.items" :key="item.to">
               <NuxtLink
