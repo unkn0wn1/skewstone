@@ -230,10 +230,10 @@ export function findLinks(root: unknown, docKind: DocKind): LinkHit[] {
     if (typeof value.network === 'string' && typeof value.url === 'string') {
       out.push({ path: [...path, 'url'], kind: 'social', href: value.url, label: value.network, removal: parentPath && typeof parentKey === 'number' ? { type: 'splice', arrayPath: parentPath, index: parentKey } : { type: 'unremovable', reason: 'Social link is not in a list.' } })
     }
-    // A button or link in a section: { label, href } or an object with an optional href.
+    // A button is { label, href } plus an optional style. Anything else with an href is a link whose address can be cleared.
     if (typeof value.href === 'string' && value.type !== 'text' && value.type !== 'link') {
       const keys = Object.keys(value).filter((k) => k !== 'icon')
-      const plain = keys.length === 2 && keys.includes('label') && keys.includes('href')
+      const plain = keys.includes('label') && keys.includes('href') && keys.every((k) => k === 'label' || k === 'href' || k === 'style')
       const removal: Removal = !plain
         ? { type: 'delete_key', parentPath: path, key: 'href' }
         : parentPath && typeof parentKey === 'number'

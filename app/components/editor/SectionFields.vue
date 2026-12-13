@@ -143,12 +143,18 @@ function updateItem(field: FieldSpec, index: number, key: string, value: unknown
   set(field.path, items)
 }
 
+function canAdd(field: FieldSpec): boolean {
+  return field.max == null || listItems(field).length < field.max
+}
+
 function addItem(field: FieldSpec) {
+  if (!canAdd(field)) return
   const blank: Record<string, unknown> = {}
   for (const sub of field.item ?? []) {
     if (sub.kind === 'richtext') blank[sub.name] = richTextFromParagraphs([''])
     else if (sub.kind === 'boolean') blank[sub.name] = false
     else if (sub.kind === 'number') blank[sub.name] = 0
+    else if (sub.kind === 'enum') blank[sub.name] = sub.options?.[0] ?? ''
     else if (!sub.optional) blank[sub.name] = ''
   }
   set(field.path, [...listItems(field), blank])
@@ -393,8 +399,8 @@ function openCrop(field: FieldSpec) {
       <div v-else-if="field.kind === 'list'" class="rounded-md border border-gray-200 dark:border-gray-700 p-3">
         <div class="mb-2 flex items-center justify-between gap-2">
           <p class="text-sm font-medium text-gray-800 dark:text-gray-200">{{ field.label }}</p>
-          <FwbButton v-if="isHeroSlides(field)" size="sm" color="light" type="button" @click="addItem(field)">Add</FwbButton>
-          <button v-else type="button" class="text-sm text-blue-700 dark:text-blue-400 hover:underline" @click="addItem(field)">Add</button>
+          <FwbButton v-if="isHeroSlides(field)" size="sm" color="light" type="button" :disabled="!canAdd(field)" @click="addItem(field)">Add</FwbButton>
+          <button v-else type="button" class="text-sm text-blue-700 dark:text-blue-400 hover:underline disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canAdd(field)" @click="addItem(field)">Add</button>
         </div>
         <FieldErrors :issues="issues" :path="issuePath(field.path)" />
         <div v-for="(item, index) in listItems(field)" :key="index" class="mb-3 border-b border-gray-100 dark:border-gray-800 pb-3 last:mb-0 last:border-0 last:pb-0">
@@ -443,6 +449,13 @@ function openCrop(field: FieldSpec) {
               :model-value="numberText(item[sub.name])"
               :label="sub.label"
               @update:model-value="updateItem(field, index, sub.name, parseNumber($event))"
+            />
+            <FwbSelect
+              v-else-if="sub.kind === 'enum'"
+              :model-value="String(item[sub.name] ?? sub.options?.[0] ?? '')"
+              :label="sub.label"
+              :options="enumOptions(sub)"
+              @update:model-value="updateItem(field, index, sub.name, $event)"
             />
             <FwbInput
               v-else
