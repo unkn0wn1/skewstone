@@ -1923,6 +1923,7 @@ gui('list_notifications', GuiMisc.listNotifications as Operation['runGui'], GuiM
 gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollbackSite)
 
 // GUI-only (surfaces: ['gui']): the builder's live OT transport. Not in OPERATIONS.
+// Justified exception to ADR 0005 parity: docs/decisions/0033-page-ot-stays-gui-only.md.
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
