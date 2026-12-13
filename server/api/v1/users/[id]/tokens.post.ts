@@ -4,5 +4,5 @@ import { defineApi, param, requireActor } from '../../../../utils/api'
 
 export default defineApi(async (event, ctx) => {
   const body = ((await readBody(event).catch(() => undefined)) ?? {}) as Record<string, unknown>
-  return invoke(ctx, guiPrincipal(requireActor(event)), 'issue_user_token', { ...body, user_id: param(event, 'id') })
+  return invoke(ctx, guiPrincipal(requireActor(event)), 'create_token', { ...body, user_id: param(event, 'id') })
 })

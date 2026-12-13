@@ -63,7 +63,6 @@ describe('undo policy on the registry (ADR 0029)', () => {
         'create_token',
         'disconnect_google_mail',
         'disconnect_xai_login',
-        'issue_user_token',
         'reset_user_totp',
         'revoke_all_preview_links',
         'revoke_preview_link',

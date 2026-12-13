@@ -15,7 +15,7 @@ export const AUDIT_PATH = 'docs/audits/2026-12-mcp-tools.md'
  */
 const HELD_GROUPS: { names: string[]; reason: string }[] = [
   {
-    names: ['reset_user_totp', 'issue_user_token', 'list_user_tokens', 'create_backup_key'],
+    names: ['reset_user_totp', 'create_backup_key'],
     reason: 'An owner security decision is pending.',
   },
   {

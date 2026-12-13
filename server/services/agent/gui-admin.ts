@@ -40,6 +40,15 @@ function gatewayEnabled(): boolean {
 
 const none = z.object({}).strict()
 
+/** Users screen body: one person, optional name and access. Settings sends the full token body, which does not have user_id. */
+const issueForPerson = z
+  .object({
+    user_id: z.string().trim().min(1).max(80),
+    name: z.string().trim().max(80).optional(),
+    access: z.enum(['read', 'draft']).optional(),
+  })
+  .strict()
+
 function need(principal: Principal, action: Parameters<typeof can>[1], what: string): void {
   if (!can(principal.actor, action)) throw forbidden(`You may not ${what}.`)
 }
@@ -107,16 +116,11 @@ export const GuiI = {
     })
     .strict(),
   resetUserTotp: z.object({ user_id: z.string().trim().min(1).max(80) }).strict(),
-  listUserTokens: z.object({ user_id: z.string().trim().min(1).max(80) }).strict(),
-  issueUserToken: z
-    .object({
-      user_id: z.string().trim().min(1).max(80),
-      name: z.string().trim().max(80).optional(),
-      access: z.enum(['read', 'draft']).optional(),
-    })
-    .strict(),
-  listTokens: none,
-  createToken: tokenInputSchema.loose(),
+  // Users screen: one person's non-revoked tokens. Settings, Agents sends {}.
+  listTokens: z.object({ user_id: z.string().trim().min(1).max(80).optional() }).strict(),
+  // Users screen: `{ user_id, name?, access? }` (name defaults to "<person>'s AI").
+  // Settings, Agents: the full token body (name required). Same createAgentToken path.
+  createToken: z.union([issueForPerson, tokenInputSchema.loose()]),
   updateToken: tokenPatchSchema.extend({ token_id: z.string().trim().min(1).max(80) }).strict(),
   rotateToken: z.object({ token_id: z.string().trim().min(1).max(80) }).strict(),
   revokeToken: z.object({ token_id: z.string().trim().min(1).max(80) }).strict(),
@@ -187,20 +191,22 @@ export const GuiAdmin = {
     resetTotp(ctx, principal.actor, input.user_id)
     return { ok: true as const }
   },
-  listUserTokens: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.listUserTokens>) => ({
-    tokens: listUserTokens(ctx, principal.actor, input.user_id),
-  }),
-  issueUserToken: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.issueUserToken>) =>
-    issueUserToken(ctx, principal.actor, input.user_id, { name: input.name, access: input.access }),
-  listTokens: (ctx: ServiceCtx, principal: Principal) => ({
-    tokens: listAgentTokens(ctx, principal.actor),
-    allPaused: agentsPaused(ctx),
-    gatewayEnabled: gatewayEnabled(),
-    agentOrigin: demoAgentOrigin(),
-    privateDoor: demoAgentConfigured(),
-  }),
-  createToken: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.createToken>) =>
-    createAgentToken(ctx, principal.actor, input),
+  listTokens: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.listTokens>) => {
+    if (input.user_id) return { tokens: listUserTokens(ctx, principal.actor, input.user_id) }
+    return {
+      tokens: listAgentTokens(ctx, principal.actor),
+      allPaused: agentsPaused(ctx),
+      gatewayEnabled: gatewayEnabled(),
+      agentOrigin: demoAgentOrigin(),
+      privateDoor: demoAgentConfigured(),
+    }
+  },
+  createToken: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.createToken>) => {
+    const issued = issueForPerson.safeParse(input)
+    if (issued.success) return issueUserToken(ctx, principal.actor, issued.data.user_id, { name: issued.data.name, access: issued.data.access })
+    // invoke() already accepted the settings body. createAgentToken parses it again.
+    return createAgentToken(ctx, principal.actor, input as z.input<typeof tokenInputSchema>)
+  },
   updateToken: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateToken>) => {
     const { token_id, ...patch } = input
     return { token: updateAgentToken(ctx, principal.actor, token_id, patch) }
