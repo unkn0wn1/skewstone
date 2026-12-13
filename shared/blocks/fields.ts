@@ -174,7 +174,13 @@ function describe(schema: Zodish, name: string, path: string): FieldSpec {
   if (type === 'number') return { ...base, kind: 'number', integer: isIntNumber(inner) }
   if (type === 'array' && inner.def.element) {
     const el = unwrap(inner.def.element).schema
-    return { ...base, kind: 'list', item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element, 'item', `${path}[]`)] }
+    const max = maxOf(inner)
+    return {
+      ...base,
+      kind: 'list',
+      ...(max !== undefined ? { max } : {}),
+      item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element, 'item', `${path}[]`)],
+    }
   }
   if (type === 'object') return { ...base, kind: 'object', fields: describeObject(inner, path) }
   return { ...base, kind: 'unknown' }

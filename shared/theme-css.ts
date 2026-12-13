@@ -540,6 +540,14 @@ export const RHYTHM_CSS = `
 .bg-warm{background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)))}
 `
 
+/** Button group: a row of the existing button styles that stacks on a narrow screen. Appended only when a page has a ButtonGroup. */
+export const BUTTON_ROW_CSS = `
+.btn-row{display:flex;flex-wrap:wrap;gap:.75rem;margin:0;padding:0;list-style:none}
+@media (max-width:480px){
+.btn-row{flex-direction:column}
+}
+`
+
 /** Contact details block: the address (not italic) and the opening-hours table. Appended only when a page has a ContactDetails block. */
 export const CONTACT_CSS = `
 .contact{display:grid;gap:1.5rem}

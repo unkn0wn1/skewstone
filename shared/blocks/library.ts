@@ -382,6 +382,59 @@ export const CallToAction = defineBlock({
   sample: { heading: 'Help us this winter', button: { label: 'Donate', href: '#donate' } },
 })
 
+/** A link button with the same label and address rules as other buttons, plus a primary or secondary style. */
+const groupButton = linkRef
+  .extend({
+    style: z.enum(['primary', 'secondary']).default('primary'),
+  })
+  .strict()
+
+export const ButtonGroup = defineBlock({
+  type: 'ButtonGroup',
+  version: 1,
+  label: 'Button group',
+  category: 'Calls to action',
+  ai: {
+    purpose: 'One to four buttons side by side, each with its own link and style.',
+    useWhen: 'The page needs two or more next steps together, such as donate and volunteer.',
+    pairsWith: ['Hero', 'RichText', 'CallToAction'],
+    avoidWhen: 'There is only one button. Use CallToAction for a single closing ask.',
+    fields: 'Optional heading. One to four buttons, each with a label (under 40 characters), a link (https, http, mailto, tel, a site path or a #anchor) and a style of primary or secondary.',
+    good: {
+      note: 'Two real next steps: a primary donate button and a secondary page link.',
+      props: {
+        heading: 'Ways to help',
+        buttons: [
+          { label: 'Donate', href: '#donate' },
+          { label: 'Our work', href: '/our-work', style: 'secondary' },
+        ],
+      },
+    },
+    bad: {
+      note: 'A single button, which is a call to action, or several buttons that all go to the same place.',
+      props: { buttons: [{ label: 'Donate', href: '#donate' }] },
+    },
+  },
+  props: z
+    .object({
+      heading: text({ max: 80 }),
+      buttons: z
+        .array(groupButton)
+        .min(1, { message: 'Add at least one button.' })
+        .max(4, { message: 'Use at most four buttons.' }),
+      background: sectionBackground,
+    })
+    .strict(),
+  headingProps: ['heading'],
+  sample: {
+    heading: 'Ways to help',
+    buttons: [
+      { label: 'Donate', href: '#donate' },
+      { label: 'Our work', href: '/our-work', style: 'secondary' },
+    ],
+  },
+})
+
 export const FAQ = defineBlock({
   type: 'FAQ',
   version: 1,
@@ -1037,5 +1090,5 @@ export const Spacer = defineBlock({
 
 export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails]
 
-/** Every core block: the starter library, Stripe donation links, Custom HTML, and the divider and spacer. */
-export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer]
+/** Every core block: the starter library, Stripe donation links, Custom HTML, the divider and spacer, and the button group. */
+export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup]
