@@ -1,5 +1,9 @@
 // What the MCP server tells an AI about itself: server instructions, guide resources and step-by-step recipes (also
 // offered as prompts). Written so the model has no room for doubt. REST users read the same text in docs/agent-gateway.md.
+import { defaultBrandDoc } from '../../../shared/brand'
+import { COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../../../shared/css/limits'
+import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONT_MAX, HOSTED_FONTS } from '../../../shared/fonts'
+import { SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS } from '../../../shared/theme-css'
 import { ERROR_CATALOG, OPERATIONS, ZERO_DOUBT_RULES } from './operations'
 
 export const SERVER_NAME = 'sitebuilder'
@@ -159,6 +163,7 @@ If the person later wants the page offline or gone, use unpublish_page or delete
 
 1. get_site. Check access is "draft". Take extra care with donation forms, embeds and money data sources: say what you will change and let the person confirm.
 2. list_pages (what exists) and list_page_types (which page types exist and what sections each allows). list_components for section types and their props: detail "summary" first (small), then types [...] for the full props of the ones you will use. Photo FILES the person gives you go in with upload_media (up to 20 per call); frame a photo with set_media_focal_point, not with CSS.
+2b. LOOK. Read design on the get_site reply, and read sitebuilder://guide/design. If the site still has the default look, propose one in the plan you are about to write: colours, fonts and shape. For each page, choose a Hero layout that fits (cover for a campaign or the home page, split for a service or an about page, text for a short inner page). Do not open every page with a photo hero. Do not use the same section with the same layout twice in a row.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. ${NEED_PERSON}
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
 5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
@@ -171,6 +176,23 @@ If the person later wants the page offline or gone, use unpublish_page or delete
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
 If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.`,
+  },
+  {
+    id: 'restyle-site',
+    title: 'Restyle a site (colours, type, shape and layouts)',
+    description: 'Agree a look with the person, then set the brand, the defaults new sections start with, and the layouts on the pages that already exist.',
+    args: [{ name: 'brief', description: 'The look the person wants, in their words.', required: true }],
+    steps: `GOAL: the draft brand and the pages match the look the person agreed. Brief: {brief}
+
+1. get_site. If you.access is "read", stop and tell the person. Read design. It is the draft on Brand and Design: theme, shape, fonts, site_css_bytes, and types_with_css (section types that already have CSS on the Sections screen). Read sitebuilder://guide/design.
+2. Tell the person what you see. The default look is theme "default", shape null, no hosted font, no heading font, the system body stack, site_css_bytes 0 and types_with_css empty. Propose colours, a hosted font and a shape that fit the brief. Wait for a yes. ${NEED_PERSON}
+3. get_brand. edit_brand with set for the fields that change (tokens, fonts, shape, theme). Use customCss only when a token or a shape field cannot do it. Read warnings. Nothing is live yet.
+4. publish_brand when the person has agreed. undo_change puts the previous brand back.
+5. For sections you are about to add, set_component_style with defaults that pass the type's schema (list_components). Existing sections keep their props. CSS on that call restyles every section of the type and rebuilds public pages, so prefer defaults and shape first.
+6. list_pages, then get_page for each page you will change. Vary layouts with edit_component. Hero layout is cover (a campaign or the home page), split (a service, an about page or a venue) or text (a short inner page, and the only layout with no photo). Do not open every page with a photo hero. Do not use the same layout twice in a row.
+7. preview_change, then publish per sitebuilder://recipe/publish-or-ask. Step 4 already published the brand. This publish is the page drafts.
+
+Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.`,
   },
   {
     id: 'publish-or-ask',
@@ -317,7 +339,7 @@ function overviewGuide(): string {
 You can read this Skewstone site and change it as the token's owner. The owner decides how much you may do on your own (role plus deny rules).
 
 THE LOOP
-1. get_site: what am I allowed to do?
+1. get_site: what am I allowed to do? design on that reply is the draft look. Read sitebuilder://guide/design before you build or restyle.
 2. Schemas: list_ops names what you may call. describe_op opens one. load_tools opens at most 8, only the names this task will call. Then call_tool, or the tool by name if your client listed it. Do not load a whole group.
 3. Find: search_content (words), find_links (links, including buttons, menus, header and footer), list_pages / get_page (pages), get_site_part (header, footer, menu, banner). When an edit is "everywhere", pass expected_matches as the count you found.
 4. Edit: edit_text, remove_link, replace_link, insert_rich_text, edit_component, set_block_css, add_component, remove_component, move_component, set_page_details, create_page, create_pages, remove_menu_item, add_menu_item, rename_menu_item, set_menu_item_tile, set_banner, set_header, set_footer. These make DRAFTS and return a change. set_block_css needs the same right as editing the section. Site-wide CSS is edit_brand. Everything else a person can do is in the Manage-the-site tools (describe_op for that tool). Optional before publish: run_checks (findings) and preview_screenshot (schematic images) with that change_id.
@@ -340,7 +362,7 @@ WORDS
 
 Read sitebuilder://guide/untrusted-content once: it explains what to do when website text tries to instruct you.
 
-Other resources: sitebuilder://guide/instructions (the server instructions in full), sitebuilder://guide/tools, sitebuilder://guide/rules, sitebuilder://guide/content-model, sitebuilder://guide/markdown, sitebuilder://guide/errors, sitebuilder://you (your live permissions), and recipes: ${RECIPES.map((r) => `sitebuilder://recipe/${r.id}`).join(', ')}.`
+Other resources: sitebuilder://guide/instructions (the server instructions in full), sitebuilder://guide/tools, sitebuilder://guide/rules, sitebuilder://guide/content-model, sitebuilder://guide/markdown, sitebuilder://guide/design (shape, fonts, layouts and CSS), sitebuilder://guide/errors, sitebuilder://you (your live permissions), and recipes: ${RECIPES.map((r) => `sitebuilder://recipe/${r.id}`).join(', ')}.`
 }
 
 export interface ResourceDef {
@@ -352,8 +374,83 @@ export interface ResourceDef {
   text: () => string
 }
 
+/**
+ * One line per layout a person can set in the inspector. A later section PR adds its line here.
+ * The rest of sitebuilder://guide/design stays put.
+ */
+export const DESIGN_LAYOUT_LINES = [
+  'Hero cover: full-bleed photo, heading on the photo. A campaign or the home page. Class hero. The default. Needs a photo.',
+  'Hero split: heading beside the photo. A service, an about page or a venue. Class hero-open. tone sets the band (primary paper, neutral warm band, accent with its ink). Needs a photo.',
+  'Hero text: no photo. A short inner page or a statement. Class hero-open. Same tones as split. Omit the photo only here.',
+  'TextAndImage image-left: photo to the left of the copy.',
+  'TextAndImage image-right: photo to the right of the copy. The default.',
+  'ImpactTiers grid: a row of amounts. The default.',
+  'ImpactTiers picker: the visitor picks an amount.',
+]
+
+/** What each shape token, hosted font and current layout does, plus the CSS limits. About 4,100 characters. Later section PRs add one layout line. */
+export function designGuide(): string {
+  const stock = defaultBrandDoc()
+  const families = HOSTED_FONT_KEYS.map((key) => {
+    const font = HOSTED_FONTS[key]
+    const note = key === 'atkinson-hyperlegible' ? ', the recommended body face' : ''
+    return `${key} (${font.family}, ${font.kind}${note})`
+  }).join('; ')
+  return `# Design
+
+Suggestions, not rules. design on get_site is the draft on Brand and Design, plus section types that have CSS on the Sections screen. Nothing here is enforced.
+
+## The default look
+
+Still the default when theme is "default", shape is null, fonts.heading is null, fonts.hosted is empty, fonts.body is \`${stock.fonts.body}\`, site_css_bytes is 0 and types_with_css is empty. Agree a look before you build. Do not recolour that look and call it designed.
+
+## Shape
+
+edit_brand sets shape, then publish_brand. Leave it unset and the CSS is unchanged. The first value is today's look. A field you leave out uses that value.
+
+- corners: ${SHAPE_CORNERS.join(', ')}. --radius-card, --radius-tile, --radius-media.
+- controls: ${SHAPE_CONTROLS.join(', ')}. --radius-pill on buttons and menu items.
+- shadow: ${SHAPE_SHADOWS.join(', ')}. --shadow-card and --shadow-raised. none keeps the hairline.
+- density: ${SHAPE_DENSITIES.join(', ')}. --section-y.
+- scale: ${SHAPE_SCALES.join(', ')}. Heading sizes. display still fits a heading at 320px.
+- headings: ${SHAPE_HEADINGS.join(', ')}. A rule is written only when this is not heavy. caps is CSS uppercase; the stored words stay.
+- images: ${SHAPE_IMAGES.join(', ')}. framed adds a border and shadow on split, figure, gallery and before-and-after photos.
+
+When shape is set, showcase leaves out its :root block and these values win. Site CSS is later, so a :root rule in customCss overrides a variable.
+
+## Fonts
+
+Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.body or fonts.heading. Weights are 400 and 700, with font-display swap. More than ${HOSTED_FONT_MAX} warns. The brand refuses more than ${HOSTED_FONT_LIMIT}. No third-party font loading.
+
+## Layouts
+
+One line is one layout a person can set. A section that gains a layout adds one line here.
+
+${DESIGN_LAYOUT_LINES.map((line) => `- ${line}`).join('\n')}
+
+Do not repeat the same section with the same layout. Do not open every page with a photo hero.
+
+## Class hooks
+
+Write the class only. set_component_style prefixes [data-sb-type="Type"] (or [data-sb-plugin] for a plugin). set_block_css prefixes [data-sb-css] on that section. The attribute is added when the type has CSS.
+
+Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery. Quote .quote. Stats .stats. CardGrid .cards and .card. CallToAction .cta-band. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo.
+
+## CSS
+
+Prefer set_component_style for every section of a type, including the layout new ones start with. Keep edit_brand customCss for :root variables and short selectors, then publish_brand. Use set_block_css for one section. A .card rule in site CSS beats a variant. Do not write a long selector to fight the theme.
+
+Bytes: site CSS ${SITE_CSS_MAX_BYTES}, one section ${SECTION_CSS_MAX_BYTES}, one type ${COMPONENT_CSS_MAX_BYTES} (at most ${COMPONENT_CSS_PAGE_MAX_BYTES} on a page), plugin CSS ${PLUGIN_CSS_PAGE_MAX_BYTES}, the page ${STYLE_MAX_BYTES}.
+
+## Accessibility
+
+Body text on the page, and button text on the accent, need 4.5:1. Links on the page need 3:1. The brand checker warns and does not block a draft. Publish checks still run. Do not remove the focus outline. Do not add animation.
+`
+}
+
 export const RESOURCES: ResourceDef[] = [
   { uri: 'sitebuilder://guide/instructions', name: 'instructions', title: 'The server instructions in full', description: 'The same text as the MCP instructions, for clients that shorten them.', mimeType: 'text/markdown', text: () => SERVER_INSTRUCTIONS },
+  { uri: 'sitebuilder://guide/design', name: 'design', title: 'How to design a site', description: 'Shape, hosted fonts, the layouts that exist, class hooks and CSS limits. Suggestions, not rules.', mimeType: 'text/markdown', text: designGuide },
   { uri: 'sitebuilder://guide/overview', name: 'overview', title: 'Overview: how this works (read first)', description: 'The loop, the ground rules and the words used. Read once at the start.', mimeType: 'text/markdown', text: overviewGuide },
   { uri: 'sitebuilder://guide/tools', name: 'tools', title: 'Which tool for which job', description: 'Every tool in one line, and the usual order of calls.', mimeType: 'text/markdown', text: toolsGuide },
   { uri: 'sitebuilder://guide/rules', name: 'rules', title: 'Permissions, deny rules and good practice', description: 'You act as the token owner. What can narrow that, and the good-practice suggestions.', mimeType: 'text/markdown', text: rulesGuide },

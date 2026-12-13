@@ -187,12 +187,12 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent) => G.getSite(ctx, agent),
     doc: {
       summary: 'Start here: the site, and what this token may do (its owner\'s access).',
-      what: 'Returns the site name and domain, this token\'s access level, its deny rules (if any), its rate limits, a good-practice reminder, and what each action name means.',
+      what: 'Returns the site name and domain, this token\'s access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.',
       useWhen: ['At the start of every conversation, before anything else.', 'When you are unsure whether you are allowed to do something.'],
       dontUseWhen: ['You already called it in this conversation and nothing has changed.'],
       before: [],
       effect: READ_EFFECT,
-      returns: '`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice`, `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).',
+      returns: '`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).',
       example: { input: {}, note: 'No inputs.' },
     },
   }),
@@ -732,7 +732,7 @@ export const OPERATIONS: Operation[] = [
     doc: {
       summary: 'Set or clear the custom CSS on one section.',
       what: 'Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).',
-      useWhen: ['The person asks for custom CSS on one section, such as link spacing or a colour on that section only.'],
+      useWhen: ['The person asks for custom CSS on one section, such as link spacing or a colour on that section only.', 'The default look of this one section does not fit the brief or the brand.'],
       dontUseWhen: ['Site-wide CSS: use edit_brand (customCss) then publish_brand.', 'CSS or defaults for every section of a type: use set_component_style.', 'Changing a heading or other prop: edit_component.'],
       before: ['get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).'],
       effect: DRAFT_EFFECT('Sets the section CSS.') + ' Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.',

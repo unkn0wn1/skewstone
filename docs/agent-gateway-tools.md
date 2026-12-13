@@ -213,12 +213,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, and what each action name means.
+Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.
 Use when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.
 Not when: You already called it in this conversation and nothing has changed.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice`, `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).
+Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).
 Example: {}
 ```
 
@@ -897,7 +897,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/block-css`.
 
 ```text
 Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).
-Use when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.
+Use when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only. The default look of this one section does not fit the brief or the brand.
 Not when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.
 First: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).
 Effect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.
@@ -3408,7 +3408,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/components/style`.
 
 ```text
 Style a section type site-wide, or set its defaults for new sections. As the Sections screen. CSS is checked and scoped to the type. Defaults must pass its schema; existing sections keep their props.
-Use when: Restyle all sections of a type.
+Use when: Restyle all sections of a type, or choose the layout new sections of that type start with.
 Not when: One section (set_block_css).
 Effect: LIVE when CSS changes: public pages are rebuilt.
 Who: Draft tokens. Rule action: "manage_brand".
@@ -4477,6 +4477,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 
 1. get_site. Check access is "draft". Take extra care with donation forms, embeds and money data sources: say what you will change and let the person confirm.
 2. list_pages (what exists) and list_page_types (which page types exist and what sections each allows). list_components for section types and their props: detail "summary" first (small), then types [...] for the full props of the ones you will use. Photo FILES the person gives you go in with upload_media (up to 20 per call); frame a photo with set_media_focal_point, not with CSS.
+2b. LOOK. Read design on the get_site reply, and read sitebuilder://guide/design. If the site still has the default look, propose one in the plan you are about to write: colours, fonts and shape. For each page, choose a Hero layout that fits (cover for a campaign or the home page, split for a service or an about page, text for a short inner page). Do not open every page with a photo hero. Do not use the same section with the same layout twice in a row.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. If you do not know a value, ask the person. Do not guess.
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
 5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
@@ -4489,6 +4490,24 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
 If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.
+```
+
+### Restyle a site (colours, type, shape and layouts)
+
+Resource: `sitebuilder://recipe/restyle-site`. Agree a look with the person, then set the brand, the defaults new sections start with, and the layouts on the pages that already exist.
+
+```text
+GOAL: the draft brand and the pages match the look the person agreed. Brief: {brief}
+
+1. get_site. If you.access is "read", stop and tell the person. Read design. It is the draft on Brand and Design: theme, shape, fonts, site_css_bytes, and types_with_css (section types that already have CSS on the Sections screen). Read sitebuilder://guide/design.
+2. Tell the person what you see. The default look is theme "default", shape null, no hosted font, no heading font, the system body stack, site_css_bytes 0 and types_with_css empty. Propose colours, a hosted font and a shape that fit the brief. Wait for a yes. If you do not know a value, ask the person. Do not guess.
+3. get_brand. edit_brand with set for the fields that change (tokens, fonts, shape, theme). Use customCss only when a token or a shape field cannot do it. Read warnings. Nothing is live yet.
+4. publish_brand when the person has agreed. undo_change puts the previous brand back.
+5. For sections you are about to add, set_component_style with defaults that pass the type's schema (list_components). Existing sections keep their props. CSS on that call restyles every section of the type and rebuilds public pages, so prefer defaults and shape first.
+6. list_pages, then get_page for each page you will change. Vary layouts with edit_component. Hero layout is cover (a campaign or the home page), split (a service, an about page or a venue) or text (a short inner page, and the only layout with no photo). Do not open every page with a photo hero. Do not use the same layout twice in a row.
+7. preview_change, then publish per sitebuilder://recipe/publish-or-ask. Step 4 already published the brand. This publish is the page drafts.
+
+Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.
 ```
 
 ### Publish a change

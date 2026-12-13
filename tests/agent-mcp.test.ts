@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { AppError } from '../server/services/errors'
 import { handleRpc, loadTools, parseRpc, toolList, LOAD_TOOLS_MAX_NAMES, type RpcRequest } from '../server/services/agent/mcp'
 import { CORE_MCP_TOOL_NAMES } from '../shared/agent/toolsets'
-import { PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS } from '../server/services/agent/mcp-docs'
+import { DESIGN_LAYOUT_LINES, PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS, designGuide } from '../server/services/agent/mcp-docs'
 import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
-import { getSite } from '../server/services/agent/gateway'
+import { DESIGN_HINT, getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
 import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, operationAnnotations, toolDescription } from '../server/services/agent/operations'
-import { SIGNUP, world } from './agent-helpers'
+import { defaultBrandDoc } from '../shared/brand'
+import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT } from '../shared/fonts'
+import { SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../shared/css/limits'
+import { brandPacks } from '../server/db/schema'
+import { SIGNUP, callOperation, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>, id: number | string = 1): RpcRequest => ({ jsonrpc: '2.0', id, method, params })
 
@@ -227,6 +231,69 @@ describe('process is hinted to the AI, never enforced', () => {
     const untrusted = RESOURCES.find((r) => r.uri === 'sitebuilder://guide/untrusted-content')!.text()
     expect(untrusted).not.toMatch(/cannot be touched/)
     expect(RECIPES.find((r) => r.id === 'take-a-link-down')!.steps).not.toContain('can_publish_by_yourself')
+  })
+
+  it('snapshots the design keys get_site adds, and does not create a brand to do it', async () => {
+    const w = await world()
+    const before = w.ctx.db.select().from(brandPacks).all().length
+    const r = getSite(w.ctx, w.agent)
+    expect(w.ctx.db.select().from(brandPacks).all().length).toBe(before)
+    const stock = defaultBrandDoc()
+    expect(r.design).toEqual({
+      theme: 'default',
+      shape: null,
+      fonts: { body: stock.fonts.body, heading: null, hosted: [] },
+      site_css_bytes: 0,
+      types_with_css: [],
+    })
+    expect(Object.keys(r.design).sort()).toEqual(['fonts', 'shape', 'site_css_bytes', 'theme', 'types_with_css'])
+    expect(r.good_practice.design).toBe(DESIGN_HINT)
+    expect(r.good_practice.design).not.toMatch(/list_site_kits|get_site_kit/)
+    const called = handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'get_site', arguments: {} })) as { result: { structuredContent: { design: unknown } } }
+    expect(called.result.structuredContent.design).toEqual(r.design)
+    const read = handleRpc(w.ctx, w.agent, rpc('resources/read', { uri: 'sitebuilder://guide/design' })) as { result: { contents: { text: string }[] } }
+    expect(read.result.contents[0]!.text).toBe(designGuide())
+  })
+
+  it('reports a drafted shape, site CSS and per-type CSS a person would see', async () => {
+    const w = await world()
+    const css = '.hero h1 { letter-spacing: 0; }'
+    callOperation(w.ctx, w.agent, 'edit_brand', { set: { shape: { corners: 'round' }, customCss: css }, reason: 'The owner asked for rounder cards.' })
+    callOperation(w.ctx, w.agent, 'set_component_style', { type: 'Quote', css: 'blockquote { font-style: italic; }', reason: 'The owner asked for italic quotes.' })
+    const design = getSite(w.ctx, w.agent).design
+    expect(design.theme).toBe('default')
+    expect(design.shape).toMatchObject({ corners: 'round', controls: 'pill', shadow: 'soft', headings: 'heavy', images: 'plain' })
+    expect(design.site_css_bytes).toBe(Buffer.byteLength(css, 'utf8'))
+    expect(design.types_with_css).toEqual(['Quote'])
+  })
+
+  it('points the summary, the recipes and the design guide at layouts that exist', async () => {
+    const w = await world()
+    const listed = callOperation(w.ctx, w.agent, 'list_components', { detail: 'summary' }) as { note: string }
+    expect(listed.note).toBe('Summary only. Fields marked * are required. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
+    const guide = designGuide()
+    // Plan section 8.2 aimed at about 3,500 characters. Later section PRs add one layout line.
+    // The guides budget in tests/agent-mcp.test.ts is the hard cap, so this only stops a runaway page.
+    expect(guide.length).toBeGreaterThan(2_800)
+    expect(guide.length).toBeLessThan(8_000)
+    for (const line of DESIGN_LAYOUT_LINES) {
+      expect(line, line).not.toContain('\n')
+      expect(guide).toContain(`- ${line}`)
+    }
+    for (const key of HOSTED_FONT_KEYS) expect(guide, key).toContain(key)
+    expect(guide).toContain(String(HOSTED_FONT_LIMIT))
+    expect(guide).toContain(String(SITE_CSS_MAX_BYTES))
+    expect(guide).toContain(String(STYLE_MAX_BYTES))
+    expect(guide).not.toMatch(/list_site_kits|get_site_kit/)
+    const look = RECIPES.find((r) => r.id === 'build-a-site')!
+    expect(look.steps).toContain('LOOK.')
+    expect(look.steps).not.toMatch(/list_site_kits|get_site_kit/)
+    const restyle = RECIPES.find((r) => r.id === 'restyle-site')!
+    expect(restyle.steps).toContain('publish_brand')
+    expect(restyle.steps).not.toMatch(/list_site_kits|get_site_kit/)
+    expect(RESOURCES.some((r) => r.uri === 'sitebuilder://guide/design')).toBe(true)
+    expect(toolDescription(OPERATIONS.find((o) => o.name === 'set_block_css')!)).toContain('does not fit the brief or the brand')
+    expect(toolDescription(OPERATIONS.find((o) => o.name === 'set_component_style')!)).toContain('choose the layout new sections of that type start with')
   })
 
   it('has no tool that asks a person to approve, review or request a publish', () => {
