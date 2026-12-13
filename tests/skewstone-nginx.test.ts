@@ -71,6 +71,9 @@ describe('skewstone nginx', () => {
     expect(deploy).toContain('sitebuilder:rollback-$STAMP')
     expect(deploy).toContain('nginx -t')
     expect(deploy).not.toMatch(/push\s+--force|--force-with-lease/)
+    expect(deploy).toContain('PLUGIN_REPO=${DEMO_PLUGIN_REPO:-/srv/skewstone/plugins}')
+    expect(deploy).toContain('/srv/skewstone-public/plugins')
+    expect(deploy).toContain('does not publish plugin packages')
   })
 
   it('sends the robots header only on the demo site and the demo builder', () => {

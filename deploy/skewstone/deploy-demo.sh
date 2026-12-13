@@ -12,6 +12,10 @@
 # Steps: back up (image tag, golden, nginx files, compose), build the image from the tag on the host, build the golden
 # snapshot in that image with the signed plugin repository, check nginx, then swap golden + image, move old sandboxes
 # aside, restart the builder and reload nginx. Rollback puts the backed-up image, golden and nginx files back.
+# This script does not publish plugin packages. The golden build reads PLUGIN_REPO (default /srv/skewstone/plugins
+# on this host, Proxmox CT 117) and installs every index entry, so that index must not list a version this tag
+# rejects. plugins.skewstone.com is the other copy: nginx on the internal/public host (Proxmox CT 119) serves
+# /srv/skewstone-public/plugins. Publish both, backing up each first (docs/how-to/plugins-and-signing.md).
 set -euo pipefail
 
 if [ -z "${DEMO_HOST_CMD:-}" ]; then
