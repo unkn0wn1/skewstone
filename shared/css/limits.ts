@@ -23,11 +23,13 @@
  *  text. The allowance grew by those 2750 bytes, to 16590. The twelve block
  *  sheets measure 16571, so the 19-byte spare stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
  *  (source 10650, emitted 10076). CHROME_CSS_MAX_BYTES is the consent banner (916),
- *  both logo-pill rules (113) and the font reserve (1301): @font-face for every
- *  hosted family the brand schema allows (982), a heading rule at the 160-character
- *  maximum (218), and the body stack grown from the 59-character default to 160
- *  (101). FOCAL_CSS_MAX_BYTES is 1024. The longest focal rule is 41 bytes and the
- *  next is 39, so 26 distinct worst-case rules are 1016 and 8 bytes remain.
+ *  both logo-pill rules (113) and the font reserve (1333): @font-face for the three
+ *  longest families the brand schema allows (1014: Atkinson Hyperlegible, Source
+ *  Serif 4 and Space Grotesk; a site may load any three of six, not all six), a
+ *  heading rule at the 160-character maximum (218), and the body stack grown from
+ *  the 59-character default to 160 (101). FOCAL_CSS_MAX_BYTES is 1024. The longest
+ *  focal rule is 41 bytes and the next is 39, so 26 distinct worst-case rules are
+ *  1016 and 8 bytes remain.
  *  SHAPE_CSS_MAX_BYTES is the longest brand-shape rewrite of the theme sheet: the caps
  *  heading rule (104), the framed-photo rule (129), two newlines (one between the rules
  *  and one after) and the longest :root growth past today's values (2, a lifted shadow
@@ -49,7 +51,7 @@ export const GLASS_CSS_PAGE_MAX_BYTES = 2048
 /** Largest built-in theme layer, as the page ships it (sanitiser emit, not the source text). */
 export const THEME_LAYER_CSS_MAX_BYTES = 10076
 /** Consent banner, both logo-pill rules, and the largest font rewrite of the theme sheet. */
-export const CHROME_CSS_MAX_BYTES = 2330
+export const CHROME_CSS_MAX_BYTES = 2362
 /** Focal-point rules. 26 longest distinct rules are 1016 bytes; 8 bytes remain. */
 export const FOCAL_CSS_MAX_BYTES = 1024
 /** Caps headings (104), framed photos (129), the newline between those rules, and the longest :root growth (2). */

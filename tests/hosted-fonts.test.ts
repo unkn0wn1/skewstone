@@ -1,16 +1,33 @@
-// Hosted fonts (shared/fonts.ts): a brand can turn on up to two self-hosted families; nothing loads from a third party.
+// Hosted fonts (shared/fonts.ts): a brand can turn on up to three self-hosted families; nothing loads from a third party.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { HOSTED_FONT_DATA } from '../server/services/fonts-data'
 import { brandContrastChecks, defaultBrandDoc, validateBrandDoc } from '../shared/brand'
-import { HOSTED_FONTS, HOSTED_FONT_KEYS, hostedFontFaceCss, hostedFontFiles } from '../shared/fonts'
+import { HOSTED_FONTS, HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, hostedFontFaceCss, hostedFontFiles } from '../shared/fonts'
 import { DEFAULT_THEME_TOKENS, themeCssFromTokens } from '../shared/theme-css'
 import { formatMoney, groupThousands } from '../shared/amounts'
 
+const NEW_FONT_BYTES: Record<string, number> = {
+  'fraunces-latin-400-normal.woff2': 17968,
+  'fraunces-latin-700-normal.woff2': 18256,
+  'manrope-latin-400-normal.woff2': 14404,
+  'manrope-latin-700-normal.woff2': 14456,
+  'space-grotesk-latin-400-normal.woff2': 13388,
+  'space-grotesk-latin-700-normal.woff2': 12840,
+}
+
 describe('hosted fonts', () => {
-  it('ships every listed file, as WOFF2', () => {
-    for (const file of hostedFontFiles([...HOSTED_FONT_KEYS])) {
-      const bytes = Buffer.from(HOSTED_FONT_DATA[file] ?? '', 'base64')
-      expect(bytes.subarray(0, 4).toString('latin1'), file).toBe('wOF2')
+  it('ships every listed file, as WOFF2, with its licence', () => {
+    for (const key of HOSTED_FONT_KEYS) {
+      const licence = readFileSync(new URL(`../assets/fonts/${key}-OFL.txt`, import.meta.url), 'utf8')
+      expect(licence, key).toMatch(/SIL Open Font License, Version 1\.1/)
+      for (const file of hostedFontFiles([key])) {
+        const bytes = Buffer.from(HOSTED_FONT_DATA[file] ?? '', 'base64')
+        const disk = readFileSync(new URL(`../assets/fonts/${file}`, import.meta.url))
+        expect(bytes.subarray(0, 4).toString('latin1'), file).toBe('wOF2')
+        expect(bytes.equals(disk), file).toBe(true)
+        if (file in NEW_FONT_BYTES) expect(bytes.length, file).toBe(NEW_FONT_BYTES[file])
+      }
     }
   })
 
@@ -25,7 +42,16 @@ describe('hosted fonts', () => {
       const warnings = brandContrastChecks(three.doc).warnings.filter((issue) => issue.path === 'fonts.hosted')
       expect(warnings.map((issue) => issue.message)).toEqual(['This site loads 3 hosted fonts. More than 2 slows the first page.'])
     }
-    expect(validateBrandDoc({ ...base, fonts: { ...base.fonts, hosted: ['comic-sans'] } }).ok).toBe(false)
+    const pair = validateBrandDoc({ ...base, fonts: { body: HOSTED_FONTS.manrope.stack, heading: HOSTED_FONTS.fraunces.stack, hosted: ['manrope', 'fraunces'] } })
+    expect(pair.ok).toBe(true)
+    if (pair.ok) expect(brandContrastChecks(pair.doc).warnings.filter((issue) => issue.path === 'fonts.hosted')).toEqual([])
+    const four = validateBrandDoc({ ...base, fonts: { ...base.fonts, hosted: ['inter', 'source-serif-4', 'atkinson-hyperlegible', 'fraunces'] } })
+    expect(four.ok).toBe(false)
+    if (!four.ok) expect(four.issues.map((issue) => issue.message).join(' ')).toMatch(/at most 3/)
+    expect(HOSTED_FONT_LIMIT).toBe(3)
+    const unknown = validateBrandDoc({ ...base, fonts: { ...base.fonts, hosted: ['comic-sans'] } })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) expect(unknown.issues.map((issue) => issue.message).join(' ')).toMatch(/fraunces/)
     // Leaving it out is the same as before: no font files, no @font-face.
     expect(defaultBrandDoc().fonts.hosted).toBeUndefined()
     expect(brandContrastChecks(defaultBrandDoc()).warnings.filter((issue) => issue.path === 'fonts.hosted')).toEqual([])
@@ -38,7 +64,21 @@ describe('hosted fonts', () => {
     expect(css).toContain('font-display:swap')
     expect(css).not.toMatch(/https?:\/\//)
     expect(hostedFontFaceCss(undefined)).toBe('')
+    expect(hostedFontFaceCss([])).toBe('')
     expect(themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'system-ui', heading: null })).not.toContain('@font-face')
+    const chosen = hostedFontFaceCss(['fraunces', 'space-grotesk'])
+    expect(chosen).toContain('@font-face{font-family:"Fraunces"')
+    expect(chosen).toContain('src:url("/fonts/fraunces-latin-400-normal.woff2") format("woff2")')
+    expect(chosen).toContain('src:url("/fonts/fraunces-latin-700-normal.woff2") format("woff2")')
+    expect(chosen).toContain('@font-face{font-family:"Space Grotesk"')
+    expect(chosen).toContain('src:url("/fonts/space-grotesk-latin-700-normal.woff2") format("woff2")')
+    expect(chosen).toContain('font-display:swap')
+    expect(chosen).not.toContain('Manrope')
+    expect(chosen).not.toContain('Inter')
+    const manrope = themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: HOSTED_FONTS.manrope.stack, heading: null, hosted: ['manrope'] })
+    expect(manrope).toContain('@font-face{font-family:"Manrope"')
+    expect(manrope).toContain('src:url("/fonts/manrope-latin-400-normal.woff2") format("woff2")')
+    expect(manrope).not.toContain('Fraunces')
   })
 })
 
