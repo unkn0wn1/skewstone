@@ -8807,7 +8807,7 @@
                 "properties": {
                   "text": {
                     "type": "string",
-                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 27,000 characters; the raw text can be at most 200,000.",
+                    "description": "The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 24,000 characters; the raw text can be at most 200,000.",
                     "examples": [
                       "Be warm and brief. Use British spelling."
                     ]
@@ -8976,6 +8976,252 @@
               "description": "Only events by or about this token.",
               "type": "string",
               "maxLength": 80
+            }
+          }
+        ]
+      }
+    },
+    "/manage/agent/changes": {
+      "get": {
+        "operationId": "list_agent_changes",
+        "summary": "List every agent change on this site.",
+        "description": "List every agent change on this site. Settings, Agent changes: every token change, not only the ones this token made. list_agent_audit is the audit log (agent events). This is the change rows.\nUse when: The person asks what agents changed, or you need a change id for get_agent_change or preview_agent_change.\nNot when: You want your own open changes (list_changes) or the audit log (list_agent_audit).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `changes` (id, title, status, reason, token, targets).\nErrors: forbidden: Only someone who may manage settings can see every agent change.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`changes` (id, title, status, reason, token, targets).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only changes in this state. Leave out for every state.",
+            "schema": {
+              "description": "Only changes in this state. Leave out for every state.",
+              "examples": [
+                "published"
+              ],
+              "type": "string",
+              "enum": [
+                "open",
+                "publishing",
+                "published",
+                "discarded",
+                "undone",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "token_id",
+            "in": "query",
+            "required": false,
+            "description": "Only changes made by this token.",
+            "schema": {
+              "description": "Only changes made by this token.",
+              "examples": [
+                "tok_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ],
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many rows to return, up to 200. Default 50.",
+            "schema": {
+              "description": "How many rows to return, up to 200. Default 50.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ]
+      }
+    },
+    "/manage/agent/changes/get": {
+      "get": {
+        "operationId": "get_agent_change",
+        "summary": "Read one agent change as an admin.",
+        "description": "Read one agent change as an admin. The full change, including one this token did not make. list_agent_audit does not return the change document.\nUse when: The person asks what one agent change contains.\nNot when: You made it yourself and have the id: get_change. You want the audit log: list_agent_audit.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change view.\nErrors: forbidden: Only someone who may manage settings can read another principal's change. not_found: No change with that id.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The change view.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_id": "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "change_id",
+            "in": "query",
+            "required": true,
+            "description": "The change id from list_agent_changes.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The change id from list_agent_changes.",
+              "examples": [
+                "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/manage/agent/changes/preview": {
+      "get": {
+        "operationId": "preview_agent_change",
+        "summary": "Preview an agent change for an admin.",
+        "description": "Preview an agent change for an admin. Documents and diffs for the pages and site parts the change touches. This is the Settings preview, not list_agent_audit.\nUse when: The person wants to see what an agent change would publish before deciding.\nNot when: You want the audit log (list_agent_audit) or your own preview (preview_change).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: Docs and diffs.\nErrors: forbidden: Only someone who may manage settings can preview every agent change. not_found: No change with that id.\nExample: {\"change_id\":\"chg_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Docs and diffs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_id": "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "change_id",
+            "in": "query",
+            "required": true,
+            "description": "The change id from list_agent_changes.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The change id from list_agent_changes.",
+              "examples": [
+                "chg_01KABCDEFGHJKMNPQRSTVWXYZ0"
+              ]
             }
           }
         ]

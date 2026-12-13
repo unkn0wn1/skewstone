@@ -150,6 +150,9 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | [`list_agent_audit`](#list_agent_audit) | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
+| [`list_agent_changes`](#list_agent_changes) | site_admin | read | `GET /agent/v1/manage/agent/changes` | List every agent change on this site. |
+| [`get_agent_change`](#get_agent_change) | site_admin | read | `GET /agent/v1/manage/agent/changes/get` | Read one agent change as an admin. |
+| [`preview_agent_change`](#preview_agent_change) | site_admin | read | `GET /agent/v1/manage/agent/changes/preview` | Preview an agent change for an admin. |
 | [`get_soul`](#get_soul) | site_admin | read | `GET /agent/v1/manage/soul` | Read the full AI personality, comments included. |
 | [`list_soul_proposals`](#list_soul_proposals) | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | [`approve_soul_proposal`](#approve_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
@@ -2241,7 +2244,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 27,000 characters; the raw text can be at most 200,000. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 24,000 characters; the raw text can be at most 200,000. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -2304,6 +2307,83 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `items` (with `tokenName`), `page`, `pageSize`, `total`.
 Example: {}
+```
+
+## list_agent_changes
+
+**List every agent change on this site.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent/changes`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `status` | one of "open", "publishing", "published", "discarded", "undone", "failed" | no | Only changes in this state. Leave out for every state. |
+| `token_id` | string (max 80 chars) | no | Only changes made by this token. |
+| `limit` | integer (1..200) | no | How many rows to return, up to 200. Default 50. |
+
+### Description sent to the AI
+
+```text
+List every agent change on this site. Settings, Agent changes: every token change, not only the ones this token made. list_agent_audit is the audit log (agent events). This is the change rows.
+Use when: The person asks what agents changed, or you need a change id for get_agent_change or preview_agent_change.
+Not when: You want your own open changes (list_changes) or the audit log (list_agent_audit).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `changes` (id, title, status, reason, token, targets).
+Errors: forbidden: Only someone who may manage settings can see every agent change.
+Example: {}
+```
+
+## get_agent_change
+
+**Read one agent change as an admin.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent/changes/get`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_id` | string (max 80 chars) | yes | The change id from list_agent_changes. |
+
+### Description sent to the AI
+
+```text
+Read one agent change as an admin. The full change, including one this token did not make. list_agent_audit does not return the change document.
+Use when: The person asks what one agent change contains.
+Not when: You made it yourself and have the id: get_change. You want the audit log: list_agent_audit.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: The change view.
+Errors: forbidden: Only someone who may manage settings can read another principal's change. not_found: No change with that id.
+Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
+```
+
+## preview_agent_change
+
+**Preview an agent change for an admin.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent/changes/preview`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_id` | string (max 80 chars) | yes | The change id from list_agent_changes. |
+
+### Description sent to the AI
+
+```text
+Preview an agent change for an admin. Documents and diffs for the pages and site parts the change touches. This is the Settings preview, not list_agent_audit.
+Use when: The person wants to see what an agent change would publish before deciding.
+Not when: You want the audit log (list_agent_audit) or your own preview (preview_change).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: Docs and diffs.
+Errors: forbidden: Only someone who may manage settings can preview every agent change. not_found: No change with that id.
+Example: {"change_id":"chg_01KABCDEFGHJKMNPQRSTVWXYZ0"}
 ```
 
 ## get_soul
