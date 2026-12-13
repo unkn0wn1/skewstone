@@ -186,8 +186,8 @@ export const OPERATIONS: Operation[] = [
     input: S.getSiteInput,
     run: (ctx, agent) => G.getSite(ctx, agent),
     doc: {
-      summary: 'Start here: the site, what this token may do (its owner\'s access), and some good-practice suggestions.',
-      what: 'Returns the site name and domain, this token\'s access level, its deny rules (if any), its rate limits, some good-practice suggestions, and what each action name means.',
+      summary: 'Start here: the site, and what this token may do (its owner\'s access).',
+      what: 'Returns the site name and domain, this token\'s access level, its deny rules (if any), its rate limits, a good-practice reminder, and what each action name means.',
       useWhen: ['At the start of every conversation, before anything else.', 'When you are unsure whether you are allowed to do something.'],
       dontUseWhen: ['You already called it in this conversation and nothing has changed.'],
       before: [],

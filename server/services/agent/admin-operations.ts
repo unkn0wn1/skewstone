@@ -687,7 +687,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: updateTokenUndo,
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status, siteIds: i.site_ids }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
-    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner\'s limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.',
+    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.',
     use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
     effect: 'LIVE. Applies at once.', returns: 'The token summary.', hint: HINT_SECURITY, example: { token_id: 'agt_01K...', status: 'paused', reason: 'The owner asked to pause the drafting token.' },
   }),

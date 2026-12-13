@@ -41,7 +41,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 
 | Tool | Group | Kind | REST | What it does |
 | --- | --- | --- | --- | --- |
-| [`get_site`](#get_site) | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| [`get_site`](#get_site) | content | read | `GET /agent/v1/site` | Start here: the site, and what this token may do (its owner's access). |
 | [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | [`run_checks`](#run_checks) | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
@@ -202,7 +202,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 
 ## get_site
 
-**Start here: the site, what this token may do (its owner's access), and some good-practice suggestions.**
+**Start here: the site, and what this token may do (its owner's access).**
 
 Group: content. Kind: read. REST: `GET /agent/v1/site`.
 
@@ -213,7 +213,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, some good-practice suggestions, and what each action name means.
+Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, and what each action name means.
 Use when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.
 Not when: You already called it in this conversation and nothing has changed.
 Effect: Nothing changes. Safe to call at any time.
@@ -2813,7 +2813,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 ### Description sent to the AI
 
 ```text
-Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry or address list (that would undo the owner's limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.
+Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.
 Use when: The person asked to narrow, widen, rename, pause or resume a token.
 Not when: You want to change your own limits. Ask the person to do it in Settings, Agents.
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
@@ -4472,7 +4472,7 @@ Resource: `sitebuilder://recipe/build-a-site`. Plan with the person, create all 
 ```text
 GOAL: a set of draft pages (and menu entries) that the person can look over together and then publish. Brief: {brief}
 
-1. get_site. Check access is "draft". Read its good_practice suggestions (not rules). Take extra care with donation forms, embeds and money data sources: say what you will change and let the person confirm.
+1. get_site. Check access is "draft". Take extra care with donation forms, embeds and money data sources: say what you will change and let the person confirm.
 2. list_pages (what exists) and list_page_types (which page types exist and what sections each allows). list_components for section types and their props: detail "summary" first (small), then types [...] for the full props of the ones you will use. Photo FILES the person gives you go in with upload_media (up to 20 per call); frame a photo with set_media_focal_point, not with CSS.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. If you do not know a value, ask the person. Do not guess.
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
