@@ -20,6 +20,7 @@ import { defaultBrandDoc, validateBrandDoc } from '../shared/brand'
 import { editBrand, getBrand } from '../server/services/brand'
 import { defaultSitePartDoc, type HeaderDoc } from '../shared/site-parts'
 import { richTextFromParagraphs } from '../shared/richtext'
+import { PROSE_QUOTE_CSS } from '../shared/theme-css'
 import { runJobsOnce } from '../server/services/jobs'
 import { updateSettings } from '../server/services/settings'
 import { IMG, setup } from './helpers'
@@ -88,6 +89,37 @@ describe('public-site renderer', () => {
     expect(rendered.cacheTags).toEqual(['page-pg_winter', 'shell'])
     expect(rendered.deps.media).toContain(IMG.media)
     expect(rendered.deps.bundleId).toBeTruthy()
+  })
+
+  it('renders a rich-text quote as a blockquote and leaves pages without one unchanged', async () => {
+    const plain = emptyPageDoc('Plain')
+    plain.blocks = [{ id: 'b_text1', type: 'RichText', v: 1, props: { content: richTextFromParagraphs(['Hello']) } }]
+    const without = await renderPageHtml({ doc: plain, pageId: 'pg_plain', versionId: 'ver_1', path: '/plain', site: site() })
+    expect(without.html).toContain('<style>' + THEME_CSS + '</style>')
+    expect(without.html).not.toContain('.prose blockquote')
+
+    const doc = emptyPageDoc('A story')
+    doc.blocks = [
+      {
+        id: 'b_text1',
+        type: 'RichText',
+        v: 1,
+        props: {
+          content: {
+            type: 'doc',
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+              { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: '<script>alert(1)</script>', marks: [{ type: 'italic' }] }] }] },
+            ],
+          },
+        },
+      },
+    ]
+    const rendered = await renderPageHtml({ doc, pageId: 'pg_story', versionId: 'ver_1', path: '/story', site: site() })
+    expect(rendered.html).toContain('<blockquote><p><em>&lt;script&gt;alert(1)&lt;/script&gt;</em></p></blockquote>')
+    expect(rendered.html).toContain('<style>' + THEME_CSS + PROSE_QUOTE_CSS + '</style>')
+    expect(rendered.html).not.toContain('<script>alert')
+    expect(rendered.csp).toContain(styleHash(THEME_CSS + PROSE_QUOTE_CSS))
   })
 
   it('emits og:description and twitter:card, and twitter:card alone without a description', async () => {
@@ -865,7 +897,7 @@ describe('custom CSS in rendered HTML', () => {
       props: { heading: 'Big', image: IMG },
       css: rule,
     }))
-    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow('This page CSS is over the 100,138 byte limit.')
+    await expect(renderPageHtml({ doc, pageId: 'pg_big', versionId: 'ver_1', path: '/big', site: site() })).rejects.toThrow('This page CSS is over the 100,298 byte limit.')
   })
 
   it('throws on hostile stored CSS and does not return HTML', async () => {

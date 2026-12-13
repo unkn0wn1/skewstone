@@ -688,9 +688,9 @@ export const OPERATIONS: Operation[] = [
     input: S.insertRichTextInput,
     run: (ctx, agent, input) => G.insertRichTextInto(ctx, agent, input),
     doc: {
-      summary: 'Add paragraphs, headings or lists to a text section, written in simple markdown.',
-      what: 'Converts the markdown to the page\'s rich text and inserts it at the end, the start, or after the paragraph that contains some words. Existing text is untouched.',
-      useWhen: ['"Update the privacy policy to say we use X": add a paragraph or section.', 'Adding a bullet list or a heading.'],
+      summary: 'Add paragraphs, headings, lists or quotes to a text section, written in simple markdown.',
+      what: 'Converts the markdown to the page\'s rich text and inserts it at the end, the start, or after the block that contains some words. Existing text is untouched.',
+      useWhen: ['"Update the privacy policy to say we use X": add a paragraph or section.', 'Adding a bullet list, a heading or a quote.'],
       dontUseWhen: ['Changing words that are already there: use edit_text.', 'The section is not rich text (get_page lists rich-text props).'],
       before: ['get_page for the block_id and to see the existing text, so you do not repeat yourself.', 'Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.'],
       effect: DRAFT_EFFECT('Adds the text.'),

@@ -28,5 +28,6 @@ function renderNode(node: RichTextNode): VNode {
   if (node.type === 'heading') return h(`h${node.level}`, inline(node.content))
   if (node.type === 'bulletList') return h('ul', node.content.map((item) => h('li', item.content.map((p) => h('p', inline(p.content))))))
   if (node.type === 'orderedList') return h('ol', node.content.map((item) => h('li', item.content.map((p) => h('p', inline(p.content))))))
+  if (node.type === 'blockquote') return h('blockquote', node.content.map((p) => h('p', inline(p.content))))
   return h('p', inline(node.content))
 }

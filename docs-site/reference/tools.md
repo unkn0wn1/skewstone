@@ -31,7 +31,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **158** tools
 | `edit_text` | content | draft | `POST /agent/v1/edits/text` | Replace words on one page, or everywhere on the site. |
 | `remove_link` | content | draft | `POST /agent/v1/edits/remove-link` | Take a link down: remove every link to an address on a page or the whole site. |
 | `replace_link` | content | draft | `POST /agent/v1/edits/replace-link` | Point every link to one address at a different address. |
-| `insert_rich_text` | content | draft | `POST /agent/v1/edits/insert-rich-text` | Add paragraphs, headings or lists to a text section, written in simple markdown. |
+| `insert_rich_text` | content | draft | `POST /agent/v1/edits/insert-rich-text` | Add paragraphs, headings, lists or quotes to a text section, written in simple markdown. |
 | `edit_component` | content | draft | `POST /agent/v1/edits/component` | Change props of one section, for example a heading, button or list of cards. |
 | `set_block_css` | content | draft | `POST /agent/v1/edits/block-css` | Set or clear the custom CSS on one section. |
 | `add_component` | content | draft | `POST /agent/v1/edits/add-component` | Add a section to a page. |

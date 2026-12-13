@@ -2214,8 +2214,8 @@
     "/edits/insert-rich-text": {
       "post": {
         "operationId": "insert_rich_text",
-        "summary": "Add paragraphs, headings or lists to a text section, written in simple markdown.",
-        "description": "Add paragraphs, headings or lists to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the paragraph that contains some words. Existing text is untouched.\nUse when: \"Update the privacy policy to say we use X\": add a paragraph or section. Adding a bullet list or a heading.\nNot when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).\nFirst: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.\nEffect: Adds the text. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.\nExample: {\"path\":\"/privacy\",\"block_id\":\"b_k3j9x2ab\",\"markdown\":\"## Analytics\\n\\nWe use Plausible analytics. It sets no cookies and does not identify you.\",\"position\":\"end\",\"reason\":\"The owner asked to add our analytics provider to the privacy policy.\"}",
+        "summary": "Add paragraphs, headings, lists or quotes to a text section, written in simple markdown.",
+        "description": "Add paragraphs, headings, lists or quotes to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the block that contains some words. Existing text is untouched.\nUse when: \"Update the privacy policy to say we use X\": add a paragraph or section. Adding a bullet list, a heading or a quote.\nNot when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).\nFirst: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.\nEffect: Adds the text. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.\nExample: {\"path\":\"/privacy\",\"block_id\":\"b_k3j9x2ab\",\"markdown\":\"## Analytics\\n\\nWe use Plausible analytics. It sets no cookies and does not identify you.\",\"position\":\"end\",\"reason\":\"The owner asked to add our analytics provider to the privacy policy.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2310,14 +2310,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 20000,
-                    "description": "The text to add, in simple markdown: blank lines separate paragraphs; \"## Heading\" (## ### ####); lines starting \"- \" are bullets; lines starting \"1. \" are numbered; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables).",
+                    "description": "The text to add, in simple markdown: blank lines separate paragraphs; \"## Heading\" (## ### ####); lines starting \"- \" are bullets; lines starting \"1. \" are numbered; lines starting \"> \" are a quote; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables).",
                     "examples": [
                       "## Cookies\n\nWe use one analytics cookie, set by Plausible. It does not identify you."
                     ]
                   },
                   "position": {
                     "default": "end",
-                    "description": "\"end\" (default) adds after the existing text; \"start\" adds before it; { \"after_text\": \"some words\" } adds after the first paragraph, heading or list that contains those words.",
+                    "description": "\"end\" (default) adds after the existing text; \"start\" adds before it; { \"after_text\": \"some words\" } adds after the first paragraph, heading, list or quote that contains those words.",
                     "anyOf": [
                       {
                         "type": "string",

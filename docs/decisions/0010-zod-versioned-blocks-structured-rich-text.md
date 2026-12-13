@@ -21,6 +21,10 @@ The schema library (JSON Schema, Zod or Valibot) was open. Page documents and bl
 - Cross-site scripting through rich text is removed by design, not by a sanitiser.
 - The editor needs a rich text component that speaks this format (TipTap or ProseMirror with a matching schema is the likely choice).
 
+## Amendment, 13 Dec 2026
+
+Rich text gains a `blockquote` node: one or more paragraphs, the same limit as a list item, with no nested quote, heading or list. The renderer emits `<blockquote>`. Old documents, which have no such node, still validate. Agents write it as markdown lines starting `> `, through the same `insert_rich_text` op. The inspector Quote control writes the same node.
+
 ## Amendment, 7 Dec 2026
 
 Core includes a Stripe donation section. It stores https links on `buy.stripe.com` or `donate.stripe.com` and renders them as ordinary links. There is no Stripe API, no secret, no server endpoint and no visitor script. A payments engine is still out of core (see [the vision](../00-vision.md#not-in-core)). When the section asks for it, each link gains `client_reference_id` set to the page slug. Stripe accepts that query parameter on Payment Links.

@@ -64,7 +64,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`edit_text`](#edit_text) | content | draft | `POST /agent/v1/edits/text` | Replace words on one page, or everywhere on the site. |
 | [`remove_link`](#remove_link) | content | draft | `POST /agent/v1/edits/remove-link` | Take a link down: remove every link to an address on a page or the whole site. |
 | [`replace_link`](#replace_link) | content | draft | `POST /agent/v1/edits/replace-link` | Point every link to one address at a different address. |
-| [`insert_rich_text`](#insert_rich_text) | content | draft | `POST /agent/v1/edits/insert-rich-text` | Add paragraphs, headings or lists to a text section, written in simple markdown. |
+| [`insert_rich_text`](#insert_rich_text) | content | draft | `POST /agent/v1/edits/insert-rich-text` | Add paragraphs, headings, lists or quotes to a text section, written in simple markdown. |
 | [`edit_component`](#edit_component) | content | draft | `POST /agent/v1/edits/component` | Change props of one section, for example a heading, button or list of cards. |
 | [`set_block_css`](#set_block_css) | content | draft | `POST /agent/v1/edits/block-css` | Set or clear the custom CSS on one section. |
 | [`add_component`](#add_component) | content | draft | `POST /agent/v1/edits/add-component` | Add a section to a page. |
@@ -814,7 +814,7 @@ Example: {"url":"https://old.example.org/donate","new_url":"https://new.example.
 
 ## insert_rich_text
 
-**Add paragraphs, headings or lists to a text section, written in simple markdown.**
+**Add paragraphs, headings, lists or quotes to a text section, written in simple markdown.**
 
 Group: content. Kind: draft. REST: `POST /agent/v1/edits/insert-rich-text`.
 
@@ -826,16 +826,16 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/insert-rich-text`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section to add text to: its `block_id` from get_page. It must be a section that holds rich text (a "RichText" section, or one with a rich-text prop such as FAQ answers). |
 | `prop` | string (default "content", max 60 chars) | no | Which prop of the section holds the rich text. Default "content", which is right for "RichText" sections. get_page lists rich-text props under `rich_text[].prop`. |
-| `markdown` | string (max 20000 chars) | yes | The text to add, in simple markdown: blank lines separate paragraphs; "## Heading" (## ### ####); lines starting "- " are bullets; lines starting "1. " are numbered; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables). |
-| `position` | any (default "end") | no | "end" (default) adds after the existing text; "start" adds before it; { "after_text": "some words" } adds after the first paragraph, heading or list that contains those words. |
+| `markdown` | string (max 20000 chars) | yes | The text to add, in simple markdown: blank lines separate paragraphs; "## Heading" (## ### ####); lines starting "- " are bullets; lines starting "1. " are numbered; lines starting "> " are a quote; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables). |
+| `position` | any (default "end") | no | "end" (default) adds after the existing text; "start" adds before it; { "after_text": "some words" } adds after the first paragraph, heading, list or quote that contains those words. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Add paragraphs, headings or lists to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the paragraph that contains some words. Existing text is untouched.
-Use when: "Update the privacy policy to say we use X": add a paragraph or section. Adding a bullet list or a heading.
+Add paragraphs, headings, lists or quotes to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the block that contains some words. Existing text is untouched.
+Use when: "Update the privacy policy to say we use X": add a paragraph or section. Adding a bullet list, a heading or a quote.
 Not when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).
 First: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.
 Effect: Adds the text. DRAFT, inside a change, until publish_change.

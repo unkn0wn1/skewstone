@@ -222,13 +222,13 @@ export const insertRichTextInput = z
     prop: z.string().trim().max(60).default('content').meta({ description: 'Which prop of the section holds the rich text. Default "content", which is right for "RichText" sections. get_page lists rich-text props under `rich_text[].prop`.' }),
     markdown: z.string().min(1).max(20000).meta({
       description:
-        'The text to add, in simple markdown: blank lines separate paragraphs; "## Heading" (## ### ####); lines starting "- " are bullets; lines starting "1. " are numbered; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables).',
+        'The text to add, in simple markdown: blank lines separate paragraphs; "## Heading" (## ### ####); lines starting "- " are bullets; lines starting "1. " are numbered; lines starting "> " are a quote; **bold**, *italic*, [link text](https://address). Nothing else is interpreted (no HTML, no images, no tables).',
       examples: ['## Cookies\n\nWe use one analytics cookie, set by Plausible. It does not identify you.'],
     }),
     position: z
       .union([z.enum(['start', 'end']), z.object({ after_text: z.string().min(1).max(300) }).strict()])
       .default('end')
-      .meta({ description: '"end" (default) adds after the existing text; "start" adds before it; { "after_text": "some words" } adds after the first paragraph, heading or list that contains those words.' }),
+      .meta({ description: '"end" (default) adds after the existing text; "start" adds before it; { "after_text": "some words" } adds after the first paragraph, heading, list or quote that contains those words.' }),
     change_id: changeId,
     reason,
   })
