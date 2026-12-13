@@ -224,6 +224,7 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(SERVER_INSTRUCTIONS).not.toMatch(/reveal a token/i)
     expect(SERVER_INSTRUCTIONS).not.toContain('sitebuilder://recipe/')
     expect(SERVER_INSTRUCTIONS).toContain('sitebuilder://guide/overview')
+    expect(toolDescription(OPERATIONS.find((o) => o.name === 'update_token')!)).toContain('site list')
     const overview = RESOURCES.find((r) => r.uri === 'sitebuilder://guide/overview')!.text()
     for (const moved of ['if_you_publish', 'expected_matches', 'run_checks', 'draft_preview_url', 'create_preview_link']) {
       expect(overview, moved).toContain(moved)

@@ -133,7 +133,7 @@ There is nothing else: no floor, no money-section rule, no custom CSS publish ga
 
 Each tool declares its action, so "take this link down" is `remove_link` even when it removes a menu item.
 
-**Nothing is off limits to a token that its owner can do.** A token can add, edit and remove donation forms, embeds and bound props exactly as its owner can, and a deny rule is how an owner closes any of that. `get_site` returns `good_practice` suggestions (preview before a big change, take care with donation forms and embeds) and `can_update` / `cannot_update`, the areas its owner's role allows. They are suggestions, not enforced. Theme, settings, users, tokens, plugins and site-wide code have their own "Manage the site" tools, which do what the builder does for the owner and nothing more.
+**Nothing is off limits to a token that its owner can do.** A token can add, edit and remove donation forms, embeds and bound props exactly as its owner can, and a deny rule is how an owner closes any of that. `get_site` returns `good_practice`, a reminder that nothing there is enforced, and `can_update` / `cannot_update`, the areas its owner's role allows. Previewing a big change, and taking care with donation forms and embeds, are in the server instructions and in `sitebuilder://guide/content-model`. Theme, settings, users, tokens, plugins and site-wide code have their own "Manage the site" tools, which do what the builder does for the owner and nothing more.
 
 ## Connect a client
 
