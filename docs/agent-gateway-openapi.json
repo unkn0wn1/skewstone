@@ -3105,8 +3105,8 @@
     "/edits/page-details": {
       "post": {
         "operationId": "set_page_details",
-        "summary": "Change a page's title, address, or search-engine title and description.",
-        "description": "Change a page's title, address, or search-engine title and description. Changes the title, the address ending (slug), the SEO title and description, and whether search engines may list the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish).\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
+        "summary": "Change a page's title, address, parent, or search settings.",
+        "description": "Change a page's title, address, parent, or search settings. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, and whether search engines may list the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish). The page should sit under another page, or move to the top level. The social image or canonical URL should change.\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first. list_pages for a parent id. list_media for a social image.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3191,6 +3191,19 @@
                     "type": "string",
                     "maxLength": 80
                   },
+                  "parent_id": {
+                    "description": "The id of the page this one sits under, from list_pages or get_page. null moves it to the top level. The parent must already be on this site, and a page cannot sit inside itself.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "seo_title": {
                     "description": "Search-engine title, up to 70 characters. null clears it (the page title is used).",
                     "anyOf": [
@@ -3218,6 +3231,30 @@
                   "noindex": {
                     "description": "True asks search engines not to list the page.",
                     "type": "boolean"
+                  },
+                  "image": {
+                    "description": "Social image: a media id from list_media. null clears it. It must already be in this site's library.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^med_[0-9A-Z]{26}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "canonical": {
+                    "description": "Canonical URL: a full https:// address. null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "change_id": {
                     "description": "An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended.",

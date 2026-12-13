@@ -879,6 +879,78 @@ describe('MCP contract over Streamable HTTP', () => {
       await adminTransport.close()
     }
   })
+
+  it('set_page_details sets the parent, social image and canonical URL, refuses a cycle, and forbids a read-only token', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+    const form = new FormData()
+    form.append('file', new Blob([png], { type: 'image/png' }), 'details.png')
+    const uploaded = await admin.req('POST', '/media', undefined, { form })
+    expect(uploaded.status).toBe(200)
+    const mediaId = uploaded.body.media.id as string
+    const stamp = Date.now()
+    const parent = await admin.post('/pages', { title: 'Details parent', template: 'standard', slug: `details-parent-${stamp}` })
+    const child = await admin.post('/pages', { title: 'Details child', template: 'standard', slug: `details-child-${stamp}` })
+    expect(parent.status).toBe(200)
+    expect(child.status).toBe(200)
+    const parentId = parent.body.page.id as string
+    const childId = child.body.page.id as string
+
+    // A fresh draft token. The shared admin token is already at its 30 edits a minute by this point in the file.
+    const writer = await admin.post('/agent/tokens', { name: 'Page details writer', access: 'draft' })
+    expect(writer.status).toBe(200)
+    const { client, transport } = await connect(writer.body.secret as string)
+    try {
+      const parented = await client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: childId, parent_id: parentId, reason: REASON },
+      })
+      expect(parented.isError).toBeFalsy()
+      const parentedBody = parented.structuredContent as { change: { id: string }; result: { path: string } }
+      expect(parentedBody.change.id).toMatch(/^chg_/)
+      expect(parentedBody.result.path).toBe(`/details-parent-${stamp}/details-child-${stamp}`)
+
+      const pictured = await client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: childId, image: mediaId, change_id: parentedBody.change.id, reason: REASON },
+      })
+      expect(pictured.isError).toBeFalsy()
+      expect((pictured.structuredContent as { result: { seo: { image: string } } }).result.seo.image).toBe(mediaId)
+
+      const linked = await client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: childId, canonical: 'https://example.org/details', change_id: parentedBody.change.id, reason: REASON },
+      })
+      expect(linked.isError).toBeFalsy()
+      expect((linked.structuredContent as { result: { seo: { canonical: string } } }).result.seo.canonical).toBe('https://example.org/details')
+
+      const cycle = await client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: parentId, parent_id: childId, reason: REASON },
+      })
+      expect(cycle.isError).toBe(true)
+      const cycleErr = (cycle.structuredContent as { error: { code: string; message: string } }).error
+      expect(cycleErr.code).toBe('validation_failed')
+      expect(cycleErr.message).toMatch(/inside itself/)
+    } finally {
+      await client.close()
+      await transport.close()
+    }
+
+    const reader = await admin.post('/agent/tokens', { name: 'Read only details', access: 'read' })
+    expect(reader.status).toBe(200)
+    const lower = await connect(reader.body.secret as string)
+    try {
+      const refused = await lower.client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: childId, title: 'Nope', reason: REASON },
+      })
+      expect(refused.isError).toBe(true)
+      expect((refused.structuredContent as { error: { code: string } }).error.code).toBe('forbidden')
+    } finally {
+      await lower.client.close()
+      await lower.transport.close()
+    }
+  })
 })
 
 // ADR 0031: a token is its person. One person, publisher on the first site and admin on Harbour, nothing on Canal; one
@@ -1112,6 +1184,27 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     } finally {
       await op.close()
       await b.close()
+    }
+  })
+
+  it('set_page_details refuses a parent that lives on another site', async () => {
+    const session = new ApiClient(ms.baseUrl)
+    await session.login(ADMIN_EMAIL, PASSWORD)
+    const stamp = Date.now()
+    const home = await session.post('/pages', { title: 'Home child', template: 'standard', slug: `home-child-${stamp}` })
+    const away = await session.post('/s/harbour/pages', { title: 'Harbour parent', template: 'standard', slug: `harbour-parent-${stamp}` })
+    expect(home.status).toBe(200)
+    expect(away.status).toBe(200)
+    const a = await connectAt(opSecret, first)
+    try {
+      const refused = await a.client.callTool({
+        name: 'set_page_details',
+        arguments: { page_id: home.body.page.id, parent_id: away.body.page.id, reason: REASON },
+      })
+      expect(refused.isError).toBe(true)
+      expect((refused.structuredContent as { error: { code: string; message: string } }).error.code).toBe('not_found')
+    } finally {
+      await a.close()
     }
   })
 

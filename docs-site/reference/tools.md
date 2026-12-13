@@ -8,7 +8,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **158** tools
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
-| `get_site` | content | read | `GET /agent/v1/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| `get_site` | content | read | `GET /agent/v1/site` | Start here: the site, and what this token may do (its owner's access). |
 | `list_ops` | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | `describe_op` | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | `run_checks` | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
@@ -37,7 +37,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **158** tools
 | `add_component` | content | draft | `POST /agent/v1/edits/add-component` | Add a section to a page. |
 | `remove_component` | content | draft | `POST /agent/v1/edits/remove-component` | Remove one section from a page. |
 | `move_component` | content | draft | `POST /agent/v1/edits/move-component` | Move a section up or down a page. |
-| `set_page_details` | content | draft | `POST /agent/v1/edits/page-details` | Change a page's title, address, or search-engine title and description. |
+| `set_page_details` | content | draft | `POST /agent/v1/edits/page-details` | Change a page's title, address, parent, or search settings. |
 | `create_page` | content | draft | `POST /agent/v1/edits/create-page` | Create a new page as a draft. |
 | `create_pages` | content | draft | `POST /agent/v1/edits/create-pages` | Build several new pages (and menu entries) as one draft change. |
 | `remove_menu_item` | content | draft | `POST /agent/v1/edits/menu/remove-item` | Remove an item from a menu. |

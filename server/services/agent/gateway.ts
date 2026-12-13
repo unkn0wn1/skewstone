@@ -24,7 +24,7 @@ import {
 } from '../../../shared/agent/content'
 import { listBlockAiSummaries } from '../../../shared/ai/block-guide'
 import { newId } from '../../../shared/ids'
-import type { InternalOp } from '../../../shared/ops'
+import type { InternalOp, Op } from '../../../shared/ops'
 import type { PageDoc } from '../../../shared/page'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
@@ -855,14 +855,57 @@ export function moveComponent(ctx: ServiceCtx, agent: SignedInAgent, input: In<t
   return { ...editView(ctx, agent, done.change), result: { page_id: page.id, sections_now: done.result.doc.blocks.map((b) => ({ block_id: b.id, type: b.type })) } }
 }
 
-export function setPageDetails(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.setPageDetailsInput>) {
-  const page = pageOf(ctx, input)
-  const ops: InternalOp[] = []
-  if (input.title !== undefined || input.slug !== undefined) ops.push({ op: 'set_meta', ...(input.title !== undefined ? { title: input.title } : {}), ...(input.slug !== undefined ? { slug: input.slug } : {}) })
-  if (input.seo_title !== undefined || input.seo_description !== undefined || input.noindex !== undefined) {
-    ops.push({ op: 'set_seo', ...(input.seo_title !== undefined ? { title: input.seo_title } : {}), ...(input.seo_description !== undefined ? { description: input.seo_description } : {}), ...(input.noindex !== undefined ? { noindex: input.noindex } : {}) })
+/** The draft ops for set_page_details. Chat and MCP both call this, then applyPageOps. */
+export function pageDetailOps(
+  ctx: ServiceCtx,
+  input: {
+    title?: string
+    slug?: string
+    parentId?: string | null
+    seoTitle?: string | null
+    seoDescription?: string | null
+    noindex?: boolean
+    image?: string | null
+    canonical?: string | null
+  },
+): Op[] {
+  if (typeof input.image === 'string') {
+    try {
+      getMedia(ctx, input.image)
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'not_found') {
+        throw new AppError('validation_failed', "The social image must already be in this site's library. Use list_media.", [{ path: 'image', message: "Not in this site's library." }])
+      }
+      throw error
+    }
   }
-  const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Change details of ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_page_details', ops))
+  const ops: Op[] = []
+  if (input.title !== undefined || input.slug !== undefined || input.parentId !== undefined) {
+    ops.push({
+      op: 'set_meta',
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.slug !== undefined ? { slug: input.slug } : {}),
+      ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
+    })
+  }
+  if (input.seoTitle !== undefined || input.seoDescription !== undefined || input.noindex !== undefined || input.image !== undefined || input.canonical !== undefined) {
+    ops.push({
+      op: 'set_seo',
+      ...(input.seoTitle !== undefined ? { title: input.seoTitle } : {}),
+      ...(input.seoDescription !== undefined ? { description: input.seoDescription } : {}),
+      ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
+      ...(input.image !== undefined ? { image: input.image } : {}),
+      ...(input.canonical !== undefined ? { canonical: input.canonical } : {}),
+    })
+  }
+  if (!ops.length) throw new AppError('validation_failed', 'Give at least one thing to change.')
+  return ops
+}
+
+export function setPageDetails(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.setPageDetailsInput>) {
+  const page = resolvePage(ctx, { page_id: input.pageId, path: input.path })
+  const ops = pageDetailOps(ctx, input)
+  const done = runInChange(ctx, agent, { changeId: input.changeId, title: `Change details of ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_page_details', ops))
   return { ...editView(ctx, agent, done.change), result: { page_id: page.id, title: done.result.doc.title, path: done.result.meta.path, seo: done.result.doc.seo } }
 }
 

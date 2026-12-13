@@ -8,7 +8,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **158** o
 
 | Method | Path | Summary |
 | --- | --- | --- |
-| `GET` | `/site` | Start here: the site, what this token may do (its owner's access), and some good-practice suggestions. |
+| `GET` | `/site` | Start here: the site, and what this token may do (its owner's access). |
 | `GET` | `/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | `GET` | `/ops/describe` | Full input schema, description and example for one tool. |
 | `GET` | `/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
@@ -37,7 +37,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **158** o
 | `POST` | `/edits/add-component` | Add a section to a page. |
 | `POST` | `/edits/remove-component` | Remove one section from a page. |
 | `POST` | `/edits/move-component` | Move a section up or down a page. |
-| `POST` | `/edits/page-details` | Change a page's title, address, or search-engine title and description. |
+| `POST` | `/edits/page-details` | Change a page's title, address, parent, or search settings. |
 | `POST` | `/edits/create-page` | Create a new page as a draft. |
 | `POST` | `/edits/create-pages` | Build several new pages (and menu entries) as one draft change. |
 | `POST` | `/edits/menu/remove-item` | Remove an item from a menu. |
