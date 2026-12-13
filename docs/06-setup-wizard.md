@@ -15,7 +15,7 @@ The output is the **brand pack**: a locked set of choices that editors and the a
 - Shape and feel: corner radius, spacing scale, button style.
 - Optional: start from an existing site's colours and logo.
 
-These become design tokens (a Tailwind theme) used by every block.
+These become the brand's design tokens, and every block uses them.
 
 ## Step 2: Shell and menus
 

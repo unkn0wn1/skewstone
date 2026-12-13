@@ -143,6 +143,8 @@ Hero's `mode`, `video`, `poster` and `slides` props were added on version 1, wit
 
 Hero's `layout` is `cover`, `split` or `text`, also on version 1. Left out, it is `cover`: the full-bleed photo, and a saved page that omits `layout` renders the same HTML as before. `split` puts the heading beside the photo. `text` has no photo, and the photo is optional only then. `eyebrow` (40 characters) and `secondary` (a second button) are optional. On `split` and `text`, `tone` colours the band. On `cover` it is stored and not drawn, so an existing cover page stays the same. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+CardGrid's `layout` is `cards`, `plain`, `overlay` or `rows`, also on version 1. Left out, or set to `cards`, it is the boxed grid, and a saved page that omits `layout` renders the same HTML as before. `plain` drops the boxes. `overlay` puts the words on the photo, and every card needs a photo. `rows` is a list with rules, for news and events. `columns` is `2`, `3` or `4`. Left out, or `3`, is today's grid (one column, then two, then three). Rows stay one column. Each card may take a `label` of up to 40 characters (a date or a category, in words). A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

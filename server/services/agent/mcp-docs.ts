@@ -386,6 +386,10 @@ export const DESIGN_LAYOUT_LINES = [
   'TextAndImage image-right: photo to the right of the copy. The default.',
   'ImpactTiers grid: a row of amounts. The default.',
   'ImpactTiers picker: the visitor picks an amount.',
+  'CardGrid cards: boxed equal destinations. The default. Class cards. columns 2, 3 or 4; leave columns out for 3.',
+  'CardGrid plain: no boxes. Services. Class cards-plain. Same columns as cards.',
+  'CardGrid overlay: words on the photo. Projects and stories. Class cards-overlay. Every card needs a photo. Same columns as cards.',
+  'CardGrid rows: a list with a rule between items. News and events. Class cards-rows. columns is ignored. An optional label is a date or a category, in words, under 40 characters.',
 ]
 
 /** What each shape token, hosted font and current layout does, plus the CSS limits. About 4,100 characters. Later section PRs add one layout line. */
@@ -434,7 +438,7 @@ Do not repeat the same section with the same layout. Do not open every page with
 
 Write the class only. set_component_style prefixes [data-sb-type="Type"] (or [data-sb-plugin] for a plugin). set_block_css prefixes [data-sb-css] on that section. The attribute is added when the type has CSS.
 
-Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery. Quote .quote. Stats .stats. CardGrid .cards and .card. CallToAction .cta-band. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo.
+Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery. Quote .quote. Stats .stats. CardGrid .cards and .card; cards-plain, cards-overlay or cards-rows when the layout is not cards; .btn on boxed and plain cards, .btn-link on overlay and rows. CallToAction .cta-band. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo.
 
 ## CSS
 

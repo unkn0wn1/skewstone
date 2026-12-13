@@ -1,5 +1,5 @@
 // Scope the public theme so it only paints the canvas, not the builder chrome.
-import { BUTTON_ROW_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS } from '#shared/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS } from '#shared/theme-css'
 
 export const CANVAS_SCOPE = 'sb-canvas'
 
@@ -77,6 +77,16 @@ export function scopedLogoCloudCss(): string {
 /** Split and text hero rules for the editor frame, scoped so they paint only inside .sb-canvas. */
 export function scopedHeroLayoutCss(): string {
   return scopeThemeCss(HERO_LAYOUT_CSS)
+}
+
+/** Shared primitive rules for the editor frame, scoped so they paint only inside .sb-canvas. */
+export function scopedPrimitivesCss(): string {
+  return scopeThemeCss(SK_PRIMITIVES_CSS)
+}
+
+/** Card layout rules for the editor frame, scoped so they paint only inside .sb-canvas. */
+export function scopedCardLayoutCss(): string {
+  return scopeThemeCss(CARD_LAYOUT_CSS)
 }
 
 /** Section rhythm rules for the editor frame, scoped so they paint only inside .sb-canvas. */

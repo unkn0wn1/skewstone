@@ -197,4 +197,32 @@ export const HERO_LAYOUT_CASES: SectionCase[] = [
   },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES]
+const cardImage = { media: SAMPLE_MEDIA_ID, alt: 'A rescued puppy wrapped in a blanket' }
+const cardPair = [
+  { title: 'Adopt', text: 'Give a rescued animal a home.', image: cardImage, link: { label: 'See how', href: '/adopt' } },
+  { title: 'Volunteer', text: 'Spend time with animals in our care.', image: cardImage, link: { label: 'Join us', href: '/volunteer' } },
+]
+
+function cardPage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'CardGrid', v: 1, props }]
+  return doc
+}
+
+/** One page per card layout and column count. The all-blocks sample stays the boxed grid with no layout props. */
+export const CARD_LAYOUT_CASES: SectionCase[] = [
+  { name: 'cards-2', doc: cardPage('b_cards2', { heading: 'Ways to help', layout: 'cards', columns: '2', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-3', doc: cardPage('b_cards3', { heading: 'Ways to help', layout: 'cards', columns: '3', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-4', doc: cardPage('b_cards4', { heading: 'Ways to help', layout: 'cards', columns: '4', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-plain', doc: cardPage('b_plain', { heading: 'Our services', layout: 'plain', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-plain-2', doc: cardPage('b_plain2', { heading: 'Our services', layout: 'plain', columns: '2', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-plain-4', doc: cardPage('b_plain4', { heading: 'Our services', layout: 'plain', columns: '4', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-overlay', doc: cardPage('b_overlay', { heading: 'Projects', layout: 'overlay', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-overlay-2', doc: cardPage('b_overlay2', { heading: 'Projects', layout: 'overlay', columns: '2', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-overlay-4', doc: cardPage('b_overlay4', { heading: 'Projects', layout: 'overlay', columns: '4', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-rows', doc: cardPage('b_rows', { heading: 'News', layout: 'rows', columns: '4', cards: cardPair }), site: sectionSite() },
+  { name: 'cards-label', doc: cardPage('b_cardslabel', { heading: "What's on", layout: 'cards', cards: [{ ...cardPair[0], label: '12 March' }, cardPair[1]] }), site: sectionSite() },
+  { name: 'cards-rows-label', doc: cardPage('b_rowslabel', { heading: 'News', layout: 'rows', cards: [{ ...cardPair[0], label: '12 March' }, { ...cardPair[1], label: 'Care' }] }), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES]

@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -340,11 +340,11 @@ export const CardGrid = defineBlock({
   label: 'Cards',
   category: 'Lists',
   ai: {
-    purpose: 'A set of short cards (ways to help, programmes or links).',
-    useWhen: 'You want several equal options or destinations.',
+    purpose: 'A set of short cards: boxed destinations, services without boxes, photos with words on them, or a list of news and events.',
+    useWhen: 'You want several equal options, services, projects or dated items. cards for boxed destinations, plain for services, overlay for projects and stories, rows for news and events.',
     pairsWith: ['Hero', 'CallToAction'],
-    avoidWhen: 'The items are gift amounts (use ImpactTiers) or questions (use FAQ).',
-    fields: 'optional heading, cards with title, short text, optional image and link.',
+    avoidWhen: 'The items are gift amounts (use ImpactTiers) or questions (use FAQ). Do not use the same layout as the section just before this one.',
+    fields: 'optional heading. layout is cards (boxed, the default, equal destinations), plain (no boxes, for services), overlay (words on the photo; every card needs a photo; for projects and stories) or rows (a list with rules, for news and events). columns is 2 (large), 3 (usual; leave it out) or 4 (dense). Columns apply to cards, plain and overlay, not rows. Each card has a title, optional text, optional image and optional link, and an optional label of words (a date or a category, under 40 characters), not a colour.',
     good: {
       note: 'Equal destinations or ways to help, each with a short explanation.',
       props: { heading: 'Ways to help', cards: [{ title: 'Adopt', text: 'Give a rescued animal a home.' }, { title: 'Volunteer', text: 'Spend time with animals in our care.' }] },
@@ -357,13 +357,40 @@ export const CardGrid = defineBlock({
   props: z
     .object({
       heading: text({ max: 80 }),
+      /** cards is the boxed grid. plain has no boxes. overlay puts the words on the photo. rows is a list. */
+      layout: z.enum(CARD_LAYOUTS).default('cards'),
+      /** 2, 3 or 4 columns. Left out, or 3, is today's grid. Rows stay one column. */
+      columns: z.enum(CARD_COLUMNS).optional(),
       cards: z
-        .array(z.object({ title: text({ max: 80, required: true }), text: text({ max: 240 }), image: imageRef.optional(), link: linkRef.optional() }).strict())
+        .array(
+          z
+            .object({
+              title: text({ max: 80, required: true }),
+              /** A date or a category. Words, not a colour. */
+              label: text({ max: 40 }),
+              text: text({ max: 240 }),
+              image: imageRef.optional(),
+              link: linkRef.optional(),
+            })
+            .strict(),
+        )
         .min(1)
         .max(12),
       background: sectionBackground,
     })
-    .strict(),
+    .strict()
+    .superRefine((value, ctx) => {
+      if (value.layout !== 'overlay') return
+      value.cards.forEach((card, index) => {
+        if (!card.image) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cards', index, 'image'],
+            message: 'Add a photo on every card for the overlay layout.',
+          })
+        }
+      })
+    }),
   imageSlots: { 'cards.image': { width: 640, height: 480 } },
   headingProps: ['heading'],
   sample: { cards: [{ title: 'Adopt', text: 'Give a rescued animal a home.' }] },
