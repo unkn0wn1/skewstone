@@ -7,7 +7,7 @@ import { zodIssues, type FieldIssue } from './issues'
 import { contrastRatio, contrastWarning } from './contrast'
 import { HEADER_STYLES, type HeaderStyle } from './site-parts'
 import { THEME_KEYS, isThemeKey } from './themes'
-import { DEFAULT_THEME_TOKENS, logoPillColour, type ThemeTokens } from './theme-css'
+import { DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS, logoPillColour, type BrandShape, type ThemeTokens } from './theme-css'
 
 const hex = z.string().trim().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, { message: 'Use a hex colour, like #b5471d.' })
 const fontFamily = z.string().trim().min(1).max(160).regex(/^[^;{}<>]+$/, { message: 'Use a font name or a simple font list, with no extra punctuation.' })
@@ -69,6 +69,19 @@ export type BrandTokens = z.infer<typeof brandTokensSchema>
 /** Menu look lives on the brand pack so it can change without editing the menu tree. */
 export type MenuStyle = HeaderStyle
 
+/** Optional. Absent means today's radii, shadow, spacing and type, and the key is left off. */
+export const brandShapeSchema = z
+  .object({
+    corners: z.enum(SHAPE_CORNERS, { message: 'Corners are soft, none, subtle or round.' }).default(DEFAULT_BRAND_SHAPE.corners),
+    controls: z.enum(SHAPE_CONTROLS, { message: 'Controls are pill, rounded or square.' }).default(DEFAULT_BRAND_SHAPE.controls),
+    shadow: z.enum(SHAPE_SHADOWS, { message: 'Shadow is soft, none or lifted.' }).default(DEFAULT_BRAND_SHAPE.shadow),
+    density: z.enum(SHAPE_DENSITIES, { message: 'Density is regular, compact or airy.' }).default(DEFAULT_BRAND_SHAPE.density),
+    scale: z.enum(SHAPE_SCALES, { message: 'Scale is regular, calm, bold or display.' }).default(DEFAULT_BRAND_SHAPE.scale),
+    headings: z.enum(SHAPE_HEADINGS, { message: 'Headings are heavy, regular, light or caps.' }).default(DEFAULT_BRAND_SHAPE.headings),
+    images: z.enum(SHAPE_IMAGES, { message: 'Images are plain or framed.' }).default(DEFAULT_BRAND_SHAPE.images),
+  })
+  .strict()
+
 export const brandDocSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -87,6 +100,8 @@ export const brandDocSchema = z
     /** Built-in theme (shared/themes.ts): a design layer under the site's own CSS. */
     theme: z.enum(THEME_KEYS, { message: `Use one of these themes: ${THEME_KEYS.join(', ')}.` }).default('default'),
     menuStyle: z.enum(HEADER_STYLES).default('simple'),
+    /** Corners, controls, shadow, spacing, type scale, heading style and photo framing. Missing keeps today's look. */
+    shape: z.preprocess((value) => (value == null ? undefined : value), brandShapeSchema.optional()),
     /** Author's site-wide CSS. Blank and missing are the same and the key is left off. */
     customCss: z.preprocess((value) => {
       if (value == null) return undefined
@@ -133,6 +148,7 @@ export function validateBrandDoc(raw: unknown): { ok: true; doc: BrandDoc } | { 
   const doc: BrandDoc = { ...parsed.data }
   if (css.css) doc.customCss = css.css
   else delete doc.customCss
+  if (!doc.shape) delete doc.shape
   return { ok: true, doc }
 }
 
@@ -167,4 +183,4 @@ export function brandContrastChecks(doc: BrandDoc): { blocking: FieldIssue[]; wa
   return { blocking: [], warnings }
 }
 
-export type { ThemeTokens }
+export type { BrandShape, ThemeTokens }

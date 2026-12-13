@@ -74,7 +74,7 @@ flowchart TD
 | **Media** | Library, upload, processing status, alt text, crops, bin | Editors and up |
 | **Forms and embeds** | Register a form or embed by name (Virtuous, YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe) and preview it. Which providers and hosts are allowed is set in Settings > Security | Editors and up |
 | **Publish history** | A record of publishes and failures | Editors and up |
-| **Brand and Design** 🤖 | Brand pack, contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, and custom CSS for the whole site ([11-theming.md](11-theming.md)) | Editors and up |
+| **Brand and Design** 🤖 | Brand pack, including shape (corners, shadow, spacing, type scale, headings and photos), contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, and custom CSS for the whole site ([11-theming.md](11-theming.md)) | Editors and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Editors and up |
 | **Settings** | See below | Admins (Plugins: editors and up; System: operators) |
 
@@ -151,7 +151,7 @@ The first-party Vue editor (ADR 0014) is in the app: sign in, the pages list, an
 - **Inline text:** headings and body text are edited on the canvas. A character counter appears as you near a section's limit. Pasted text is cleaned into the rich text format ([ADR 0010](decisions/0010-zod-versioned-blocks-structured-rich-text.md)).
 - **Inspector, tabbed:** **Section** (the selected section's fields, generated from its schema), **Page** (title, address, parent, page type, SEO: title, description, social image, canonical, hide from search engines), **History** (versions). It slides away when nothing is selected, giving the canvas the room.
 - **Custom CSS on a section.** The Section tab ends with a closed disclosure, Custom CSS. Whoever can edit the section can write it. The text applies only inside that section. A selector that starts with `&` means the section itself. Open full screen edits the same text, and Escape closes it when the text matches what is saved. In the outline, a section that has custom CSS shows `{ }`.
-- **Brand and Design exception.** That screen is colours, type and logos, plus one advanced card, Custom CSS, for the whole site. It is published with the brand. Writing it needs the same right as the rest of Brand and Design (`brand.edit`, Editor and up). Section CSS follows `page.edit`. See [ADR 0019](decisions/0019-custom-css.md).
+- **Brand and Design exception.** That screen is colours, shape, type and logos, plus one advanced card, Custom CSS, for the whole site. It is published with the brand. Writing it needs the same right as the rest of Brand and Design (`brand.edit`, Editor and up). Section CSS follows `page.edit`. See [ADR 0019](decisions/0019-custom-css.md).
 - **Section toolbar** on the canvas when a section is selected: move up, move down, duplicate, remove, and "Ask the assistant about this section" (pre-fills the chat).
 - **Flat sections in v1.** No nesting. Layout choices are options on a section.
 

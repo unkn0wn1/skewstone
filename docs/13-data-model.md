@@ -52,7 +52,7 @@ erDiagram
 | `pages` | Slug, full path, parent, locale, template, title, workflow state, `draft_version_id`, `published_version_id`, `draft_revision`, system page flag, bin |
 | `site_parts` | Header, footer, menus and banner, with the same draft and published pointers as pages |
 | `templates` | Template key and label, with draft and published pointers (rules live in the version document) |
-| `brand_packs` | One per site, with draft and published pointers (tokens, fonts, logo, active theme) |
+| `brand_packs` | One per site, with draft and published pointers (tokens, optional shape, fonts, logo, active theme) |
 | `versions` | One table for all versioned things: `target_type` (`page`, `site_part`, `template`, `brand`), `target_id`, `number`, the document, `schema_version`, `kind`, author, AI session, summary, `sealed` |
 | `draft_ops` | The edit log for a draft: each operation, its inverse (for undo), the actor, the revision it produced and the keys it touched |
 | `reviews` | The publish log. One row per publish, pinned to one version and born `approved`: state, note, change summary, who published (a person, or `agent:<token id>`), how, and the legacy self-approved flag (always false now) |
