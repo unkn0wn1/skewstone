@@ -24,7 +24,8 @@ export function mapKeysDeep(value: unknown, mapKey: (k: string) => string): unkn
 /**
  * Rebuild a camelCase zod schema as snake_case for MCP `input`, transforming the parsed
  * value back to camelCase so service code is unchanged. Leaf schemas (and their `.meta`)
- * are reused. Records, unions and primitives are left as-is.
+ * are reused. Records and primitives are left as-is. Unions are walked so each option's
+ * object keys are renamed.
  */
 function keepMeta<T extends z.ZodType>(source: z.ZodType, next: T): T {
   const meta = typeof source.meta === 'function' ? source.meta() : undefined
@@ -33,7 +34,7 @@ function keepMeta<T extends z.ZodType>(source: z.ZodType, next: T): T {
 }
 
 export function mcpSnakeSchema<Out>(schema: z.ZodType<Out>): z.ZodType<Out> {
-  const def = (schema as { def?: { type: string; innerType?: z.ZodType; element?: z.ZodType; out?: z.ZodType; defaultValue?: unknown } }).def
+  const def = (schema as { def?: { type: string; innerType?: z.ZodType; element?: z.ZodType; out?: z.ZodType; options?: z.ZodType[]; defaultValue?: unknown } }).def
   if (!def) return schema
 
   switch (def.type) {
@@ -56,6 +57,12 @@ export function mcpSnakeSchema<Out>(schema: z.ZodType<Out>): z.ZodType<Out> {
     }
     case 'array':
       return keepMeta(schema, z.array(mcpSnakeSchema(def.element!)) as unknown as z.ZodType<Out>)
+    case 'union': {
+      if (!def.options?.length) return schema
+      // Rebuilding an array drops .min()/.max(). Array options here have no object keys to rename.
+      const options = def.options.map((option) => ((option as { def?: { type?: string } }).def?.type === 'array' ? option : mcpSnakeSchema(option)))
+      return z.union(options) as unknown as z.ZodType<Out>
+    }
     case 'pipe':
       // e.g. z.preprocess → object: expose the object side as snake_case.
       return def.out ? mcpSnakeSchema(def.out as z.ZodType<Out>) : schema

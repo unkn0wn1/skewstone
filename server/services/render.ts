@@ -53,7 +53,7 @@ import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
 import { widthsFor } from './media'
-import { builtInConsentBanner, readSettings, trackingNeedsConsent, trackingUsesGoogle, type SiteSettings } from '../../shared/settings'
+import { builtInConsentBanner, FATHOM_SCRIPT_ORIGIN, readSettings, trackingNeedsConsent, trackingScriptHosts, trackingUsesGoogle, type SiteSettings, type TrackingScript } from '../../shared/settings'
 import { renderRobotsTxt } from '../../shared/robots'
 import { customHtmlSources } from './custom-html'
 import { aliasesFromRedirects, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
@@ -2079,13 +2079,10 @@ export function buildCsp(bag: Collector, tracking: SiteSettings['tracking'], css
     connect.add('https://cloudflareinsights.com')
   }
   for (const extra of tracking.scripts ?? []) {
-    try {
-      const origin = new URL(extra.src).origin
-      scripts.add(origin)
-      connect.add(origin)
-    } catch {
-      /* validated on save */
-    }
+    const hosts = trackingScriptHosts(extra)
+    for (const origin of hosts.scriptSrc) scripts.add(origin)
+    for (const origin of hosts.connectSrc) connect.add(origin)
+    for (const origin of hosts.imgSrc) images.add(origin)
   }
   const parts = [
     `default-src 'self'`,
@@ -2115,6 +2112,19 @@ function trackingNeedsScript(tracking: SiteSettings['tracking']): boolean {
 export const CONSENT_STORAGE_KEY = 'skewstone-consent'
 const CONSENT_DEFAULT_TEXT = 'We would like to use analytics cookies to see how this site is used. Is that OK?'
 
+/** Statements for analytics.js. They run inside that file's function, which binds `w` and `d`. */
+function presetBoot(script: Extract<TrackingScript, { preset: string }>): string {
+  if (script.preset === 'matomo') {
+    const origin = new URL(script.baseUrl).origin
+    return `(function(){var _paq=w._paq=w._paq||[];_paq.push(["setTrackerUrl",${JSON.stringify(`${origin}/matomo.php`)}]);_paq.push(["setSiteId",${JSON.stringify(script.siteId)}]);_paq.push(["trackPageView"]);_paq.push(["enableLinkTracking"]);var g=d.createElement("script");g.async=true;g.src=${JSON.stringify(`${origin}/matomo.js`)};d.head.appendChild(g);})();`
+  }
+  if (script.preset === 'umami') {
+    const origin = new URL(script.baseUrl).origin
+    return `var u=d.createElement("script");u.defer=true;u.setAttribute("data-website-id",${JSON.stringify(script.websiteId)});u.src=${JSON.stringify(`${origin}/script.js`)};d.head.appendChild(u);`
+  }
+  return `var f=d.createElement("script");f.defer=true;f.setAttribute("data-site",${JSON.stringify(script.siteId)});f.src=${JSON.stringify(`${FATHOM_SCRIPT_ORIGIN}/script.js`)};d.head.appendChild(f);`
+}
+
 /**
  * The public analytics.js. Google Consent Mode v2 defaults to denied before any Google tag (ADR 0011).
  * With the built-in banner, Google tags wait for Accept unless tagsBeforeConsent is on. The choice is kept in localStorage.
@@ -2123,7 +2133,7 @@ export function renderAnalyticsJs(tracking: SiteSettings['tracking']): string | 
   if (!trackingNeedsScript(tracking)) return null
   const google = trackingUsesGoogle(tracking)
   const extras = tracking.scripts ?? []
-  const gated = extras.filter((s) => s.consent !== 'necessary')
+  const gated = extras.filter((script) => ('preset' in script ? script.preset === 'matomo' : script.consent !== 'necessary'))
   const needsConsent = trackingNeedsConsent(tracking)
   const consentOn = needsConsent && (tracking.consent ?? 'banner') === 'banner'
   const banner = builtInConsentBanner(tracking)
@@ -2146,11 +2156,12 @@ export function renderAnalyticsJs(tracking: SiteSettings['tracking']): string | 
     )
   }
   const addScript = (src: string) => `(function(){var x=d.createElement("script");x.async=true;x.src=${JSON.stringify(src)};d.head.appendChild(x);})();`
+  const boot = (script: TrackingScript) => ('preset' in script ? presetBoot(script) : addScript(script.src))
   if (needsConsent) {
     lines.push(`var googleLoaded=false;function loadGoogle(){if(googleLoaded)return;googleLoaded=true;${tags.join('')}}`)
-    lines.push(`var tagsLoaded=false;function loadTags(){if(tagsLoaded)return;tagsLoaded=true;loadGoogle();${gated.map((extra) => addScript(extra.src)).join('')}}`)
+    lines.push(`var tagsLoaded=false;function loadTags(){if(tagsLoaded)return;tagsLoaded=true;loadGoogle();${gated.map((script) => boot(script)).join('')}}`)
   }
-  for (const extra of extras) if (extra.consent === 'necessary') lines.push(addScript(extra.src))
+  for (const extra of extras) if ('src' in extra && extra.consent === 'necessary') lines.push(addScript(extra.src))
   if (tracking.cookiebot) {
     lines.push(
       `var s=d.createElement("script");s.id="Cookiebot";s.src="https://consent.cookiebot.com/uc.js";s.setAttribute("data-cbid",${JSON.stringify(tracking.cookiebot)});s.async=true;d.head.appendChild(s);`,
@@ -2181,6 +2192,7 @@ export function renderAnalyticsJs(tracking: SiteSettings['tracking']): string | 
       `var p=d.createElement("script");p.defer=true;p.setAttribute("data-domain",${JSON.stringify(tracking.plausible)});p.src="https://plausible.io/js/script.js";d.head.appendChild(p);`,
     )
   }
+  for (const script of extras) if ('preset' in script && script.preset !== 'matomo') lines.push(presetBoot(script))
   lines.push('})();')
   return lines.join('\n') + '\n'
 }

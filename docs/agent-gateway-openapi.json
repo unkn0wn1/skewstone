@@ -8181,27 +8181,95 @@
                           "scripts": {
                             "type": "array",
                             "items": {
-                              "type": "object",
-                              "properties": {
-                                "src": {
-                                  "type": "string",
-                                  "maxLength": 500,
-                                  "format": "uri"
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "preset": {
+                                      "type": "string",
+                                      "const": "matomo"
+                                    },
+                                    "base_url": {
+                                      "type": "string",
+                                      "maxLength": 300
+                                    },
+                                    "site_id": {
+                                      "type": "string",
+                                      "pattern": "^[1-9][0-9]{0,9}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "preset",
+                                    "base_url",
+                                    "site_id"
+                                  ],
+                                  "additionalProperties": false
                                 },
-                                "consent": {
-                                  "default": "analytics",
-                                  "type": "string",
-                                  "enum": [
-                                    "necessary",
-                                    "analytics",
-                                    "marketing"
-                                  ]
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "preset": {
+                                      "type": "string",
+                                      "const": "umami"
+                                    },
+                                    "base_url": {
+                                      "type": "string",
+                                      "maxLength": 300
+                                    },
+                                    "website_id": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "preset",
+                                    "base_url",
+                                    "website_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "preset": {
+                                      "type": "string",
+                                      "const": "fathom"
+                                    },
+                                    "site_id": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9]{6,12}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "preset",
+                                    "site_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "src": {
+                                      "type": "string",
+                                      "maxLength": 500,
+                                      "format": "uri"
+                                    },
+                                    "consent": {
+                                      "default": "analytics",
+                                      "type": "string",
+                                      "enum": [
+                                        "necessary",
+                                        "analytics",
+                                        "marketing"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "src"
+                                  ],
+                                  "additionalProperties": false
                                 }
-                              },
-                              "required": [
-                                "src"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           }
                         },

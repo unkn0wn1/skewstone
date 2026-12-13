@@ -45,6 +45,7 @@ describe('mcpSnakeSchema', () => {
         result: 'deny',
       }),
     ).toMatchObject({ targets: { pagePaths: ['/legal/*'] }, result: 'deny' })
+    expect(rule.safeParse({ label: 'No legal', actions: [], result: 'deny' }).success).toBe(false)
 
     const rules = mcpSnakeSchema(templateRulesSchema)
     expect(rules.parse({ label: 'Event', allowed_blocks: ['Hero', 'RichText'] })).toMatchObject({

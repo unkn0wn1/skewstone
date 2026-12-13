@@ -10,6 +10,60 @@ const id = (re: RegExp, example: string) => z.string().trim().regex(re, `Should 
 
 export const EMBED_PROVIDER_KEYS = ['virtuous', 'youtube', 'tally', 'google_forms', 'vimeo', 'google_maps', 'calendly', 'mailchimp', 'eventbrite', 'iframe'] as const
 
+/** Hosted Fathom. Page views are an image request; the departure ping is sendBeacon. Both use this origin. */
+export const FATHOM_SCRIPT_ORIGIN = 'https://cdn.usefathom.com'
+export const UMAMI_CLOUD_ORIGIN = 'https://cloud.umami.is'
+/** Umami Cloud's script.js posts here. A self-hosted script.js posts to its own origin. */
+export const UMAMI_CLOUD_COLLECT_ORIGIN = 'https://gateway.umami.is'
+
+const httpsOrigin = z
+  .string()
+  .trim()
+  .max(300)
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' && url.origin === value && url.username === '' && url.password === ''
+    } catch {
+      return false
+    }
+  }, { message: 'Use an https origin, like https://analytics.example.org.' })
+
+const rawTrackingScriptSchema = z
+  .object({
+    src: z.string().trim().max(500).url().refine((v) => v.startsWith('https://'), { message: 'Use an https address.' }),
+    consent: z.enum(['necessary', 'analytics', 'marketing']).default('analytics'),
+  })
+  .strict()
+
+const matomoTrackingScriptSchema = z
+  .object({
+    preset: z.literal('matomo'),
+    baseUrl: httpsOrigin,
+    siteId: z.string().trim().regex(/^[1-9][0-9]{0,9}$/, 'A Matomo site id is a number, like 1.'),
+  })
+  .strict()
+
+const umamiTrackingScriptSchema = z
+  .object({
+    preset: z.literal('umami'),
+    baseUrl: httpsOrigin,
+    websiteId: z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'An Umami website id looks like 94db1cb1-74f4-4a40-ad6c-962362670409.'),
+  })
+  .strict()
+
+const fathomTrackingScriptSchema = z
+  .object({
+    preset: z.literal('fathom'),
+    siteId: z.string().trim().regex(/^[A-Za-z0-9]{6,12}$/, 'A Fathom site id is a short code, like ABCDEFG.'),
+  })
+  .strict()
+
+/** A raw https script, or a Matomo / Umami / Fathom preset. Presets are entries in this list, not a second store. */
+export const trackingScriptSchema = z.union([matomoTrackingScriptSchema, umamiTrackingScriptSchema, fathomTrackingScriptSchema, rawTrackingScriptSchema])
+
+export type TrackingScript = z.infer<typeof trackingScriptSchema>
+
 export const trackingSchema = z
   .object({
     ga4: id(/^G-[A-Z0-9]{4,12}$/, 'G-ABC123XYZ').nullable().default(null),
@@ -24,31 +78,45 @@ export const trackingSchema = z
     tagsBeforeConsent: z.boolean().optional(),
     /** Your own wording for the built-in banner. Blank uses the default sentence. */
     bannerText: z.string().trim().max(300).nullable().optional(),
-    /** No-nanny G5: any other tracking script by https URL. 'necessary' loads straight away; the others wait for consent like Google tags. */
-    scripts: z
-      .array(
-        z
-          .object({
-            src: z.string().trim().max(500).url().refine((v) => v.startsWith('https://'), { message: 'Use an https address.' }),
-            consent: z.enum(['necessary', 'analytics', 'marketing']).default('analytics'),
-          })
-          .strict(),
-      )
-      .max(10)
-      .optional(),
+    /** Raw https scripts, plus Matomo, Umami and Fathom presets. 'necessary' loads straight away; analytics and marketing wait for consent. */
+    scripts: z.array(trackingScriptSchema).max(10).optional(),
   })
   .strict()
 
 export type TrackingSettings = z.infer<typeof trackingSchema>
+
+/** Hosts a published page must allow for this entry, and no others. */
+export function trackingScriptHosts(script: TrackingScript): { scriptSrc: string[]; connectSrc: string[]; imgSrc: string[] } {
+  if ('preset' in script && script.preset === 'matomo') {
+    const origin = new URL(script.baseUrl).origin
+    return { scriptSrc: [origin], connectSrc: [origin], imgSrc: [origin] }
+  }
+  if ('preset' in script && script.preset === 'umami') {
+    const origin = new URL(script.baseUrl).origin
+    if (origin === UMAMI_CLOUD_ORIGIN) return { scriptSrc: [UMAMI_CLOUD_ORIGIN], connectSrc: [UMAMI_CLOUD_COLLECT_ORIGIN], imgSrc: [] }
+    return { scriptSrc: [origin], connectSrc: [origin], imgSrc: [] }
+  }
+  if ('preset' in script && script.preset === 'fathom') {
+    return { scriptSrc: [FATHOM_SCRIPT_ORIGIN], connectSrc: [FATHOM_SCRIPT_ORIGIN], imgSrc: [FATHOM_SCRIPT_ORIGIN] }
+  }
+  const origin = new URL(script.src).origin
+  return { scriptSrc: [origin], connectSrc: [origin], imgSrc: [] }
+}
+
+/** Matomo sets cookies. Umami, Fathom and a script marked necessary do not ask. */
+export function trackingScriptNeedsConsent(script: TrackingScript): boolean {
+  if ('preset' in script) return script.preset === 'matomo'
+  return script.consent !== 'necessary'
+}
 
 /** True when Google tags (GA4 or Tag Manager) are set, so consent matters. Plausible is cookieless and needs no banner. */
 export function trackingUsesGoogle(tracking: Pick<TrackingSettings, 'ga4' | 'gtm'>): boolean {
   return !!(tracking.ga4 || tracking.gtm)
 }
 
-/** True when something on the site needs consent: Google tags, or a custom script that isn't marked necessary. */
+/** True when something on the site needs consent: Google tags, Matomo, or a custom script that isn't marked necessary. */
 export function trackingNeedsConsent(tracking: TrackingSettings): boolean {
-  return trackingUsesGoogle(tracking) || !!tracking.scripts?.some((s) => s.consent !== 'necessary')
+  return trackingUsesGoogle(tracking) || !!tracking.scripts?.some(trackingScriptNeedsConsent)
 }
 
 /** True when the public site shows Skewstone's own consent banner: something needs consent, consent on, and no Cookiebot (Cookiebot brings its own). */
