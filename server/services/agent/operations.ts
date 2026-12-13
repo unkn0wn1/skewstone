@@ -40,11 +40,7 @@ import { BRIEF_QUESTION_IDS, MAX_BRIEF_PROMPT, plannedSectionSchema } from '../.
 import { REVIEW_STATES } from '../../../shared/workflow'
 import { answerPageBrief, buildPageBrief, getPageBrief, startPageBrief } from '../page-brief'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
-import { updateBackupSettingsUndo } from './undo-settings-brand'
-import { archiveEmbedUndo } from './undo-page-types-redirects-embeds'
-import { installPluginUndo } from './undo-plugins'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
-import { acceptMemoryUndo } from './undo-memory'
 import { createPreviewLinkUndo } from './undo-preview-links'
 import { publishPageUndo, publishSitePartUndo } from './undo-publish'
 
@@ -486,6 +482,27 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`components[]` with `type`, `purpose`, `use_when`, `avoid_when`, `good_example_props`, `props_schema`. A plugin also has `trust` (Official or Self-installed). `site_css`/`site_defaults` when the site set them (set_component_style). Its `purpose` is the package describe when there is no core guide. Summary: `type`, `label`, `category`, `purpose`, `trust`, `fields` (* = required).',
       example: { input: { detail: 'summary' }, note: 'A short list of every section type. Then { "types": ["Hero", "CardGrid"] } for their full props.' },
+    },
+  }),
+  op({
+    name: 'plugin_catalog',
+    level: 'read',
+    method: 'GET',
+    path: '/plugins/catalog',
+    input: z.object({}).strict(),
+    allowGui: true,
+    guiInput: GuiPluginI.pluginCatalog,
+    runGui: GuiPlugins.pluginCatalog,
+    run: (ctx, agent) => GuiPlugins.pluginCatalog(ctx, agentPrincipal(agent, 'rest')),
+    doc: {
+      summary: 'Section picker: plugin blocks and the site defaults for a new section.',
+      what: 'What the builder shows when someone adds a section. list_components is the props catalogue. list_plugins is what is installed.',
+      useWhen: ['You need the add-section picker, including plugin blocks and site defaults.'],
+      dontUseWhen: ['You need a section\'s props: list_components.', 'You need installed plugins: list_plugins.'],
+      before: [],
+      effect: READ_EFFECT,
+      returns: '`blocks` and `defaults`.',
+      example: { input: {}, note: 'The section picker.' },
     },
   }),
   op({
@@ -1810,6 +1827,17 @@ gui('list_soul_proposals', GuiAdmin.listSoulProposals as Operation['runGui'], Gu
 gui('approve_soul_proposal', GuiAdmin.approveSoulProposal as Operation['runGui'], GuiI.approveSoulProposal)
 gui('reject_soul_proposal', GuiAdmin.rejectSoulProposal as Operation['runGui'], GuiI.rejectSoulProposal)
 gui('set_agent_alerts', GuiAdmin.setAgentAlerts as Operation['runGui'], GuiI.setAgentAlerts)
+gui('get_agent_alerts', GuiAdmin.getAgentAlerts as Operation['runGui'], GuiI.getAgentAlerts)
+gui('test_agent_alerts', GuiAdmin.testAgentAlerts as Operation['runGui'], GuiI.testAgentAlerts)
+gui('list_ai_models', GuiAdmin.listAiModels as Operation['runGui'], GuiI.listAiModels)
+gui('list_templates', GuiBrand.listTemplates as Operation['runGui'], GuiBrandI.listTemplates)
+gui('list_template_versions', GuiBrand.listTemplateVersions as Operation['runGui'], GuiBrandI.listTemplateVersions)
+gui('list_component_styles', GuiPlugins.listComponents as Operation['runGui'], GuiPluginI.listComponents)
+gui('embed_screen', GuiSite.embedScreen as Operation['runGui'], GuiSiteI.embedScreen)
+gui('archive_embed', GuiSite.archiveEmbed as Operation['runGui'], GuiSiteI.archiveEmbed)
+gui('accept_memory', GuiSite.acceptMemory as Operation['runGui'], GuiSiteI.acceptMemory)
+gui('update_backup_settings', GuiSite.backupSettings as Operation['runGui'], GuiSiteI.backupSettings)
+gui('install_plugin_archive', GuiInfra.installPluginArchive as Operation['runGui'], GuiInfraI.installPluginArchive)
 gui('send_test_email', GuiAdmin.sendTestEmail as Operation['runGui'], GuiI.sendTestEmail)
 gui('test_ai_connection', GuiAdmin.testAiConnection as Operation['runGui'], GuiI.testAiConnection)
 gui('start_google_mail_connect', GuiAdmin.startGoogleMail as Operation['runGui'], GuiI.startGoogleMail)
@@ -1951,40 +1979,6 @@ const guiOnly = <T extends z.ZodType>(
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
   guiOnly({
-    name: 'get_agent_alerts',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/agent-alerts',
-    input: GuiI.getAgentAlerts,
-    runGui: GuiAdmin.getAgentAlerts,
-    summary: 'Read agent alert settings.',
-    what: 'Returns the alert address, events and secret flag.',
-  }),
-  guiOnly({
-    name: 'test_agent_alerts',
-    undo: exemptUndo('External side effect: fires a test webhook; nothing durable to restore.'),
-    level: 'manage',
-    action: 'manage_settings',
-    method: 'POST',
-    path: '/gui/agent-alerts/test',
-    input: GuiI.testAgentAlerts,
-    runGui: GuiAdmin.testAgentAlerts,
-    summary: 'Queue a test agent alert.',
-    what: 'Sends one test delivery to the configured address.',
-  }),
-  guiOnly({
-    name: 'list_ai_models',
-    level: 'read',
-    action: 'manage_settings',
-    method: 'GET',
-    path: '/gui/ai/models',
-    input: GuiI.listAiModels,
-    runGui: GuiAdmin.listAiModels,
-    summary: 'List AI models for Settings.',
-    what: 'Curated or live model ids for the model picker.',
-  }),
-  guiOnly({
     name: 'reset_user_totp',
     revokesCredential: true,
     undo: exemptUndo('Security: TOTP reset is irreversible via undo_change.'),
@@ -2022,84 +2016,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     what: 'Returns the secret once.',
   }),
   guiOnly({
-    name: 'list_templates',
-    level: 'read',
-    action: 'manage_brand',
-    method: 'GET',
-    path: '/gui/templates',
-    input: GuiBrandI.listTemplates,
-    runGui: GuiBrand.listTemplates,
-    summary: 'List page types for the builder.',
-    what: 'Builder list shape (items with live / hasUnpublishedChanges).',
-  }),
-  guiOnly({
-    name: 'list_template_versions',
-    level: 'read',
-    action: 'manage_brand',
-    method: 'GET',
-    path: '/gui/templates/versions',
-    input: GuiBrandI.listTemplateVersions,
-    runGui: GuiBrand.listTemplateVersions,
-    summary: 'List saved versions of a page type.',
-    what: 'Version rows for the builder history rail.',
-  }),
-  guiOnly({
-    name: 'list_component_styles',
-    level: 'read',
-    action: 'manage_brand',
-    method: 'GET',
-    path: '/gui/components',
-    input: GuiPluginI.listComponents,
-    runGui: GuiPlugins.listComponents,
-    summary: 'List section types with site CSS and defaults.',
-    what: 'Builder Sections screen catalogue.',
-  }),
-  guiOnly({
-    name: 'plugin_catalog',
-    level: 'read',
-    method: 'GET',
-    path: '/gui/plugins/catalog',
-    input: GuiPluginI.pluginCatalog,
-    runGui: GuiPlugins.pluginCatalog,
-    summary: 'Section picker catalog for signed-in builders.',
-    what: 'Plugin blocks plus site defaults for new sections.',
-  }),
-  guiOnly({
-    name: 'embed_screen',
-    level: 'read',
-    action: 'manage_embeds',
-    method: 'GET',
-    path: '/gui/embeds',
-    input: GuiSiteI.embedScreen,
-    runGui: GuiSite.embedScreen,
-    summary: 'Forms screen: embeds plus allowed providers.',
-    what: 'Builder embed list with policy fields.',
-  }),
-  guiOnly({
-    name: 'archive_embed',
-    undo: archiveEmbedUndo,
-    level: 'manage',
-    action: 'manage_embeds',
-    method: 'POST',
-    path: '/gui/embeds/archive',
-    input: GuiSiteI.archiveEmbed,
-    runGui: GuiSite.archiveEmbed,
-    summary: 'Archive an embed.',
-    what: 'Soft-deletes a registered embed.',
-  }),
-  guiOnly({
-    name: 'accept_memory',
-    undo: acceptMemoryUndo,
-    level: 'manage',
-    action: 'manage_memory',
-    method: 'POST',
-    path: '/gui/memory/accept',
-    input: GuiSiteI.acceptMemory,
-    runGui: GuiSite.acceptMemory,
-    summary: 'Accept a proposed memory note.',
-    what: 'Marks a memory proposal accepted.',
-  }),
-  guiOnly({
     name: 'create_backup_key',
     revokesCredential: true,
     undo: exemptUndo('Security: backup key is shown once and replaces any prior key.'),
@@ -2111,18 +2027,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiSite.backupKey,
     summary: 'Create or replace the backup encryption key.',
     what: 'Returns the key once; stored copy is encrypted.',
-  }),
-  guiOnly({
-    name: 'update_backup_settings',
-    undo: updateBackupSettingsUndo,
-    level: 'manage',
-    action: 'manage_backups',
-    method: 'POST',
-    path: '/gui/backups/settings',
-    input: GuiSiteI.backupSettings,
-    runGui: GuiSite.backupSettings,
-    summary: 'Update backup folder and encryption settings.',
-    what: 'Saves backup settings for the install.',
   }),
   guiOnly({
     name: 'review_approve_removed',
@@ -2145,18 +2049,6 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     runGui: GuiContent.reviewSendBackRemoved,
     summary: 'Stub: send-back was removed.',
     what: 'Always returns invalid_state; clients should Publish instead.',
-  }),
-  guiOnly({
-    name: 'install_plugin_archive',
-    undo: installPluginUndo,
-    level: 'manage',
-    action: 'manage_plugins',
-    method: 'POST',
-    path: '/gui/plugins/install-archive',
-    input: GuiInfraI.installPluginArchive,
-    runGui: GuiInfra.installPluginArchive,
-    summary: 'Install a plugin from a multipart archive.',
-    what: 'Route parses multipart; this op receives the archive buffer.',
   }),
   op({
     name: 'apply_page_ops',

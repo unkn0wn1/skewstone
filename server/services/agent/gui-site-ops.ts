@@ -1,5 +1,5 @@
 // GUI adapters for redirects, embeds, media bin, page manage, memory, audit, backups, jobs, system.
-// Binary media upload/view, auth, preview stay HTTP. Backup key/settings + embed archive + memory accept are GUI_ONLY.
+// Binary media upload/view, auth, preview stay HTTP. The backup key stays GUI-only.
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'

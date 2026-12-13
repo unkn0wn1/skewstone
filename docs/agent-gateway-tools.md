@@ -87,6 +87,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`list_site_part_versions`](#list_site_part_versions) | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | [`edit_site_part`](#edit_site_part) | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | [`list_components`](#list_components) | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
+| [`plugin_catalog`](#plugin_catalog) | content | read | `GET /agent/v1/plugins/catalog` | Section picker: plugin blocks and the site defaults for a new section. |
 | [`list_page_types`](#list_page_types) | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | [`search_content`](#search_content) | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | [`find_links`](#find_links) | content | read | `GET /agent/v1/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -218,6 +219,17 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | [`admin_undo_change`](#admin_undo_change) | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
+| [`list_templates`](#list_templates) | design | read | `GET /agent/v1/manage/templates` | List page types as the builder does, with live and unpublished flags. |
+| [`list_template_versions`](#list_template_versions) | design | read | `GET /agent/v1/manage/templates/{template_id}/versions` | List saved versions of one page type. |
+| [`list_component_styles`](#list_component_styles) | design | read | `GET /agent/v1/manage/component-styles` | List section types with the site CSS and defaults from the Sections screen. |
+| [`embed_screen`](#embed_screen) | site_ops | read | `GET /agent/v1/manage/embeds/screen` | The Forms screen: embeds plus which providers and hosts are allowed. |
+| [`archive_embed`](#archive_embed) | site_ops | manage | `POST /agent/v1/manage/embeds/archive` | Archive an embed. |
+| [`accept_memory`](#accept_memory) | site_admin | manage | `POST /agent/v1/manage/memory/accept` | Accept a proposed memory note. |
+| [`get_agent_alerts`](#get_agent_alerts) | site_admin | read | `GET /agent/v1/manage/agent-alerts/current` | Read the agent alert address and events. |
+| [`test_agent_alerts`](#test_agent_alerts) | site_admin | manage | `POST /agent/v1/manage/agent-alerts/test` | Send one test agent alert. |
+| [`list_ai_models`](#list_ai_models) | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
+| [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
+| [`install_plugin_archive`](#install_plugin_archive) | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 
 ## get_site
 
@@ -554,6 +566,28 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `components[]` with `type`, `purpose`, `use_when`, `avoid_when`, `good_example_props`, `props_schema`. A plugin also has `trust` (Official or Self-installed). `site_css`/`site_defaults` when the site set them (set_component_style). Its `purpose` is the package describe when there is no core guide. Summary: `type`, `label`, `category`, `purpose`, `trust`, `fields` (* = required).
 Example: {"detail":"summary"}
+```
+
+## plugin_catalog
+
+**Section picker: plugin blocks and the site defaults for a new section.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/plugins/catalog`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Section picker: plugin blocks and the site defaults for a new section. What the builder shows when someone adds a section. list_components is the props catalogue. list_plugins is what is installed.
+Use when: You need the add-section picker, including plugin blocks and site defaults.
+Not when: You need a section's props: list_components. You need installed plugins: list_plugins.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `blocks` and `defaults`.
+Example: {}
 ```
 
 ## list_page_types
@@ -2271,7 +2305,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 24,000 characters; the raw text can be at most 200,000. |
+| `text` | string | yes | The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most 9,000 characters; the raw text can be at most 200,000. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
 
 ### Description sent to the AI
@@ -4029,6 +4063,268 @@ Who: Draft tokens (not read-only). Needs the same right the owner has in the bui
 Returns: `undoChangeId`, `published`, `pagesTakenOffline`, `original`.
 Errors: forbidden: Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes. conflict: Later publishes touched the same pages; roll the site back or edit anew.
 Example: {"change_id":"chg_01K...","reason":"The owner asked to reverse that agent publish."}
+```
+
+## list_templates
+
+**List page types as the builder does, with live and unpublished flags.**
+
+Group: design. Kind: read. REST: `GET /agent/v1/manage/templates`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List page types as the builder does, with live and unpublished flags. list_page_types is the rules an agent uses to build a page. This is the page-type list on the builder screen: id, key, label, and whether it is live or has a draft.
+Use when: You need the builder's page-type list, including unpublished drafts.
+Not when: You need which sections a type allows: list_page_types.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`.
+Example: {}
+```
+
+## list_template_versions
+
+**List saved versions of one page type.**
+
+Group: design. Kind: read. REST: `GET /agent/v1/manage/templates/{template_id}/versions`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `template_id` | string (max 80 chars) | yes | The page type id from list_templates. |
+
+### Description sent to the AI
+
+```text
+List saved versions of one page type. The history rail for a page type. list_brand_versions is the brand, not a page type.
+Use when: The person asks what a page type used to allow.
+Not when: You want the brand history: list_brand_versions.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`.
+Example: {"template_id":"tpl_01K..."}
+```
+
+## list_component_styles
+
+**List section types with the site CSS and defaults from the Sections screen.**
+
+Group: design. Kind: read. REST: `GET /agent/v1/manage/component-styles`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List section types with the site CSS and defaults from the Sections screen. list_components is the agent catalogue (purpose, props schema). This is the Sections screen: each type's saved CSS, defaults and sample.
+Use when: Before set_component_style, to see the CSS and defaults already saved.
+Not when: You need a section's props schema: list_components.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `components`.
+Example: {}
+```
+
+## embed_screen
+
+**The Forms screen: embeds plus which providers and hosts are allowed.**
+
+Group: site_ops. Kind: read. REST: `GET /agent/v1/manage/embeds/screen`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+The Forms screen: embeds plus which providers and hosts are allowed. list_embeds is the registered embeds. This also returns the allowed providers, extra hosts and whether any host is allowed.
+Use when: You need the Forms screen, not only the embed ids.
+Not when: You only need an embed id: list_embeds.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `items`, `allowedProviders`, `embedHosts`, `embedAnyHost`.
+Example: {}
+```
+
+## archive_embed
+
+**Archive an embed.**
+
+Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/archive`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `embed_id` | string (max 80 chars) | yes | The embed id from list_embeds or embed_screen. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Archive an embed. Soft-deletes a registered embed. It leaves the list. Undo puts it back.
+Use when: The person asked to archive a form or embed.
+Not when: You want to register one: create_embed.
+Effect: LIVE. The embed is archived. Undo restores it.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_embeds" closes it.
+Returns: `ok`.
+Example: {"embed_id":"emb_01K...","reason":"The owner retired that form."}
+```
+
+## accept_memory
+
+**Accept a proposed memory note.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/memory/accept`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `memory_id` | string (max 80 chars) | yes | The memory id from list_memory. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Accept a proposed memory note. Turns a proposal into an active note. A person can accept their own user note. A site note needs an admin.
+Use when: A proposed note should become part of the assistant's memory.
+Not when: You want to add a note: add_memory. You want to remove one: delete_memory.
+Effect: LIVE. The note becomes active. Undo returns it to proposed.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_memory" closes it.
+Returns: `entry`.
+Example: {"memory_id":"mem_01K...","reason":"The owner accepted this note."}
+```
+
+## get_agent_alerts
+
+**Read the agent alert address and events.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/agent-alerts/current`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Read the agent alert address and events. The Settings alert form: address, events, and whether a secret is set. The secret itself is not returned.
+Use when: Before set_agent_alerts, to see what is configured.
+Not when: You want to change it: set_agent_alerts.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: The alert view.
+Example: {}
+```
+
+## test_agent_alerts
+
+**Send one test agent alert.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agent-alerts/test`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Send one test agent alert. Queues one test delivery to the configured address. Nothing is stored that undo can restore.
+Use when: The person wants to see an alert arrive.
+Not when: No address is set yet: set_agent_alerts first.
+Effect: Sends a test alert. Not undoable.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_settings" closes it.
+Returns: `queued` and `jobId`, or an error when no address is set.
+Example: {"reason":"The owner asked to test alerts."}
+```
+
+## list_ai_models
+
+**List AI models for the Settings picker.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/ai/models`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+List AI models for the Settings picker. The model ids the Settings screen offers. Not the model the site is using this minute: that is in settings.
+Use when: The person asks which models they can pick.
+Not when: You want the current settings: get_settings.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: The model list.
+Example: {}
+```
+
+## update_backup_settings
+
+**Update the backup folder and encryption.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `dir` | any | no | Backup folder. Null clears it. |
+| `encrypt` | boolean | no | Encrypt backup archives. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.
+Use when: The person asked to change where backups go, or whether they are encrypted.
+Not when: You want a backup now: create_backup. You want the key: that stays in the builder.
+Effect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_backups" closes it.
+Returns: The backup status.
+Example: {"encrypt":true,"reason":"The owner asked for encrypted backups."}
+```
+
+## install_plugin_archive
+
+**Install a plugin from a .tar.gz you send.**
+
+Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/install-archive`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `archive_base64` | string | yes | The plugin .tar.gz, base64, without a data: prefix. |
+| `signature_base64` | string | no | Detached signature, base64. Leave out when the archive is unsigned. |
+| `trust_scripts` | boolean | no | True only once the person agrees this plugin may run its own JavaScript on the public site. |
+| `confirm_origins` | boolean | no | True once the person agrees to the external addresses the plugin asks for. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in one or two plain sentences of your own. Recorded in the audit log. Never put a secret or website text here. |
+
+### Description sent to the AI
+
+```text
+Install a plugin from a .tar.gz you send. The builder uploads the file as multipart. A token sends the same bytes base64. Undo removes the plugin.
+Use when: The person gave you a plugin archive.
+Not when: It is in the plugin repository: install_plugin_from_repository.
+Effect: LIVE. The plugin is installed. Undo removes it.
+Who: Draft tokens (not read-only). Needs the same right the owner has in the builder; only an owner deny rule for "manage_plugins" closes it.
+Returns: The install result.
+Example: {"archive_base64":"H4sIAAAAAAAA","reason":"The owner gave you this plugin archive."}
 ```
 
 ## Errors

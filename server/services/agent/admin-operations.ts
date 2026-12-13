@@ -61,6 +61,11 @@ import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { updateTokenUndo } from './undo-tokens'
 import { inviteUserUndo, setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
 import { GuiContent } from './gui-content'
+import { GuiAdmin } from './gui-admin'
+import { GuiBrand } from './gui-brand'
+import { GuiInfra } from './gui-infra'
+import { GuiPlugins } from './gui-plugins'
+import { GuiSite } from './gui-site-ops'
 import { agentPrincipal } from './principal'
 import { deletePageUndo } from './undo-pages'
 import { unpublishPageUndo } from './undo-unpublish'
@@ -69,15 +74,18 @@ import {
   publishBrandUndo,
   rejectSoulProposalUndo,
   setAgentAlertsUndo,
+  updateBackupSettingsUndo,
   updateSettingsUndo,
   updateSoulUndo,
 } from './undo-settings-brand'
 import {
+  archiveEmbedUndo,
   createEmbedUndo,
   createRedirectUndo,
   deleteRedirectUndo,
   publishPageTypeUndo,
 } from './undo-page-types-redirects-embeds'
+import { acceptMemoryUndo } from './undo-memory'
 import {
   decidePluginUndo,
   installPluginUndo,
@@ -1143,6 +1151,116 @@ export const ADMIN_OPERATIONS: Operation[] = [
       forbidden: 'Only an admin (settings.manage) may call this. Publishers use undo_change on their own changes.',
       conflict: 'Later publishes touched the same pages; roll the site back or edit anew.',
     },
+  }),
+
+  // Builder screens that list_page_types, list_components, list_embeds and list_plugins do not cover.
+  m({
+    name: 'list_templates', action: 'manage_brand', read: true, path: '/manage/templates', input: none,
+    run: (ctx, agent) => GuiBrand.listTemplates(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'List page types as the builder does, with live and unpublished flags.',
+    what: 'list_page_types is the rules an agent uses to build a page. This is the page-type list on the builder screen: id, key, label, and whether it is live or has a draft.',
+    use: 'You need the builder\'s page-type list, including unpublished drafts.', not: 'You need which sections a type allows: list_page_types.',
+    returns: '`items`.', example: {},
+  }),
+  m({
+    name: 'list_template_versions', action: 'manage_brand', read: true, path: '/manage/templates/{template_id}/versions',
+    input: z.object({ template_id: ident('The page type id from list_templates.', 'tpl_01K...') }).strict(),
+    run: (ctx, agent, input) => GuiBrand.listTemplateVersions(ctx, agentPrincipal(agent, 'rest'), input),
+    summary: 'List saved versions of one page type.',
+    what: 'The history rail for a page type. list_brand_versions is the brand, not a page type.',
+    use: 'The person asks what a page type used to allow.', not: 'You want the brand history: list_brand_versions.',
+    returns: '`items`.', example: { template_id: 'tpl_01K...' },
+  }),
+  m({
+    name: 'list_component_styles', action: 'manage_brand', read: true, path: '/manage/component-styles', input: none,
+    run: (ctx, agent) => GuiPlugins.listComponents(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'List section types with the site CSS and defaults from the Sections screen.',
+    what: 'list_components is the agent catalogue (purpose, props schema). This is the Sections screen: each type\'s saved CSS, defaults and sample.',
+    use: 'Before set_component_style, to see the CSS and defaults already saved.', not: 'You need a section\'s props schema: list_components.',
+    returns: '`components`.', example: {},
+  }),
+  m({
+    name: 'embed_screen', action: 'manage_embeds', read: true, path: '/manage/embeds/screen', input: none,
+    run: (ctx, agent) => GuiSite.embedScreen(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'The Forms screen: embeds plus which providers and hosts are allowed.',
+    what: 'list_embeds is the registered embeds. This also returns the allowed providers, extra hosts and whether any host is allowed.',
+    use: 'You need the Forms screen, not only the embed ids.', not: 'You only need an embed id: list_embeds.',
+    returns: '`items`, `allowedProviders`, `embedHosts`, `embedAnyHost`.', example: {},
+  }),
+  m({
+    name: 'archive_embed', action: 'manage_embeds', path: '/manage/embeds/archive', undo: archiveEmbedUndo,
+    input: z.object({ embed_id: ident('The embed id from list_embeds or embed_screen.', 'emb_01K...'), reason }).strict(),
+    run: (ctx, agent, input) => GuiSite.archiveEmbed(ctx, agentPrincipal(agent, 'rest'), { embed_id: input.embed_id }),
+    summary: 'Archive an embed.', what: 'Soft-deletes a registered embed. It leaves the list. Undo puts it back.',
+    use: 'The person asked to archive a form or embed.', not: 'You want to register one: create_embed.',
+    effect: 'LIVE. The embed is archived. Undo restores it.', returns: '`ok`.',
+    example: { embed_id: 'emb_01K...', reason: 'The owner retired that form.' },
+  }),
+  m({
+    name: 'accept_memory', action: 'manage_memory', path: '/manage/memory/accept', undo: acceptMemoryUndo,
+    input: z.object({ memory_id: ident('The memory id from list_memory.', 'mem_01K...'), reason }).strict(),
+    run: (ctx, agent, input) => GuiSite.acceptMemory(ctx, agentPrincipal(agent, 'rest'), { memory_id: input.memory_id }),
+    summary: 'Accept a proposed memory note.', what: 'Turns a proposal into an active note. A person can accept their own user note. A site note needs an admin.',
+    use: 'A proposed note should become part of the assistant\'s memory.', not: 'You want to add a note: add_memory. You want to remove one: delete_memory.',
+    effect: 'LIVE. The note becomes active. Undo returns it to proposed.', returns: '`entry`.',
+    example: { memory_id: 'mem_01K...', reason: 'The owner accepted this note.' },
+  }),
+  m({
+    name: 'get_agent_alerts', action: 'manage_settings', read: true, path: '/manage/agent-alerts/current', input: none,
+    run: (ctx, agent) => GuiAdmin.getAgentAlerts(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'Read the agent alert address and events.', what: 'The Settings alert form: address, events, and whether a secret is set. The secret itself is not returned.',
+    use: 'Before set_agent_alerts, to see what is configured.', not: 'You want to change it: set_agent_alerts.',
+    returns: 'The alert view.', example: {},
+  }),
+  m({
+    name: 'test_agent_alerts', action: 'manage_settings', path: '/manage/agent-alerts/test',
+    undo: exemptUndo('External side effect: fires a test webhook; nothing durable to restore.'),
+    input: z.object({ reason }).strict(),
+    run: (ctx, agent) => GuiAdmin.testAgentAlerts(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'Send one test agent alert.', what: 'Queues one test delivery to the configured address. Nothing is stored that undo can restore.',
+    use: 'The person wants to see an alert arrive.', not: 'No address is set yet: set_agent_alerts first.',
+    effect: 'Sends a test alert. Not undoable.', returns: '`queued` and `jobId`, or an error when no address is set.',
+    example: { reason: 'The owner asked to test alerts.' },
+  }),
+  m({
+    name: 'list_ai_models', action: 'manage_settings', read: true, path: '/manage/ai/models', input: none,
+    run: (ctx, agent) => GuiAdmin.listAiModels(ctx, agentPrincipal(agent, 'rest')),
+    summary: 'List AI models for the Settings picker.', what: 'The model ids the Settings screen offers. Not the model the site is using this minute: that is in settings.',
+    use: 'The person asks which models they can pick.', not: 'You want the current settings: get_settings.',
+    returns: 'The model list.', example: {},
+  }),
+  m({
+    name: 'update_backup_settings', action: 'manage_backups', path: '/manage/backups/settings', undo: updateBackupSettingsUndo,
+    input: z.object({
+      dir: z.string().max(500).nullable().optional().meta({ description: 'Backup folder. Null clears it.' }),
+      encrypt: z.boolean().optional().meta({ description: 'Encrypt backup archives.' }),
+      reason,
+    }).strict(),
+    run: (ctx, agent, input) => GuiSite.backupSettings(ctx, agentPrincipal(agent, 'rest'), { dir: input.dir, encrypt: input.encrypt }),
+    summary: 'Update the backup folder and encryption.', what: 'Saves install-wide backup settings. The same save as Settings, Backups.',
+    use: 'The person asked to change where backups go, or whether they are encrypted.', not: 'You want a backup now: create_backup. You want the key: that stays in the builder.',
+    effect: 'LIVE. Settings change at once. Undo restores the previous folder and encryption flag.', returns: 'The backup status.',
+    example: { encrypt: true, reason: 'The owner asked for encrypted backups.' },
+  }),
+  m({
+    name: 'install_plugin_archive', action: 'manage_plugins', path: '/manage/plugins/install-archive', undo: installPluginUndo,
+    input: z.object({
+      archive_base64: z.string().min(1).meta({ description: 'The plugin .tar.gz, base64, without a data: prefix.' }),
+      signature_base64: z.string().min(1).optional().meta({ description: 'Detached signature, base64. Leave out when the archive is unsigned.' }),
+      trust_scripts: z.boolean().optional().meta({ description: 'True only once the person agrees this plugin may run its own JavaScript on the public site.' }),
+      confirm_origins: z.boolean().optional().meta({ description: 'True once the person agrees to the external addresses the plugin asks for.' }),
+      reason,
+    }).strict(),
+    run: (ctx, agent, input) => GuiInfra.installPluginArchive(ctx, agentPrincipal(agent, 'rest'), {
+      archive: Buffer.from(input.archive_base64, 'base64'),
+      signature: input.signature_base64 ? Buffer.from(input.signature_base64, 'base64') : null,
+      trustScripts: input.trust_scripts,
+      confirmOrigins: input.confirm_origins,
+    }),
+    summary: 'Install a plugin from a .tar.gz you send.', what: 'The builder uploads the file as multipart. A token sends the same bytes base64. Undo removes the plugin.',
+    use: 'The person gave you a plugin archive.', not: 'It is in the plugin repository: install_plugin_from_repository.',
+    effect: 'LIVE. The plugin is installed. Undo removes it.', returns: 'The install result.',
+    example: { archive_base64: 'H4sIAAAAAAAA', reason: 'The owner gave you this plugin archive.' },
   }),
 ]
 

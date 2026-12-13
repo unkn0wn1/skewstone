@@ -48,7 +48,16 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   remove_plugin_data: 'plugin.install',
   decide_plugin: 'plugin.install',
   list_embeds: 'embed.read',
+  embed_screen: 'embed.read',
   create_embed: 'embed.manage',
+  list_templates: 'template.read',
+  list_template_versions: 'template.read',
+  list_component_styles: 'template.edit',
+  install_plugin_archive: 'plugin.install',
+  // Section picker for any signed-in person. The handler does not check a content role.
+  plugin_catalog: null,
+  // A person accepts their own user note. Site notes still need an admin, inside the handler.
+  accept_memory: null,
   unpublish_page: 'page.unpublish',
   list_page_versions: 'page.read',
   // Bin Restore finds the delete snapshot by page id. undo_change only undoes a change the caller owns.

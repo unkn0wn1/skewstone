@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **144** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **156** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **144** o
 | `GET` | `/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | `POST` | `/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `GET` | `/components` | The section types a page can be built from, with guidance and the exact props of each. |
+| `GET` | `/plugins/catalog` | Section picker: plugin blocks and the site defaults for a new section. |
 | `GET` | `/page-types` | The page types (templates) and which sections each allows or requires. |
 | `GET` | `/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | `GET` | `/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -152,5 +153,16 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **144** o
 | `GET` | `/manage/job` | Check a background job (a backup, a publish, an email). |
 | `POST` | `/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `POST` | `/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
+| `GET` | `/manage/templates` | List page types as the builder does, with live and unpublished flags. |
+| `GET` | `/manage/templates/{template_id}/versions` | List saved versions of one page type. |
+| `GET` | `/manage/component-styles` | List section types with the site CSS and defaults from the Sections screen. |
+| `GET` | `/manage/embeds/screen` | The Forms screen: embeds plus which providers and hosts are allowed. |
+| `POST` | `/manage/embeds/archive` | Archive an embed. |
+| `POST` | `/manage/memory/accept` | Accept a proposed memory note. |
+| `GET` | `/manage/agent-alerts/current` | Read the agent alert address and events. |
+| `POST` | `/manage/agent-alerts/test` | Send one test agent alert. |
+| `GET` | `/manage/ai/models` | List AI models for the Settings picker. |
+| `POST` | `/manage/backups/settings` | Update the backup folder and encryption. |
+| `POST` | `/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 
 The same operations are the tools in [Tools](/reference/tools). Nothing here is copied by hand.

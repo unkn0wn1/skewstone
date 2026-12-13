@@ -197,7 +197,7 @@ With a signed-in token, `tools/list` is role- and deny-filtered with the same `c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 144 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 156 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `errors`, and `sitebuilder://you` (its own live permissions).
 - `get_site.personality` and `sitebuilder://soul` are the tone of voice (comments stripped). `get_soul` reads the full text; `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`.
@@ -293,11 +293,11 @@ We design for models with at least 256k tokens of context, and keep everything a
 | Item | Budget (tokens) | Today |
 | --- | --- | --- |
 | Server instructions | 3,000 | about 8,200 characters |
-| Tool list (`tools/list`: names, descriptions, schemas) | 93,000 | about 278,000 characters |
+| Tool list (`tools/list`: names, descriptions, schemas) | 98,000 | about 291,000 characters |
 | Guides and recipes | 15,000 | about 42,000 characters |
 | Rules (`get_site` with a token's rules) | 9,000 | rules are refused on save above 18,000 characters |
 | Behaviours | 0 | spent on the tool list |
-| soul.md (AI personality) | 8,000 | Settings, AI personality; saves over 24,000 characters (comments not counted) are refused |
+| soul.md (AI personality) | 3,000 | Settings, AI personality; saves over 9,000 characters (comments not counted) are refused |
 | Headroom | 0 | spent on the tool list |
 
 Some clients cut text shorter than this. Claude Code keeps 2,048 characters of each tool description and of the server instructions, and Codex keeps about 1,000 bytes of a tool description for plugin-installed servers. So every tool description stays within 2,048 characters, its first line (what the tool is and does) within 1,000 bytes, and the server instructions open with a short ESSENTIALS block that stands alone within 2,048 characters. The full instructions are also the resource `sitebuilder://guide/instructions`.
