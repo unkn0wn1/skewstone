@@ -156,6 +156,7 @@ const aiFor = ref<UserItem | null>(null)
           <FwbTableCell>
             <select
               class="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm"
+              :aria-label="`Role for ${item.name}`"
               :value="item.role"
               :disabled="item.id === me?.id"
               @change="changeRole(item, ($event.target as HTMLSelectElement).value)"

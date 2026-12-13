@@ -19,21 +19,6 @@ function selector(target: NodeResult['target']): string {
   return target.flat().join(' ')
 }
 
-// #106: the role <select> in each Settings › Users row has no accessible name.
-// Axe names that control ".px-2", so match the element, not the generated selector.
-// Drop only select-name on those controls. The labelled invite Role field stays in the run.
-function isUsersRoleSelect(node: NodeResult): boolean {
-  return node.html.startsWith('<select') && node.html.includes('px-2 py-1 text-sm')
-}
-
-function withoutUsersRoleSelect(violations: Result[]): Result[] {
-  return violations.flatMap((violation) => {
-    if (violation.id !== 'select-name') return [violation]
-    const nodes = violation.nodes.filter((node) => !isUsersRoleSelect(node))
-    return nodes.length ? [{ ...violation, nodes }] : []
-  })
-}
-
 function serious(violations: Result[]): Result[] {
   return violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
 }
@@ -47,19 +32,12 @@ function describe(violations: Result[]): string {
     .join('\n')
 }
 
-function roleSelectNodes(violations: Result[]): number {
-  return violations.filter((violation) => violation.id === 'select-name').reduce((count, violation) => count + violation.nodes.length, 0)
-}
-
-async function check(page: Page, label: string, opts?: { usersRoleSelect?: boolean }) {
+async function check(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(tags).analyze()
-  const violations = opts?.usersRoleSelect ? withoutUsersRoleSelect(results.violations) : results.violations
-  const blocked = serious(violations)
-  const noted = violations.filter((violation) => violation.impact !== 'serious' && violation.impact !== 'critical')
+  const blocked = serious(results.violations)
+  const noted = results.violations.filter((violation) => violation.impact !== 'serious' && violation.impact !== 'critical')
   const notedIds = [...new Set(noted.map((violation) => violation.id))]
-  const excluded = opts?.usersRoleSelect ? roleSelectNodes(results.violations) - roleSelectNodes(violations) : 0
-  const exclusion = excluded ? `; excluded ${excluded} select-name on the role select (#106)` : ''
-  console.log(`axe admin/${label}: ${blocked.length} serious/critical; ${noted.length} moderate/minor${notedIds.length ? ` (${notedIds.join(', ')})` : ''}${exclusion}`)
+  console.log(`axe admin/${label}: ${blocked.length} serious/critical; ${noted.length} moderate/minor${notedIds.length ? ` (${notedIds.join(', ')})` : ''}`)
   expect(describe(blocked), 'serious/critical axe violations').toBe('')
 }
 
@@ -92,7 +70,7 @@ test('settings users', async ({ page }) => {
   await page.goto('/settings/users')
   await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
   await expect(page.locator('table select').first()).toBeVisible()
-  await check(page, 'settings-users', { usersRoleSelect: true })
+  await check(page, 'settings-users')
 })
 
 test('media', async ({ page }) => {

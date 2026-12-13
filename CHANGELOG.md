@@ -6,6 +6,7 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 ## Unreleased
 
 - Sidebar group labels and the Add-panel section counts meet contrast. The page preview can be focused, so the keyboard can scroll it.
+- **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).
 
 ## v0.2.0 (2026-12-13)
 

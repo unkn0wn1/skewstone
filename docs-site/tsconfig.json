@@ -1,0 +1,3 @@
+{
+  // Vite walks up from the theme and would parse the Nuxt solution tsconfig, which references generated .nuxt files.
+}

@@ -27,6 +27,22 @@ jobs:
       - run: npm run typecheck
       - run: npx vitest run
 
+  docs:
+    name: docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      # Only the docs site is installed, so this fails if the build needs generated .nuxt files.
+      - run: npm ci --prefix docs-site
+      - run: npm --prefix docs-site run build
+      - run: test ! -d .nuxt
+
   api:
     name: API tests
     runs-on: ubuntu-latest
