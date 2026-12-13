@@ -82,18 +82,23 @@ const ROUTES: Route[] = OPERATIONS.filter((o) => onSurface(o, 'rest')).map((op) 
   return { op, re: new RegExp(`^${src}$`), params }
 })
 
+/** More literal text, and fewer parameters, wins. So GET /media/imports is not get_media with id "imports". */
+function specificity(pathTemplate: string): number {
+  const params = (pathTemplate.match(/\{/g) ?? []).length
+  return pathTemplate.replace(/\{[^}]+\}/g, '').length - params * 1000
+}
+
 export function matchRoute(method: string, path: string): { op: Operation; params: Record<string, string> } | 'wrong-method' | null {
-  let other = false
-  for (const r of ROUTES) {
+  const hits = ROUTES.flatMap((r) => {
     const m = r.re.exec(path)
-    if (!m) continue
-    if (r.op.method !== method) {
-      other = true
-      continue
-    }
-    return { op: r.op, params: Object.fromEntries(r.params.map((p, i) => [p, decodeURIComponent(m[i + 1]!)])) }
-  }
-  return other ? 'wrong-method' : null
+    return m ? [{ r, m, score: specificity(r.op.path) }] : []
+  })
+  if (hits.length === 0) return null
+  const top = Math.max(...hits.map((h) => h.score))
+  const best = hits.filter((h) => h.score === top)
+  const hit = best.find((h) => h.r.op.method === method)
+  if (!hit) return 'wrong-method'
+  return { op: hit.r.op, params: Object.fromEntries(hit.r.params.map((p, i) => [p, decodeURIComponent(hit.m[i + 1]!)])) }
 }
 
 export async function runRest(event: H3Event, agent: SignedInAgent, ctx: ServiceCtx, op: Operation, params: Record<string, string>) {

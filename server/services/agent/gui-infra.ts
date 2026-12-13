@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
 import type { ServiceCtx } from '../context'
-import { forbidden } from '../errors'
+import { AppError, forbidden } from '../errors'
 import {
   approveCrop,
   cropInputSchema,
@@ -76,10 +76,18 @@ export const GuiInfraI = {
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   uploadMedia: z.object({ filename: z.string().min(1).max(260), data: buffer }).strict(),
-  updateMedia: z
+  setAltText: z
     .object({
       media_id: z.string().trim().min(1).max(80),
-      ...mediaPatchSchema.shape,
+      alt: mediaPatchSchema.shape.alt,
+      decorative: mediaPatchSchema.shape.decorative,
+    })
+    .strict(),
+  setFocalPoint: z
+    .object({
+      media_id: z.string().trim().min(1).max(80),
+      focalX: mediaPatchSchema.shape.focalX,
+      focalY: mediaPatchSchema.shape.focalY,
     })
     .strict(),
   approveCrop: z
@@ -142,17 +150,24 @@ export const GuiInfra = {
       pageSize: input.pageSize ?? 25,
     })
   },
-  getMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.getMedia>) => {
+  getMedia: (ctx: ServiceCtx, principal: Principal, input: { media_id?: string; mediaId?: string }) => {
     need(principal, 'page.read', 'read media')
-    return getMedia(ctx, input.media_id)
+    return getMedia(ctx, inputId(input, ['mediaId', 'media_id']))
   },
   uploadMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.uploadMedia>) => {
     need(principal, 'media.upload', 'upload media')
     return uploadMedia(ctx, principal.actor, { filename: input.filename, data: input.data, mediaDir: mediaDir(ctx) })
   },
-  updateMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.updateMedia>) => {
-    const { media_id, ...patch } = input
-    return { media: updateMedia(ctx, principal.actor, media_id, patch) }
+  setAltText: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.setAltText>) => {
+    if (!input.decorative && !input.alt) throw new AppError('validation_failed', 'Give alt text, or set decorative: true.', [{ path: 'alt', message: 'Required unless decorative.' }])
+    const row = updateMedia(ctx, principal.actor, input.media_id, input.decorative ? { decorative: true, alt: null } : { decorative: false, alt: input.alt! })
+    return { media: row }
+  },
+  setFocalPoint: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.setFocalPoint>) => {
+    const patch: { focalX?: number | null; focalY?: number | null } = {}
+    if (input.focalX !== undefined) patch.focalX = input.focalX
+    if (input.focalY !== undefined) patch.focalY = input.focalY
+    return { media: updateMedia(ctx, principal.actor, input.media_id, patch) }
   },
   approveCrop: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.approveCrop>) => {
     const { media_id, ...crop } = input

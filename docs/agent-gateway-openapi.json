@@ -4844,7 +4844,7 @@
       "get": {
         "operationId": "list_media",
         "summary": "List photos, videos, documents and fonts in the media library, newest first.",
-        "description": "List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.\nUse when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.\nNot when: You need the photos on one page: get_page shows them in its sections.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.\nExample: {\"search\":\"dog\"}",
+        "description": "List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.\nUse when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.\nNot when: You need the photos on one page: get_page shows them in its sections. You need crops or which pages use one file: get_media.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.\nExample: {\"search\":\"dog\"}",
         "tags": [
           "Read"
         ],
@@ -4958,6 +4958,72 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/media/{media_id}": {
+      "get": {
+        "operationId": "get_media",
+        "summary": "Read one library file: its metadata, crops and which pages use it.",
+        "description": "Read one library file: its metadata, crops and which pages use it. The builder inspector. list_media does not return crops or which pages use the file. This does.\nUse when: You need the crop rectangles, the renditions, or which pages use a file.\nNot when: You only need an id to put in a section: list_media.\nFirst: list_media, for the media_id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `media`, `preview`, `renditions`, `crops` and `usedOn`.\nErrors: not_found: No file has that id. forbidden: You may not read media.\nExample: {\"media_id\":\"med_01KABCDEFGHJKMNPQRSTVWXYZ0\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`media`, `preview`, `renditions`, `crops` and `usedOn`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "media_id": "med_01KABCDEFGHJKMNPQRSTVWXYZ0"
+        },
+        "parameters": [
+          {
+            "name": "media_id",
+            "in": "path",
+            "required": true,
+            "description": "The media_id from list_media.",
+            "schema": {
+              "type": "string"
             }
           }
         ]

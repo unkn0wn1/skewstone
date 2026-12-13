@@ -23,6 +23,8 @@
 // 27,000). Measured tool list 273.0k chars against the 89k cap.
 // Revised 13 Dec 2026: admin change screens took 1k into toolList from the soul cap (27,000 characters down
 // to 24,000). Measured tool list 276.6k chars against the 92k cap.
+// Revised 13 Dec 2026: get_media fit in the 93k tool-list cap. Measured tool list 277.9k of 279k characters
+// (about 1.1k to spare). The next tool needs a move from the soul cap.
 // Measured tool list about 257.5k chars against the previous 85k-token cap. get_site at the rules cap is 26.3k of 30k.
 // Decided 22 Nov 2026: target models have at least 256k tokens of context, and everything an agent loads from us
 // (server instructions, the tool list, guides and recipes, its rules, behaviours and soul.md) must fit in 128k tokens,

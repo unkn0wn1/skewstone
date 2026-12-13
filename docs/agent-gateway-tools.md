@@ -113,6 +113,7 @@ MCP `tools/list` shows the core set by default (get_site, list_ops, describe_op)
 | [`set_header`](#set_header) | content | draft | `POST /agent/v1/edits/header` | Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. |
 | [`set_footer`](#set_footer) | content | draft | `POST /agent/v1/edits/footer` | Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. |
 | [`list_media`](#list_media) | content | read | `GET /agent/v1/media` | List photos, videos, documents and fonts in the media library, newest first. |
+| [`get_media`](#get_media) | content | read | `GET /agent/v1/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
 | [`import_media`](#import_media) | content | draft | `POST /agent/v1/media/imports` | Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). |
 | [`upload_media`](#upload_media) | content | draft | `POST /agent/v1/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded. |
 | [`set_media_focal_point`](#set_media_focal_point) | content | draft | `POST /agent/v1/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
@@ -1331,11 +1332,37 @@ Group: content. Kind: read. REST: `GET /agent/v1/media`.
 ```text
 List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.
 Use when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.
-Not when: You need the photos on one page: get_page shows them in its sections.
+Not when: You need the photos on one page: get_page shows them in its sections. You need crops or which pages use one file: get_media.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `media` (each with media_id, filename, kind, alt, decorative, width, height, status, use_in_props), `page`, `page_size`, `total`, `deleted`.
 Example: {"search":"dog"}
+```
+
+## get_media
+
+**Read one library file: its metadata, crops and which pages use it.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/media/{media_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `media_id` | string (max 80 chars) | yes | The media_id from list_media. |
+
+### Description sent to the AI
+
+```text
+Read one library file: its metadata, crops and which pages use it. The builder inspector. list_media does not return crops or which pages use the file. This does.
+Use when: You need the crop rectangles, the renditions, or which pages use a file.
+Not when: You only need an id to put in a section: list_media.
+First: list_media, for the media_id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `media`, `preview`, `renditions`, `crops` and `usedOn`.
+Errors: not_found: No file has that id. forbidden: You may not read media.
+Example: {"media_id":"med_01KABCDEFGHJKMNPQRSTVWXYZ0"}
 ```
 
 ## import_media
