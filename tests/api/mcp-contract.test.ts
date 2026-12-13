@@ -285,10 +285,12 @@ describe('MCP contract over Streamable HTTP', () => {
   })
 
   it('get_media matches a session: metadata, crops and usage', async () => {
-    const list = await admin.get('/media')
-    expect(list.status).toBe(200)
-    const mediaId = (list.body.items as { id: string }[])[0]?.id
-    expect(mediaId).toBeTruthy()
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+    const form = new FormData()
+    form.append('file', new Blob([png], { type: 'image/png' }), 'contract.png')
+    const uploaded = await admin.req('POST', '/media', undefined, { form })
+    expect(uploaded.status).toBe(200)
+    const mediaId = uploaded.body.media.id as string
     const session = await admin.get(`/media/${mediaId}`)
     expect(session.status).toBe(200)
 
