@@ -1105,7 +1105,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -1613,7 +1613,7 @@
       "get": {
         "operationId": "get_change",
         "summary": "One change: its state and what it does.",
-        "description": "One change: its state and what it does. Returns the change as edit tools do: status, per-target diff, what publishing would do, and next steps. Also brings its status up to date (for example from publishing to published).\nUse when: After publish_change, to check whether it is live yet. To re-read a change before deciding.\nNot when: You have not made a change yet.\nFirst: A change id from an edit tool or list_changes.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "One change: its state and what it does. Returns the change as edit tools do: status, per-target diff, what publishing would do, and next steps. Also brings its status up to date (for example from publishing to published).\nUse when: After publish_change, to check whether it is live yet. To re-read a change before deciding.\nNot when: You have not made a change yet.\nFirst: A change id from an edit tool or list_changes.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Read"
         ],
@@ -1624,7 +1624,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1679,7 +1679,7 @@
       "get": {
         "operationId": "preview_change",
         "summary": "Show exactly what an open change would do, and whether a rule would refuse it. Changes nothing.",
-        "description": "Show exactly what an open change would do, and whether a rule would refuse it. Changes nothing. Re-checks the change against the live site: the diff per page or site part, the problems that would block it, and whether a deny rule on your token would refuse it (`goes_live` or `refused`, with reasons).\nUse when: Before publish_change, every time. To show the person what is about to happen.\nNot when: The change is no longer open.\nFirst: An open change.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "Show exactly what an open change would do, and whether a rule would refuse it. Changes nothing. Re-checks the change against the live site: the diff per page or site part, the problems that would block it, and whether a deny rule on your token would refuse it (`goes_live` or `refused`, with reasons).\nUse when: Before publish_change, every time. To show the person what is about to happen.\nNot when: The change is no longer open.\nFirst: An open change.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Read"
         ],
@@ -1690,7 +1690,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1745,7 +1745,7 @@
       "post": {
         "operationId": "edit_text",
         "summary": "Replace words on one page, or everywhere on the site.",
-        "description": "Replace words on one page, or everywhere on the site. Finds the exact words (case-sensitive by default) in headings, paragraphs, buttons, captions and the other text of sections, and the menu, header, footer and banner when `everywhere` is true, and replaces them. Formatting and links around the words are kept.\nUse when: A phone number, name, date, price or sentence must change. Updating a policy where one phrase changes.\nNot when: You are adding a whole new paragraph or section of text: use insert_rich_text. You are changing or removing a link address: use replace_link or remove_link; the words on the link are not the address. The words are split by bold or a link: change each part, or use insert_rich_text or edit_component.\nFirst: Run search_content so you know the real count and wording. Say where: page_id or path, or everywhere: true with expected_matches.\nEffect: Replaces text in the matching places. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.\nExample: {\"find\":\"0161 496 0000\",\"replace\":\"0161 496 0123\",\"everywhere\":true,\"expected_matches\":4,\"reason\":\"The owner said the office phone number changed.\"}",
+        "description": "Replace words on one page, or everywhere on the site. Finds the exact words (case-sensitive by default) in headings, paragraphs, buttons, captions and the other text of sections, and the menu, header, footer and banner when `everywhere` is true, and replaces them. Formatting and links around the words are kept.\nUse when: A phone number, name, date, price or sentence must change. Updating a policy where one phrase changes.\nNot when: You are adding a whole new paragraph or section of text: use insert_rich_text. You are changing or removing a link address: use replace_link or remove_link; the words on the link are not the address. The words are split by bold or a link: change each part, or use insert_rich_text or edit_component.\nFirst: Run search_content so you know the real count and wording. Say where: page_id or path, or everywhere: true with expected_matches.\nEffect: Replaces text in the matching places. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nErrors: no_matches: The words do not appear exactly as given. Run search_content (it ignores case) and copy the real wording. match_count_mismatch: Look at `error.found`. If the count is right, call again with that expected_matches. invalid_state: A page in the way is being published. Wait, or pass skip_blocked: true and tell the person which pages were skipped.\nExample: {\"find\":\"0161 496 0000\",\"replace\":\"0161 496 0123\",\"everywhere\":true,\"expected_matches\":4,\"reason\":\"The owner said the office phone number changed.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -1756,7 +1756,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -1874,7 +1874,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -1903,7 +1903,7 @@
       "post": {
         "operationId": "remove_link",
         "summary": "Take a link down: remove every link to an address on a page or the whole site.",
-        "description": "Take a link down: remove every link to an address on a page or the whole site. Finds links to the address (in rich text, buttons, menu items, header, footer, banner and cards) and removes them. A link in rich text becomes plain text. An optional button or link is removed. A menu item is removed. A link that a section cannot do without (for example the required button of a call-to-action) is NOT removed; it is listed in `could_not_remove` with what to do.\nUse when: The person says \"take this link down\", \"remove the link to X\", \"that partner is gone\". A page or site you linked to no longer exists.\nNot when: The link should point somewhere else: use replace_link. You want to delete a whole section or page: use remove_component. Agents cannot delete pages. You are removing the words as well: use edit_text.\nFirst: Run find_links and pass its `total` as expected_matches. Choose `match`: \"exact\" for one address, \"domain\" for a whole site.\nEffect: Removes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"remove_link\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.could_not_remove` lists links left in place and `result.complete` says whether every link went.\nErrors: validation_failed: Some links cannot be removed on their own. Read `could_not_remove`. Remove the section (remove_component), remove the menu item (remove_menu_item), or point the link elsewhere (replace_link). Or call again with skip_unremovable: true to remove the rest and tell the person about these. no_matches: No link matches. Run find_links with other match settings.\nExample: {\"url\":\"https://old-partner.example.org/\",\"match\":\"domain\",\"everywhere\":true,\"expected_matches\":5,\"reason\":\"The owner asked at 3am to take down all links to the old partner.\"}",
+        "description": "Take a link down: remove every link to an address on a page or the whole site. Finds links to the address (in rich text, buttons, menu items, header, footer, banner and cards) and removes them. A link in rich text becomes plain text. An optional button or link is removed. A menu item is removed. A link that a section cannot do without (for example the required button of a call-to-action) is NOT removed; it is listed in `could_not_remove` with what to do.\nUse when: The person says \"take this link down\", \"remove the link to X\", \"that partner is gone\". A page or site you linked to no longer exists.\nNot when: The link should point somewhere else: use replace_link. You want to delete a whole section or page: use remove_component. Agents cannot delete pages. You are removing the words as well: use edit_text.\nFirst: Run find_links and pass its `total` as expected_matches. Choose `match`: \"exact\" for one address, \"domain\" for a whole site.\nEffect: Removes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"remove_link\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.could_not_remove` lists links left in place and `result.complete` says whether every link went.\nErrors: validation_failed: Some links cannot be removed on their own. Read `could_not_remove`. Remove the section (remove_component), remove the menu item (remove_menu_item), or point the link elsewhere (replace_link). Or call again with skip_unremovable: true to remove the rest and tell the person about these. no_matches: No link matches. Run find_links with other match settings.\nExample: {\"url\":\"https://old-partner.example.org/\",\"match\":\"domain\",\"everywhere\":true,\"expected_matches\":5,\"reason\":\"The owner asked at 3am to take down all links to the old partner.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -1914,7 +1914,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.could_not_remove` lists links left in place and `result.complete` says whether every link went.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.could_not_remove` lists links left in place and `result.complete` says whether every link went.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2028,7 +2028,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2056,7 +2056,7 @@
       "post": {
         "operationId": "replace_link",
         "summary": "Point every link to one address at a different address.",
-        "description": "Point every link to one address at a different address. Changes where matching links go. Link text and button labels are kept. A link to a page on this site by id is turned into the new address.\nUse when: A page moved, a partner changed their address, or a donate link moved. A link cannot be removed (a required button) but is wrong.\nNot when: The link should disappear: use remove_link.\nFirst: Run find_links and pass its total as expected_matches. The new address must be a real address. Do not invent one.\nEffect: Changes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"add_link\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"url\":\"https://old.example.org/donate\",\"new_url\":\"https://new.example.org/donate\",\"everywhere\":true,\"expected_matches\":3,\"reason\":\"The partner moved their donate page.\"}",
+        "description": "Point every link to one address at a different address. Changes where matching links go. Link text and button labels are kept. A link to a page on this site by id is turned into the new address.\nUse when: A page moved, a partner changed their address, or a donate link moved. A link cannot be removed (a required button) but is wrong.\nNot when: The link should disappear: use remove_link.\nFirst: Run find_links and pass its total as expected_matches. The new address must be a real address. Do not invent one.\nEffect: Changes the links. DRAFT, inside a change, until publish_change. Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).\nWho: Draft tokens. Rule action: \"add_link\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"url\":\"https://old.example.org/donate\",\"new_url\":\"https://new.example.org/donate\",\"everywhere\":true,\"expected_matches\":3,\"reason\":\"The partner moved their donate page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2067,7 +2067,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2186,7 +2186,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2215,7 +2215,7 @@
       "post": {
         "operationId": "insert_rich_text",
         "summary": "Add paragraphs, headings or lists to a text section, written in simple markdown.",
-        "description": "Add paragraphs, headings or lists to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the paragraph that contains some words. Existing text is untouched.\nUse when: \"Update the privacy policy to say we use X\": add a paragraph or section. Adding a bullet list or a heading.\nNot when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).\nFirst: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.\nEffect: Adds the text. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.\nExample: {\"path\":\"/privacy\",\"block_id\":\"b_k3j9x2ab\",\"markdown\":\"## Analytics\\n\\nWe use Plausible analytics. It sets no cookies and does not identify you.\",\"position\":\"end\",\"reason\":\"The owner asked to add our analytics provider to the privacy policy.\"}",
+        "description": "Add paragraphs, headings or lists to a text section, written in simple markdown. Converts the markdown to the page's rich text and inserts it at the end, the start, or after the paragraph that contains some words. Existing text is untouched.\nUse when: \"Update the privacy policy to say we use X\": add a paragraph or section. Adding a bullet list or a heading.\nNot when: Changing words that are already there: use edit_text. The section is not rich text (get_page lists rich-text props).\nFirst: get_page for the block_id and to see the existing text, so you do not repeat yourself. Write only facts the person gave you. Never invent legal, medical or financial claims; mark unknowns for a person to fill in.\nEffect: Adds the text. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_text\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.\nExample: {\"path\":\"/privacy\",\"block_id\":\"b_k3j9x2ab\",\"markdown\":\"## Analytics\\n\\nWe use Plausible analytics. It sets no cookies and does not identify you.\",\"position\":\"end\",\"reason\":\"The owner asked to add our analytics provider to the privacy policy.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2226,7 +2226,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.now_reads` shows the whole section as markdown after the edit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2354,7 +2354,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2383,7 +2383,7 @@
       "post": {
         "operationId": "edit_component",
         "summary": "Change props of one section, for example a heading, button or list of cards.",
-        "description": "Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Soft guidance only: for donation forms, embeds and money data sources, say what you will change and let the person confirm first (not enforced).\nUse when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.\nNot when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS on one section: use set_block_css. A css key in props or unset is refused. Site-wide CSS or defaults for a section type: use edit_brand or set_component_style.\nFirst: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.\nEffect: Changes the section. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: validation_failed: The new props are not valid for this section. `error.fields` says which. Fix and call again.\nExample: {\"page_id\":\"pg_01K\",\"block_id\":\"b_k3j9x2ab\",\"props\":{\"heading\":\"Help us this winter\"},\"reason\":\"The owner asked to reword the heading.\"}",
+        "description": "Change props of one section, for example a heading, button or list of cards. Sets the props you give (each replaces that whole prop) and optionally removes optional props. The section must stay valid; if not you get the exact problem. Soft guidance only: for donation forms, embeds and money data sources, say what you will change and let the person confirm first (not enforced).\nUse when: edit_text cannot do it (not a plain replacement): changing a card list, a button, an image alt text, a layout.\nNot when: A simple wording change: edit_text. A link: remove_link or replace_link. Custom CSS on one section: use set_block_css. A css key in props or unset is refused. Site-wide CSS or defaults for a section type: use edit_brand or set_component_style.\nFirst: get_page for the block_id and current props. list_components for the props_schema if the shape is unclear.\nEffect: Changes the section. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nErrors: validation_failed: The new props are not valid for this section. `error.fields` says which. Fix and call again.\nExample: {\"page_id\":\"pg_01K\",\"block_id\":\"b_k3j9x2ab\",\"props\":{\"heading\":\"Help us this winter\"},\"reason\":\"The owner asked to reword the heading.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2394,7 +2394,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2509,7 +2509,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2538,7 +2538,7 @@
       "post": {
         "operationId": "set_block_css",
         "summary": "Set or clear the custom CSS on one section.",
-        "description": "Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).\nUse when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.\nNot when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.\nFirst: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).\nEffect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.\nWho: Draft tokens. Rule action: \"edit_css\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.\nExample: {\"page_id\":\"pg_01K\",\"block_id\":\"b_k3j9x2ab\",\"css\":\"a { text-underline-offset: 0.15em; }\",\"reason\":\"The owner asked for links in this section to sit a little further from the words.\"}",
+        "description": "Set or clear the custom CSS on one section. Saves the CSS you give on that section, or removes it when the text is blank. The CSS is checked. It applies only inside that section once a person publishes the page. This does not change site-wide CSS (edit_brand) or defaults for every section of a type (set_component_style).\nUse when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only.\nNot when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.\nFirst: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).\nEffect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.\nWho: Draft tokens. Rule action: \"edit_css\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nErrors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.\nExample: {\"page_id\":\"pg_01K\",\"block_id\":\"b_k3j9x2ab\",\"css\":\"a { text-underline-offset: 0.15em; }\",\"reason\":\"The owner asked for links in this section to sit a little further from the words.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2549,7 +2549,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2642,7 +2642,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2670,7 +2670,7 @@
       "post": {
         "operationId": "add_component",
         "summary": "Add a section to a page.",
-        "description": "Add a section to a page. Adds a new section of the given type with the given props, after a section, at an index, or at the end.\nUse when: The person asks for a new block of content on an existing page.\nNot when: Adding a whole new page: create_page. Adding words to an existing text section: insert_rich_text. Building a whole new page: create_page.\nFirst: list_components for the type and props_schema. list_page_types or get_page to check the page type allows the section.\nEffect: Adds the section. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.\nExample: {\"path\":\"/about\",\"type\":\"RichText\",\"props\":{\"content\":{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Our story starts in 1998.\"}]}]}},\"reason\":\"The owner asked for a short story section.\"}",
+        "description": "Add a section to a page. Adds a new section of the given type with the given props, after a section, at an index, or at the end.\nUse when: The person asks for a new block of content on an existing page.\nNot when: Adding a whole new page: create_page. Adding words to an existing text section: insert_rich_text. Building a whole new page: create_page.\nFirst: list_components for the type and props_schema. list_page_types or get_page to check the page type allows the section.\nEffect: Adds the section. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.\nExample: {\"path\":\"/about\",\"type\":\"RichText\",\"props\":{\"content\":{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Our story starts in 1998.\"}]}]}},\"reason\":\"The owner asked for a short story section.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2681,7 +2681,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2819,7 +2819,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2861,7 +2861,7 @@
       "post": {
         "operationId": "remove_component",
         "summary": "Remove one section from a page.",
-        "description": "Remove one section from a page. Removes the section from the draft. The page must still have the sections its page type requires, which is checked when the change is published.\nUse when: A whole section must go, for example a call-to-action pointing at something that no longer exists.\nNot when: Only a link or some words must go: remove_link or edit_text.\nFirst: get_page for the block_id.\nEffect: Removes the section. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"path\":\"/events\",\"block_id\":\"b_k3j9x2ab\",\"reason\":\"The event is cancelled, so the sign-up section should go.\"}",
+        "description": "Remove one section from a page. Removes the section from the draft. The page must still have the sections its page type requires, which is checked when the change is published.\nUse when: A whole section must go, for example a call-to-action pointing at something that no longer exists.\nNot when: Only a link or some words must go: remove_link or edit_text.\nFirst: get_page for the block_id.\nEffect: Removes the section. DRAFT, inside a change, until publish_change. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/events\",\"block_id\":\"b_k3j9x2ab\",\"reason\":\"The event is cancelled, so the sign-up section should go.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2872,7 +2872,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -2953,7 +2953,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -2979,7 +2979,7 @@
       "post": {
         "operationId": "move_component",
         "summary": "Move a section up or down a page.",
-        "description": "Move a section up or down a page. Moves the section to a new position.\nUse when: The person wants the order changed.\nNot when: You only need to move a section that is already in the right place.\nFirst: get_page for the block_id and the current order.\nEffect: Reorders the page. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"path\":\"/about\",\"block_id\":\"b_k3j9x2ab\",\"to_index\":0,\"reason\":\"The owner wants the story at the top.\"}",
+        "description": "Move a section up or down a page. Moves the section to a new position.\nUse when: The person wants the order changed.\nNot when: You only need to move a section that is already in the right place.\nFirst: get_page for the block_id and the current order.\nEffect: Reorders the page. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/about\",\"block_id\":\"b_k3j9x2ab\",\"to_index\":0,\"reason\":\"The owner wants the story at the top.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -2990,7 +2990,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3078,7 +3078,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3106,7 +3106,7 @@
       "post": {
         "operationId": "set_page_details",
         "summary": "Change a page's title, address, or search-engine title and description.",
-        "description": "Change a page's title, address, or search-engine title and description. Changes the title, the address ending (slug), the SEO title and description, and whether search engines may list the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish).\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
+        "description": "Change a page's title, address, or search-engine title and description. Changes the title, the address ending (slug), the SEO title and description, and whether search engines may list the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish).\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3117,7 +3117,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3231,7 +3231,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3256,7 +3256,7 @@
       "post": {
         "operationId": "create_page",
         "summary": "Create a new page as a draft.",
-        "description": "Create a new page as a draft. Creates a page of a page type with optional starting sections. The page is a draft and not on the site. It is not added to any menu: use add_menu_item for that.\nUse when: The person asks for a new page.\nNot when: The page already exists: use get_page and edit it.\nFirst: list_page_types for the page_type. list_pages in case a similar page exists.\nEffect: Creates the page. DRAFT, inside a change, until publish_change. discard_change throws it away before publish. After publish, undo_change takes it offline. unpublish_page and delete_page follow your owner's role.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.page_id` and `result.path`.\nExample: {\"title\":\"Our volunteers\",\"page_type\":\"standard\",\"sections\":[{\"type\":\"RichText\",\"props\":{\"content\":{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Thank you to everyone who gives their time.\"}]}]}}}],\"reason\":\"The owner asked for a volunteers page.\"}",
+        "description": "Create a new page as a draft. Creates a page of a page type with optional starting sections. The page is a draft and not on the site. It is not added to any menu: use add_menu_item for that.\nUse when: The person asks for a new page.\nNot when: The page already exists: use get_page and edit it.\nFirst: list_page_types for the page_type. list_pages in case a similar page exists.\nEffect: Creates the page. DRAFT, inside a change, until publish_change. discard_change throws it away before publish. After publish, undo_change takes it offline. unpublish_page and delete_page follow your owner's role.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.page_id` and `result.path`.\nExample: {\"title\":\"Our volunteers\",\"page_type\":\"standard\",\"sections\":[{\"type\":\"RichText\",\"props\":{\"content\":{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Thank you to everyone who gives their time.\"}]}]}}}],\"reason\":\"The owner asked for a volunteers page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3267,7 +3267,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.page_id` and `result.path`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.page_id` and `result.path`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3403,7 +3403,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3451,7 +3451,7 @@
       "post": {
         "operationId": "create_pages",
         "summary": "Build several new pages (and menu entries) as one draft change.",
-        "description": "Build several new pages (and menu entries) as one draft change. Creates 1 to 12 new pages in ONE change, each with a page type and starting sections, optionally under an existing page (parent_path) or an earlier page in the call (parent_ref), and optionally added to a menu. All or nothing: if anything is invalid, nothing is created.\nUse when: The person asks for a site, a section or more than one new page. You want the person to review the whole set together.\nNot when: Only one page is needed: use create_page. The pages already exist: edit them. A page needs a donation form or embed that is not registered yet: register it first with create_embed (site_ops tools), then use its id in a DonationEmbed or Embed section. list_embeds shows the ones already registered.\nFirst: get_site, list_page_types, list_components and list_pages (no duplicates). Agree titles, order and menu entries with the person.\nEffect: Creates the pages, and edits a menu if you asked for menu entries. DRAFT, inside a change, until publish_change. Deleting a page later follows your owner's role (delete_page). Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.pages_created` (each with ref, page_id, path, title and added_to_menu), `result.menus_edited`.\nErrors: validation_failed: Nothing was created. The message names the page and the problem. Fix it and send the whole list again.\nExample: {\"pages\":[{\"ref\":\"about\",\"title\":\"About us\",\"page_type\":\"standard\",\"menu\":{\"label\":\"About\"}},{\"title\":\"Our team\",\"page_type\":\"standard\",\"parent_ref\":\"about\",\"menu\":{\"label\":\"Our team\",\"under_label\":\"About\"}}],\"reason\":\"The owner asked for an About area with a Team page.\"}",
+        "description": "Build several new pages (and menu entries) as one draft change. Creates 1 to 12 new pages in ONE change, each with a page type and starting sections, optionally under an existing page (parent_path) or an earlier page in the call (parent_ref), and optionally added to a menu. All or nothing: if anything is invalid, nothing is created.\nUse when: The person asks for a site, a section or more than one new page. You want the person to review the whole set together.\nNot when: Only one page is needed: use create_page. The pages already exist: edit them. A page needs a donation form or embed that is not registered yet: register it first with create_embed (site_ops tools), then use its id in a DonationEmbed or Embed section. list_embeds shows the ones already registered.\nFirst: get_site, list_page_types, list_components and list_pages (no duplicates). Agree titles, order and menu entries with the person.\nEffect: Creates the pages, and edits a menu if you asked for menu entries. DRAFT, inside a change, until publish_change. Deleting a page later follows your owner's role (delete_page). Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Rule action: \"create_page\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.pages_created` (each with ref, page_id, path, title and added_to_menu), `result.menus_edited`.\nErrors: validation_failed: Nothing was created. The message names the page and the problem. Fix it and send the whole list again.\nExample: {\"pages\":[{\"ref\":\"about\",\"title\":\"About us\",\"page_type\":\"standard\",\"menu\":{\"label\":\"About\"}},{\"title\":\"Our team\",\"page_type\":\"standard\",\"parent_ref\":\"about\",\"menu\":{\"label\":\"Our team\",\"under_label\":\"About\"}}],\"reason\":\"The owner asked for an About area with a Team page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3462,7 +3462,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.pages_created` (each with ref, page_id, path, title and added_to_menu), `result.menus_edited`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.pages_created` (each with ref, page_id, path, title and added_to_menu), `result.menus_edited`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3647,7 +3647,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3690,7 +3690,7 @@
       "post": {
         "operationId": "remove_menu_item",
         "summary": "Remove an item from a menu.",
-        "description": "Remove an item from a menu. Removes a menu item by id or by its words. Items with sub-items need remove_children: true.\nUse when: A menu entry should disappear.\nNot when: You are taking a link down everywhere: remove_link does menus too.\nFirst: get_site_part with kind \"menu\" for ids.\nEffect: Removes the menu item. DRAFT, inside a change, until publish_change. Menus show on every page. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Shop\",\"reason\":\"The shop has closed.\"}",
+        "description": "Remove an item from a menu. Removes a menu item by id or by its words. Items with sub-items need remove_children: true.\nUse when: A menu entry should disappear.\nNot when: You are taking a link down everywhere: remove_link does menus too.\nFirst: get_site_part with kind \"menu\" for ids.\nEffect: Removes the menu item. DRAFT, inside a change, until publish_change. Menus show on every page. Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Shop\",\"reason\":\"The shop has closed.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3701,7 +3701,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3779,7 +3779,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3803,7 +3803,7 @@
       "post": {
         "operationId": "add_menu_item",
         "summary": "Add an item to a menu.",
-        "description": "Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site.\nUse when: A new page needs a menu entry.\nNot when: The menu already has it (get_site_part first).\nFirst: The page exists (list_pages) or you have the exact address.\nEffect: Adds the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Volunteers\",\"url\":\"/volunteers\",\"reason\":\"The owner asked for a menu entry for the new page.\"}",
+        "description": "Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site.\nUse when: A new page needs a menu entry.\nNot when: The menu already has it (get_site_part first).\nFirst: The page exists (list_pages) or you have the exact address.\nEffect: Adds the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Volunteers\",\"url\":\"/volunteers\",\"reason\":\"The owner asked for a menu entry for the new page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3814,7 +3814,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3906,7 +3906,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -3932,7 +3932,7 @@
       "post": {
         "operationId": "rename_menu_item",
         "summary": "Change the words on a menu item.",
-        "description": "Change the words on a menu item. Changes the label only. The link stays.\nUse when: A menu item needs new words.\nNot when: The link must change: remove it and add it again, or use replace_link.\nFirst: get_site_part with kind \"menu\" for ids.\nEffect: Renames the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Donate\",\"new_label\":\"Give\",\"reason\":\"The owner prefers \\\"Give\\\".\"}",
+        "description": "Change the words on a menu item. Changes the label only. The link stays.\nUse when: A menu item needs new words.\nNot when: The link must change: remove it and add it again, or use replace_link.\nFirst: get_site_part with kind \"menu\" for ids.\nEffect: Renames the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Donate\",\"new_label\":\"Give\",\"reason\":\"The owner prefers \\\"Give\\\".\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3943,7 +3943,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4024,7 +4024,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -4050,7 +4050,7 @@
       "post": {
         "operationId": "set_menu_item_tile",
         "summary": "Set or clear a photo tile on a mega-menu sub-item.",
-        "description": "Set or clear a photo tile on a mega-menu sub-item. Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header's menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id plus alt text, unless decorative is true. null image removes the photo. False featured removes the flag.\nUse when: The person wants a photo tile in the mega menu, or wants one taken down.\nNot when: The header is not mega, or this is not the header's menu. Adding, removing or renaming the item itself.\nFirst: get_site_part for the header (style and menu) and for the sub-item id. list_media for a real media id. Alt text must describe the photo, unless it is decorative.\nEffect: Sets the tile. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.\nExample: {\"item_id\":\"b_tile0001\",\"featured\":true,\"image\":{\"media_id\":\"med_01K\",\"alt\":\"A row of kennels in the rescue yard.\"},\"reason\":\"The owner asked for a photo tile on Kennel in the mega menu.\"}",
+        "description": "Set or clear a photo tile on a mega-menu sub-item. Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header's menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id plus alt text, unless decorative is true. null image removes the photo. False featured removes the flag.\nUse when: The person wants a photo tile in the mega menu, or wants one taken down.\nNot when: The header is not mega, or this is not the header's menu. Adding, removing or renaming the item itself.\nFirst: get_site_part for the header (style and menu) and for the sub-item id. list_media for a real media id. Alt text must describe the photo, unless it is decorative.\nEffect: Sets the tile. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.\nExample: {\"item_id\":\"b_tile0001\",\"featured\":true,\"image\":{\"media_id\":\"med_01K\",\"alt\":\"A row of kennels in the rescue yard.\"},\"reason\":\"The owner asked for a photo tile on Kennel in the mega menu.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -4061,7 +4061,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.menu_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4183,7 +4183,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -4212,7 +4212,7 @@
       "post": {
         "operationId": "set_banner",
         "summary": "Show, change or hide the site-wide banner.",
-        "description": "Show, change or hide the site-wide banner. Changes the banner that shows on every page: its message, tone, link, and whether it is shown.\nUse when: A closure, emergency or news notice must go up or come down.\nNot when: The notice belongs on one page only: use edit_text or add_component.\nFirst: Words must come from the person. Do not invent opening hours, dates or claims.\nEffect: Changes the banner. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_banner\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.banner_now`.\nExample: {\"enabled\":true,\"message\":\"Our shop is closed on Monday for the bank holiday.\",\"tone\":\"info\",\"reason\":\"The owner asked for a closure notice.\"}",
+        "description": "Show, change or hide the site-wide banner. Changes the banner that shows on every page: its message, tone, link, and whether it is shown.\nUse when: A closure, emergency or news notice must go up or come down.\nNot when: The notice belongs on one page only: use edit_text or add_component.\nFirst: Words must come from the person. Do not invent opening hours, dates or claims.\nEffect: Changes the banner. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_banner\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.banner_now`.\nExample: {\"enabled\":true,\"message\":\"Our shop is closed on Monday for the bank holiday.\",\"tone\":\"info\",\"reason\":\"The owner asked for a closure notice.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -4223,7 +4223,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.banner_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.banner_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4342,7 +4342,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -4368,7 +4368,7 @@
       "post": {
         "operationId": "set_header",
         "summary": "Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu.",
-        "description": "Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
+        "description": "Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -4379,7 +4379,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4564,7 +4564,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -4593,7 +4593,7 @@
       "post": {
         "operationId": "set_footer",
         "summary": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number.",
-        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
+        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -4604,7 +4604,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4872,7 +4872,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -5269,7 +5269,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -5433,7 +5433,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -5581,7 +5581,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -5762,7 +5762,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -5922,7 +5922,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6028,7 +6028,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6132,7 +6132,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6229,7 +6229,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6421,7 +6421,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6558,7 +6558,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6637,7 +6637,7 @@
       "post": {
         "operationId": "publish_change",
         "summary": "Make a change live NOW, as the person you act for.",
-        "description": "Make a change live NOW, as the person you act for. Publishes every page and site part in the change within seconds, with the same rights and the same checks as the Publish button for the person you act for. There is no approval step. Only a deny rule on your token, a failing check, or that person's own access can stop it. It never publishes part of a change.\nUse when: The person told you to make it live, and preview_change says goes_live. An emergency edit like a 3am link takedown.\nNot when: The person has not seen or agreed to the change and it is big or unusual (see the good-practice note). You are unsure what the change does: preview_change first.\nFirst: preview_change and read `if_you_publish`.\nEffect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via \"token\"), and the owner is emailed. Check with get_change that status is \"published\". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.published` (true = going live).\nErrors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "Make a change live NOW, as the person you act for. Publishes every page and site part in the change within seconds, with the same rights and the same checks as the Publish button for the person you act for. There is no approval step. Only a deny rule on your token, a failing check, or that person's own access can stop it. It never publishes part of a change.\nUse when: The person told you to make it live, and preview_change says goes_live. An emergency edit like a 3am link takedown.\nNot when: The person has not seen or agreed to the change and it is big or unusual (see the good-practice note). You are unsure what the change does: preview_change first.\nFirst: preview_change and read `if_you_publish`.\nEffect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via \"token\"), and the owner is emailed. Check with get_change that status is \"published\". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published` (true = going live).\nErrors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Decide"
         ],
@@ -6648,7 +6648,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.published` (true = going live).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published` (true = going live).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6814,7 +6814,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -6915,7 +6915,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -7097,7 +7097,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -7352,7 +7352,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -7378,7 +7378,7 @@
       "post": {
         "operationId": "discard_change",
         "summary": "Throw away an open change you do not want. Live pages are untouched.",
-        "description": "Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.\nUse when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.\nNot when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.\nFirst: The change is open.\nEffect: Only drafts change. The live site is never touched.\nWho: Draft tokens, own changes only.\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did).\nErrors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.\nUse when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.\nNot when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.\nFirst: The change is open.\nEffect: Only drafts change. The live site is never touched.\nWho: Draft tokens, own changes only.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nErrors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Decide"
         ],
@@ -7389,7 +7389,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7467,7 +7467,7 @@
       "post": {
         "operationId": "undo_change",
         "summary": "Undo a change that went live: restore the earlier content as a new change.",
-        "description": "Undo a change that went live: restore the earlier content as a new change. Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages your change created are taken offline. Only your own changes, and fails safely if anything was published again since.\nUse when: \"That was wrong, put it back.\" The person asks to roll back something you published.\nNot when: The change is not published yet: discard_change. You want to roll back the whole site: an admin does that in the builder.\nFirst: get_change or list_changes to find the published change.\nEffect: LIVE within seconds. The original change becomes \"undone\" once the undo is live. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Rule action: \"undo_change\".\nReturns: The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).\nErrors: conflict: The page has changed since. Run get_page, tell the person, and make the fix with edit tools instead. invalid_state: Only published changes can be undone, and only once.\nExample: {\"change_id\":\"chg_01K\",\"reason\":\"The owner said the event is back on, so the link should return.\"}",
+        "description": "Undo a change that went live: restore the earlier content as a new change. Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages your change created are taken offline. Only your own changes, and fails safely if anything was published again since.\nUse when: \"That was wrong, put it back.\" The person asks to roll back something you published.\nNot when: The change is not published yet: discard_change. You want to roll back the whole site: an admin does that in the builder.\nFirst: get_change or list_changes to find the published change.\nEffect: LIVE within seconds. The original change becomes \"undone\" once the undo is live. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Rule action: \"undo_change\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).\nErrors: conflict: The page has changed since. Run get_page, tell the person, and make the fix with edit tools instead. invalid_state: Only published changes can be undone, and only once.\nExample: {\"change_id\":\"chg_01K\",\"reason\":\"The owner said the event is back on, so the link should return.\"}",
         "tags": [
           "Decide"
         ],
@@ -7478,7 +7478,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see REPLIES in the server instructions) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.undo_goes_live`, `result.pages_taken_offline` (titles).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7539,7 +7539,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -8416,7 +8416,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -8587,7 +8587,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -8739,7 +8739,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -8841,7 +8841,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -8936,7 +8936,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -9545,7 +9545,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -9646,7 +9646,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -9775,7 +9775,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -9870,7 +9870,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -9953,7 +9953,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10036,7 +10036,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10119,7 +10119,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10202,7 +10202,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10373,7 +10373,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10495,7 +10495,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -10591,7 +10591,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11004,7 +11004,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11147,7 +11147,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11244,7 +11244,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11339,7 +11339,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11429,7 +11429,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11588,7 +11588,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11679,7 +11679,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -11965,7 +11965,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12089,7 +12089,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12192,7 +12192,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12652,7 +12652,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12766,7 +12766,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12868,7 +12868,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -12965,7 +12965,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13071,7 +13071,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13176,7 +13176,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13287,7 +13287,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13388,7 +13388,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13494,7 +13494,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13660,7 +13660,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13757,7 +13757,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -13925,7 +13925,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14027,7 +14027,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14121,7 +14121,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14229,7 +14229,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14413,7 +14413,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14509,7 +14509,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14610,7 +14610,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -14761,7 +14761,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15031,7 +15031,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15128,7 +15128,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15321,7 +15321,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15408,7 +15408,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15640,7 +15640,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -15963,7 +15963,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -16058,7 +16058,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -16197,7 +16197,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -16351,7 +16351,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]
@@ -16454,7 +16454,7 @@
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 500,
-                    "description": "Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.",
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
                     "examples": [
                       "The owner asked to change the office phone number."
                     ]

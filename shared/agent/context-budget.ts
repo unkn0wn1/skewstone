@@ -29,7 +29,7 @@ export const CHARS_PER_TOKEN = 3
 /** Per-item budgets in tokens. They add up to AGENT_LOAD_BUDGET_TOKENS. */
 export const AGENT_BUDGET_TOKENS = {
   /** MCP initialize instructions. Also capped by strict clients (SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS). */
-  serverInstructions: 4_000,
+  serverInstructions: 2_000,
   /** Default tools/list: the core discovery set plus load_tools and call_tool. */
   defaultToolList: 8_000,
   /**
@@ -46,7 +46,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** soul.md, the admin-edited AI personality, after comments are stripped. 13k tokens is 39,000 characters. */
   soul: 13_000,
   /** Unallocated, so one item can grow without taking from the others. */
-  headroom: 49_000,
+  headroom: 51_000,
 } as const
 
 /**

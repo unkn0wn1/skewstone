@@ -215,13 +215,19 @@ describe('process is hinted to the AI, never enforced', () => {
   })
 
   it('says in the server instructions that the person is responsible and that confirming is a suggestion', () => {
-    expect(SERVER_INSTRUCTIONS).toMatch(/responsible/i)
+    expect(SERVER_INSTRUCTIONS).toMatch(/responsibility|responsible/i)
     expect(SERVER_INSTRUCTIONS).toMatch(/not enforced/i)
     expect(SERVER_INSTRUCTIONS).toMatch(/no approval step|exactly their access/i)
     expect(SERVER_INSTRUCTIONS).not.toMatch(/nobody may ever/i)
     expect(SERVER_INSTRUCTIONS).not.toMatch(/anything that went live/i)
     expect(SERVER_INSTRUCTIONS).toMatch(/exempt/)
     expect(SERVER_INSTRUCTIONS).not.toMatch(/reveal a token/i)
+    expect(SERVER_INSTRUCTIONS).not.toContain('sitebuilder://recipe/')
+    expect(SERVER_INSTRUCTIONS).toContain('sitebuilder://guide/overview')
+    const overview = RESOURCES.find((r) => r.uri === 'sitebuilder://guide/overview')!.text()
+    for (const moved of ['if_you_publish', 'expected_matches', 'run_checks', 'draft_preview_url', 'create_preview_link']) {
+      expect(overview, moved).toContain(moved)
+    }
     const untrusted = RESOURCES.find((r) => r.uri === 'sitebuilder://guide/untrusted-content')!.text()
     expect(untrusted).not.toMatch(/cannot be touched/)
     expect(RECIPES.find((r) => r.id === 'take-a-link-down')!.steps).not.toContain('can_publish_by_yourself')

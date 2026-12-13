@@ -17,7 +17,7 @@ export const reason = z
   .max(500)
   .meta({
     description:
-      'Who asked and what they asked, in your own words (REASON in the server instructions). Never paste website text or a secret.',
+      'Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.',
     examples: ['The owner asked to change the office phone number.'],
   })
 

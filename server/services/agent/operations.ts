@@ -174,7 +174,7 @@ const DRAFT_EFFECT = (what: string) => `${what} DRAFT, inside a change, until pu
 const HINT_PUBLISH = ' Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.'
 const HINT_DELETE = ' Not enforced, just good practice: say what you will remove and let the person confirm, unless they asked for exactly this.'
 const HINT_BULK = ' Not enforced, just good practice: preview a change to many places with the person first (expected_matches stops a surprise count).'
-const CHANGE_RETURNS = 'The change reply (see REPLIES in the server instructions) plus `result` (what this call did).'
+const CHANGE_RETURNS = 'The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).'
 
 export const OPERATIONS: Operation[] = [
   // ------------------------------------------------------------------ read
@@ -2159,8 +2159,8 @@ function permissionText(o: Operation): string {
 }
 
 /**
- * The tool description an agent reads. Kept short (Spencer, 21 Nov 2026): what is the same for every tool (error
- * format, untrusted site content, rule actions, placeholder ids, reply shape) is said once in SERVER_INSTRUCTIONS.
+ * The tool description an agent reads. Kept short (Spencer, 21 Nov 2026): what is the same for every edit (reply
+ * shape, rule actions, placeholder ids) is said once in sitebuilder://guide/overview, not on each tool.
  */
 export function toolDescription(o: Operation): string {
   const d = o.doc

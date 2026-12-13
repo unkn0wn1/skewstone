@@ -5,6 +5,8 @@ Releases follow semantic versioning ([docs/16-operations.md](docs/16-operations.
 
 ## Unreleased
 
+- **Server instructions keep only what every turn needs.** The loop, the edit reply, finding content, self-check, preview links and the recipe list moved to `sitebuilder://guide/overview`. The ground rules stay in the essentials and in that guide, not a third time in the instructions. Edit tools point at the overview for the reply shape. Instructions are 2,488 characters (was 8,579). The server-instructions budget drops from 4,000 tokens to 2,000 (6,000 characters, about 2.4× the measured text). The 2,000 freed tokens move to headroom (49,000 to 51,000). The 128k total is unchanged.
+
 - **Agent instructions match the role (ADR 0005, ADR 0029, ADR 0031, ADR 0032).** The text every connection loads no longer says there is a list nobody may do, that every edit is a draft, that undo covers anything that went live, or that only a person can make a token. `get_site` names the prompt `take_a_link_down`. Section CSS is the same right as editing the section (`page.edit`). A one-time secret is handed to the person who asked. `?tools=all` is refused on every agent address, not only `/agent/mcp`.
 
 - **Two-factor reset stays within the caller's role (ADR 0032).** An admin cannot reset an operator's two-factor sign-in, in the builder or over MCP. An equal role can, the same as minting a token, and an operator can reset an admin. Resetting your own stays refused.
