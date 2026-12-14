@@ -94,13 +94,24 @@ export function createAuthToken(ctx: ServiceCtx, userId: string, purpose: 'invit
   return raw
 }
 
-function useAuthToken(ctx: ServiceCtx, raw: string, purpose: 'invite' | 'reset') {
+export const LINK_GONE = 'This link has expired or was already used. Ask for a new one.'
+
+/** The stored token for a link, if it is still good. Throws the same "expired or used" error for unknown, used and expired. */
+function usableAuthToken(ctx: ServiceCtx, raw: string, purpose: 'invite' | 'reset') {
   const token = ctx.db.select().from(authTokens).where(and(eq(authTokens.id, sha256(raw)), eq(authTokens.siteId, ctx.siteId))).get()
-  if (!token || token.purpose !== purpose || token.usedAt || token.expiresAt < iso(ctx)) {
-    throw new AppError('validation_failed', 'This link has expired or was already used. Ask for a new one.')
-  }
+  if (!token || token.purpose !== purpose || token.usedAt || token.expiresAt < iso(ctx)) throw new AppError('validation_failed', LINK_GONE)
+  return token
+}
+
+function useAuthToken(ctx: ServiceCtx, raw: string, purpose: 'invite' | 'reset') {
+  const token = usableAuthToken(ctx, raw, purpose)
   ctx.db.update(authTokens).set({ usedAt: iso(ctx) }).where(eq(authTokens.id, token.id)).run()
   return token
+}
+
+/** Check an invite link without using it, so the page can say a dead link is dead before anyone fills in a form. */
+export function checkInvite(ctx: ServiceCtx, raw: string): void {
+  usableAuthToken(ctx, raw, 'invite')
 }
 
 export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, password: string): User {
