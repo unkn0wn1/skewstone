@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -344,6 +344,17 @@ export function cardGridUsesLayoutSheet(props: Record<string, unknown>): boolean
   return cardItems(props).some((card) => cardLabelText(card).length > 0)
 }
 
+type StatsLayoutName = 'boxes' | 'plain' | 'band'
+
+function statsLayoutName(props: Record<string, unknown>): StatsLayoutName {
+  return props.layout === 'plain' || props.layout === 'band' ? props.layout : 'boxes'
+}
+
+/** True when a Numbers section uses plain or band. `boxes`, and a missing layout, do not. */
+function statsUsesLayoutSheet(props: Record<string, unknown>): boolean {
+  return statsLayoutName(props) !== 'boxes'
+}
+
 function cardGridClass(props: Record<string, unknown>): string {
   const layout = cardLayoutName(props)
   const columns = cardColumnCount(props)
@@ -622,8 +633,8 @@ function backgroundClass(props?: Record<string, unknown>): string {
   return ''
 }
 
-function wrapSection(children: VNode | null | Array<VNode | null>, props?: Record<string, unknown>): VNode {
-  return h('section', { class: 'section' + backgroundClass(props) }, [h('div', { class: 'wrap' }, Array.isArray(children) ? children : [children])])
+function wrapSection(children: VNode | null | Array<VNode | null>, props?: Record<string, unknown>, extraClass = ''): VNode {
+  return h('section', { class: 'section' + backgroundClass(props) + extraClass }, [h('div', { class: 'wrap' }, Array.isArray(children) ? children : [children])])
 }
 
 function heroSlides(props: Record<string, unknown>): Array<Record<string, unknown>> {
@@ -981,10 +992,19 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       )
     case 'Stats': {
       const items = (p.items as { value: string; label: string }[] | undefined) ?? []
-      return wrapSection([
-        p.heading ? h('h2', String(p.heading)) : null,
-        h('div', { class: 'stats' }, items.map((item) => h('div', [h('span', { class: 'stat-value' }, item.value), h('span', { class: 'stat-label' }, item.label)]))),
-      ], p)
+      const layout = statsLayoutName(p)
+      const figures = h(
+        'div',
+        { class: 'stats' },
+        items.map((item, index) => {
+          const cell = [h('span', { class: 'stat-value' }, item.value), h('span', { class: 'stat-label' }, item.label)]
+          // The value stays before the label. A later cell carries the rule; the first does not.
+          return layout === 'boxes' || index === 0 ? h('div', cell) : h('div', { class: 'stats-rule' }, cell)
+        }),
+      )
+      const heading = p.heading ? h('h2', String(p.heading)) : null
+      const sectionClass = layout === 'plain' ? ' stats-open stats-plain' : layout === 'band' ? ' stats-open stats-band' : ''
+      return wrapSection([heading, figures], p, sectionClass)
     }
     case 'CardGrid': {
       const layout = cardLayoutName(p)
@@ -2489,6 +2509,7 @@ export async function renderPageHtml(input: {
   const primitivesCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
+  const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2499,7 +2520,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

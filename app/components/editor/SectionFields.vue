@@ -45,6 +45,12 @@ const CARD_LAYOUT_NAMES: Record<string, string> = {
   rows: 'Rows',
 }
 
+const STATS_LAYOUT_NAMES: Record<string, string> = {
+  boxes: 'Boxes',
+  plain: 'Plain',
+  band: 'Accent band',
+}
+
 function enumOptions(field: FieldSpec) {
   return (field.options ?? []).map((option) => ({
     value: option,
@@ -55,15 +61,17 @@ function enumOptions(field: FieldSpec) {
 function optionName(field: FieldSpec, option: string): string {
   if (props.type === 'Hero' && field.name === 'mode') return HERO_LAYOUT_NAMES[option] ?? option
   if (props.type === 'CardGrid' && field.name === 'layout') return CARD_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'Stats' && field.name === 'layout') return STATS_LAYOUT_NAMES[option] ?? option
   return option.replace(/-/g, ' ')
 }
 
-/** An empty Hero layout displays as Single photo, and an empty card layout as Boxed cards. Stored only when changed. */
+/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, and an empty numbers layout as Boxes. Stored only when changed. */
 function enumValue(field: FieldSpec): string {
   const value = textValue(field.path)
   if (props.type === 'Hero' && field.name === 'mode' && !value) return 'image'
   if (props.type === 'CardGrid' && field.name === 'layout' && !value) return 'cards'
   if (props.type === 'CardGrid' && field.name === 'columns' && !value) return '3'
+  if (props.type === 'Stats' && field.name === 'layout' && !value) return 'boxes'
   return value
 }
 

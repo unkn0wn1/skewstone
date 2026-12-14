@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -306,11 +306,11 @@ export const Stats = defineBlock({
   label: 'Numbers',
   category: 'Lists',
   ai: {
-    purpose: 'A few headline numbers, such as animals treated.',
-    useWhen: 'You have real, current figures you are willing to stand behind.',
+    purpose: 'A few headline numbers, such as animals treated: boxed tiles, large ruled numbers, or numbers on the accent colour.',
+    useWhen: 'You have real, current figures you are willing to stand behind. boxes for tiles, plain for large ruled numbers, band for numbers on the accent colour.',
     pairsWith: ['TrustStrip', 'ImpactTiers'],
-    avoidWhen: 'The figures are unknown, out of date or guesses. Never invent live totals.',
-    fields: 'optional heading, up to four items with value and label. Use TBC or [placeholder] when a figure is not known.',
+    avoidWhen: 'The figures are unknown, out of date or guesses. Never invent live totals. Do not use the same layout as the section just before this one.',
+    fields: 'optional heading. layout is boxes (tiles, the default), plain (large numbers with a rule between them and no boxes, for a charity or a practice) or band (the section is the accent colour and the numbers are the accent text colour, for a venue). Up to four items, value then label. Use TBC or [placeholder] when a figure is not known.',
     good: {
       note: 'A small set of figures the charity will stand behind, or clearly marked as TBC.',
       props: { heading: 'This year so far', items: [{ value: '1,000+', label: 'animals treated each month' }] },
@@ -323,6 +323,8 @@ export const Stats = defineBlock({
   props: z
     .object({
       heading: text({ max: 80 }),
+      /** boxes is today's tiles. plain is large ruled numbers. band is the accent colour with its text colour. */
+      layout: z.enum(STATS_LAYOUTS).default('boxes'),
       items: z
         .array(z.object({ value: text({ max: 12, required: true }), label: text({ max: 60, required: true }) }).strict())
         .min(1)

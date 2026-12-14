@@ -147,6 +147,8 @@ CardGrid's `layout` is `cards`, `plain`, `overlay` or `rows`, also on version 1.
 
 A section's `background` may be `card`, `warm` or `dark`, or left unset. Unset is today's background. `dark` inverts that section: the text uses the page colour and the section uses the ink colour, and muted, line, surface and band follow. Links use the text colour. Buttons keep the accent and its text. It is optional at version 1, so a saved page that omits it renders the same HTML as before. Hero, VideoHero, Call to action and Match banner do not take it. A person sets it in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+Stats's `layout` is `boxes`, `plain` or `band`, also on version 1. Left out, or set to `boxes`, it is the row of tiles, and a saved page that omits `layout` renders the same HTML as before. `plain` drops the boxes and draws large numbers with a rule between them. `band` fills the section with the accent colour and draws the numbers in the accent text colour. The value stays before its label. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

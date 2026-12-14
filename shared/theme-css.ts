@@ -972,6 +972,32 @@ export function darkSectionCss(tokens: { ink: string; paper: string; muted: stri
 `
 }
 
+/** Numbers layout. `boxes` is today's tiles. The sheet below is emitted only for plain and band. */
+export const STATS_LAYOUTS = ['boxes', 'plain', 'band'] as const
+export type StatsLayout = (typeof STATS_LAYOUTS)[number]
+
+/** Plain (large ruled numbers, no tiles) and band (accent with accent ink).
+ *  Appended only when a Stats section uses one, so boxed numbers stay byte-identical.
+ *  Both layouts take stats-open, and the shared rules are written once against it.
+ *  The rule colour is --stats-rule. Band overrides it. The narrow-screen block is written once.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector.
+ *  .sk-flat and .sk-bare are (0, 1, 0) and lose to .stats > div (0, 1, 1), so they cannot clear the tiles. */
+export const STATS_LAYOUT_CSS = `
+.stats-open{text-align:center;--stats-rule:var(--line)}
+.stats-band{background:var(--accent);color:var(--accent-ink);--stats-rule:color-mix(in srgb, var(--accent-ink) 40%, transparent)}
+:where(.stats-open) .stats{gap:0}
+:where(.stats-open) .stats > div{background:transparent;border:0;box-shadow:none;border-radius:0;padding:1.15rem .65rem;min-width:0}
+:where(.stats-open) .stat-value{font-size:clamp(2rem,6vw,4rem);font-weight:700;line-height:1;letter-spacing:-.02em;overflow-wrap:anywhere}
+:where(.stats-open) .stat-label{display:block;max-width:16ch;margin:.35rem auto 0;line-height:1.35}
+:where(.stats-band) .stat-value,:where(.stats-band) .stat-label{color:inherit}
+:where(.stats-open) div.stats-rule{border-left:1px solid var(--stats-rule)}
+@media (max-width:700px){
+:where(.stats-open) .stats{grid-template-columns:1fr}
+:where(.stats-open) div.stats-rule{border-left:0;border-top:1px solid var(--stats-rule)}
+}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */
