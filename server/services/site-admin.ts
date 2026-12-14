@@ -18,6 +18,7 @@ import { dirname } from 'node:path'
 import type { ActingAs, ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { getJob, enqueueJob } from './jobs'
+import { resolveMailer } from './email'
 import { inviteUser } from './users'
 import type { Role } from '../../shared/roles'
 
@@ -38,20 +39,34 @@ export function listUsers(ctx: ServiceCtx, actor: ActingAs) {
     .where(eq(users.siteId, ctx.siteId))
     .all()
   const ms = useMultisite()
+  // On a multisite install install.db owns the sign-in: two-factor, and the time of the last one.
   const identityTotp = new Map<string, string | null>()
+  const identityLastLogin = new Map<string, string | null>()
   if (ms && rows.length) {
-    const found = ms.install.prepare(`SELECT id, totp FROM identities WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as { id: string; totp: string | null }[]
-    for (const row of found) identityTotp.set(row.id, row.totp)
+    const found = ms.install.prepare(`SELECT id, totp, last_login_at AS lastLoginAt FROM identities WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as { id: string; totp: string | null; lastLoginAt: string | null }[]
+    for (const row of found) {
+      identityTotp.set(row.id, row.totp)
+      identityLastLogin.set(row.id, row.lastLoginAt)
+    }
   }
   return {
     items: rows.map((r) => {
       const { totp, ...rest } = r
-      return { ...rest, ...(accessOf(ctx, r.id) ?? { role: 'none' as const, isOperator: false }), totpEnabled: totpEnabledFlag(ms ? (identityTotp.get(r.id) ?? null) : totp) }
+      return { ...rest, ...(ms ? { lastLoginAt: identityLastLogin.get(r.id) ?? rest.lastLoginAt } : {}), ...(accessOf(ctx, r.id) ?? { role: 'none' as const, isOperator: false }), totpEnabled: totpEnabledFlag(ms ? (identityTotp.get(r.id) ?? null) : totp) }
     }),
   }
 }
 
-/** Invite a person and queue their invite email. Only an operator may set the operator flag (the service says 403 otherwise). */
+/** The one-time link a brand-new person opens to choose a password. Empty origin when SITEBUILDER_ORIGIN is not set. */
+function inviteLink(token: string | undefined): string | undefined {
+  return token ? `${process.env.SITEBUILDER_ORIGIN ?? ''}/invite#token=${token}` : undefined
+}
+
+/**
+ * Invite a person and queue their invite email. Only an operator may set the operator flag (the service says 403 otherwise).
+ * When the install has no way to send mail, nothing is queued; the reply carries the link and `emailConfigured: false`
+ * so the admin can pass the link on and is not told an email is on its way.
+ */
 export function inviteAndNotify(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }) {
   requireRight(actor, 'users.manage')
   // Multisite: on any site but #1, people live in install.db, so the invite does too (services/multisite/invites.ts).
@@ -59,13 +74,15 @@ export function inviteAndNotify(ctx: ServiceCtx, actor: ActingAs, input: { email
   const ms = useMultisite()
   if (ms && ctx.siteId !== ms.legacySiteId) {
     const r = inviteToSite(ms.install, ms.pool, ctx, actor, input)
-    const origin = process.env.SITEBUILDER_ORIGIN ?? ''
-    return { user: r.user, existing: r.existing, inviteUrl: r.inviteToken ? `${origin}/invite#token=${r.inviteToken}` : undefined }
+    return { user: r.user, existing: r.existing, inviteUrl: inviteLink(r.inviteToken) }
   }
-  const { user } = inviteUser(ctx, actor, input)
-  // No raw token in the job payload: the email job mints its own invite link when it sends. An active account gets no invite.
-  if (!input.active) enqueueJob(ctx, 'send_email', { kind: 'invite', userId: user.id }, { createdBy: actor.id })
-  return { user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status } }
+  const { user, inviteToken } = inviteUser(ctx, actor, input)
+  const person = { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status }
+  if (input.active) return { user: person }
+  if (!resolveMailer(ctx)) return { user: person, inviteUrl: inviteLink(inviteToken), emailConfigured: false as const }
+  // No raw token in the job payload: the email job mints its own invite link when it sends.
+  enqueueJob(ctx, 'send_email', { kind: 'invite', userId: user.id }, { createdBy: actor.id })
+  return { user: person }
 }
 
 /** Store a secret. Write-only: the value is never returned, logged or audited, only the name. */
