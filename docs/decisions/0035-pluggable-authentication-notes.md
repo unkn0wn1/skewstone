@@ -70,7 +70,7 @@ The MCP path has no browser session, so it cannot carry the invite proof used in
 ### Revocation and operator promotion
 
 - **Revocation is local first.** Disabling the person, removing a membership or pausing agents takes effect on the next call, because Skewstone checks its own state every time, whatever the provider token says. The provider's own revocation (sign the user out, revoke refresh tokens) is a second layer.
-- **Operator promotion:** the promotion rule in 0035 pauses tokens that other people minted for the person. An OAuth token is not minted by anyone and names the person directly, so it is **not paused**. It gains operator powers on the next call, as the person does in the browser. If that is not wanted, it would be a separate decision.
+- **Operator promotion:** the promotion rule in 0035 pauses tokens that other people minted for the person. An OAuth token is not minted by anyone and names the person directly, so it is **not paused**. It gains operator powers on the next call, the same as in the browser. **Decided (Spencer, 15 Dec 2026).**
 - **Token lists:** OAuth sessions have no stored minted token, so they do not appear in the token list. The audit log is where they show.
 
 ### Audit channel
@@ -83,4 +83,3 @@ An OAuth call is recorded as channel `oauth`, beside `gui`, `ai` and `token`. Th
 2. Should JIT creation ever be allowed? It conflicts with the operator-only creation rule, so the default answer is no.
 3. One provider per install, or several at once (for example Auth0 and Google)?
 4. Should install-level extensions exist for this, or should providers be built into core?
-5. Should an OAuth call by a newly promoted operator be limited until the person confirms, or is it treated like the browser (this note assumes the browser)?
