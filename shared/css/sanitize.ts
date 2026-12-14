@@ -248,7 +248,7 @@ function httpMarkEnd(value: string, i: number): number {
  * One forward pass. A backtracking search of a long custom-property value
  * (one Raw node) took about a second at 32KB.
  */
-function rawUrlTokens(value: string): string[] {
+export function rawUrlTokens(value: string): string[] {
   const tokens: string[] = []
   const n = value.length
   let i = 0
