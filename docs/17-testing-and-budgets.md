@@ -43,6 +43,10 @@ The style block on a published page is capped at 124,190 bytes (`STYLE_MAX_BYTES
 
 `sitebuilder://guide/design` is capped at 8,000 characters (`DESIGN_GUIDE_MAX_CHARS` in `server/services/agent/mcp-docs.ts`). The layouts section is a table generated from each section's schema (`designLayoutCatalogue`). Adding a layout adds the variant's name to that table. It does not raise the cap. The guide is 6,500 characters today.
 
+## Kit HTML fixtures
+
+`tests/fixtures/kits/<kit>/` is the HTML Riverside and Lumenvale publish. `tests/kits/site-kits.test.ts` compares each page with those files after `stabilizeHtml` (`tests/kits/stabilize-html.ts`). Generated media, embed and block ids are substituted in order of first appearance. Each inline `<style>` body is replaced with the ids of the sheets in it, in the order the page emits them (`/* sheets: theme stats-layout */`). The stylesheet's CSP hash, and a content-hashed CSS filename, become fixed tokens. A change to a declaration does not change a fixture. A change to the markup does. The ids are how a fixture still checks that a published kit page includes a sheet, such as the sheet for a layout that kit uses. The bytes of those sheets are the CSS budget tests (`tests/theme-budget.test.ts` and `STYLE_MAX_BYTES`), which the kit test still applies to the real style block. `UPDATE_KIT_FIXTURES=1` rewrites the files when the markup has changed on purpose.
+
 ## Checks before review
 
 The same checks run in the editor (as warnings while you work), at submit, and on the review screen.
