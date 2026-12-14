@@ -49,7 +49,7 @@ export interface CatalogItem {
   type: string
   label: string
   category: BlockDefinition['category']
-  /** Add-panel heading: a plugin's own, or the category. */
+  /** Add-panel heading when it is not the category. Comes from the block definition, or a plugin manifest heading. */
   group?: string
   headingProps?: string[]
   sample: Record<string, unknown>
@@ -148,6 +148,7 @@ export function blockCatalog(): CatalogItem[] {
     type: b.type,
     label: b.label,
     category: b.category,
+    ...(b.group ? { group: b.group } : {}),
     headingProps: b.headingProps,
     sample: b.sample as Record<string, unknown>,
   }))
@@ -163,10 +164,10 @@ export function blockCatalog(): CatalogItem[] {
   return [...core, ...plugins]
 }
 
-/** The six built-in Add-panel headings, in panel order. Plugin headings follow, A to Z. */
+/** The six built-in Add-panel headings, in panel order. Any other heading, from a core `group` or a plugin heading, follows A to Z. */
 export const CORE_GROUPS = ['Headers', 'Text', 'Media', 'Lists', 'Calls to action', 'Embeds'] as const
 
-/** Group catalog items under their Add-panel headings: the built-in order first, then plugin headings A to Z. */
+/** Group catalog items under their Add-panel headings: the built-in order first, then every other heading A to Z. */
 export function groupCatalog<T extends { category: string; group?: string }>(items: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>()
   for (const item of items) {

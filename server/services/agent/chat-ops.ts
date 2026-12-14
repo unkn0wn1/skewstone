@@ -144,6 +144,7 @@ export function chatListComponents(ctx: ServiceCtx, principal: Principal) {
     return {
       type,
       label: def?.label,
+      ...(def?.group ? { group: def.group } : {}),
       schema: ctx.registry.jsonSchema(type),
       required: rules?.requiredBlocks.includes(type) ?? false,
       ...(guide

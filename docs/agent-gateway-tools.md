@@ -522,7 +522,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/components`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `detail` | one of "summary", "full" (default "full") | no | "summary": type, label, purpose and field names only (small). "full" (default) adds guidance, an example and the JSON Schema. |
+| `detail` | one of "summary", "full" (default "full") | no | "summary": type, label, category, purpose and field names (small), plus group when the Add-panel heading is not the category. "full" (default) adds guidance, an example and the JSON Schema. |
 | `types` | array | no | Only these section types, e.g. ["Hero", "gift-tiers/Tiers"]. |
 
 ### Description sent to the AI
@@ -533,7 +533,7 @@ Use when: Before add_component, edit_component or create_page with sections. You
 Not when: You are only changing words or links: edit_text, remove_link and replace_link need no section knowledge.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `components[]` with `type`, `purpose`, `use_when`, `avoid_when`, `good_example_props`, `props_schema`. A plugin also has `trust` (Official or Self-installed). `site_css`/`site_defaults` when the site set them (set_component_style). Its `purpose` is the package describe when there is no core guide. Summary: `type`, `label`, `category`, `purpose`, `trust`, `fields` (* = required).
+Returns: `components[]` with `type`, `purpose`, `use_when`, `avoid_when`, `good_example_props`, `props_schema`. `group` when the Add-panel heading is not the category (the same heading the editor shows). A plugin also has `trust` (Official or Self-installed). `site_css`/`site_defaults` when the site set them (set_component_style). Its `purpose` is the package describe when there is no core guide. Summary: `type`, `label`, `category`, `purpose`, `trust`, `fields` (* = required), and `group` when set.
 Example: {"detail":"summary"}
 ```
 
