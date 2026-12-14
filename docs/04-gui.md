@@ -93,7 +93,7 @@ flowchart TD
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Editor and up |
 | Agents | Four tabs: Tokens (every token with its rules, limits, expiry, pause and revoke, and a Make a token button that makes one for you with all the options), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. On a site other than the first, a brand-new person gets a one-time link (7 days) instead of an email. The operator flag is set through the API by an operator only, on the first site | Admin |
-| Sites | Create a new site on this builder (name and optional address name). The creator becomes its first admin | Platform operator |
+| Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin. The setup wizard's first step uses this same operation | Platform operator |
 | Publishing (history) | Recent releases, activity and emergency rollback | Anyone who can read releases |
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Admin or operator |
 | System | Version, disk, queue and recent job failures | Operator |
@@ -348,6 +348,8 @@ Step 2 of 5: Site parts                       [Save and finish later]
                                         [Back]  [Next: Page types]
 ```
 
+Step 1 and Settings, Sites both call `create_site`. Step 1 offers a kit.
+
 ### Mobile mode
 
 ```
@@ -456,7 +458,7 @@ needed no migration and keep working.
 
 With multisite on ([16-operations.md](16-operations.md#multisite), [ADR 0021](decisions/0021-multisite.md)), one install holds many sites and one sign-in works for all of them, with a role on each. The first site stays at the plain paths (`/pages`, `/settings`, ...). Every other site is the same builder under `/s/<slug>/` (for example `/s/harbour/pages`). The **site switcher** lists the sites you belong to (a platform operator sees all of them), reloads the builder on the other site (so nothing cached from one site shows on another). Someone who is not a member of a site gets a 404 there.
 
-A platform operator creates a site from **Settings, Sites** (or `POST /api/v1/sites`): a name, an optional address name, and they become its first admin. Admins invite people from **Settings, Users**. On the first site the invite goes out by email. On any other site, a brand-new person gets a one-time link (`/invite#token=…`), shown once to the admin, valid for 7 days; someone who already has an account is added and can sign in and open that site at once. Operators are made on the first site.
+A platform operator creates a site from **Settings, Sites** (or `POST /api/v1/sites`): a kit or an empty site, a name, an optional address name, and they become its first admin. `content` false takes the look only. Admins invite people from **Settings, Users**. On the first site the invite goes out by email. On any other site, a brand-new person gets a one-time link (`/invite#token=…`), shown once to the admin, valid for 7 days; someone who already has an account is added and can sign in and open that site at once. Operators are made on the first site.
 
 **Settings, Domains** lists the site's addresses. On the first site the list is read-only: that address is set in Settings, General. On any other site, a site admin can add a custom hostname; the screen shows the DNS records to create (a CNAME, or an ALIAS / flattened CNAME for a bare domain, pointing at the built-in address, and a TXT record at `_skewstone.<hostname>`). A platform operator checks those records and puts the address live, or marks it failed. A live custom address can be made the primary; a custom address that is not the live primary can be removed. Cloudflare for SaaS is not built yet.
 

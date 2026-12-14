@@ -3,18 +3,20 @@
 // the second site, Lumenvale Group (a corporate site with a news section), lives under sites/<id>/ with
 // demo.skewstone.com as its confirmed primary address. Each visitor's sandbox is a copy of all of it, and the demo
 // person is the install's operator there, so both sites appear in the switcher. Content: the riverside and
-// lumenvale site kits, applied by demo-riverside.ts and demo-corporate.ts.
+// lumenvale site kits, applied directly.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'
+import { SITE_KITS } from '../../shared/kits'
 import { openDb, type DbHandle } from '../db/client'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
 import { createUser } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
-import { CORPORATE_NAME, CORPORATE_SLUG, seedCorporate } from './demo-corporate'
+import { CORPORATE_NAME, CORPORATE_SLUG } from './demo-corporate'
 import { assertCurrentLink, chmodGoldenReadOnly, writeGoldenChecksum } from './demo-sandbox'
-import { RIVERSIDE_NAME, seedRiverside } from './demo-riverside'
+import { RIVERSIDE_NAME } from './demo-riverside'
+import { applyKit } from './kits/apply'
 import { addCustomDomain, confirmDomain } from './multisite/domains'
 import { linkInstall } from './install-db'
 import { openInstallDb, syncInstallFromSite } from './multisite/phase1'
@@ -89,7 +91,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
   let corporateId: string
   try {
     const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
-    await seedRiverside(ctx, actor, { mediaDir, siteRoot, adminUrl: `${DEMO_ADMIN_ORIGIN}/pages` })
+    await applyKit(SITE_KITS.riverside, ctx, actor, { mediaDir, siteRoot, adminUrl: `${DEMO_ADMIN_ORIGIN}/pages` })
 
     // Site #2: Lumenvale Group, at demo.skewstone.com (a custom address: "demo" is a reserved slug).
     const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: user.id, rootDomain: DEMO_ROOT_DOMAIN, starterTemplates: false }, { now })
@@ -98,7 +100,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
     confirmDomain(install, corporateId, domain.id, { now })
     const rt = pool.get({ id: corporateId, slug: created.slug, storageRef: 'v2', status: 'active' })
     const paths = v2SitePaths(golden, corporateId)
-    await seedCorporate(rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root, adminUrl: `${DEMO_ADMIN_ORIGIN}/s/${CORPORATE_SLUG}/pages`, buildDate: now() })
+    await applyKit(SITE_KITS.lumenvale, rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root, adminUrl: `${DEMO_ADMIN_ORIGIN}/s/${CORPORATE_SLUG}/pages`, buildDate: now() })
   } finally {
     setMultisite(null)
   }

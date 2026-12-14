@@ -86,15 +86,21 @@ export interface ApplyKitOptions {
   siteRoot: string
   adminUrl?: string
   buildDate?: Date
+  /**
+   * Default true. False applies the look only: brand, site parts and per-type defaults.
+   * No pages. A menu item that would point at a missing page is left out, and a menu with none left is not published.
+   */
+  content?: boolean
 }
 
 /** Fill a fresh site from a kit and publish it. `adminUrl` is where the banner's edit link points. */
 export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, opts: ApplyKitOptions): Promise<void> {
   const { mediaDir, siteRoot } = opts
+  const includeContent = opts.content !== false
   const adminUrl = opts.adminUrl ?? DEMO_ADMIN_URL
   const built = opts.buildDate ?? ctx.now()
   const jobs = JOBS[kit.key] ?? { tries: 60, message: 'Kit jobs did not finish.' }
-  if (kit.content.settings) updateSettings(ctx, actor, kit.content.settings)
+  if (includeContent && kit.content.settings) updateSettings(ctx, actor, kit.content.settings)
   const parts = [
     ['header', 'header', 'Header', true],
     ['footer', 'footer', 'Footer', true],
@@ -104,17 +110,21 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
   for (const [kind, key, label, live] of parts) createSitePart(ctx, kind, key, label, actor, { live })
 
   const embedIds = new Map<string, string>()
-  for (const embed of kit.content.embeds ?? []) {
-    const created = createEmbed(ctx, actor, { provider: embed.provider, name: embed.name, config: embed.config })
-    embedIds.set(embed.key, created.id)
+  if (includeContent) {
+    for (const embed of kit.content.embeds ?? []) {
+      const created = createEmbed(ctx, actor, { provider: embed.provider, name: embed.name, config: embed.config })
+      embedIds.set(embed.key, created.id)
+    }
   }
 
   const handlers: JobHandlers = {
     publish: createPublishHandler(createFileReleaseWriter(siteRoot, { mediaDir })),
     media_renditions: createMediaRenditionsHandler(mediaDir),
   }
+  const logoKey = kit.look.brand.logo.slice(1)
+  const mediaEntries = includeContent ? kit.content.media : kit.content.media.filter((entry) => entry.key === logoKey)
   const mediaIds = new Map<string, string>()
-  for (const entry of kit.content.media) {
+  for (const entry of mediaEntries) {
     let data: Buffer
     if (entry.file) {
       const path = join(REPO_ROOT, entry.file)
@@ -131,52 +141,67 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
     mediaIds.set(entry.key, uploaded.media.id)
   }
   await drain(ctx, handlers, jobs.tries, jobs.message)
-  for (const entry of kit.content.media) {
+  for (const entry of mediaEntries) {
     if (!entry.focal) continue
     updateMedia(ctx, actor, mediaIds.get(entry.key)!, { focalX: entry.focal.x, focalY: entry.focal.y })
   }
-  if (kit.content.plugins === 'official') await installOfficialPlugins(ctx, actor)
+  if (includeContent && kit.content.plugins === 'official') await installOfficialPlugins(ctx, actor)
 
-  const extras = new Map((kit.content.pageTypes ?? []).map((entry) => [entry.key, entry.extraBlocks]))
-  for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) {
-    const extra = extras.get(key) ?? []
-    createTemplate(ctx, key, extra.length ? { ...rules, allowedBlocks: [...rules.allowedBlocks, ...extra] } : rules, actor.id)
+  if (includeContent) {
+    const extras = new Map((kit.content.pageTypes ?? []).map((entry) => [entry.key, entry.extraBlocks]))
+    for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) {
+      const extra = extras.get(key) ?? []
+      createTemplate(ctx, key, extra.length ? { ...rules, allowedBlocks: [...rules.allowedBlocks, ...extra] } : rules, actor.id)
+    }
   }
   for (const [type, defaults] of Object.entries(kit.look.defaults)) {
     if (Object.keys(defaults).length) saveComponentSettings(ctx, actor, type, { defaults })
   }
 
   const pageIds = new Map<string, string>()
-  for (const spec of expandKitPages(kit, built)) {
-    const { page } = createPage(ctx, actor, {
-      title: spec.title,
-      template: spec.pageType,
-      slug: slugFromPath(spec.path),
-      parentId: spec.parent ? pageIds.get(spec.parent)! : null,
-    })
-    pageIds.set(spec.key, page.id)
-    const props = resolveKitValue(spec.sections, mediaIds, embedIds) as { type: string; props: Record<string, unknown> }[]
-    const edited = applyPageOps(ctx, actor, page.id, page.draftRevision, [
-      ...props.map((block) => ({ op: 'add_block' as const, block })),
-      { op: 'set_seo' as const, description: spec.seo.description },
-    ])
-    if (edited.revision === page.draftRevision) throw new Error(`No blocks were added to ${spec.title}.`)
-    publishPage(ctx, actor, page.id, { note: 'Demo snapshot' })
+  if (includeContent) {
+    for (const spec of expandKitPages(kit, built)) {
+      const { page } = createPage(ctx, actor, {
+        title: spec.title,
+        template: spec.pageType,
+        slug: slugFromPath(spec.path),
+        parentId: spec.parent ? pageIds.get(spec.parent)! : null,
+      })
+      pageIds.set(spec.key, page.id)
+      const props = resolveKitValue(spec.sections, mediaIds, embedIds) as { type: string; props: Record<string, unknown> }[]
+      const edited = applyPageOps(ctx, actor, page.id, page.draftRevision, [
+        ...props.map((block) => ({ op: 'add_block' as const, block })),
+        { op: 'set_seo' as const, description: spec.seo.description },
+      ])
+      if (edited.revision === page.draftRevision) throw new Error(`No blocks were added to ${spec.title}.`)
+      publishPage(ctx, actor, page.id, { note: 'Demo snapshot' })
+    }
+    const home = ctx.db.select({ title: pages.title }).from(pages).where(eq(pages.slug, '')).get()
+    if (!home) throw new Error(`The ${kit.label} site has no home page.`)
   }
-  const home = ctx.db.select({ title: pages.title }).from(pages).where(eq(pages.slug, '')).get()
-  if (!home) throw new Error(`The ${kit.label} site has no home page.`)
 
+  const publishedMenus = new Set<string>()
   for (const [menuKey, items] of Object.entries(kit.content.menus)) {
-    publishPart(ctx, actor, menuKey, {
-      schemaVersion: 1,
-      items: items.map((item) => ({ id: newId('block'), label: item.label, target: { type: 'page' as const, pageId: pageIds.get(item.page)! }, children: [] })),
-    })
+    const linked = []
+    for (const item of items) {
+      const pageId = pageIds.get(item.page)
+      if (!pageId) continue
+      linked.push({ id: newId('block'), label: item.label, target: { type: 'page' as const, pageId }, children: [] as [] })
+    }
+    if (!linked.length) continue
+    publishedMenus.add(menuKey)
+    publishPart(ctx, actor, menuKey, { schemaVersion: 1, items: linked })
   }
-  const targetOf = (item: { label: string; page: string; icon?: 'heart' }) => ({
-    label: item.label,
-    target: { type: 'page' as const, pageId: pageIds.get(item.page)! },
-    ...(item.icon ? { icon: item.icon } : {}),
-  })
+  const targetOf = (item: { label: string; page: string; icon?: 'heart' }) => {
+    const pageId = pageIds.get(item.page)
+    if (!pageId) return null
+    return {
+      label: item.label,
+      target: { type: 'page' as const, pageId },
+      ...(item.icon ? { icon: item.icon } : {}),
+    }
+  }
+  const keepMenu = (key: string | null) => (key && (publishedMenus.has(key) || includeContent) ? key : null)
   publishPart(ctx, actor, 'header', {
     schemaVersion: 1,
     style: kit.look.header.style,
@@ -192,18 +217,18 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
     text: richTextFromParagraphs(footer.paragraphs),
     contact: footer.contact,
     social: footer.social,
-    legalMenuKey: footer.legalMenuKey,
+    legalMenuKey: keepMenu(footer.legalMenuKey),
     charityNumber: footer.charityNumber,
     appearance: footer.appearance,
     layout: footer.layout,
     tagline: footer.tagline,
     contactTitle: footer.contactTitle,
     linksTitle: footer.linksTitle,
-    linksMenuKey: footer.linksMenuKey,
+    linksMenuKey: keepMenu(footer.linksMenuKey),
     legalText: footer.legalText,
   })
   const banner = kit.content.banner
-  if (banner) {
+  if (includeContent && banner) {
     const url = banner.link?.url === '@adminUrl' ? adminUrl : banner.link?.url
     publishPart(ctx, actor, 'banner', {
       schemaVersion: 1,

@@ -4,6 +4,7 @@
 import type { ActingAs } from '../context'
 import { AppError, forbidden } from '../errors'
 import { syncEdgeConfig } from './edge-sync'
+import { provisionFromKit } from './site-templates'
 import { provisionSite, sitesFor, type SiteChoice } from './sites'
 import { useMultisite } from './state'
 
@@ -13,12 +14,28 @@ export function listSitesFor(actor: ActingAs): { sites: SiteChoice[] } {
   return { sites: ms ? sitesFor(ms.install, actor.id, actor.isOperator) : [] }
 }
 
-/** Provision a site; the operator who asked becomes its first admin. */
-export function createSiteAs(actor: ActingAs, input: { name: string; slug?: string }): { siteId: string; slug: string } {
+/** Provision a site; the operator who asked becomes its first admin. A kit returns a promise; an empty site returns at once. */
+export function createSiteAs(
+  actor: ActingAs,
+  input: { name: string; slug?: string; kit?: string; content?: boolean },
+): { siteId: string; slug: string } | Promise<{ siteId: string; slug: string }> {
   if (!actor.isOperator) throw forbidden('Only a platform operator can create sites.')
   const ms = useMultisite()
   if (!ms) throw new AppError('not_set_up', 'Multisite is not switched on for this builder.')
-  const created = provisionSite(ms.install, ms.pool, ms.dataRoot, { name: input.name, slug: input.slug, adminIdentityId: actor.id, rootDomain: ms.rootDomain })
-  syncEdgeConfig(ms)
-  return created
+  if (!input.kit) {
+    const created = provisionSite(ms.install, ms.pool, ms.dataRoot, { name: input.name, slug: input.slug, adminIdentityId: actor.id, rootDomain: ms.rootDomain })
+    syncEdgeConfig(ms)
+    return created
+  }
+  return provisionFromKit(ms.install, ms.pool, ms.dataRoot, {
+    kit: input.kit,
+    slug: input.slug,
+    name: input.name,
+    content: input.content,
+    adminIdentityId: actor.id,
+    rootDomain: ms.rootDomain,
+  }).then((created) => {
+    syncEdgeConfig(ms)
+    return created
+  })
 }

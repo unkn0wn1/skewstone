@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-The same two templates still create them.
+`create_site` takes `kit` (`riverside` or `lumenvale`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites and the setup wizard's first step call that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the kit keys.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.

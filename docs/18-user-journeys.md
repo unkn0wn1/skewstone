@@ -23,7 +23,7 @@ Words in the GUI follow the [glossary](04-gui.md#glossary).
 
 **Admin (first ever sign-in)**
 
-1. Goes straight into the setup wizard ([06-setup-wizard.md](06-setup-wizard.md)). Progress is saved after each step, so it can be finished over several sittings.
+1. Goes straight into the setup wizard ([06-setup-wizard.md](06-setup-wizard.md)). The first step offers a kit and calls `create_site`, the same operation as Settings, Sites. Progress is saved after each step, so it can be finished over several sittings.
 2. Ends on Pages with sample pages from the wizard's preview step, ready to edit or delete.
 
 ## 2. Create a page with the assistant

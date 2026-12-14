@@ -8,7 +8,7 @@ import { testRenderPlugin } from '../../server/services/plugins/render-check'
 import type { PluginBlockRuntime } from '../../server/services/plugins/runtime'
 import { renderPageHtml, type SiteRenderContext } from '../../server/services/render'
 import { STARTER_TEMPLATES } from '../../server/services/seed-data'
-import { provisionFromTemplate } from '../../server/services/multisite/site-templates'
+import { provisionFromKit } from '../../server/services/multisite/site-templates'
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -255,8 +255,8 @@ describe('ported kits publish the same pages', () => {
   })
 
   it.each(['riverside', 'lumenvale'] as const)('%s matches the pages captured from main', async (template) => {
-    const { siteId } = await provisionFromTemplate(install, pool, target.dir, {
-      template,
+    const { siteId } = await provisionFromKit(install, pool, target.dir, {
+      kit: template,
       slug: template,
       adminIdentityId: target.people.admin.id,
       rootDomain: 'skewstone.example',

@@ -6,10 +6,10 @@ import { join, relative } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import * as riverside from '../../server/services/demo-riverside'
+import * as kitsApply from '../../server/services/kits/apply'
 import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
-import { provisionFromTemplate } from '../../server/services/multisite/site-templates'
+import { provisionFromKit } from '../../server/services/multisite/site-templates'
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -56,8 +56,8 @@ function pageSlugs(dbPath: string): string[] {
 
 describe('riverside site template', () => {
   it('makes an ordinary site with the Riverside pages, photos and published files', async () => {
-    const { siteId, slug } = await provisionFromTemplate(install, pool, target.dir, {
-      template: 'riverside',
+    const { siteId, slug } = await provisionFromKit(install, pool, target.dir, {
+      kit: 'riverside',
       slug: 'riverside',
       adminIdentityId: target.people.admin.id,
       rootDomain: 'skewstone.example',
@@ -87,12 +87,12 @@ describe('riverside site template', () => {
     for (const page of ['index.html', 'about/index.html', 'get-food/index.html', 'give-food/index.html', 'stories/index.html']) expect(published).toContain(page)
   }, 300_000)
 
-  it('refuses an unknown template and leaves nothing behind when the content step fails', async () => {
-    await expect(provisionFromTemplate(install, pool, target.dir, { template: 'nope', slug: 'nope', adminIdentityId: target.people.admin.id })).rejects.toThrow(/no site template/)
+  it('refuses an unknown kit and leaves nothing behind when the content step fails', async () => {
+    await expect(provisionFromKit(install, pool, target.dir, { kit: 'nope', slug: 'nope', adminIdentityId: target.people.admin.id })).rejects.toThrow(/Kits: riverside, lumenvale/)
     expect(install.prepare("SELECT 1 FROM sites WHERE slug = 'nope'").get()).toBeUndefined()
 
-    vi.spyOn(riverside, 'seedRiverside').mockRejectedValueOnce(new Error('disk full'))
-    await expect(provisionFromTemplate(install, pool, target.dir, { template: 'riverside', slug: 'pantry', adminIdentityId: target.people.admin.id })).rejects.toThrow('disk full')
+    vi.spyOn(kitsApply, 'applyKit').mockRejectedValueOnce(new Error('disk full'))
+    await expect(provisionFromKit(install, pool, target.dir, { kit: 'riverside', slug: 'pantry', adminIdentityId: target.people.admin.id })).rejects.toThrow('disk full')
     const row = install.prepare("SELECT id, status FROM sites WHERE slug = 'pantry'").get() as { id: string; status: string }
     expect(row.status).toBe('deleted')
     expect(existsSync(v2SitePaths(target.dir, row.id).root)).toBe(false)
