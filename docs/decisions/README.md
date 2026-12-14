@@ -24,7 +24,7 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0019](0019-custom-css.md) | Custom CSS: author text, sanitiser, prefix at render; CSS follows parent edit right (supersedes admin-only gate; see ADR 0005) | Accepted |
 | [0020](0020-plugins.md) | Declarative plugins an admin installs, with no public marketplace | Accepted |
 | [0020 addendum](0020-addendum-public-demo.md) | Public demo: one sandbox per visitor, reset of the caller only | Accepted |
-| [0021](0021-multisite.md) | Multisite is core: a database file per site, one login with a role per site, plugins unique to each site, domains per site (per-site tokens superseded by 0031) | Accepted (amended) |
+| [0021](0021-multisite.md) | Multisite is core: a database file per site, one login with a role per site, plugins unique to each site, domains per site (per-site tokens superseded by 0031; policy and accounts by 0035; token lifecycle by 0036; mail by 0037) | Accepted (amended) |
 | [0022](0022-preview-links.md) | Preview links: read-only draft links on a separate host, pinned, off by default (D3 people-only superseded by 0030) | Accepted (amended) |
 | [0023](0023-demo-agent-door.md) | A private agent door on the public demo: tailnet only, sandbox-scoped, capped tokens | Accepted |
 | [0024](0024-skewstone-com-own-install.md) | skewstone.com runs as its own install on the same host until multisite can host a second site | Accepted |
@@ -37,3 +37,6 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0031](0031-person-scoped-tokens.md) | An agent token belongs to a person (install.db); each call is for the site in its URL, authorized by `canOnSite`; optional narrowing to sites (supersedes per-site tokens in 0021 and 0018) | Accepted |
 | [0032](0032-credential-actions-follow-role.md) | Credential actions follow the role alone; `create_token(owner_user_id)` stays inside the role ceiling; deny rules narrow; step-up considered and deferred | Accepted |
 | [0033](0033-page-ot-stays-gui-only.md) | `apply_page_ops`, `undo_page_op` and `list_page_ops` stay GUI-only: the editor's page OT, a deliberate exception to 0005 parity | Accepted |
+| [0035](0035-one-policy-path-and-one-account-per-person.md) | One policy path in core; one account per person; install-level sign-in; the operator flag; site admins invite and disable on their own sites (supersedes parts of 0021). Companion notes on pluggable authentication | Proposed |
+| [0036](0036-agent-token-lifecycle.md) | A token is the person and can only be narrowed; 90-day expiry unless "never" is chosen at mint time; revoke; pause tokens minted by others when the owner becomes an operator | Proposed |
+| [0037](0037-mail-per-site.md) | Mail is per site, with an optional install-level mailer as the fallback (supersedes 0021's install-level mailer) | Proposed |
