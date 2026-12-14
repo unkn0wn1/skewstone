@@ -6,9 +6,10 @@ import type { SiteKit } from './schema'
 
 /**
  * The list reply, JSON, must stay under this. It is what an agent keeps in context.
- * 4,158 is that reply once Lumenvale's summary carries Ledger's fonts and shape.
+ * 4,211 is that reply once Riverside's summary carries Haven's fonts and shape
+ * and Lumenvale's summary carries Ledger's.
  */
-export const LIST_SITE_KITS_MAX_BYTES = 4158
+export const LIST_SITE_KITS_MAX_BYTES = 4211
 
 /**
  * One get_site_kit reply, JSON, for either part. Pictures are a manifest, not file bytes.

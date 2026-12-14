@@ -78,7 +78,7 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 | Design guide | `DESIGN_GUIDE_MAX_CHARS` in `server/services/agent/mcp-docs.ts` | 8,000 | `sitebuilder://guide/design` | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Hosted fonts, warning | `HOSTED_FONT_MAX` in `shared/fonts.ts` | 2 | Families before the first page warns. Each family is two files, regular and bold | [tests/hosted-fonts.test.ts](../tests/hosted-fonts.test.ts) |
 | Hosted fonts, refused | `HOSTED_FONT_LIMIT` in `shared/fonts.ts` | 3 | Families the brand schema accepts. A fourth is refused | [tests/hosted-fonts.test.ts](../tests/hosted-fonts.test.ts) |
-| Kit list reply | `LIST_SITE_KITS_MAX_BYTES` in `shared/kits/payload.ts` | 4,158 | JSON bytes of `list_site_kits` | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
+| Kit list reply | `LIST_SITE_KITS_MAX_BYTES` in `shared/kits/payload.ts` | 4,211 | JSON bytes of `list_site_kits` | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
 | Kit detail reply | `GET_SITE_KIT_MAX_BYTES` in `shared/kits/payload.ts` | 20,480 | JSON bytes of one `get_site_kit` part | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
 | Kit page batch | `KIT_PAGE_BATCH` in `shared/kits/payload.ts` | 12 | Pages in one `create_pages` batch from a kit | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
 | Context window we design for | `MIN_CONTEXT_TOKENS` in `shared/agent/context-budget.ts` | 256,000 | Smallest model context the agent load is sized against | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
