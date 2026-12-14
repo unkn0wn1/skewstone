@@ -1,1 +1,0 @@
-- **Riverside uses Haven's look.** The public demo's brand, theme and per-type defaults are Haven's, the same object a person loads with Start from a kit. Pages, the header and the footer stay the pantry's. The showcase theme and the one-line `--font-serif` rule are no longer on this site.

@@ -1,1 +1,0 @@
-- **Page render.** The sanitiser's check for a URL inside a raw CSS value walks the value once. The old search backtracked, so a long custom property took about a second at 32KB, and the worst-case page (every sheet, every reserve full) spent about 2.3s there. Published HTML is unchanged.
