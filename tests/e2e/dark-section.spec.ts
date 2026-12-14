@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { expect, test, type Page } from 'playwright/test'
+import { openOwnedEditor } from './owned-page'
 import { defaultBrandDoc } from '../../shared/brand'
 import { ButtonGroup, Quote, RichText } from '../../shared/blocks/library'
 import { emptyPageDoc } from '../../shared/page'
@@ -99,8 +100,8 @@ test('the editor can set a dark background and undo it', async ({ page }) => {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Dark section' })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Quote', exact: true }).click()
   await expect(page.getByLabel('Background')).toBeVisible()

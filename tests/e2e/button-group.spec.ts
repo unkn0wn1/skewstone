@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { openOwnedEditor } from './owned-page'
 import { ButtonGroup } from '../../shared/blocks/library'
 import { defaultBrandDoc } from '../../shared/brand'
 import { emptyPageDoc } from '../../shared/page'
@@ -62,8 +63,8 @@ test('the editor can add a button group', async ({ page }) => {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Button group' })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Button group' }).click()
   await expect(page.getByText('Style').first()).toBeVisible()

@@ -42,6 +42,8 @@ SITEBUILDER_SITE_ROOT=$PWD/.data/e2e/site SITEBUILDER_AGENT_GATEWAY=1 npx playwr
 
 The suite expects a fresh database each run (delete `.data/e2e` first). Set `BASE_URL` (and `PORT` for the script) to use another port. The sign-in is `admin@example.org` / `sb-demo-pass-17`.
 
+Specs that need a page create one with `tests/e2e/owned-page.ts` and open it by id. They do not look up the seeded titles `Home` or `Winter appeal`. A locator for one of those titles has to be an exact match; `tests/e2e-seed-locators.test.ts` fails the build otherwise.
+
 Secret scanning, from a checkout that has the tool:
 
 ```bash

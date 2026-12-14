@@ -11,12 +11,14 @@
 | Render | Vitest | Each section type renders valid HTML for its sample props, for every theme |
 | Accessibility | axe-core on rendered sections and on sample pages | No violations at WCAG 2.2 AA for every section, every theme |
 | Visual | Playwright screenshots | Each section's samples at 390, 768 and 1280 pixels, per theme |
-| End to end | Playwright | The core journeys in [18-user-journeys.md](18-user-journeys.md), against a seeded builder |
+| End to end | Playwright | The core journeys in [18-user-journeys.md](18-user-journeys.md), against one seeded builder. A spec that needs a page creates its own, with a unique title, and opens it by id. It does not look up a seeded title. |
 | MCP contract | Vitest API job + `@modelcontextprotocol/sdk` | Built server over Streamable HTTP: `tools/list`, schemas, role gates, happy paths ([tests/api/mcp-contract.test.ts](../tests/api/mcp-contract.test.ts)) |
 | Performance | Lighthouse CI on rendered sample pages | Budgets below |
 | AI evals | Scripted conversations against a recorded or live model | See below |
 
 CI runs everything except live-model evals on every pull request. Live evals run before a release and when prompts, tools or the default model change.
+
+The e2e server is shared, so a title created in one spec is visible to the others. Playwright's default name match is a substring: a page called "Winter appeal review" used to satisfy a locator for the seeded "Winter appeal". Specs therefore create a page in `tests/e2e/owned-page.ts` (a per-test suffix, opened at `/pages/<id>`) and find a card or heading by its exact accessible name. `tests/e2e-seed-locators.test.ts` rejects a new locator whose text is a seeded page title (`Home` or `Winter appeal`) unless that match is exact.
 
 ## Performance budgets (public pages)
 

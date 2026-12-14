@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { expect, test, type Page } from 'playwright/test'
+import { openOwnedEditor } from './owned-page'
 import { SAMPLE_MEDIA_ID } from '../../shared/blocks/library'
 import { defaultBrandDoc } from '../../shared/brand'
 import { emptyPageDoc } from '../../shared/page'
@@ -152,9 +153,8 @@ test('the editor can switch the text and image style, and undo it', async ({ pag
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  // A page card's name includes its status, and "Winter appeal" is contained in "Winter appeal review", which an earlier spec creates.
-  await page.getByRole('link').filter({ has: page.getByRole('heading', { level: 2, name: 'Winter appeal', exact: true }) }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Text and image' })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Text and image', exact: true }).click()
   await expect(page.getByRole('group', { name: 'Style', exact: true })).toBeVisible()

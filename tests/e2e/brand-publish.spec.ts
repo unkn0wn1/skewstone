@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from 'playwright/test'
+import { createOwnedPage, quoteBlock } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -65,17 +66,11 @@ function publishedHomeHtml(): string | null {
 }
 
 async function publishAPage(page: Page) {
-  const list = await apiJson(page, 'GET', '/api/v1/pages?search=Winter%20appeal&page=1&pageSize=10')
-  const item = (list.items as { id: string; title: string; state: string; hasUnpublishedChanges: boolean }[])
-    .find((p) => p.title === 'Winter appeal') ?? list.items[0]
-  expect(item, 'seed should include a page to publish').toBeTruthy()
-  if (item.state === 'published' && !item.hasUnpublishedChanges) {
-    if (publishedHomeHtml()) return
-  }
-  // No approvers: whoever may edit a page publishes it.
-  await apiJson(page, 'POST', `/api/v1/pages/${item.id}/publish`, {
-    overrideReason: 'Needed so the brand look can render on a live page.',
+  const owned = await createOwnedPage(page, test.info(), {
+    label: 'Brand live',
+    blocks: [quoteBlock('A live page for the brand.')],
   })
+  await apiJson(page, 'POST', `/api/v1/pages/${owned.id}/publish`, {})
   await expect.poll(() => (publishedHomeHtml() ? 'ready' : 'missing'), { timeout: 60_000 }).toBe('ready')
 }
 

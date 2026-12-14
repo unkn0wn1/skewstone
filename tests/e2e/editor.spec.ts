@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { headingByTitle, openOwnedEditor } from './owned-page'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,9 +51,7 @@ function shot(name: string) {
 
 test('editor opens a page with rails, canvas and inspector', async ({ page }) => {
   await signIn(page)
-  await expect(page.getByRole('link', { name: 'Winter appeal' })).toBeVisible()
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  const owned = await openOwnedEditor(page, test.info(), { label: 'Editor', hero: true })
   await expect(page.getByTestId('save-status')).toHaveText(/Saved|Saving/)
   await expect(page.getByRole('button', { name: 'Add' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Desktop' })).toBeVisible()
@@ -93,7 +92,7 @@ test('editor opens a page with rails, canvas and inspector', async ({ page }) =>
 
   // Saved was already on screen before the edit. Reload and read the stored text back.
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  await expect(headingByTitle(page, owned.title)).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Outline' }).click()
   await page.getByRole('button', { name: /Hero/ }).first().click()
   const savedPanel = page.getByTestId('custom-css')

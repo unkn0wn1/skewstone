@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from 'playwright/test'
+import { createOwnedPage, quoteBlock } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -60,14 +61,11 @@ function cspDirectives(html: string): Record<string, string> {
 }
 
 async function publishAPage(page: Page) {
-  const list = await apiJson(page, 'GET', '/api/v1/pages?search=Winter%20appeal&page=1&pageSize=10')
-  const item = (list.items as { id: string; title: string; state: string; hasUnpublishedChanges: boolean }[])
-    .find((p) => p.title === 'Winter appeal') ?? list.items[0]
-  expect(item, 'seed should include a page to publish').toBeTruthy()
-  if (item.state === 'published' && !item.hasUnpublishedChanges && publishedFiles()) return
-  await apiJson(page, 'POST', `/api/v1/pages/${item.id}/publish`, {
-    overrideReason: 'Needed so a tracking save rebuilds a live page.',
+  const owned = await createOwnedPage(page, test.info(), {
+    label: 'Tracking live',
+    blocks: [quoteBlock('A live page for tracking.')],
   })
+  await apiJson(page, 'POST', `/api/v1/pages/${owned.id}/publish`, {})
   await expect.poll(() => (publishedFiles() ? 'ready' : 'missing'), { timeout: 60_000 }).toBe('ready')
 }
 
