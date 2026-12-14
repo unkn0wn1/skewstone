@@ -1,6 +1,8 @@
 // What the MCP server tells an AI about itself: server instructions, guide resources and step-by-step recipes (also
 // offered as prompts). Written so the model has no room for doubt. REST users read the same text in docs/agent-gateway.md.
+import { z } from 'zod'
 import { defaultBrandDoc } from '../../../shared/brand'
+import { createDefaultRegistry } from '../../../shared/blocks/registry'
 import { COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../../../shared/css/limits'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONT_MAX, HOSTED_FONTS } from '../../../shared/fonts'
 import { SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS } from '../../../shared/theme-css'
@@ -418,51 +420,64 @@ export interface ResourceDef {
   text: () => string
 }
 
-/**
- * One line per layout a person can set in the inspector. A later section PR adds its line here.
- * The rest of sitebuilder://guide/design stays put.
- */
-export const DESIGN_LAYOUT_LINES = [
-  'Hero cover: full-bleed photo, heading on the photo. A campaign or the home page. Class hero. The default. Needs a photo.',
-  'Hero split: heading beside the photo. A service, an about page or a venue. Class hero-open. tone sets the band (primary paper, neutral warm band, accent with its ink). Needs a photo.',
-  'Hero text: no photo. A short inner page or a statement. Class hero-open. Same tones as split. Omit the photo only here.',
-  'TextAndImage image-left: photo to the left of the copy.',
-  'TextAndImage image-right: photo to the right of the copy. The default.',
-  'TextAndImage contained: the photo sits in the column beside the copy. The default. Class split.',
-  'TextAndImage bleed: the photo runs to the edge of the screen. A studio or a place. Class split-open and split-bleed on the section.',
-  'TextAndImage overlap: the copy sits on a card over the photo. The card uses the surface colour and the ink colour. Class split-open and split-overlap on the section.',
-  'ImpactTiers grid: a row of amounts. The default.',
-  'ImpactTiers picker: the visitor picks an amount.',
-  'CardGrid cards: boxed equal destinations. The default. Class cards. columns 2, 3 or 4; leave columns out for 3.',
-  'CardGrid plain: no boxes. Services. Class cards-plain. Same columns as cards.',
-  'CardGrid overlay: words on the photo. Projects and stories. Class cards-overlay. Every card needs a photo. Same columns as cards.',
-  'CardGrid rows: a list with a rule between items. News and events. Class cards-rows. columns is ignored. An optional label is a date or a category, in words, under 40 characters.',
-  'Section background dark: the section uses the ink colour and the text uses the page colour. Links use the text colour. Buttons keep the accent and its text. Class bg-dark. Leave it unset and the section stays as it is.',
-  'Stats boxes: boxed numbers. The default. Class stats.',
-  'Stats plain: large numbers, a rule between them, no boxes. A charity or a practice. Class stats-open and stats-plain on the section.',
-  'Stats band: the section is the accent colour and the numbers use the accent text colour. A venue. Class stats-open and stats-band on the section.',
-  'Team grid: photos, names, roles and short bios. Staff. Class team. The default. A name is a heading.',
-  'Team list: a directory, small round photo beside the name. Class team-list. A name is a heading.',
-  'Team names: names and roles only. Trustees. Class team-names. Photos and bios are not shown. Names are not headings.',
-  'Testimonials cards: a grid of quotes with names. The default. Class quotes, each quote is a card. One to nine. A photo is optional.',
-  'Testimonials feature: one large quote. Class quotes-feature. Exactly one quote. Use cards when there is more than one.',
-  'Testimonials strip: a wrapping row of quotes. Class quotes-strip. One to nine.',
-  'Timeline steps: numbered steps for how something works. The default. Class timeline-line and timeline-steps on the section. The number is in the page and hidden from assistive technology, because the list already says the position. Only steps the person described.',
-  'Timeline milestones: a line of dates for a history. Class timeline-line and timeline-milestones on the section. Only dates the person gave. Leave the date out when they gave none.',
-  'Timeline agenda: rows for a programme, up to 24. Class timeline-agenda on the section, and timeline on the list. A time sits at the end of the row. Only the programme the person gave.',
-  'CallToAction band: a centred closing band. The default. Class cta-band. Leave layout out and the page stays as it is. tone accent uses the accent colour and its text.',
-  'CallToAction split: the heading beside the button, compact, not a centred gradient. A service, an about page or a contact page. Class cta-open and cta-split. The button stays 48px. The heading stays h2.',
-  'CallToAction panel: an inset card. The end of a story or a prices page. Class cta-open, cta-panel and sk-center. The button stays 48px. The heading stays h2.',
-  'Gallery grid: square photos in a grid. The default. Class gallery.',
-  'Gallery mosaic: square photos, and the first spans two by two. Class gallery-open and gallery-mosaic. Each photo is sk-r1.',
-  'Gallery columns: photos keep their own shape, in the same columns. Class gallery-open and gallery-columns. Width and height stay on each image.',
-  'FAQ accordion: questions open one at a time. The default. Class faq. Leave layout out and the page stays as it is.',
-  'FAQ columns: every answer visible, two columns from 700px. Class faq-columns and sk-c2. The question is a dt and the answer is a dd. Glass does not hook this layout.',
-  'Pricing plans: up to four offers in the tiers grid. The default. Class tiers and tier, plus price-four. A highlighted plan needs a tag. Class price-mark sets --price-mark.',
-  'Pricing list: up to 24 prices, name then price, with a dotted leader. Class tiers, price-list, sk-list and price-row. The dots are an empty pseudo-element. A highlighted row sets --price-mark to the accent and still needs a tag.',
-]
+/** sitebuilder://guide/design must stay at or under this. Adding a layout must not raise it. */
+export const DESIGN_GUIDE_MAX_CHARS = 8_000
 
-/** What each shape token, hosted font and current layout does, plus the CSS limits. Later section PRs add one layout line. */
+/** Top-level props that choose a section's look. Nested enums (a button style, a gift frequency) are not layouts. */
+const LAYOUT_FIELDS = ['layout', 'style', 'columns'] as const
+
+interface EnumField {
+  enum?: unknown[]
+  default?: unknown
+}
+
+function enumValues(field: EnumField | undefined): string[] | undefined {
+  const values = field?.enum
+  if (!values?.length || !values.every((value): value is string => typeof value === 'string')) return undefined
+  return values
+}
+
+/** Default first, marked, then the other values in schema order. */
+function variantText(field: EnumField, values: string[]): string {
+  if (typeof field.default !== 'string' || !values.includes(field.default)) return values.join(', ')
+  return [`${field.default} (default)`, ...values.filter((value) => value !== field.default)].join(', ')
+}
+
+/**
+ * One line per section that has a layout, style or columns enum, read from that block's props schema
+ * (the same schema list_components returns). A new layout extends the line. It must not raise DESIGN_GUIDE_MAX_CHARS.
+ */
+export function designLayoutLines(): string[] {
+  const lines: string[] = []
+  const backgrounds = new Map<string, { values: string[]; types: string[] }>()
+  for (const def of createDefaultRegistry().list()) {
+    const schema = z.toJSONSchema(def.props, { io: 'input' }) as { properties?: Record<string, EnumField> }
+    const props = schema.properties
+    const parts: string[] = []
+    for (const name of LAYOUT_FIELDS) {
+      const field = props?.[name]
+      const values = enumValues(field)
+      if (field && values) parts.push(`${name} ${variantText(field, values)}`)
+    }
+    if (parts.length) lines.push(`${def.type}: ${parts.join('; ')}`)
+    const bg = enumValues(props?.background)
+    if (!bg) continue
+    const key = bg.join('\0')
+    const group = backgrounds.get(key) ?? { values: bg, types: [] }
+    group.types.push(def.type)
+    backgrounds.set(key, group)
+  }
+  for (const { values, types } of backgrounds.values()) {
+    const where = backgrounds.size === 1 ? 'on a section that takes it' : `on ${types.join(', ')}`
+    const dark = values.includes('dark')
+      ? ' Unset leaves the section. dark swaps ink and paper (class bg-dark). Links use the text colour. Buttons keep the accent.'
+      : ''
+    lines.push(`background, ${where}: ${values.join(', ')}.${dark}`)
+  }
+  return lines
+}
+
+/** Shape tokens, hosted fonts, the layouts that exist, class hooks and the CSS limits. The layouts section is designLayoutLines(). */
 export function designGuide(): string {
   const stock = defaultBrandDoc()
   const families = HOSTED_FONT_KEYS.map((key) => {
@@ -498,9 +513,9 @@ Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.
 
 ## Layouts
 
-One line is one layout a person can set. A section that gains a layout adds one line here.
+Each line is one section, read from its props schema. "(default)" is the value stored when the field is left out. What a value looks like, and when to use it, is fields_guidance on list_components with detail "full" and types set to that section. props_schema on that reply is the exact field. Do not copy either into this guide.
 
-${DESIGN_LAYOUT_LINES.map((line) => `- ${line}`).join('\n')}
+${designLayoutLines().map((line) => `- ${line}`).join('\n')}
 
 Do not repeat the same section with the same layout. Do not open every page with a photo hero.
 

@@ -103,7 +103,7 @@ The brand pack's `fonts.hosted` turns on self-hosted families from a short curat
 
 ### Shape
 
-`brand.shape` is optional. When it is absent, the values above are what the page gets and the CSS is unchanged. Each field you set uses the first value as its default, so a partial object fills in today's look for the rest. People edit it on Brand and Design. An agent edits it with `edit_brand` and publishes it with `publish_brand`; both are undone with the brand. `get_site` reports that draft as `design` (theme, shape, fonts, the size of site CSS, and which section types have CSS on the Sections screen). `sitebuilder://guide/design` is the short version of this page for an agent: the same tokens, the same layouts, the same limits.
+`brand.shape` is optional. When it is absent, the values above are what the page gets and the CSS is unchanged. Each field you set uses the first value as its default, so a partial object fills in today's look for the rest. People edit it on Brand and Design. An agent edits it with `edit_brand` and publishes it with `publish_brand`; both are undone with the brand. `get_site` reports that draft as `design` (theme, shape, fonts, the size of site CSS, and which section types have CSS on the Sections screen). `sitebuilder://guide/design` is the short version of this page for an agent: the same tokens, each section's layouts in one line read from the block schema, and the same limits. What a layout looks like, and when to use it, is `fields_guidance` on `list_components`. The guide is capped at 8,000 characters.
 
 | Field | Values (today first) | What it sets |
 | --- | --- | --- |
