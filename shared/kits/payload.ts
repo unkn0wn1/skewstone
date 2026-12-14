@@ -7,6 +7,12 @@ import type { SiteKit } from './schema'
 /** The list reply, JSON, must stay under this. It is what an agent keeps in context. */
 export const LIST_SITE_KITS_MAX_BYTES = 4096
 
+/**
+ * One get_site_kit reply, JSON, for either part. Pictures are a manifest, not file bytes.
+ * 16 KB does not fit Riverside's create_pages bodies (about 18 KB). 20 KB still rejects a reply that carries the files.
+ */
+export const GET_SITE_KIT_MAX_BYTES = 20 * 1024
+
 /** create_pages accepts at most this many pages. Shared here so a kit batch cannot drift from that cap. */
 export const KIT_PAGE_BATCH = 12
 
@@ -126,7 +132,7 @@ export function kitLook(kit: SiteKit, mediaIds: ReadonlyMap<string, string>, bui
       .filter(([, defaults]) => Object.keys(defaults).length > 0)
       .map(([type, defaults]) => ({ type, defaults })),
     mediaKeys: [...missingMedia],
-    note: 'This call writes nothing. Upload each file with upload_media (filename, data_base64, alt, focal as a percent). credit is not stored on the file. Call get_site_kit again with media_ids. Do not send edit_brand, set_header or set_footer while unresolved.media is not empty. Apply the header and footer only when asked. component_styles is one set_component_style per type, defaults only, and existing sections keep their props.',
+    note: 'This call writes nothing. uploads is a manifest (key, filename, alt, focal, credit, bytes) and does not include the file. import_kit_media stores those pictures and returns media_ids. Call get_site_kit again with media_ids. credit is not stored on the file. Do not send edit_brand, set_header or set_footer while unresolved.media is not empty. Apply the header and footer only when asked. component_styles is one set_component_style per type, defaults only, and existing sections keep their props.',
   }
 }
 
@@ -197,7 +203,7 @@ export function kitPages(kit: SiteKit, mediaIds: ReadonlyMap<string, string>, em
     plugins: needsPlugins ? (kit.content.plugins ?? null) : null,
     page_types: (kit.content.pageTypes ?? []).filter((entry) => usedTypes.has(entry.key)).map((entry) => ({ key: entry.key, extra_blocks: entry.extraBlocks })),
     mediaKeys: [...missingMedia],
-    note: 'This call writes nothing. Upload each file with upload_media, and register each embeds entry with create_embed, then call again with media_ids and embed_ids. Send each pages item to create_pages, in order. A single page_key uses parent_path when the parent is not in that call. plugins "official" means install those plugins first. page_types lists extra section types to add with update_page_type and publish_page_type before create_pages. Page descriptions are not included: create_pages does not set them.',
+    note: 'This call writes nothing. uploads is a manifest and does not include the file. import_kit_media stores those pictures. Register each embeds entry with create_embed, then call again with media_ids and embed_ids. Send each pages item to create_pages, in order. A single page_key uses parent_path when the parent is not in that call. plugins "official" means install those plugins first. page_types lists extra section types to add with update_page_type and publish_page_type before create_pages. Page descriptions are not included: create_pages does not set them.',
   }
 }
 

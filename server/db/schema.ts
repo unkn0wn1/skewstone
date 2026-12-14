@@ -223,7 +223,9 @@ export const media = sqliteTable('media', {
   uploadedBy: text('uploaded_by').notNull(),
   createdAt: createdAt(),
   deletedAt: text('deleted_at'),
-})
+  /** `kit:<kit key>:<picture key>` when this row came from import_kit_media. Null for every other upload. */
+  kitSource: text('kit_source'),
+}, (t) => [uniqueIndex('media_site_kit_source').on(t.siteId, t.kitSource).where(sql`kit_source IS NOT NULL AND deleted_at IS NULL`)])
 
 export const mediaCrops = sqliteTable('media_crops', {
   id: id(),

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { media } from '../../server/db/schema'
+import { changes, media } from '../../server/db/schema'
 import { handleRpc, type RpcRequest } from '../../server/services/agent/mcp'
 import { guiPrincipal, invoke } from '../../server/services/agent/operations'
 import { MAX_PAGES_IN_BUILD } from '../../server/services/agent/schemas'
@@ -17,7 +17,7 @@ import { createSitePart } from '../../server/services/site-parts'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
 import { SITE_KITS } from '../../shared/kits'
 import { expandKitPages } from '../../shared/kits/expand'
-import { KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES } from '../../shared/kits/payload'
+import { GET_SITE_KIT_MAX_BYTES, KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES } from '../../shared/kits/payload'
 import { packSource } from '../../shared/plugins/repo'
 import { callOperation, code } from '../agent-helpers'
 import { setup } from '../helpers'
@@ -29,8 +29,9 @@ interface Upload {
   key: string
   filename: string
   alt: string
-  data_base64?: string
-  focal?: { x: number; y: number }
+  credit: string
+  bytes: number
+  focal: { x: number; y: number } | null
 }
 interface Look {
   ready: boolean
@@ -80,21 +81,12 @@ async function drainPublishes(ctx: ServiceCtx) {
   throw new Error('Publish jobs did not finish.')
 }
 
-async function uploadAll(ctx: ServiceCtx, agent: ReturnType<typeof authenticateAgent>, uploads: Upload[]) {
+async function importAll(ctx: ServiceCtx, agent: ReturnType<typeof authenticateAgent>, kitKey: string, uploads: Upload[]) {
   const ids: Record<string, string> = {}
-  const files = uploads.filter((file) => file.data_base64)
-  for (let i = 0; i < files.length; i += 20) {
-    const slice = files.slice(i, i + 20)
-    const result = (await callOperation(ctx, agent, 'upload_media', {
-      files: slice.map((file) => ({ filename: file.filename, data_base64: file.data_base64, alt: file.alt, ...(file.focal ? { focal: file.focal } : {}) })),
-      reason: REASON,
-    })) as { results: { status: string; filename: string; error?: string; media?: { media_id: string } }[] }
-    for (const row of result.results) {
-      if (row.status !== 'done' || !row.media) throw new Error(`${row.filename}: ${row.error ?? 'not stored'}`)
-      const key = slice.find((file) => file.filename === row.filename)?.key
-      if (!key) throw new Error(`No kit key for ${row.filename}.`)
-      ids[key] = row.media.media_id
-    }
+  for (let i = 0; i < uploads.length; i += 20) {
+    const slice = uploads.slice(i, i + 20)
+    const result = (await callOperation(ctx, agent, 'import_kit_media', { key: kitKey, media: slice.map((file) => file.key), reason: REASON })) as { media_ids: Record<string, string> }
+    Object.assign(ids, result.media_ids)
   }
   return ids
 }
@@ -112,17 +104,46 @@ describe('kit read ops', () => {
     expect(bytes).toBeGreaterThan(200)
     expect(JSON.stringify(listed)).not.toContain('data_base64')
     expect(listed.kits.map((kit) => kit.key)).toEqual(Object.values(SITE_KITS).map((kit) => kit.key))
-    const look = (await callOperation(s.ctx, agent, 'get_site_kit', { key: 'riverside', part: 'look', files: false })) as Look
+    for (const kitKey of Object.values(SITE_KITS).map((kit) => kit.key)) {
+      for (const part of ['look', 'pages'] as const) {
+        const body = await callOperation(s.ctx, agent, 'get_site_kit', { key: kitKey, part })
+        const json = JSON.stringify(body)
+        expect(Buffer.byteLength(json), `${kitKey} ${part}`).toBeLessThanOrEqual(GET_SITE_KIT_MAX_BYTES)
+        expect(json).not.toContain('data_base64')
+      }
+    }
+    const look = (await callOperation(s.ctx, agent, 'get_site_kit', { key: 'riverside', part: 'look' })) as Look
     expect(look.ready).toBe(false)
     expect(look.unresolved.media).toContain('logo')
-    expect(look.uploads.every((file) => file.data_base64 === undefined)).toBe(true)
+    expect(look.uploads.every((file) => file.bytes > 0 && !('data_base64' in file))).toBe(true)
+    const logo = look.uploads.find((file) => file.key === 'logo')
+    expect(logo?.filename).toBeTruthy()
+    expect(logo?.alt).toBeTruthy()
+    expect(logo?.credit).toBeTruthy()
     expect(s.ctx.db.select({ id: media.id }).from(media).where(eq(media.siteId, s.ctx.siteId)).all().length).toBe(before)
     expect(await code(() => callOperation(s.ctx, agent, 'get_site_kit', { key: 'missing', part: 'look' }))).toBe('not_found')
 
     expect(await code(() => invoke(s.ctx, guiPrincipal(s.publisher), 'list_site_kits', {}))).toBe('ok')
-    expect(await code(() => invoke(s.ctx, guiPrincipal(s.publisher), 'get_site_kit', { key: 'lumenvale', part: 'look', files: false }))).toBe('ok')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(s.publisher), 'get_site_kit', { key: 'lumenvale', part: 'look' }))).toBe('ok')
     const mcp = (await handleRpc(s.ctx, agent, rpc('tools/call', { name: 'list_site_kits', arguments: {} }))) as { result: { isError: boolean } }
     expect(mcp.result.isError).toBe(false)
+  }, 60_000)
+
+  it('imports a kit picture once, and undo bins that file', async () => {
+    const s = setup()
+    const made = createAgentToken(s.ctx, s.admin, { name: 'Kit importer', access: 'draft', rules: [] })
+    const agent = authenticateAgent(s.ctx, made.secret, null)
+    const first = (await callOperation(s.ctx, agent, 'import_kit_media', { key: 'riverside', media: ['logo'], reason: REASON })) as { media_ids: Record<string, string>; created_ids: string[] }
+    expect(first.created_ids).toHaveLength(1)
+    expect(first.media_ids['@logo']).toBe(first.created_ids[0])
+    const change = s.ctx.db.select().from(changes).where(eq(changes.title, 'import_kit_media')).get()
+    expect(change?.status).toBe('published')
+    await callOperation(s.ctx, agent, 'undo_change', { change_id: change!.id, reason: REASON })
+    const binned = s.ctx.db.select().from(media).where(eq(media.id, first.created_ids[0]!)).get()
+    expect(binned?.deletedAt).toBeTruthy()
+    const second = (await callOperation(s.ctx, agent, 'import_kit_media', { key: 'riverside', media: ['logo'], reason: REASON })) as { media_ids: Record<string, string>; created_ids: string[] }
+    expect(second.created_ids).toHaveLength(1)
+    expect(second.media_ids['@logo']).not.toBe(first.media_ids['@logo'])
   })
 
   it.each(Object.values(SITE_KITS).map((kit) => kit.key))('round-trips %s through the write ops', async (key) => {
@@ -134,9 +155,16 @@ describe('kit read ops', () => {
     createSitePart(s.ctx, 'menu', 'main', 'Main menu', s.admin)
 
     const first = (await callOperation(s.ctx, agent, 'get_site_kit', { key, part: 'look' })) as Look
-    expect(first.uploads.some((file) => file.data_base64)).toBe(true)
-    const mediaIds = await uploadAll(s.ctx, agent, first.uploads)
-    const look = (await callOperation(s.ctx, agent, 'get_site_kit', { key, part: 'look', files: false, media_ids: mediaIds })) as Look
+    expect(first.uploads.length).toBeGreaterThan(0)
+    expect(JSON.stringify(first)).not.toContain('data_base64')
+    const mediaIds = await importAll(s.ctx, agent, key, first.uploads)
+    const again = (await callOperation(s.ctx, agent, 'import_kit_media', { key, media: first.uploads.map((file) => file.key), reason: REASON })) as { media_ids: Record<string, string>; created_ids: string[] }
+    expect(again.media_ids).toEqual(mediaIds)
+    expect(again.created_ids).toEqual([])
+    const logoRow = s.ctx.db.select().from(media).where(eq(media.id, mediaIds['@logo'] ?? '')).get()
+    expect(logoRow?.kitSource).toBe(`kit:${key}:logo`)
+    expect(logoRow?.alt).toBe(first.uploads.find((file) => file.key === 'logo')?.alt)
+    const look = (await callOperation(s.ctx, agent, 'get_site_kit', { key, part: 'look', media_ids: mediaIds })) as Look
     expect(look.ready).toBe(true)
     expect(look.unresolved.media).toEqual([])
     await callOperation(s.ctx, agent, 'edit_brand', { ...look.edit_brand, reason: REASON })
@@ -162,13 +190,20 @@ describe('kit read ops', () => {
       }
       await drainPublishes(s.ctx)
     }
-    const pageMedia = await uploadAll(s.ctx, agent, draft.uploads)
+    const pageMedia = await importAll(s.ctx, agent, key, draft.uploads)
+    const framed = draft.uploads.find((file) => file.focal)
+    if (framed) {
+      const row = s.ctx.db.select().from(media).where(eq(media.id, pageMedia[`@${framed.key}`] ?? '')).get()
+      expect(row?.alt).toBe(framed.alt)
+      expect(row?.focalX).toBeGreaterThan(0)
+      expect(row?.kitSource).toBe(`kit:${key}:${framed.key}`)
+    }
     const embedIds: Record<string, string> = {}
     for (const embed of draft.embeds) {
       const madeEmbed = (await callOperation(s.ctx, agent, 'create_embed', { provider: embed.provider, name: embed.name, config: embed.config, reason: REASON })) as { id: string }
       embedIds[embed.key] = madeEmbed.id
     }
-    const ready = (await callOperation(s.ctx, agent, 'get_site_kit', { key, part: 'pages', files: false, media_ids: { ...mediaIds, ...pageMedia }, embed_ids: embedIds })) as Pages
+    const ready = (await callOperation(s.ctx, agent, 'get_site_kit', { key, part: 'pages', media_ids: { ...mediaIds, ...pageMedia }, embed_ids: embedIds })) as Pages
     expect(ready.ready).toBe(true)
     let created = 0
     for (const batch of ready.pages) {

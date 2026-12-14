@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { api, apiUpload, ApiError } from '../../utils/api'
+import { api, ApiError } from '../../utils/api'
 import { can } from '#shared/roles'
 import { defaultBrandDoc, type BrandDoc, type BrandTokens } from '#shared/brand'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONTS, type HostedFontKey } from '#shared/fonts'
@@ -189,26 +189,20 @@ async function flush() {
   }
 }
 
-interface KitFile {
-  key: string
-  filename: string
-  alt: string
-  data_base64?: string
-  focal_px?: { x: number; y: number }
-}
 interface KitLook {
   ready: boolean
-  uploads: KitFile[]
+  uploads: { key: string }[]
   edit_brand: { set: Record<string, unknown>; unset?: string[] }
   component_styles: { type: string; defaults: Record<string, unknown> }[]
 }
 
-function fileFromBase64(name: string, data: string): File {
-  const bin = atob(data)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg'
-  return new File([bytes], name, { type })
+async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
+  const mediaIds: Record<string, string> = {}
+  for (let i = 0; i < pictureKeys.length; i += 20) {
+    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
+    Object.assign(mediaIds, data.media_ids)
+  }
+  return mediaIds
 }
 
 async function openKits() {
@@ -232,24 +226,9 @@ async function useKit() {
   const previousLogo = logoPreview.value
   try {
     const first = await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look' } })
-    const mediaIds: Record<string, string> = {}
-    let preview = previousLogo
-    for (const file of first.uploads) {
-      if (!file.data_base64) continue
-      const blob = fileFromBase64(file.filename, file.data_base64)
-      const uploaded = await apiUpload<{ media: { id: string } }>('/media', blob)
-      const patchBody: Record<string, unknown> = {}
-      if (file.alt) patchBody.alt = file.alt
-      if (file.focal_px) {
-        patchBody.focalX = file.focal_px.x
-        patchBody.focalY = file.focal_px.y
-      }
-      if (Object.keys(patchBody).length) await api(`/media/${uploaded.media.id}`, { method: 'PATCH', body: patchBody })
-      mediaIds[file.key] = uploaded.media.id
-      preview = URL.createObjectURL(blob)
-    }
+    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
     const look = Object.keys(mediaIds).length
-      ? await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look', files: false, media_ids: mediaIds } })
+      ? await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look', media_ids: mediaIds } })
       : first
     if (!look.ready) {
       error.value = 'The kit still names a picture that is not in the library.'
@@ -259,7 +238,8 @@ async function useKit() {
     for (const field of look.edit_brand.unset ?? []) delete next[field]
     Object.assign(next, look.edit_brand.set)
     doc.value = next
-    logoPreview.value = preview
+    const logoId = typeof next.logoMediaId === 'string' ? next.logoMediaId : null
+    logoPreview.value = logoId ? await previewFor(logoId) : previousLogo
     dirty = true
     await flush()
     if (saveStatus.value === 'error') {

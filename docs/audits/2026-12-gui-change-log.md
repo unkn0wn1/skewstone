@@ -18,16 +18,16 @@ Reads are omitted. Preview `POST` routes render HTML and do not store a draft (`
 
 | Class | Registry writes | Allowlisted HTTP writes | Total |
 | --- | ---: | ---: | ---: |
-| (a) shared op, right record | 48 | 0 | 48 |
+| (a) shared op, right record | 50 | 0 | 50 |
 | (b) write, no change row | 0 | 0 | 0 |
 | (c) documented exempt | 27 | 13 | 40 |
-| **Total** | **75** | **13** | **88** |
+| **Total** | **77** | **13** | **90** |
 
 `discard_change` and `undo_change` have been GUI writes since the session content change landed. They are the change log, so they are (a), and the registry total includes them. There are no (b) rows.
 
 ## (a) Content change, same `runInChange` both sides
 
-`create_page`, `build_page_brief`, `discard_change` and `undo_change`. A session author has `tokenId` null and the same targets, kind and status as a token. Publish of a page or site part, from a session or a token, sends that caller's one open content change when the change includes the target (`changes.ts` `publishOwnedChangeOr`). That row can reach `published`, and `undo_change` can take a created page offline. No second snapshot is written for that publish.
+`create_page`, `create_pages`, `build_page_brief`, `discard_change` and `undo_change`. A session author has `tokenId` null and the same targets, kind and status as a token. Publish of a page or site part, from a session or a token, sends that caller's one open content change when the change includes the target (`changes.ts` `publishOwnedChangeOr`). That row can reach `published`, and `undo_change` can take a created page offline. No second snapshot is written for that publish.
 
 | | |
 | --- | --- |
@@ -44,7 +44,7 @@ None.
 
 `run` and `runGui` both perform the write. `invoke` captures and inserts the snapshot row for a session and for a token (`operations.ts:2305` and `:2331`).
 
-`update_settings`, `update_soul`, `approve_soul_proposal`, `reject_soul_proposal`, `set_agent_alerts`, `invite_user`, `update_user`, `update_token`, `set_agents_paused`, `publish_brand`, `publish_page_type`, `publish_page`, `publish_site_part`, `install_plugin_from_repository`, `set_plugin_enabled`, `remove_plugin`, `save_plugin_settings`, `set_plugin_css`, `decide_plugin`, `set_component_style`, `create_redirect`, `delete_redirect`, `create_embed`, `delete_media`, `delete_page`, `unpublish_page`, `add_memory`, `delete_memory`, `create_preview_link`, `upload_media`, `approve_media_crop`, `archive_embed`, `accept_memory`, `update_backup_settings`, `set_alt_text`, `set_media_focal_point`, `install_plugin_archive`.
+`update_settings`, `update_soul`, `approve_soul_proposal`, `reject_soul_proposal`, `set_agent_alerts`, `invite_user`, `update_user`, `update_token`, `set_agents_paused`, `publish_brand`, `publish_page_type`, `publish_page`, `publish_site_part`, `install_plugin_from_repository`, `set_plugin_enabled`, `remove_plugin`, `save_plugin_settings`, `set_plugin_css`, `decide_plugin`, `set_component_style`, `create_redirect`, `delete_redirect`, `create_embed`, `delete_media`, `delete_page`, `unpublish_page`, `add_memory`, `delete_memory`, `create_preview_link`, `upload_media`, `import_kit_media`, `approve_media_crop`, `archive_embed`, `accept_memory`, `update_backup_settings`, `set_alt_text`, `set_media_focal_point`, `install_plugin_archive`.
 
 `publish_page` and `publish_site_part` capture the prior live version, or not live, at publish. `undo_change` restores that version, or takes a first publish offline, and refuses if a later publish overwrote it. The snapshot is not written when the caller already has exactly one open content change that includes the target: that publish is `publish_change`. Proof: `tests/gui-publish-snapshot.test.ts`.
 

@@ -44,6 +44,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`get_site`](#get_site) | content | read | `GET /agent/v1/site` | Start here: the site, and what this token may do (its owner's access). |
 | [`list_site_kits`](#list_site_kits) | content | read | `GET /agent/v1/site-kits` | List the site kits: a short look for each. |
 | [`get_site_kit`](#get_site_kit) | content | read | `POST /agent/v1/site-kits/get` | Read one kit as payloads for the existing write ops. |
+| [`import_kit_media`](#import_kit_media) | content | draft | `POST /agent/v1/kits/import` | Copy kit pictures into the media library. |
 | [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | [`run_checks`](#run_checks) | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
@@ -259,22 +260,49 @@ Group: content. Kind: read. REST: `POST /agent/v1/site-kits/get`.
 | `key` | string (max 40 chars) | yes | The kit key from list_site_kits. |
 | `part` | one of "look", "pages" | yes | look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page. |
 | `page_key` | string (max 80 chars) | no | With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit. |
-| `files` | boolean | no | Default true. False leaves out the file bytes. Keys that are not in media_ids stay in unresolved.media. |
-| `media_ids` | object | no | Kit picture key to a media id already on this site, from upload_media. @key in the payloads is replaced with that id. |
+| `media_ids` | object | no | From import_kit_media: "@logo" (or logo) to a media id. @key in the payloads is replaced with that id. This call does not return file bytes. |
 | `embed_ids` | object | no | Kit embed key to an embed id from create_embed. @key in the payloads is replaced with that id. |
 
 ### Description sent to the AI
 
 ```text
-Read one kit as payloads for the existing write ops. part look returns edit_brand, set_header, set_footer and component_styles, plus upload_media files for the logo. part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.
-Use when: The person has chosen a kit from list_site_kits. You have uploaded the files or registered the embeds and need the ids filled in.
-Not when: You have not listed the kits yet. You want one new page with no kit: create_page.
-First: list_site_kits for the key. upload_media for each uploads entry, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.
+Read one kit as payloads for the existing write ops. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.
+Use when: The person has chosen a kit from list_site_kits. import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.
+Not when: You have not listed the kits yet. You want one new page with no kit: create_page. You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.
+First: list_site_kits for the key. import_kit_media with the uploads keys, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads`, `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.
+Returns: For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads` (key, filename, alt, focal, credit, bytes — not the file), `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.
 Errors: not_found: No kit with that key, or no page with that page_key.
 Example: {"key":"riverside","part":"look"}
+```
+
+## import_kit_media
+
+**Copy kit pictures into the media library.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/kits/import`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `key` | string (max 40 chars) | yes | The kit key from list_site_kits. |
+| `media` | array | yes | Picture keys from the kit manifest (uploads[].key), at most 20. The server reads the files. Do not send the bytes. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Copy kit pictures into the media library. Reads the named pictures from the kit on the server and stores them with upload_media. Sets alt and focal from the kit. Returns media_ids. The same site, kit and key returns the existing id and does not add a copy.
+Use when: get_site_kit listed pictures in uploads and you need media ids for edit_brand or create_pages.
+Not when: The person gave you their own files: upload_media. The photo is at a public address: import_media. You only need the manifest: get_site_kit.
+First: get_site_kit, for the picture keys. Send those keys, not the bytes.
+Effect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file. Undo bins the rows this call created. A re-import creates nothing, so undo of that call changes nothing.
+Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Returns: `media_ids` (`@key` to a media id) and `created_ids` (new rows only; empty when every picture was already imported).
+Errors: not_found: No kit with that key. validation_failed: A picture key is not in the kit, or the same key is listed twice. Nothing was imported. forbidden: You may not upload media.
+Example: {"key":"riverside","media":["logo"],"reason":"The owner asked to use the Riverside logo."}
 ```
 
 ## list_ops
@@ -4559,11 +4587,13 @@ GOAL: the draft brand matches a kit the person chose. Switching kits changes the
 
 1. get_site. If you.access is "read", stop and tell the person. Read design and sitebuilder://guide/design.
 2. list_site_kits. Tell the person each kit's label and summary. Wait for a yes on one key. If you do not know a value, ask the person. Do not guess.
-3. get_site_kit with that key and part "look". For each uploads entry, upload_media with filename, data_base64, alt and focal. The read did not add any file. Call get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty. credit is for the person; upload_media does not store it.
-4. get_brand. edit_brand with the kit's set and unset. This is a draft.
-5. publish_brand when the person has agreed. undo_change puts the previous brand back.
-6. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
-7. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
+3. get_site_kit with that key and part "look". uploads is a manifest (key, filename, alt, focal, credit, bytes). It does not include the file.
+4. import_kit_media with the kit key and those picture keys. It stores them and returns media_ids. A second call returns the same ids. credit is for the person; the library does not store it.
+5. get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty.
+6. get_brand. edit_brand with the kit's set and unset. This is a draft.
+7. publish_brand when the person has agreed. undo_change puts the previous brand back.
+8. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
+9. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
 
 Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.
 ```

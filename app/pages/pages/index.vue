@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { api, apiUpload, ApiError } from '../../utils/api'
+import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import type { WorkflowState } from '#shared/workflow'
 import { can } from '#shared/roles'
@@ -77,29 +77,23 @@ onMounted(async () => {
   }
 })
 
-interface KitFile {
-  key: string
-  filename: string
-  alt: string
-  data_base64?: string
-  focal_px?: { x: number; y: number }
-}
 interface KitPages {
   ready: boolean
   plugins: 'official' | null
   unresolved: { media: string[]; embeds: string[] }
-  uploads: KitFile[]
+  uploads: { key: string }[]
   embeds: { key: string; provider: string; name: string; config: Record<string, string> }[]
   choices: { key: string; title: string; path: string }[]
   pages: { pages: Record<string, unknown>[] }[]
 }
 
-function fileFromBase64(name: string, data: string): File {
-  const bin = atob(data)
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg'
-  return new File([bytes], name, { type })
+async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
+  const mediaIds: Record<string, string> = {}
+  for (let i = 0; i < pictureKeys.length; i += 20) {
+    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
+    Object.assign(mediaIds, data.media_ids)
+  }
+  return mediaIds
 }
 
 async function openKitPages() {
@@ -123,7 +117,7 @@ async function loadKitPages() {
   kitNote.value = ''
   if (!kitKey.value) return
   try {
-    const data = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages', files: false } })
+    const data = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages' } })
     kitPages.value = data.choices
     kitPageKey.value = data.choices[0]?.key ?? ''
     if (data.plugins === 'official') kitNote.value = 'This kit uses plugin sections. They need to be installed, or creating the page will say which section is not allowed.'
@@ -138,19 +132,7 @@ async function createFromKit() {
   error.value = ''
   try {
     const first = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value } })
-    const mediaIds: Record<string, string> = {}
-    for (const file of first.uploads) {
-      if (!file.data_base64) continue
-      const uploaded = await apiUpload<{ media: { id: string } }>('/media', fileFromBase64(file.filename, file.data_base64))
-      const patchBody: Record<string, unknown> = {}
-      if (file.alt) patchBody.alt = file.alt
-      if (file.focal_px) {
-        patchBody.focalX = file.focal_px.x
-        patchBody.focalY = file.focal_px.y
-      }
-      if (Object.keys(patchBody).length) await api(`/media/${uploaded.media.id}`, { method: 'PATCH', body: patchBody })
-      mediaIds[file.key] = uploaded.media.id
-    }
+    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
     const embedIds: Record<string, string> = {}
     for (const embed of first.embeds) {
       const made = await api<{ id: string }>('/embeds', { method: 'POST', body: { provider: embed.provider, name: embed.name, config: embed.config } })
@@ -158,7 +140,7 @@ async function createFromKit() {
     }
     const ready = await api<KitPages>('/kits/get', {
       method: 'POST',
-      body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value, files: false, media_ids: mediaIds, embed_ids: embedIds },
+      body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value, media_ids: mediaIds, embed_ids: embedIds },
     })
     if (!ready.ready) {
       error.value = 'Some pictures or forms in this page are still unresolved.'

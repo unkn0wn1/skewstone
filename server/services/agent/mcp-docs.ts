@@ -186,11 +186,13 @@ If the person changes their mind before you publish, discard_change throws the w
 
 1. get_site. If you.access is "read", stop and tell the person. Read design and sitebuilder://guide/design.
 2. list_site_kits. Tell the person each kit's label and summary. Wait for a yes on one key. ${NEED_PERSON}
-3. get_site_kit with that key and part "look". For each uploads entry, upload_media with filename, data_base64, alt and focal. The read did not add any file. Call get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty. credit is for the person; upload_media does not store it.
-4. get_brand. edit_brand with the kit's set and unset. This is a draft.
-5. publish_brand when the person has agreed. undo_change puts the previous brand back.
-6. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
-7. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
+3. get_site_kit with that key and part "look". uploads is a manifest (key, filename, alt, focal, credit, bytes). It does not include the file.
+4. import_kit_media with the kit key and those picture keys. It stores them and returns media_ids. A second call returns the same ids. credit is for the person; the library does not store it.
+5. get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty.
+6. get_brand. edit_brand with the kit's set and unset. This is a draft.
+7. publish_brand when the person has agreed. undo_change puts the previous brand back.
+8. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
+9. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
 
 Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.`,
   },
