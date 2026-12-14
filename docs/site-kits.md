@@ -55,3 +55,37 @@ The two demo kits also record what those sites already did:
 A kit is checked before it is trusted: it parses with `siteKitSchema`, every page passes `validatePageDoc` against the
 block registry, the brand passes `brandDocSchema` with no contrast warnings, and the header and footer pass the
 site-part schemas. Every page renders under the page CSS cap.
+
+## An existing site
+
+`list_site_kits` and `get_site_kit` are read operations. Anyone who can read pages can call them, in the builder and
+through an agent token. The same two operations back Brand and Design and the new-page dialog.
+
+`list_site_kits` returns a short summary of each kit: key, label, summary, a colour preview, fonts and shape. It does
+not return pages or file bytes.
+
+`get_site_kit` takes `key` and `part`. `look` returns payloads for `edit_brand`, `set_header`, `set_footer` and
+`set_component_style` (one entry per type that has defaults). `pages` returns `create_pages` batches, plus `create_embed`
+entries the pages still need. `page_key` limits that to one page. Pass `files: false` to leave the bytes out.
+
+A read never writes. Picture `@key` values stay in the payloads until the caller passes `media_ids`, and embed `@key`
+values stay until `embed_ids`. The reply includes `uploads`: each one is an `upload_media` file (`filename`,
+`data_base64`, `alt`, and `focal` as a percent). `focal_px` is the kit's pixel point, for the builder's media patch.
+`credit` is on that entry for the person to read. The media library does not store it. The caller uploads with
+`upload_media` (the builder uses the media upload, then sets alt and the pixel focal), registers embeds with
+`create_embed`, and calls `get_site_kit` again with the ids. Do not send a write while `ready` is false.
+When the pages use plugin sections, `plugins` is `official` and `page_types` lists the extra section types to allow
+(`update_page_type`, then `publish_page_type`) before `create_pages`.
+
+There is no operation that applies a whole kit. Brand is a draft, then a snapshot when it is published. Per-type
+defaults are their own snapshot. Pages are a draft. Each of those undoes on its own.
+
+The `restyle-site` recipe lists the kits, reads the look, edits the brand draft, publishes by the normal path, and
+offers per-type defaults. It does not change page content. Header and footer payloads are on the look reply; they are
+applied only when the person asks. Brand and Design has "Start from a kit", which loads the look into the brand draft
+and can undo that draft. New page has "From a kit page". Both call these operations.
+
+A logo that is an SVG in the kit is turned into PNG in memory, the same way creating a site does, and only when the
+caller asks for the file bytes. Artwork is drawn to WebP in memory the same way. A file picture is read from its
+checkout path (`scripts/demo-media/`) when those bytes are asked for. The built server looks beside the app, not
+inside the bundle. Nothing is copied into the site's library until an upload runs.

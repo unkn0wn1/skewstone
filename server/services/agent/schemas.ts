@@ -72,6 +72,17 @@ const empty = z.object({}).strict()
 // Read
 
 export const getSiteInput = empty
+export const listSiteKitsInput = empty
+export const getSiteKitInput = z
+  .object({
+    key: z.string().trim().min(1).max(40).meta({ description: 'The kit key from list_site_kits.', examples: ['riverside'] }),
+    part: z.enum(['look', 'pages']).meta({ description: 'look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page.' }),
+    page_key: z.string().trim().min(1).max(80).optional().meta({ description: 'With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit.' }),
+    files: z.boolean().optional().meta({ description: 'Default true. False leaves out the file bytes. Keys that are not in media_ids stay in unresolved.media.' }),
+    media_ids: z.record(z.string().max(40), z.string().max(80)).optional().meta({ description: 'Kit picture key to a media id already on this site, from upload_media. @key in the payloads is replaced with that id.' }),
+    embed_ids: z.record(z.string().max(40), z.string().max(80)).optional().meta({ description: 'Kit embed key to an embed id from create_embed. @key in the payloads is replaced with that id.' }),
+  })
+  .strict()
 export const listOpsInput = z
   .object({
     group: z

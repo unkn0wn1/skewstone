@@ -84,6 +84,188 @@
         "parameters": []
       }
     },
+    "/site-kits": {
+      "get": {
+        "operationId": "list_site_kits",
+        "summary": "List the site kits: a short look for each.",
+        "description": "List the site kits: a short look for each. Returns each kit's key, label, summary, a colour preview, fonts and shape. It does not return pages or file bytes. Nothing is written.\nUse when: The person wants to restyle the site from a kit, or to start a new page from a kit page. You need the kit keys before get_site_kit.\nNot when: You already have the key and want the payloads: get_site_kit.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `kits` (key, label, summary, preview, fonts, shape) and a `note`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`kits` (key, label, summary, preview, fonts, shape) and a `note`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/site-kits/get": {
+      "post": {
+        "operationId": "get_site_kit",
+        "summary": "Read one kit as payloads for the existing write ops.",
+        "description": "Read one kit as payloads for the existing write ops. part look returns edit_brand, set_header, set_footer and component_styles, plus upload_media files for the logo. part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.\nUse when: The person has chosen a kit from list_site_kits. You have uploaded the files or registered the embeds and need the ids filled in.\nNot when: You have not listed the kits yet. You want one new page with no kit: create_page.\nFirst: list_site_kits for the key. upload_media for each uploads entry, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads`, `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.\nErrors: not_found: No kit with that key, or no page with that page_key.\nExample: {\"key\":\"riverside\",\"part\":\"look\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads`, `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "key": "riverside",
+          "part": "look"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "The kit key from list_site_kits.",
+                    "examples": [
+                      "riverside"
+                    ]
+                  },
+                  "part": {
+                    "type": "string",
+                    "enum": [
+                      "look",
+                      "pages"
+                    ],
+                    "description": "look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page."
+                  },
+                  "page_key": {
+                    "description": "With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "files": {
+                    "description": "Default true. False leaves out the file bytes. Keys that are not in media_ids stay in unresolved.media.",
+                    "type": "boolean"
+                  },
+                  "media_ids": {
+                    "description": "Kit picture key to a media id already on this site, from upload_media. @key in the payloads is replaced with that id.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "embed_ids": {
+                    "description": "Kit embed key to an embed id from create_embed. @key in the payloads is replaced with that id.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  }
+                },
+                "required": [
+                  "key",
+                  "part"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "key": "riverside",
+                "part": "look"
+              }
+            }
+          }
+        }
+      }
+    },
     "/ops": {
       "get": {
         "operationId": "list_ops",

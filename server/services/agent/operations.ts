@@ -32,6 +32,7 @@ import { GuiContent, GuiContentI } from './gui-content'
 import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
+import { getSiteKit, listSiteKits } from '../kits/read'
 import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
@@ -194,6 +195,47 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).',
       example: { input: {}, note: 'No inputs.' },
+    },
+  }),
+  op({
+    name: 'list_site_kits',
+    level: 'read',
+    method: 'GET',
+    path: '/site-kits',
+    input: S.listSiteKitsInput,
+    allowGui: true,
+    run: (_ctx, agent) => listSiteKits(agent.actor),
+    runGui: (_ctx, principal) => listSiteKits(principal.actor),
+    doc: {
+      summary: 'List the site kits: a short look for each.',
+      what: 'Returns each kit\'s key, label, summary, a colour preview, fonts and shape. It does not return pages or file bytes. Nothing is written.',
+      useWhen: ['The person wants to restyle the site from a kit, or to start a new page from a kit page.', 'You need the kit keys before get_site_kit.'],
+      dontUseWhen: ['You already have the key and want the payloads: get_site_kit.'],
+      before: [],
+      effect: READ_EFFECT,
+      returns: '`kits` (key, label, summary, preview, fonts, shape) and a `note`.',
+      example: { input: {}, note: 'No inputs.' },
+    },
+  }),
+  op({
+    name: 'get_site_kit',
+    level: 'read',
+    method: 'POST',
+    path: '/site-kits/get',
+    input: S.getSiteKitInput,
+    allowGui: true,
+    run: (ctx, agent, input) => getSiteKit(ctx, agent.actor, input),
+    runGui: (ctx, principal, input) => getSiteKit(ctx, principal.actor, input),
+    doc: {
+      summary: 'Read one kit as payloads for the existing write ops.',
+      what: 'part look returns edit_brand, set_header, set_footer and component_styles, plus upload_media files for the logo. part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.',
+      useWhen: ['The person has chosen a kit from list_site_kits.', 'You have uploaded the files or registered the embeds and need the ids filled in.'],
+      dontUseWhen: ['You have not listed the kits yet.', 'You want one new page with no kit: create_page.'],
+      before: ['list_site_kits for the key.', 'upload_media for each uploads entry, then call again with media_ids.', 'create_embed for each embeds entry, then call again with embed_ids.'],
+      effect: READ_EFFECT,
+      returns: 'For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads`, `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.',
+      errors: { not_found: 'No kit with that key, or no page with that page_key.' },
+      example: { input: { key: 'riverside', part: 'look' }, note: 'The look, with the logo still to upload. Pass media_ids on the next call.' },
     },
   }),
   op({
@@ -863,7 +905,10 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/create-pages',
     input: S.createPagesInput,
+    allowGui: true,
+    guiInput: z.object({ pages: S.createPagesInput.shape.pages, change_id: S.changeId }).strict(),
     run: (ctx, agent, input) => G.createPagesFor(ctx, agent, input),
+    runGui: GuiContent.createPages,
     doc: {
       summary: 'Build several new pages (and menu entries) as one draft change.',
       what: `Creates 1 to ${S.MAX_PAGES_IN_BUILD} new pages in ONE change, each with a page type and starting sections, optionally under an existing page (parent_path) or an earlier page in the call (parent_ref), and optionally added to a menu. All or nothing: if anything is invalid, nothing is created.`,

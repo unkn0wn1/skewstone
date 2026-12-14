@@ -179,18 +179,18 @@ If the person changes their mind before you publish, discard_change throws the w
   },
   {
     id: 'restyle-site',
-    title: 'Restyle a site (colours, type, shape and layouts)',
-    description: 'Agree a look with the person, then set the brand, the defaults new sections start with, and the layouts on the pages that already exist.',
-    args: [{ name: 'brief', description: 'The look the person wants, in their words.', required: true }],
-    steps: `GOAL: the draft brand and the pages match the look the person agreed. Brief: {brief}
+    title: 'Restyle a site from a kit (the look only)',
+    description: 'The person picks a kit. You set the brand draft from it, publish when they agree, and offer per-type defaults. Page content stays as it is.',
+    args: [{ name: 'brief', description: 'The look the person wants, in their words, or the kit they named.', required: true }],
+    steps: `GOAL: the draft brand matches a kit the person chose. Switching kits changes the look only. Existing page sections stay as they are. Brief: {brief}
 
-1. get_site. If you.access is "read", stop and tell the person. Read design. It is the draft on Brand and Design: theme, shape, fonts, site_css_bytes, and types_with_css (section types that already have CSS on the Sections screen). Read sitebuilder://guide/design.
-2. Tell the person what you see. The default look is theme "default", shape null, no hosted font, no heading font, the system body stack, site_css_bytes 0 and types_with_css empty. Propose colours, a hosted font and a shape that fit the brief. Wait for a yes. ${NEED_PERSON}
-3. get_brand. edit_brand with set for the fields that change (tokens, fonts, shape, theme). Use customCss only when a token or a shape field cannot do it. Read warnings. Nothing is live yet.
-4. publish_brand when the person has agreed. undo_change puts the previous brand back.
-5. For sections you are about to add, set_component_style with defaults that pass the type's schema (list_components). Existing sections keep their props. CSS on that call restyles every section of the type and rebuilds public pages, so prefer defaults and shape first.
-6. list_pages, then get_page for each page you will change. Vary layouts with edit_component. Hero layout is cover (a campaign or the home page), split (a service, an about page or a venue) or text (a short inner page, and the only layout with no photo). Do not open every page with a photo hero. Do not use the same layout twice in a row.
-7. preview_change, then publish per sitebuilder://recipe/publish-or-ask. Step 4 already published the brand. This publish is the page drafts.
+1. get_site. If you.access is "read", stop and tell the person. Read design and sitebuilder://guide/design.
+2. list_site_kits. Tell the person each kit's label and summary. Wait for a yes on one key. ${NEED_PERSON}
+3. get_site_kit with that key and part "look". For each uploads entry, upload_media with filename, data_base64, alt and focal. The read did not add any file. Call get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty. credit is for the person; upload_media does not store it.
+4. get_brand. edit_brand with the kit's set and unset. This is a draft.
+5. publish_brand when the person has agreed. undo_change puts the previous brand back.
+6. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
+7. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
 
 Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.`,
   },
