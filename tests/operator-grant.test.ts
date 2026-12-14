@@ -150,8 +150,10 @@ describe('the operator-only account (no site role)', () => {
     expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false }))).toBe('validation_failed')
     expect(code(() => updateUser(w.ctx, w.operator, w.editor.id, { role: 'none' }))).toBe('validation_failed')
     expect(code(() => updateUser(w.ctx, w.admin, w.editor.id, { role: 'none' }))).toBe('forbidden')
-    // Giving the host a real role is fine, and any admin can do it.
-    expect(code(() => updateUser(w.ctx, w.admin, host.id, { role: 'editor' }))).toBe('ok')
+    // A site role on an operator would be ignored (full access everywhere), so the API refuses it.
+    expect(code(() => updateUser(w.ctx, w.admin, host.id, { role: 'editor' }))).toBe('invalid_state')
+    // Clearing the flag and giving a role in one step is fine.
+    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false, role: 'editor' }))).toBe('ok')
   })
 
   it('a plain admin still cannot remove their own admin access', () => {

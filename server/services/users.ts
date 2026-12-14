@@ -8,6 +8,7 @@ import { audit } from './audit'
 import { createAuthToken, createUser, revokeAllSessions } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
+import { installOf } from './install-db'
 import { notifyUsersChanged } from './multisite/principal'
 import { updateMembership } from './multisite/sites'
 import { useMultisite } from './multisite/state'
@@ -27,6 +28,26 @@ function checkOperatorOnly(role: Role, isOperator: boolean) {
   if (role === NO_CONTENT_ROLE && !isOperator) {
     throw new AppError('validation_failed', 'An account with no content role has to be an operator.', [{ path: 'role', message: 'Only valid for an operator.' }])
   }
+}
+
+/**
+ * An operator has full access on every site whatever role is stored on them, so a site role set on an operator would be
+ * ignored without a word. Refuse it. Clear the operator flag first (in this request or an earlier one), then set a role.
+ * 'none' stays allowed: it is the operator's own "no site role" state.
+ */
+function refuseRoleOnOperator(current: { role: Role; isOperator: boolean }, patch: UserPatch) {
+  const staysOperator = patch.isOperator ?? current.isOperator
+  if (!staysOperator || patch.role === undefined || patch.role === NO_CONTENT_ROLE || patch.role === current.role) return
+  throw new AppError('invalid_state', 'This person is an operator, so they have full access on every site and a site role would be ignored. Clear the operator flag first, then set a role.', [
+    { path: 'role', message: 'Clear the operator flag first.' },
+  ])
+}
+
+/** The install always keeps one active operator: clearing the flag from the last one would leave nobody able to manage operators. */
+function refuseLastOperatorCleared(ctx: ServiceCtx, id: string, current: { isOperator: boolean }, patch: UserPatch) {
+  if (patch.isOperator !== false || !current.isOperator) return
+  const others = installOf(ctx).prepare("SELECT COUNT(*) AS n FROM identities WHERE platform_operator = 1 AND status = 'active' AND id <> ?").get(id) as { n: number }
+  if (others.n === 0) throw new AppError('invalid_state', 'This is the last operator. Make someone else an operator first.', [{ path: 'isOperator', message: 'The last operator cannot be cleared.' }])
 }
 
 export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }) {
@@ -70,6 +91,8 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
     throw new AppError('invalid_state', "You can't remove your own admin access. Ask another admin.")
   }
   checkOperatorOnly(patch.role ?? current.role, patch.isOperator ?? current.isOperator)
+  refuseRoleOnOperator(current, patch)
+  refuseLastOperatorCleared(ctx, id, current, patch)
   // Multisite: on any site but #1, a membership change goes through updateMembership (the site row only mirrors status).
   const ms = useMultisite()
   if (ms && ctx.siteId !== ms.legacySiteId) {
