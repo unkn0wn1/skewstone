@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ButtonGroup, Divider, Pricing, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS, Timeline } from '../shared/blocks/library'
+import { CORE_BLOCKS, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID } from '../shared/blocks/library'
 import { defaultBrandDoc } from '../shared/brand'
 import { componentCss } from '../shared/css/component'
 import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, CTA_LAYOUT_CSS_MAX_BYTES, DARK_SECTION_CSS_MAX_BYTES, FAQ_COLUMNS_CSS_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GALLERY_LAYOUT_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, PRICING_CSS_MAX_BYTES, PRIMITIVES_CSS_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STATS_LAYOUT_CSS_MAX_BYTES, STYLE_MAX_BYTES, TEAM_CSS_MAX_BYTES, TESTIMONIALS_CSS_MAX_BYTES, TEXT_IMAGE_STYLE_CSS_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES, TIMELINE_CSS_MAX_BYTES } from '../shared/css/limits'
@@ -226,8 +226,7 @@ describe('theme budget', () => {
     const doc = emptyPageDoc('Showcase')
     const quote = richTextFromParagraphs(['A short story.'])
     quote.content.push({ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'They gave her a second chance.' }] }] })
-    const extras = [Divider, Spacer, ButtonGroup, Timeline, Pricing]
-    doc.blocks = [...STARTER_BLOCKS, ...extras].map((block) => {
+    doc.blocks = CORE_BLOCKS.map((block) => {
       const props = { ...(block.sample as Record<string, unknown>) }
       if (block.type === 'Hero') {
         props.mode = 'image-carousel'

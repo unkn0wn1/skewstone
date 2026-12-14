@@ -28,12 +28,17 @@ export interface BlockAiGuide {
 
 export type PropsMigration = (props: Record<string, unknown>) => Record<string, unknown>
 
+/** `starter` or `core`. The comment on `STARTER_BLOCKS` is the rule. */
+export type BlockTier = 'starter' | 'core'
+
 export interface BlockDefinition<TProps extends z.ZodObject = z.ZodObject> {
   type: string
   /** Current version of this block's props. Stored blocks record the version they were written with. */
   version: number
   label: string
   category: 'Headers' | 'Text' | 'Media' | 'Calls to action' | 'Embeds' | 'Lists'
+  /** `starter` or `core` on every block in the core library. A plugin block omits it. */
+  tier?: BlockTier
   /** Add-panel heading when it is not the category. Core blocks set it here. A plugin sets it from its manifest `heading` (core 0.1.1+). The block still has one of the six categories. */
   group?: string
   props: TProps

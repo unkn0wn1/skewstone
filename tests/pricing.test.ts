@@ -4,7 +4,7 @@ import { applyPageOps, createPage, undoOp } from '../server/services/pages'
 import { renderPageHtml } from '../server/services/render'
 import { addToken, callOperation, code, world, type World } from './agent-helpers'
 import { setup } from './helpers'
-import { CORE_BLOCKS, Pricing, STARTER_BLOCKS } from '../shared/blocks/library'
+import { Pricing } from '../shared/blocks/library'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { defaultBrandDoc } from '../shared/brand'
 import { STARTER_TEMPLATES } from '../server/services/seed-data'
@@ -84,8 +84,6 @@ function plan(type: string, props?: Record<string, unknown>) {
 
 describe('pricing', () => {
   it('defaults to plans and rejects a price the schema cannot store', () => {
-    expect(STARTER_BLOCKS.map((block) => block.type)).not.toContain('Pricing')
-    expect(CORE_BLOCKS.map((block) => block.type)).toContain('Pricing')
     const omitted = registry.validate({ id: 'b_price', type: 'Pricing', v: 1, props: { items: [given] } })
     expect(omitted.ok).toBe(true)
     if (omitted.ok) expect(omitted.props.layout).toBe('plans')

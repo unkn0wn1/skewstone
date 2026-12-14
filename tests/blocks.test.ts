@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { defineBlock, text } from '../shared/blocks/define'
 import { createDefaultRegistry, createRegistry } from '../shared/blocks/registry'
-import { Divider, Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, STARTER_BLOCKS, Spacer, VideoHero } from '../shared/blocks/library'
+import { CORE_BLOCKS, Divider, Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS, VideoHero } from '../shared/blocks/library'
+import { SECTION_CASES } from './fixtures/sections-default/cases'
 import { describeProps } from '../shared/blocks/fields'
 import { checkTemplateRules, withLibraryBlockUpdates } from '../shared/templates'
 import { migratePageDoc, PageMigrationError } from '../shared/page'
@@ -10,11 +11,24 @@ import { migratePageDoc, PageMigrationError } from '../shared/page'
 describe('block registry', () => {
   const registry = createDefaultRegistry()
 
-  it('every starter block validates its own sample and produces JSON Schema', () => {
-    for (const def of STARTER_BLOCKS) {
+  it('every core block validates its own sample and produces JSON Schema', () => {
+    for (const def of CORE_BLOCKS) {
       const res = registry.validate({ id: 'b_test1', type: def.type, v: def.version, props: def.sample as Record<string, unknown> })
       expect(res.ok, def.type).toBe(true)
       expect(registry.jsonSchema(def.type)).toHaveProperty('type', 'object')
+    }
+  })
+
+  it('derives the starter and core lists from each block tier', () => {
+    expect(CORE_BLOCKS.length).toBeGreaterThan(0)
+    expect(new Set(CORE_BLOCKS.map((block) => block.type)).size).toBe(CORE_BLOCKS.length)
+    for (const block of CORE_BLOCKS) expect(block.tier, block.type).toMatch(/^(starter|core)$/)
+    expect(STARTER_BLOCKS.map((block) => block.type)).toEqual(CORE_BLOCKS.filter((block) => block.tier === 'starter').map((block) => block.type))
+    const all = SECTION_CASES.find((entry) => entry.name === 'all-blocks-default')!
+    expect(all.doc.blocks.map((block) => block.type)).toEqual(STARTER_BLOCKS.map((block) => block.type))
+    const onPage = new Set(all.doc.blocks.map((block) => block.type))
+    for (const block of CORE_BLOCKS) {
+      if (block.tier === 'core') expect(onPage.has(block.type), block.type).toBe(false)
     }
   })
 

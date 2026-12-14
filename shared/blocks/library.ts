@@ -1,13 +1,19 @@
-// Starter block library (MVP). See docs/03-block-model.md#starter-blocks-mvp.
+// Core block library. Each block sets `tier`. See STARTER_BLOCKS below and docs/03-block-model.md#starter-blocks-mvp.
 // Sample media and embed ids are fixed placeholders used only by tests and seeds.
 import { z } from 'zod'
 import { richTextDoc, richTextFromParagraphs } from '../richtext'
 import { safeHref } from '../richtext'
 import { sanitizeBadgeHtml } from '../badge-html'
-import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
+import { defineBlock as declareBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone, type BlockDefinition, type BlockTier } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
 import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, PRICING_LAYOUTS, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
+
+/** A core block has to declare `tier`. A plugin block calls `defineBlock` in `define.ts` and omits it. */
+function defineBlock<TProps extends z.ZodObject>(def: BlockDefinition<TProps> & { tier: BlockTier }): BlockDefinition<TProps> & { tier: BlockTier } {
+  declareBlock(def)
+  return def
+}
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -59,6 +65,7 @@ export const Hero = defineBlock({
   version: 1,
   label: 'Hero',
   category: 'Headers',
+  tier: 'starter',
   ai: {
     purpose: 'The opening of the page: headline, a short supporting line, and usually a button. The photo is part of a cover or split opening, and left out for a text opening.',
     useWhen: 'Almost every page, especially campaigns, home and stories. Use cover for a campaign photo, split when the words should sit beside a photo, and text when the page should open on a statement with no photo.',
@@ -135,6 +142,7 @@ export const VideoHero = defineBlock({
   version: 1,
   label: 'Video hero',
   category: 'Headers',
+  tier: 'starter',
   ai: {
     purpose: 'A hero that uses a short looping video instead of a still photo.',
     useWhen: 'A muted video and a poster frame are already in the library.',
@@ -172,6 +180,7 @@ export const RichText = defineBlock({
   version: 1,
   label: 'Text',
   category: 'Text',
+  tier: 'starter',
   ai: {
     purpose: 'The main written section — story, explanation or details.',
     useWhen: 'You need body copy that is not tied to a photo layout.',
@@ -196,6 +205,7 @@ export const TextAndImage = defineBlock({
   version: 1,
   label: 'Text and image',
   category: 'Text',
+  tier: 'starter',
   ai: {
     purpose: 'A section of copy beside a photograph.',
     useWhen: 'A short story or explanation with one supporting image. contained keeps the photo in the column, bleed runs it to the screen edge, overlap puts the copy on a card over the photo.',
@@ -232,6 +242,7 @@ export const Image = defineBlock({
   version: 1,
   label: 'Image',
   category: 'Media',
+  tier: 'starter',
   ai: {
     purpose: 'A single photograph with an optional caption.',
     useWhen: 'One photo needs to stand on its own.',
@@ -257,6 +268,7 @@ export const Gallery = defineBlock({
   version: 1,
   label: 'Gallery',
   category: 'Media',
+  tier: 'starter',
   ai: {
     purpose: 'A row of photographs: a square grid, a mosaic with a large first photo, or columns that keep each photo\'s shape.',
     useWhen: 'Several photos belong together. grid for equal squares, mosaic when the first photo should be larger, columns when each photo should keep its own shape.',
@@ -291,6 +303,7 @@ export const Quote = defineBlock({
   version: 1,
   label: 'Quote',
   category: 'Text',
+  tier: 'starter',
   group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A short quotation with attribution.',
@@ -316,6 +329,7 @@ export const Stats = defineBlock({
   version: 1,
   label: 'Numbers',
   category: 'Lists',
+  tier: 'starter',
   ai: {
     purpose: 'A few headline numbers, such as animals treated: boxed tiles, large ruled numbers, or numbers on the accent colour.',
     useWhen: 'You have real, current figures you are willing to stand behind. boxes for tiles, plain for large ruled numbers, band for numbers on the accent colour.',
@@ -352,6 +366,7 @@ export const CardGrid = defineBlock({
   version: 1,
   label: 'Cards',
   category: 'Lists',
+  tier: 'starter',
   ai: {
     purpose: 'A set of short cards: boxed destinations, services without boxes, photos with words on them, or a list of news and events.',
     useWhen: 'You want several equal options, services, projects or dated items. cards for boxed destinations, plain for services, overlay for projects and stories, rows for news and events.',
@@ -415,6 +430,7 @@ export const CallToAction = defineBlock({
   version: 1,
   label: 'Call to action',
   category: 'Calls to action',
+  tier: 'starter',
   ai: {
     purpose: 'A mid-page or closing ask with a button: a centred band, a compact split, or an inset panel.',
     useWhen: 'People should donate, sign up or follow a link. On a campaign, use this as the closing ask after the donation form. band for a centred close, split for the heading beside the button, panel for an inset card.',
@@ -456,6 +472,7 @@ export const ButtonGroup = defineBlock({
   version: 1,
   label: 'Button group',
   category: 'Calls to action',
+  tier: 'core',
   ai: {
     purpose: 'One to four buttons side by side, each with its own link and style.',
     useWhen: 'The page needs two or more next steps together, such as donate and volunteer.',
@@ -502,6 +519,7 @@ export const FAQ = defineBlock({
   version: 1,
   label: 'Questions and answers',
   category: 'Lists',
+  tier: 'starter',
   ai: {
     purpose: 'Questions and answers people actually ask, as an accordion or in two columns.',
     useWhen: 'There are real questions, for example about tax, amounts or what happens next. accordion when each answer opens on its own, columns when every answer should be visible.',
@@ -535,6 +553,7 @@ export const DonationEmbed = defineBlock({
   version: 1,
   label: 'Donation form',
   category: 'Embeds',
+  tier: 'starter',
   ai: {
     purpose: 'The registered donation form (for example Virtuous) on the page.',
     useWhen: 'The page should take a gift, and a form is already registered under Forms and embeds.',
@@ -570,6 +589,7 @@ export const Embed = defineBlock({
   version: 1,
   label: 'Embed (video, map, form)',
   category: 'Embeds',
+  tier: 'starter',
   ai: {
     purpose: 'A registered third-party embed that is not the donation form: YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe.',
     useWhen: 'One of those is already registered under Forms and embeds.',
@@ -596,6 +616,7 @@ export const ImpactTiers = defineBlock({
   version: 1,
   label: 'Impact tiers',
   category: 'Calls to action',
+  tier: 'starter',
   ai: {
     purpose: 'Suggested gift amounts and what each one covers.',
     useWhen: 'Campaigns and evergreen donation pages that suggest amounts.',
@@ -666,6 +687,7 @@ export const DonationProgress = defineBlock({
   version: 1,
   label: 'Donation progress',
   category: 'Calls to action',
+  tier: 'starter',
   ai: {
     purpose: 'A progress bar towards a campaign goal.',
     useWhen: 'The campaign has a real goal, or you can clearly mark the raised and goal figures as placeholders.',
@@ -721,6 +743,7 @@ export const MatchBanner = defineBlock({
   version: 1,
   label: 'Match or countdown',
   category: 'Calls to action',
+  tier: 'starter',
   ai: {
     purpose: 'A match offer or a countdown to a deadline, for example Giving Tuesday.',
     useWhen: 'There is a confirmed match, deadline or event date, or the plan is keeping a placeholder to fill in.',
@@ -769,6 +792,7 @@ export const StoryBeforeAfter = defineBlock({
   version: 1,
   label: 'Story with before and after',
   category: 'Text',
+  tier: 'starter',
   ai: {
     purpose: 'A rescue or beneficiary story with before and after photographs.',
     useWhen: 'You have, or will add, a real story and a pair of photos.',
@@ -831,6 +855,7 @@ export const TrustStrip = defineBlock({
   version: 1,
   label: 'Trust marks',
   category: 'Lists',
+  tier: 'starter',
   ai: {
     purpose: 'A quiet row of real trust marks, ratings or partners.',
     useWhen: 'You have genuine seals or partner logos. Group regulators separately from travel or review sites.',
@@ -900,6 +925,7 @@ export const MatchThermometer = defineBlock({
   version: 1,
   label: 'Match thermometer',
   category: 'Calls to action',
+  tier: 'starter',
   clientJs: true,
   ai: {
     purpose: 'A match-fund thermometer: gifts raised, the match, a goal, and a countdown.',
@@ -985,6 +1011,7 @@ export const ContactDetails = defineBlock({
   version: 1,
   label: 'Contact details',
   category: 'Lists',
+  tier: 'starter',
   ai: {
     purpose: 'Where to find the charity: address, phone, email and opening hours.',
     useWhen: 'Visitors need to visit, call or email, for example on a contact or visit page.',
@@ -1027,6 +1054,7 @@ export const LogoCloud = defineBlock({
   version: 1,
   label: 'Logo cloud',
   category: 'Media',
+  tier: 'starter',
   group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A row or grid of real supporter or partner logos.',
@@ -1095,6 +1123,7 @@ export const Testimonials = defineBlock({
   version: 1,
   label: 'Testimonials',
   category: 'Text',
+  tier: 'core',
   group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'Quotes from real people, with their names.',
@@ -1155,6 +1184,7 @@ export const Timeline = defineBlock({
   version: 1,
   label: 'Timeline',
   category: 'Lists',
+  tier: 'core',
   ai: {
     purpose: 'An ordered list of steps, milestones or a programme the person has already described.',
     useWhen: 'The person has given the steps, the dates or the programme. steps for how it works, milestones for a history, agenda for the order of a day.',
@@ -1231,6 +1261,7 @@ export const StripeDonation = defineBlock({
   version: 1,
   label: 'Stripe donation',
   category: 'Calls to action',
+  tier: 'core',
   ai: {
     purpose: 'Gift amounts that link to the owner’s own Stripe Payment Links.',
     useWhen: 'The person has Stripe Payment Links (test or live) and wants donors to give on Stripe. One link per amount. Use this instead of DonationEmbed when there is no registered form.',
@@ -1295,6 +1326,7 @@ export const CustomHtml = defineBlock({
   version: 1,
   label: 'Custom HTML',
   category: 'Embeds',
+  tier: 'core',
   ai: {
     purpose: 'Raw HTML or a script snippet the person pasted, such as a third-party widget.',
     useWhen: 'The person gives you embed code and custom HTML is turned on for this site.',
@@ -1321,6 +1353,7 @@ export const Divider = defineBlock({
   version: 1,
   label: 'Divider',
   category: 'Text',
+  tier: 'core',
   ai: {
     purpose: 'A horizontal rule that marks a break between neighbouring sections.',
     useWhen: 'Two sections need a visible line between them.',
@@ -1339,6 +1372,7 @@ export const Spacer = defineBlock({
   version: 1,
   label: 'Spacer',
   category: 'Text',
+  tier: 'core',
   ai: {
     purpose: 'Empty vertical space between sections, with no line and nothing to read.',
     useWhen: 'Neighbouring sections need more air than the theme already gives them.',
@@ -1357,6 +1391,7 @@ export const Team = defineBlock({
   version: 1,
   label: 'Team',
   category: 'Lists',
+  tier: 'core',
   group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A list of real people, with photos and short bios or as names only.',
@@ -1412,6 +1447,7 @@ export const Pricing = defineBlock({
   version: 1,
   label: 'Pricing',
   category: 'Lists',
+  tier: 'core',
   ai: {
     purpose: 'Prices the person gave, as a few comparable plans or as a longer price list.',
     useWhen: 'The person has given you the prices. plans for a few comparable offers, such as a practice or venue hire. list for a longer price list. Copy each price exactly.',
@@ -1481,7 +1517,8 @@ export const Pricing = defineBlock({
   },
 })
 
-export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials]
+const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing]
 
-/** Every core block. Timeline and Pricing are core sections and are not in STARTER_BLOCKS, so the all-blocks golden stays byte-identical. */
-export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing]
+/** A new block sets `tier: 'core'` (it stays in the library, the Add panel and the agent catalogue, and off the all-blocks golden page so the fixture stays byte-identical). `starter` is only for a block whose sample belongs on that page, and these lists are that field. */
+export const STARTER_BLOCKS = LIBRARY.filter((block) => block.tier === 'starter')
+export const CORE_BLOCKS = LIBRARY

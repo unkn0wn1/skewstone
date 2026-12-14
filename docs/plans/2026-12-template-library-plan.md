@@ -425,10 +425,10 @@ Static load: guides grow by about 5,500 characters (about 1,800 tokens) against 
 
 **Definition of done for every section PR**, from the LogoCloud precedent (#221):
 
-- `shared/blocks/library.ts` (and `STARTER_BLOCKS` for new types), the case in `server/services/render.ts`, and the sheet in `shared/theme-css.ts` with its exact-byte allowance in `shared/css/limits.ts`.
+- `shared/blocks/library.ts` (a new block sets `tier: 'core'`; `starter` is only for a block whose sample belongs on the all-blocks golden), the case in `server/services/render.ts`, and the sheet in `shared/theme-css.ts` with its exact-byte allowance in `shared/css/limits.ts`.
 - Canvas scoping in `app/utils/theme-css.ts` and `RenderedPage.vue`, field labels in `fields.ts`, aliases and repair in `shared/page-compose.ts`, `NEW_LIBRARY_BLOCKS` and the seed `ALL`, `GLASS_HOOKS` where hookable.
 - `docs/03-block-model.md`, the budget paragraph in `docs/11-theming.md`, and CHANGELOG "Unreleased".
-- Tests: blocks, render, theme budget (exact bytes), theme scope, sections golden (default fixtures unchanged; new types kept out of the all-blocks golden, as Divider and Spacer were; a new golden per non-default layout), an e2e spec (add, change layout, undo), the a11y spec on both themes, and a `tests/<family>.test.ts`.
+- Tests: blocks, render, theme budget (exact bytes), theme scope, sections golden (default fixtures unchanged; a new block sets `tier: 'core'`, and `starter` is only for a block whose sample belongs on the all-blocks golden; a new golden per non-default layout), an e2e spec (add, change layout, undo), the a11y spec on both themes, and a `tests/<family>.test.ts`.
 
 Unless stated otherwise, every section addition has these properties:
 
