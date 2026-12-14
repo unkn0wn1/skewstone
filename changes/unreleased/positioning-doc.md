@@ -1,0 +1,1 @@
+- **Positioning.** A direction note for agreement before design: the AI builds the site, and Skewstone keeps it good for years. It records the split between assistant personality and site voice. It is `docs/positioning.md`, linked from the docs index. No product behaviour changes.
