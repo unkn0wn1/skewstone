@@ -23,6 +23,7 @@ describe('create-site screen', () => {
     expect(form).toContain('content: includePages.value')
     expect(readFileSync('app/pages/settings/sites.vue', 'utf8')).toContain('NewSiteForm')
     expect(readFileSync('app/pages/setup.vue', 'utf8')).toContain('NewSiteForm')
+    expect(readFileSync('nuxt.config.ts', 'utf8')).toContain("'/setup': { ssr: false }")
     expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain("'create_site'")
     expect(readFileSync('server/services/multisite/site-admin.ts', 'utf8')).toContain('if (!actor.isOperator)')
   })

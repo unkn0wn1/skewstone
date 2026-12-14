@@ -53,6 +53,8 @@ export default defineNuxtConfig({
     '/brand/**': { ssr: false },
     '/templates/**': { ssr: false },
     '/settings/**': { ssr: false },
+    // Same as the other builder pages: a server render has no session cookie and sends the person to sign in.
+    '/setup': { ssr: false },
     '/sections/**': { ssr: false },
     // Rendered on the server, the session check had no cookie and sent people to the sign-in page.
     '/account': { ssr: false },
