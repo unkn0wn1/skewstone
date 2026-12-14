@@ -142,7 +142,7 @@ describe('numbers layouts', () => {
     })
     const style = styleOf(rendered.html)
     const sheet = style.indexOf(STATS_LAYOUT_CSS.trim())
-    const theme = style.indexOf('.section:has(.stats)')
+    const theme = style.indexOf('body{font-size:18px;line-height:1.65}')
     expect(theme).toBeGreaterThan(-1)
     expect(sheet).toBeGreaterThan(theme)
     expect(style.indexOf('.stats{color:var(--ink)}')).toBeGreaterThan(sheet)

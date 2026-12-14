@@ -218,7 +218,8 @@ describe('logo cloud static HTML', () => {
     expect(showcase.html).toContain('<div class="cards logo-cloud"')
     expect(showcase.html).toContain(`sizes="${SIZES}"`)
     expect(showcase.html).toContain('width="640"')
-    expect(showcase.html).toContain('--fs-display:clamp(40px,8.2vw,78px)')
+    expect(showcase.html).toContain('body{font-size:18px;line-height:1.65}')
+    expect(showcase.html).not.toContain('--fs-display:clamp(40px,8.2vw,78px)')
     expect(showcase.html).not.toContain('<script')
   })
 

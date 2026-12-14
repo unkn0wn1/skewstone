@@ -43,7 +43,7 @@ test('static button group is a row on a wide screen and a stack on a narrow one,
   expect(narrow[1]!.top).toBeGreaterThan(narrow[0]!.top + 24)
 
   const showcase = await rendered('showcase')
-  expect(showcase).toContain('.cta-band{position:relative')
+  expect(showcase).toContain('.cta-band.tone-accent{background:radial-gradient')
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.setContent(showcase, { waitUntil: 'domcontentloaded' })
   const themed = await places(page)
