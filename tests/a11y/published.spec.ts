@@ -28,6 +28,19 @@ const themes = [
       { name: 'contact', path: '/contact/' },
     ],
   },
+  {
+    theme: 'haven',
+    origin: process.env.SITE_QUALITY_HAVEN_ORIGIN ?? 'http://127.0.0.1:4175',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'about', path: '/about/' },
+      { name: 'get-help', path: '/get-help/' },
+      { name: 'give', path: '/give/' },
+      { name: 'volunteer', path: '/volunteer/' },
+      { name: 'stories', path: '/stories/' },
+      { name: 'story', path: '/stories/sample/' },
+    ],
+  },
 ] as const
 
 const outDir = 'tests/a11y-results'

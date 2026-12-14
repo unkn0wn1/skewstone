@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readEmbedChoices } from '../shared/choices-embeds'
-import { GENERIC_IFRAME_SANDBOX, resolveEmbed, type EmbedResolution } from '../shared/embeds'
+import { embedIsSample, GENERIC_IFRAME_SANDBOX, resolveEmbed, SAMPLE_FORM_ID, SAMPLE_MAP_URL, type EmbedResolution } from '../shared/embeds'
 import { settingsPatchSchema } from '../shared/settings'
 import { emptyPageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
@@ -196,5 +196,52 @@ describe('embed rendering', () => {
     expect(frameSrc(blocked.csp)).toBe("frame-src 'none'")
     expect(blocked.html).toContain('This embed is not available.')
     expect(blocked.html).not.toContain('example.com')
+  })
+
+  it('draws a starter sample as static text and leaves a real form on the provider', async () => {
+    expect(embedIsSample('virtuous', { formId: SAMPLE_FORM_ID })).toBe(true)
+    expect(embedIsSample('google_maps', { url: SAMPLE_MAP_URL })).toBe(true)
+    expect(embedIsSample('virtuous', { formId: 'example-form' })).toBe(false)
+    expect(ok(resolveEmbed('virtuous', { formId: SAMPLE_FORM_ID })).src).toBeNull()
+    expect(ok(resolveEmbed('tally', { formId: SAMPLE_FORM_ID })).src).toBe('https://tally.so/r/your-form')
+    expect(ok(resolveEmbed('google_maps', { url: SAMPLE_MAP_URL })).src).toBe(SAMPLE_MAP_URL)
+
+    const donate = emptyPageDoc('Give')
+    donate.blocks = [{ id: 'b1', type: 'DonationEmbed', v: 1, props: { embed: EMB, heading: 'Give', currency: '£' } }]
+    const sample = await renderPageHtml({
+      doc: donate,
+      pageId: 'pg_give',
+      versionId: 'ver_1',
+      path: '/give',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'virtuous', name: 'Donation form', config: { formId: SAMPLE_FORM_ID } } } }),
+    })
+    expect(sample.html).toContain('Sample form. Replace your-form before publishing.')
+    expect(sample.html).toContain('donate-preview')
+    expect(sample.html).not.toContain('data-embed="virtuous"')
+    expect(sample.html).not.toContain('cdn.virtuoussoftware.com')
+    expect(sample.csp).not.toContain('cdn.virtuoussoftware.com')
+
+    const live = await renderPageHtml({
+      doc: donate,
+      pageId: 'pg_give',
+      versionId: 'ver_1',
+      path: '/give',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'virtuous', name: 'Donation form', config: { formId: 'example-form' } } } }),
+    })
+    expect(live.html).toContain('data-embed="virtuous"')
+    expect(live.csp).toContain('cdn.virtuoussoftware.com')
+
+    const mapDoc = emptyPageDoc('Map')
+    mapDoc.blocks = [{ id: 'b1', type: 'Embed', v: 1, props: { embed: EMB, title: 'Map' } }]
+    const map = await renderPageHtml({
+      doc: mapDoc,
+      pageId: 'pg_map',
+      versionId: 'ver_1',
+      path: '/map',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'google_maps', name: 'Map', config: { url: SAMPLE_MAP_URL } } } }),
+    })
+    expect(map.html).toContain('Sample map. Replace it with the organisation map.')
+    expect(map.html).not.toContain('<iframe')
+    expect(map.html).not.toContain('google.com/maps')
   })
 })

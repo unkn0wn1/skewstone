@@ -91,6 +91,8 @@ export interface ApplyKitOptions {
    * No pages. A menu item that would point at a missing page is left out, and a menu with none left is not published.
    */
   content?: boolean
+  /** Recorded when a quality snapshot publishes starter figures the placeholder check would otherwise hold. */
+  overrideReason?: string
 }
 
 /** Fill a fresh site from a kit and publish it. `adminUrl` is where the banner's edit link points. */
@@ -174,7 +176,7 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
         { op: 'set_seo' as const, description: spec.seo.description },
       ])
       if (edited.revision === page.draftRevision) throw new Error(`No blocks were added to ${spec.title}.`)
-      publishPage(ctx, actor, page.id, { note: 'Demo snapshot' })
+      publishPage(ctx, actor, page.id, { note: 'Demo snapshot', ...(opts.overrideReason ? { overrideReason: opts.overrideReason } : {}) })
     }
     const home = ctx.db.select({ title: pages.title }).from(pages).where(eq(pages.slug, '')).get()
     if (!home) throw new Error(`The ${kit.label} site has no home page.`)

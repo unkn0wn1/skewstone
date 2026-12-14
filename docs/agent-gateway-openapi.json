@@ -9138,7 +9138,7 @@
                     "maxLength": 48
                   },
                   "kit": {
-                    "description": "A site kit. One of: riverside, lumenvale. Leave out for an empty site. riverside and lumenvale are the kit keys.",
+                    "description": "A site kit. One of: riverside, lumenvale, haven. Leave out for an empty site.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40

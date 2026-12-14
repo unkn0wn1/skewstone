@@ -26,7 +26,7 @@ import {
   tubeLayout,
 } from '../../shared/thermometer'
 import { readEmbedChoices, type EmbedHostPolicy } from '../../shared/choices-embeds'
-import { resolveEmbed } from '../../shared/embeds'
+import { embedIsSample, resolveEmbed } from '../../shared/embeds'
 import { virtuousPrefill } from '../../shared/donate-prefill'
 import { clientReferenceForPath, stripeDonationHref } from '../../shared/stripe-links'
 import type { ImageRef } from '../../shared/blocks/define'
@@ -2004,6 +2004,18 @@ function donatePreview(symbol: string): VNode {
   ])
 }
 
+/** A starter-kit sample: the static donation preview, or a line of text. No third-party script and no iframe. */
+function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: string, heading: VNode | null, anchor: string | undefined): VNode {
+  if (type === 'DonationEmbed' && provider === 'virtuous') {
+    const symbol = typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : '£'
+    return h('section', { class: 'donate' + backgroundClass(p), id: anchor }, [
+      h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'Sample form. Replace your-form before publishing.'), donatePreview(symbol)]),
+    ])
+  }
+  const note = provider === 'google_maps' ? 'Sample map. Replace it with the organisation map.' : 'Sample form. Replace your-form before publishing.'
+  return h('section', { class: 'embed' + backgroundClass(p), id: anchor }, [h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, note)])])
+}
+
 function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
   const id = String(p.embed ?? '')
   const embed = site.embeds[id]
@@ -2014,6 +2026,7 @@ function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderC
       h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'This form is not available.')]),
     ])
   }
+  if (embedIsSample(embed.provider, embed.config)) return renderSampleEmbed(type, p, embed.provider, heading, anchor)
   if (embed.provider === 'virtuous') {
     bag.needsEmbedJs = true
     bag.needsVirtuousEmbed = true

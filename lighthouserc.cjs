@@ -1,5 +1,6 @@
-// Lighthouse CI for the published Riverside demo site (mobile, 3 runs, median).
+// Lighthouse CI for the published Riverside demo and the Haven kit (mobile, 3 runs, median).
 const origin = process.env.SITE_QUALITY_ORIGIN ?? 'http://127.0.0.1:4173'
+const havenOrigin = process.env.SITE_QUALITY_HAVEN_ORIGIN ?? 'http://127.0.0.1:4175'
 
 /** @type {import('@lhci/cli').Config} */
 module.exports = {
@@ -10,6 +11,13 @@ module.exports = {
         `${origin}/about/`,
         `${origin}/stories/`,
         `${origin}/give-food/`,
+        `${havenOrigin}/`,
+        `${havenOrigin}/about/`,
+        `${havenOrigin}/get-help/`,
+        `${havenOrigin}/give/`,
+        `${havenOrigin}/volunteer/`,
+        `${havenOrigin}/stories/`,
+        `${havenOrigin}/stories/sample/`,
       ],
       numberOfRuns: 3,
       settings: {

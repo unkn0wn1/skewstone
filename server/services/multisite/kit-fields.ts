@@ -12,7 +12,7 @@ export const kitField = z
   })
   .optional()
   .meta({
-    description: `A site kit. One of: ${siteKitNames().join(', ')}. Leave out for an empty site. riverside and lumenvale are the kit keys.`,
+    description: `A site kit. One of: ${siteKitNames().join(', ')}. Leave out for an empty site.`,
   })
 
 export const contentField = z.boolean().optional().meta({

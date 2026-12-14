@@ -16,6 +16,7 @@ import { syncInstallFromSite } from '../../server/services/multisite/phase1'
 import { brandContrastChecks, validateBrandDoc } from '../../shared/brand'
 import { createDefaultRegistry, type BlockRegistry } from '../../shared/blocks/registry'
 import { STYLE_MAX_BYTES } from '../../shared/css/limits'
+import { embedIsSample } from '../../shared/embeds'
 import { SITE_KITS, siteKitSchema, type SiteKit } from '../../shared/kits'
 import { expandKitPages } from '../../shared/kits/expand'
 import { resolveKitValue } from '../../shared/kits/resolve'
@@ -142,8 +143,17 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(JSON.parse(JSON.stringify(kit))).toEqual(kit)
     expect(siteKitSchema.parse(kit)).toEqual(kit)
     expect(kit.version).toBe(1)
-    expect(kit.look.defaults).toEqual({})
     for (const page of kit.content.pages) expect(STARTER_TEMPLATES[page.pageType], page.pageType).toBeTruthy()
+    if (kit.key === 'haven') {
+      const photos = kit.content.media.filter((entry) => entry.file?.endsWith('.webp'))
+      expect(photos.length).toBeGreaterThanOrEqual(6)
+      expect(photos.length).toBeLessThanOrEqual(8)
+      for (const entry of photos) {
+        expect(statSync(join(repo, entry.file!)).size, entry.file).toBeLessThanOrEqual(120_000)
+        expect(entry.credit, entry.key).toContain('Unsplash')
+        expect(entry.credit, entry.key).toContain('https://unsplash.com/license')
+      }
+    }
   })
 
   it('passes the block, brand and shell checks, and every page renders under the cap', async () => {
@@ -161,6 +171,7 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       schemaVersion: 1,
       tokens: look.tokens,
       ...(look.fonts ? { fonts: look.fonts } : {}),
+      ...(look.shape ? { shape: look.shape } : {}),
       ...(look.customCss ? { customCss: look.customCss } : {}),
       theme: look.theme,
       menuStyle: look.menuStyle,
@@ -169,6 +180,15 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(brand.ok, JSON.stringify(brand.ok ? '' : brand.issues)).toBe(true)
     if (!brand.ok) return
     expect(brandContrastChecks(brand.doc).warnings).toEqual([])
+    for (const [type, defaults] of Object.entries(kit.look.defaults)) {
+      const def = registry.get(type)
+      expect(def, type).toBeTruthy()
+      if (!def) continue
+      const shape = def.props.shape as Record<string, unknown>
+      for (const field of Object.keys(defaults)) expect(field in shape, `${type}.${field}`).toBe(true)
+      const parsed = def.props.safeParse({ ...(def.sample as Record<string, unknown>), ...defaults })
+      expect(parsed.success, `${type} ${JSON.stringify(parsed.success ? '' : parsed.error.issues)}`).toBe(true)
+    }
 
     const mediaCatalog: SiteRenderContext['media'] = {}
     for (const [picture, id] of media) {
@@ -218,6 +238,13 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       const style = rendered.html.match(/<style>([\s\S]*?)<\/style>/)
       expect(style?.[1], page.path).toBeTruthy()
       expect(Buffer.byteLength(style?.[1] ?? '', 'utf8'), page.path).toBeLessThanOrEqual(STYLE_MAX_BYTES)
+      const embeds = kit.content.embeds ?? []
+      if (embeds.length > 0 && embeds.every((entry) => embedIsSample(entry.provider, entry.config))) {
+        expect(rendered.html, page.path).not.toContain('cdn.virtuoussoftware.com')
+        expect(rendered.html, page.path).not.toContain('tally.so')
+        expect(rendered.html, page.path).not.toContain('google.com/maps')
+        expect(rendered.html, page.path).not.toContain('<iframe')
+      }
     }
   })
 })

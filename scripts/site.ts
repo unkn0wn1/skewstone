@@ -5,7 +5,7 @@
 //   npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--admin-url <url>] [--no-content]
 //
 // `create` makes a new site from a kit. The first admin must already have an account here.
-// `--no-content` applies only the look. `riverside` and `lumenvale` are the kit keys.
+// `--no-content` applies only the look. The kit keys are the ones in SITE_KITS.
 //
 // <dir> is a COPY of a standalone install's data: data/sitebuilder.db (or sitebuilder.db), media/ and site/. Never point
 // it at a live directory. This install's paths and key come from the usual env (SITEBUILDER_INSTALL_DB,
