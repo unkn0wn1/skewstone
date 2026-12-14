@@ -209,6 +209,89 @@ function urlLike(value: string): boolean {
   return url.includes(':') || url.startsWith('/') || url.startsWith('\\')
 }
 
+function isSchemeStart(ch: string): boolean {
+  const c = ch.charCodeAt(0)
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+}
+
+function isSchemeChar(ch: string): boolean {
+  const c = ch.charCodeAt(0)
+  return (c >= 48 && c <= 57) || isSchemeStart(ch) || ch === '+' || ch === '.' || ch === '-'
+}
+
+function trailerEnd(value: string, i: number): number {
+  while (i < value.length && !/[\s)'"]/.test(value[i]!)) i++
+  return i
+}
+
+function startsCi(value: string, i: number, needle: string): boolean {
+  if (i + needle.length > value.length) return false
+  for (let j = 0; j < needle.length; j++) {
+    let c = value.charCodeAt(i + j)!
+    if (c >= 65 && c <= 90) c += 32
+    if (c !== needle.charCodeAt(j)) return false
+  }
+  return true
+}
+
+/** Index just after `http:` or `https:`, or -1. */
+function httpMarkEnd(value: string, i: number): number {
+  if (!startsCi(value, i, 'http')) return -1
+  let j = i + 4
+  if (j < value.length && (value[j] === 's' || value[j] === 'S')) j++
+  if (j < value.length && value[j] === ':') return j + 1
+  return -1
+}
+
+/**
+ * Tokens a raw value would match for scheme://, //, data: and http(s):.
+ * One forward pass. A backtracking search of a long custom-property value
+ * (one Raw node) took about a second at 32KB.
+ */
+function rawUrlTokens(value: string): string[] {
+  const tokens: string[] = []
+  const n = value.length
+  let i = 0
+  let schemeRunEnd = -1
+  while (i < n) {
+    const ch = value[i]!
+    if (isSchemeStart(ch)) {
+      if (i >= schemeRunEnd) {
+        let j = i + 1
+        while (j < n && isSchemeChar(value[j]!)) j++
+        schemeRunEnd = j
+      }
+      if (value.startsWith('://', schemeRunEnd)) {
+        const end = trailerEnd(value, schemeRunEnd + 3)
+        tokens.push(value.slice(i, end))
+        i = end
+        continue
+      }
+    }
+    if (ch === '/' && value[i + 1] === '/') {
+      const end = trailerEnd(value, i + 2)
+      tokens.push(value.slice(i, end))
+      i = end
+      continue
+    }
+    if (startsCi(value, i, 'data:')) {
+      const end = trailerEnd(value, i + 5)
+      tokens.push(value.slice(i, end))
+      i = end
+      continue
+    }
+    const httpEnd = httpMarkEnd(value, i)
+    if (httpEnd >= 0) {
+      const end = trailerEnd(value, httpEnd)
+      tokens.push(value.slice(i, end))
+      i = end
+      continue
+    }
+    i++
+  }
+  return tokens
+}
+
 /**
  * css-tree leaves unquoted src(https://...) and image-set(https://...) as one Raw value,
  * because // is not a url token there. Any raw value with a scheme or a protocol-relative
@@ -217,10 +300,8 @@ function urlLike(value: string): boolean {
 function assertRawUrls(node: CssNode) {
   if (node.type !== 'Raw') return
   const value = stringValue(node)
-  const re = /[a-z][a-z0-9+.-]*:\/\/[^\s)'"]*|\/\/[^\s)'"]*|data:[^\s)'"]*|https?:[^\s)'"]*/gi
-  for (const match of value.matchAll(re)) {
-    const token = match[0]
-    if (token === undefined || allowedUrl(token)) continue
+  for (const token of rawUrlTokens(value)) {
+    if (allowedUrl(token)) continue
     const pos = locOf(node)
     throw new CssRejected(pos.line, pos.column, 'Only images from this site are allowed.')
   }
