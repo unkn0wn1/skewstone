@@ -81,7 +81,7 @@ Locked-in decisions are short records in [decisions/](decisions/README.md). The 
 - Static HTML served by nginx; no Varnish; Cloudflare recommended (not required): [0002](decisions/0002-no-varnish-cloudflare-mandatory.md), [0003](decisions/0003-static-output.md)
 - AI–user parity; access is the only rule (no separate AI rulebook): [0005](decisions/0005-rollback-and-approval.md)
 - One middle tier `invoke(...)`; MCP, agent REST, builder chat and GUI are thin adapters: [02-architecture.md](02-architecture.md), [0018](decisions/0018-agent-gateway.md)
-- Every mutating write declares undo; one `changes` log; `describe_op` shows undo kind; admin undo is `admin_undo_change`: [0029](decisions/0029-every-write-undoable.md)
+- Undo covers site content; access settings are audited, not undone. Every mutating write still declares undo (draft, snapshot, or exempt); one `changes` log; `describe_op` shows undo kind; admin undo is `admin_undo_change`: [0029](decisions/0029-every-write-undoable.md)
 - Declarative plugins (official signed or self-installed), installed per site: [0020](decisions/0020-plugins.md)
 - Multisite is core (stages 1 to 6 built and live on the internal install, 7 and 8 planned): [0021](decisions/0021-multisite.md) and [0025](decisions/0025-multisite-delivery-plan.md), superseding part of [0007](decisions/0007-single-site-install.md)
 - Preview links: [0022](decisions/0022-preview-links.md), role parity [0030](decisions/0030-preview-links-role-parity.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)

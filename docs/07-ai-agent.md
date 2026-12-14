@@ -58,7 +58,7 @@ The reference list, with the agent loop and limits, is in [12-ai-harness.md](12-
 - **Same ops as the UI.** Block and page edits are validated against schemas (`validatePageDoc`). Custom HTML is a core block when the site setting allows it; section CSS uses the same sanitiser as a person.
 - **Brand locked.** Colours, fonts and spacing come from tokens. The agent picks options, not free values, except where a person could (section or brand CSS).
 - **Acts as its user.** The assistant publishes as the person who started the session, through the same core and the same `can()` check as a click. It never has more access than that person ([ADR 0005](decisions/0005-rollback-and-approval.md)). Process is hinted in its prompt and tool descriptions (show a preview and get a yes before a big change), never enforced. Responsibility sits with the user.
-- **Versions.** Every change lands in a draft version or sealed release and can be undone.
+- **Versions.** Every content change lands in a draft version or sealed release and can be undone. A change to who can sign in, a role, the operator flag, an invite or an agent token is audited and is not undone ([ADR 0029](decisions/0029-every-write-undoable.md)).
 - **Embeds by name** when using registered forms; Custom HTML is available only when the site setting allows it, same as for people.
 - **Copy checks.** Length limits from the schemas, plus a check for placeholder text before publish.
 - **Human crop approval** for images that do not fit their slot.

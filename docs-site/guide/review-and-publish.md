@@ -6,7 +6,7 @@ title: Review and publish
 
 There are no approvers. If you can see and edit a page, a menu or any other part of the site, you can draft it and publish it, and Publish is the last step. That is the same for a person in the builder, the AI assistant and an AI agent with a token: they all go through the same checks, as the person they act for, and never with more access than that person. Every publish is in the audit log with who did it and how.
 
-Because nothing stops a publish except access, responsibility sits with the person. The AI is told, as a suggestion, to show a preview and get a yes before a big change, several pages or a delete. It is not enforced. You can narrow an agent's token with deny rules, and undo any agent change in one step.
+Because nothing stops a publish except access, responsibility sits with the person. The AI is told, as a suggestion, to show a preview and get a yes before a big change, several pages or a delete. It is not enforced. You can narrow an agent's token with deny rules, and undo a change to the site in one step. A change to who can sign in, a role, the operator flag, an invite or an agent token is audited and is not undone.
 
 Publishing writes static HTML into a new release and points the live site at that release. The previous release stays, so an admin can roll back.
 
