@@ -1,9 +1,9 @@
 // Read a kit as payloads for the existing write ops. This never writes.
 // Pictures are a manifest only. import_kit_media reads the bytes and stores them.
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import sharp from 'sharp'
+import { appRoot } from '../../../shared/app-root'
 import { can } from '../../../shared/roles'
 import { SITE_KITS } from '../../../shared/kits'
 import { kitLook, kitPages, listSiteKits as summariseKits, type KitSummary } from '../../../shared/kits/payload'
@@ -12,22 +12,11 @@ import { artworkSvg } from '../kit-artwork'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 
-const SOURCE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
-
-/** Kit files live in the checkout (`scripts/demo-media`). The built server is bundled, so the source-relative path is not enough. */
+/** A kit picture under the app root (`scripts/demo-media`). The same root `applyKit` uses. */
 function kitFile(rel: string): string {
-  const fromBundle = dirname(fileURLToPath(import.meta.url))
-  const candidates = [join(process.cwd(), rel), join(SOURCE_ROOT, rel)]
-  let dir = fromBundle
-  for (let i = 0; i < 6; i++) {
-    candidates.push(join(dir, rel))
-    const parent = dirname(dir)
-    if (parent === dir) break
-    dir = parent
-  }
-  const found = candidates.find((path) => existsSync(path))
-  if (!found) throw new Error(`Missing kit picture ${rel}.`)
-  return found
+  const path = join(appRoot(), rel)
+  if (!existsSync(path)) throw new Error(`Missing kit picture ${rel} (app root ${appRoot()}).`)
+  return path
 }
 
 /** What get_site_kit says about a picture. The bytes stay on the server. */

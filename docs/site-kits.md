@@ -159,9 +159,14 @@ into the brand draft and can undo that draft. New page has "From a kit page". Bo
 `import_kit_media`.
 
 A logo that is an SVG in the kit is turned into PNG in memory, the same way creating a site does, when
-`import_kit_media` runs. Artwork is drawn to WebP in memory the same way. A file picture is read from its checkout
-path (`scripts/demo-media/`). The built server looks beside the app, not inside the bundle. Nothing is copied into
-the site's library until `import_kit_media` runs.
+`import_kit_media` runs. Artwork is drawn to WebP in memory the same way. A file picture is read from
+`scripts/demo-media/` under the app root. The image sets `SITEBUILDER_APP_ROOT=/app`. The built server's
+`import.meta.url` is `file:///_entry.js`, so a path climbed from that URL is `/` and does not see the files.
+With the variable unset, a built server uses `/app` when that directory contains the photos. The working
+directory is used only after that, and only when it contains the photos: that is how `node .output/server/index.mjs`
+finds the checkout. A working directory of `/` does not. Tests and scripts walk up from the real module. The built
+server looks beside the app, not inside the bundle. Nothing is copied into the site's library until `import_kit_media`
+runs.
 
 ## Sample content
 

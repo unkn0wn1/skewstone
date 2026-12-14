@@ -1,6 +1,7 @@
 // Plugin versions and the core range check. No semver package.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { appRoot } from '../app-root'
 
 export interface Semver {
   major: number
@@ -11,17 +12,26 @@ export interface Semver {
 // Set by the create-skewstone-plugin bundle (esbuild --define), where package.json is not the core's.
 declare const __SITEBUILDER_CORE_VERSION__: string | undefined
 
+function versionIn(path: URL | string): string | null {
+  const text = readFileSync(path, 'utf8')
+  const version = JSON.parse(text).version
+  return typeof version === 'string' && parseSemver(version) ? version : null
+}
+
 function readCoreVersion(): string {
   if (typeof __SITEBUILDER_CORE_VERSION__ === 'string' && parseSemver(__SITEBUILDER_CORE_VERSION__)) return __SITEBUILDER_CORE_VERSION__
-  const candidates = [new URL('../../package.json', import.meta.url), join(process.cwd(), 'package.json')]
-  for (const candidate of candidates) {
-    try {
-      const text = readFileSync(candidate, 'utf8')
-      const version = JSON.parse(text).version
-      if (typeof version === 'string' && parseSemver(version)) return version
-    } catch {
-      // A bundled copy of this file may not sit next to package.json. Try the next path.
-    }
+  // A bundled copy of this file does not sit next to package.json. The app root does, in the checkout and in the image.
+  try {
+    const version = versionIn(join(appRoot(), 'package.json'))
+    if (version) return version
+  } catch (error) {
+    if (process.env.SITEBUILDER_APP_ROOT?.trim()) throw error
+  }
+  try {
+    const version = versionIn(new URL('../../package.json', import.meta.url))
+    if (version) return version
+  } catch {
+    // The bundle's import.meta.url is under .output, not beside package.json.
   }
   throw new Error('Could not read the sitebuilder version from package.json.')
 }

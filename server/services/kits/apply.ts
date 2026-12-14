@@ -1,9 +1,9 @@
 // Create a site's pages, brand and shell from a kit. The kit is the only copy of the words and the pictures.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
+import { appRoot } from '../../../shared/app-root'
 import { defaultBrandDoc } from '../../../shared/brand'
 import { expandKitPages } from '../../../shared/kits/expand'
 import { resolveKitValue } from '../../../shared/kits/resolve'
@@ -29,7 +29,6 @@ import { createSitePart, editSitePart, listSiteParts } from '../site-parts'
 import { createTemplate } from '../templates'
 import { newId } from '../../../shared/ids'
 
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const DEMO_ADMIN_URL = 'https://demo-admin.skewstone.com/'
 const JOBS: Record<string, { tries: number; message: string }> = {
   riverside: { tries: 40, message: 'Demo golden jobs did not finish.' },
@@ -56,7 +55,7 @@ async function installOfficialPlugins(ctx: ServiceCtx, actor: ActingAs) {
     }
   } else {
     const { packSource } = await import('../../../shared/plugins/repo')
-    const official = join(REPO_ROOT, 'plugins/official')
+    const official = join(appRoot(), 'plugins/official')
     const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
     if (!names.length) throw new Error('No official plugin sources found.')
     for (const name of names) {
@@ -129,8 +128,8 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
   for (const entry of mediaEntries) {
     let data: Buffer
     if (entry.file) {
-      const path = join(REPO_ROOT, entry.file)
-      if (!existsSync(path)) throw new Error(`Missing demo photo ${entry.file} in ${REPO_ROOT}`)
+      const path = join(appRoot(), entry.file)
+      if (!existsSync(path)) throw new Error(`Missing demo photo ${entry.file} (app root ${appRoot()}).`)
       data = readFileSync(path)
     } else if (entry.artwork) {
       const svg = artworkSvg(entry.artwork.palette, entry.artwork.seed, entry.artwork.width, entry.artwork.height)

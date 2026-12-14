@@ -1,7 +1,8 @@
 // Multisite stage 8 (ADR 0021 phase 6): the public demo's Riverside pantry as a site template. A site made from it is
 // an ordinary v2 site: the Riverside pages and published files, its own built-in address, and an
 // "Edit this site" banner that points where the install says. A failure leaves nothing behind.
-import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +14,7 @@ import { provisionFromKit } from '../../server/services/multisite/site-templates
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
+import { appRoot } from '../../shared/app-root'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { singleSiteFixture, type SiteFixture } from './fixture'
 
@@ -97,4 +99,34 @@ describe('riverside site template', () => {
     expect(row.status).toBe('deleted')
     expect(existsSync(v2SitePaths(target.dir, row.id).root)).toBe(false)
   })
+
+  it('provisions Ledger when the working directory is not the repo', async () => {
+    const previous = process.cwd()
+    const away = mkdtempSync(join(tmpdir(), 'sb-kit-cwd-'))
+    process.chdir(away)
+    try {
+      expect(appRoot()).not.toBe(away)
+      expect(existsSync(join(appRoot(), 'scripts/demo-media/ledger/office.webp'))).toBe(true)
+      const { siteId, slug } = await provisionFromKit(install, pool, target.dir, {
+        kit: 'ledger',
+        slug: 'ledger',
+        adminIdentityId: target.people.admin.id,
+        rootDomain: 'skewstone.example',
+      })
+      expect(slug).toBe('ledger')
+      const site = install.prepare('SELECT status FROM sites WHERE id = ?').get(siteId) as { status: string }
+      expect(site.status).toBe('active')
+      const paths = v2SitePaths(target.dir, siteId)
+      const originals = join(paths.media, 'originals')
+      const names = readdirSync(originals)
+      expect(names.length).toBeGreaterThan(0)
+      for (const name of names) expect(statSync(join(originals, name)).size).toBeGreaterThan(0)
+      expect(names.some((name) => name.endsWith('.webp'))).toBe(true)
+      const release = readlinkSync(join(paths.root, 'current'))
+      const html = readFileSync(join(paths.root, release, 'index.html'), 'utf8')
+      expect(html).toContain('/media/')
+    } finally {
+      process.chdir(previous)
+    }
+  }, 300_000)
 })
