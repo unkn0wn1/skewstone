@@ -1,0 +1,233 @@
+// Create a site's pages, brand and shell from a kit. The kit is the only copy of the words and the pictures.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
+import { defaultBrandDoc } from '../../../shared/brand'
+import { expandKitPages } from '../../../shared/kits/expand'
+import { resolveKitValue } from '../../../shared/kits/resolve'
+import type { SiteKit } from '../../../shared/kits/schema'
+import { richTextFromParagraphs } from '../../../shared/richtext'
+import { pages } from '../../db/schema'
+import { editBrand, getBrand } from '../brand'
+import { saveComponentSettings } from '../components'
+import type { ActingAs, ServiceCtx } from '../context'
+import { runJobsOnce, type JobHandlers } from '../jobs'
+import { artworkSvg } from '../kit-artwork'
+import { createMediaRenditionsHandler, updateMedia, uploadMedia } from '../media'
+import { applyPageOps, createPage } from '../pages'
+import { applyPluginRegistry } from '../plugins/load'
+import { installPluginArchive } from '../plugins/install'
+import { createPublishHandler } from '../publish'
+import { createFileReleaseWriter } from '../release'
+import { publishBrand, publishPage, publishSitePart } from '../publish-now'
+import { STARTER_TEMPLATES } from '../seed-data'
+import { updateSettings } from '../settings'
+import { createEmbed } from '../site'
+import { createSitePart, editSitePart, listSiteParts } from '../site-parts'
+import { createTemplate } from '../templates'
+import { newId } from '../../../shared/ids'
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
+const DEMO_ADMIN_URL = 'https://demo-admin.skewstone.com/'
+const JOBS: Record<string, { tries: number; message: string }> = {
+  riverside: { tries: 40, message: 'Demo golden jobs did not finish.' },
+  lumenvale: { tries: 60, message: 'Lumenvale jobs did not finish.' },
+}
+
+async function drain(ctx: ServiceCtx, handlers: JobHandlers, tries: number, message: string) {
+  for (let i = 0; i < tries; i++) {
+    if (!(await runJobsOnce(ctx, handlers))) return
+  }
+  throw new Error(message)
+}
+
+async function installOfficialPlugins(ctx: ServiceCtx, actor: ActingAs) {
+  const repoDir = process.env.SITEBUILDER_PLUGIN_REPO_DIR
+  if (repoDir) {
+    const indexPath = join(repoDir, 'index.json')
+    if (!existsSync(indexPath)) throw new Error(`No plugin repository index at ${indexPath}.`)
+    const index = JSON.parse(readFileSync(indexPath, 'utf8')) as { plugins: { id: string; archive: string; signature: string }[] }
+    if (!index.plugins?.length) throw new Error('The plugin repository index has no packages.')
+    for (const entry of index.plugins) {
+      const result = await installPluginArchive(ctx, actor, readFileSync(join(repoDir, entry.archive)), readFileSync(join(repoDir, entry.signature)))
+      if (result.status !== 'enabled') throw new Error(`Plugin ${entry.id} installed as ${result.status}, expected enabled.`)
+    }
+  } else {
+    const { packSource } = await import('../../../shared/plugins/repo')
+    const official = join(REPO_ROOT, 'plugins/official')
+    const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
+    if (!names.length) throw new Error('No official plugin sources found.')
+    for (const name of names) {
+      const packed = packSource(join(official, name))
+      const result = await installPluginArchive(ctx, actor, packed.archive, null)
+      if (result.status !== 'enabled') throw new Error(`Plugin ${name} installed as ${result.status}, expected enabled.`)
+    }
+  }
+  ctx.registry = await applyPluginRegistry(ctx)
+}
+
+function publishPart(ctx: ServiceCtx, actor: ActingAs, key: string, doc: unknown) {
+  const part = listSiteParts(ctx).find((row) => row.key === key)
+  if (!part) throw new Error(`Missing site part ${key}.`)
+  editSitePart(ctx, actor, part.id, 0, doc)
+  publishSitePart(ctx, actor, part.id, { note: 'Demo snapshot' })
+}
+
+function slugFromPath(path: string): string {
+  if (path === '/') return ''
+  const parts = path.split('/').filter(Boolean)
+  return parts[parts.length - 1] ?? ''
+}
+
+export interface ApplyKitOptions {
+  mediaDir: string
+  siteRoot: string
+  adminUrl?: string
+  buildDate?: Date
+}
+
+/** Fill a fresh site from a kit and publish it. `adminUrl` is where the banner's edit link points. */
+export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, opts: ApplyKitOptions): Promise<void> {
+  const { mediaDir, siteRoot } = opts
+  const adminUrl = opts.adminUrl ?? DEMO_ADMIN_URL
+  const built = opts.buildDate ?? ctx.now()
+  const jobs = JOBS[kit.key] ?? { tries: 60, message: 'Kit jobs did not finish.' }
+  if (kit.content.settings) updateSettings(ctx, actor, kit.content.settings)
+  const parts = [
+    ['header', 'header', 'Header', true],
+    ['footer', 'footer', 'Footer', true],
+    ['menu', 'main', 'Main menu', true],
+    ['banner', 'banner', 'Banner', false],
+  ] as const
+  for (const [kind, key, label, live] of parts) createSitePart(ctx, kind, key, label, actor, { live })
+
+  const embedIds = new Map<string, string>()
+  for (const embed of kit.content.embeds ?? []) {
+    const created = createEmbed(ctx, actor, { provider: embed.provider, name: embed.name, config: embed.config })
+    embedIds.set(embed.key, created.id)
+  }
+
+  const handlers: JobHandlers = {
+    publish: createPublishHandler(createFileReleaseWriter(siteRoot, { mediaDir })),
+    media_renditions: createMediaRenditionsHandler(mediaDir),
+  }
+  const mediaIds = new Map<string, string>()
+  for (const entry of kit.content.media) {
+    let data: Buffer
+    if (entry.file) {
+      const path = join(REPO_ROOT, entry.file)
+      if (!existsSync(path)) throw new Error(`Missing demo photo ${entry.file} in ${REPO_ROOT}`)
+      data = readFileSync(path)
+    } else if (entry.artwork) {
+      const svg = artworkSvg(entry.artwork.palette, entry.artwork.seed, entry.artwork.width, entry.artwork.height)
+      data = await sharp(Buffer.from(svg)).webp({ quality: 82 }).toBuffer()
+    } else {
+      data = await sharp(Buffer.from(entry.svg ?? '')).png().toBuffer()
+    }
+    const uploaded = await uploadMedia(ctx, actor, { filename: entry.filename, data, mediaDir })
+    updateMedia(ctx, actor, uploaded.media.id, { alt: entry.alt })
+    mediaIds.set(entry.key, uploaded.media.id)
+  }
+  await drain(ctx, handlers, jobs.tries, jobs.message)
+  for (const entry of kit.content.media) {
+    if (!entry.focal) continue
+    updateMedia(ctx, actor, mediaIds.get(entry.key)!, { focalX: entry.focal.x, focalY: entry.focal.y })
+  }
+  if (kit.content.plugins === 'official') await installOfficialPlugins(ctx, actor)
+
+  const extras = new Map((kit.content.pageTypes ?? []).map((entry) => [entry.key, entry.extraBlocks]))
+  for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) {
+    const extra = extras.get(key) ?? []
+    createTemplate(ctx, key, extra.length ? { ...rules, allowedBlocks: [...rules.allowedBlocks, ...extra] } : rules, actor.id)
+  }
+  for (const [type, defaults] of Object.entries(kit.look.defaults)) {
+    if (Object.keys(defaults).length) saveComponentSettings(ctx, actor, type, { defaults })
+  }
+
+  const pageIds = new Map<string, string>()
+  for (const spec of expandKitPages(kit, built)) {
+    const { page } = createPage(ctx, actor, {
+      title: spec.title,
+      template: spec.pageType,
+      slug: slugFromPath(spec.path),
+      parentId: spec.parent ? pageIds.get(spec.parent)! : null,
+    })
+    pageIds.set(spec.key, page.id)
+    const props = resolveKitValue(spec.sections, mediaIds, embedIds) as { type: string; props: Record<string, unknown> }[]
+    const edited = applyPageOps(ctx, actor, page.id, page.draftRevision, [
+      ...props.map((block) => ({ op: 'add_block' as const, block })),
+      { op: 'set_seo' as const, description: spec.seo.description },
+    ])
+    if (edited.revision === page.draftRevision) throw new Error(`No blocks were added to ${spec.title}.`)
+    publishPage(ctx, actor, page.id, { note: 'Demo snapshot' })
+  }
+  const home = ctx.db.select({ title: pages.title }).from(pages).where(eq(pages.slug, '')).get()
+  if (!home) throw new Error(`The ${kit.label} site has no home page.`)
+
+  for (const [menuKey, items] of Object.entries(kit.content.menus)) {
+    publishPart(ctx, actor, menuKey, {
+      schemaVersion: 1,
+      items: items.map((item) => ({ id: newId('block'), label: item.label, target: { type: 'page' as const, pageId: pageIds.get(item.page)! }, children: [] })),
+    })
+  }
+  const targetOf = (item: { label: string; page: string; icon?: 'heart' }) => ({
+    label: item.label,
+    target: { type: 'page' as const, pageId: pageIds.get(item.page)! },
+    ...(item.icon ? { icon: item.icon } : {}),
+  })
+  publishPart(ctx, actor, 'header', {
+    schemaVersion: 1,
+    style: kit.look.header.style,
+    menuKey: kit.look.header.menuKey,
+    cta: kit.look.header.cta ? targetOf(kit.look.header.cta) : null,
+    utility: kit.look.header.utility ? targetOf(kit.look.header.utility) : null,
+    appearance: kit.look.header.appearance,
+    overHero: kit.look.header.overHero,
+  })
+  const footer = kit.look.footer
+  publishPart(ctx, actor, 'footer', {
+    schemaVersion: 1,
+    text: richTextFromParagraphs(footer.paragraphs),
+    contact: footer.contact,
+    social: footer.social,
+    legalMenuKey: footer.legalMenuKey,
+    charityNumber: footer.charityNumber,
+    appearance: footer.appearance,
+    layout: footer.layout,
+    tagline: footer.tagline,
+    contactTitle: footer.contactTitle,
+    linksTitle: footer.linksTitle,
+    linksMenuKey: footer.linksMenuKey,
+    legalText: footer.legalText,
+  })
+  const banner = kit.content.banner
+  if (banner) {
+    const url = banner.link?.url === '@adminUrl' ? adminUrl : banner.link?.url
+    publishPart(ctx, actor, 'banner', {
+      schemaVersion: 1,
+      enabled: banner.enabled,
+      message: banner.message,
+      link: banner.link && url ? { label: banner.link.label, target: { type: 'url' as const, url } } : null,
+      tone: banner.tone,
+    })
+  }
+
+  const logoId = mediaIds.get(kit.look.brand.logo.slice(1))
+  if (!logoId) throw new Error(`Missing logo ${kit.look.brand.logo}.`)
+  const brand = getBrand(ctx)
+  const look = kit.look.brand
+  editBrand(ctx, actor, brand.revision, {
+    ...defaultBrandDoc(),
+    tokens: look.tokens,
+    ...(look.fonts ? { fonts: look.fonts } : {}),
+    ...(look.shape ? { shape: look.shape } : {}),
+    ...(look.customCss ? { customCss: look.customCss } : {}),
+    theme: look.theme,
+    menuStyle: look.menuStyle,
+    logoMediaId: logoId,
+  })
+  publishBrand(ctx, actor, { note: 'Demo snapshot' })
+  await drain(ctx, handlers, jobs.tries, jobs.message)
+}

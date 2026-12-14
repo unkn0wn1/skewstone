@@ -2,8 +2,8 @@
 // the classic sandbox layout: sitebuilder.db, media, site), install.db holds the demo person and the site list, and
 // the second site, Lumenvale Group (a corporate site with a news section), lives under sites/<id>/ with
 // demo.skewstone.com as its confirmed primary address. Each visitor's sandbox is a copy of all of it, and the demo
-// person is the install's operator there, so both sites appear in the switcher. Content: demo-riverside.ts and
-// demo-corporate.ts.
+// person is the install's operator there, so both sites appear in the switcher. Content: the riverside and
+// lumenvale site kits, applied by demo-riverside.ts and demo-corporate.ts.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'

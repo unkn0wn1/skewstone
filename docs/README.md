@@ -39,6 +39,7 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | [13-data-model.md](13-data-model.md) | Entities, states, versions, releases |
 | [plugins.md](plugins.md) | Plugin manifest, templates, CSS, pack and sign, trust, repository index, environment |
 | [03-block-model.md](03-block-model.md) | The JSON page and block model |
+| [site-kits.md](site-kits.md) | Site kit format: look, pages, pictures and how a kit is applied |
 | [17-testing-and-budgets.md](17-testing-and-budgets.md) | Test layers and performance budgets |
 | [audits/2026-12-mcp-tools.md](audits/2026-12-mcp-tools.md) | MCP tool inventory audit (naming, undo, casing, ADR 0005 parity gaps) |
 

@@ -6,15 +6,16 @@
 import type Database from 'better-sqlite3'
 import type { ServiceCtx } from '../context'
 import { AppError } from '../errors'
-import { CORPORATE_NAME, seedCorporate } from '../demo-corporate'
-import { RIVERSIDE_NAME, seedRiverside } from '../demo-riverside'
+import { SITE_KITS } from '../../../shared/kits'
+import { seedCorporate } from '../demo-corporate'
+import { seedRiverside } from '../demo-riverside'
 import type { SitePool } from '../site-pool'
 import { v2SitePaths } from './site-paths'
 import { discardSite, provisionSite } from './sites'
 
 export const SITE_TEMPLATES = {
-  riverside: { name: RIVERSIDE_NAME, description: 'The fictional Riverside Community Pantry from the public demo: five pages, photos, plugins and brand.', seed: (...a: Parameters<typeof seedRiverside>) => seedRiverside(...a) },
-  lumenvale: { name: CORPORATE_NAME, description: 'Lumenvale Group, a fictional infrastructure company: home, about, services, a dated news section and contact.', seed: (...a: Parameters<typeof seedCorporate>) => seedCorporate(...a) },
+  riverside: { name: SITE_KITS.riverside.label, description: SITE_KITS.riverside.summary, seed: (...a: Parameters<typeof seedRiverside>) => seedRiverside(...a) },
+  lumenvale: { name: SITE_KITS.lumenvale.label, description: SITE_KITS.lumenvale.summary, seed: (...a: Parameters<typeof seedCorporate>) => seedCorporate(...a) },
 } as const
 
 export type SiteTemplateKey = keyof typeof SITE_TEMPLATES

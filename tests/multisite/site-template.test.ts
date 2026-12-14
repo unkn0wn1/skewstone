@@ -78,7 +78,7 @@ describe('riverside site template', () => {
     expect(html).toContain('noindex')
 
     pool.close(siteId)
-    // The same content as the demo's golden snapshot (both build from demo-riverside.ts; demo-sandbox.test.ts checks the snapshot).
+    // The same content as the demo's golden snapshot (both apply the riverside kit; demo-sandbox.test.ts checks the snapshot).
     expect(pageSlugs(paths.db)).toEqual(['', 'about', 'get-food', 'give-food', 'stories'])
     const db = new Database(paths.db, { readonly: true })
     expect((db.prepare('SELECT count(*) AS n FROM media').get() as { n: number }).n).toBe(14)
