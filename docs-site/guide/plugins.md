@@ -26,6 +26,10 @@ The stored type is `plugin-id/BlockType`. The official gift package is `gift-tie
 
 Templates are logic-less. Text is escaped. HTML and a safe set of SVG tags are allowed. `style`, `href`, `src` and event handlers are not. Links, images and rich text go through helpers. A local id is prefixed per section.
 
+A class may be a literal prefix plus one binding: `class="layout-{{layout}}"`. The prefix is required. It is 1 to 64 characters and uses only letters, numbers, `_`, `:` and `-`. `layout` is an enum on the block: a top-level prop, a field of a group, or a field of the current list item. A setting or a computed value is refused. Every option must be a class token of that same shape. The prefix plus an option is refused when it contains `javascript:` or `vbscript:`, the same as a literal class. The published class is the prefix immediately followed by the chosen option, escaped like any other attribute. When the prop is missing, the class is the prefix alone.
+
+The check runs with the manifest check. A class that is only `{{layout}}` is refused, with the same error as any other class binding, because the prefix is required. A second binding, text after the binding, a space, or a binding on `id` is refused as an invalid template. A field that is not an enum is refused by name (`The field heading is not a choice.`). An option that is not a class token is refused by name, and the message includes the field and the option (`The choice "not valid" on layout is not a valid class.`).
+
 Computed fields are a closed set: `percent`, `svg-scale`, `money`, `add`, `subtract`, `min` and `match-fill`. `match-fill` takes the raised amount, the matched amount, the goal, and the top and bottom of the tube. Money amounts in these packages are strings, which both `money` and `match-fill` accept.
 
 ## CSS

@@ -1,9 +1,10 @@
 import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
+import { checkPluginFiles } from '../shared/plugins/check'
 import { computeMatchFill, computeMoney, computePercent, computeSvgScale, evaluateComputed } from '../shared/plugins/compute'
 import type { ComputedField } from '../shared/plugins/manifest'
-import type { CompiledField } from '../shared/plugins/schema-subset'
+import { compileObjectSchema, type CompiledField } from '../shared/plugins/schema-subset'
 import {
   compileTemplate,
   TemplateRejected,
@@ -45,9 +46,9 @@ const hooks: TemplateHooks = {
   },
 }
 
-function reject(source: string, fields: CompiledField[] = [heading], computed: ComputedField[] = []): TemplateRejected {
+function reject(source: string, fields: CompiledField[] = [heading], computed: ComputedField[] = [], settings?: TemplateSetting[]): TemplateRejected {
   try {
-    compileTemplate(source, { fields, computed })
+    compileTemplate(source, { fields, computed, settings })
   } catch (error) {
     expect(error).toBeInstanceOf(TemplateRejected)
     if (!(error instanceof TemplateRejected)) throw error
@@ -56,8 +57,8 @@ function reject(source: string, fields: CompiledField[] = [heading], computed: C
   throw new Error('expected a template rejection')
 }
 
-function expectReject(source: string, message: string, fields?: CompiledField[], computed?: ComputedField[]) {
-  const error = reject(source, fields, computed)
+function expectReject(source: string, message: string, fields?: CompiledField[], computed?: ComputedField[], settings?: TemplateSetting[]) {
+  const error = reject(source, fields, computed, settings)
   expect(error.line).toBeGreaterThan(0)
   expect(error.column).toBeGreaterThan(0)
   expect(error.message).toBe(message)
@@ -260,5 +261,161 @@ describe('plugin templates', () => {
       data: { props: { photo: { media: 'med_00000000000000000000000001', alt: 'A dog' } } },
     })
     expect(slots.seen).toEqual({ width: 640, height: 480 })
+  })
+})
+
+const layoutChoice: CompiledField = { name: 'layout', type: 'enum', options: ['split', 'stack'] }
+const layoutProps = {
+  type: 'object',
+  fields: {
+    heading: { type: 'string', max: 80, required: true },
+    layout: { type: 'enum', options: ['split', 'stack'], required: true },
+  },
+}
+
+function layoutPackage(template: string, fields: Record<string, unknown>, example: Record<string, unknown>) {
+  return {
+    'plugin.json': JSON.stringify({
+      id: 'layout-note',
+      name: 'Layout note',
+      version: '1.0.0',
+      sitebuilder: '>=0.1.0 <0.3.0',
+      permissions: ['blocks'],
+      csp: { img: [], frame: [], script: [], connect: [], font: [] },
+      blocks: [{
+        type: 'Note',
+        v: 1,
+        label: 'Note',
+        category: 'Text',
+        props: { type: 'object', fields },
+        template: 'note.html',
+        example,
+      }],
+    }),
+    'note.html': template,
+  }
+}
+
+function templateIssue(template: string, fields: Record<string, unknown>, example: Record<string, unknown>): string {
+  const checked = checkPluginFiles(layoutPackage(template, fields, example))
+  expect(checked.ok).toBe(false)
+  if (checked.ok) throw new Error('expected the manifest check to fail')
+  const issue = checked.issues.find((item) => item.path === 'note.html')
+  expect(issue?.message).toMatch(/^Line \d+, column \d+: /)
+  return issue?.message ?? ''
+}
+
+describe('enum class binding', () => {
+  it('renders the prefix plus the chosen option, and escapes the value', async () => {
+    const compiled = compileObjectSchema(layoutProps, { path: 'props', mode: 'block' })
+    expect(compiled.issues).toEqual([])
+    expect(compiled.fields.find((field) => field.name === 'layout')?.options).toEqual(['split', 'stack'])
+    const html = await draw('<section class="layout-{{layout}}"><p>{{heading}}</p></section>', {
+      fields: compiled.fields,
+      data: { props: { layout: 'stack', heading: 'Hi & <there>' } },
+    })
+    expect(html).toContain('class="layout-stack"')
+    expect(html).toContain('Hi &amp; &lt;there&gt;')
+    expect(html).not.toContain('class="layout-split"')
+    const hostile = await draw('<section class="layout-{{layout}}"></section>', {
+      fields: compiled.fields,
+      data: { props: { layout: 'a<b"&c' } },
+    })
+    expect(hostile).toContain('class="layout-a&lt;b&quot;&amp;c"')
+    expect(hostile).not.toContain('<b')
+    const missing = await draw('<section class="layout-{{layout}}"></section>', {
+      fields: [layoutChoice],
+      data: { props: {} },
+    })
+    expect(missing).toContain('class="layout-"')
+    const grouped = await draw('<section class="box-{{card.layout}}"></section>', {
+      fields: [{ name: 'card', type: 'object', children: [{ name: 'layout', type: 'enum', options: ['split', 'stack'] }] }],
+      data: { props: { card: { layout: 'split' } } },
+    })
+    expect(grouped).toContain('class="box-split"')
+    const listed = await draw('<ul>{{#items}}<li class="card-{{tone}}">{{name}}</li>{{/items}}</ul>', {
+      fields: [{
+        name: 'items',
+        type: 'list',
+        children: [
+          { name: 'name', type: 'string' },
+          { name: 'tone', type: 'enum', options: ['quiet', 'loud'] },
+        ],
+      }],
+      data: { props: { items: [{ name: 'Ada', tone: 'loud' }] } },
+    })
+    expect(listed).toContain('class="card-loud"')
+    expect(listed).toContain('Ada')
+  })
+
+  it('accepts the binding when the package is checked', () => {
+    const checked = checkPluginFiles(layoutPackage(
+      '<section class="layout-{{layout}}">{{heading}}</section>',
+      layoutProps.fields,
+      { heading: 'Hello', layout: 'split' },
+    ))
+    expect(checked.ok).toBe(true)
+  })
+
+  it('rejects a non-enum, a bad option, two bindings, and a bare binding when the package is checked', () => {
+    const headingOnly = { heading: { type: 'string', max: 80, required: true } }
+    expect(templateIssue(
+      '<section class="layout-{{heading}}">{{heading}}</section>',
+      headingOnly,
+      { heading: 'Hello' },
+    )).toContain('The field heading is not a choice.')
+
+    expect(templateIssue(
+      '<section class="layout-{{layout}}">{{heading}}</section>',
+      {
+        heading: { type: 'string', max: 80, required: true },
+        layout: { type: 'enum', options: ['split', 'not valid'], required: true },
+      },
+      { heading: 'Hello', layout: 'split' },
+    )).toContain('The choice "not valid" on layout is not a valid class.')
+
+    const two = {
+      layout: { type: 'enum', options: ['split', 'stack'], required: true },
+      tone: { type: 'enum', options: ['quiet', 'loud'], required: true },
+    }
+    expect(templateIssue(
+      '<section class="box-{{layout}}{{tone}}"></section>',
+      two,
+      { layout: 'split', tone: 'quiet' },
+    )).toContain('This template is not valid.')
+
+    // A class that is only a binding has no literal prefix, so it stays rejected.
+    expect(templateIssue(
+      '<section class="{{layout}}"></section>',
+      { layout: { type: 'enum', options: ['split', 'stack'], required: true } },
+      { layout: 'split' },
+    )).toContain('This class or id is not valid.')
+  })
+
+  it('keeps every other class form rejected', () => {
+    const tone: CompiledField = { name: 'tone', type: 'enum', options: ['quiet', 'loud'] }
+    expectReject('<section class="layout-{{layout}} extra">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section class="layout-{{layout}}{{tone}}">Hi</section>', 'This template is not valid.', [layoutChoice, tone])
+    expectReject('<section class="{{layout}}">Hi</section>', 'This class or id is not valid.', [layoutChoice])
+    expectReject('<section class="{{layout}}-box">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section id="pre-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section class="not valid-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section class="javascript:{{layout}}">Hi</section>', 'Only a local reference is allowed here.', [layoutChoice])
+    expectReject(
+      '<section class="layout-{{layout}}">Hi</section>',
+      'Only a local reference is allowed here.',
+      [{ name: 'layout', type: 'enum', options: ['split', 'javascript:x'] }],
+    )
+    expectReject('<section class="layout-{{heading}}">Hi</section>', 'The field heading is not a choice.')
+    expectReject('<section class="layout-{{missing}}">Hi</section>', 'This field is not on the block.', [layoutChoice])
+    expectReject(
+      '<section class="tone-{{tone}}">Hi</section>',
+      'The field tone is not a choice.',
+      [],
+      [],
+      [{ name: 'tone', type: 'enum' }],
+    )
+    const messy: CompiledField = { name: 'layout', type: 'enum', options: ['split', 'not valid'] }
+    expectReject('<section class="layout-{{layout}}">Hi</section>', 'The choice "not valid" on layout is not a valid class.', [messy])
   })
 })
