@@ -22,13 +22,13 @@ to the draft as it was when you made the link, and ends after 7 days by default 
 
 ## Make a link
 
-Open the draft page, press **Share**, choose how long it lasts, and copy the link. It is shown once. Anyone who can
-edit the page can share it (publisher and up), including an agent token or the assistant acting as that person
-(`create_preview_link` on MCP / `/agent/v1`).
+Open the draft page and press **Share preview**. The dialog opens over the page. Choose how long it lasts, and
+copy the link. It is shown once. Anyone who can edit the page can share it (publisher and up), including an agent
+token or the assistant acting as that person (`create_preview_link` on MCP / `/agent/v1`).
 
 ## See and end links
 
-The Share panel lists the page's active links with their expiry and view count. **Revoke** ends one at once. A link
+The dialog lists the page's active links with their expiry and view count. **Revoke** ends one at once. A link
 also ends when the page goes live (it then points at the live page), when the page is binned, or when the person who
 made it loses access.
 
