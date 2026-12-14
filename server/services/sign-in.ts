@@ -7,10 +7,10 @@ import { createSession } from './auth'
 import { maybeInstallOf } from './install-db'
 import { audit } from './audit'
 import { iso, type ServiceCtx } from './context'
-import { AppError } from './errors'
+import { AppError, forbidden } from './errors'
 import { accessOf } from './people-access'
 import { checkInstallLogin, createInstallSession } from './multisite/install-sessions'
-import { principalOnSite } from './multisite/principal'
+import { mayUseBuilder, principalOnSite } from './multisite/principal'
 import { useMultisite } from './multisite/state'
 import { checkLogin } from './auth'
 import { SESSION_COOKIE, secureCookies } from '../utils/api'
@@ -43,13 +43,15 @@ export function findPerson(ctx: ServiceCtx, email: string, password: string): Si
 export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPerson) {
   const ms = useMultisite()
   if (ms) {
+    // One login for the install: a person with a role on any site gets in. Their role on this site, if any, is in the reply.
+    // The password was right, so say what is wrong rather than answering as if it were not.
+    if (!mayUseBuilder(ms.install, person.id)) throw forbidden('Your account is not on any site yet. Ask a site admin to add you.')
     const actor = principalOnSite(ms.install, person.id, ctx.siteId)
-    if (!actor) throw new AppError('unauthenticated', "That email and password don't match.")
     ms.install.prepare('UPDATE identities SET last_login_at = ? WHERE id = ?').run(ctx.now().toISOString(), person.id)
     const { token, expiresAt } = createInstallSession(ms.install, person.id, ctx.now())
     setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
     ms.install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action) VALUES (?, ?, ?, 'auth.login')`).run(ctx.now().toISOString(), person.id, ctx.siteId)
-    return { user: { id: person.id, name: person.name, email: person.email, role: actor.role, isOperator: actor.isOperator } }
+    return { user: { id: person.id, name: person.name, email: person.email, role: actor?.role ?? 'none', isOperator: actor?.isOperator ?? false } }
   }
   const user = ctx.db.select({ status: users.status }).from(users).where(eq(users.id, person.id)).get()
   if (!user || user.status !== 'active') throw new AppError('unauthenticated', "That email and password don't match.")

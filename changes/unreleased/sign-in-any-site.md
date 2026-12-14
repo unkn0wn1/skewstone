@@ -1,0 +1,1 @@
+- **One sign-in for every site.** On a multisite install anyone with an active role on any site (or an operator) can sign in, even with no role on the first site. They land on a site they can open, the site switcher lists only those sites, and an invite link takes the person through setup, then to sign-in, then to the site they were invited to.

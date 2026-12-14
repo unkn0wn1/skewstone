@@ -22,6 +22,20 @@ export function principalOnSite(install: Database.Database, identityId: string, 
   return actorOf({ id: identityId, role: membership?.role ?? 'none', isOperator })
 }
 
+/**
+ * True when this person may use the builder at all: an active account that is a platform operator or holds an active
+ * membership on at least one active site. Sign-in is one login for the whole install, so it asks this, not "do they
+ * have a role on site #1". What they may do on a given site is still decided by principalOnSite.
+ */
+export function mayUseBuilder(install: Database.Database, identityId: string): boolean {
+  const identity = install.prepare('SELECT status, platform_operator FROM identities WHERE id = ?').get(identityId) as IdentityRow | undefined
+  if (!identity || identity.status !== 'active') return false
+  if (identity.platform_operator === 1) return true
+  return !!install
+    .prepare("SELECT 1 FROM memberships m JOIN sites s ON s.id = m.site_id WHERE m.identity_id = ? AND m.status = 'active' AND s.status = 'active' LIMIT 1")
+    .get(identityId)
+}
+
 /** The actor for a person on this context's site, from its install.db. Null when they may not act on the site. */
 export function actorFor(ctx: ServiceCtx, identityId: string): Actor | null {
   return principalOnSite(installOf(ctx), identityId, ctx.siteId)

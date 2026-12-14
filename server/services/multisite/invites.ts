@@ -61,11 +61,11 @@ export function inviteToSite(install: Database.Database, pool: SitePool, ctx: Se
   return { user: { id, email, name: found?.name ?? input.name.trim(), role, status }, existing: !!found, inviteToken }
 }
 
-interface SiteInviteToken { id: string; identity_id: string; expires_at: string; used_at: string | null }
+interface SiteInviteToken { id: string; identity_id: string; site_id: string; expires_at: string; used_at: string | null }
 
 /** The install.db invite behind a link, with its person. Null when the link is not one of these; throws when it is one that no longer works. */
 function usableSiteInvite(install: Database.Database, raw: string, now: Date): { token: SiteInviteToken; person: IdentityRow } | null {
-  const token = install.prepare("SELECT id, identity_id, expires_at, used_at FROM auth_tokens WHERE id = ? AND purpose = 'invite'").get(sha256(raw)) as SiteInviteToken | undefined
+  const token = install.prepare("SELECT id, identity_id, site_id, expires_at, used_at FROM auth_tokens WHERE id = ? AND purpose = 'invite'").get(sha256(raw)) as SiteInviteToken | undefined
   if (!token) return null
   if (token.used_at || token.expires_at < now.toISOString()) throw new AppError('validation_failed', LINK_GONE)
   const person = install.prepare('SELECT id, email, name, status, password_hash FROM identities WHERE id = ?').get(token.identity_id) as IdentityRow | undefined
@@ -78,8 +78,11 @@ export function checkSiteInvite(install: Database.Database, raw: string, now = n
   return usableSiteInvite(install, raw, now) !== null
 }
 
-/** Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these. */
-export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string } | null {
+/**
+ * Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these.
+ * `siteSlug` is the site the invite was for, so the page can send the person there after they sign in.
+ */
+export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string; siteSlug: string | null } | null {
   const found = usableSiteInvite(install, raw, now)
   if (!found) return null
   const { token, person } = found
@@ -90,5 +93,6 @@ export function acceptSiteInvite(install: Database.Database, raw: string, name: 
     // Only an invited account takes a password here: an active one keeps its own (it already signs in elsewhere).
     if (person.status === 'invited') install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashPassword(password), person.id)
   })()
-  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email }
+  const site = install.prepare('SELECT slug FROM sites WHERE id = ?').get(token.site_id) as { slug: string } | undefined
+  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email, siteSlug: site?.slug ?? null }
 }

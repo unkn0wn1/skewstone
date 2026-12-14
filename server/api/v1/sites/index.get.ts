@@ -1,4 +1,5 @@
 import { guiPrincipal, invoke } from '../../../services/agent/operations'
-import { defineApi, requireActor } from '../../../utils/api'
+import { defineApi, requireSessionActor } from '../../../utils/api'
 
-export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireActor(event)), 'list_sites', {}))
+// Also answers for someone with no role on this site: the list is the sites they can open.
+export default defineApi((event, ctx) => invoke(ctx, guiPrincipal(requireSessionActor(event)), 'list_sites', {}))
