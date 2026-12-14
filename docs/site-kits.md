@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-`create_site` takes `kit` (`riverside`, `lumenvale`, `haven` or `ledger`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven and Ledger are starters and are not public demos.
+`create_site` takes `kit` (`riverside`, `lumenvale`, `haven`, `ledger` or `gather`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven, Ledger and Gather are starters and are not public demos.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.
@@ -74,6 +74,12 @@ SVG in the kit, and `import_kit_media` turns them into PNG.
 
 Pages: Home (`/`), About (`/about`), Get help (`/get-help`), Give (`/give`), Volunteer (`/volunteer`), Stories
 (`/stories`) and one story (`/stories/sample`).
+
+## Gather
+
+Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. The one sample event is `/events`. A nested address needs a parent page, and this kit does not add one.
+
+Pages: Home (`/`), What's on (`/whats-on`), Event (`/events`), Hire (`/hire`), Membership (`/join`).
 
 ## An existing site
 
