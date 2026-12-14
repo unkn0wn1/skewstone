@@ -2,6 +2,7 @@
 import { api, ApiError } from '../../utils/api'
 import { canSubmit, statusLabel, type WorkflowState } from '#shared/workflow'
 import { can } from '#shared/roles'
+import { usePublishWatch } from '../../composables/usePublishWatch'
 import type { TemplateRules } from '#shared/templates'
 import type { PluginCatalogBlock } from '#shared/blocks/fields'
 import { blockCatalog, blockLabel, setPluginCatalog, type CatalogItem } from '../../utils/block-fields'
@@ -35,8 +36,8 @@ const grouped = computed(() => {
 
 const loading = ref(true)
 const error = ref('')
-const saved = ref('')
 const pack = ref<TemplateRow | null>(null)
+const { notice: publishNotice, afterPublish } = usePublishWatch()
 const doc = ref<TemplateRules | null>(null)
 const revision = ref(0)
 const review = ref<{ id: string } | null>(null)
@@ -132,25 +133,30 @@ const startingOptions = computed(() => {
   return [{ name: 'Add a starting section', value: '__add__' }, ...catalog.value.filter((block) => allowed.includes(block.type)).map((block) => ({ name: block.label, value: block.type }))]
 })
 
-async function load() {
-  loading.value = true
-  error.value = ''
+async function load(opts?: { quiet?: boolean }) {
+  if (!opts?.quiet) {
+    loading.value = true
+    error.value = ''
+  }
   try {
     const [data, catalogRes] = await Promise.all([
       api<{ template: TemplateRow; doc: TemplateRules; revision: number; review: { id: string } | null }>(`/templates/${id.value}`),
-      api<{ blocks: PluginCatalogBlock[] }>('/plugins/catalog').catch(() => null),
+      opts?.quiet ? Promise.resolve(null) : api<{ blocks: PluginCatalogBlock[] }>('/plugins/catalog').catch(() => null),
     ])
-    if (catalogRes) setPluginCatalog(catalogRes.blocks)
-    else error.value = 'Plugin sections could not be loaded.'
+    if (!opts?.quiet) {
+      if (catalogRes) setPluginCatalog(catalogRes.blocks)
+      else error.value = 'Plugin sections could not be loaded.'
+    }
     pack.value = data.template
     doc.value = data.doc
     revision.value = data.revision
     review.value = data.review
     edited.value = data.template.draftVersionId !== data.template.publishedVersionId
   } catch (err) {
+    if (opts?.quiet) throw err
     error.value = err instanceof ApiError ? err.message : 'Could not load this page type.'
   } finally {
-    loading.value = false
+    if (!opts?.quiet) loading.value = false
   }
 }
 
@@ -185,7 +191,7 @@ async function save() {
 async function onSubmit() {
   submitting.value = true
   error.value = ''
-  saved.value = ''
+  publishNotice.value = ''
   try {
     if (pending) await save()
     const note = submitNote.value.trim() ? { note: submitNote.value.trim() } : {}
@@ -200,8 +206,20 @@ async function onSubmit() {
     }
     showSubmit.value = false
     submitNote.value = ''
-    saved.value = 'Publishing.'
-    await load()
+    const result = await afterPublish(async () => {
+      const data = await api<{ template: TemplateRow }>(`/templates/${id.value}`)
+      if (pack.value) {
+        pack.value.workflowState = data.template.workflowState
+        pack.value.publishedVersionId = data.template.publishedVersionId
+        pack.value.draftVersionId = data.template.draftVersionId
+        edited.value = data.template.draftVersionId !== data.template.publishedVersionId
+      }
+      return {
+        workflowState: data.template.workflowState,
+        hasUnpublishedChanges: data.template.draftVersionId !== data.template.publishedVersionId,
+      }
+    })
+    if (!result.timedOut && result.workflowState !== 'approved') await load({ quiet: true })
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
   } finally {
@@ -226,7 +244,7 @@ onBeforeUnmount(() => {
       <FwbButton v-if="canSubmitNow" :disabled="submitting" @click="showSubmit = true">Publish</FwbButton>
     </UiPageHeader>
     <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
-    <FwbAlert v-else-if="saved" type="success" class="mb-4">{{ saved }}</FwbAlert>
+    <FwbAlert v-else-if="publishNotice" type="warning" class="mb-4" data-testid="publish-notice">{{ publishNotice }}</FwbAlert>
     <p v-if="review && pack?.workflowState === 'in_review'" class="mb-4 text-sm text-gray-700 dark:text-gray-300">This is being published. Try again in a moment if you need to edit it.</p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading…</p>
     <form v-else-if="doc" class="max-w-3xl space-y-8" @submit.prevent>

@@ -10,6 +10,7 @@ import { scopeThemeCss } from '../../utils/theme-css'
 import { mediaFileUrl, type MediaItem } from '../../utils/media'
 import { statusLabel, type WorkflowState } from '#shared/workflow'
 import type { FieldIssue } from '#shared/issues'
+import { usePublishWatch } from '../../composables/usePublishWatch'
 import MediaPickerModal from '../../components/media/MediaPickerModal.vue'
 import CssEditor from '../../components/css/CssEditor.vue'
 import { cloneDraft } from '#shared/clone'
@@ -43,6 +44,7 @@ const showLogoDark = ref(false)
 const logoDarkPreview = ref<string | null>(null)
 const review = ref<{ id: string } | null>(null)
 const withdrawnNotice = ref('')
+const { notice: publishNotice, afterPublish } = usePublishWatch()
 let timer: ReturnType<typeof setTimeout> | null = null
 let lastSaved = ''
 let dirty = false
@@ -103,25 +105,36 @@ function markClean(value: BrandDoc) {
   dirty = false
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
+type BrandPayload = { pack: { id: string; workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null }; doc: BrandDoc; revision: number; review: { id: string } | null; checks: { warnings: FieldIssue[] } }
+
+async function load(opts?: { quiet?: boolean }) {
+  if (!opts?.quiet) {
+    loading.value = true
+    error.value = ''
+  }
+  const prevLogo = doc.value.logoMediaId
+  const prevLogoDark = doc.value.logoDarkMediaId
   try {
-    const data = await api<{ pack: { id: string; workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null }; doc: BrandDoc; revision: number; review: { id: string } | null; checks: { warnings: FieldIssue[] } }>('/brand')
+    const data = await api<BrandPayload>('/brand')
     pack.value = data.pack
     doc.value = data.doc
     revision.value = data.revision
     review.value = data.review
     warnings.value = data.checks.warnings
     markClean(data.doc)
-    if (data.doc.logoMediaId) await loadLogo(data.doc.logoMediaId)
-    else logoPreview.value = null
-    if (data.doc.logoDarkMediaId) await loadLogoDark(data.doc.logoDarkMediaId)
-    else logoDarkPreview.value = null
+    if (!opts?.quiet || data.doc.logoMediaId !== prevLogo) {
+      if (data.doc.logoMediaId) await loadLogo(data.doc.logoMediaId)
+      else logoPreview.value = null
+    }
+    if (!opts?.quiet || data.doc.logoDarkMediaId !== prevLogoDark) {
+      if (data.doc.logoDarkMediaId) await loadLogoDark(data.doc.logoDarkMediaId)
+      else logoDarkPreview.value = null
+    }
   } catch (err) {
+    if (opts?.quiet) throw err
     error.value = err instanceof ApiError ? err.message : 'Could not load the brand pack.'
   } finally {
-    loading.value = false
+    if (!opts?.quiet) loading.value = false
   }
 }
 
@@ -396,11 +409,24 @@ async function onSubmit() {
   submitting.value = true
   error.value = ''
   withdrawnNotice.value = ''
+  publishNotice.value = ''
   try {
     await api('/brand/publish', { method: 'POST', body: submitNote.value.trim() ? { note: submitNote.value.trim() } : {} })
     showSubmit.value = false
     submitNote.value = ''
-    await load()
+    const result = await afterPublish(async () => {
+      const data = await api<BrandPayload>('/brand')
+      if (pack.value) {
+        pack.value.workflowState = data.pack.workflowState
+        pack.value.publishedVersionId = data.pack.publishedVersionId
+        pack.value.draftVersionId = data.pack.draftVersionId
+      }
+      return {
+        workflowState: data.pack.workflowState,
+        hasUnpublishedChanges: data.pack.draftVersionId !== data.pack.publishedVersionId,
+      }
+    })
+    if (!result.timedOut && result.workflowState !== 'approved') await load({ quiet: true })
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
   } finally {
@@ -426,7 +452,8 @@ onBeforeUnmount(() => {
     </UiPageHeader>
     <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
     <FwbAlert v-else-if="withdrawnNotice" type="warning" class="mb-4">{{ withdrawnNotice }}</FwbAlert>
-    <p v-if="!loading && pack?.workflowState === 'approved'" class="mb-4 text-sm text-gray-700 dark:text-gray-300">Publishing. Every live page is being updated.</p>
+    <p v-if="publishNotice" class="mb-4 text-sm text-gray-700 dark:text-gray-300" data-testid="publish-notice">{{ publishNotice }}</p>
+    <p v-else-if="!loading && pack?.workflowState === 'approved'" class="mb-4 text-sm text-gray-700 dark:text-gray-300">Publishing. Every live page is being updated.</p>
     <p v-else-if="!loading && hasUnpublishedChanges" class="mb-4 text-sm text-gray-700 dark:text-gray-300">The live site still has the last published look. Publish these changes when you are ready.</p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading brand and design…</p>
     <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">

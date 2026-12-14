@@ -64,23 +64,36 @@ function snapshotOf(data: PagePayload): EditorSnapshot {
   }
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  editor.value?.dispose()
-  editor.value = null
+async function load(opts?: { quiet?: boolean }) {
+  const quiet = opts?.quiet === true && editor.value != null
+  if (!quiet) {
+    loading.value = true
+    error.value = ''
+    editor.value?.dispose()
+    editor.value = null
+  }
   try {
-    const [data, catalog] = await Promise.all([
-      api<PagePayload>(`/pages/${route.params.id}`),
-      api<{ blocks: PluginCatalogBlock[]; defaults?: Record<string, Record<string, unknown>> }>('/plugins/catalog').catch(() => null),
-    ])
-    if (catalog) {
-      setPluginCatalog(catalog.blocks)
-      setComponentDefaults(catalog.defaults)
-      catalogWarning.value = ''
-    } else catalogWarning.value = 'Plugin sections could not be loaded.'
+    const data = await api<PagePayload>(`/pages/${route.params.id}`)
+    if (!quiet) {
+      const catalog = await api<{ blocks: PluginCatalogBlock[]; defaults?: Record<string, Record<string, unknown>> }>('/plugins/catalog').catch(() => null)
+      if (catalog) {
+        setPluginCatalog(catalog.blocks)
+        setComponentDefaults(catalog.defaults)
+        catalogWarning.value = ''
+      } else catalogWarning.value = 'Plugin sections could not be loaded.'
+    }
     facts.value = { workflowState: data.page.workflowState, publishedVersionId: data.page.publishedVersionId, isSystem: Boolean(data.page.isSystem) }
     sampleContent.value = data.sampleContent ?? []
+    if (quiet && editor.value) {
+      const snap = snapshotOf(data)
+      editor.value.replaceFromServer({ doc: snap.doc, revision: snap.revision, meta: snap.meta, path: snap.path, title: snap.title, state: snap.state })
+      editor.value.hasUnpublishedChanges = snap.hasUnpublishedChanges
+      editor.value.undoStack = []
+      editor.value.redoStack = []
+      editor.value.pending = []
+      error.value = ''
+      return
+    }
     const instance = new PageEditor(editorApi, snapshotOf(data), { storage: window.localStorage })
     // On a phone, show the page as a phone sees it rather than a desktop page scaled to a quarter.
     if (window.innerWidth < 768) instance.setDevice('mobile')
@@ -88,11 +101,19 @@ async function load() {
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "That page couldn't be opened."
   } finally {
-    loading.value = false
+    if (!quiet) loading.value = false
   }
 }
 
-watch(() => route.params.id, load, { immediate: true })
+watch(() => route.params.id, () => { void load() }, { immediate: true })
+// The publish watch updates the editor's state before the quiet reload. Hide Take offline while that state is Publishing.
+watch(
+  () => editor.value?.state,
+  (state) => {
+    if (!state || !facts.value || facts.value.workflowState === state) return
+    facts.value = { ...facts.value, workflowState: state }
+  },
+)
 
 onBeforeUnmount(() => {
   editor.value?.dispose()
@@ -101,14 +122,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <p v-if="loading" class="p-8 text-gray-500 dark:text-gray-400">Opening the page…</p>
-    <FwbAlert v-else-if="error" type="danger" class="m-6">{{ error }}</FwbAlert>
+    <p v-if="loading && !editor" class="p-8 text-gray-500 dark:text-gray-400">Opening the page…</p>
+    <FwbAlert v-else-if="error && !editor" type="danger" class="m-6">{{ error }}</FwbAlert>
     <template v-else-if="editor">
+      <FwbAlert v-if="error" type="danger" class="m-6">{{ error }}</FwbAlert>
       <FwbAlert v-if="catalogWarning" type="danger" class="m-6">{{ catalogWarning }}</FwbAlert>
-      <EditorWorkspace :editor="editor" :sample-content="sampleContent" @submitted="load">
+      <EditorWorkspace :editor="editor" :sample-content="sampleContent" @submitted="load({ quiet: true })">
         <template #actions>
           <PreviewShareLinks v-if="facts && canShare" subject-type="page" :subject-id="editor.pageId" :title="editor.title" />
-          <EditorPageActions v-if="facts" :page-id="editor.pageId" :title="editor.title" :page="facts" @changed="load" />
+          <EditorPageActions v-if="facts" :page-id="editor.pageId" :title="editor.title" :page="facts" @changed="load()" />
         </template>
       </EditorWorkspace>
     </template>
