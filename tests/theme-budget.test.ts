@@ -208,6 +208,7 @@ describe('theme budget', () => {
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
+  // Every sheet is on this page. Alone the render is about 2.3s; the shared CI runner crossed 5s.
   it('renders a showcase page with every sheet and every reserve full', async () => {
     const pairs = longestFocalPairs()
     expect(pairs).toHaveLength(26)
@@ -364,7 +365,7 @@ describe('theme budget', () => {
     )
     // The same page was over the previous 100,349-byte cap.
     expect(bytes).toBeGreaterThan(100349)
-  })
+  }, 15_000)
 })
 
 function pluginRuntime(storedType: string, template: string, css: string): PluginBlockRuntime {
