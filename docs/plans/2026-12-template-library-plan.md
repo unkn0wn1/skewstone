@@ -346,11 +346,29 @@ One small sheet of our own primitives, prefixed `sk-` so they cannot collide wit
 | Questions and answers in columns | `dl` in two columns | `layout: columns` | 161 | block |
 | **Total** | | | **7,360** | |
 
-The primitives sheet is one sheet rather than many micro-groups. Splitting it would save a few hundred bytes on some pages and complicate the emitter and the tests. Render functions request sheets on the collector, as they already do for scripts (`bag.needsHeroJs`), and the style tag is assembled after the body (`render.ts:2401`), so only sheets actually drawn are emitted.
+The primitives sheet is one sheet rather than many micro-groups. Splitting it would save a few hundred bytes on some pages and complicate the emitter and the tests. Render functions request sheets on the collector, as they already do for scripts (`bag.needsHeroJs`), and `renderPageHtml` assembles the style tag after the body, so only sheets actually drawn are emitted.
 
 ### 7.3 Authoring rules for built-in sheets
 
-1. **Order.** Primitive and variant sheets are emitted with the block sheets, before `emitThemeCss`, Glass, site CSS, plugin and type CSS, and section CSS (the order at `render.ts:2402`). Every author tool therefore still comes later.
+1. **Order.** `renderPageHtml` (`server/services/render.ts`) writes the page's one style block. `loadSiteRenderContext` sets `themeCss` with `themeCssFromTokens` before that. At the same specificity the later rule wins, so a sheet beats only what is already in the block.
+
+| Order | What is appended | Where it is decided |
+| --- | --- | --- |
+| 1 | Base theme: hosted `@font-face`, the token `:root`, a heading stack, then shape rules (heading style, framed photos) | `themeCssFromTokens`, or `THEME_CSS` when there is no brand |
+| 2 | Optional shell: heart, utility bar, footer columns, header over the hero, accent banner, mega tiles, then a non-white logo pill | `shellOptionCss` (`brandChromeCss` is last inside it) |
+| 3 | Carousel, video hero, match thermometer, gift picker, donation preview, rhythm (`background` of `card` or `warm`), contact details, divider and spacer, button group, prose quote, logo cloud | the page uses that feature |
+| 4 | Built-in theme layer. A brand that sets a shape omits the layer's own `:root` | `emitThemeCss` |
+| 5 | Hero layout (split and text), primitives, card layouts, dark section, numbers layouts, team, testimonials, timeline, call to action, gallery, text and image, questions and answers in columns, pricing | the page uses that layout or section |
+| 6 | Glass step-aside | the page draws glass |
+| 7 | Hero size | the hero sets a size |
+| 8 | Site CSS (`customCss`) | `emitSiteCss` |
+| 9 | Plugin CSS, then per-type CSS (the tint rule, then the type's CSS) | `emitPluginCss`, then `emitComponentCss` |
+| 10 | Plugin glass step-aside | a plugin surface is hooked |
+| 11 | Each section's own CSS, in block order | `emitSectionCss` |
+| 12 | Focal-point rules, then the consent banner when the built-in banner is on | `focalCss`, then `CONSENT_CSS` |
+
+A layout sheet therefore beats the theme layer and the base, including shape rules. Site CSS comes after the layout sheets, so an author's `.card` still beats a variant. Plugin CSS beats site CSS, type CSS beats the plugin sheet, and one section beats the type. Focal rules and the consent banner come after section CSS, so they win over a section rule of the same specificity. A higher specificity still wins from earlier in the block: `.btn:hover` is (0, 2, 0) and reads `--btn-hover`, which the accent button rule sets, so a layout rule at (0, 1, 1) does not cancel the hover.
+
 2. **Specificity.** No selector in a primitive or variant sheet may exceed (0,1,1). Variant descendants wrap the variant class in `:where()`, for example `:where(.cards-plain) .card`. A variant then still beats the base rule (same specificity, later in the sheet), and a site author's plain `.card { … }` still beats the variant. Enforce this with a test over the new sheets.
 3. **Canvas scoper.** One rule per line, with the opening brace on the selector line and no commas inside functional pseudo-classes. `scopeThemeCss` (`app/utils/theme-css.ts`) splits selectors on commas.
 4. **Tokens only.** No literal colours except `#fff` over photos, and no `@keyframes` (the theme rule in `docs/11-theming.md`). Motion stays out.
@@ -393,10 +411,10 @@ Yes. The plan keeps all four routes and their order:
 
 | Scope | Tool | Reach | Limit | Position in the page's style |
 | --- | --- | --- | --- | --- |
-| Whole site | `edit_brand` (`customCss`), then `publish_brand` | Any selector, including the header and footer; `:root` variables (so the new shape variables too); `@font-face` from the media library; `@media`, `@supports`, `@container`, `@layer`, `@keyframes` | 32,768 bytes | After every built-in sheet and the theme layer |
-| Every section of a type | `set_component_style` | Core and plugin types, prefixed `[data-sb-type="X"]`; new families get the marker from the shared path at `render.ts:490` | 4,096 per type, 8,192 per page | After site CSS |
-| One plugin | `set_plugin_css` | `[data-sb-plugin]` | In the 8,192 plugin reserve | With type CSS |
-| One section | `set_block_css` | `[data-sb-css=…]` | 8,192 | Last |
+| Whole site | `edit_brand` (`customCss`), then `publish_brand` | Any selector, including the header and footer; `:root` variables (so the new shape variables too); `@font-face` from the media library; `@media`, `@supports`, `@container`, `@layer`, `@keyframes` | 32,768 bytes | After the layout sheets, glass step-aside and hero size. Focal rules and the consent banner come later |
+| Every section of a type | `set_component_style` | Core and plugin types, prefixed `[data-sb-type="X"]`; new families get the marker from `withTypeCss` | 4,096 per type, 8,192 per page | After plugin CSS. The tint rule is emitted before the type's CSS |
+| One plugin | `set_plugin_css` | `[data-sb-plugin]` | In the 8,192 plugin reserve | After site CSS, before per-type CSS |
+| One section | `set_block_css` | `[data-sb-css=…]` | 8,192 | After plugin and type CSS. Focal rules and the consent banner follow |
 
 This holds as long as the rules in section 7.3 hold. Shape tokens are CSS variables, so site CSS can still override any of them: for example, `:root { --radius-card: 3px }` in site CSS wins over the brand's `corners` value.
 

@@ -1,0 +1,1 @@
+- **Budget table.** The testing doc lists each cap in one table (the constant, the value, what it measures, and the test), read from the code. The template plan records the order `renderPageHtml` appends style sheets, and why a later sheet wins only at the same specificity.
