@@ -1088,7 +1088,7 @@ const testimonialItem = z
   })
   .strict()
 
-/** Real quotes, with permission. The official testimonials plugin stays a separate type. */
+/** Real quotes, with permission. The official testimonials plugin stays a separate type and is marked superseded. */
 export const Testimonials = defineBlock({
   type: 'Testimonials',
   version: 1,
@@ -1099,7 +1099,7 @@ export const Testimonials = defineBlock({
     purpose: 'Quotes from real people, with their names.',
     useWhen: 'You have real quotes and permission to publish them. cards for a grid, feature for one large quote, strip for a row.',
     pairsWith: ['StoryBeforeAfter', 'Quote', 'RichText'],
-    avoidWhen: 'You do not have a real quote. Never invent a quote or a name. The official testimonials plugin is a different section.',
+    avoidWhen: 'You do not have a real quote. Never invent a quote or a name. The official testimonials plugin is superseded by this section. The recipe convert-plugin-section copies an existing plugin section into this one.',
     fields: 'optional heading. layout is cards (a grid, the default), feature (exactly one quote) or strip (a wrapping row). One to nine items. Each item is a quote of up to 400 characters, a name of up to 60, an optional role of up to 80, and an optional photo. Real quotes only, with permission. Never invent a quote or a name.',
     good: {
       note: 'A real quote, used with permission, next to the name of the person who said it.',
@@ -1360,7 +1360,7 @@ export const Team = defineBlock({
   ai: {
     purpose: 'A list of real people, with photos and short bios or as names only.',
     useWhen: 'The person named real people to show: staff on a grid, a short directory as a list, or trustees as names.',
-    avoidWhen: 'You would have to invent a person. Only include people the person named. Do not repeat this layout in the next section.',
+    avoidWhen: 'You would have to invent a person. Only include people the person named. Do not repeat this layout in the next section. The official team-grid plugin is superseded by this section. The recipe convert-plugin-section copies an existing plugin section into this one.',
     pairsWith: ['Hero', 'RichText', 'CallToAction'],
     fields: 'optional heading and introduction. layout is grid (photos, names, roles and bios; the default), list (a directory with a small photo) or names (names and roles only; photos and bios stay stored and are not shown). people is 1 to 24: name (required), optional role, optional photo, optional bio under 280 characters, optional link (the same label and address as other links). Only name real people the person named.',
     good: { props: { heading: 'The team', layout: 'grid', people: [{ name: 'Alex', role: 'Coordinator', photo: { media: SAMPLE_MEDIA_ID, alt: 'Alex at the door' } }] }, note: 'Real people the person named, each with the role they actually have.' },

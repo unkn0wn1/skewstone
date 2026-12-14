@@ -62,6 +62,7 @@ for (const name of names) {
     pluginId: packed.manifest.id,
     version: packed.manifest.version,
   })
+  const summary = packed.manifest.blocks.map((block) => block.agent.describe.trim()).filter(Boolean).join(' ')
   packages.push({
     id: packed.manifest.id,
     name: packed.manifest.name,
@@ -71,6 +72,7 @@ for (const name of names) {
     keyId,
     archive: packed.archive,
     signature,
+    ...(summary ? { summary } : {}),
   })
 }
 
