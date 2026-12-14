@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { pluginCatalog } from '../server/services/plugins/catalog'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { blockDefinitions, parseManifest } from '../shared/plugins/manifest'
-import { groupCatalog } from '../app/utils/block-fields'
+import { CORE_GROUPS, blockCatalog, groupCatalog, setPluginCatalog } from '../app/utils/block-fields'
 
 const files = new Map([['note.html', Buffer.from('<p>{{heading}}</p>')]])
 function raw(block: Record<string, unknown> = {}, sitebuilder = '>=0.1.1 <0.3.0') {
@@ -37,7 +37,7 @@ describe('plugin Add-panel heading', () => {
     expect(parseManifest(raw({}, '>=0.1.0 <0.3.0'), files).ok).toBe(true)
   })
 
-  it('groups the built-in headings in order, then plugin headings A to Z', () => {
+  it('groups the built-in headings in order, then other headings A to Z', () => {
     const groups = groupCatalog([
       { type: 'a/Z', category: 'Text', group: 'Zoo' },
       { type: 'Embed', category: 'Embeds' },
@@ -48,5 +48,47 @@ describe('plugin Add-panel heading', () => {
     ])
     expect(groups.map(([g]) => g)).toEqual(['Headers', 'Text', 'Embeds', 'Appeals', 'Zoo'])
     expect(groups[1]![1].map((i) => i.type)).toEqual(['RichText', 'c/T'])
+  })
+
+  it('puts People and proof after the six headings, and leaves Numbers and Timeline in Lists', () => {
+    setPluginCatalog([{
+      type: 'hello-note/Note',
+      label: 'Note',
+      category: 'Text',
+      group: 'Appeals',
+      trust: 'Self-installed',
+      version: 1,
+      sample: {},
+      imageSlots: {},
+      fields: [],
+    }])
+    try {
+      const grouped = groupCatalog(blockCatalog())
+      const names = grouped.map(([name]) => name)
+      expect(names.slice(0, CORE_GROUPS.length)).toEqual([...CORE_GROUPS])
+      expect(names.slice(CORE_GROUPS.length)).toEqual(['Appeals', 'People and proof'])
+      const byType = Object.fromEntries(blockCatalog().map((item) => [item.type, item]))
+      expect(grouped.find(([name]) => name === 'People and proof')![1].map((item) => item.type)).toEqual(['Quote', 'LogoCloud', 'Team', 'Testimonials'])
+      expect(byType.Quote).toMatchObject({ category: 'Text', group: 'People and proof' })
+      expect(byType.LogoCloud).toMatchObject({ category: 'Media', group: 'People and proof' })
+      expect(byType.Testimonials).toMatchObject({ category: 'Text', group: 'People and proof' })
+      expect(byType.Team).toMatchObject({ category: 'Lists', group: 'People and proof' })
+      expect(byType.Stats).toMatchObject({ category: 'Lists', label: 'Numbers' })
+      expect(byType.Stats?.group).toBeUndefined()
+      expect(byType.Timeline).toMatchObject({ category: 'Lists' })
+      expect(byType.Timeline?.group).toBeUndefined()
+      expect(byType.Hero?.group).toBeUndefined()
+      const lists = grouped.find(([name]) => name === 'Lists')![1].map((item) => item.type)
+      expect(lists).toEqual(expect.arrayContaining(['Stats', 'Timeline', 'CardGrid']))
+      expect(lists).not.toContain('Team')
+      const text = grouped.find(([name]) => name === 'Text')![1].map((item) => item.type)
+      expect(text).not.toContain('Quote')
+      expect(text).not.toContain('Testimonials')
+      expect(grouped.find(([name]) => name === 'Media')![1].map((item) => item.type)).not.toContain('LogoCloud')
+      expect(byType['hello-note/Note']).toMatchObject({ category: 'Text', group: 'Appeals', plugin: true })
+      expect(blockCatalog().some((item) => item.type === 'Pricing')).toBe(false)
+    } finally {
+      setPluginCatalog([])
+    }
   })
 })

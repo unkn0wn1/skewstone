@@ -120,4 +120,22 @@ describe('list_components detail', () => {
     expect(call(w, 'list_components', { types: 'Hero,FAQ', detail: 'summary' }).components).toHaveLength(2)
     expect(await code(() => call(w, 'list_components', { types: ['NotAThing'] }))).toBe('validation_failed')
   })
+
+  it('names the Add-panel group only when it is not the category', async () => {
+    const w = await world([])
+    const summary = call(w, 'list_components', { detail: 'summary' })
+    const byType = Object.fromEntries(summary.components.map((component: { type: string }) => [component.type, component]))
+    for (const type of ['Quote', 'LogoCloud', 'Team', 'Testimonials']) {
+      expect(byType[type].group).toBe('People and proof')
+      expect(byType[type].category).not.toBe('People and proof')
+    }
+    for (const type of ['Hero', 'Stats', 'Timeline', 'CardGrid']) expect(byType[type].group).toBeUndefined()
+    expect(byType.Pricing).toBeUndefined()
+    const grouped = summary.components.filter((component: { group?: string }) => component.group)
+    expect(grouped).toHaveLength(4)
+    expect(JSON.stringify(grouped.map((component: { group: string }) => component.group)).length).toBeLessThan(80)
+    const full = call(w, 'list_components', { types: ['Quote', 'Hero'] })
+    expect(full.components.find((component: { type: string }) => component.type === 'Quote').group).toBe('People and proof')
+    expect(full.components.find((component: { type: string }) => component.type === 'Hero').group).toBeUndefined()
+  })
 })

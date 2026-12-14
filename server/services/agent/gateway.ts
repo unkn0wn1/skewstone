@@ -420,6 +420,8 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
   const siteCss = readComponentCss(ctx)
   const siteDefaults = readComponentDefaults(ctx)
   const site = (type: string) => ({ ...(siteCss[type] ? { site_css: siteCss[type] } : {}), ...(siteDefaults[type] ? { site_defaults: siteDefaults[type] } : {}) })
+  // The Add-panel heading, only when it is not the category. Omitted otherwise so the summary stays small.
+  const heading = (def: { group?: string }) => (def.group ? { group: def.group } : {})
   if (input.detail === 'summary') {
     return {
       components: defs.map((def) => {
@@ -430,13 +432,14 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
           type: def.type,
           label: def.label,
           category: def.category,
+          ...heading(def),
           purpose: g?.purpose ?? (def.plugin?.describe || null),
           ...(def.plugin ? { trust: def.plugin.trust === 'official' ? 'Official' : 'Self-installed' } : {}),
           fields: Object.keys(schema.properties ?? {}).map((name) => (required.has(name) ? `${name}*` : name)),
           ...site(def.type),
         }
       }),
-      note: 'Summary only. Fields marked * are required. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).',
+      note: 'Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).',
     }
   }
   return {
@@ -446,6 +449,7 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
         type: def.type,
         label: def.label,
         category: def.category,
+        ...heading(def),
         ...(pluginHint(ctx, def.type) ? { plugin_author_hint: pluginHint(ctx, def.type) } : {}),
         purpose: g?.purpose ?? (def.plugin?.describe || null),
         ...(def.plugin ? { trust: def.plugin.trust === 'official' ? 'Official' : 'Self-installed' } : {}),

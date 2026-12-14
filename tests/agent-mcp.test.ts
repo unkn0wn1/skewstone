@@ -270,7 +270,7 @@ describe('process is hinted to the AI, never enforced', () => {
   it('points the summary, the recipes and the design guide at layouts that exist', async () => {
     const w = await world()
     const listed = callOperation(w.ctx, w.agent, 'list_components', { detail: 'summary' }) as { note: string }
-    expect(listed.note).toBe('Summary only. Fields marked * are required. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
+    expect(listed.note).toBe('Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
     const guide = designGuide()
     // Plan section 8.2 aimed at about 3,500 characters. Later section PRs add one layout line.
     // Text and image measured 8,930. With the two FAQ lines the guide is 9,276.

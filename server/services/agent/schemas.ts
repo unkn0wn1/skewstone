@@ -139,7 +139,7 @@ export const getSitePartInput = z
   .strict()
 export const listComponentsInput = z
   .object({
-    detail: z.enum(['summary', 'full']).default('full').meta({ description: '"summary": type, label, purpose and field names only (small). "full" (default) adds guidance, an example and the JSON Schema.' }),
+    detail: z.enum(['summary', 'full']).default('full').meta({ description: '"summary": type, label, category, purpose and field names (small), plus group when the Add-panel heading is not the category. "full" (default) adds guidance, an example and the JSON Schema.' }),
     types: z
       .preprocess((v) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : v), z.array(z.string().trim().min(1).max(120)).min(1).max(60))
       .optional()

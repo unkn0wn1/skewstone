@@ -165,6 +165,8 @@ TextAndImage's `style` is `contained`, `bleed` or `overlap`, also on version 1. 
 
 FAQ's `layout` is `accordion` or `columns`, also on version 1. Left out, or set to `accordion`, it is the list of questions that open one at a time, and a saved page that omits `layout` renders the same HTML as before. `columns` shows every answer in a description list, two columns from 700px. The question is a `dt` and the answer is a `dd`. There is no FAQPage structured data on either layout. Glass hooks the accordion's `details` and does not hook the columns list, which is open text with no card surface. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+The Add panel reads `group` from the block definition. When a section omits it, the heading is the category. The six categories come first (Headers, Text, Media, Lists, Calls to action, Embeds), then any other heading from A to Z. Quote, Logo cloud, Testimonials and Team set `group` to People and proof. Numbers (`Stats`) and Timeline leave it unset, so they stay under Lists. There is no Pricing section. `category` stays one of the six, which is what Page types and the Sections screen use. `list_components` returns `group` only when it is set, on the summary and the full detail.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

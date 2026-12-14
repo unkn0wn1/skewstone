@@ -283,11 +283,15 @@ export const Gallery = defineBlock({
   sample: { heading: 'Rescued this month', images: [sampleImage, sampleImage] },
 })
 
+/** Add-panel heading for people, the words they said, and the logos that back the organisation. */
+const PEOPLE_AND_PROOF = 'People and proof'
+
 export const Quote = defineBlock({
   type: 'Quote',
   version: 1,
   label: 'Quote',
   category: 'Text',
+  group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A short quotation with attribution.',
     useWhen: 'You have a real quote from a volunteer, donor or carer.',
@@ -1022,6 +1026,7 @@ export const LogoCloud = defineBlock({
   version: 1,
   label: 'Logo cloud',
   category: 'Media',
+  group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A row or grid of real supporter or partner logos.',
     useWhen: 'You have genuine logos in the media library, each with a name for alt text.',
@@ -1089,6 +1094,7 @@ export const Testimonials = defineBlock({
   version: 1,
   label: 'Testimonials',
   category: 'Text',
+  group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'Quotes from real people, with their names.',
     useWhen: 'You have real quotes and permission to publish them. cards for a grid, feature for one large quote, strip for a row.',
@@ -1350,6 +1356,7 @@ export const Team = defineBlock({
   version: 1,
   label: 'Team',
   category: 'Lists',
+  group: PEOPLE_AND_PROOF,
   ai: {
     purpose: 'A list of real people, with photos and short bios or as names only.',
     useWhen: 'The person named real people to show: staff on a grid, a short directory as a list, or trustees as names.',
