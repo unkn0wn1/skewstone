@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readEmbedChoices } from '../shared/choices-embeds'
-import { embedIsSample, GENERIC_IFRAME_SANDBOX, resolveEmbed, SAMPLE_FORM_ID, SAMPLE_MAP_URL, type EmbedResolution } from '../shared/embeds'
+import { embedIsSample, GENERIC_IFRAME_SANDBOX, resolveEmbed, SAMPLE_CALENDLY_URL, SAMPLE_FORM_ID, SAMPLE_MAP_URL, type EmbedResolution } from '../shared/embeds'
 import { settingsPatchSchema } from '../shared/settings'
 import { emptyPageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
@@ -201,10 +201,13 @@ describe('embed rendering', () => {
   it('draws a starter sample as static text and leaves a real form on the provider', async () => {
     expect(embedIsSample('virtuous', { formId: SAMPLE_FORM_ID })).toBe(true)
     expect(embedIsSample('google_maps', { url: SAMPLE_MAP_URL })).toBe(true)
+    expect(embedIsSample('calendly', { url: SAMPLE_CALENDLY_URL })).toBe(true)
     expect(embedIsSample('virtuous', { formId: 'example-form' })).toBe(false)
+    expect(embedIsSample('calendly', { url: 'https://calendly.com/river-charity/30min' })).toBe(false)
     expect(ok(resolveEmbed('virtuous', { formId: SAMPLE_FORM_ID })).src).toBeNull()
     expect(ok(resolveEmbed('tally', { formId: SAMPLE_FORM_ID })).src).toBe('https://tally.so/r/your-form')
     expect(ok(resolveEmbed('google_maps', { url: SAMPLE_MAP_URL })).src).toBe(SAMPLE_MAP_URL)
+    expect(ok(resolveEmbed('calendly', { url: SAMPLE_CALENDLY_URL })).src).toBe(SAMPLE_CALENDLY_URL)
 
     const donate = emptyPageDoc('Give')
     donate.blocks = [{ id: 'b1', type: 'DonationEmbed', v: 1, props: { embed: EMB, heading: 'Give', currency: '£' } }]
@@ -243,5 +246,20 @@ describe('embed rendering', () => {
     expect(map.html).toContain('Sample map. Replace it with the organisation map.')
     expect(map.html).not.toContain('<iframe')
     expect(map.html).not.toContain('google.com/maps')
+    expect(frameSrc(map.csp)).toBe("frame-src 'none'")
+
+    const bookDoc = emptyPageDoc('Book')
+    bookDoc.blocks = [{ id: 'b1', type: 'Embed', v: 1, props: { embed: EMB, title: 'Book a call' } }]
+    const book = await renderPageHtml({
+      doc: bookDoc,
+      pageId: 'pg_book',
+      versionId: 'ver_1',
+      path: '/book',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'calendly', name: 'Booking', config: { url: SAMPLE_CALENDLY_URL } } } }),
+    })
+    expect(book.html).toContain('Sample booking. Replace it with your own address.')
+    expect(book.html).not.toContain('<iframe')
+    expect(book.html).not.toContain('calendly.com')
+    expect(frameSrc(book.csp)).toBe("frame-src 'none'")
   })
 })

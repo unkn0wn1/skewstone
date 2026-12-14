@@ -98,6 +98,8 @@ jobs:
         run: SITEBUILDER_DEMO_ROOT=.data/site-quality npm run demo:golden
       - name: Publish the Haven kit
         run: npx tsx scripts/publish-kit.ts haven .data/site-quality/haven
+      - name: Publish the Ledger kit
+        run: npx tsx scripts/publish-kit.ts ledger .data/site-quality/ledger
       - name: Serve the published sites
         id: serve
         run: |
@@ -115,13 +117,18 @@ jobs:
             SITEBUILDER_SITE_ROOT=.data/site-quality/haven/site/current \
             SITEBUILDER_MEDIA_DIR=.data/site-quality/haven/media \
             node scripts/serve-published.mjs > serve-haven.log 2>&1 &
+          PORT=4176 \
+            SITEBUILDER_SITE_ROOT=.data/site-quality/ledger/site/current \
+            SITEBUILDER_MEDIA_DIR=.data/site-quality/ledger/media \
+            node scripts/serve-published.mjs > serve-ledger.log 2>&1 &
           for i in $(seq 1 60); do
-            curl -fs -o /dev/null http://127.0.0.1:4173/ && curl -fs -o /dev/null http://127.0.0.1:4174/ && curl -fs -o /dev/null http://127.0.0.1:4175/ && exit 0
+            curl -fs -o /dev/null http://127.0.0.1:4173/ && curl -fs -o /dev/null http://127.0.0.1:4174/ && curl -fs -o /dev/null http://127.0.0.1:4175/ && curl -fs -o /dev/null http://127.0.0.1:4176/ && exit 0
             sleep 1
           done
           echo '--- showcase ---'; cat serve-published.log
           echo '--- default ---'; cat serve-default.log
           echo '--- haven ---'; cat serve-haven.log
+          echo '--- ledger ---'; cat serve-ledger.log
           exit 1
       - name: Lighthouse CI
         id: lhci
@@ -129,6 +136,7 @@ jobs:
         env:
           SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
           SITE_QUALITY_HAVEN_ORIGIN: http://127.0.0.1:4175
+          SITE_QUALITY_LEDGER_ORIGIN: http://127.0.0.1:4176
       # Still run when LHCI fails so both checks report; skip only if cancelled or the site never came up.
       - name: axe on published pages
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
@@ -137,11 +145,13 @@ jobs:
           SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
           SITE_QUALITY_DEFAULT_ORIGIN: http://127.0.0.1:4174
           SITE_QUALITY_HAVEN_ORIGIN: http://127.0.0.1:4175
+          SITE_QUALITY_LEDGER_ORIGIN: http://127.0.0.1:4176
       - if: failure()
         run: |
           tail -n 200 serve-published.log || true
           tail -n 200 serve-default.log || true
           tail -n 200 serve-haven.log || true
+          tail -n 200 serve-ledger.log || true
       - name: Upload Lighthouse reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

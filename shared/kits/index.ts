@@ -1,6 +1,7 @@
 // The kits a site can be created from. Riverside and Lumenvale are the public demo, ported without a look change.
-// Haven is a separate starter. It does not replace Riverside.
+// Haven and Ledger are separate starters. They do not replace Riverside or Lumenvale.
 import { haven } from './haven'
+import { ledger } from './ledger'
 import { lumenvale } from './lumenvale'
 import { riverside } from './riverside'
 import { siteKitSchema, type SiteKit } from './schema'
@@ -13,6 +14,7 @@ export const SITE_KITS = {
   riverside: kit(riverside),
   lumenvale: kit(lumenvale),
   haven: kit(haven),
+  ledger: kit(ledger),
 }
 
 /**

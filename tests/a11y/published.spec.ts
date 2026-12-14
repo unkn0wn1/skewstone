@@ -41,6 +41,18 @@ const themes = [
       { name: 'story', path: '/stories/sample/' },
     ],
   },
+  {
+    theme: 'ledger',
+    origin: process.env.SITE_QUALITY_LEDGER_ORIGIN ?? 'http://127.0.0.1:4176',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'services', path: '/services/' },
+      { name: 'service', path: '/services/advice/' },
+      { name: 'prices', path: '/prices/' },
+      { name: 'about', path: '/about/' },
+      { name: 'contact', path: '/contact/' },
+    ],
+  },
 ] as const
 
 const outDir = 'tests/a11y-results'

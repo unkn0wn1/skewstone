@@ -26,7 +26,7 @@ let host: ActingAs
 
 describe('kit names', () => {
   it('names every kit, and keeps the old template names', () => {
-    expect(unknownKitMessage('missing')).toBe('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
+    expect(unknownKitMessage('missing')).toBe('There is no kit called "missing". Kits: riverside, lumenvale, haven, ledger.')
     expect(resolveSiteKit('haven')?.key).toBe('haven')
     for (const alias of ['riverside', 'lumenvale'] as const) {
       expect(resolveSiteKit(alias)?.key).toBe(SITE_KITS[SITE_KIT_ALIASES[alias]].key)
@@ -122,8 +122,8 @@ describe('create_site from a kit', () => {
     const { secret } = createAgentToken(f.ctx, host, { name: 'Host' })
     const agent = authenticateAgent(f.ctx, secret, null)
     const before = siteCount()
-    expect(() => callOperation(f.ctx, agent, 'create_site', { name: 'Nowhere', kit: 'missing', reason: REASON })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
-    expect(() => invoke(f.ctx, guiPrincipal(host), 'create_site', { name: 'Nowhere', kit: 'missing' })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
+    expect(() => callOperation(f.ctx, agent, 'create_site', { name: 'Nowhere', kit: 'missing', reason: REASON })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven, ledger.')
+    expect(() => invoke(f.ctx, guiPrincipal(host), 'create_site', { name: 'Nowhere', kit: 'missing' })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven, ledger.')
     expect(siteCount()).toBe(before)
   })
 })

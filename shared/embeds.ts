@@ -7,16 +7,18 @@ export type EmbedProvider = (typeof EMBED_PROVIDER_KEYS)[number]
 export const EMBED_VALUE_MAX = 4000
 /**
  * Obvious starter-kit samples. They pass the provider check, and the page draws the static fallback
- * instead of a third-party script or frame. A real form id or map address is unchanged.
+ * instead of a third-party script or frame. A real form id, map address or Calendly link is unchanged.
  */
 export const SAMPLE_FORM_ID = 'your-form'
 export const SAMPLE_MAP_URL = 'https://www.google.com/maps/embed?pb=placeholder'
+export const SAMPLE_CALENDLY_URL = 'https://calendly.com/your-name/30min'
 
 export function embedIsSample(provider: string, config: Record<string, unknown>): boolean {
   const formId = typeof config.formId === 'string' ? config.formId.trim() : ''
   const url = typeof config.url === 'string' ? config.url.trim() : ''
   if ((provider === 'virtuous' || provider === 'tally' || provider === 'google_forms') && formId === SAMPLE_FORM_ID) return true
   if (provider === 'google_maps' && url === SAMPLE_MAP_URL) return true
+  if (provider === 'calendly' && url === SAMPLE_CALENDLY_URL) return true
   return false
 }
 /** Generic iframe sandbox. The frame is a third-party origin; these are the allowances it gets. */

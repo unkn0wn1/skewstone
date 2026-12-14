@@ -1,6 +1,7 @@
-// Lighthouse CI for the published Riverside demo and the Haven kit (mobile, 3 runs, median).
+// Lighthouse CI for the published Riverside demo, the Haven kit and the Ledger kit (mobile, 3 runs, median).
 const origin = process.env.SITE_QUALITY_ORIGIN ?? 'http://127.0.0.1:4173'
 const havenOrigin = process.env.SITE_QUALITY_HAVEN_ORIGIN ?? 'http://127.0.0.1:4175'
+const ledgerOrigin = process.env.SITE_QUALITY_LEDGER_ORIGIN ?? 'http://127.0.0.1:4176'
 
 /** @type {import('@lhci/cli').Config} */
 module.exports = {
@@ -18,6 +19,12 @@ module.exports = {
         `${havenOrigin}/volunteer/`,
         `${havenOrigin}/stories/`,
         `${havenOrigin}/stories/sample/`,
+        `${ledgerOrigin}/`,
+        `${ledgerOrigin}/services/`,
+        `${ledgerOrigin}/services/advice/`,
+        `${ledgerOrigin}/prices/`,
+        `${ledgerOrigin}/about/`,
+        `${ledgerOrigin}/contact/`,
       ],
       numberOfRuns: 3,
       settings: {

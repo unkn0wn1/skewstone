@@ -6,7 +6,7 @@ import { SITE_KITS } from '../shared/kits'
 describe('kit previews', () => {
   it('reads the colours and hosted font of each kit', () => {
     const cards = kitPreviews()
-    expect(cards.map((card) => card.key)).toEqual(['riverside', 'lumenvale', 'haven'])
+    expect(cards.map((card) => card.key)).toEqual(['riverside', 'lumenvale', 'haven', 'ledger'])
     expect(cards[0]).toMatchObject({
       label: SITE_KITS.riverside.label,
       accent: SITE_KITS.riverside.look.brand.tokens.accent,
@@ -20,6 +20,11 @@ describe('kit previews', () => {
       label: SITE_KITS.haven.label,
       accent: SITE_KITS.haven.look.brand.tokens.accent,
       font: 'Source Serif 4',
+    })
+    expect(cards[3]).toMatchObject({
+      label: SITE_KITS.ledger.label,
+      accent: SITE_KITS.ledger.look.brand.tokens.accent,
+      font: 'Manrope',
     })
   })
 })

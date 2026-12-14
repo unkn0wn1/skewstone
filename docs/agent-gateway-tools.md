@@ -2310,7 +2310,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 | --- | --- | --- | --- |
 | `name` | string (max 120 chars) | yes | A name, in plain words. |
 | `slug` | string (max 48 chars) | no | Leave out to derive it from the name. |
-| `kit` | string (max 40 chars) | no | A site kit. One of: riverside, lumenvale, haven. Leave out for an empty site. |
+| `kit` | string (max 40 chars) | no | A site kit. One of: riverside, lumenvale, haven, ledger. Leave out for an empty site. |
 | `content` | boolean | no | With a kit, true includes its pages. Omit it for true. false applies only the look: brand, site parts and per-type defaults. Menus that would point at a page are left out. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 

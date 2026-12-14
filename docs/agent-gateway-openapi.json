@@ -9138,7 +9138,7 @@
                     "maxLength": 48
                   },
                   "kit": {
-                    "description": "A site kit. One of: riverside, lumenvale, haven. Leave out for an empty site.",
+                    "description": "A site kit. One of: riverside, lumenvale, haven, ledger. Leave out for an empty site.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40

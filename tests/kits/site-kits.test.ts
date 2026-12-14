@@ -143,6 +143,13 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(JSON.parse(JSON.stringify(kit))).toEqual(kit)
     expect(siteKitSchema.parse(kit)).toEqual(kit)
     expect(kit.version).toBe(1)
+    if (key === 'riverside' || key === 'lumenvale') expect(kit.look.defaults).toEqual({})
+    for (const entry of kit.content.media) {
+      if (!entry.file) continue
+      const file = join(repo, entry.file)
+      expect(statSync(file).isFile(), entry.file).toBe(true)
+      if (key === 'ledger' && entry.file.endsWith('.webp')) expect(statSync(file).size, entry.file).toBeLessThanOrEqual(120 * 1024)
+    }
     for (const page of kit.content.pages) expect(STARTER_TEMPLATES[page.pageType], page.pageType).toBeTruthy()
     if (kit.key === 'haven') {
       const photos = kit.content.media.filter((entry) => entry.file?.endsWith('.webp'))
@@ -243,6 +250,7 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
         expect(rendered.html, page.path).not.toContain('cdn.virtuoussoftware.com')
         expect(rendered.html, page.path).not.toContain('tally.so')
         expect(rendered.html, page.path).not.toContain('google.com/maps')
+        expect(rendered.html, page.path).not.toContain('calendly.com')
         expect(rendered.html, page.path).not.toContain('<iframe')
       }
     }
