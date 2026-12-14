@@ -4,8 +4,11 @@ import { defaultBrandDoc } from '../brand'
 import { expandKitPages, type KitPage } from './expand'
 import type { SiteKit } from './schema'
 
-/** The list reply, JSON, must stay under this. It is what an agent keeps in context. */
-export const LIST_SITE_KITS_MAX_BYTES = 4096
+/**
+ * The list reply, JSON, must stay under this. It is what an agent keeps in context.
+ * 4,158 is that reply once Lumenvale's summary carries Ledger's fonts and shape.
+ */
+export const LIST_SITE_KITS_MAX_BYTES = 4158
 
 /**
  * One get_site_kit reply, JSON, for either part. Pictures are a manifest, not file bytes.

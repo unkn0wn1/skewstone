@@ -1,5 +1,5 @@
 // The kits a site can be created from. Riverside and Lumenvale are the public demo.
-// Riverside's look is Haven's brand, theme and per-type defaults. Lumenvale keeps its own look.
+// Riverside uses Haven's look and Lumenvale uses Ledger's. Both keep their own pages.
 // Haven, Ledger, Atelier and Gather are separate starters. They do not replace the demo pages.
 import { atelier } from './atelier'
 import { gather } from './gather'

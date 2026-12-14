@@ -1,4 +1,7 @@
 // Lumenvale Group, the public demo's corporate site. Dates on the news are filled in when a site is created.
+// The look is Ledger's: brand, theme and the layouts a new section starts with. This file does not
+// copy those values. Pages, pictures, the header and the footer stay Lumenvale's.
+import { ledger } from './ledger'
 import { textDoc } from './text'
 
 const generated = 'Generated for the Skewstone demo. No third-party photograph.'
@@ -31,23 +34,7 @@ export const lumenvale = {
   label: 'Lumenvale Group',
   summary: 'Lumenvale Group, a fictional infrastructure company: home, about, services, a dated news section and contact.',
   look: {
-    brand: {
-      tokens: {
-        ink: '#13202f',
-        paper: '#ffffff',
-        muted: '#4a5868',
-        accent: '#0b5d73',
-        accentInk: '#ffffff',
-        line: '#dde3ea',
-        band: '#eef3f7',
-        urgent: '#9b1c1c',
-        celebrate: '#0b5d73',
-        highlight: '#e0a526',
-      },
-      theme: 'default' as const,
-      menuStyle: 'simple' as const,
-      logo: '@logo',
-    },
+    brand: ledger.look.brand,
     header: {
       style: 'simple' as const,
       appearance: 'light' as const,
@@ -70,7 +57,7 @@ export const lumenvale = {
       linksMenuKey: 'main',
       legalText: 'A fictional company for the Skewstone public demo. Not a real organisation.',
     },
-    defaults: {},
+    defaults: ledger.look.defaults,
   },
   content: {
     settings: { seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } },

@@ -145,7 +145,20 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(JSON.parse(JSON.stringify(kit))).toEqual(kit)
     expect(siteKitSchema.parse(kit)).toEqual(kit)
     expect(kit.version).toBe(1)
-    if (key === 'lumenvale') expect(kit.look.defaults).toEqual({})
+    if (key === 'lumenvale') {
+      const ledgerLook = SITE_KITS.ledger.look
+      expect(kit.look.brand.tokens).toEqual(ledgerLook.brand.tokens)
+      expect(kit.look.brand.fonts).toEqual(ledgerLook.brand.fonts)
+      expect(kit.look.brand.shape).toEqual(ledgerLook.brand.shape)
+      expect(kit.look.brand.theme).toBe(ledgerLook.brand.theme)
+      expect(kit.look.brand.menuStyle).toBe(ledgerLook.brand.menuStyle)
+      expect(kit.look.brand.customCss).toBe(ledgerLook.brand.customCss)
+      expect(kit.look.defaults).toEqual(ledgerLook.defaults)
+      expect(kit.look.header.cta).toEqual({ label: 'Contact us', page: 'contact' })
+      expect(kit.look.header.overHero).toBe(true)
+      expect(kit.look.footer.appearance).toBe('dark')
+      expect(kit.look.footer.contact.email).toBe('hello@lumenvale.example')
+    }
     if (key === 'riverside') {
       expect(kit.look.brand).toEqual(SITE_KITS.haven.look.brand)
       expect(kit.look.defaults).toEqual(SITE_KITS.haven.look.defaults)

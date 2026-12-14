@@ -25,7 +25,7 @@ No hard ceiling. Each level is a way in. Further along, the checks care about sa
 
 Pick a kit, or describe a site and the AI assembles one.
 
-**Today.** Six kits are repo data: Riverside, Lumenvale, Haven, Ledger, Atelier, Gather (`shared/kits/index.ts`). `create_site` applies one key (`server/services/multisite/site-templates.ts`) and the caller must be an operator. `content: false` is the look only. Anyone who can read pages can `list_site_kits`, `get_site_kit` and `import_kit_media` ([docs/site-kits.md](site-kits.md)). Brand and Design has "Start from a kit". `restyle-site` changes an existing site's look and leaves pages alone. `build-a-site` plans with the person and creates up to 12 pages as one draft (`server/services/agent/mcp-docs.ts`). One page can start from `start_page_brief`.
+**Today.** Six kits are repo data: Riverside, Lumenvale, Haven, Ledger, Atelier, Gather (`shared/kits/index.ts`). Lumenvale keeps its pages and uses Ledger's look. `create_site` applies one key (`server/services/multisite/site-templates.ts`) and the caller must be an operator. `content: false` is the look only. Anyone who can read pages can `list_site_kits`, `get_site_kit` and `import_kit_media` ([docs/site-kits.md](site-kits.md)). Brand and Design has "Start from a kit". `restyle-site` changes an existing site's look and leaves pages alone. `build-a-site` plans with the person and creates up to 12 pages as one draft (`server/services/agent/mcp-docs.ts`). One page can start from `start_page_brief`.
 
 **Missing.** The AI cannot invent a kit or save a site as one. There is no `validate_kit`. Describing a site builds pages on the current site. It does not create a site unless the owner is an operator.
 
