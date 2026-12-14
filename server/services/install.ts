@@ -3,7 +3,7 @@
 import { mkdirSync, existsSync, readFileSync, writeFileSync, chmodSync, symlinkSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
+import { appRoot } from '../../shared/app-root'
 
 export const DATA_UID = 1000 // node user in the official Node image
 export const DEFAULT_INSTALL_DIR = '/srv/sitebuilder'
@@ -54,7 +54,7 @@ export function generateSecretKey(): string {
 }
 
 export function deployDir(): string {
-  return fileURLToPath(new URL('../../deploy', import.meta.url))
+  return join(appRoot(), 'deploy')
 }
 
 export function parseExistingSecret(envText: string): string | null {

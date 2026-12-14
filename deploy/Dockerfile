@@ -30,6 +30,8 @@ COPY --from=build /app/shared ./shared
 COPY --from=build /app/plugins/official ./plugins/official
 USER node
 ENV NODE_ENV=production
+# Kit photos, official plugin sources and package.json. The process starts in `/`; this is not the working directory.
+ENV SITEBUILDER_APP_ROOT=/app
 ENV NITRO_HOST=0.0.0.0
 ENV NITRO_PORT=3000
 ENV SITEBUILDER_DB_PATH=/var/lib/sitebuilder/data/sitebuilder.db

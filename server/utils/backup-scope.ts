@@ -2,6 +2,7 @@
 // install, every v2 site under the data root.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { appRoot } from '../../shared/app-root'
 import { maybeInstallOf } from '../services/install-db'
 import { useMultisite } from '../services/multisite/state'
 import type { PerformInput } from '../services/backup'
@@ -19,11 +20,11 @@ export function backupScope(): (Pick<PerformInput, 'install' | 'legacy' | 'dataR
 }
 
 let version: string | null = null
-/** The app version for the manifest: package.json in the working folder (/app in the image), else "unknown". */
+/** The app version for the manifest: package.json at the app root, else "unknown". */
 export function appVersion(): string {
   if (version) return version
   try {
-    version = String(JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).version ?? 'unknown')
+    version = String(JSON.parse(readFileSync(join(appRoot(), 'package.json'), 'utf8')).version ?? 'unknown')
   } catch {
     version = process.env.npm_package_version ?? 'unknown'
   }
