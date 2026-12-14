@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedThermometerCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, THEME_CSS, THERMOMETER_CSS, darkSectionCss, themeCssFromTokens } from '../shared/theme-css'
+import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedThermometerCss } from '../app/utils/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, darkSectionCss, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -163,5 +163,15 @@ describe('theme canvas scope', () => {
     expect(scoped).toContain('.sb-canvas .divider hr')
     expect(scoped).toContain('.sb-canvas .sp-l')
     expect(scoped).toContain('.sb-canvas .spacer')
+  })
+
+  it('scopes the testimonials sheet, with no keyframes', () => {
+    expect(TESTIMONIALS_CSS).not.toContain('@keyframes')
+    const scoped = scopedTestimonialsCss()
+    expect(scoped).toBe(scopeThemeCss(TESTIMONIALS_CSS))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .quotes')
+    expect(scoped).toContain('.sb-canvas .quotes-feature')
+    expect(scoped).toContain('.sb-canvas .quotes-strip')
   })
 })

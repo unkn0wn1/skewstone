@@ -1,5 +1,5 @@
 // Scope the public theme so it only paints the canvas, not the builder chrome.
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, THEME_CSS, THERMOMETER_CSS } from '#shared/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS } from '#shared/theme-css'
 
 export const CANVAS_SCOPE = 'sb-canvas'
 
@@ -87,6 +87,11 @@ export function scopedPrimitivesCss(): string {
 /** Card layout rules for the editor frame, scoped so they paint only inside .sb-canvas. */
 export function scopedCardLayoutCss(): string {
   return scopeThemeCss(CARD_LAYOUT_CSS)
+}
+
+/** Testimonials rules for the editor frame, scoped so they paint only inside .sb-canvas. */
+export function scopedTestimonialsCss(): string {
+  return scopeThemeCss(TESTIMONIALS_CSS)
 }
 
 /** Dark-section rules for the editor frame. The colours are the brand's, already written into `css`. */

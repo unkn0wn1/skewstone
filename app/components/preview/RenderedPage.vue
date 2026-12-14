@@ -8,7 +8,7 @@ import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
 import { darkSectionCss } from '#shared/theme-css'
-import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedThermometerCss } from '../../utils/theme-css'
+import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedThermometerCss } from '../../utils/theme-css'
 import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
@@ -201,7 +201,8 @@ function applyCanvasBlockCss(doc: Document) {
   const hasDark = !!doc.querySelector('.bg-dark')
   const hasStatsLayout = !!doc.querySelector('.stats-open')
   const hasTeam = !!doc.querySelector('.team, .team-names')
-  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout || hasPrimitives || hasCardLayout || hasDark || hasStatsLayout || hasTeam)
+  const hasQuotes = !!doc.querySelector('.quotes')
+  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout || hasPrimitives || hasCardLayout || hasDark || hasStatsLayout || hasTeam || hasQuotes)
   injectScopedSheet(doc, 'data-sb-hero-carousel', hasCarousel, scopedHeroCarouselCss())
   injectScopedSheet(doc, 'data-sb-thermometer', hasThermometer, scopedThermometerCss())
   injectScopedSheet(doc, 'data-sb-picker', hasPicker, scopedPickerCss())
@@ -218,6 +219,7 @@ function applyCanvasBlockCss(doc: Document) {
   injectScopedSheet(doc, 'data-sb-dark', darkCss.length > 0, scopedDarkSectionCss(darkCss))
   injectScopedSheet(doc, 'data-sb-stats-layout', hasStatsLayout, scopedStatsLayoutCss())
   injectScopedSheet(doc, 'data-sb-team', hasTeam, scopedTeamCss())
+  injectScopedSheet(doc, 'data-sb-quotes', hasQuotes, scopedTestimonialsCss())
 }
 
 /** The brand colours on :root. The dark sheet is generated from these, the same way the published page is. */
