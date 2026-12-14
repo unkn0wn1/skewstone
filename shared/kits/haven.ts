@@ -1,4 +1,5 @@
-// Haven, a starter site for a local charity. Generic words and sample photos. Riverside stays as it is.
+// Haven, a starter site for a local charity. Generic words and sample photos.
+// Riverside's public demo uses this look and keeps its own pages.
 import { SAMPLE_FORM_ID, SAMPLE_MAP_URL } from '../embeds'
 import { textDoc } from './text'
 

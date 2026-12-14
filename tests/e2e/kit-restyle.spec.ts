@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { SITE_KITS } from '../../shared/kits'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -28,7 +29,7 @@ test('Start from a kit loads the look into the draft, and undo puts it back', as
   await page.getByTestId('use-kit-look').click()
   await expect(page.getByText('This kit sets layouts for new sections. Sections already on the site stay as they are.')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('save-status')).toHaveText('Saved')
-  await expect(accent).toHaveValue('#2c6a49')
+  await expect(accent).toHaveValue(SITE_KITS.riverside.look.brand.tokens.accent)
 
   await page.getByTestId('undo-kit-look').click()
   await expect(accent).toHaveValue(before, { timeout: 15_000 })

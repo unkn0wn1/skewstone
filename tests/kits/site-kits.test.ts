@@ -20,7 +20,6 @@ import { STYLE_MAX_BYTES } from '../../shared/css/limits'
 import { embedIsSample } from '../../shared/embeds'
 import { SITE_KITS, siteKitSchema, type SiteKit } from '../../shared/kits'
 import { kitPlaceholderProblems } from '../../shared/kits/sample-content'
-import { SHOWCASE_DEFAULTS, SHOWCASE_SHAPE } from '../../shared/showcase-look'
 import { expandKitPages } from '../../shared/kits/expand'
 import { resolveKitValue } from '../../shared/kits/resolve'
 import { blockDefinitions } from '../../shared/plugins/manifest'
@@ -148,8 +147,10 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(kit.version).toBe(1)
     if (key === 'lumenvale') expect(kit.look.defaults).toEqual({})
     if (key === 'riverside') {
-      expect(kit.look.defaults).toEqual(SHOWCASE_DEFAULTS)
-      expect(kit.look.brand.shape).toEqual(SHOWCASE_SHAPE)
+      expect(kit.look.brand).toEqual(SITE_KITS.haven.look.brand)
+      expect(kit.look.defaults).toEqual(SITE_KITS.haven.look.defaults)
+      expect(kit.look.header.cta?.page).toBe('give-food')
+      expect(kit.look.footer.contact.email).toBe('hello@riverside-pantry.example')
     }
     if (key === 'gather') {
       expect(kit.look.defaults).toEqual({

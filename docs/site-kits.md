@@ -12,10 +12,10 @@ The format is version 1 (`version: 1`). A kit is data.
   key: 'riverside', version: 1, label: 'Riverside Community Pantry',
   summary: '…',
   look: {
-    brand: { tokens, fonts, theme: 'showcase', shape: { corners: 'round', controls: 'pill', shadow: 'lifted', density: 'airy', scale: 'display', headings: 'heavy', images: 'plain' }, menuStyle: 'simple', customCss: '…', logo: '@logo' },
+    brand: { tokens, fonts, theme: 'default', shape: { corners: 'soft', controls: 'pill', shadow: 'soft', density: 'regular', scale: 'regular', headings: 'regular', images: 'framed' }, menuStyle: 'centred', logo: '@logo' },
     header: { style: 'simple', appearance: 'light', overHero: true, menuKey: 'main', cta: { label: 'Give food', page: 'give-food' }, utility: null },
     footer: { paragraphs: ['…'], layout: 'columns', appearance: 'dark' },
-    defaults: { Hero: { size: 'medium' }, Stats: { layout: 'plain' } },
+    defaults: { Stats: { layout: 'plain' }, Testimonials: { layout: 'feature' }, CallToAction: { tone: 'accent' } },
   },
   content: {
     media: [{ key: 'hero', file: 'scripts/demo-media/hero-delivery.webp', filename: 'pantry-delivery.webp', alt: '…', credit: '…' }],
@@ -25,13 +25,14 @@ The format is version 1 (`version: 1`). A kit is data.
 }
 ```
 
-`look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside sets a
-medium hero and plain numbers, the same choices as the showcase look. Lumenvale leaves it empty. Haven sets Numbers
-to `plain`, Testimonials to `feature`, and Call to action to the accent tone. Atelier sets a text hero, overlay cards
-in two columns, a columns gallery, a split call to action, and a testimonial strip. A default names the type's own
-fields and, laid over the type's sample, passes its schema. The Cards sample includes the same sample photo the
-builder preview already draws, so an overlay default passes that check. Ledger sets the layouts its pages use.
-Haven uses the default theme, with its own shape.
+`look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside's brand
+and these defaults are Haven's object: the default theme, Haven's colours, shape and type, plain numbers, a feature
+testimonial, and an accent call to action. Pages stay Riverside's. The header stays simple, with Give food, because
+Haven's button points at `/give`, a page this site does not publish. The footer keeps the pantry's address. Lumenvale leaves defaults empty. Haven
+sets the same defaults on its own pages. Atelier sets a text hero, overlay cards in two columns, a columns gallery, a
+split call to action, and a testimonial strip. A default names the type's own fields and, laid over the type's sample,
+passes its schema. The Cards sample includes the same sample photo the builder preview already draws, so an overlay
+default passes that check. Ledger sets the layouts its pages use. Haven uses the default theme, with its own shape.
 
 ## Pictures
 
@@ -69,9 +70,9 @@ site-part schemas. Every page renders under the page CSS cap.
 
 ## Haven
 
-Haven is a starter for a local charity. It is its own kit, with generic words and sample photos. Riverside keeps its
-current look and content. The type is Source Serif 4 for headings and Atkinson Hyperlegible for body text, on warm
-paper with a terracotta accent and a gold highlight. The header is centred and light. The footer is dark, in columns.
+Haven is a starter for a local charity. It is its own kit, with generic words and sample photos. The public demo
+uses this brand, theme and per-type defaults on Riverside's pages. The type is Source Serif 4 for headings and Atkinson Hyperlegible for body text, on warm
+paper with a terracotta accent and a gold highlight. Haven's own header is centred and light. The footer is dark, in columns.
 The opening is a tall cover. Cards are boxed, with photos. Numbers are plain. A quote is one large quote, and the
 partner marks sit under it. The donation form, the map and the volunteer form are samples: the page shows the words,
 and no third-party script or frame loads until those samples are replaced. Its photos are files under
