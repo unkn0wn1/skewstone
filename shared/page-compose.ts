@@ -96,6 +96,11 @@ const TYPE_ALIASES: Record<string, string> = {
   milestones: 'Timeline',
   agenda: 'Timeline',
   'how it works': 'Timeline',
+  pricing: 'Pricing',
+  prices: 'Pricing',
+  fees: 'Pricing',
+  pricelist: 'Pricing',
+  'price list': 'Pricing',
 }
 
 const STORY_ALLOWED = new Set([
@@ -353,6 +358,16 @@ function placeholderSample(type: string, sample: Record<string, unknown>, opts: 
       items: [
         { title: markPlaceholder('First step'), text: markPlaceholder('Add the real step.') },
         { title: markPlaceholder('Second step'), text: markPlaceholder('Add the real step.') },
+      ],
+    }
+  }
+  if (type === 'Pricing') {
+    return {
+      heading: markPlaceholder('Prices'),
+      intro: markPlaceholder('Add the prices you were given, in their words, including any VAT wording.'),
+      items: [
+        { name: markPlaceholder('A price'), price: 'TBC' },
+        { name: markPlaceholder('Another price'), price: 'TBC' },
       ],
     }
   }

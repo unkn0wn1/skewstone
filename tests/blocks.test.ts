@@ -108,7 +108,7 @@ describe('template library updates', () => {
       requiredBlocks: [],
       startingBlocks: [],
     })
-    expect(broad.allowedBlocks).toEqual(expect.arrayContaining(['ImpactTiers', 'DonationProgress', 'MatchBanner', 'MatchThermometer', 'StoryBeforeAfter', 'TrustStrip', 'StripeDonation', 'LogoCloud', 'ContactDetails', 'Team', 'Testimonials', 'Timeline']))
+    expect(broad.allowedBlocks).toEqual(expect.arrayContaining(['ImpactTiers', 'DonationProgress', 'MatchBanner', 'MatchThermometer', 'StoryBeforeAfter', 'TrustStrip', 'StripeDonation', 'LogoCloud', 'ContactDetails', 'Team', 'Testimonials', 'Timeline', 'Pricing']))
     const story = withLibraryBlockUpdates({
       schemaVersion: 1,
       label: 'Story',
@@ -125,6 +125,7 @@ describe('template library updates', () => {
     expect(story.allowedBlocks).not.toContain('Team')
     expect(story.allowedBlocks).not.toContain('Testimonials')
     expect(story.allowedBlocks).not.toContain('Timeline')
+    expect(story.allowedBlocks).not.toContain('Pricing')
   })
 })
 

@@ -82,7 +82,12 @@
  *  FAQ_COLUMNS_CSS is 248. It is emitted only when an FAQ uses columns. The
  *  two columns are .sk-c2 from the primitive sheet, so this sheet does not
  *  repeat that grid. The allowance grew by those 248 bytes, to 26091. The
- *  twenty-three block sheets measure 26072, so the 19-byte spare stays. */
+ *  twenty-three block sheets measure 26072, so the 19-byte spare stays.
+ *  PRICING_CSS is 1451. Plans reuse the shell's .tiers grid and .tier card.
+ *  Both layouts share .price, and the mark colour is one custom property that a
+ *  highlighted item overrides. The sheet is emitted only when a page has a Pricing
+ *  section. The allowance grew by those 1451 bytes, to 27542. The twenty-four block
+ *  sheets measure 27523, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -108,7 +113,9 @@ export const GALLERY_LAYOUT_CSS_MAX_BYTES = 323
 export const TEXT_IMAGE_STYLE_CSS_MAX_BYTES = 1203
 /** FAQ columns. Exact bytes of FAQ_COLUMNS_CSS. */
 export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
-export const BLOCK_CSS_MAX_BYTES = 26091
+/** Pricing plans and list. Exact bytes of PRICING_CSS. */
+export const PRICING_CSS_MAX_BYTES = 1451
+export const BLOCK_CSS_MAX_BYTES = 27542
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

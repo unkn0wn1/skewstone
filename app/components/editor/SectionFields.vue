@@ -82,6 +82,11 @@ const FAQ_LAYOUT_NAMES: Record<string, string> = {
   columns: 'Columns',
 }
 
+const PRICING_LAYOUT_NAMES: Record<string, string> = {
+  plans: 'Plans',
+  list: 'Price list',
+}
+
 function enumOptions(field: FieldSpec) {
   return (field.options ?? []).map((option) => ({
     value: option,
@@ -98,6 +103,7 @@ function optionName(field: FieldSpec, option: string): string {
   if (props.type === 'CallToAction' && field.name === 'layout') return CTA_LAYOUT_NAMES[option] ?? option
   if (props.type === 'TextAndImage' && field.name === 'style') return TEXT_IMAGE_STYLE_NAMES[option] ?? option
   if (props.type === 'FAQ' && field.name === 'layout') return FAQ_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'Pricing' && field.name === 'layout') return PRICING_LAYOUT_NAMES[option] ?? option
   return option.replace(/-/g, ' ')
 }
 
@@ -106,7 +112,7 @@ function pickerName(field: FieldSpec, option: string): string {
   return named === option.replace(/-/g, ' ') ? layoutValueLabel(option) : named
 }
 
-/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, an empty testimonials layout as Cards, an empty call to action layout as Centred band, an empty text-and-image style as Contained, and an empty questions layout as Accordion. Stored only when changed. */
+/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, an empty testimonials layout as Cards, an empty call to action layout as Centred band, an empty text-and-image style as Contained, an empty questions layout as Accordion, and an empty pricing layout as Plans. Stored only when changed. */
 function enumValue(field: FieldSpec): string {
   const value = textValue(field.path)
   if (props.type === 'Hero' && field.name === 'mode' && !value) return 'image'
@@ -118,6 +124,7 @@ function enumValue(field: FieldSpec): string {
   if (props.type === 'CallToAction' && field.name === 'layout' && !value) return 'band'
   if (props.type === 'TextAndImage' && field.name === 'style' && !value) return 'contained'
   if (props.type === 'FAQ' && field.name === 'layout' && !value) return 'accordion'
+  if (props.type === 'Pricing' && field.name === 'layout' && !value) return 'plans'
   return value
 }
 

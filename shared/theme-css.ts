@@ -1170,6 +1170,41 @@ export const FAQ_COLUMNS_CSS = `
 :where(.faq-columns) dd{margin:0}
 `
 
+/** Pricing layout. `plans` is the tiers grid. The sheet below is emitted only when a page has a Pricing section. */
+export const PRICING_LAYOUTS = ['plans', 'list'] as const
+export type PricingLayout = (typeof PRICING_LAYOUTS)[number]
+
+/** Plans reuse the shell's `.tiers` grid and `.tier` card. This sheet does not copy them.
+ *  Both layouts share `.price`, and the mark colour is `--price-mark`. It starts as the line colour.
+ *  A highlighted item sets it to the accent, so the plan ring and the list's dotted leader are written once.
+ *  The leader is an empty `::after`, so it is not read out. Four plans add `.price-four` at the wide breakpoint only.
+ *  Appended only when a page has a Pricing section, after the theme layer, with the other variant sheets.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const PRICING_CSS = `
+.price{--price-mark:var(--line)}
+.price-mark{--price-mark:var(--accent)}
+.price-plans,.price-list{list-style:none;margin:0;padding:0}
+.price-period,.price-note{margin:0 0 .5rem;color:var(--muted)}
+.price-features{list-style:none;margin:.75rem 0 0;padding:0}
+:where(.price) .price-features li{margin-top:.35rem;padding-top:.35rem;border-top:1px solid var(--line)}
+:where(.price-plans) .tier{display:flex;flex-direction:column}
+:where(.price-plans) .tier-body{display:flex;flex-direction:column;flex:1}
+:where(.price-plans) h3{margin:0 0 .35rem;font-size:var(--fs-h3)}
+:where(.price-plans) .price-mark{box-shadow:inset 0 0 0 2px var(--price-mark),var(--shadow-card)}
+:where(.price-plans) .btn{margin-top:auto}
+.price-row{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+:where(.price-list) .eyebrow{flex-basis:100%;margin:0 0 .25rem}
+:where(.price-list) h3{display:flex;flex:1;align-items:baseline;gap:.75rem;min-width:0;margin:0;font-size:var(--fs-h3);font-weight:700}
+:where(.price-list) h3::after{content:"";flex:1;border-bottom:1px dotted var(--price-mark)}
+:where(.price-list) .tier-amount{margin:0 0 0 auto;font-size:var(--fs-body)}
+:where(.price-list) .price-period{margin:0}
+:where(.price-list) .price-note,:where(.price-list) .price-features,:where(.price-list) .btn{flex-basis:100%}
+@media (min-width:1024px){
+.price-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, PRICING_LAYOUTS, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -1391,7 +1391,96 @@ export const Team = defineBlock({
   },
 })
 
+const priceItem = z
+  .object({
+    name: text({ max: 80, required: true }),
+    /** The person's own words. No currency conversion and no rounding. */
+    price: text({ max: 24, required: true }),
+    period: text({ max: 24 }),
+    note: text({ max: 160 }),
+    features: z.array(text({ max: 80, required: true })).max(8, { message: 'Show at most 8 features.' }).optional(),
+    cta: linkRef.optional(),
+    highlight: z.boolean().optional(),
+    tag: text({ max: 24 }),
+  })
+  .strict()
+
+/** Prices the person supplied, as a few plans or as a list. Text only: no currency logic and no money data source. */
+export const Pricing = defineBlock({
+  type: 'Pricing',
+  version: 1,
+  label: 'Pricing',
+  category: 'Lists',
+  ai: {
+    purpose: 'Prices the person gave, as a few comparable plans or as a longer price list.',
+    useWhen: 'The person has given you the prices. plans for a few comparable offers, such as a practice or venue hire. list for a longer price list. Copy each price exactly.',
+    pairsWith: ['FAQ', 'CallToAction', 'ContactDetails'],
+    avoidWhen: 'You would have to invent, round or reword a price, including its VAT wording. This is not a checkout and not a donation form. Do not use the same layout as the section just before this one.',
+    fields: 'optional heading and introduction. layout is plans (up to 4, the default: comparable offers in the existing tiers grid) or list (up to 24: a price list). Each item has a name, a price (the person\'s own words, under 24 characters), an optional period, an optional note, up to 8 features, an optional button, an optional highlight and an optional tag. Copy the price exactly, including VAT wording. Do not round it and do not add a currency. A highlighted price needs a tag, because colour alone does not say which one it is. Highlight at most one plan.',
+    good: {
+      note: 'The prices and the VAT wording are copied exactly from what the person wrote.',
+      props: {
+        heading: 'Fees',
+        layout: 'plans',
+        items: [
+          { name: 'Consultation', price: '£120 including VAT', period: 'an hour' },
+          { name: 'Retainer', price: '£49 a month', tag: 'Most booked', highlight: true, cta: { label: 'Book', href: '/contact' } },
+        ],
+      },
+    },
+    bad: {
+      note: 'A rounded price, or a highlight with no tag. The person said £49 including VAT.',
+      props: { items: [{ name: 'Standard', price: 'About £50', highlight: true }] },
+    },
+  },
+  props: z
+    .object({
+      heading: text({ max: 80 }),
+      intro: text({ max: 240 }),
+      /** plans is the tiers grid, up to 4. list is a price list, up to 24. */
+      layout: z.enum(PRICING_LAYOUTS).default('plans'),
+      items: z.array(priceItem).min(1, { message: 'Add at least one price.' }).max(24, { message: 'Show at most 24 prices.' }),
+      background: sectionBackground,
+    })
+    .strict()
+    .superRefine((value, ctx) => {
+      const layout = value.layout ?? 'plans'
+      if (layout === 'plans' && value.items.length > 4) {
+        ctx.addIssue({ code: 'custom', path: ['items'], message: 'Show at most 4 plans.' })
+      }
+      const highlighted = value.items.filter((item) => item.highlight)
+      if (layout === 'plans' && highlighted.length > 1) {
+        ctx.addIssue({ code: 'custom', path: ['items'], message: 'Highlight at most one plan.' })
+      }
+      value.items.forEach((item, index) => {
+        if (item.highlight && !item.tag) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items', index, 'tag'],
+            message: 'Add a tag for the highlighted price.',
+          })
+        }
+      })
+    }),
+  headingProps: ['heading'],
+  sample: {
+    heading: 'Fees',
+    intro: 'Replace these with the prices you were given.',
+    items: [
+      { name: 'Consultation', price: '£120 including VAT', period: 'an hour' },
+      {
+        name: 'Retainer',
+        price: '£49 a month',
+        tag: 'Most booked',
+        highlight: true,
+        features: ['One return visit'],
+        cta: { label: 'Book', href: '/contact' },
+      },
+    ],
+  },
+})
+
 export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials]
 
-/** Every core block. Timeline is a core section and is not in STARTER_BLOCKS, so the all-blocks golden stays byte-identical. */
-export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline]
+/** Every core block. Timeline and Pricing are core sections and are not in STARTER_BLOCKS, so the all-blocks golden stays byte-identical. */
+export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing]
