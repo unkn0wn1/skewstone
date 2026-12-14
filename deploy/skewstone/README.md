@@ -16,6 +16,8 @@ The demo site and the demo builder send `X-Robots-Tag: noindex, nofollow`. Port 
 
 Include `nginx.conf` from the `http { }` block. Copy `deploy/cloudflare-real-ip.conf` to `/etc/nginx/cloudflare-real-ip.conf`. Only the demo builder includes that file. It then replaces `X-Forwarded-For` with the socket address and clears `CF-Connecting-IP`. `X-Forwarded-Proto` keeps an incoming value, and falls back to the local scheme.
 
+Published pages and media are read from `sandboxes/<sb_demo>/` when that cookie is 32 hex characters, and otherwise from the golden snapshot. The `/media/` locations name their capture `$media_file`. The cookie map is a regular expression, and nginx would clear a positional `$1` in the same `try_files` when the cookie matches.
+
 `cloudflared-ingress.example.yml` is a historical note that the tunnels are gone. It has no tunnel id, token, or credentials.
 
 The golden build reads a signed plugin tree at `/srv/skewstone/plugins` on this host (Proxmox CT 117). It is not served from here. `https://plugins.skewstone.com` is nginx on the internal/public host (Proxmox CT 119, the public marketing host) at `/srv/skewstone-public/plugins`. A plugin publish updates both trees, backing up each before the swap ([how to release a plugin](../../docs/how-to/plugins-and-signing.md)). `deploy-demo.sh` only reads the tree on this host.

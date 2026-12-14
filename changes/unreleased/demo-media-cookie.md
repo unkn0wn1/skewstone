@@ -1,0 +1,1 @@
+- **Demo images with a sandbox cookie.** The demo nginx `/media/` locations name their capture (`$media_file`). A positional `$1` was cleared when the `sb_demo` map matched, so a visitor who had opened the demo got a 404 for every rendition.
