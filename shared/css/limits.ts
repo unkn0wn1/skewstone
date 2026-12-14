@@ -78,7 +78,11 @@
  *  are custom properties that overlap sets, and bleed adds overflow-x: clip.
  *  The overlap card fill is .sk-fill, already in the primitive sheet. The allowance
  *  grew by those 1203 bytes, to 25843. The twenty-two block sheets measure 25824,
- *  so the 19-byte spare stays. */
+ *  so the 19-byte spare stays.
+ *  FAQ_COLUMNS_CSS is 248. It is emitted only when an FAQ uses columns. The
+ *  two columns are .sk-c2 from the primitive sheet, so this sheet does not
+ *  repeat that grid. The allowance grew by those 248 bytes, to 26091. The
+ *  twenty-three block sheets measure 26072, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -102,7 +106,9 @@ export const CTA_LAYOUT_CSS_MAX_BYTES = 1566
 export const GALLERY_LAYOUT_CSS_MAX_BYTES = 323
 /** TextAndImage bleed and overlap. Exact bytes of TEXT_IMAGE_STYLE_CSS. */
 export const TEXT_IMAGE_STYLE_CSS_MAX_BYTES = 1203
-export const BLOCK_CSS_MAX_BYTES = 25843
+/** FAQ columns. Exact bytes of FAQ_COLUMNS_CSS. */
+export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
+export const BLOCK_CSS_MAX_BYTES = 26091
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

@@ -161,6 +161,8 @@ Gallery's `layout` is `grid`, `mosaic` or `columns`, also on version 1. Left out
 
 TextAndImage's `style` is `contained`, `bleed` or `overlap`, also on version 1. Left out, or set to `contained`, the photo stays in the column, and a saved page that omits `style` renders the same HTML as before. `bleed` runs the photo to the edge of the screen. `overlap` puts the copy on a card over the photo; the card uses the surface colour and the ink colour. Left or right stays `layout`. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+FAQ's `layout` is `accordion` or `columns`, also on version 1. Left out, or set to `accordion`, it is the list of questions that open one at a time, and a saved page that omits `layout` renders the same HTML as before. `columns` shows every answer in a description list, two columns from 700px. The question is a `dt` and the answer is a `dd`. There is no FAQPage structured data on either layout. Glass hooks the accordion's `details` and does not hook the columns list, which is open text with no card surface. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

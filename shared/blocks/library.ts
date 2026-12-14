@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -498,11 +498,11 @@ export const FAQ = defineBlock({
   label: 'Questions and answers',
   category: 'Lists',
   ai: {
-    purpose: 'Questions and answers people actually ask.',
-    useWhen: 'There are real questions, for example about tax, amounts or what happens next.',
+    purpose: 'Questions and answers people actually ask, as an accordion or in two columns.',
+    useWhen: 'There are real questions, for example about tax, amounts or what happens next. accordion when each answer opens on its own, columns when every answer should be visible.',
     pairsWith: ['DonationEmbed', 'CallToAction'],
-    avoidWhen: 'You would have to invent both the questions and the answers.',
-    fields: 'optional heading, items with a question and a rich-text answer.',
+    avoidWhen: 'You would have to invent both the questions and the answers. Do not use the same layout as the section just before this one.',
+    fields: 'optional heading. layout is accordion (questions open one at a time, the default) or columns (every answer visible, two columns from 700px). items with a question and a rich-text answer, 1 to 20.',
     good: {
       note: 'Questions people actually ask, with answers the charity can stand behind.',
       props: { heading: 'Questions people ask', items: [{ question: 'Is my gift tax deductible?', answer: richTextFromParagraphs(['Yes, in the US. We will send a receipt.']) }] },
@@ -515,6 +515,8 @@ export const FAQ = defineBlock({
   props: z
     .object({
       heading: text({ max: 80 }),
+      /** accordion is today's details list. columns shows every answer in two columns. */
+      layout: z.enum(FAQ_LAYOUTS).default('accordion'),
       items: z.array(z.object({ question: text({ max: 160, required: true }), answer: richTextDoc }).strict()).min(1).max(20),
       background: sectionBackground,
     })
