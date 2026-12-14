@@ -43,17 +43,23 @@ function refuseRoleOnOperator(current: { role: Role; isOperator: boolean }, patc
   ])
 }
 
-/** The install always keeps one active operator: clearing the flag from the last one would leave nobody able to manage operators. */
+/** The install always keeps one active operator: clearing the flag from the last one, or deactivating them, would leave nobody able to manage operators. */
 function refuseLastOperatorCleared(ctx: ServiceCtx, id: string, current: { isOperator: boolean }, patch: UserPatch) {
-  if (patch.isOperator !== false || !current.isOperator) return
+  const clearsFlag = patch.isOperator === false
+  const deactivates = patch.status === 'deactivated'
+  if ((!clearsFlag && !deactivates) || !current.isOperator) return
   const others = installOf(ctx).prepare("SELECT COUNT(*) AS n FROM identities WHERE platform_operator = 1 AND status = 'active' AND id <> ?").get(id) as { n: number }
-  if (others.n === 0) throw new AppError('invalid_state', 'This is the last operator. Make someone else an operator first.', [{ path: 'isOperator', message: 'The last operator cannot be cleared.' }])
+  if (others.n === 0) throw new AppError('invalid_state', 'This is the last operator. Make someone else an operator first.', [{ path: clearsFlag ? 'isOperator' : 'status', message: clearsFlag ? 'The last operator cannot be cleared.' : 'The last operator cannot be deactivated.' }])
 }
 
 export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }) {
   const isOperator = input.isOperator ?? false
   if ((isOperator || input.role === NO_CONTENT_ROLE) && !canGrantOperator(actor)) throw forbidden('Only an operator can make someone an operator.')
   checkOperatorOnly(input.role, isOperator)
+  // An operator has full access on every site, so a site role stored on them would be ignored. Invite them with no site role.
+  if (isOperator && input.role !== NO_CONTENT_ROLE) {
+    throw new AppError('validation_failed', 'An operator has full access on every site, so a site role on them would be ignored. Invite them with the role none.', [{ path: 'role', message: 'Use none for an operator.' }])
+  }
   // Reuse a deactivated row for the same email (invite undo deactivates rather than deletes).
   const email = input.email.trim().toLowerCase()
   const prior = ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.email, email))).get()

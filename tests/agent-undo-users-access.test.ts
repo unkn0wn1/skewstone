@@ -104,4 +104,40 @@ describe('access settings are not undoable', () => {
     expect(byGui.actorId).toBe(w.admin.id)
     expect(JSON.stringify(rows)).not.toContain(w.secret)
   })
+
+  it('a paused kill switch can be resumed by a person, and the resume is audited', async () => {
+    const w = await world()
+    invoke(w.ctx, guiPrincipal(w.admin), 'set_agents_paused', { paused: true })
+    expect(agentsPaused(w.ctx)).toBe(true)
+    invoke(w.ctx, guiPrincipal(w.admin), 'set_agents_paused', { paused: false })
+    expect(agentsPaused(w.ctx)).toBe(false)
+    const resumed = w.ctx.db.select().from(auditEvents).all().filter((r) => r.action === 'agent.resumed_all')
+    expect(resumed).toHaveLength(1)
+    expect(resumed[0]!.actorId).toBe(w.admin.id)
+  })
+
+  it('invite_user and update_token are audited with who, the actor type and the token name, never a token secret', async () => {
+    const w = await world()
+    const invited = callOperation(w.ctx, w.agent, 'invite_user', { email: 'audit-invite@example.org', name: 'Audit Invite', role: 'editor', reason: REASON }) as { user: { id: string } }
+    callOperation(w.ctx, w.agent, 'update_token', { token_id: w.tokenId, name: 'Renamed token', reason: REASON })
+    const rows = w.ctx.db.select().from(auditEvents).all()
+    const invite = rows.find((r) => r.action === 'user.invited' && r.targetId === invited.user.id)!
+    expect(invite).toBeTruthy()
+    expect(invite.actorType).toBe('agent')
+    expect(invite.actorId).toBe(w.admin.id)
+    expect(invite.details).toMatchObject({ agent: { tokenId: w.tokenId, tokenName: 'Claude at 3am' } })
+    const token = rows.find((r) => r.action === 'agent.token.updated' && r.targetId === w.tokenId)!
+    expect(token).toBeTruthy()
+    expect(token.actorType).toBe('agent')
+    expect(token.actorId).toBe(w.admin.id)
+    expect(token.details).toMatchObject({ agent: { tokenId: w.tokenId } })
+    expect(JSON.stringify(rows)).not.toContain(w.secret)
+  })
+
+  it('the changes list marks an old access row as not undoable, and a content snapshot as undoable', async () => {
+    const w = await world()
+    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'editor', isOperator: false, status: 'active' }, { user_id: w.editor.id })
+    const listed = (invoke(w.ctx, guiPrincipal(w.admin), 'list_agent_changes', { limit: 50 }) as { changes: { id: string; undoable: boolean }[] }).changes
+    expect(listed.find((c) => c.id === id)!.undoable).toBe(false)
+  })
 })

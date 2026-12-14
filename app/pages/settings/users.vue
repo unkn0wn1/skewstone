@@ -77,12 +77,12 @@ async function changeRole(item: UserItem, role: string) {
   }
 }
 
-/** Turn the operator flag on or off. Clearing it on a person with no site role gives them the least role, so they are not left without one. */
+/** Turn the operator flag on or off. The browser sends only the flag: core decides whether the person is left with a valid role, and its message is shown if not. */
 async function setOperator(item: UserItem, on: boolean) {
   error.value = ''
   saved.value = ''
   try {
-    const body = on ? { isOperator: true } : { isOperator: false, role: item.role === 'none' ? 'publisher' : item.role }
+    const body = { isOperator: on }
     await api(`/users/${item.id}`, { method: 'PATCH', body })
     saved.value = on ? `${item.name} is now an operator.` : `${item.name} is no longer an operator.`
     await load()

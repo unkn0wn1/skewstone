@@ -14,7 +14,7 @@ beforeAll(async () => {
   server = await startServer()
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
-  const invited = await admin.post('/users', { email: OPERATOR_EMAIL, name: 'Op Person', role: 'admin', isOperator: true })
+  const invited = await admin.post('/users', { email: OPERATOR_EMAIL, name: 'Op Person', role: 'none', isOperator: true })
   expect(invited.status).toBe(200)
   operatorId = invited.body.user.id
 }, 60_000)
@@ -29,7 +29,7 @@ describe('a site role on an operator', () => {
     expect(change.status).toBe(409)
     expect(change.body.error.message).toMatch(/clear the operator flag first/i)
     const list = (await admin.get('/users')).body.items as { id: string; role: string; isOperator: boolean }[]
-    expect(list.find((u) => u.id === operatorId)).toMatchObject({ role: 'admin', isOperator: true })
+    expect(list.find((u) => u.id === operatorId)).toMatchObject({ role: 'none', isOperator: true })
   })
 
   it('cannot be cleared from the last active operator', async () => {
