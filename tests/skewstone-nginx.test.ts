@@ -1,8 +1,27 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { PERMISSIONS_POLICY } from '../server/services/multisite/edge'
+
+/** 32 hex chars, the only shape `map $cookie_sb_demo` accepts. */
+const DEMO_COOKIE = '0123456789abcdef0123456789abcdef'
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+function docker(args: string[]): string {
+  const result = spawnSync('docker', args, { encoding: 'utf8' })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(`docker ${args.join(' ')} exited ${result.status}\n${result.stderr}`)
+  return result.stdout
+}
+
+function containerLogs(name: string): string {
+  const result = spawnSync('docker', ['logs', name], { encoding: 'utf8' })
+  return `${result.stdout ?? ''}${result.stderr ?? ''}`
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const nginx = readFileSync(join(root, 'deploy/skewstone/nginx.conf'), 'utf8')
@@ -60,7 +79,7 @@ describe('skewstone nginx', () => {
     expect(nginx).toContain('include /etc/nginx/skewstone-demo-media.map;')
     expect(section('demo-site')).toContain('/sandboxes/$skew_demo_id/$skew_demo_site/current$uri')
     expect(section('demo-site')).toContain('/golden/$skew_demo_site/current$uri')
-    expect(section('demo-site')).toContain('/sandboxes/$skew_demo_id/$skew_demo_media/renditions/$1 /golden/$skew_demo_media/renditions/$1')
+    expect(section('demo-site')).toContain('/sandboxes/$skew_demo_id/$skew_demo_media/renditions/$media_file /golden/$skew_demo_media/renditions/$media_file')
   })
 
   it('deploys the demo only from an annotated release tag, with backups and a rollback', () => {
@@ -142,5 +161,96 @@ describe('skewstone nginx', () => {
     expect(admin).toMatch(/location = \/agent \{[^}]*return 404;/)
     for (const name of ['demo-site', 'demo-admin']) expect(section(name)).not.toContain('demo-agent.internal')
   })
+
+  // The sb_demo map is a regex. nginx stores that match in $1, so a positional
+  // capture in the same try_files is empty and this request 404s. A cookie-less
+  // request still returns the golden file, which is why curl and CI never saw it.
+  it('serves a media rendition when the request has a valid sb_demo cookie', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sb-demo-nginx-'))
+    const name = `sb-demo-nginx-${randomBytes(4).toString('hex')}`
+    const golden = join(dir, 'demo', 'golden', 'media', 'renditions')
+    const sandbox = join(dir, 'demo', 'sandboxes', DEMO_COOKIE, 'media', 'renditions')
+    mkdirSync(golden, { recursive: true })
+    mkdirSync(sandbox, { recursive: true })
+    writeFileSync(join(golden, 'pixel.png'), PNG)
+    writeFileSync(join(golden, 'note.pdf'), '%PDF-1.1\n')
+    writeFileSync(join(sandbox, 'mine.png'), PNG)
+    writeFileSync(join(dir, 'empty.map'), '')
+    writeFileSync(join(dir, 'nginx.conf'), `worker_processes 1;
+error_log /var/log/nginx/error.log warn;
+pid /tmp/nginx.pid;
+events { worker_connections 32; }
+http {
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  access_log off;
+  include /etc/nginx/skewstone.conf;
+}
+`)
+    try {
+      docker([
+        'run', '-d', '--name', name,
+        '-v', `${join(root, 'deploy/skewstone/nginx.conf')}:/etc/nginx/skewstone.conf:ro`,
+        '-v', `${join(dir, 'nginx.conf')}:/etc/nginx/nginx.conf:ro`,
+        '-v', `${join(root, 'deploy/cloudflare-real-ip.conf')}:/etc/nginx/cloudflare-real-ip.conf:ro`,
+        '-v', `${join(dir, 'empty.map')}:/etc/nginx/skewstone-demo-site.map:ro`,
+        '-v', `${join(dir, 'empty.map')}:/etc/nginx/skewstone-demo-media.map:ro`,
+        '-v', `${join(dir, 'demo')}:/var/lib/skewstone/demo:ro`,
+        '-p', '127.0.0.1::8084',
+        'nginx:1.27-alpine',
+      ])
+      const mapped = docker(['port', name, '8084'])
+      const port = mapped.split('\n').map((line) => line.trim()).find((line) => line.startsWith('127.0.0.1:'))?.split(':').at(-1)
+      if (!port) throw new Error(`no published port from nginx: ${mapped}`)
+      await waitForDemoNginx(port, name)
+      docker(['exec', name, 'nginx', '-t'])
+
+      const pixel = await media(port, '/media/pixel.png', DEMO_COOKIE)
+      expect(pixel.status).toBe(200)
+      expect(pixel.type).toBe('image/png')
+      expect(pixel.body.equals(PNG)).toBe(true)
+
+      const pdf = await media(port, '/media/note.pdf', DEMO_COOKIE)
+      expect(pdf.status).toBe(200)
+      expect(pdf.type).toBe('application/pdf')
+
+      const mine = await media(port, '/media/mine.png', DEMO_COOKIE)
+      expect(mine.status).toBe(200)
+      expect(mine.type).toBe('image/png')
+      expect(mine.body.equals(PNG)).toBe(true)
+
+      const anon = await media(port, '/media/pixel.png')
+      expect(anon.status).toBe(200)
+      expect(anon.type).toBe('image/png')
+    } finally {
+      spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' })
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 180_000)
 })
+
+async function waitForDemoNginx(port: string, name: string): Promise<void> {
+  const deadline = Date.now() + 20_000
+  let last = 'no response'
+  while (Date.now() < deadline) {
+    const state = docker(['inspect', '-f', '{{.State.Status}}', name]).trim()
+    if (state !== 'running') throw new Error(`nginx container is ${state}\n${containerLogs(name)}`)
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/media/pixel.png`)
+      if (res.status === 200) return
+      last = `HTTP ${res.status}`
+    } catch (err) {
+      last = err instanceof Error ? err.message : String(err)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`demo nginx did not serve /media/pixel.png (${last})\n${containerLogs(name)}`)
+}
+
+async function media(port: string, path: string, cookie?: string): Promise<{ status: number; type: string; body: Buffer }> {
+  const headers: Record<string, string> = {}
+  if (cookie) headers.cookie = `sb_demo=${cookie}`
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers })
+  return { status: res.status, type: res.headers.get('content-type') ?? '', body: Buffer.from(await res.arrayBuffer()) }
+}
 
