@@ -115,7 +115,8 @@ test('the editor can add questions, change the layout, and undo it', async ({ pa
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Questions and answers', exact: true }).click()
   await expect(page.getByLabel('Layout')).toBeVisible()
-  await page.getByLabel('Layout').selectOption('columns')
+  const saved = page.getByTestId('save-status')
+  await expect(saved).toHaveText('Saved', { timeout: 20_000 })
 
   const frames = page.locator('iframe[title="Page preview"]')
   async function previewHas(selector: string): Promise<boolean> {
@@ -127,7 +128,10 @@ test('the editor can add questions, change the layout, and undo it', async ({ pa
     }
     return false
   }
+  await expect.poll(() => previewHas('.faq details'), { timeout: 20_000 }).toBe(true)
+  await page.getByLabel('Layout').selectOption('columns')
   await expect.poll(() => previewHas('.faq-columns'), { timeout: 20_000 }).toBe(true)
+  await expect(saved).toHaveText('Saved', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(() => previewHas('.faq-columns'), { timeout: 20_000 }).toBe(false)
   await expect.poll(() => previewHas('.faq details'), { timeout: 20_000 }).toBe(true)
