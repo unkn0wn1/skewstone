@@ -180,3 +180,14 @@ The message is "This page still has sample content from the kit", then the reaso
 `TBC` is still the blocking placeholder check. Publishing a kit page that contains it needs the existing
 `overrideReason`, the same note Publish anyway stores on the publish record. The sample-content warning is extra.
 It does not replace that check, and the quality publish of a kit still passes the same reason.
+
+## Published-site quality
+
+CI checks the published pages of the seeded Riverside demo, the default-theme Lumenvale site, and every other kit in
+`SITE_KITS`. `scripts/site-quality-serve.ts` publishes the starters, serves each site on a port it assigns, and writes
+`.data/site-quality/manifest.json` (`kit`, `origin`, `paths`, `lighthouse`). The published-page axe run reads
+`paths`. Lighthouse reads `lighthouse`. For a starter the two lists are the same. Both come from the kit.
+
+A starter contributes every page it publishes. Riverside's axe run is every kit page. Its Lighthouse run is those
+pages except Get food, which this job has checked with axe only. Lumenvale is axe only: every kit page, plus the first
+news article. Adding a kit does not mean editing the workflow, `lighthouserc.cjs` or `tests/a11y/published.spec.ts`.
