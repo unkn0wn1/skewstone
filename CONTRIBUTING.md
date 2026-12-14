@@ -55,6 +55,8 @@ gitleaks dir . --redact
 
 Keep commits small and about one change. Open a pull request to `main`. Do not force-push `main`.
 
+A change visible to users, operators or plugin authors gets a fragment: `changes/unreleased/<slug>.md`. One file, one bullet, written like the entries in [CHANGELOG.md](CHANGELOG.md) (`- **Title.** What changed.`). Leave CHANGELOG.md alone. `npm run changelog:release -- X.Y.Z` folds the folder when a release is cut ([docs/releasing.md](docs/releasing.md)). The docs site does not render the changelog, so a fragment is not copied there.
+
 Locked decisions go in `docs/decisions/` as a new ADR, or as an amendment on the record they change. Do not quietly contradict an accepted ADR.
 
 ## Secrets

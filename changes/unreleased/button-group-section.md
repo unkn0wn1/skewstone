@@ -1,0 +1,1 @@
+- **Button group section (#109).** A page can hold one to four buttons side by side (label, link, primary or secondary). Links use the same rules as other buttons. The row uses the existing button styles and stacks on a narrow screen. An agent adds it with `add_component`, the same draft the editor saves.

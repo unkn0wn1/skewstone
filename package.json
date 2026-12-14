@@ -34,6 +34,7 @@
     "lhci": "lhci autorun --config=lighthouserc.cjs",
     "check": "npm run typecheck && npm test && npm run test:api",
     "backup": "tsx scripts/backup.ts",
+    "changelog:release": "tsx scripts/changelog-release.ts",
     "demo:golden": "tsx scripts/demo-golden.ts",
     "demo:sweep": "tsx scripts/demo-sweep.ts",
     "install-site": "tsx scripts/install.ts",
