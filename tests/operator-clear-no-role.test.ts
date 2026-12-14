@@ -29,10 +29,13 @@ describe('clearing the operator flag on a person with no content role', () => {
     expect(await code(() => callOperation(w.ctx, agent, 'update_user', { user_id: host.id, is_operator: false, reason: REASON }))).toBe('invalid_state')
     expect(accessOf(w.ctx, host.id)).toMatchObject({ role: 'none', isOperator: true })
 
+    const before = w.ctx.db.select().from(auditEvents).all().length
     callOperation(w.ctx, agent, 'update_user', { user_id: host.id, is_operator: false, role: 'editor', reason: REASON })
     expect(accessOf(w.ctx, host.id)).toMatchObject({ role: 'editor', isOperator: false })
-    const updated = w.ctx.db.select().from(auditEvents).where(eq(auditEvents.targetId, host.id)).all().filter((r) => r.action === 'user.updated')
-    expect(updated).toHaveLength(1)
+    // Exactly one audit row for the change: the operator_cleared row, carrying the flag and the role before and after.
+    const rows = w.ctx.db.select().from(auditEvents).all().slice(before).filter((r) => r.targetId === host.id && (r.action === 'user.updated' || r.action.startsWith('user.operator')))
+    expect(rows.map((r) => r.action)).toEqual(['user.operator_cleared'])
+    expect(rows[0]!.details).toMatchObject({ before: { isOperator: true, role: 'none' }, after: { isOperator: false, role: 'editor' } })
   })
 
   it('GUI path: the same rule through the shared operation', async () => {

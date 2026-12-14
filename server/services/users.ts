@@ -114,7 +114,16 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
   if (!(ms && ctx.siteId !== ms.legacySiteId)) writeAccess(ctx, id, patch)
   // On another site, deactivating removes this site's access only, so the person stays signed in to their other sites.
   if (patch.status === 'deactivated' && !(ms && ctx.siteId !== ms.legacySiteId)) revokeAllSessions(ctx, id)
-  audit(ctx, actor, 'user.updated', { type: 'user', id }, patch as Record<string, unknown>)
-  if (changesOperator) audit(ctx, actor, patch.isOperator ? 'user.operator_granted' : 'user.operator_cleared', { type: 'user', id }, { via: 'update' })
+  // Clearing the operator flag together with a role is one change, so it is one audit row, holding both before and after.
+  if (changesOperator && patch.isOperator === false && patch.role !== undefined) {
+    audit(ctx, actor, 'user.operator_cleared', { type: 'user', id }, {
+      via: 'update',
+      before: { isOperator: current.isOperator, role: current.role },
+      after: { isOperator: false, role: patch.role },
+    })
+  } else {
+    audit(ctx, actor, 'user.updated', { type: 'user', id }, patch as Record<string, unknown>)
+    if (changesOperator) audit(ctx, actor, patch.isOperator ? 'user.operator_granted' : 'user.operator_cleared', { type: 'user', id }, { via: 'update' })
+  }
   notifyUsersChanged(ctx)
 }
