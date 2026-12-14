@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ButtonGroup, Divider, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS } from '../shared/blocks/library'
+import { ButtonGroup, Divider, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS, Timeline } from '../shared/blocks/library'
 import { defaultBrandDoc } from '../shared/brand'
 import { componentCss } from '../shared/css/component'
-import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, DARK_SECTION_CSS_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, PRIMITIVES_CSS_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STATS_LAYOUT_CSS_MAX_BYTES, STYLE_MAX_BYTES, TEAM_CSS_MAX_BYTES, TESTIMONIALS_CSS_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES } from '../shared/css/limits'
+import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, DARK_SECTION_CSS_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, PRIMITIVES_CSS_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STATS_LAYOUT_CSS_MAX_BYTES, STYLE_MAX_BYTES, TEAM_CSS_MAX_BYTES, TESTIMONIALS_CSS_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES, TIMELINE_CSS_MAX_BYTES } from '../shared/css/limits'
 import { sanitizeCss } from '../shared/css/sanitize'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, hostedFontFaceCss, type HostedFontKey } from '../shared/fonts'
 import { GLASS_PLUGIN_STEP_ASIDE_CSS as GLASS_PLUGIN_CSS, GLASS_STEP_ASIDE_CSS, isGlassType } from '../shared/glass'
@@ -44,6 +44,7 @@ import {
   TEAM_CSS,
   TESTIMONIALS_CSS,
   THEME_CSS,
+  TIMELINE_CSS,
   THERMOMETER_CSS,
   TILE_CSS,
   UTILITY_CSS,
@@ -97,6 +98,7 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(darkSectionCss({ ...DEFAULT_THEME_TOKENS, ink: '#111', paper: '#eee' }), 'utf8')).toBe(252)
     expect(Buffer.byteLength(STATS_LAYOUT_CSS, 'utf8')).toBe(919)
     expect(Buffer.byteLength(TESTIMONIALS_CSS, 'utf8')).toBe(783)
+    expect(Buffer.byteLength(TIMELINE_CSS, 'utf8')).toBe(1073)
     expect(PRIMITIVES_CSS_MAX_BYTES).toBe(1203)
     expect(CARD_LAYOUT_CSS_MAX_BYTES).toBe(1086)
     expect(Buffer.byteLength(TEAM_CSS, 'utf8')).toBe(845)
@@ -104,21 +106,22 @@ describe('theme budget', () => {
     expect(DARK_SECTION_CSS_MAX_BYTES).toBe(252)
     expect(STATS_LAYOUT_CSS_MAX_BYTES).toBe(919)
     expect(TESTIMONIALS_CSS_MAX_BYTES).toBe(783)
+    expect(TIMELINE_CSS_MAX_BYTES).toBe(1073)
     expect(Buffer.byteLength(SPACE_CSS, 'utf8')).toBe(243)
     expect(Buffer.byteLength(PROSE_QUOTE_CSS, 'utf8')).toBe(160)
     expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(21678)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(22751)
     expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
     const shell = Buffer.byteLength(
       THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
       'utf8',
     )
     const blocks = Buffer.byteLength(
-      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS,
+      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS,
       'utf8',
     )
     expect(shell).toBe(29732)
-    expect(blocks).toBe(21659)
+    expect(blocks).toBe(22732)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
@@ -186,7 +189,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(124520)
+    expect(STYLE_MAX_BYTES).toBe(125593)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
@@ -207,7 +210,7 @@ describe('theme budget', () => {
     const doc = emptyPageDoc('Showcase')
     const quote = richTextFromParagraphs(['A short story.'])
     quote.content.push({ type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'They gave her a second chance.' }] }] })
-    const extras = [Divider, Spacer, ButtonGroup]
+    const extras = [Divider, Spacer, ButtonGroup, Timeline]
     doc.blocks = [...STARTER_BLOCKS, ...extras].map((block) => {
       const props = { ...(block.sample as Record<string, unknown>) }
       if (block.type === 'Hero') {
@@ -310,7 +313,7 @@ describe('theme budget', () => {
     if (style === undefined) throw new Error('missing style tag')
     const bytes = Buffer.byteLength(style, 'utf8')
     const shell = Buffer.byteLength(THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS, 'utf8')
-    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS, 'utf8')
+    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS, 'utf8')
     const focal = Buffer.byteLength(pairs.map(([x, y]) => focalRule(x, y)).join(''), 'utf8')
     const accounted = shell + fontBytes + Buffer.byteLength(chrome, 'utf8') + blocks + THEME_LAYER_CSS_MAX_BYTES + glassBytes + SITE_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + SECTION_CSS_MAX_BYTES + focal + Buffer.byteLength(CONSENT_CSS, 'utf8')
     expect(style).toContain('.split picture::before')
@@ -323,6 +326,7 @@ describe('theme budget', () => {
     expect(style).toContain(STATS_LAYOUT_CSS.trim())
     expect(style).toContain(TEAM_CSS.trim())
     expect(style).toContain(TESTIMONIALS_CSS.trim())
+    expect(style).toContain(TIMELINE_CSS.trim())
     expect(style).toContain(CONSENT_CSS)
     expect(style).toContain('fp-100-100')
     expect(bytes).toBe(accounted)

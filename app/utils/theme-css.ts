@@ -1,5 +1,5 @@
 // Scope the public theme so it only paints the canvas, not the builder chrome.
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS } from '#shared/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS } from '#shared/theme-css'
 
 export const CANVAS_SCOPE = 'sb-canvas'
 
@@ -107,6 +107,11 @@ export function scopedStatsLayoutCss(): string {
 /** Team grid, list and names for the editor frame, scoped so they paint only inside .sb-canvas. */
 export function scopedTeamCss(): string {
   return scopeThemeCss(TEAM_CSS)
+}
+
+/** Timeline rules for the editor frame, scoped so they paint only inside .sb-canvas. */
+export function scopedTimelineCss(): string {
+  return scopeThemeCss(TIMELINE_CSS)
 }
 
 /** Section rhythm rules for the editor frame, scoped so they paint only inside .sb-canvas. */

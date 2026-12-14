@@ -1044,6 +1044,32 @@ export const STATS_LAYOUT_CSS = `
 }
 `
 
+/** Timeline layout. `steps` is the numbered default. The sheet below is emitted for every Timeline. */
+export const TIMELINE_LAYOUTS = ['steps', 'milestones', 'agenda'] as const
+export type TimelineLayout = (typeof TIMELINE_LAYOUTS)[number]
+
+/** Numbered steps, a milestones line, and agenda rows.
+ *  Appended only when a page has a Timeline.
+ *  Steps and milestones share timeline-line. The mark size is --tl-mark.
+ *  Milestones overrides it. Steps has no rule of its own.
+ *  Agenda reuses .sk-list, .sk-rules, .sk-head and .btn-link, so this sheet does not redraw them.
+ *  The step number is markup, not a counter. No ::before.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const TIMELINE_CSS = `
+.timeline{list-style:none;margin:0;padding:0;display:grid}
+.timeline-line{--tl-mark:2.75rem}
+.timeline-milestones{--tl-mark:.75rem}
+:where(.timeline) > li{display:grid;gap:.4rem}
+:where(.timeline-line) :where(.timeline) > li{position:relative;margin-left:calc(var(--tl-mark) / 2);padding:0 0 1.5rem calc(var(--tl-mark) / 2 + 1rem);border-left:2px solid var(--line)}
+:where(.timeline-line) :where(.timeline) > li:last-child{padding-bottom:0;border-left-color:transparent}
+.timeline-mark{position:absolute;left:calc(var(--tl-mark) / -2 - 1px);top:0;display:grid;place-items:center;width:var(--tl-mark);height:var(--tl-mark);border-radius:var(--radius-pill);background:var(--accent);color:var(--accent-ink);font-size:1rem;font-weight:700;line-height:1;box-shadow:0 0 0 .2rem var(--paper)}
+:where(.timeline) h3{margin:0;min-width:0;overflow-wrap:anywhere;font-size:var(--fs-h3);line-height:1.2}
+:where(.timeline) p{margin:0;max-width:62ch;color:var(--muted)}
+:where(.timeline-agenda) :where(.timeline) > li{padding-block:.9rem}
+:where(.timeline) .btn-link{justify-self:start}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

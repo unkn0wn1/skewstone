@@ -58,6 +58,7 @@ function labelize(name: string): string {
     images: 'Photos',
     embed: 'Form or embed',
     title: 'Title',
+    when: 'Date or time',
     anchor: 'Address on the page',
     href: 'Link',
     label: 'Label',

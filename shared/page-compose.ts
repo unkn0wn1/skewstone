@@ -92,6 +92,10 @@ const TYPE_ALIASES: Record<string, string> = {
   testimonials: 'Testimonials',
   testimonial: 'Testimonials',
   reviews: 'Testimonials',
+  timeline: 'Timeline',
+  milestones: 'Timeline',
+  agenda: 'Timeline',
+  'how it works': 'Timeline',
 }
 
 const STORY_ALLOWED = new Set([
@@ -341,6 +345,15 @@ function placeholderSample(type: string, sample: Record<string, unknown>, opts: 
         name: markPlaceholder('Name'),
         role: markPlaceholder('Role, or leave this out'),
       }],
+    }
+  }
+  if (type === 'Timeline') {
+    return {
+      heading: markPlaceholder('How it works'),
+      items: [
+        { title: markPlaceholder('First step'), text: markPlaceholder('Add the real step.') },
+        { title: markPlaceholder('Second step'), text: markPlaceholder('Add the real step.') },
+      ],
     }
   }
   if (type === 'LogoCloud') {
