@@ -53,6 +53,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `POST /auth/totp/disable` | Signed in | `{ password }` or `{ code }`. Turns two-factor off |
 | `POST /auth/logout` | Signed in | Ends the session |
 | `GET /auth/me` | Signed in | Current user, role, operator flag |
+| `POST /auth/invite/check` | Invite token | `{ token }`. Says `{ valid: true }` if the link still works, without using it up. A used, expired or unknown link gets the same `400 validation_failed` ("This link has expired or was already used.") as accept. The invite page calls it on load |
 | `POST /auth/invite/accept` | Invite token | Set name and password |
 | `POST /auth/password/reset-request` | Anyone | Always answers the same way, emails a link if the account exists |
 | `POST /auth/password/reset` | Reset token | New password, ends other sessions |
