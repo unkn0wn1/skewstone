@@ -118,7 +118,7 @@ async function restore(id: string) {
 </script>
 
 <template>
-  <aside class="hidden h-full w-80 min-h-0 flex-col border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 lg:flex">
+  <aside class="hidden h-full w-80 min-h-0 flex-col border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 lg:flex" data-testid="section-inspector">
     <div class="flex border-b border-gray-200 dark:border-gray-700 p-1">
       <button
         v-for="tab in tabs"

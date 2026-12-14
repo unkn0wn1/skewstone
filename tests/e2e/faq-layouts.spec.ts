@@ -114,7 +114,7 @@ test('the editor can add questions, change the layout, and undo it', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Questions and answers', exact: true }).click()
-  await expect(page.getByLabel('Layout')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Layout', exact: true })).toBeVisible()
   const saved = page.getByTestId('save-status')
   await expect(saved).toHaveText('Saved', { timeout: 20_000 })
 
@@ -129,7 +129,7 @@ test('the editor can add questions, change the layout, and undo it', async ({ pa
     return false
   }
   await expect.poll(() => previewHas('.faq details'), { timeout: 20_000 }).toBe(true)
-  await page.getByLabel('Layout').selectOption('columns')
+  await page.getByRole('group', { name: 'Layout', exact: true }).getByRole('radio', { name: 'Columns', exact: true }).click()
   await expect.poll(() => previewHas('.faq-columns'), { timeout: 20_000 }).toBe(true)
   await expect(saved).toHaveText('Saved', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Undo' }).click()

@@ -106,8 +106,8 @@ test('the editor can add testimonials, change the layout, and undo it', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Testimonials', exact: true }).click()
-  await expect(page.getByLabel('Layout')).toBeVisible()
-  await page.getByLabel('Layout').selectOption('strip')
+  await expect(page.getByRole('group', { name: 'Layout', exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Layout', exact: true }).getByRole('radio', { name: 'Strip', exact: true }).click()
 
   const frames = page.locator('iframe[title="Page preview"]')
   async function previewHas(selector: string): Promise<boolean> {

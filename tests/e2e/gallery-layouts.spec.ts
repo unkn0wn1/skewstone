@@ -127,8 +127,8 @@ test('the editor can switch a gallery layout and undo it', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Gallery', exact: true }).click()
-  await expect(page.getByLabel('Layout')).toBeVisible()
-  await page.getByLabel('Layout').selectOption('mosaic')
+  await expect(page.getByRole('group', { name: 'Layout', exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Layout', exact: true }).getByRole('radio', { name: 'Mosaic', exact: true }).click()
 
   const frames = page.locator('iframe[title="Page preview"]')
   async function previewHas(selector: string): Promise<boolean> {
