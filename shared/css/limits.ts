@@ -62,7 +62,12 @@
  *  milestones share timeline-line, and the mark size is one custom property that
  *  milestones overrides. Agenda reuses the list, rule, head and text-link primitives.
  *  The allowance grew by those 1073 bytes, to 22751. The nineteen block sheets
- *  measure 22732, so the 19-byte spare stays. */
+ *  measure 22732, so the 19-byte spare stays.
+ *  CTA_LAYOUT_CSS is 1566. It is emitted only when a Call to action uses split
+ *  or panel. Split and panel share cta-open. The fill, the ink and the button
+ *  colours are custom properties that the tone sets and the panel overrides.
+ *  The allowance grew by those 1566 bytes, to 24317. The twenty block sheets
+ *  measure 24298, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -80,7 +85,9 @@ export const TEAM_CSS_MAX_BYTES = 845
 export const TESTIMONIALS_CSS_MAX_BYTES = 783
 /** Timeline steps, milestones and agenda. Exact bytes of TIMELINE_CSS. */
 export const TIMELINE_CSS_MAX_BYTES = 1073
-export const BLOCK_CSS_MAX_BYTES = 22751
+/** Call to action split and panel. Exact bytes of CTA_LAYOUT_CSS. */
+export const CTA_LAYOUT_CSS_MAX_BYTES = 1566
+export const BLOCK_CSS_MAX_BYTES = 24317
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096
