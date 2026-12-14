@@ -87,7 +87,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **163** tools
 | `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
-| `get_site_voice` | content | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
+| `get_site_voice` | site_admin | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
 | `update_site_voice` | site_admin | manage | `POST /agent/v1/site-voice` | Change how published words on this site should sound. |
 | `agent_presets` | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | `list_agent_audit` | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |

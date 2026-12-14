@@ -150,7 +150,7 @@ Held back, not parity gaps:
 | `create_site` | site_admin | manage | `operator` | exempt | yes | — |
 | `write_secret` | site_admin | manage | `manage_settings` | exempt | yes | — |
 | `update_soul` | site_admin | manage | `manage_settings` | snapshot | yes | — |
-| `get_site_voice` | content | read | `—` | — | yes | — |
+| `get_site_voice` | site_admin | read | `—` | — | yes | — |
 | `update_site_voice` | site_admin | manage | `manage_settings` | snapshot | yes | — |
 | `agent_presets` | site_admin | read | `manage_settings` | — | yes | — |
 | `list_agent_audit` | site_admin | read | `manage_settings` | — | yes | — |

@@ -468,8 +468,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     example: { text: 'Be warm and brief. Use British spelling.', reason: 'The owner asked for a warmer, shorter voice.' },
     errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
   }),
+  // Grouped with the other site-admin tools, but no manage_settings action: the read is the same as get_site.
   m({
-    name: 'get_site_voice', read: true, path: '/site/voice', input: none,
+    name: 'get_site_voice', read: true, group: 'site_admin', path: '/site/voice', input: none,
     run: (ctx) => getSiteVoice(ctx),
     summary: 'Read the house style for published words.',
     what: 'The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.',

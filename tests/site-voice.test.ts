@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { operationRight } from '../server/services/agent/discovery'
-import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
+import { handleRpc, toolGroup, type RpcRequest } from '../server/services/agent/mcp'
 import { getSite } from '../server/services/agent/gateway'
 import { OPERATION_BY_NAME, guiPrincipal, invoke, toolDescription } from '../server/services/agent/operations'
 import { startAiSession } from '../server/services/ai'
@@ -76,6 +76,7 @@ describe('reading site voice', () => {
     const siteOp = OPERATION_BY_NAME.get('get_site')!
     expect(readOp.level).toBe('read')
     expect(readOp.action).toBeUndefined()
+    expect(toolGroup(readOp)).toBe('site_admin')
     expect(operationRight(readOp)).toBe(operationRight(siteOp))
     expect(toolDescription(readOp)).toContain('Read-only tokens too.')
     expect(toolDescription(readOp)).not.toContain('manage_settings')
