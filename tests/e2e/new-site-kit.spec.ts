@@ -10,7 +10,7 @@ async function serious(page: Page, include: string): Promise<string> {
   return blocked.map((violation) => `${violation.id} (${violation.impact}): ${violation.help}`).join('\n')
 }
 
-test('New site offers a kit, and the setup wizard first step uses the same form', async ({ page }) => {
+test('New site offers a kit', async ({ page }) => {
   test.setTimeout(60_000)
   const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
   const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -35,9 +35,4 @@ test('New site offers a kit, and the setup wizard first step uses the same form'
   const body = (await posted).postDataJSON() as { name: string; kit: string; content: boolean }
   expect(body).toMatchObject({ name: 'Harbour Trust', kit: 'lumenvale', content: false })
   await expect(page.getByTestId('create-site-error')).toContainText('Multisite is not switched on')
-
-  await page.goto('/setup')
-  await expect(page.getByRole('heading', { level: 1, name: 'Setup' })).toBeVisible()
-  await expect(page.getByText('Step 1 of 5')).toBeVisible()
-  await expect(page.getByTestId('kit-card-riverside').getByRole('radio')).toBeVisible()
 })

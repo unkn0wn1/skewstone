@@ -93,7 +93,7 @@ flowchart TD
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Editor and up |
 | Agents | Four tabs: Tokens (every token with its rules, limits, expiry, pause and revoke, and a Make a token button that makes one for you with all the options), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. On a site other than the first, a brand-new person gets a one-time link (7 days) instead of an email. The operator flag is set through the API by an operator only, on the first site | Admin |
-| Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin. The setup wizard's first step uses this same operation | Platform operator |
+| Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin | Platform operator |
 | Publishing (history) | Recent releases, activity and emergency rollback | Anyone who can read releases |
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Admin or operator |
 | System | Version, disk, queue and recent job failures | Operator |
@@ -347,8 +347,6 @@ Step 2 of 5: Site parts                       [Save and finish later]
 +-------------------------------------+--------------------------------+
                                         [Back]  [Next: Page types]
 ```
-
-Step 1 and Settings, Sites both call `create_site`. Step 1 offers a kit.
 
 ### Mobile mode
 

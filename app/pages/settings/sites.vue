@@ -17,7 +17,7 @@ const { user, sites, load } = useSession()
     <p v-if="!user?.isOperator" class="text-gray-600 dark:text-gray-400">Only a platform operator can create sites.</p>
     <template v-else>
       <h2 class="m-0 mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">New site</h2>
-      <p class="mb-4 max-w-2xl text-gray-600 dark:text-gray-400">A new site gets its own pages, media, people and address. You become its first admin and can invite others from its Users screen. Pick a kit, or start empty. The setup wizard's first step uses this same choice.</p>
+      <p class="mb-4 max-w-2xl text-gray-600 dark:text-gray-400">A new site gets its own pages, media, people and address. You become its first admin and can invite others from its Users screen. Pick a kit, or start empty.</p>
       <NewSiteForm @created="load()" />
       <h2 class="m-0 mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Your sites</h2>
       <ul class="m-0 list-none space-y-1 p-0 text-sm">

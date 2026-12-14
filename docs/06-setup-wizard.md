@@ -8,7 +8,7 @@ The output is the **brand pack**: a locked set of choices that editors and the a
 
 ## Step 1: Brand
 
-The step starts with a kit. Settings, Sites and this step call `create_site`: pick `riverside` or `lumenvale`, or an empty site. Leave the starter pages off and `content` is false, which takes the look only (brand, site parts and per-type defaults; menus that would point at a page are left out). On a single-site install this is the first step. The brand choices below are the rest of the step.
+Kit choice on a single-site first run is not built yet; multisite uses Settings > Sites.
 
 - Organisation name, short description and tone of voice (used by the agent when it writes copy).
 - Logo (SVG preferred) and favicon.

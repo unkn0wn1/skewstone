@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// New site. The same create_site operation as Settings, Sites and the setup wizard's first step.
+// New site. The same create_site operation as Settings, Sites.
 // Kit cards are read from SITE_KITS. list_site_kits is a separate change and is not used here.
 import { SITE_KITS } from '#shared/kits'
 import { api, ApiError } from '../../utils/api'
