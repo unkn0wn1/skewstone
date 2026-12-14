@@ -384,6 +384,9 @@ export const DESIGN_LAYOUT_LINES = [
   'Hero text: no photo. A short inner page or a statement. Class hero-open. Same tones as split. Omit the photo only here.',
   'TextAndImage image-left: photo to the left of the copy.',
   'TextAndImage image-right: photo to the right of the copy. The default.',
+  'TextAndImage contained: the photo sits in the column beside the copy. The default. Class split.',
+  'TextAndImage bleed: the photo runs to the edge of the screen. A studio or a place. Class split-open and split-bleed on the section.',
+  'TextAndImage overlap: the copy sits on a card over the photo. The card uses the surface colour and the ink colour. Class split-open and split-overlap on the section.',
   'ImpactTiers grid: a row of amounts. The default.',
   'ImpactTiers picker: the visitor picks an amount.',
   'CardGrid cards: boxed equal destinations. The default. Class cards. columns 2, 3 or 4; leave columns out for 3.',
@@ -411,7 +414,7 @@ export const DESIGN_LAYOUT_LINES = [
   'Gallery columns: photos keep their own shape, in the same columns. Class gallery-open and gallery-columns. Width and height stay on each image.',
 ]
 
-/** What each shape token, hosted font and current layout does, plus the CSS limits. About 8,400 characters. Later section PRs add one layout line. */
+/** What each shape token, hosted font and current layout does, plus the CSS limits. Later section PRs add one layout line. */
 export function designGuide(): string {
   const stock = defaultBrandDoc()
   const families = HOSTED_FONT_KEYS.map((key) => {
@@ -457,7 +460,7 @@ Do not repeat the same section with the same layout. Do not open every page with
 
 Write the class only. set_component_style prefixes [data-sb-type="Type"] (or [data-sb-plugin] for a plugin). set_block_css prefixes [data-sb-css] on that section. The attribute is added when the type has CSS.
 
-Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery; gallery-open with gallery-mosaic or gallery-columns when the layout is not grid. A mosaic photo is .sk-r1. Quote .quote. Stats .stats; stats-open with stats-plain or stats-band on the section when the layout is not boxes. The figure is .stat-value then .stat-label. CardGrid .cards and .card; cards-plain, cards-overlay or cards-rows when the layout is not cards; .btn on boxed and plain cards, .btn-link on overlay and rows. CallToAction .cta-band; cta-open with cta-split or cta-panel when the layout is not band. The panel also uses sk-center. The heading is h2 and the button is .btn. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo. Team .team on the grid and the list, .team-list on the list, .team-names on names; a grid photo is .sk-r1 and a list photo is .sk-avatar. Testimonials .quotes and .card; quotes-feature or quotes-strip when the layout is not cards; .quote-name on the name; .quote-role on the role; .sk-avatar on a photo. Real quotes only, with permission. Never invent a quote or a name. Timeline .timeline. timeline-line with timeline-steps or timeline-milestones on the section for steps and milestones. timeline-agenda on the section for a programme. The number or dot is .timeline-mark.
+Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split; split-open with split-bleed or split-overlap on the section when the style is not contained. Overlap copy is .split-copy and .sk-fill. Image .figure. Gallery .gallery; gallery-open with gallery-mosaic or gallery-columns when the layout is not grid. A mosaic photo is .sk-r1. Quote .quote. Stats .stats; stats-open with stats-plain or stats-band on the section when the layout is not boxes. The figure is .stat-value then .stat-label. CardGrid .cards and .card; cards-plain, cards-overlay or cards-rows when the layout is not cards; .btn on boxed and plain cards, .btn-link on overlay and rows. CallToAction .cta-band; cta-open with cta-split or cta-panel when the layout is not band. The panel also uses sk-center. The heading is h2 and the button is .btn. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo. Team .team on the grid and the list, .team-list on the list, .team-names on names; a grid photo is .sk-r1 and a list photo is .sk-avatar. Testimonials .quotes and .card; quotes-feature or quotes-strip when the layout is not cards; .quote-name on the name; .quote-role on the role; .sk-avatar on a photo. Real quotes only, with permission. Never invent a quote or a name. Timeline .timeline. timeline-line with timeline-steps or timeline-milestones on the section for steps and milestones. timeline-agenda on the section for a programme. The number or dot is .timeline-mark.
 
 ## CSS
 

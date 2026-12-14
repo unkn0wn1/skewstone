@@ -159,6 +159,8 @@ Call to action's `layout` is `band`, `split` or `panel`, also on version 1. Left
 
 Gallery's `layout` is `grid`, `mosaic` or `columns`, also on version 1. Left out, or set to `grid`, it is the square grid, and a saved page that omits `layout` renders the same HTML as before. `mosaic` keeps the square crop and the first photo spans two by two from 700px. `columns` leaves each photo at its own shape: the picture is drawn without a crop slot, and the image keeps its width and height. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+TextAndImage's `style` is `contained`, `bleed` or `overlap`, also on version 1. Left out, or set to `contained`, the photo stays in the column, and a saved page that omits `style` renders the same HTML as before. `bleed` runs the photo to the edge of the screen. `overlap` puts the copy on a card over the photo; the card uses the surface colour and the ink colour. Left or right stays `layout`. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

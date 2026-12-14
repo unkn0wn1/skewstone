@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedThermometerCss, scopedTimelineCss, scopedGalleryLayoutCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS, darkSectionCss, themeCssFromTokens, GALLERY_LAYOUT_CSS } from '../shared/theme-css'
+import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedGalleryLayoutCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedTextImageStyleCss, scopedThermometerCss, scopedTimelineCss } from '../app/utils/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, GALLERY_LAYOUT_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS, darkSectionCss, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -124,6 +124,18 @@ describe('theme canvas scope', () => {
     expect(unscopedRuleLines(scoped)).toEqual([])
     expect(scoped).toContain('.sb-canvas :where(.cards-plain)')
     expect(scoped).toContain('.sb-canvas .card-label')
+  })
+
+  it('scopes the text and image sheet, with no keyframes', () => {
+    expect(TEXT_IMAGE_STYLE_CSS).not.toContain('@keyframes')
+    expect(TEXT_IMAGE_STYLE_CSS).not.toMatch(/:where\([^)]*,/)
+    const scoped = scopedTextImageStyleCss()
+    expect(scoped).toBe(scopeThemeCss(TEXT_IMAGE_STYLE_CSS))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .split-open')
+    expect(scoped).toContain('.sb-canvas .split-bleed')
+    expect(scoped).toContain('.sb-canvas .split-overlap')
+    expect(scoped).toContain('.sb-canvas :where(.split-open) .split picture')
   })
 
   it('scopes the numbers layout sheet, with no keyframes', () => {

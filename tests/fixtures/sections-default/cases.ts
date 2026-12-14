@@ -1,7 +1,7 @@
 // Inputs for the sections golden. The HTML next to this file is written by
 // scripts/regen-golden.ts. Do not hand-edit those HTML files.
 // Hero mode cases cover the four Hero modes. The sample hero in all-blocks stays a single image.
-import { Hero, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, STARTER_BLOCKS } from '../../../shared/blocks/library'
+import { Hero, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, STARTER_BLOCKS, TextAndImage } from '../../../shared/blocks/library'
 import { emptyPageDoc, type PageDoc } from '../../../shared/page'
 import { DEFAULT_THEME_TOKENS, themeCssFromTokens } from '../../../shared/theme-css'
 import type { EmbedCatalogEntry, MediaCatalogEntry, SiteRenderContext } from '../../../server/services/render'
@@ -408,4 +408,19 @@ export const GALLERY_LAYOUT_CASES: SectionCase[] = [
   { name: 'gallery-columns', doc: galleryPage('b_gallerycols', 'columns'), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES]
+function textImagePage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'TextAndImage', v: 1, props }]
+  return doc
+}
+
+const textImageSample = TextAndImage.sample as Record<string, unknown>
+
+/** One page per text-and-image style. The all-blocks sample stays contained, with no style prop. */
+export const TEXT_IMAGE_STYLE_CASES: SectionCase[] = [
+  { name: 'text-image-contained', doc: textImagePage('b_ticontained', { ...textImageSample, style: 'contained' }), site: sectionSite() },
+  { name: 'text-image-bleed', doc: textImagePage('b_tibleed', { ...textImageSample, style: 'bleed' }), site: sectionSite() },
+  { name: 'text-image-overlap', doc: textImagePage('b_tioverlap', { ...textImageSample, style: 'overlap' }), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES, ...TEXT_IMAGE_STYLE_CASES]

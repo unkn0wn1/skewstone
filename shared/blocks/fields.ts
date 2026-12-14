@@ -53,6 +53,7 @@ function labelize(name: string): string {
     button: 'Button',
     tone: 'Look',
     layout: 'Layout',
+    style: 'Style',
     items: 'Items',
     cards: 'Cards',
     images: 'Photos',
