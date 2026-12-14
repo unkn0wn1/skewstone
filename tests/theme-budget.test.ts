@@ -93,7 +93,7 @@ function padTo(emit: (css: string) => string, target: number): string {
 describe('theme budget', () => {
   it('keeps every built-in sheet inside its own cap, and the page cap is the sum', () => {
     // The shell cap is not STYLE_MAX minus the other allowances. That subtraction would let the shell grow into them.
-    expect(SHELL_CSS_MAX_BYTES).toBe(29836)
+    expect(SHELL_CSS_MAX_BYTES).toBe(29865)
     expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
     expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
     expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2750)
@@ -135,7 +135,7 @@ describe('theme budget', () => {
       THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS,
       'utf8',
     )
-    expect(shell).toBe(29817)
+    expect(shell).toBe(29846)
     expect(blocks).toBe(27097)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
@@ -204,7 +204,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(124010)
+    expect(STYLE_MAX_BYTES).toBe(124039)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 

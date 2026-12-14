@@ -36,9 +36,10 @@
  *  heading rule (104), the framed-photo rule (129), two newlines (one between the rules
  *  and one after) and the longest :root growth past today's values (2, a lifted shadow
  *  and airy spacing). 104 + 129 + 2 + 2 = 237.
- *  A brand with no shape adds nothing, so the shell measurement stays 29817 of 29836. The theme sheet is 85 bytes
- *  longer because the call-to-action band selectors sit in :where() and the accent button rule also matches an
- *  open layout. The 19-byte spare stays.
+ *  A brand with no shape adds nothing, so the shell measurement stays 29846 of 29865. The theme sheet is 114 bytes
+ *  longer than before the band selectors moved into :where(): those wraps, the accent button rule also matching an
+ *  open layout, and --btn-hover on that rule. .btn:hover stays at (0, 2, 0) and reads --btn-hover, so the accent
+ *  button keeps the surface colour and a later (0, 1, 0) rule does not cancel hover. The 19-byte spare stays.
  *  Do not fold the theme layer, the chrome reserve, the focal reserve or the shape
  *  allowance into the shell cap.
  *  SK_PRIMITIVES_CSS is 1203 and CARD_LAYOUT_CSS is 1086. The primitive sheet is
@@ -96,7 +97,7 @@
  *  sheets measure 27097, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
-export const SHELL_CSS_MAX_BYTES = 29836
+export const SHELL_CSS_MAX_BYTES = 29865
 /** Shared primitives (columns, treatments, media ratios, a text link). Exact bytes of SK_PRIMITIVES_CSS. */
 export const PRIMITIVES_CSS_MAX_BYTES = 1203
 /** CardGrid plain, overlay, rows and the label. Exact bytes of CARD_LAYOUT_CSS. */

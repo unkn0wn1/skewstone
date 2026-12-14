@@ -305,7 +305,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .cta-btn, .btn, .btn-secondary { display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:.75rem 1.65rem;border-radius:var(--radius-pill);min-height:48px;font-weight:800;line-height:1.2;transition:background-color .15s, transform .15s;}
 .cta-btn, .btn { background:var(--accent);color:var(--accent-ink);border:0;}
 .btn-secondary { background:var(--surface);color:var(--ink);border:2px solid var(--line);}
-:where(.btn):hover, :where(.cta-btn):hover { background:var(--accent-strong);transform:translateY(-1px);}
+.btn:hover, .cta-btn:hover { background:var(--btn-hover, var(--accent-strong));transform:translateY(-1px);}
 .btn:focus-visible, .cta-btn:focus-visible, .btn-secondary:focus-visible { outline:2px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--paper);}
 .btn:active, .cta-btn:active, .btn-secondary:active { transform:none;}
 .btn-secondary:hover { transform:translateY(-1px);}
@@ -369,7 +369,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 }
 .cta-band { background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)));padding:var(--section-y) 0;text-align:center;}
 :where(.cta-band).tone-accent, .match-banner.tone-primary, .match-banner.tone-accent { background:linear-gradient(165deg, var(--accent), var(--accent-strong));color:var(--accent-ink);}
-:where(.cta-band.tone-accent) a.btn, :where(.cta-open.tone-accent) a.btn, .match-banner.tone-primary a.btn, .match-banner.tone-accent a.btn { background:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised);}
+:where(.cta-band.tone-accent) a.btn, :where(.cta-open.tone-accent) a.btn, .match-banner.tone-primary a.btn, .match-banner.tone-accent a.btn { background:var(--surface);--btn-hover:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised);}
 .faq { display:grid;gap:.75rem;}
 .faq details { background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-tile);padding:.85rem 1rem;}
 .faq summary { cursor:pointer;font-weight:600;}
@@ -1078,7 +1078,9 @@ export type CtaLayout = (typeof CTA_LAYOUTS)[number]
  *  Appended only when a Call to action uses one, so a centred band stays on .cta-band alone.
  *  Both layouts take cta-open. The grid, the type and the panel card are written once against it.
  *  Accent ink and the accent button are the band's rules. :where(.cta-open.tone-accent) a.btn is in that
- *  same rule, so this sheet does not restate them. The band's fill is a gradient; split and panel stay flat,
+ *  same rule, so this sheet does not restate them. That rule also sets --btn-hover to the surface.
+ *  .btn:hover stays at (0, 2, 0) and reads --btn-hover, so the accent button keeps the surface colour
+ *  and every other button still darkens. The band's fill is a gradient; split and panel stay flat,
  *  and the panel paints that flat fill on the card, so those two overrides stay here.
  *  Panel clears the section fill after the tone, so a tone cannot paint the section full-bleed again.
  *  The panel centres its words with .sk-center from the primitive sheet.
