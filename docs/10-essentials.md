@@ -6,7 +6,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 
 **Priority key:** **must** = needed for v1 (a real site cannot go live without it), **nice** = v1 if cheap, otherwise soon after, **later** = after v1.
 
-**GUI key** refers to the left nav in [04-gui.md](04-gui.md): Pages, Site parts, Media, Forms and embeds, Publish history, Brand and Design, Page types (templates), Settings, plus the page editor and the top bar.
+**GUI key** refers to the left nav in [04-gui.md](04-gui.md): Pages, Site parts, Media, Forms and embeds, Publish history, Brand and Design, Sections, Page types (templates), Settings, plus the page editor and the top bar.
 
 ## Content
 

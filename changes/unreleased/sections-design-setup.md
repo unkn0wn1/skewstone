@@ -1,0 +1,1 @@
+- **Sections menu.** Sections sits under Design and setup, with Brand and Design, Page types and Settings. It is no longer under Content. The address stays `/sections`, and editors and up still open it.

@@ -29,8 +29,15 @@ describe('section type helpers', () => {
 
 describe('where the screen lives', () => {
   // .vue files import Nuxt globals, so they are read as text here.
-  it('is a Content item in the main menu, after Site parts, for editors and up', () => {
-    expect(read('app/components/builder/AppShell.vue')).toMatch(/to: '\/site-parts'[^\n]*\n\s*\{ to: '\/sections', label: 'Sections'[^}]*template\.edit/)
+  it('sits in Design and setup, after Brand and Design, for editors and up', () => {
+    const shell = read('app/components/builder/AppShell.vue')
+    const content = shell.slice(shell.indexOf("label: 'Content'"), shell.indexOf("label: 'Review'"))
+    const design = shell.slice(shell.indexOf("label: 'Design and setup'"), shell.indexOf('return all'))
+    expect(shell.match(/to: '\/sections'/g)).toEqual(["to: '/sections'"])
+    expect(content).not.toContain('/sections')
+    expect(design).toMatch(/\{ to: '\/sections', label: 'Sections', icon: 'list', show: can\(actor, 'template\.edit'\) \}/)
+    expect(design.indexOf("to: '/brand'")).toBeLessThan(design.indexOf("to: '/sections'"))
+    expect(design.indexOf("to: '/sections'")).toBeLessThan(design.indexOf("to: '/templates'"))
     expect(read('app/utils/settings-areas.ts')).not.toContain('/settings/components')
   })
 
