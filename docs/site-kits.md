@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-`create_site` takes `kit` (`riverside`, `lumenvale` or `haven`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside`, `lumenvale` and `haven` are the kit keys. Haven is a starter and is not a public demo.
+`create_site` takes `kit` (`riverside`, `lumenvale`, `haven` or `ledger`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven and Ledger are starters and are not public demos.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.
@@ -27,7 +27,7 @@ The format is version 1 (`version: 1`). A kit is data.
 
 `look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside and Lumenvale
 leave it empty, matching the sites as they are today. Haven sets Numbers to `plain`, Testimonials to `feature`, and
-Call to action to the accent tone.
+Call to action to the accent tone. Ledger sets the layouts its pages use.
 
 ## Pictures
 
@@ -37,6 +37,8 @@ created, and the `@key` is replaced then. The same form names an embed (`embed: 
 `credit` stays on the media entry. Riverside's photos are the files in `scripts/demo-media/`. Haven recompresses eight
 of those Unsplash photographs into `scripts/demo-media/haven/`. Lumenvale's pictures are drawn from a palette and a
 seed when the site is created, and its logo is an SVG in the kit. Haven's logo and partner marks are SVG in the kit too.
+Ledger's office photographs are in `scripts/demo-media/ledger/`. It reuses three Riverside portraits. Its logo and
+sample accreditation marks are SVG in the kit.
 
 ## News dates
 
@@ -109,3 +111,24 @@ A logo that is an SVG in the kit is turned into PNG in memory, the same way crea
 `import_kit_media` runs. Artwork is drawn to WebP in memory the same way. A file picture is read from its checkout
 path (`scripts/demo-media/`). The built server looks beside the app, not inside the bundle. Nothing is copied into
 the site's library until `import_kit_media` runs.
+
+## Ledger
+
+Ledger is a starter for a local practice: an accountant, a solicitor, a clinic or a trade. It is not a public demo site.
+The look is calm and compact. Manrope is the heading and the body. The page is cool white with navy ink, one teal accent,
+hairline borders and no card shadow. The header is simple and light, with the placeholder phone number and a Book a call
+button. The footer is light columns. New sections start as a split hero, plain cards in three columns, a split call to
+action, questions in two columns, and a team list.
+
+Prices are examples, written `£—`. Names are "Name Surname". Quotes say "Sample quote". The phone number is 01234 567890.
+The map and the booking form use the sample addresses. The page shows a note, and no frame loads until those samples
+are replaced.
+
+Pages:
+
+- Home `/`
+- Services `/services/`
+- One service `/services/advice/`
+- Prices `/prices/`
+- About `/about/`
+- Contact `/contact/`

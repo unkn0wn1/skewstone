@@ -2012,7 +2012,12 @@ function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: s
       h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'Sample form. Replace your-form before publishing.'), donatePreview(symbol)]),
     ])
   }
-  const note = provider === 'google_maps' ? 'Sample map. Replace it with the organisation map.' : 'Sample form. Replace your-form before publishing.'
+  const note =
+    provider === 'google_maps'
+      ? 'Sample map. Replace it with the organisation map.'
+      : provider === 'calendly'
+        ? 'Sample booking. Replace it with your own address.'
+        : 'Sample form. Replace your-form before publishing.'
   return h('section', { class: 'embed' + backgroundClass(p), id: anchor }, [h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, note)])])
 }
 
