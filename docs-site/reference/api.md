@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **161** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -86,7 +86,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **161** o
 | `GET` | `/manage/sites` | List the sites your owner can open, with their role on each. |
 | `POST` | `/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
-| `POST` | `/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| `POST` | `/soul` | Change the AI personality the builder assistant uses. |
+| `GET` | `/manage/site-voice` | Read the house style for published words. |
+| `POST` | `/site-voice` | Change how published words on this site should sound. |
 | `GET` | `/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | `GET` | `/manage/agent/audit` | List agent audit events on this site, newest first. |
 | `GET` | `/manage/agent/changes` | List every agent change on this site. |

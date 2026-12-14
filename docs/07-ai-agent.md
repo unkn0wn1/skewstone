@@ -93,7 +93,9 @@ This is the one place the agent produces code, and it never reaches the live sit
 
 ## Personality
 
-Admins edit the assistant's voice in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 39,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text or the connection test. An agent token whose owner may manage settings reads it with `get_soul` and updates it with `update_soul`, which applies at once like a save in the builder. Leftover proposals from before direct saves are `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal`.
+Admins edit how the built-in assistant talks in **Settings > AI personality**. A stored `null` means the shipped default. The assistant sees at most 39,000 characters. Comments in the text are stripped, including comments inside fenced code blocks, and are not counted. The personality is added to the assistant and the page-brief writer. It is not added to alt text, the connection test, or outside agents. An agent token whose owner may manage settings reads it with `get_soul` and updates it with `update_soul`, which applies at once like a save in the builder. Leftover proposals from before direct saves are `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal`.
+
+How published words should sound is **Settings > Site voice**: a short house style (at most 1,500 characters) stored on the site settings. Every agent reads it, framed as "write the site's words like this", on `get_site.site_voice` and `sitebuilder://site-voice`. The assistant and the page planner read it as well as the personality. An empty value means no house style has been set. A custom personality is not copied into it. `update_site_voice` uses the same `settings.manage` role as other site settings, and undo restores the previous text.
 
 ## Model and cost
 

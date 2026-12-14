@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { DEFAULT_XAI_MODEL, normaliseAiSettings } from './ai-models'
 import { cloneDraft } from './clone'
+import { SITE_VOICE_MAX_CHARS } from './site-voice'
 import { SOUL_RAW_MAX } from './soul'
 import { choicesSchema } from './choices'
 
@@ -184,6 +185,11 @@ export const siteSettingsSchema = z
       }),
     /** Assistant personality. Null means the shipped default. Changed through PUT /settings/soul, not PATCH /settings. */
     soul: z.string().max(SOUL_RAW_MAX).nullable().default(null),
+    /**
+     * House style for published words. Null means none has been set (agents get a short unset sentence, not soul.md).
+     * Changed through PUT /settings/site-voice, not PATCH /settings.
+     */
+    siteVoice: z.string().max(SITE_VOICE_MAX_CHARS).nullable().default(null),
     mail: z
       .object({
         from: z.string().trim().toLowerCase().max(254).nullable().default(null),

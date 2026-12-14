@@ -34,7 +34,7 @@ export function getSoul(ctx: ServiceCtx): SoulView {
   return view(readSettings(site.settings).soul)
 }
 
-/** Stripped personality for prompts and agents. Empty when the stored text strips to nothing. */
+/** Stripped personality for the built-in assistant and the page planner. Empty when the stored text strips to nothing. */
 export function strippedSoul(ctx: ServiceCtx): string {
   const site = ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()
   return soulForPrompt(site ? readSettings(site.settings).soul : null)

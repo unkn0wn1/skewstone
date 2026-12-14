@@ -33,7 +33,7 @@ import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind,
 import { brandPacks, pages, sites, siteParts } from '../../db/schema'
 import { defaultBrandDoc, type BrandDoc } from '../../../shared/brand'
 import { readBrandDoc } from '../brand'
-import { strippedSoul } from '../soul'
+import { siteVoiceText } from '../site-voice'
 import type { ServiceCtx } from '../context'
 import { audit } from '../audit'
 import { AppError, forbidden, notFound } from '../errors'
@@ -298,7 +298,6 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
   const site = ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()!
   const token = agent.token
   const rules = tokenRules(token)
-  const personality = strippedSoul(ctx)
   return {
     site: { name: site.name, primary_domain: site.primaryDomain, default_locale: site.defaultLocale },
     you: {
@@ -317,12 +316,12 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
       meaning: 'Suggestions, not rules. You act with exactly your owner\'s access, and nothing here is enforced. The person is responsible for what you publish.',
       design: DESIGN_HINT,
     },
+    site_voice: siteVoiceText(ctx),
     design: designState(ctx),
     actions: Object.fromEntries((Object.keys(ACTION_LABELS) as AgentAction[]).map((a) => [a, ACTION_LABELS[a]])),
     default_rate_limits: DEFAULT_LIMITS,
     gateway_version: GATEWAY_VERSION,
     start_here: 'Read sitebuilder://guide/overview once, or use a prompt such as take_a_link_down.',
-    ...(personality ? { personality } : {}),
   }
 }
 

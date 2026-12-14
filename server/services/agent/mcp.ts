@@ -4,7 +4,7 @@
 import type { ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { getSite } from './gateway'
-import { strippedSoul } from '../soul'
+import { siteVoiceText } from '../site-voice'
 import { PROMPTS, RESOURCES, SERVER_INSTRUCTIONS, SERVER_NAME, SERVER_TITLE } from './mcp-docs'
 import { structuredError } from './error-catalog'
 import { canCallOperation, toolGroupOf } from './discovery'
@@ -183,13 +183,13 @@ export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest
       return ok(id, produced)
     }
     case 'resources/list':
-      return ok(id, { resources: [{ uri: 'sitebuilder://you', name: 'you', title: 'Your permissions right now', description: 'Live: what this token may do, its rules and rate limits. The same as get_site.', mimeType: 'application/json' }, { uri: 'sitebuilder://soul', name: 'soul', title: 'Site personality', description: 'The site tone of voice, with comments removed. Read-only. An owner who may manage settings changes it with update_soul (site_admin group). It does not change what this token may do.', mimeType: 'text/markdown' }, ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType }))] })
+      return ok(id, { resources: [{ uri: 'sitebuilder://you', name: 'you', title: 'Your permissions right now', description: 'Live: what this token may do, its rules and rate limits. The same as get_site.', mimeType: 'application/json' }, { uri: 'sitebuilder://site-voice', name: 'site-voice', title: 'Site voice', description: 'How to write this site\'s published words. A content rule, not a permission. Read-only. An owner who may manage settings changes it with update_site_voice (site_admin group).', mimeType: 'text/markdown' }, ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType }))] })
     case 'resources/templates/list':
       return ok(id, { resourceTemplates: [] })
     case 'resources/read': {
       const uri = typeof params.uri === 'string' ? params.uri : ''
       if (uri === 'sitebuilder://you') return ok(id, { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(getSite(ctx, agent), null, 2) }] })
-      if (uri === 'sitebuilder://soul') return ok(id, { contents: [{ uri, mimeType: 'text/markdown', text: strippedSoul(ctx) }] })
+      if (uri === 'sitebuilder://site-voice') return ok(id, { contents: [{ uri, mimeType: 'text/markdown', text: siteVoiceText(ctx) }] })
       const res = RESOURCES.find((r) => r.uri === uri)
       if (!res) return fail(id, -32002, `No resource ${uri}. Use resources/list.`, { uri })
       return ok(id, { contents: [{ uri, mimeType: res.mimeType, text: res.text() }] })

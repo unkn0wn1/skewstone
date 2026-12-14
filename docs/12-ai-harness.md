@@ -194,7 +194,9 @@ Rules:
 
 ## Agent profile
 
-Each site has one **default agent profile**: the base instructions on top of the fixed system prompt (for example "warm, hopeful, never graphic about injuries; UK English"). Admins edit it in **Settings > AI personality**. It cannot override the remit, access checks or tool scoping, which live in the fixed system prompt and the API.
+Each site has one **assistant personality**: how the built-in assistant talks to the person editing the site (for example "warm, hopeful, never graphic about injuries"). Admins edit it in **Settings > AI personality**. It cannot override the remit, access checks or tool scoping, which live in the fixed system prompt and the API. Outside agents do not receive it.
+
+**Site voice** is separate: a short house style for published words (spelling, plain English, words to use or avoid), edited in **Settings > Site voice**. The assistant, the page planner and every outside agent read it. It is a content rule, not a personality and not a permission.
 
 ## Observability
 

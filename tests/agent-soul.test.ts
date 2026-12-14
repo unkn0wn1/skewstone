@@ -36,7 +36,8 @@ describe('update_soul', () => {
     expect(r).toMatchObject({ is_default: false, limit: SOUL_CHAR_LIMIT })
     expect(stored(w)).toBe(text)
     expect(getSoul(w.ctx).text).toBe(text)
-    expect(call(w, 'get_site', {}).personality).toBe(text)
+    expect(call(w, 'get_site', {})).not.toHaveProperty('personality')
+    expect(getSoul(w.ctx).text).toBe(text)
     const e = events(w, 'settings.soul.updated').at(-1)!
     expect(e.actorId).toBe(w.admin.id)
     expect(e.actorType).toBe('agent')

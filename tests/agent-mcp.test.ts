@@ -5,7 +5,8 @@ import { handleRpc, loadTools, parseRpc, toolList, LOAD_TOOLS_MAX_NAMES, type Rp
 import { CORE_MCP_TOOL_NAMES } from '../shared/agent/toolsets'
 import { DESIGN_GUIDE_MAX_CHARS, PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS, designGuide, designLayoutCatalogue } from '../server/services/agent/mcp-docs'
 import { CORE_BLOCKS } from '../shared/blocks/library'
-import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
+import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars, CHARS_PER_TOKEN } from '../shared/agent/context-budget'
+import { SITE_VOICE_BUDGET_TOKENS, SITE_VOICE_MAX_CHARS, siteVoiceForAgents } from '../shared/site-voice'
 import { DESIGN_HINT, getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
 import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, operationAnnotations, toolDescription } from '../server/services/agent/operations'
@@ -73,6 +74,10 @@ describe('the documentation an AI reads', () => {
     expect(RESOURCES.find((r) => r.uri === 'sitebuilder://guide/instructions')!.text()).toBe(SERVER_INSTRUCTIONS)
     const guides = RESOURCES.reduce((n, r) => n + r.text().length, 0)
     expect(guides).toBeLessThan(budgetChars(AGENT_BUDGET_TOKENS.guides))
+    const voice = siteVoiceForAgents('a'.repeat(SITE_VOICE_MAX_CHARS))
+    expect(AGENT_BUDGET_TOKENS.siteVoice).toBe(SITE_VOICE_BUDGET_TOKENS)
+    expect(voice.length).toBeLessThanOrEqual(budgetChars(AGENT_BUDGET_TOKENS.siteVoice))
+    expect(budgetChars(AGENT_BUDGET_TOKENS.siteVoice) - voice.length).toBeLessThan(CHARS_PER_TOKEN)
   })
 
   it('gives every tool the same sections, and says whether it is draft or live', () => {

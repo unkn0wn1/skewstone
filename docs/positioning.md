@@ -61,7 +61,9 @@ This is what makes the power safe.
 
 ## Personality and site voice
 
-Agreed on 14 December. `shared/soul/soul.md` says it tells the builder assistant, the page planner, and any outside agent how the organisation sounds, and the code does that. The assistant gets the stripped text in its system prompt (`server/services/ai-context.ts`). The page planner passes it into the interview (`server/services/page-brief.ts`). Outside agents get it as `get_site.personality` (`server/services/agent/gateway.ts`) and as `sitebuilder://soul` (`server/services/agent/mcp.ts`). Comments are removed. The budget is 39,000 characters, 13,000 tokens (`shared/agent/context-budget.ts`).
+Agreed on 14 December. Until the split, `shared/soul/soul.md` told the builder assistant, the page planner, and any outside agent how the organisation sounds. The assistant got the stripped text in its system prompt (`server/services/ai-context.ts`). The page planner passed it into the interview (`server/services/page-brief.ts`). Outside agents got it as `get_site.personality` (`server/services/agent/gateway.ts`) and as `sitebuilder://soul` (`server/services/agent/mcp.ts`). Comments were removed. The budget was 39,000 characters, 13,000 tokens (`shared/agent/context-budget.ts`).
+
+The split is in place. `soul.md` stays with the assistant and the page planner. Outside agents read `get_site.site_voice` and `sitebuilder://site-voice` instead. There is no alias for the old field or resource.
 
 Split it. `soul.md` is personality: how our assistant talks to the owner. It stays with that assistant and the page planner, which is ours. It does not go to outside agents.
 
@@ -118,7 +120,7 @@ When the caps move, the design guide and `set_block_css` should name the sanitis
 
 After what is on `main`. Smallest proof first.
 
-1. **Site voice.** The small PR, and the first one. `get_site.personality` and `sitebuilder://soul` stop carrying `soul.md`. The builder assistant and the page planner still receive it. A short site-voice field sits beside the design guidance, framed as how to write the site's words. `update_soul` still edits the personality.
+1. **Site voice.** Done. `get_site.personality` and `sitebuilder://soul` no longer carry `soul.md`. The builder assistant and the page planner still receive it. Site voice is `settings.siteVoice` (at most 1,500 characters), read beside the design guidance as `get_site.site_voice` and `sitebuilder://site-voice`, framed as how to write the site's words. `update_site_voice` uses `settings.manage` and can be undone. `update_soul` still edits the personality. A site with no house style gets a short unset sentence. A custom personality is not copied across.
 2. **`validate_kit`.** A read op in a new `kits` group, listed and loaded like the others. Input is a kit document. Output is the kit test's errors, or a clean result. It does not save or create a site.
 3. **Author CSS.** Sanitiser stays. Byte and rule-count refusals on author CSS go. Our sheet allowances stay. Publish measures the page and warns. Update the design guide in the same change.
 4. **`save_site_as_kit`.** Returns the document for a site the caller can read. Nothing is stored, and the live site does not change.

@@ -21,8 +21,10 @@ import { USER_SECRET_NAMES } from '../auth'
 import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
+import { SITE_VOICE_MAX_CHARS } from '../../../shared/site-voice'
 import { SOUL_CHAR_LIMIT, SOUL_RAW_MAX } from '../../../shared/soul'
 import { reason } from './schemas'
+import { getSiteVoice, saveSiteVoice } from '../site-voice'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify, listAudit, jobStatus, listBackups, startBackup } from '../site-admin'
@@ -78,6 +80,7 @@ import {
   setAgentAlertsUndo,
   updateBackupSettingsUndo,
   updateSettingsUndo,
+  updateSiteVoiceUndo,
   updateSoulUndo,
 } from './undo-settings-brand'
 import {
@@ -396,7 +399,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => updateSettings(ctx, actorOf(agent), input.patch),
     summary: 'Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.',
     what: 'Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.',
-    use: 'The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.', not: 'Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).',
+    use: 'The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.', not: 'Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).',
     effect: 'LIVE. Saved at once; a rebuild is queued if public pages change.', returns: 'The settings as get_settings returns them, plus `rebuilding`.',
     hint: HINT_SECURITY,     example: { patch: { seo: { allow_indexing: true } }, reason: 'The owner asked to let search engines index the site.' },
   }),
@@ -458,11 +461,30 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'update_soul', action: 'manage_settings', path: '/soul', input: z.object({ text: z.string().meta({ description: `The full personality text, comments included. Comments are notes for people and are not counted. The assistant sees at most ${SOUL_CHAR_LIMIT.toLocaleString('en-GB')} characters; the raw text can be at most ${SOUL_RAW_MAX.toLocaleString('en-GB')}.`, examples: ['Be warm and brief. Use British spelling.'] }), reason }).strict(),
     undo: updateSoulUndo,
     run: (ctx, agent, input) => { const v = saveSoul(ctx, actorOf(agent), input.text); return { stripped_length: v.strippedLength, limit: v.limit, is_default: v.isDefault } },
-    summary: 'Change the AI personality (tone of voice) the builder assistant uses.',
-    what: 'Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and is read by agents as `get_site.personality`.',
-    use: 'The person asked to change how the assistant sounds.', not: 'You want to change permissions or any other setting.',
+    summary: 'Change the AI personality the builder assistant uses.',
+    what: 'Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and the page planner. Outside agents do not read it.',
+    use: 'The person asked to change how the assistant talks to them.', not: 'You want to change how published words sound (update_site_voice), or permissions.',
     effect: 'LIVE. Saved at once.', returns: '`stripped_length`, `limit`, `is_default`.', hint: ' Not enforced, just good practice: show the person the new text before saving.',
     example: { text: 'Be warm and brief. Use British spelling.', reason: 'The owner asked for a warmer, shorter voice.' },
+    errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
+  }),
+  m({
+    name: 'get_site_voice', action: 'manage_settings', read: true, path: '/manage/site-voice', input: none,
+    run: (ctx, agent) => { need(agent, 'settings.manage', 'read site voice'); return getSiteVoice(ctx) },
+    summary: 'Read the house style for published words.',
+    what: 'The text Settings, Site voice shows, the length and the limit. Empty text means no house style is set. get_site.site_voice and sitebuilder://site-voice are the same words with a short framing line.',
+    use: 'Before update_site_voice, or when the person asks what the published words should sound like.', not: 'You want how the builder assistant talks (get_soul).',
+    returns: '`text`, `limit`, `length`, `isUnset`.', example: {},
+  }),
+  m({
+    name: 'update_site_voice', action: 'manage_settings', path: '/site-voice', input: z.object({ text: z.string().meta({ description: `The house style for published words: spelling, plain English, and words to use or avoid. At most ${SITE_VOICE_MAX_CHARS.toLocaleString('en-GB')} characters. Empty clears it.`, examples: ['British spelling. Say supporters, not donors.'] }), reason }).strict(),
+    undo: updateSiteVoiceUndo,
+    run: (ctx, agent, input) => { const v = saveSiteVoice(ctx, actorOf(agent), input.text); return { length: v.length, limit: v.limit, is_unset: v.isUnset } },
+    summary: 'Change how published words on this site should sound.',
+    what: 'Saves the house style, the same as Settings, Site voice. It applies at once. Every agent, including this one, reads it as get_site.site_voice. It does not change the builder assistant\'s personality.',
+    use: 'The person asked to change spelling, tone or words for the pages visitors read.', not: 'You want to change how the assistant talks to them (update_soul), or permissions.',
+    effect: 'LIVE. Saved at once.', returns: '`length`, `limit`, `is_unset`.', hint: ' Not enforced, just good practice: show the person the new text before saving.',
+    example: { text: 'British spelling. Say supporters, not donors.', reason: 'The owner asked for this house style.' },
     errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
   }),
   m({
@@ -527,8 +549,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'get_soul', action: 'manage_settings', read: true, path: '/manage/soul', input: none,
     run: (ctx, agent) => { need(agent, 'settings.manage', 'read the AI personality'); return getSoul(ctx) },
     summary: 'Read the full AI personality, comments included.',
-    what: 'The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.',
-    use: 'Before update_soul, or when the person asks what the personality says, including the comments.', not: 'You only need the stripped voice the assistant uses (get_site.personality).',
+    what: 'The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. Outside agents do not receive this text.',
+    use: 'Before update_soul, or when the person asks what the personality says, including the comments.', not: 'You want how published words should sound (get_site.site_voice or sitebuilder://site-voice).',
     returns: '`text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.', example: {},
   }),
   m({
@@ -1076,13 +1098,13 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'list_memory', action: 'manage_memory', read: true, path: '/manage/memory', input: none,
     run: (ctx, agent) => ({ items: listMemory(ctx, actorOf(agent)) }),
-    summary: 'List the assistant\'s saved memory (site and the owner\'s own).', what: 'Returns the short notes the builder assistant keeps about this site and its owner.', use: 'The person asks what the assistant remembers.', not: 'You want the personality (get_site).', returns: '`items`.', example: {},
+    summary: 'List the assistant\'s saved memory (site and the owner\'s own).', what: 'Returns the short notes the builder assistant keeps about this site and its owner.', use: 'The person asks what the assistant remembers.', not: 'You want site voice (get_site) or the personality (get_soul).', returns: '`items`.', example: {},
   }),
   m({
     name: 'add_memory', aliases: ['remember'], action: 'manage_memory', path: '/manage/memory/add', input: I.addMemory,
     undo: addMemoryUndo,
     run: (ctx, agent, input) => ({ entry: addMemory(ctx, actorOf(agent), { scope: input.scope, text: input.text }) }),
-    summary: 'Save a short note in the assistant\'s memory.', what: 'Saves a note of up to 300 characters. Site notes need an admin owner.', use: 'The person asked you to remember something for the assistant.', not: 'It is a personality instruction (update_soul).',
+    summary: 'Save a short note in the assistant\'s memory.', what: 'Saves a note of up to 300 characters. Site notes need an admin owner.', use: 'The person asked you to remember something for the assistant.', not: 'It is how the assistant talks (update_soul) or how published words should sound (update_site_voice).',
     effect: 'LIVE. Saved at once; the assistant reads it from now on.', returns: '`entry`.', example: { scope: 'site', text: 'We say "supporters", not "donors".', reason: 'The owner asked to remember this.' },
   }),
   m({
