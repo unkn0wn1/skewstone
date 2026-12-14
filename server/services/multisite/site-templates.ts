@@ -1,6 +1,6 @@
 // A new site from a kit. Provisioning runs first (slug, files, first admin, built-in address). The kit is applied
 // next and published, and only then is the site visible. A failure in either step discards the site and keeps a tombstone.
-// `riverside` and `lumenvale` are the kit keys (see SITE_KIT_ALIASES).
+// The kit keys are the ones in SITE_KITS. `riverside` and `lumenvale` are also the old template names (see SITE_KIT_ALIASES).
 import type Database from 'better-sqlite3'
 import { resolveSiteKit, unknownKitMessage } from '../../../shared/kits'
 import type { ServiceCtx } from '../context'

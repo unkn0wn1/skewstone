@@ -1,4 +1,4 @@
-// create_site with a kit. content false is the look only. riverside and lumenvale are the kit keys.
+// create_site with a kit. content false is the look only. The kit keys are the ones in SITE_KITS.
 import { and, eq } from 'drizzle-orm'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -25,8 +25,9 @@ let pool: SitePool
 let host: ActingAs
 
 describe('kit names', () => {
-  it('keeps riverside and lumenvale as the names a caller may pass', () => {
-    expect(unknownKitMessage('haven')).toBe('There is no kit called "haven". Kits: riverside, lumenvale.')
+  it('names every kit, and keeps the old template names', () => {
+    expect(unknownKitMessage('missing')).toBe('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
+    expect(resolveSiteKit('haven')?.key).toBe('haven')
     for (const alias of ['riverside', 'lumenvale'] as const) {
       expect(resolveSiteKit(alias)?.key).toBe(SITE_KITS[SITE_KIT_ALIASES[alias]].key)
     }
@@ -121,8 +122,8 @@ describe('create_site from a kit', () => {
     const { secret } = createAgentToken(f.ctx, host, { name: 'Host' })
     const agent = authenticateAgent(f.ctx, secret, null)
     const before = siteCount()
-    expect(() => callOperation(f.ctx, agent, 'create_site', { name: 'Haven', kit: 'haven', reason: REASON })).toThrow('There is no kit called "haven". Kits: riverside, lumenvale.')
-    expect(() => invoke(f.ctx, guiPrincipal(host), 'create_site', { name: 'Haven', kit: 'haven' })).toThrow('There is no kit called "haven". Kits: riverside, lumenvale.')
+    expect(() => callOperation(f.ctx, agent, 'create_site', { name: 'Nowhere', kit: 'missing', reason: REASON })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
+    expect(() => invoke(f.ctx, guiPrincipal(host), 'create_site', { name: 'Nowhere', kit: 'missing' })).toThrow('There is no kit called "missing". Kits: riverside, lumenvale, haven.')
     expect(siteCount()).toBe(before)
   })
 })

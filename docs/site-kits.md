@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-`create_site` takes `kit` (`riverside` or `lumenvale`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the kit keys.
+`create_site` takes `kit` (`riverside`, `lumenvale` or `haven`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside`, `lumenvale` and `haven` are the kit keys. Haven is a starter and is not a public demo.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.
@@ -26,15 +26,17 @@ The format is version 1 (`version: 1`). A kit is data.
 ```
 
 `look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside and Lumenvale
-leave it empty, matching the sites as they are today.
+leave it empty, matching the sites as they are today. Haven sets Numbers to `plain`, Testimonials to `feature`, and
+Call to action to the accent tone.
 
 ## Pictures
 
 A section names a picture with `@key`, for example `{ media: '@hero', alt: '…' }`. The id is assigned when the site is
 created, and the `@key` is replaced then. The same form names an embed (`embed: '@donate'`).
 
-`credit` stays on the media entry. Riverside's photos are the files in `scripts/demo-media/`. Lumenvale's pictures are
-drawn from a palette and a seed when the site is created, and its logo is an SVG in the kit.
+`credit` stays on the media entry. Riverside's photos are the files in `scripts/demo-media/`. Haven recompresses eight
+of those Unsplash photographs into `scripts/demo-media/haven/`. Lumenvale's pictures are drawn from a palette and a
+seed when the site is created, and its logo is an SVG in the kit. Haven's logo and partner marks are SVG in the kit too.
 
 ## News dates
 
@@ -55,6 +57,21 @@ The two demo kits also record what those sites already did:
 A kit is checked before it is trusted: it parses with `siteKitSchema`, every page passes `validatePageDoc` against the
 block registry, the brand passes `brandDocSchema` with no contrast warnings, and the header and footer pass the
 site-part schemas. Every page renders under the page CSS cap.
+
+## Haven
+
+Haven is a starter for a local charity. It is its own kit, with generic words and sample photos. Riverside keeps its
+current look and content. The type is Source Serif 4 for headings and Atkinson Hyperlegible for body text, on warm
+paper with a terracotta accent and a gold highlight. The header is centred and light. The footer is dark, in columns.
+The opening is a tall cover. Cards are boxed, with photos. Numbers are plain. A quote is one large quote, and the
+partner marks sit under it. The donation form, the map and the volunteer form are samples: the page shows the words,
+and no third-party script or frame loads until those samples are replaced. Its photos are files under
+`scripts/demo-media/haven/`. `get_site_kit` names them in `uploads` (key, filename, alt, focal, credit, bytes).
+`import_kit_media` reads those files. The reply does not include the picture bytes. The logo and partner marks are
+SVG in the kit, and `import_kit_media` turns them into PNG.
+
+Pages: Home (`/`), About (`/about`), Get help (`/get-help`), Give (`/give`), Volunteer (`/volunteer`), Stories
+(`/stories`) and one story (`/stories/sample`).
 
 ## An existing site
 
