@@ -1,43 +1,22 @@
-// Lighthouse CI for the published Riverside demo, Haven, Ledger, Atelier and Gather (mobile, 3 runs, median).
-const origin = process.env.SITE_QUALITY_ORIGIN ?? 'http://127.0.0.1:4173'
-const havenOrigin = process.env.SITE_QUALITY_HAVEN_ORIGIN ?? 'http://127.0.0.1:4175'
-const ledgerOrigin = process.env.SITE_QUALITY_LEDGER_ORIGIN ?? 'http://127.0.0.1:4176'
-const gather = process.env.SITE_QUALITY_GATHER_ORIGIN ?? 'http://127.0.0.1:4177'
-const atelierOrigin = process.env.SITE_QUALITY_ATELIER_ORIGIN ?? 'http://127.0.0.1:4178'
+// Lighthouse CI for the published sites (mobile, 3 runs, median).
+// URLs come from the manifest scripts/site-quality-serve.ts writes. Each site's `lighthouse` list is the pages that run collects.
+const { readFileSync } = require('node:fs')
+
+const manifestPath = process.env.SITE_QUALITY_MANIFEST ?? '.data/site-quality/manifest.json'
+/** @type {{ origin: string, lighthouse: string[] }[]} */
+let sites
+try {
+  sites = JSON.parse(readFileSync(manifestPath, 'utf8'))
+} catch (err) {
+  throw new Error(`Site-quality manifest not found at ${manifestPath}. Run: npx tsx scripts/site-quality-serve.ts\n${err}`)
+}
+if (!Array.isArray(sites)) throw new Error(`${manifestPath} is not a site-quality manifest.`)
 
 /** @type {import('@lhci/cli').Config} */
 module.exports = {
   ci: {
     collect: {
-      url: [
-        `${origin}/`,
-        `${origin}/about/`,
-        `${origin}/stories/`,
-        `${origin}/give-food/`,
-        `${havenOrigin}/`,
-        `${havenOrigin}/about/`,
-        `${havenOrigin}/get-help/`,
-        `${havenOrigin}/give/`,
-        `${havenOrigin}/volunteer/`,
-        `${havenOrigin}/stories/`,
-        `${havenOrigin}/stories/sample/`,
-        `${ledgerOrigin}/`,
-        `${ledgerOrigin}/services/`,
-        `${ledgerOrigin}/services/advice/`,
-        `${ledgerOrigin}/prices/`,
-        `${ledgerOrigin}/about/`,
-        `${ledgerOrigin}/contact/`,
-        `${atelierOrigin}/`,
-        `${atelierOrigin}/work/`,
-        `${atelierOrigin}/work/sample/`,
-        `${atelierOrigin}/studio/`,
-        `${atelierOrigin}/contact/`,
-        `${gather}/`,
-        `${gather}/whats-on/`,
-        `${gather}/whats-on/sample-event/`,
-        `${gather}/hire/`,
-        `${gather}/join/`,
-      ],
+      url: sites.flatMap((site) => site.lighthouse.map((path) => new URL(path, site.origin).href)),
       numberOfRuns: 3,
       settings: {
         formFactor: 'mobile',

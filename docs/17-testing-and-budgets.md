@@ -20,7 +20,7 @@ CI runs everything except live-model evals on every pull request. Live evals run
 
 ## Performance budgets (public pages)
 
-Measured on the sample pages for every theme, on Lighthouse's mobile profile. CI fails the build if a budget is broken.
+Measured on the sample pages for every theme, on Lighthouse's mobile profile. CI fails the build if a budget is broken. The published-site job takes its pages from the kits: `scripts/site-quality-serve.ts` publishes every starter in `SITE_KITS`, serves the seeded Riverside demo and the default-theme Lumenvale site as well, and writes `.data/site-quality/manifest.json`. Lighthouse and the published-page axe run read that file. A new kit needs no change to the workflow.
 
 | Measure | Budget |
 | --- | --- |

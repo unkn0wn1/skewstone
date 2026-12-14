@@ -641,7 +641,7 @@ See section 10.
 
 ### V. The four kits (PRs 23–26)
 
-- **Contents of each PR:** the kit data, its photos and credits, house variants, and its demo pages added to `lighthouserc.cjs` and the a11y spec.
+- **Contents of each PR:** the kit data, its photos and credits, and house variants. The published-site quality job reads `SITE_KITS` and each kit's pages. Do not add URLs to `lighthouserc.cjs` or the a11y spec.
 - **Gates:** Lighthouse at least 0.95 on mobile, and no serious or critical axe findings.
 - **Size:** M each.
 
@@ -697,7 +697,7 @@ The format is plain data, with no functions, in `shared/kits/`: `schema.ts` (`si
 
 ### 10.2 Validation (one test per kit)
 
-The kit parses with `siteKitSchema`. Every page passes `validatePageDoc` against the registry, so a kit cannot drift from a block schema. The brand passes `brandDocSchema` with no contrast warnings. Header and footer pass the site-part schemas. Every page renders through `renderPageHtml` under the cap, and the a11y and Lighthouse jobs cover each kit's demo pages.
+The kit parses with `siteKitSchema`. Every page passes `validatePageDoc` against the registry, so a kit cannot drift from a block schema. The brand passes `brandDocSchema` with no contrast warnings. Header and footer pass the site-part schemas. Every page renders through `renderPageHtml` under the cap, and the a11y and Lighthouse jobs cover each kit's demo pages. Those jobs read the page list from the kit. A new kit does not edit the workflow.
 
 ### 10.3 Applying a kit
 

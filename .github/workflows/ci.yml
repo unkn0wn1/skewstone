@@ -24,6 +24,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 10
       - run: npm run typecheck
       - run: npx vitest run
 
@@ -40,6 +41,7 @@ jobs:
           cache-dependency-path: docs-site/package-lock.json
       # Only the docs site is installed, so this fails if the build needs generated .nuxt files.
       - run: npm ci --prefix docs-site
+        timeout-minutes: 10
       - run: npm --prefix docs-site run build
       - run: test ! -d .nuxt
 
@@ -54,6 +56,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 10
       - run: npm run test:api
 
   e2e:
@@ -67,6 +70,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        timeout-minutes: 10
       # Layout specs measure text; Noto matches the fonts the specs were written against (the runner default is DejaVu).
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core
       - run: npm run build
@@ -93,85 +97,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Build the seeded demo static site
-        id: golden
-        run: SITEBUILDER_DEMO_ROOT=.data/site-quality npm run demo:golden
-      - name: Publish the Haven kit
-        run: npx tsx scripts/publish-kit.ts haven .data/site-quality/haven
-      - name: Publish the Ledger kit
-        run: npx tsx scripts/publish-kit.ts ledger .data/site-quality/ledger
-      - name: Publish the Atelier kit
-        run: npx tsx scripts/publish-kit.ts atelier .data/site-quality/atelier
-      - name: Publish the Gather kit
-        run: npx tsx scripts/publish-kit.ts gather .data/site-quality/gather
-      - name: Serve the published sites
+        timeout-minutes: 10
+      - name: Publish and serve the sites
         id: serve
-        run: |
-          PORT=4173 \
-            SITEBUILDER_SITE_ROOT=.data/site-quality/golden/site/current \
-            SITEBUILDER_MEDIA_DIR=.data/site-quality/golden/media \
-            node scripts/serve-published.mjs > serve-published.log 2>&1 &
-          mapfile -t corps < <(find .data/site-quality/golden/sites -mindepth 1 -maxdepth 1 -type d)
-          if [ "${#corps[@]}" -ne 1 ]; then echo "expected one default-theme site under golden/sites"; printf '%s\n' "${corps[@]-}"; exit 1; fi
-          PORT=4174 \
-            SITEBUILDER_SITE_ROOT="${corps[0]}/current" \
-            SITEBUILDER_MEDIA_DIR="${corps[0]}/media" \
-            node scripts/serve-published.mjs > serve-default.log 2>&1 &
-          PORT=4175 \
-            SITEBUILDER_SITE_ROOT=.data/site-quality/haven/site/current \
-            SITEBUILDER_MEDIA_DIR=.data/site-quality/haven/media \
-            node scripts/serve-published.mjs > serve-haven.log 2>&1 &
-          PORT=4176 \
-            SITEBUILDER_SITE_ROOT=.data/site-quality/ledger/site/current \
-            SITEBUILDER_MEDIA_DIR=.data/site-quality/ledger/media \
-            node scripts/serve-published.mjs > serve-ledger.log 2>&1 &
-          PORT=4177 \
-            SITEBUILDER_SITE_ROOT=.data/site-quality/gather/site/current \
-            SITEBUILDER_MEDIA_DIR=.data/site-quality/gather/media \
-            node scripts/serve-published.mjs > serve-gather.log 2>&1 &
-          PORT=4178 \
-            SITEBUILDER_SITE_ROOT=.data/site-quality/atelier/site/current \
-            SITEBUILDER_MEDIA_DIR=.data/site-quality/atelier/media \
-            node scripts/serve-published.mjs > serve-atelier.log 2>&1 &
-          for i in $(seq 1 60); do
-            curl -fs -o /dev/null http://127.0.0.1:4173/ && curl -fs -o /dev/null http://127.0.0.1:4174/ && curl -fs -o /dev/null http://127.0.0.1:4175/ && curl -fs -o /dev/null http://127.0.0.1:4176/ && curl -fs -o /dev/null http://127.0.0.1:4177/ && curl -fs -o /dev/null http://127.0.0.1:4178/ && exit 0
-            sleep 1
-          done
-          echo '--- showcase ---'; cat serve-published.log
-          echo '--- default ---'; cat serve-default.log
-          echo '--- haven ---'; cat serve-haven.log
-          echo '--- ledger ---'; cat serve-ledger.log
-          echo '--- gather ---'; cat serve-gather.log
-          echo '--- atelier ---'; cat serve-atelier.log
-          exit 1
+        run: npx tsx scripts/site-quality-serve.ts
       - name: Lighthouse CI
         id: lhci
         run: npm run lhci
-        env:
-          SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
-          SITE_QUALITY_HAVEN_ORIGIN: http://127.0.0.1:4175
-          SITE_QUALITY_LEDGER_ORIGIN: http://127.0.0.1:4176
-          SITE_QUALITY_GATHER_ORIGIN: http://127.0.0.1:4177
-          SITE_QUALITY_ATELIER_ORIGIN: http://127.0.0.1:4178
       # Still run when LHCI fails so both checks report; skip only if cancelled or the site never came up.
       - name: axe on published pages
         if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
         run: npm run test:a11y
-        env:
-          SITE_QUALITY_ORIGIN: http://127.0.0.1:4173
-          SITE_QUALITY_DEFAULT_ORIGIN: http://127.0.0.1:4174
-          SITE_QUALITY_HAVEN_ORIGIN: http://127.0.0.1:4175
-          SITE_QUALITY_LEDGER_ORIGIN: http://127.0.0.1:4176
-          SITE_QUALITY_GATHER_ORIGIN: http://127.0.0.1:4177
-          SITE_QUALITY_ATELIER_ORIGIN: http://127.0.0.1:4178
       - if: failure()
         run: |
-          tail -n 200 serve-published.log || true
-          tail -n 200 serve-default.log || true
-          tail -n 200 serve-haven.log || true
-          tail -n 200 serve-ledger.log || true
-          tail -n 200 serve-gather.log || true
-          tail -n 200 serve-atelier.log || true
+          for log in .data/site-quality/logs/*.log; do
+            echo "--- $log ---"
+            tail -n 200 "$log" || true
+          done
       - name: Upload Lighthouse reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
