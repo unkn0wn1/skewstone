@@ -1,4 +1,4 @@
-// Kit photos are resolved from the app root, never from the process working directory.
+// Kit photos are resolved from the app root. The working directory is only the last candidate.
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -46,6 +46,18 @@ describe('app root', () => {
     expect(resolveAppRoot('/', image, '/missing')).toBe(image)
   })
 
+  it('uses the checkout when the bundle url and /app both miss the photos', () => {
+    const checkout = mkdtempSync(join(tmpdir(), 'sb-checkout-cwd-'))
+    mkdirSync(join(checkout, 'scripts/demo-media'), { recursive: true })
+    const away = mkdtempSync(join(tmpdir(), 'sb-cwd-empty-'))
+    const image = mkdtempSync(join(tmpdir(), 'sb-image-empty-'))
+    expect(resolveAppRoot('/', undefined, image, checkout)).toBe(checkout)
+    expect(() => resolveAppRoot('/', undefined, image, away)).toThrow(/scripts\/demo-media/)
+    const imageWith = mkdtempSync(join(tmpdir(), 'sb-image-wins-'))
+    mkdirSync(join(imageWith, 'scripts/demo-media'), { recursive: true })
+    expect(resolveAppRoot('/', undefined, imageWith, checkout)).toBe(imageWith)
+  })
+
   it('uses SITEBUILDER_APP_ROOT when it contains the demo photos', () => {
     const root = mkdtempSync(join(tmpdir(), 'sb-app-root-env-'))
     mkdirSync(join(root, 'scripts/demo-media'), { recursive: true })
@@ -75,7 +87,7 @@ describe('app root', () => {
     }
   })
 
-  it('server kit, plugin and version lookups do not use the working directory', () => {
+  it('kit, plugin and version lookups do not read the working directory themselves', () => {
     const files = [
       'server/services/kits/apply.ts',
       'server/services/kits/read.ts',
@@ -83,11 +95,13 @@ describe('app root', () => {
       'server/services/install.ts',
       'server/db/migrations-fs.ts',
       'shared/plugins/semver.ts',
-      'shared/app-root.ts',
     ]
     for (const file of files) {
       const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
       expect(src, file).not.toMatch(/process\.cwd\s*\(/)
     }
+    const root = readFileSync(new URL('../shared/app-root.ts', import.meta.url), 'utf8')
+    expect(root.match(/process\.cwd\s*\(/g)).toEqual(['process.cwd('])
+    expect(root.indexOf('hasMarker(imageRoot)')).toBeLessThan(root.indexOf('hasMarker(cwd)'))
   })
 })
