@@ -8,7 +8,7 @@ import { currentSandbox } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
 import { AppError } from '../services/errors'
 import { installSessionIdentity } from '../services/multisite/install-sessions'
-import { mayUseBuilder, principalOnSite, resolveActor } from '../services/multisite/principal'
+import { principalOnSite, resolveActor } from '../services/multisite/principal'
 import { ensurePerson } from '../services/multisite/sites'
 import { useMultisite } from '../services/multisite/state'
 import { SESSION_COOKIE } from '../utils/api'
@@ -46,7 +46,8 @@ export default defineEventHandler((event) => {
       const actor = identity ? principalOnSite(ms.install, identity.id, ctx.siteId) : null
       if (!actor) {
         // Signed in, but with no role on this site. Only the session reads (/auth/me, /sites) use this; every other route still sees no actor.
-        if (identity && mayUseBuilder(ms.install, identity.id)) event.context.identity = { id: identity.id, name: identity.name, email: identity.email }
+        // Any active signed-in identity, even one on no site yet: the session reads (/auth/me, /sites) answer for them.
+        if (identity) event.context.identity = { id: identity.id, name: identity.name, email: identity.email }
         return siteRoute ? hidden() : undefined
       }
       // Keep the site file's people row in step, so foreign keys (created_by, author) hold for anyone acting here.

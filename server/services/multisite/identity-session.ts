@@ -12,12 +12,17 @@ export function identityOf(context: Record<string, unknown>): SessionIdentity | 
   return context.identity as SessionIdentity | undefined
 }
 
+export const NO_SITES_MESSAGE = "You're signed in, but you haven't been added to any sites yet. Ask an operator or a site admin to add you."
+
 export function identitySession(who: SessionIdentity, host: string | null | undefined) {
   const ms = useMultisite()
+  const sites = ms ? sitesFor(ms.install, who.id, false) : []
   return {
     user: { id: who.id, name: who.name, email: who.email, role: 'none' as const, isOperator: false },
     site: null,
-    sites: ms ? sitesFor(ms.install, who.id, false) : [],
+    sites,
+    // Signed in, but on no site: the builder shows this instead of an error or a site.
+    noSitesMessage: sites.length ? null : NO_SITES_MESSAGE,
     landing: ms ? landingSlug(ms.install, who.id, false, host, ms.rootDomain) : null,
   }
 }

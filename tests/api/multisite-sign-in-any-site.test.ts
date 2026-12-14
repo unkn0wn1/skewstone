@@ -92,11 +92,19 @@ describe('one sign-in for every site', () => {
     expect((await c.get('/s/depot/pages')).status).toBe(404)
   })
 
-  it('says why, rather than 401, when the account is on no site at all', async () => {
+  it('signs in an account that is on no site at all, and says so instead of failing', async () => {
     for (const slug of ['harbour', 'canal']) expect((await m.op.patch('/s/' + slug + '/users/' + id, { status: 'deactivated' })).status).toBe(200)
-    const r = await new Client(m.server.baseUrl).post('/auth/login', { email: EMAIL, password: PASSWORD })
-    expect(r.status).toBe(403)
-    expect(r.body.error.message).toMatch(/not on any site/)
+    const c = new Client(m.server.baseUrl)
+    const r = await c.post('/auth/login', { email: EMAIL, password: PASSWORD })
+    expect(r.status).toBe(200)
+    const me = await c.get('/auth/me')
+    expect(me.status).toBe(200)
+    expect(me.body.user).toMatchObject({ id, email: EMAIL })
+    expect(me.body.sites).toEqual([])
+    expect(me.body.noSitesMessage).toBe("You're signed in, but you haven't been added to any sites yet. Ask an operator or a site admin to add you.")
+    // Signed in, but still no way into any site.
+    expect([401, 403]).toContain((await c.get('/users')).status)
+    expect((await c.get('/s/harbour/pages')).status).toBe(404)
     // A wrong password is still the ordinary 401.
     expect((await new Client(m.server.baseUrl).post('/auth/login', { email: EMAIL, password: 'wrong-password-entirely' })).status).toBe(401)
   })
