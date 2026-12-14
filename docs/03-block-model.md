@@ -157,6 +157,8 @@ Timeline is a core section on version 1. `layout` is `steps` (numbered, and the 
 
 Call to action's `layout` is `band`, `split` or `panel`, also on version 1. Left out, or set to `band`, it is the centred band, and a saved page that omits `layout` renders the same HTML as before. `split` puts the heading beside the button. `panel` draws an inset card. The button stays at least 48px tall and the heading stays an `h2` in every layout. `tone` still colours the band, the split and the card. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
 
+Gallery's `layout` is `grid`, `mosaic` or `columns`, also on version 1. Left out, or set to `grid`, it is the square grid, and a saved page that omits `layout` renders the same HTML as before. `mosaic` keeps the square crop and the first photo spans two by two from 700px. `columns` leaves each photo at its own shape: the picture is drawn without a crop slot, and the image keeps its width and height. A person sets this in the inspector and an agent sets it with `edit_component`; both go through the same page ops, and the change is a draft that can be undone.
+
 ## Open questions
 
 - How are reusable sections (for example the same donate panel on many pages) handled? Likely a site-part-like record referenced by id, after v1.

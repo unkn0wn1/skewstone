@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens, GALLERY_LAYOUT_CSS } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -299,6 +299,9 @@ function widthsForMedia(entry: MediaCatalogEntry | undefined, cropRatio?: string
 // 1160px is the viewport where the 70rem wrap, plus two 1.25rem gutters, stops growing.
 const HERO_SIZES = '100vw'
 const GRID_SIZES = '(min-width: 1160px) 364px, (min-width: 1024px) 33vw, (min-width: 700px) 50vw, 100vw'
+// The first mosaic photo spans two of those columns from 700px. 744 is two 364px columns plus the 16px gap.
+// Below 700px the span stays 1, so the last clause is the full column.
+const MOSAIC_LEAD_SIZES = '(min-width: 1160px) 744px, (min-width: 1024px) 66vw, (min-width: 700px) calc(100vw - 2.5rem), 100vw'
 const HALF_SIZES = '(min-width: 1160px) 560px, (min-width: 700px) 50vw, 100vw'
 const CARD_COL4_SIZES = '(min-width: 1160px) 270px, (min-width: 1024px) 25vw, (min-width: 700px) 50vw, 100vw'
 const CARD_ROW_SIZES = '(min-width: 700px) 192px, 100vw'
@@ -398,6 +401,22 @@ function ctaUsesLayoutSheet(props: Record<string, unknown>): boolean {
 /** The inset panel centres its words with .sk-center. Split does not use a primitive. */
 function ctaUsesPrimitives(props: Record<string, unknown>): boolean {
   return ctaLayoutName(props) === 'panel'
+}
+
+type GalleryLayoutName = 'grid' | 'mosaic' | 'columns'
+
+function galleryLayoutName(props: Record<string, unknown>): GalleryLayoutName {
+  return props.layout === 'mosaic' || props.layout === 'columns' ? props.layout : 'grid'
+}
+
+/** True when a Gallery uses mosaic or columns. `grid`, and a missing layout, do not. */
+function galleryUsesLayoutSheet(props: Record<string, unknown>): boolean {
+  return galleryLayoutName(props) !== 'grid'
+}
+
+/** True when a mosaic Gallery uses .sk-r1 from the shared primitives. Columns do not. */
+function galleryUsesPrimitives(props: Record<string, unknown>): boolean {
+  return galleryLayoutName(props) === 'mosaic'
 }
 
 function cardGridClass(props: Record<string, unknown>): string {
@@ -1111,9 +1130,14 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       )
     case 'Gallery': {
       const images = (p.images as ImageRef[] | undefined) ?? []
+      const layout = galleryLayoutName(p)
       return wrapSection([
         p.heading ? h('h2', String(p.heading)) : null,
-        h('div', { class: 'gallery' }, images.map((img) => pictureVNode(img, site, bag, { slot: { width: 800, height: 800 }, sizes: GRID_SIZES }))),
+        h('div', { class: layout === 'grid' ? 'gallery' : `gallery gallery-open gallery-${layout}` }, images.map((img, index) => {
+          if (layout === 'columns') return pictureVNode(img, site, bag, { sizes: GRID_SIZES })
+          if (layout === 'mosaic') return pictureVNode(img, site, bag, { slot: { width: 800, height: 800 }, class: 'sk-r1', sizes: index === 0 ? MOSAIC_LEAD_SIZES : GRID_SIZES })
+          return pictureVNode(img, site, bag, { slot: { width: 800, height: 800 }, sizes: GRID_SIZES })
+        })),
       ], p)
     }
     case 'Quote':
@@ -2744,7 +2768,7 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
@@ -2752,6 +2776,7 @@ export async function renderPageHtml(input: {
   const testimonialsCss = doc.blocks.some((block) => block.type === 'Testimonials') ? TESTIMONIALS_CSS : ''
   const timelineCss = doc.blocks.some((block) => block.type === 'Timeline') ? TIMELINE_CSS : ''
   const ctaLayoutCss = doc.blocks.some((block) => block.type === 'CallToAction' && ctaUsesLayoutSheet(block.props as Record<string, unknown>)) ? CTA_LAYOUT_CSS : ''
+  const galleryLayoutCss = doc.blocks.some((block) => block.type === 'Gallery' && galleryUsesLayoutSheet(block.props as Record<string, unknown>)) ? GALLERY_LAYOUT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2762,7 +2787,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

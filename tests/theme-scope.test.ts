@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedThermometerCss, scopedTimelineCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS, darkSectionCss, themeCssFromTokens } from '../shared/theme-css'
+import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedThermometerCss, scopedTimelineCss, scopedGalleryLayoutCss } from '../app/utils/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS, darkSectionCss, themeCssFromTokens, GALLERY_LAYOUT_CSS } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -196,5 +196,17 @@ describe('theme canvas scope', () => {
     expect(scoped).toContain('.sb-canvas .quotes')
     expect(scoped).toContain('.sb-canvas .quotes-feature')
     expect(scoped).toContain('.sb-canvas .quotes-strip')
+  })
+
+  it('scopes the gallery layout sheet, with no keyframes', () => {
+    expect(GALLERY_LAYOUT_CSS).not.toContain('@keyframes')
+    const scoped = scopedGalleryLayoutCss()
+    expect(scoped).toBe(scopeThemeCss(GALLERY_LAYOUT_CSS))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .gallery-open')
+    expect(scoped).toContain('.sb-canvas .gallery-mosaic')
+    expect(scoped).toContain('.sb-canvas :where(.gallery-open)')
+    expect(scoped).toContain('.sb-canvas .gallery-columns picture')
+    expect(scoped).toContain('.sb-canvas .gallery-columns img')
   })
 })

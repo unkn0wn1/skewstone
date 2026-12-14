@@ -1,5 +1,5 @@
 // Scope the public theme so it only paints the canvas, not the builder chrome.
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS } from '#shared/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS, GALLERY_LAYOUT_CSS } from '#shared/theme-css'
 
 export const CANVAS_SCOPE = 'sb-canvas'
 
@@ -102,6 +102,11 @@ export function scopedDarkSectionCss(css: string): string {
 /** Numbers layout rules for the editor frame, scoped so they paint only inside .sb-canvas. */
 export function scopedStatsLayoutCss(): string {
   return scopeThemeCss(STATS_LAYOUT_CSS)
+}
+
+/** Gallery mosaic and columns for the editor frame, scoped so they paint only inside .sb-canvas. */
+export function scopedGalleryLayoutCss(): string {
+  return scopeThemeCss(GALLERY_LAYOUT_CSS)
 }
 
 /** Team grid, list and names for the editor frame, scoped so they paint only inside .sb-canvas. */
