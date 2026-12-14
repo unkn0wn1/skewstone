@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-1RuKmnGmQ7w+Vzp0LCQ9K0RlU5ttFMA6WddYX9zAacM='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-jplpHHAcXk8ImZ9h71EHo2GkZfTYAnXu9QXE9nXFCJc='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -267,20 +267,40 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .trust-badge { max-width:8.5rem;}
 .trust-badge iframe { max-width:100%;height:auto;}
 
+@media (min-width:700px){
+.sk-c2,.sk-c4{grid-template-columns:1fr 1fr}
+}
+@media (min-width:1024px){
+.sk-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.sk-flat{background:transparent;border:0;box-shadow:none}
+.sk-bare{background:transparent;border:0;box-shadow:none;border-radius:0}
+.sk-fill{background:var(--surface)}
+.sk-r1{display:block;aspect-ratio:1;overflow:hidden;object-fit:cover}
+.sk-r43{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:var(--radius-media);object-fit:cover}
+.sk-r1 img,.sk-r43 img{width:100%;height:100%;object-fit:cover}
+.sk-avatar{width:4.5rem;aspect-ratio:1;border-radius:50%;object-fit:cover}
+.sk-list{grid-template-columns:1fr;gap:0}
+.sk-rules{border-bottom:1px solid var(--line)}
+.sk-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.35rem 1rem}
+.sk-center{text-align:center}
+.btn-link{display:inline-flex;align-items:center;min-height:44px;padding:0;background:transparent;color:var(--accent-strong);font-weight:700;text-decoration:underline;text-underline-offset:.18em;box-shadow:none}
+:where(.btn-link):hover{color:var(--accent)}
+:where(.btn-link):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
 .price{--price-mark:var(--line)}
 .price-mark{--price-mark:var(--accent)}
-.price-plans,.price-list{list-style:none;margin:0;padding:0}
 .price-period,.price-note{margin:0 0 .5rem;color:var(--muted)}
-.price-features{list-style:none;margin:.75rem 0 0;padding:0}
-:where(.price) .price-features li{margin-top:.35rem;padding-top:.35rem;border-top:1px solid var(--line)}
+:where(.price) h3{margin:0;font-size:var(--fs-h3)}
+:where(.price) .price-feature{margin-top:.35rem;padding-top:.35rem;border-top:1px solid var(--line)}
 :where(.price-plans) .tier{display:flex;flex-direction:column}
 :where(.price-plans) .tier-body{display:flex;flex-direction:column;flex:1}
-:where(.price-plans) h3{margin:0 0 .35rem;font-size:var(--fs-h3)}
+:where(.price-plans) h3{margin-bottom:.35rem}
 :where(.price-plans) .price-mark{box-shadow:inset 0 0 0 2px var(--price-mark),var(--shadow-card)}
 :where(.price-plans) .btn{margin-top:auto}
 .price-row{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.75rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
-:where(.price-list) .eyebrow{flex-basis:100%;margin:0 0 .25rem}
-:where(.price-list) h3{display:flex;flex:1;align-items:baseline;gap:.75rem;min-width:0;margin:0;font-size:var(--fs-h3);font-weight:700}
+:where(.price-list) .eyebrow{flex-basis:100%}
+:where(.price-list) h3{display:flex;flex:1;align-items:baseline;gap:.75rem;min-width:0;font-weight:700}
 :where(.price-list) h3::after{content:"";flex:1;border-bottom:1px dotted var(--price-mark)}
 :where(.price-list) .tier-amount{margin:0 0 0 auto;font-size:var(--fs-body)}
 :where(.price-list) .price-period{margin:0}
@@ -292,7 +312,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
   
 </head>
 <body>
-  <div><a class="skip" href="#main">Skip to content</a><!----><header class="site-header"><div class="site-header-inner"><a class="site-title" href="/">Example charity</a><!----><!----></div></header><main id="main"><section class="section price"><div class="wrap"><h2 id="b_priceplans-heading">Fees</h2><p class="lede">Prices as given.</p><ul class="tiers price-plans" aria-labelledby="b_priceplans-heading"><li class="tier"><div class="tier-body"><!----><h3>Consultation</h3><p class="tier-amount">£120 including VAT</p><p class="price-period">an hour</p><p class="price-note">Weekdays</p><!----><!----></div></li><li class="tier price-mark"><div class="tier-body"><p class="eyebrow">Most booked</p><h3>Retainer</h3><p class="tier-amount">£49 a month</p><!----><!----><ul class="price-features"><li>One return visit</li></ul><a class="btn" href="/contact">Book</a></div></li></ul></div></section></main><footer class="site-footer"><div class="site-footer-inner"><!----><!----><!----><!----><!----></div></footer></div>
+  <div><a class="skip" href="#main">Skip to content</a><!----><header class="site-header"><div class="site-header-inner"><a class="site-title" href="/">Example charity</a><!----><!----></div></header><main id="main"><section class="section price"><div class="wrap"><h2 id="b_priceplans-heading">Fees</h2><p class="lede">Prices as given.</p><div class="tiers price-plans" role="list" aria-labelledby="b_priceplans-heading"><article class="tier" role="listitem"><div class="tier-body"><!----><h3>Consultation</h3><p class="tier-amount">£120 including VAT</p><p class="price-period">an hour</p><p class="price-note">Weekdays</p><!----><!----></div></article><article class="tier price-mark" role="listitem"><div class="tier-body"><p class="eyebrow">Most booked</p><h3>Retainer</h3><p class="tier-amount">£49 a month</p><!----><!----><div class="tiers price-features sk-list" role="list"><div class="price-feature" role="listitem">One return visit</div></div><a class="btn" href="/contact">Book</a></div></article></div></div></section></main><footer class="site-footer"><div class="site-footer-inner"><!----><!----><!----><!----><!----></div></footer></div>
   
   
 </body>

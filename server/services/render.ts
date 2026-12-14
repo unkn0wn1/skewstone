@@ -1412,35 +1412,50 @@ function pricingText(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** Plans reuse `.tiers` and `.tier`. A list is one column. The price string is rendered as given. */
+/** True when a Pricing section uses `.sk-list`: the price list, or any plan with features. */
+export function pricingUsesPrimitives(props: Record<string, unknown>): boolean {
+  if (props.layout === 'list') return true
+  const items = Array.isArray(props.items) ? (props.items as PricingItem[]) : []
+  return items.some((item) => {
+    const features = item?.features
+    return Array.isArray(features) && features.some((feature) => pricingText(feature).trim())
+  })
+}
+
+/** Plans reuse `.tiers` and `.tier`. A list is that grid plus `.sk-list` (one column, no gap).
+ *  The containers are divs, the same way card rows carry `.sk-list`: a ul would need its own margin and marker reset.
+ *  `role="list"` keeps them list items. The price string is rendered as given. */
 function renderPricing(blockId: string, p: Record<string, unknown>, bag: Collector): VNode {
   const layout = p.layout === 'list' ? 'list' : 'plans'
   const items = Array.isArray(p.items) ? (p.items as PricingItem[]) : []
   const heading = pricingText(p.heading).trim()
   const intro = pricingText(p.intro).trim()
   const headingId = heading ? `${blockId}-heading` : undefined
-  const listClass = layout === 'list' ? 'price-list' : items.length === 4 ? 'tiers price-plans price-four' : 'tiers price-plans'
+  const listClass = layout === 'list' ? 'tiers price-list sk-list' : items.length === 4 ? 'tiers price-plans price-four' : 'tiers price-plans'
   const rows = items.map((item) => {
     const tag = pricingText(item.tag).trim()
     const features = Array.isArray(item.features) ? item.features.map(pricingText).filter((feature) => feature.trim()) : []
     const mark = item.highlight === true ? ' price-mark' : ''
+    const featureList = features.length
+      ? h('div', { class: 'tiers price-features sk-list', role: 'list' }, features.map((feature) => h('div', { class: 'price-feature', role: 'listitem' }, feature)))
+      : null
     const body = [
       tag ? h('p', { class: 'eyebrow' }, tag) : null,
       h('h3', pricingText(item.name)),
       h('p', { class: 'tier-amount' }, pricingText(item.price)),
       pricingText(item.period).trim() ? h('p', { class: 'price-period' }, pricingText(item.period)) : null,
       pricingText(item.note).trim() ? h('p', { class: 'price-note' }, pricingText(item.note)) : null,
-      features.length ? h('ul', { class: 'price-features' }, features.map((feature) => h('li', feature))) : null,
+      featureList,
       linkButton(asLink(item.cta), bag),
     ]
-    if (layout === 'list') return h('li', { class: `price-row${mark}` }, body)
-    return h('li', { class: `tier${mark}` }, [h('div', { class: 'tier-body' }, body)])
+    if (layout === 'list') return h('div', { class: `price-row${mark}`, role: 'listitem' }, body)
+    return h('article', { class: `tier${mark}`, role: 'listitem' }, [h('div', { class: 'tier-body' }, body)])
   })
   return wrapSection(
     [
       heading ? h('h2', { id: headingId }, heading) : null,
       intro ? h('p', { class: 'lede' }, intro) : null,
-      h('ul', { class: listClass, ...(headingId ? { 'aria-labelledby': headingId } : {}) }, rows),
+      h('div', { class: listClass, role: 'list', ...(headingId ? { 'aria-labelledby': headingId } : {}) }, rows),
     ],
     p,
     ' price',
@@ -2854,7 +2869,7 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) || (block.type === 'Pricing' && pricingUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''

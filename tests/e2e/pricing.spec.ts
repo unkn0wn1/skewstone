@@ -39,7 +39,7 @@ function renderHtml(layout: 'plans' | 'list', theme: 'default' | 'showcase', ite
       intro: 'Prices as given.',
       layout,
       items: items ?? [
-        { name: 'Consultation', price: '£120 including VAT', period: 'an hour', tag: 'First visit', highlight: true },
+        { name: 'Consultation', price: '£120 including VAT', period: 'an hour', tag: 'First visit', highlight: true, features: ['Written notes'] },
         { name: 'Follow-up', price: '£75 including VAT' },
       ],
     },
@@ -77,6 +77,23 @@ test('pricing passes axe on both themes and the list leader is not text', async 
       expect(order.nameTop, `${theme} ${layout} name before price`).toBeLessThanOrEqual(order.priceTop)
       expect(order.text, `${theme} ${layout} exact price`).toContain('£120 including VAT')
       expect(order.text, `${theme} ${layout} no invented leader`).not.toContain('...')
+
+      if (layout === 'plans') {
+        await page.setViewportSize({ width: 800, height: 900 })
+        const pair = await page.locator('.price-plans').evaluate((el) => {
+          const style = getComputedStyle(el)
+          return { columns: style.gridTemplateColumns.split(' ').filter(Boolean).length, gap: style.gap }
+        })
+        expect(pair.columns, `${theme} two plans`).toBe(2)
+        expect(pair.gap, `${theme} plan gap`).not.toBe('0px')
+        const features = await page.locator('.price-features').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length)
+        expect(features, `${theme} features stay one column`).toBe(1)
+        await page.setViewportSize({ width: 1280, height: 900 })
+      }
+      if (layout === 'list') {
+        const tracks = await page.locator('.price-list').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length)
+        expect(tracks, `${theme} price list`).toBe(1)
+      }
     }
 
     const list = browserHtml(await renderHtml('list', theme))

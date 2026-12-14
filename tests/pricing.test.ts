@@ -11,7 +11,7 @@ import { STARTER_TEMPLATES } from '../server/services/seed-data'
 import { emptyPageDoc } from '../shared/page'
 import { composePageFromPlan } from '../shared/page-compose'
 import { PLACEHOLDER_MARK, pagePlanSchema } from '../shared/page-brief'
-import { PRICING_CSS, THEME_CSS } from '../shared/theme-css'
+import { PRICING_CSS, SK_PRIMITIVES_CSS, THEME_CSS } from '../shared/theme-css'
 import { PRICING_CASES, SECTION_CASES, SECTION_RENDER } from './fixtures/sections-default/cases'
 
 const registry = createDefaultRegistry()
@@ -130,27 +130,33 @@ describe('pricing', () => {
     expect(omitted.html).toContain('£49 a month')
     expect(omitted.html).not.toContain('£120.00')
     expect(omitted.html).not.toContain('£49.00')
-    expect(omitted.html).toContain('<ul class="tiers price-plans" aria-labelledby="b_price-heading">')
+    expect(omitted.html).toContain('<div class="tiers price-plans" role="list" aria-labelledby="b_price-heading">')
     expect(omitted.html).toContain('<h3>Consultation</h3>')
-    expect(omitted.html).toContain('<li class="tier price-mark">')
+    expect(omitted.html).toContain('<article class="tier price-mark" role="listitem">')
+    expect(omitted.html).toContain('<div class="tiers price-features sk-list" role="list">')
     expect(omitted.html).toContain('class="price-period"')
+    expect(omitted.html).not.toContain('price-plans sk-list')
     expect(sectionSlice(omitted.html)).not.toContain('tier-frequency')
     expect(sectionSlice(omitted.html)).not.toContain('price-four')
     expect(styleOf(omitted.html)).toContain(PRICING_CSS.trim())
+    expect(styleOf(omitted.html)).toContain(SK_PRIMITIVES_CSS.trim())
     expect(omitted.html).not.toMatch(/<script src=/)
 
-    const four = [given, booked, { name: 'Letter', price: '£40 including VAT' }, { name: 'Visit', price: '£75 including VAT' }]
+    const four = [given, { name: 'Retainer', price: '£49 a month' }, { name: 'Letter', price: '£40 including VAT' }, { name: 'Visit', price: '£75 including VAT' }]
     const wide = await renderPageHtml({ ...SECTION_RENDER, doc: pricingDoc({ heading: 'Fees', layout: 'plans', items: four, background: 'warm' }), site })
     expect(wide.html).toContain('class="section bg-warm price"')
-    expect(wide.html).toContain('<ul class="tiers price-plans price-four"')
+    expect(wide.html).toContain('<div class="tiers price-plans price-four"')
+    expect(styleOf(wide.html)).not.toContain(SK_PRIMITIVES_CSS.trim())
 
     const list = await renderPageHtml({ ...SECTION_RENDER, doc: pricingDoc({ heading: 'Fees', layout: 'list', items: [given, booked] }), site })
-    expect(list.html).toContain('<ul class="price-list"')
-    expect(list.html).toContain('<li class="price-row">')
-    expect(list.html).toContain('<li class="price-row price-mark">')
-    expect(list.html).not.toContain('class="tiers')
+    expect(list.html).toContain('<div class="tiers price-list sk-list"')
+    expect(list.html).toContain('<div class="price-row" role="listitem">')
+    expect(list.html).toContain('<div class="price-row price-mark" role="listitem">')
+    expect(list.html).not.toContain('price-list sk-list price-four')
     expect(styleOf(list.html)).toContain(PRICING_CSS.trim())
-    const row = list.html.slice(list.html.indexOf('<li class="price-row">'), list.html.indexOf('</li>'))
+    expect(styleOf(list.html)).toContain(SK_PRIMITIVES_CSS.trim())
+    const rowStart = list.html.indexOf('<div class="price-row" role="listitem">')
+    const row = list.html.slice(rowStart, list.html.indexOf('<div class="price-row price-mark"'))
     expect(row).not.toContain('...')
     expect(row.indexOf('>Consultation<')).toBeLessThan(row.indexOf('>£120 including VAT<'))
 
@@ -162,15 +168,20 @@ describe('pricing', () => {
     expect(THEME_CSS).toContain('.cards, .tiers { display:grid;')
     expect(THEME_CSS).toContain('.card, .tier, .donate-box, .stats > div { background:var(--surface);')
     expect(PRICING_CSS).not.toContain('display:grid')
+    expect(PRICING_CSS).not.toContain('list-style')
     expect(PRICING_CSS).not.toContain('clamp(')
     expect(PRICING_CSS).not.toContain('background:var(--surface)')
+    expect(PRICING_CSS).not.toContain('padding:1rem')
     expect(PRICING_CSS).not.toMatch(/:where\([^)]*,/)
     expect(PRICING_CSS).not.toContain('@keyframes')
     expect(PRICING_CSS).not.toMatch(/#[0-9a-fA-F]{3,8}/)
     assertCap(PRICING_CSS)
     expect(PRICING_CSS.match(/--price-mark:var\(--accent\)/g)).toHaveLength(1)
+    expect(PRICING_CSS.match(/font-size:var\(--fs-h3\)/g)).toHaveLength(1)
+    expect(PRICING_CSS).toContain(':where(.price) h3{margin:0;font-size:var(--fs-h3)}')
     expect(PRICING_CSS).toContain(':where(.price-list) h3::after{content:"";flex:1;border-bottom:1px dotted var(--price-mark)}')
     expect(PRICING_CSS).toContain(':where(.price-plans) .price-mark{box-shadow:inset 0 0 0 2px var(--price-mark),var(--shadow-card)}')
+    expect(SK_PRIMITIVES_CSS).toContain('.sk-list{grid-template-columns:1fr;gap:0}')
   })
 
   it('lets site CSS follow the pricing sheet, after the theme layer', async () => {
@@ -190,7 +201,7 @@ describe('pricing', () => {
     expect(theme).toBeGreaterThan(-1)
     expect(sheet).toBeGreaterThan(theme)
     expect(style.indexOf('.price{color:var(--ink)}')).toBeGreaterThan(sheet)
-    expect(rendered.html).toContain('<li class="tier price-mark" data-glass="card">')
+    expect(rendered.html).toContain('<article class="tier price-mark" role="listitem" data-glass="card">')
     expect(rendered.html).not.toMatch(/<a class="btn"[^>]*data-glass/)
     expect(style).toContain('.tier:where([data-glass-ready])')
 
@@ -199,7 +210,7 @@ describe('pricing', () => {
       doc: pricingDoc({ heading: 'Fees', layout: 'list', items: [given] }),
       site: branded,
     })
-    expect(listed.html).not.toMatch(/<li class="price-row[^"]*"[^>]*data-glass/)
+    expect(listed.html).not.toMatch(/<div class="price-row[^"]*"[^>]*data-glass/)
   })
 
   it('uses the same markup on the default theme and the showcase theme', async () => {
