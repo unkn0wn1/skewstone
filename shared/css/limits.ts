@@ -67,7 +67,12 @@
  *  or panel. Split and panel share cta-open. The fill, the ink and the button
  *  colours are custom properties that the tone sets and the panel overrides.
  *  The allowance grew by those 1566 bytes, to 24317. The twenty block sheets
- *  measure 24298, so the 19-byte spare stays. */
+ *  measure 24298, so the 19-byte spare stays.
+ *  GALLERY_LAYOUT_CSS is 323. It is emitted only when a Gallery uses mosaic
+ *  or columns. Mosaic reuses the square crop on the primitive sheet, and both
+ *  layouts share gallery-open with one custom property for the span. The
+ *  allowance grew by those 323 bytes, to 24640. The twenty-one block sheets
+ *  measure 24621, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -87,7 +92,9 @@ export const TESTIMONIALS_CSS_MAX_BYTES = 783
 export const TIMELINE_CSS_MAX_BYTES = 1073
 /** Call to action split and panel. Exact bytes of CTA_LAYOUT_CSS. */
 export const CTA_LAYOUT_CSS_MAX_BYTES = 1566
-export const BLOCK_CSS_MAX_BYTES = 24317
+/** Gallery mosaic and columns. Exact bytes of GALLERY_LAYOUT_CSS. */
+export const GALLERY_LAYOUT_CSS_MAX_BYTES = 323
+export const BLOCK_CSS_MAX_BYTES = 24640
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

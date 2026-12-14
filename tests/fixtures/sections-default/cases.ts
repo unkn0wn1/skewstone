@@ -389,4 +389,23 @@ export const CTA_LAYOUT_CASES: SectionCase[] = [
   { name: 'cta-panel', doc: ctaPage('b_ctapanel', { ...ctaCopy, layout: 'panel' }), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES]
+const galleryImages = [
+  { media: SAMPLE_MEDIA_ID, alt: 'A dog resting after treatment' },
+  { media: SAMPLE_MEDIA_ID, alt: 'A puppy in a blanket' },
+  { media: SAMPLE_MEDIA_ID, alt: 'A kennel in the morning' },
+]
+
+function galleryPage(id: string, layout: 'grid' | 'mosaic' | 'columns'): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'Gallery', v: 1, props: { heading: 'Rescued this month', layout, images: galleryImages } }]
+  return doc
+}
+
+/** One page per gallery layout. The all-blocks sample stays the square grid with no layout prop. */
+export const GALLERY_LAYOUT_CASES: SectionCase[] = [
+  { name: 'gallery-grid', doc: galleryPage('b_gallerygrid', 'grid'), site: sectionSite() },
+  { name: 'gallery-mosaic', doc: galleryPage('b_gallerymosaic', 'mosaic'), site: sectionSite() },
+  { name: 'gallery-columns', doc: galleryPage('b_gallerycols', 'columns'), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES]

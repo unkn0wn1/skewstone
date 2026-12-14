@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS, GALLERY_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -256,11 +256,11 @@ export const Gallery = defineBlock({
   label: 'Gallery',
   category: 'Media',
   ai: {
-    purpose: 'A row of photographs.',
-    useWhen: 'Several photos belong together, for example animals in care or an event.',
+    purpose: 'A row of photographs: a square grid, a mosaic with a large first photo, or columns that keep each photo\'s shape.',
+    useWhen: 'Several photos belong together. grid for equal squares, mosaic when the first photo should be larger, columns when each photo should keep its own shape.',
     pairsWith: ['RichText', 'StoryBeforeAfter'],
-    avoidWhen: 'There is only one photo, or a formal before-and-after pair.',
-    fields: 'optional heading, images with alt text.',
+    avoidWhen: 'There is only one photo, or a formal before-and-after pair. Do not use the same layout as the section just before this one.',
+    fields: 'optional heading. layout is grid (square photos, the default), mosaic (square photos, and the first spans two by two) or columns (each photo keeps its own shape). images with alt text, from 2 to 24.',
     good: {
       note: 'Several related photographs, each with alt text, under a short heading.',
       props: { heading: 'Rescued this month', images: [sampleImage, { media: SAMPLE_MEDIA_ID, alt: 'A dog resting after treatment' }] },
@@ -270,7 +270,12 @@ export const Gallery = defineBlock({
       props: { heading: 'Before and after', images: [sampleImage] },
     },
   },
-  props: z.object({ heading: text({ max: 80 }), images: z.array(imageRef).min(2, { message: 'Add at least 2 photos.' }).max(24), background: sectionBackground }).strict(),
+  props: z.object({
+    heading: text({ max: 80 }),
+    layout: z.enum(GALLERY_LAYOUTS).default('grid'),
+    images: z.array(imageRef).min(2, { message: 'Add at least 2 photos.' }).max(24),
+    background: sectionBackground,
+  }).strict(),
   imageSlots: { images: { width: 800, height: 800 } },
   headingProps: ['heading'],
   sample: { heading: 'Rescued this month', images: [sampleImage, sampleImage] },

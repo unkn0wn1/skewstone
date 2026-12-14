@@ -1101,6 +1101,27 @@ export const CTA_LAYOUT_CSS = `
 }
 `
 
+export const GALLERY_LAYOUTS = ['grid', 'mosaic', 'columns'] as const
+export type GalleryLayout = (typeof GALLERY_LAYOUTS)[number]
+
+/** Mosaic (the first photo spans two by two) and columns (each photo keeps its own shape).
+ *  Appended only when a Gallery uses one, so a square grid stays byte-identical.
+ *  Both layouts take gallery-open. The span is --gallery-span, which stays 1 and which mosaic sets to 2 from 700px.
+ *  Below 700px the grid is one column, so the span stays 1 and does not invent a second column.
+ *  The square crop is .sk-r1 from the shared primitives, so this sheet does not repeat it.
+ *  .gallery-columns picture and img stay unwrapped. Showcase's .gallery picture is (0, 1, 1), and a :where() wrap would lose to it.
+ *  The same specificity, later in the page, wins. A site rule such as .gallery picture still follows this sheet.
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const GALLERY_LAYOUT_CSS = `
+.gallery-open{--gallery-span:1}
+@media (min-width:700px){
+.gallery-mosaic{--gallery-span:2}
+}
+:where(.gallery-open) > :first-child{grid-column:span var(--gallery-span);grid-row:span var(--gallery-span)}
+.gallery-columns picture{display:block;aspect-ratio:auto}
+.gallery-columns img{width:100%;height:auto;object-fit:fill}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */
