@@ -97,8 +97,8 @@ function sectionSite(themeCss?: string): SiteRenderContext {
 
 function sectionsDoc(): PageDoc {
   const doc = emptyPageDoc('Sections')
-  // Team and Testimonials have their own layout goldens. Leaving them off this page keeps the all-blocks HTML byte-identical.
-  doc.blocks = STARTER_BLOCKS.filter((block) => block.type !== 'Team' && block.type !== 'Testimonials').map((block) => {
+  // The page is the starter tier. A core-tier block has its own golden and stays off this page.
+  doc.blocks = STARTER_BLOCKS.map((block) => {
     const id = BLOCK_IDS[block.type]
     if (!id) throw new Error(`Add a stable id for ${block.type} in tests/fixtures/sections-default/cases.ts`)
     // The MatchBanner sample ends on 2026-12-01 and hides itself after that day
