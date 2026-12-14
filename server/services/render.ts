@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -448,16 +448,22 @@ function renderTeam(blockId: string, p: Record<string, unknown>, site: SiteRende
 const FIGURE_SIZES = '(min-width: 1160px) 70rem, calc(100vw - 2.5rem)'
 const TRUST_SIZES = '10rem'
 const LOGO_SLOT = { width: 320, height: 160 }
+const PORTRAIT_SLOT = { width: 320, height: 320 }
+
+function joinClass(...parts: Array<string | undefined>): string | undefined {
+  const value = parts.filter((part) => !!part).join(' ')
+  return value || undefined
+}
 
 export function pictureVNode(
   image: ImageRef | undefined,
   site: SiteRenderContext,
   bag: Collector,
-  opts: { slot?: { width: number; height: number }; eager?: boolean; class?: string; sizes: string },
+  opts: { slot?: { width: number; height: number }; eager?: boolean; class?: string; imgClass?: string; sizes: string },
 ): VNode | null {
   if (!image) return null
   const entry = site.media[image.media]
-  if (!entry && site.preview) return h('img', { class: opts.class, src: previewPlaceholder(image.media), alt: image.alt ?? '', width: opts.slot?.width, height: opts.slot?.height, 'data-sample-photo': '' })
+  if (!entry && site.preview) return h('img', { class: joinClass(opts.class, opts.imgClass), src: previewPlaceholder(image.media), alt: image.alt ?? '', width: opts.slot?.width, height: opts.slot?.height, 'data-sample-photo': '' })
   if (!entry && site.mediaComplete) return null
   if (entry?.kind === 'document' || entry?.kind === 'font') return null
   bag.media.add(image.media)
@@ -466,7 +472,7 @@ export function pictureVNode(
     const width = opts.slot?.width ?? entry?.width ?? undefined
     const height = opts.slot?.height ?? entry?.height ?? undefined
     return h('img', {
-      class: opts.class,
+      class: joinClass(opts.class, opts.imgClass),
       src: `/media/${image.media}.svg`,
       alt,
       width,
@@ -488,11 +494,12 @@ export function pictureVNode(
   const height = opts.slot?.height ?? entry?.height ?? undefined
   // An approved crop already frames the photo. Otherwise a focal point positions it inside its frame.
   const focal = useCrop ? null : focalClass(entry, bag)
+  const imgClass = joinClass(focal ?? undefined, opts.imgClass)
   return h('picture', { class: opts.class }, [
     h('source', { type: 'image/avif', srcset: avif, sizes: opts.sizes }),
     h('source', { type: 'image/webp', srcset: webp, sizes: opts.sizes }),
     h('img', {
-      ...(focal ? { class: focal } : {}),
+      ...(imgClass ? { class: imgClass } : {}),
       src: `/media/${base}-${fallbackW}.webp`,
       alt,
       width,
@@ -1195,6 +1202,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderLogoCloud(block.id, p, site, bag)
     case 'Team':
       return renderTeam(block.id, p, site, bag)
+    case 'Testimonials':
+      return renderTestimonials(block.id, p, site, bag)
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -1654,6 +1663,60 @@ function renderLogoCloud(blockId: string, p: Record<string, unknown>, site: Site
       },
       logos,
     ),
+  ], p)
+}
+
+interface QuoteItem {
+  quote?: string
+  name?: string
+  role?: string
+  photo?: ImageRef
+}
+
+function testimonialLayout(props: Record<string, unknown>): string {
+  const layout = props.layout
+  return layout === 'feature' || layout === 'strip' ? layout : 'cards'
+}
+
+function testimonialsNeedPrimitives(props: Record<string, unknown>): boolean {
+  const items = props.items
+  if (!Array.isArray(items)) return false
+  return items.some((item) => !!item && typeof item === 'object' && !!(item as QuoteItem).photo)
+}
+
+function portraitOf(photo: ImageRef | undefined, name: string): ImageRef | undefined {
+  if (!photo) return undefined
+  if (photo.decorative) return photo
+  if (typeof photo.alt === 'string' && photo.alt.trim()) return photo
+  return { ...photo, alt: `Portrait of ${name}` }
+}
+
+function renderTestimonials(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
+  const layout = testimonialLayout(p)
+  const items = (p.items as QuoteItem[] | undefined) ?? []
+  const heading = typeof p.heading === 'string' ? p.heading.trim() : ''
+  const headingId = heading ? `${blockId}-heading` : undefined
+  const classes = ['cards', 'quotes']
+  if (layout === 'feature') classes.push('quotes-feature')
+  if (layout === 'strip') classes.push('quotes-strip')
+  const quotes = items.map((item) => {
+    const name = String(item.name ?? '')
+    const role = typeof item.role === 'string' ? item.role.trim() : ''
+    const photo = pictureVNode(portraitOf(item.photo, name), site, bag, { slot: PORTRAIT_SLOT, sizes: '4.5rem', imgClass: 'sk-avatar' })
+    return h('li', { class: 'card' }, [
+      h('figure', [
+        ...(photo ? [photo] : []),
+        h('blockquote', [h('p', String(item.quote ?? ''))]),
+        h('figcaption', [
+          h('span', { class: 'quote-name' }, name),
+          ...(role ? [h('span', { class: 'quote-role' }, role)] : []),
+        ]),
+      ]),
+    ])
+  })
+  return wrapSection([
+    ...(heading ? [h('h2', { id: headingId }, heading)] : []),
+    h('ul', { class: classes.join(' '), ...(headingId ? { 'aria-labelledby': headingId } : {}) }, quotes),
   ], p)
 }
 
@@ -2587,11 +2650,12 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
   const teamCss = doc.blocks.some((block) => block.type === 'Team') ? TEAM_CSS : ''
+  const testimonialsCss = doc.blocks.some((block) => block.type === 'Testimonials') ? TESTIMONIALS_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2602,7 +2666,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

@@ -397,6 +397,9 @@ export const DESIGN_LAYOUT_LINES = [
   'Team grid: photos, names, roles and short bios. Staff. Class team. The default. A name is a heading.',
   'Team list: a directory, small round photo beside the name. Class team-list. A name is a heading.',
   'Team names: names and roles only. Trustees. Class team-names. Photos and bios are not shown. Names are not headings.',
+  'Testimonials cards: a grid of quotes with names. The default. Class quotes, each quote is a card. One to nine. A photo is optional.',
+  'Testimonials feature: one large quote. Class quotes-feature. Exactly one quote. Use cards when there is more than one.',
+  'Testimonials strip: a wrapping row of quotes. Class quotes-strip. One to nine.',
 ]
 
 /** What each shape token, hosted font and current layout does, plus the CSS limits. About 4,100 characters. Later section PRs add one layout line. */
@@ -445,7 +448,7 @@ Do not repeat the same section with the same layout. Do not open every page with
 
 Write the class only. set_component_style prefixes [data-sb-type="Type"] (or [data-sb-plugin] for a plugin). set_block_css prefixes [data-sb-css] on that section. The attribute is added when the type has CSS.
 
-Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery. Quote .quote. Stats .stats; stats-open with stats-plain or stats-band on the section when the layout is not boxes. The figure is .stat-value then .stat-label. CardGrid .cards and .card; cards-plain, cards-overlay or cards-rows when the layout is not cards; .btn on boxed and plain cards, .btn-link on overlay and rows. CallToAction .cta-band. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo. Team .team on the grid and the list, .team-list on the list, .team-names on names; a grid photo is .sk-r1 and a list photo is .sk-avatar.
+Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .btn on cover. VideoHero .hero. RichText .prose. TextAndImage .split. Image .figure. Gallery .gallery. Quote .quote. Stats .stats; stats-open with stats-plain or stats-band on the section when the layout is not boxes. The figure is .stat-value then .stat-label. CardGrid .cards and .card; cards-plain, cards-overlay or cards-rows when the layout is not cards; .btn on boxed and plain cards, .btn-link on overlay and rows. CallToAction .cta-band. ButtonGroup .btn-row. FAQ .faq. ContactDetails .contact. ImpactTiers .tier. Divider .divider. Spacer .spacer. LogoCloud .trust-logo. Team .team on the grid and the list, .team-list on the list, .team-names on names; a grid photo is .sk-r1 and a list photo is .sk-avatar. Testimonials .quotes and .card; quotes-feature or quotes-strip when the layout is not cards; .quote-name on the name; .quote-role on the role; .sk-avatar on a photo. Real quotes only, with permission. Never invent a quote or a name.
 
 ## CSS
 

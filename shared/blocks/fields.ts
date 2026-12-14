@@ -80,6 +80,9 @@ function labelize(name: string): string {
     message: 'Message',
     eyebrow: 'Eyebrow',
     quote: 'Pull quote',
+    name: 'Name',
+    role: 'Role',
+    photo: 'Photo',
     before: 'Before photo',
     beforeCaption: 'Before caption',
     after: 'After photo',
@@ -166,7 +169,7 @@ function isLink(schema: Zodish): boolean {
 function describe(schema: Zodish, name: string, path: string): FieldSpec {
   const { schema: inner, optional } = unwrap(schema)
   const type = inner.def.type
-  const base = { name, path, label: labelize(name), optional }
+  const base = { name, path, label: name === 'quote' && path.includes('items') ? 'Quote' : labelize(name), optional }
 
   if (isRichText(inner)) return { ...base, kind: 'richtext' }
   if (isImage(inner)) return { ...base, kind: 'image', fields: describeObject(inner, path) }

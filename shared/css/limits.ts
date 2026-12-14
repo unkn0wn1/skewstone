@@ -53,7 +53,11 @@
  *  TEAM_CSS is 845. It is emitted only when a page has a Team. Square photos,
  *  round portraits and the single column stay on the primitive sheet. The
  *  allowance grew by those 845 bytes, to 20895. The seventeen block sheets
- *  measure 20876, so the 19-byte spare stays. */
+ *  measure 20876, so the 19-byte spare stays.
+ *  TESTIMONIALS_CSS is 783 and is emitted only when a page has a Testimonials
+ *  section. It follows the theme layer, after the team sheet. The
+ *  allowance grew by those 783 bytes, to 21678. The eighteen block sheets
+ *  measure 21659, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -67,7 +71,9 @@ export const DARK_SECTION_CSS_MAX_BYTES = 252
 export const STATS_LAYOUT_CSS_MAX_BYTES = 919
 /** Team grid, list and names. Exact bytes of TEAM_CSS. */
 export const TEAM_CSS_MAX_BYTES = 845
-export const BLOCK_CSS_MAX_BYTES = 20895
+/** Testimonials grid, feature quote and strip. Exact bytes of TESTIMONIALS_CSS. */
+export const TESTIMONIALS_CSS_MAX_BYTES = 783
+export const BLOCK_CSS_MAX_BYTES = 21678
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

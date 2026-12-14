@@ -97,8 +97,8 @@ function sectionSite(themeCss?: string): SiteRenderContext {
 
 function sectionsDoc(): PageDoc {
   const doc = emptyPageDoc('Sections')
-  // Team has its own layout goldens. Leaving it off this page keeps the all-blocks HTML byte-identical.
-  doc.blocks = STARTER_BLOCKS.filter((block) => block.type !== 'Team').map((block) => {
+  // Team and Testimonials have their own layout goldens. Leaving them off this page keeps the all-blocks HTML byte-identical.
+  doc.blocks = STARTER_BLOCKS.filter((block) => block.type !== 'Team' && block.type !== 'Testimonials').map((block) => {
     const id = BLOCK_IDS[block.type]
     if (!id) throw new Error(`Add a stable id for ${block.type} in tests/fixtures/sections-default/cases.ts`)
     // The MatchBanner sample ends on 2026-12-01 and hides itself after that day
@@ -289,4 +289,41 @@ export const TEAM_LAYOUT_CASES: SectionCase[] = [
   { name: 'team-names', doc: teamPage('b_teamnames', 'names'), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES]
+const sampleQuote = (quote: string, name: string, role?: string) => ({
+  quote,
+  name,
+  ...(role ? { role } : {}),
+})
+
+function quotesPage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'Testimonials', v: 1, props }]
+  return doc
+}
+
+/** Feature and strip only. The cards default is covered by unit tests and stays out of the all-blocks golden. */
+export const TESTIMONIAL_CASES: SectionCase[] = [
+  {
+    name: 'quotes-feature',
+    doc: quotesPage('b_quotesfeat', {
+      heading: 'In their words',
+      layout: 'feature',
+      items: [sampleQuote('Sample quote. Replace this with a real quote you have permission to use.', 'Sample name', 'Sample role')],
+    }),
+    site: sectionSite(),
+  },
+  {
+    name: 'quotes-strip',
+    doc: quotesPage('b_quotestrip', {
+      heading: 'In their words',
+      layout: 'strip',
+      items: [
+        sampleQuote('Sample quote. Replace this with a real quote you have permission to use.', 'Sample name', 'Sample role'),
+        sampleQuote('Another sample quote. Replace this with a real quote you have permission to use.', 'Sample name', 'Sample role'),
+      ],
+    }),
+    site: sectionSite(),
+  },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES]

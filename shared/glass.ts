@@ -28,6 +28,7 @@ export const GLASS_HOOKS = {
   VideoHero: [{ kind: 'button', cls: 'btn' }],
   CallToAction: [{ kind: 'button', cls: 'btn' }],
   CardGrid: [{ kind: 'card', cls: 'card' }],
+  Testimonials: [{ kind: 'card', cls: 'card' }],
   Stats: [{ kind: 'card', cls: 'stats' }],
   DonationEmbed: [{ kind: 'card', cls: 'donate-box' }],
   Gallery: [{ kind: 'lens', tag: 'picture', parent: 'gallery' }],

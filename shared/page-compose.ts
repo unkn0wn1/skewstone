@@ -89,6 +89,9 @@ const TYPE_ALIASES: Record<string, string> = {
   team: 'Team',
   staff: 'Team',
   'the team': 'Team',
+  testimonials: 'Testimonials',
+  testimonial: 'Testimonials',
+  reviews: 'Testimonials',
 }
 
 const STORY_ALLOWED = new Set([
@@ -328,6 +331,16 @@ function placeholderSample(type: string, sample: Record<string, unknown>, opts: 
     return {
       heading: 'The team',
       people: [{ name: markPlaceholder('Name'), role: markPlaceholder('Role') }],
+    }
+  }
+  if (type === 'Testimonials') {
+    return {
+      heading: markPlaceholder('In their words'),
+      items: [{
+        quote: markPlaceholder('Add a real quote, with permission'),
+        name: markPlaceholder('Name'),
+        role: markPlaceholder('Role, or leave this out'),
+      }],
     }
   }
   if (type === 'LogoCloud') {

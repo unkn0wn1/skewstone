@@ -858,6 +858,7 @@ export const SK_PRIMITIVES_CSS = `
 export const CARD_LAYOUTS = ['cards', 'plain', 'overlay', 'rows'] as const
 export type CardLayout = (typeof CARD_LAYOUTS)[number]
 export const CARD_COLUMNS = ['2', '3', '4'] as const
+export const TESTIMONIAL_LAYOUTS = ['cards', 'feature', 'strip'] as const
 
 /** Plain, overlay and rows, plus the card label. Appended only when a CardGrid uses one.
  *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
@@ -908,6 +909,24 @@ export const TEAM_CSS = `
 @media (min-width:700px){
 .team-names{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+`
+
+/** Quotes in a grid, one large quote, or a wrapping row. Appended only when a page has Testimonials.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the variant class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector.
+ *  Tokens only. A photo uses the shared .sk-avatar primitive. */
+export const TESTIMONIALS_CSS = `
+.quotes{list-style:none;margin:0;padding:0}
+:where(.quotes) figure{display:flex;flex-direction:column;gap:1rem;height:100%;margin:0;padding:1.25rem}
+:where(.quotes) blockquote{margin:0;font-size:1.05em;line-height:1.45}
+:where(.quotes) :where(blockquote) p{margin:0}
+:where(.quotes) figcaption{display:flex;flex-direction:column;gap:.15rem;margin-top:auto;color:var(--muted);font-size:.9em}
+.quote-name{font-weight:700;color:var(--ink)}
+.quotes-feature{grid-template-columns:1fr}
+:where(.quotes-feature) .card{max-width:40rem;margin-inline:auto}
+:where(.quotes-feature) blockquote{font-size:clamp(1.35rem,2.6vw,1.85rem);font-weight:700;line-height:1.25}
+.quotes-strip{display:flex;flex-wrap:wrap;gap:clamp(16px,2vw,24px)}
+:where(.quotes-strip) .card{flex:1 1 16rem;max-width:22rem}
 `
 
 type Rgb = [number, number, number]

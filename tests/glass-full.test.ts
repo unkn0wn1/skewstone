@@ -37,7 +37,7 @@ const render = (glass?: SiteRenderContext['glass']) => renderPageHtml({ doc, pag
 describe('glass across the site', () => {
   it('lists every hookable type with its kind', () => {
     expect(GLASS_TYPES).toEqual({
-      Hero: 'button', VideoHero: 'button', CallToAction: 'button', CardGrid: 'card', Stats: 'card', DonationEmbed: 'card', Gallery: 'lens',
+      Hero: 'button', VideoHero: 'button', CallToAction: 'button', CardGrid: 'card', Testimonials: 'card', Stats: 'card', DonationEmbed: 'card', Gallery: 'lens',
       TextAndImage: 'lens', StoryBeforeAfter: 'lens', FAQ: 'card', 'gift-tiers/Tiers': 'card', 'testimonials/Testimonials': 'card',
       SiteHeader: 'button', SiteFooter: 'button',
     })

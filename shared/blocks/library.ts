@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -1056,6 +1056,65 @@ export const LogoCloud = defineBlock({
   },
 })
 
+const testimonialItem = z
+  .object({
+    quote: text({ max: 400, required: true }),
+    name: text({ max: 60, required: true }),
+    role: text({ max: 80 }),
+    photo: imageRef.optional(),
+  })
+  .strict()
+
+/** Real quotes, with permission. The official testimonials plugin stays a separate type. */
+export const Testimonials = defineBlock({
+  type: 'Testimonials',
+  version: 1,
+  label: 'Testimonials',
+  category: 'Text',
+  ai: {
+    purpose: 'Quotes from real people, with their names.',
+    useWhen: 'You have real quotes and permission to publish them. cards for a grid, feature for one large quote, strip for a row.',
+    pairsWith: ['StoryBeforeAfter', 'Quote', 'RichText'],
+    avoidWhen: 'You do not have a real quote. Never invent a quote or a name. The official testimonials plugin is a different section.',
+    fields: 'optional heading. layout is cards (a grid, the default), feature (exactly one quote) or strip (a wrapping row). One to nine items. Each item is a quote of up to 400 characters, a name of up to 60, an optional role of up to 80, and an optional photo. Real quotes only, with permission. Never invent a quote or a name.',
+    good: {
+      note: 'A real quote, used with permission, next to the name of the person who said it.',
+      props: {
+        heading: 'In their words',
+        items: [{ quote: 'Sample quote. Replace this with a real quote you have permission to publish.', name: 'Sample name', role: 'Sample role' }],
+      },
+    },
+    bad: {
+      note: 'An invented quote, or a name that is not a real person.',
+      props: { layout: 'feature', items: [{ quote: 'This charity changed my life.', name: 'Alex Morgan' }, { quote: 'I tell everyone to give.', name: 'Sam Lee' }] },
+    },
+  },
+  props: z
+    .object({
+      heading: text({ max: 80 }),
+      /** cards is a grid. feature is one large quote. strip is a wrapping row. */
+      layout: z.enum(TESTIMONIAL_LAYOUTS).default('cards'),
+      items: z.array(testimonialItem).min(1, { message: 'Add at least one quote.' }).max(9, { message: 'Show at most 9 quotes.' }),
+      background: sectionBackground,
+    })
+    .strict()
+    .superRefine((value, ctx) => {
+      if (value.layout === 'feature' && value.items.length > 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items'],
+          message: 'Feature shows one quote; use cards for more',
+        })
+      }
+    }),
+  imageSlots: { 'items.photo': { width: 320, height: 320 } },
+  headingProps: ['heading'],
+  sample: {
+    heading: 'In their words',
+    items: [{ quote: 'Sample quote. Replace this with a real quote you have permission to publish.', name: 'Sample name', role: 'Sample role' }],
+  },
+})
+
 const stripeTier = z
   .object({
     amount: text({ max: 24, required: true }),
@@ -1233,7 +1292,7 @@ export const Team = defineBlock({
   },
 })
 
-export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team]
+export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials]
 
 /** Every core block: the starter library, Stripe donation links, Custom HTML, the divider and spacer, and the button group. */
 export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup]
