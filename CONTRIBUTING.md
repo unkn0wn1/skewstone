@@ -30,7 +30,7 @@ SITEBUILDER_AGENT_GATEWAY=1 npx playwright test
 npm --prefix docs-site run build
 ```
 
-`npm test` includes `tests/sections-golden.test.ts`. Those fixtures must stay byte-identical. Do not regenerate them to hide a renderer change.
+`npm test` includes `tests/sections-golden.test.ts`. Those fixtures must stay byte-identical. Do not regenerate them to hide a renderer change. A new block sets `tier: 'core'`. `starter` is only for a block whose sample belongs on the all-blocks golden.
 
 Playwright does not start a server. Build, then start a seeded one on `http://127.0.0.1:3010` (the default `baseURL`) with the script CI uses, and point the suite at its site folder:
 

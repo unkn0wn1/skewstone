@@ -1519,6 +1519,6 @@ export const Pricing = defineBlock({
 
 const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing]
 
-/** Each core block sets `tier` to `starter` (its sample is on the all-blocks golden page) or `core` (it stays in the library, the Add panel and the agent catalogue, and off that page so the fixture stays byte-identical), and these lists are that field. */
+/** A new block sets `tier: 'core'` (it stays in the library, the Add panel and the agent catalogue, and off the all-blocks golden page so the fixture stays byte-identical). `starter` is only for a block whose sample belongs on that page, and these lists are that field. */
 export const STARTER_BLOCKS = LIBRARY.filter((block) => block.tier === 'starter')
 export const CORE_BLOCKS = LIBRARY
