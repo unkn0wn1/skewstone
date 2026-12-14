@@ -115,7 +115,7 @@ test('the editor can add a team, change the layout, and undo it', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Team', exact: true }).click()
-  await expect(page.getByLabel('Layout')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Layout', exact: true })).toBeVisible()
   const saved = page.getByTestId('save-status')
   await expect(saved).toHaveText('Saved', { timeout: 20_000 })
 
@@ -130,7 +130,7 @@ test('the editor can add a team, change the layout, and undo it', async ({ page 
     return false
   }
   await expect.poll(() => previewHas('.team'), { timeout: 20_000 }).toBe(true)
-  await page.getByLabel('Layout').selectOption('names')
+  await page.getByRole('group', { name: 'Layout', exact: true }).getByRole('radio', { name: 'Names only', exact: true }).click()
   await expect.poll(() => previewHas('.team-names'), { timeout: 20_000 }).toBe(true)
   await expect(saved).toHaveText('Saved', { timeout: 20_000 })
   await page.getByRole('button', { name: 'Undo' }).click()

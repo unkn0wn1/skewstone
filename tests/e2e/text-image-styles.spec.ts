@@ -157,8 +157,8 @@ test('the editor can switch the text and image style, and undo it', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Text and image', exact: true }).click()
-  await expect(page.getByLabel('Style')).toBeVisible()
-  await page.getByLabel('Style').selectOption('bleed')
+  await expect(page.getByRole('group', { name: 'Style', exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Style', exact: true }).getByRole('radio', { name: 'Full bleed', exact: true }).click()
 
   const frames = page.locator('iframe[title="Page preview"]')
   async function previewHas(selector: string): Promise<boolean> {

@@ -13,6 +13,8 @@ import { SAMPLE_MEDIA_ID } from '#shared/blocks/library'
 import { cloneDraft } from '#shared/clone'
 import type { FieldIssue } from '#shared/issues'
 import FieldErrors from './FieldErrors.vue'
+import LayoutPicker from './LayoutPicker.vue'
+import { isLayoutPickerField, layoutValueLabel } from '../../utils/layout-picker'
 
 const props = withDefaults(
   defineProps<{
@@ -97,6 +99,11 @@ function optionName(field: FieldSpec, option: string): string {
   if (props.type === 'TextAndImage' && field.name === 'style') return TEXT_IMAGE_STYLE_NAMES[option] ?? option
   if (props.type === 'FAQ' && field.name === 'layout') return FAQ_LAYOUT_NAMES[option] ?? option
   return option.replace(/-/g, ' ')
+}
+
+function pickerName(field: FieldSpec, option: string): string {
+  const named = optionName(field, option)
+  return named === option.replace(/-/g, ' ') ? layoutValueLabel(option) : named
 }
 
 /** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, an empty testimonials layout as Cards, an empty call to action layout as Centred band, an empty text-and-image style as Contained, and an empty questions layout as Accordion. Stored only when changed. */
@@ -393,6 +400,14 @@ function openCrop(field: FieldSpec) {
       />
       <FieldErrors v-if="field.kind === 'textarea' || field.kind === 'richtext'" :issues="issues" :path="issuePath(field.path)" include-children />
 
+      <LayoutPicker
+        v-else-if="isLayoutPickerField(field)"
+        :label="field.label"
+        :model-value="enumValue(field)"
+        :options="field.options ?? []"
+        :name-for="(value) => pickerName(field, value)"
+        @update:model-value="set(field.path, $event)"
+      />
       <FwbSelect
         v-else-if="field.kind === 'enum'"
         :model-value="enumValue(field)"
@@ -521,6 +536,14 @@ function openCrop(field: FieldSpec) {
               :model-value="numberText(item[sub.name])"
               :label="sub.label"
               @update:model-value="updateItem(field, index, sub.name, parseNumber($event))"
+            />
+            <LayoutPicker
+              v-else-if="isLayoutPickerField(sub)"
+              :label="sub.label"
+              :model-value="String(item[sub.name] ?? sub.options?.[0] ?? '')"
+              :options="sub.options ?? []"
+              :name-for="(value) => pickerName(sub, value)"
+              @update:model-value="updateItem(field, index, sub.name, $event)"
             />
             <FwbSelect
               v-else-if="sub.kind === 'enum'"
