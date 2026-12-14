@@ -2872,7 +2872,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/update`.
 ### Description sent to the AI
 
 ```text
-Change a user's role, operator flag or active status. Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner's admin access.
+Change a user's role, operator flag or active status. Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner's admin access.
 Use when: The person asked to change what someone can do, or to remove their access.
 Not when: You want to invite someone new (invite_user).
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
