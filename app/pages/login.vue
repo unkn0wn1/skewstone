@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DEMO_EMAIL, DEMO_PASSWORD } from '#shared/demo'
 import { ApiError } from '../utils/api'
+import { safeNext } from '../utils/safe-next'
 
 definePageMeta({ layout: 'default' })
 
@@ -111,7 +112,7 @@ async function submit() {
     return
   }
   try {
-    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : homePath()
+    const next = safeNext(route.query.next) ?? homePath()
     await navigateTo(next)
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Signed in, but the next screen failed to open.'
