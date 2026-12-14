@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../app/utils/theme-css'
-import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, themeCssFromTokens } from '../shared/theme-css'
+import { scopeThemeCss, scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedThermometerCss } from '../app/utils/theme-css'
+import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, THEME_CSS, THERMOMETER_CSS, darkSectionCss, themeCssFromTokens } from '../shared/theme-css'
 
 /** Every rule line is scoped. Blank lines and at-rules are left alone. */
 function unscopedRuleLines(css: string): string[] {
@@ -100,6 +100,21 @@ describe('theme canvas scope', () => {
     expect(unscopedRuleLines(scoped)).toEqual([])
     expect(scoped).toContain('.sb-canvas .sk-c2')
     expect(scoped).toContain('.sb-canvas .btn-link')
+  })
+
+  it('scopes the dark section sheet, with no keyframes', () => {
+    const css = darkSectionCss(DEFAULT_THEME_TOKENS)
+    expect(css).not.toContain('@keyframes')
+    expect(css).not.toMatch(/:where\([^)]*,/)
+    const scoped = scopedDarkSectionCss(css)
+    expect(scoped).toBe(scopeThemeCss(css))
+    expect(unscopedRuleLines(scoped)).toEqual([])
+    expect(scoped).toContain('.sb-canvas .bg-dark')
+    expect(scoped).toContain('.sb-canvas :where(.bg-dark) a')
+    const custom = darkSectionCss({ ...DEFAULT_THEME_TOKENS, ink: '#112233', paper: '#fefefe' })
+    expect(unscopedRuleLines(scopeThemeCss(custom))).toEqual([])
+    expect(custom).toContain('--paper:#112233')
+    expect(custom).toContain('--ink:#fefefe')
   })
 
   it('scopes the card layout sheet, with no keyframes', () => {

@@ -225,4 +225,20 @@ export const CARD_LAYOUT_CASES: SectionCase[] = [
   { name: 'cards-rows-label', doc: cardPage('b_rowslabel', { heading: 'News', layout: 'rows', cards: [{ ...cardPair[0], label: '12 March' }, { ...cardPair[1], label: 'Care' }] }), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES]
+function darkQuotePage(): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{
+    id: 'b_darkquote',
+    type: 'Quote',
+    v: 1,
+    props: { text: 'They gave him a second chance.', attribution: 'A volunteer', background: 'dark' },
+  }]
+  return doc
+}
+
+/** One dark section, so the generated sheet is in the golden and a page without it stays identical. */
+export const DARK_SECTION_CASES: SectionCase[] = [
+  { name: 'dark-section', doc: darkQuotePage(), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES]

@@ -101,5 +101,5 @@ export const linkRef = z
 
 export const tone = z.enum(['primary', 'neutral', 'accent'])
 
-/** Optional section fill. Unset keeps today's background. Not used on Hero, VideoHero, CallToAction or MatchBanner. */
-export const sectionBackground = z.enum(['card', 'warm']).optional()
+/** Optional section fill. Unset keeps today's background. `dark` inverts the section's ink and paper. Not used on Hero, VideoHero, CallToAction or MatchBanner. */
+export const sectionBackground = z.enum(['card', 'warm', 'dark']).optional()

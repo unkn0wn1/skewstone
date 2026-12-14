@@ -41,7 +41,11 @@
  *  emitted only when a section uses a primitive. The card-layout sheet is emitted
  *  only when a CardGrid uses plain, overlay, rows or a label. The allowance grew
  *  by those 2289 bytes, to 18879. The fourteen block sheets measure 18860, so the
- *  19-byte spare stays. */
+ *  19-byte spare stays.
+ *  The dark-section sheet is 252 bytes, generated from the brand's colours, and is
+ *  emitted only when a section sets background to dark. Every brand writes 6-digit
+ *  hex, so the sheet is that size for every brand. The allowance grew by those 252
+ *  bytes, to 19131. The fifteen block sheets measure 19112, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -49,7 +53,9 @@ export const SHELL_CSS_MAX_BYTES = 29751
 export const PRIMITIVES_CSS_MAX_BYTES = 1203
 /** CardGrid plain, overlay, rows and the label. Exact bytes of CARD_LAYOUT_CSS. */
 export const CARD_LAYOUT_CSS_MAX_BYTES = 1086
-export const BLOCK_CSS_MAX_BYTES = 18879
+/** Dark section variable swap. Exact bytes of darkSectionCss for any brand (6-digit hex). */
+export const DARK_SECTION_CSS_MAX_BYTES = 252
+export const BLOCK_CSS_MAX_BYTES = 19131
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

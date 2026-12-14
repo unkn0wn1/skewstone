@@ -883,6 +883,95 @@ export const CARD_LAYOUT_CSS = `
 .card-label{margin:0 0 .4rem}
 `
 
+type Rgb = [number, number, number]
+
+const HEX_COLOUR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+
+function parseHex(value: string): Rgb | null {
+  const trimmed = value.trim()
+  if (!HEX_COLOUR.test(trimmed)) return null
+  const raw = trimmed.slice(1)
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw
+  const n = Number.parseInt(full, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function hexOf(colour: Rgb): string {
+  return '#' + colour.map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0')).join('')
+}
+
+function mixRgb(from: Rgb, to: Rgb, toward: number): Rgb {
+  return [
+    from[0] * (1 - toward) + to[0] * toward,
+    from[1] * (1 - toward) + to[1] * toward,
+    from[2] * (1 - toward) + to[2] * toward,
+  ]
+}
+
+/** 0 when `colour` is ink, 1 when it is paper. Off the line, the nearest point. Clamped. */
+function placeBetween(colour: Rgb, ink: Rgb, paper: Rgb): number {
+  let span = 0
+  let dot = 0
+  for (let i = 0; i < 3; i++) {
+    const delta = paper[i]! - ink[i]!
+    span += delta * delta
+    dot += (colour[i]! - ink[i]!) * delta
+  }
+  if (span === 0) return 0
+  return Math.min(1, Math.max(0, dot / span))
+}
+
+export type DarkSectionPalette = {
+  ink: string
+  paper: string
+  muted: string
+  line: string
+  surface: string
+  band: string
+}
+
+/**
+ * The six colours `.bg-dark` writes. Ink and paper trade places, so body text keeps the pair
+ * the brand checker already tests. Muted, line and band trade the same way: each colour's place
+ * between ink and paper is flipped, so the brand's own palette comes through. Surface sits halfway
+ * from the dark background to that flipped line, so the border stays a lighter hairline on the card.
+ * Every value is a 6-digit hex, so the sheet is the same size for every brand.
+ */
+export function darkSectionPalette(tokens: { ink: string; paper: string; muted: string; line: string; band: string }): DarkSectionPalette | null {
+  const ink = parseHex(tokens.ink)
+  const paper = parseHex(tokens.paper)
+  const muted = parseHex(tokens.muted)
+  const line = parseHex(tokens.line)
+  const band = parseHex(tokens.band)
+  if (!ink || !paper || !muted || !line || !band) return null
+  const flip = (colour: Rgb) => mixRgb(paper, ink, placeBetween(colour, ink, paper))
+  const lineLift = 1 - placeBetween(line, ink, paper)
+  return {
+    ink: hexOf(paper),
+    paper: hexOf(ink),
+    muted: hexOf(flip(muted)),
+    line: hexOf(flip(line)),
+    surface: hexOf(mixRgb(ink, paper, lineLift / 2)),
+    band: hexOf(flip(band)),
+  }
+}
+
+/** Variable swap for a dark section, from the brand's literal colours. Empty when a colour is not hex.
+ *  Appended only when a section uses `background: dark`, after the theme layer, with the other variant sheets.
+ *  Selectors stay at (0, 1, 0) or below. A descendant wraps `.bg-dark` in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector.
+ *  Links inherit the text colour. `.btn` keeps the accent and its ink; a secondary button uses the swapped surface. */
+export function darkSectionCss(tokens: { ink: string; paper: string; muted: string; line: string; band: string } | null | undefined): string {
+  if (!tokens) return ''
+  const palette = darkSectionPalette(tokens)
+  if (!palette) return ''
+  return `
+.bg-dark{--ink:${palette.ink};--paper:${palette.paper};--muted:${palette.muted};--line:${palette.line};--surface:${palette.surface};--band:${palette.band};color:var(--ink);background:var(--paper)}
+:where(.bg-dark) a{color:inherit}
+:where(.bg-dark) .btn{background:var(--accent);color:var(--accent-ink)}
+`
+}
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

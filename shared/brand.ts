@@ -7,7 +7,7 @@ import { zodIssues, type FieldIssue } from './issues'
 import { contrastRatio, contrastWarning } from './contrast'
 import { HEADER_STYLES, type HeaderStyle } from './site-parts'
 import { THEME_KEYS, isThemeKey } from './themes'
-import { DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS, logoPillColour, type BrandShape, type ThemeTokens } from './theme-css'
+import { DEFAULT_BRAND_SHAPE, DEFAULT_THEME_TOKENS, SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS, darkSectionPalette, logoPillColour, type BrandShape, type ThemeTokens } from './theme-css'
 
 const hex = z.string().trim().regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, { message: 'Use a hex colour, like #b5471d.' })
 const fontFamily = z.string().trim().min(1).max(160).regex(/^[^;{}<>]+$/, { message: 'Use a font name or a simple font list, with no extra punctuation.' })
@@ -169,6 +169,12 @@ export function brandContrastChecks(doc: BrandDoc): { blocking: FieldIssue[]; wa
     const ratio = contrastRatio(doc.tokens[pair.fg], doc.tokens[pair.bg])
     const message = contrastWarning(pair.label, ratio, pair.min)
     if (message) warnings.push({ path: pair.path, message })
+  }
+  // Muted text on a dark section uses the flipped muted colour on the flipped paper (the ink).
+  const dark = darkSectionPalette(doc.tokens)
+  if (dark) {
+    const message = contrastWarning('Muted text on a dark section', contrastRatio(dark.muted, dark.paper), 4.5)
+    if (message) warnings.push({ path: 'tokens.muted', message })
   }
   // Footer logo text is #1f1a17 on the pill. White uses the base rule and is not checked.
   const pill = logoPillColour(doc.tokens.logoPill)
