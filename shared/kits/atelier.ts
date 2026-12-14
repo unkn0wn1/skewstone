@@ -270,9 +270,9 @@ export const atelier = {
               layout: 'plain',
               background: 'dark',
               items: [
-                { value: 'TBC', label: 'Add a figure' },
-                { value: 'TBC', label: 'Add another' },
-                { value: 'TBC', label: 'Add a third' },
+                { value: '—', label: 'Add a figure' },
+                { value: '—', label: 'Add another' },
+                { value: '—', label: 'Add a third' },
               ],
             },
           },

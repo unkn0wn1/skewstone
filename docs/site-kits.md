@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-`create_site` takes `kit` (`riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven, Ledger, Atelier and Gather are starters and are not public demos.
+`create_site` takes `kit` (`riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. A page that fails a blocking check stays a draft. The reply names that page and the checks, and the other pages are published. The create does not publish past the check. A create that fails says why, and the half-made site is removed. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven, Ledger, Atelier and Gather are starters and are not public demos.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.
@@ -78,7 +78,7 @@ uses this brand, theme and per-type defaults on Riverside's pages. The type is S
 paper with a terracotta accent and a gold highlight. Haven's own header is centred and light. The footer is dark, in columns.
 The opening is a tall cover. Cards are boxed, with photos. Numbers are plain. A quote is one large quote, and the
 partner marks sit under it. The donation form, the map and the volunteer form are samples: the page shows the words,
-and no third-party script or frame loads until those samples are replaced. Its photos are files under
+and no third-party script or frame loads until those samples are replaced. The home page figures and the appeal totals are `—` and `£—`, sample stand-ins, not live numbers. Its photos are files under
 `scripts/demo-media/haven/`. `get_site_kit` names them in `uploads` (key, filename, alt, focal, credit, bytes).
 `import_kit_media` reads those files. The reply does not include the picture bytes. The logo and partner marks are
 SVG in the kit, and `import_kit_media` turns them into PNG.
@@ -113,8 +113,8 @@ Atelier is a quiet starter for a studio or a portfolio. Fraunces display heading
 corners, airy spacing, and plain photos at their own shape. The paper is off-white, the ink near-black, and the
 accent is one vermilion. The header is a light hamburger with no button. The footer is simple and light. Dark
 bands are dark sections. New sections start as a text hero, overlay cards in two columns, a columns gallery, a
-split call to action, and a testimonial strip. Figures on the sample project are TBC. The quality publish records
-an override for those figures. Photos are files under `scripts/demo-media/atelier/`. `get_site_kit` names them in
+split call to action, and a testimonial strip. Figures on the sample project are an em dash (`—`), the same stand-in
+Ledger uses. The sample-content warning names that section. It does not block the publish. Photos are files under `scripts/demo-media/atelier/`. `get_site_kit` names them in
 `uploads`. `import_kit_media` reads those files, and turns the SVG logo and client marks into PNG. The reply does
 not include the picture bytes.
 
@@ -122,7 +122,7 @@ Pages: Home (`/`), Work (`/work`), one project (`/work/sample`), Studio (`/studi
 
 ## Gather
 
-Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. Ticket and room prices are `£—`, and each price list has one line saying they are examples. The one sample event is a child of What's on, at `/whats-on/sample-event`.
+Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. Ticket and room prices are `£—`, the home page figures are `—`, and each price list has one line saying they are examples. The one sample event is a child of What's on, at `/whats-on/sample-event`.
 
 Pages: Home (`/`), What's on (`/whats-on`), Event (`/whats-on/sample-event`), Hire (`/hire`), Membership (`/join`).
 
@@ -187,9 +187,11 @@ A section is listed when any of these is true:
 The message is "This page still has sample content from the kit", then the reason (`starter text`, `sample embed`,
 `placeholder figure`) and the section id. One warning per section.
 
-`TBC` is still the blocking placeholder check. Publishing a kit page that contains it needs the existing
-`overrideReason`, the same note Publish anyway stores on the publish record. The sample-content warning is extra.
-It does not replace that check, and the quality publish of a kit still passes the same reason.
+`TBC` is still the blocking placeholder check, for a page an editor or the assistant writes. Kit starter figures
+use `—` or `£—`. This warning names them, and they do not block a publish. Creating a site does not send an
+override reason. The quality publish of a kit does not either: a kit page has to pass the same gate as any other page.
+If a page still fails a blocking check when a site is created, that page stays a draft, the rest are published, and
+the reply lists the page and the checks.
 
 ## Published-site quality
 

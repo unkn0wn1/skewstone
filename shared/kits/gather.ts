@@ -222,9 +222,9 @@ export const gather = {
               layout: 'band',
               heading: 'Figures you will add',
               items: [
-                { value: 'TBC', label: 'Nights listed' },
-                { value: 'TBC', label: 'Rooms to hire' },
-                { value: 'TBC', label: 'Members' },
+                { value: '—', label: 'Nights listed' },
+                { value: '—', label: 'Rooms to hire' },
+                { value: '—', label: 'Members' },
               ],
             },
           },

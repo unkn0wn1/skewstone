@@ -165,13 +165,29 @@ describe('sample content on publish', () => {
     expect(sampleOf(again.warnings)).toEqual([])
   })
 
-  it('overrideReason publishes a page with TBC figures and is recorded as today', () => {
+  it('a kit figure of an em dash publishes, and the sample warning still names it', () => {
     const s = setup()
     const [stats] = havenSections(['Stats'])
     const { page } = createPage(s.ctx, s.admin, { title: 'Figures you will add', template: 'standard' })
     applyPageOps(s.ctx, s.admin, page.id, 0, [
       { op: 'set_seo', description: 'Figures still to be confirmed.' },
       { op: 'add_block', block: stats! },
+    ])
+    const blockId = getPage(s.ctx, page.id).doc.blocks[0]!.id
+    const published = publishGui(s, page.id)
+    expect(sampleOf(published.warnings)).toEqual([
+      { path: 'blocks.0', message: `${SAMPLE_CONTENT_MESSAGE} (starter text, placeholder figure). Section ${blockId}.` },
+    ])
+  })
+
+  it('overrideReason publishes a page with TBC figures and is recorded as today', () => {
+    const s = setup()
+    const [stats] = havenSections(['Stats'])
+    const items = (stats!.props.items as { value: string }[]).map((item) => ({ ...item, value: 'TBC' }))
+    const { page } = createPage(s.ctx, s.admin, { title: 'Figures you will add', template: 'standard' })
+    applyPageOps(s.ctx, s.admin, page.id, 0, [
+      { op: 'set_seo', description: 'Figures still to be confirmed.' },
+      { op: 'add_block', block: { type: stats!.type, props: { ...stats!.props, items } } },
     ])
     const blockId = getPage(s.ctx, page.id).doc.blocks[0]!.id
     let stopped: AppError | undefined
@@ -181,14 +197,15 @@ describe('sample content on publish', () => {
       stopped = error as AppError
     }
     expect(stopped?.code).toBe('validation_failed')
+    expect(stopped?.message).toMatch(/placeholder|Fix these/)
     expect(stopped?.fields?.some((issue) => issue.message.includes('placeholder'))).toBe(true)
     expect(sampleOf(stopped?.extra?.warnings as FieldIssue[])).toEqual([
-      { path: 'blocks.0', message: `${SAMPLE_CONTENT_MESSAGE} (starter text, placeholder figure). Section ${blockId}.` },
+      { path: 'blocks.0', message: `${SAMPLE_CONTENT_MESSAGE} (placeholder figure). Section ${blockId}.` },
     ])
 
     const published = publishGui(s, page.id, OVERRIDE)
     expect(sampleOf(published.warnings).map((issue) => issue.message)).toEqual([
-      `${SAMPLE_CONTENT_MESSAGE} (starter text, placeholder figure). Section ${blockId}.`,
+      `${SAMPLE_CONTENT_MESSAGE} (placeholder figure). Section ${blockId}.`,
     ])
     const review = s.ctx.db.select().from(reviews).where(eq(reviews.id, published.reviewId)).get()
     expect(review?.overrideReason).toBe(OVERRIDE)

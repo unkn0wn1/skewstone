@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { appRoot } from '../../../shared/app-root'
 import { defaultBrandDoc } from '../../../shared/brand'
+import type { FieldIssue } from '../../../shared/issues'
 import { expandKitPages } from '../../../shared/kits/expand'
 import { resolveKitValue } from '../../../shared/kits/resolve'
 import type { SiteKit } from '../../../shared/kits/schema'
@@ -13,6 +14,7 @@ import { pages } from '../../db/schema'
 import { editBrand, getBrand } from '../brand'
 import { saveComponentSettings } from '../components'
 import type { ActingAs, ServiceCtx } from '../context'
+import { AppError } from '../errors'
 import { runJobsOnce, type JobHandlers } from '../jobs'
 import { artworkSvg } from '../kit-artwork'
 import { createMediaRenditionsHandler, updateMedia, uploadMedia } from '../media'
@@ -80,6 +82,14 @@ function slugFromPath(path: string): string {
   return parts[parts.length - 1] ?? ''
 }
 
+/** A kit page left as a draft because a blocking check stopped the publish. The checks are the same ones Publish shows. */
+export interface HeldKitPage {
+  pageId: string
+  path: string
+  title: string
+  checks: FieldIssue[]
+}
+
 export interface ApplyKitOptions {
   mediaDir: string
   siteRoot: string
@@ -90,12 +100,23 @@ export interface ApplyKitOptions {
    * No pages. A menu item that would point at a missing page is left out, and a menu with none left is not published.
    */
   content?: boolean
-  /** Recorded when a quality snapshot publishes starter figures the placeholder check would otherwise hold. */
-  overrideReason?: string
+  /**
+   * When a page fails a blocking check, leave it as a draft and publish the rest.
+   * Site creation sets this. The quality snapshot does not: a kit page that fails the gate fails the snapshot.
+   * This does not publish past the check.
+   */
+  holdBlocking?: boolean
+}
+
+/** Blocking publish checks, or null when this error is not one. */
+function blockingChecks(error: unknown): FieldIssue[] | null {
+  if (!(error instanceof AppError) || error.code !== 'validation_failed') return null
+  if (error.fields?.length) return error.fields.map((field) => ({ path: field.path, message: field.message }))
+  return [{ path: 'page', message: error.message }]
 }
 
 /** Fill a fresh site from a kit and publish it. `adminUrl` is where the banner's edit link points. */
-export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, opts: ApplyKitOptions): Promise<void> {
+export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, opts: ApplyKitOptions): Promise<{ drafts: HeldKitPage[] }> {
   const { mediaDir, siteRoot } = opts
   const includeContent = opts.content !== false
   const adminUrl = opts.adminUrl ?? DEMO_ADMIN_URL
@@ -160,6 +181,7 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
   }
 
   const pageIds = new Map<string, string>()
+  const drafts: HeldKitPage[] = []
   if (includeContent) {
     for (const spec of expandKitPages(kit, built)) {
       const { page } = createPage(ctx, actor, {
@@ -175,7 +197,20 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
         { op: 'set_seo' as const, description: spec.seo.description },
       ])
       if (edited.revision === page.draftRevision) throw new Error(`No blocks were added to ${spec.title}.`)
-      publishPage(ctx, actor, page.id, { note: 'Demo snapshot', ...(opts.overrideReason ? { overrideReason: opts.overrideReason } : {}) })
+      try {
+        publishPage(ctx, actor, page.id, { note: 'Demo snapshot' })
+      } catch (error) {
+        const checks = blockingChecks(error)
+        if (opts.holdBlocking && checks) {
+          drafts.push({ pageId: page.id, path: spec.path, title: spec.title, checks })
+          continue
+        }
+        if (checks) {
+          const detail = checks.map((check) => `${check.path}: ${check.message}`).join('; ')
+          throw new AppError('validation_failed', `${spec.title} (${spec.path}) was not published. ${detail}`, checks)
+        }
+        throw error
+      }
     }
     const home = ctx.db.select({ title: pages.title }).from(pages).where(eq(pages.slug, '')).get()
     if (!home) throw new Error(`The ${kit.label} site has no home page.`)
@@ -256,4 +291,5 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
   })
   publishBrand(ctx, actor, { note: 'Demo snapshot' })
   await drain(ctx, handlers, jobs.tries, jobs.message)
+  return { drafts }
 }

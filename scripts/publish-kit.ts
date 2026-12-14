@@ -51,11 +51,7 @@ export async function publishKitSnapshot(kit: SiteKit, out: string): Promise<voi
   setMultisite({ install, pool, dataRoot: out, legacySiteId: siteId, rootDomain: 'skewstone.example' })
   const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
   try {
-    await applyKit(kit, ctx, actor, {
-      mediaDir,
-      siteRoot,
-      overrideReason: 'Quality snapshot of starter text. Figures marked TBC are not live totals.',
-    })
+    await applyKit(kit, ctx, actor, { mediaDir, siteRoot })
   } finally {
     setMultisite(null)
   }

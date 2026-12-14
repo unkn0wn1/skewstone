@@ -9068,7 +9068,7 @@
       "post": {
         "operationId": "create_site",
         "summary": "Operator only: create a new site, empty or from a kit.",
-        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. Deleting the site is the undo.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
+        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -9079,7 +9079,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`siteId`, `slug`.",
+            "description": "`siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.",
             "content": {
               "application/json": {
                 "schema": {
