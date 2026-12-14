@@ -120,7 +120,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
-| [`get_site_voice`](#get_site_voice) | site_admin | read | `GET /agent/v1/manage/site-voice` | Read the house style for published words. |
+| [`get_site_voice`](#get_site_voice) | content | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
 | [`update_site_voice`](#update_site_voice) | site_admin | manage | `POST /agent/v1/site-voice` | Change how published words on this site should sound. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | [`list_agent_audit`](#list_agent_audit) | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
@@ -2385,7 +2385,7 @@ Example: {"text":"Be warm and brief. Use British spelling.","reason":"The owner 
 
 **Read the house style for published words.**
 
-Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/site-voice`.
+Group: content. Kind: read. REST: `GET /agent/v1/site/voice`.
 
 ### Inputs
 
@@ -2394,7 +2394,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Read the house style for published words. The text Settings, Site voice shows, the length and the limit. Empty text means no house style is set. get_site.site_voice and sitebuilder://site-voice are the same words with a short framing line.
+Read the house style for published words. The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.
 Use when: Before update_site_voice, or when the person asks what the published words should sound like.
 Not when: You want how the builder assistant talks (get_soul).
 Effect: Nothing changes. Safe to call at any time.

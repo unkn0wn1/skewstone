@@ -151,10 +151,8 @@ export const GuiAdmin = {
   },
   updateSoul: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateSoul>) =>
     saveSoul(ctx, principal.actor, input.text),
-  getSiteVoice: (ctx: ServiceCtx, principal: Principal) => {
-    need(principal, 'settings.manage', 'manage settings')
-    return getSiteVoice(ctx)
-  },
+  // Same read as get_site: any signed-in person. The Settings screen stays admin-only (settings-areas).
+  getSiteVoice: (ctx: ServiceCtx) => getSiteVoice(ctx),
   updateSiteVoice: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateSiteVoice>) =>
     saveSiteVoice(ctx, principal.actor, input.text),
   listSoulProposals: (ctx: ServiceCtx, principal: Principal) => listSoulProposals(ctx, principal.actor),

@@ -87,7 +87,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** o
 | `POST` | `/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality the builder assistant uses. |
-| `GET` | `/manage/site-voice` | Read the house style for published words. |
+| `GET` | `/site/voice` | Read the house style for published words. |
 | `POST` | `/site-voice` | Change how published words on this site should sound. |
 | `GET` | `/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | `GET` | `/manage/agent/audit` | List agent audit events on this site, newest first. |

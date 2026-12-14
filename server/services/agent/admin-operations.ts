@@ -469,10 +469,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
     errors: { validation_failed: 'The text is over the limit. The message names the count and the limit.' },
   }),
   m({
-    name: 'get_site_voice', action: 'manage_settings', read: true, path: '/manage/site-voice', input: none,
-    run: (ctx, agent) => { need(agent, 'settings.manage', 'read site voice'); return getSiteVoice(ctx) },
+    name: 'get_site_voice', read: true, path: '/site/voice', input: none,
+    run: (ctx) => getSiteVoice(ctx),
     summary: 'Read the house style for published words.',
-    what: 'The text Settings, Site voice shows, the length and the limit. Empty text means no house style is set. get_site.site_voice and sitebuilder://site-voice are the same words with a short framing line.',
+    what: 'The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.',
     use: 'Before update_site_voice, or when the person asks what the published words should sound like.', not: 'You want how the builder assistant talks (get_soul).',
     returns: '`text`, `limit`, `length`, `isUnset`.', example: {},
   }),

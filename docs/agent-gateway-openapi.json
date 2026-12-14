@@ -9370,11 +9370,11 @@
         }
       }
     },
-    "/manage/site-voice": {
+    "/site/voice": {
       "get": {
         "operationId": "get_site_voice",
         "summary": "Read the house style for published words.",
-        "description": "Read the house style for published words. The text Settings, Site voice shows, the length and the limit. Empty text means no house style is set. get_site.site_voice and sitebuilder://site-voice are the same words with a short framing line.\nUse when: Before update_site_voice, or when the person asks what the published words should sound like.\nNot when: You want how the builder assistant talks (get_soul).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `limit`, `length`, `isUnset`.\nExample: {}",
+        "description": "Read the house style for published words. The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.\nUse when: Before update_site_voice, or when the person asks what the published words should sound like.\nNot when: You want how the builder assistant talks (get_soul).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `limit`, `length`, `isUnset`.\nExample: {}",
         "tags": [
           "Read"
         ],

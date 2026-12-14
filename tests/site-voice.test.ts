@@ -1,9 +1,11 @@
 // Site voice is a settings field every agent reads. soul.md stays with the built-in assistant.
 import { eq } from 'drizzle-orm'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
+import { operationRight } from '../server/services/agent/discovery'
 import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
 import { getSite } from '../server/services/agent/gateway'
-import { guiPrincipal, invoke } from '../server/services/agent/operations'
+import { OPERATION_BY_NAME, guiPrincipal, invoke, toolDescription } from '../server/services/agent/operations'
 import { startAiSession } from '../server/services/ai'
 import { buildTurnMessages } from '../server/services/ai-context'
 import { changes, sites } from '../server/db/schema'
@@ -64,6 +66,36 @@ describe('outside agents read site voice and not the personality', () => {
     expect(after.site_voice).not.toContain('No house style is set.')
     expect(after.site_voice).not.toContain('PERSONALITY-MARKER')
     expect(readResource(w, 'sitebuilder://site-voice')).toBe(after.site_voice)
+  })
+})
+
+describe('reading site voice', () => {
+  it('a read-only token gets the text, and an editor draft token cannot change it', async () => {
+    const w = keep(await world())
+    const readOp = OPERATION_BY_NAME.get('get_site_voice')!
+    const siteOp = OPERATION_BY_NAME.get('get_site')!
+    expect(readOp.level).toBe('read')
+    expect(readOp.action).toBeUndefined()
+    expect(operationRight(readOp)).toBe(operationRight(siteOp))
+    expect(toolDescription(readOp)).toContain('Read-only tokens too.')
+    expect(toolDescription(readOp)).not.toContain('manage_settings')
+
+    callOperation(w.ctx, w.agent, 'update_site_voice', { text: HOUSE, reason: REASON })
+    const reader = addToken(w, { name: 'Read only voice', access: 'read', ownerUserId: w.publisher.id })
+    expect(callOperation(w.ctx, reader.agent, 'get_site_voice', {})).toMatchObject({ text: HOUSE, isUnset: false })
+    expect((getSite(w.ctx, reader.agent) as { site_voice: string }).site_voice).toContain(HOUSE)
+
+    const editor = addToken(w, { name: 'Editor draft voice', access: 'draft', ownerUserId: w.editor.id })
+    expect(callOperation(w.ctx, editor.agent, 'get_site_voice', {})).toMatchObject({ text: HOUSE })
+    expect(await code(() => callOperation(w.ctx, editor.agent, 'update_site_voice', { text: 'nope', reason: REASON }))).toBe('forbidden')
+    expect(storedVoice(w)).toBe(HOUSE)
+
+    const denied = addToken(w, { name: 'No settings', access: 'draft', rules: [{ label: 'No settings', actions: ['manage_settings'], result: 'deny' }] })
+    expect(callOperation(w.ctx, denied.agent, 'get_site_voice', {})).toMatchObject({ text: HOUSE })
+    expect(await code(() => callOperation(w.ctx, denied.agent, 'update_site_voice', { text: 'nope', reason: REASON }))).toBe('rule_denied')
+
+    expect(invoke(w.ctx, guiPrincipal(w.publisher), 'get_site_voice', {})).toMatchObject({ text: HOUSE })
+    expect(readFileSync(new URL('../app/utils/settings-areas.ts', import.meta.url), 'utf8')).toMatch(/to: '\/settings\/site-voice'[^}]*need: 'settings\.manage'/)
   })
 })
 
