@@ -65,7 +65,16 @@ type Expr =
 
 type Arg = { kind: 'path'; path: string } | { kind: 'int'; value: number }
 
-type Attr = { name: string; value: string | Expr; line: number; column: number }
+/** `class="prefix{{path}}"`: one class-token prefix and one prop path. Nothing else. */
+type ClassBind = { kind: 'class-bind'; prefix: string; path: string }
+
+type AttrValue = string | Expr | ClassBind
+
+type Attr = { name: string; value: AttrValue; line: number; column: number }
+
+function isClassBind(value: AttrValue): value is ClassBind {
+  return typeof value !== 'string' && value.kind === 'class-bind'
+}
 
 type AstNode =
   | { kind: 'text'; text: string }
@@ -347,7 +356,7 @@ class Parser {
       if (this.peek() !== '=') this.fail(attrAt, 'This template is not valid.')
       this.bump()
       this.skipSpace()
-      const value = this.readAttrValue(attrAt)
+      const value = this.readAttrValue(attrAt, rawName)
       if (seen.has(rawName.toLowerCase())) this.fail(attrAt, 'This attribute is repeated.')
       seen.add(rawName.toLowerCase())
       attrs.push({ name: rawName, value, line: attrAt.line, column: attrAt.column })
@@ -369,7 +378,7 @@ class Parser {
     return this.source.slice(start, this.i)
   }
 
-  private readAttrValue(at: { line: number; column: number }): string | Expr {
+  private readAttrValue(at: { line: number; column: number }, attrName: string): AttrValue {
     const quote = this.peek()
     if (quote !== '"' && quote !== "'") this.fail(at, 'This template is not valid.')
     this.bump()
@@ -386,13 +395,48 @@ class Parser {
     }
     let value = ''
     while (!this.eof() && this.peek() !== quote) {
-      if (this.startsWith('{{')) this.fail(this.pos(), 'This template is not valid.')
+      if (this.startsWith('{{')) {
+        const bound = attrName.toLowerCase() === 'class' ? this.readClassBind(value, quote) : null
+        if (bound) return bound
+        this.fail(this.pos(), 'This template is not valid.')
+      }
       value += this.bump()
       if (value.length > 4000) this.fail(at, 'This template is not valid.')
     }
     if (this.peek() !== quote) this.fail(at, 'This template is not valid.')
     this.bump()
     return value
+  }
+
+  /**
+   * A class value is a binding only when it is a class token, then one path, then the closing quote.
+   * Anything else restores the parser and is rejected like any other `{{` inside a literal.
+   * A value that is only `{{path}}` never reaches here: it stays a whole-value expression.
+   */
+  private readClassBind(prefix: string, quote: string): ClassBind | null {
+    if (!CLASS_ID.test(prefix)) return null
+    const saved = { i: this.i, line: this.line, column: this.column }
+    try {
+      const at = this.pos()
+      this.expect('{{', at)
+      const expr = this.parseExpr(at)
+      if (expr.kind !== 'path' || this.peek() !== quote) {
+        this.restore(saved)
+        return null
+      }
+      this.bump()
+      return { kind: 'class-bind', prefix, path: expr.path }
+    } catch (error) {
+      if (!(error instanceof TemplateRejected)) throw error
+      this.restore(saved)
+      return null
+    }
+  }
+
+  private restore(saved: { i: number; line: number; column: number }): void {
+    this.i = saved.i
+    this.line = saved.line
+    this.column = saved.column
   }
 }
 
@@ -428,11 +472,7 @@ function kindOf(path: string, scope: ScopeFields, kinds: Kinds): ValueKind | nul
 }
 
 function walkField(field: CompiledField, rest: string[]): ValueKind | null {
-  if (rest.length === 0) return field.type
-  if ((field.type !== 'object' && field.type !== 'list') || !field.children) return null
-  const next = field.children.find((child) => child.name === rest[0])
-  if (!next) return null
-  return walkField(next, rest.slice(1))
+  return descend(field, rest)?.type ?? null
 }
 
 function isAmountKind(kind: ValueKind | null): boolean {
@@ -529,10 +569,51 @@ function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<s
       const canonical = canonicalAttr(node.tag, attr.name)
       if (!canonical) throw new TemplateRejected(attr.line, attr.column, 'This attribute is not allowed.')
       attr.name = canonical
-      if (typeof attr.value === 'string') checkLiteralAttr(node.tag, attr, ids, listDepth)
+      if (isClassBind(attr.value)) checkClassBind(attr, scope, kinds)
+      else if (typeof attr.value === 'string') checkLiteralAttr(node.tag, attr, ids, listDepth)
       else checkAttrExpr(node.tag, attr, scope, kinds)
     }
     validate(node.children, scope, kinds, ids, listDepth)
+  }
+}
+
+function findCompiled(path: string, scope: ScopeFields, kinds: Kinds): CompiledField | null {
+  const parts = path.split('.')
+  const head = parts[0]
+  if (!head) return null
+  if (scope.item) {
+    const item = scope.item.find((field) => field.name === head)
+    if (item) return descend(item, parts.slice(1))
+  }
+  const prop = kinds.fields.find((field) => field.name === head)
+  if (!prop) return null
+  return descend(prop, parts.slice(1))
+}
+
+function descend(field: CompiledField, rest: string[]): CompiledField | null {
+  if (rest.length === 0) return field
+  if ((field.type !== 'object' && field.type !== 'list') || !field.children) return null
+  const next = field.children.find((child) => child.name === rest[0])
+  if (!next) return null
+  return descend(next, rest.slice(1))
+}
+
+function checkClassBind(attr: Attr, scope: ScopeFields, kinds: Kinds): void {
+  if (!isClassBind(attr.value)) return
+  const path = attr.value.path
+  const found = findCompiled(path, scope, kinds)
+  if (!found || found.type !== 'enum' || !found.options?.length) {
+    if (!found && !kindOf(path, scope, kinds)) throw new TemplateRejected(attr.line, attr.column, 'This field is not on the block.')
+    throw new TemplateRejected(attr.line, attr.column, `The field ${path} is not a choice.`)
+  }
+  for (const option of found.options) {
+    if (!CLASS_ID.test(option)) {
+      throw new TemplateRejected(attr.line, attr.column, `The choice "${option}" on ${path} is not a valid class.`)
+    }
+    const combined = `${attr.value.prefix}${option}`.toLowerCase()
+    if (combined.includes('javascript:') || combined.includes('vbscript:')) {
+      throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
+    }
   }
 }
 
@@ -558,6 +639,7 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
 
 function checkAttrExpr(tag: string, attr: Attr, scope: ScopeFields, kinds: Kinds): void {
   if (typeof attr.value === 'string') return
+  if (isClassBind(attr.value)) throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   if (attr.name === 'class' || attr.name === 'id') throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   if (attr.name === 'clip-path') throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
   if (!NUMERIC_ATTRS.has(attr.name)) throw new TemplateRejected(attr.line, attr.column, 'This value must be a number.')
@@ -674,6 +756,11 @@ function renderNode(node: AstNode, scope: RenderScope, data: TemplateData, hooks
   }
   const props: Record<string, string | number> = {}
   for (const attr of node.attrs) {
+    if (isClassBind(attr.value)) {
+      const chosen = lookup(attr.value.path, scope, data)
+      props[attr.name] = attr.value.prefix + (typeof chosen === 'string' ? chosen : '')
+      continue
+    }
     if (typeof attr.value === 'string') {
       if (attr.name === 'id') props.id = pluginElementId(data.blockSlug, data.sectionId, attr.value)
       else {

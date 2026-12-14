@@ -14,6 +14,8 @@ export interface CompiledField {
   name: string
   type: FieldType
   children?: CompiledField[]
+  /** Enum choices, in schema order. Set only when `type` is `enum`. */
+  options?: string[]
 }
 
 export interface SettingsField {
@@ -191,7 +193,7 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     }
     const tuple = values as [string, ...string[]]
     const built = rememberDefault(node, path, z.enum(tuple, { message: 'Choose one of the listed values.' }), required, walk, name)
-    return built ? { schema: built, field: { name, type: 'enum' } } : null
+    return built ? { schema: built, field: { name, type: 'enum', options: values } } : null
   }
 
   if (type === 'link' || type === 'image' || type === 'richtext') {
