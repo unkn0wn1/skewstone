@@ -110,7 +110,7 @@ Operators read everything. Site admins read entries for sites they administer. A
 
 The AI reads exactly what its token's owner could. The owner is the actor on the call (ADR 0005, ADR 0031). A deny rule of `read_audit` still narrows the token. The same forbidden error is returned for a token and for a session with that role.
 
-One operation: `read_audit_log`, implemented by `listAudit`. The GUI, REST (`GET /agent/v1/manage/audit` and the builder route) and MCP already call it through `invoke`. There is no second reader. The builder assistant does not grow a copy; site management stays on the token (ADR 0005). The name stays `read_audit_log`.
+One operation for the whole log: `read_audit_log`, implemented by `listAudit`. The GUI, REST (`GET /agent/v1/manage/audit` and the builder route) and MCP already call it through `invoke`. The name stays `read_audit_log`. `list_agent_audit` stays the activity list (agent events on this site, ADR 0005). It calls `listAudit` with that filter, so both readers share the union and the output cap. The builder assistant does not grow a copy of either; site management stays on the token (ADR 0005).
 
 `listAudit` returns one page of one union, newest first:
 
