@@ -16,7 +16,7 @@ function noteFiles(id: string, withSettings = false) {
     id,
     name: id,
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.3.0',
+    sitebuilder: '>=0.1.0 <0.4.0',
     permissions: withSettings ? ['blocks', 'settings'] : ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [

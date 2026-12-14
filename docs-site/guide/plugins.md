@@ -12,13 +12,13 @@ The product name is Skewstone. The repository, the package format and the signat
 
 ## Manifest
 
-`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range such as `>=0.1.0 <0.3.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard. Each list can be empty.
+`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range such as `>=0.1.0 <0.4.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard. Each list can be empty.
 
 `scripts` lists same-origin files shipped in the package, for example `["assets/widget.js"]`. Leave it out when there are none. At most 8. Each path is relative, ends in `.js`, and each segment is letters, numbers, `.`, `_`, `~` or `-`. A `.js` file in the archive that is not listed is rejected. The published page that uses one of the plugin's blocks loads each file once, as `<script src="/plugins/<id>/<path>" defer>`. Those addresses are added to that page's `script-src` and `connect-src`. Draft preview and share links strip the tags. The script file is not scanned for `</script>`. The `</style>` check on the rendered page stays.
 
 A block has a capitalised `type`, a version `v` starting at 1, a label, a category, a props schema, a template path, an example that matches the props, and an optional CSS path. `money: true` marks a block that shows an amount, so the block is labelled as one that shows an amount (nothing treats it differently for agents). `agent.writable`, `agentNever` and a short `describe` (200 characters at most) are the author's advice to an agent. They are shown to it as a hint ("not enforced, just good practice") and never refuse anything: an agent token has exactly its owner's access to plugin blocks.
 
-A block may also set `heading`, its own Add-panel heading (letters, numbers, spaces, `&` or `-`, up to 24 characters). `category` is still one of the six, and is used wherever headings are not shown. `heading` needs core 0.1.1, so a package that uses it must set `sitebuilder` to a range that leaves 0.1.0 out, such as `>=0.1.1 <0.3.0`. Validation refuses it otherwise, because an older core rejects the unknown key. In the page editor, headings fold open and closed. The six built-in headings come first (Headers, Text, Media, Lists, Calls to action, Embeds), then every other heading A to Z. That includes a plugin `heading` and a core `group`, such as People and proof (Quote, Logo cloud, Testimonials and Team).
+A block may also set `heading`, its own Add-panel heading (letters, numbers, spaces, `&` or `-`, up to 24 characters). `category` is still one of the six, and is used wherever headings are not shown. `heading` needs core 0.1.1, so a package that uses it must set `sitebuilder` to a range that leaves 0.1.0 out, such as `>=0.1.1 <0.4.0`. Validation refuses it otherwise, because an older core rejects the unknown key. In the page editor, headings fold open and closed. The six built-in headings come first (Headers, Text, Media, Lists, Calls to action, Embeds), then every other heading A to Z. That includes a plugin `heading` and a core `group`, such as People and proof (Quote, Logo cloud, Testimonials and Team).
 
 The stored type is `plugin-id/BlockType`. The official gift package is `gift-tiers` with block type `Tiers`, stored as `gift-tiers/Tiers`. That is a new plugin. It is not the core Gift picker.
 
@@ -98,11 +98,11 @@ The in-app catalogue is Settings, Plugins, under **Add from the Skewstone reposi
 
 ## Superseded official packages
 
-Testimonials (`testimonials`, version 1.0.3) and Team grid (`team-grid`, version 1.0.3) stay installed. A page that already uses one keeps rendering that plugin section. The block version stays 1. Templates and CSS are unchanged.
+Testimonials (`testimonials`, version 1.0.4) and Team grid (`team-grid`, version 1.0.4) stay installed. A page that already uses one keeps rendering that plugin section. The block version stays 1. Templates and CSS are unchanged.
 
 `agent.describe` is `Superseded by the core Testimonials section` and `Superseded by the core Team section`. An agent sees that sentence as the section's purpose. `npm run plugin-repo-build` copies each block's `describe` onto `index.html`. The signed `index.json` has no text field (a client requires the entry keys to be exactly id, version, content hash, archive, signature, key id and core), so the sentence is not in the index. The in-app catalogue reads that index and shows id, version, trust, core and hash.
 
-The recipe `convert-plugin-section` (`sitebuilder://recipe/convert-plugin-section`) reads the plugin section, adds the core section with the mapped props at the same index, copies section CSS when the section has any, and removes the plugin section. That is one draft. One undo puts the plugin section back. Reinstalling 1.0.3 updates the hint. It does not rewrite a page.
+The recipe `convert-plugin-section` (`sitebuilder://recipe/convert-plugin-section`) reads the plugin section, adds the core section with the mapped props at the same index, copies section CSS when the section has any, and removes the plugin section. That is one draft. One undo puts the plugin section back. Reinstalling 1.0.4 updates the hint. It does not rewrite a page.
 
 Signing and publishing the packages is the release routine in [how-to/plugins-and-signing.md](https://github.com/unkn0wn1/skewstone/blob/main/docs/how-to/plugins-and-signing.md). The private key stays outside this repository.
 

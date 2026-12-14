@@ -1,1 +1,0 @@
-- **Rich text quotes (#112).** A quote is a `blockquote` node of paragraphs. The inspector Quote control and `insert_rich_text` lines starting `> ` write the same node. Published HTML is `<blockquote>` inside prose, with a left rule only on pages that contain one. Older documents still validate. The block allowance grows by that sheet (160 bytes), and the spare under it stays 19.

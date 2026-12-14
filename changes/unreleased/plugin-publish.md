@@ -1,1 +1,0 @@
-- **Plugin publish:** the release notes name both plugin trees, the public catalogue and the demo golden's copy.
