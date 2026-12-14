@@ -5,7 +5,8 @@ import { join, relative } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import { artworkSvg, NEWS } from '../../server/services/demo-corporate'
+import { SITE_KITS } from '../../shared/kits'
+import { artworkSvg } from '../../server/services/kit-artwork'
 import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
 import { provisionFromTemplate } from '../../server/services/multisite/site-templates'
@@ -53,17 +54,18 @@ describe('lumenvale corporate template', () => {
     const db = new Database(paths.db, { readonly: true })
     const pagePaths = (db.prepare('SELECT path FROM pages ORDER BY path').all() as { path: string }[]).map((r) => r.path)
     db.close()
-    expect(pagePaths).toEqual(['/', '/about', '/contact', '/news', ...NEWS.map((n) => `/news/${n.slug}`).sort(), '/services'].sort())
+    const posts = SITE_KITS.lumenvale.content.news?.posts ?? []
+    expect(pagePaths).toEqual(['/', '/about', '/contact', '/news', ...posts.map((n) => `/news/${n.key}`).sort(), '/services'].sort())
     const release = join(paths.root, readlinkSync(join(paths.root, 'current')))
     const published = files(release)
-    for (const p of ['index.html', 'about/index.html', 'services/index.html', 'news/index.html', 'contact/index.html', ...NEWS.map((n) => `news/${n.slug}/index.html`)]) expect(published).toContain(p)
+    for (const p of ['index.html', 'about/index.html', 'services/index.html', 'news/index.html', 'contact/index.html', ...posts.map((n) => `news/${n.key}/index.html`)]) expect(published).toContain(p)
     const news = readFileSync(join(release, 'news/index.html'), 'utf8')
-    for (const post of NEWS) expect(news).toContain(`/news/${post.slug}`)
+    for (const post of posts) expect(news).toContain(`/news/${post.key}`)
     const home = readFileSync(join(release, 'index.html'), 'utf8')
     expect(home).toContain('Infrastructure that keeps cities moving')
     expect(home).toContain('Lumenvale')
     expect(home).toContain('noindex')
-    expect(home).toContain(NEWS[0]!.title)
+    expect(home).toContain(posts[0]!.title)
   }, 120_000)
 
   it('draws its artwork deterministically, with no image files in the repository', () => {

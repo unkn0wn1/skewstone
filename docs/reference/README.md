@@ -10,6 +10,7 @@ Facts to look up. Generated files are marked; regenerate them, do not edit them.
 | Builder HTTP API | [../14-api.md](../14-api.md) |
 | Data model | [../13-data-model.md](../13-data-model.md) |
 | Block model; the block list with props is `list_components` over MCP and `shared/blocks/library.ts` | [../03-block-model.md](../03-block-model.md) |
+| Site kit format | [../site-kits.md](../site-kits.md) |
 | Plugin format, signing, repository index, plugin environment variables | [../plugins.md](../plugins.md) |
 | Environment variables for an install (commented) | [`deploy/env.example`](../../deploy/env.example) |
 | Skewstone public hosts (marketing, docs, plugins, demo) | [`deploy/skewstone/README.md`](../../deploy/skewstone/README.md) |

@@ -39,7 +39,7 @@ This packs every package in `plugins/official/`, signs each archive and the inde
 ## 4. Publish both copies
 
 The same signed output goes to two trees. Back up each one, then swap. Every install fetches the public one.
-The demo golden reads the other and installs every index entry (`server/services/demo-riverside.ts`), so that
+The demo golden reads the other and installs every index entry (the Riverside kit, applied in `server/services/kits/apply.ts`), so that
 index must not list a version the core on the demo host rejects.
 
 - **Public repository.** nginx on the internal/public host (Proxmox CT 119, the public marketing host) serves
