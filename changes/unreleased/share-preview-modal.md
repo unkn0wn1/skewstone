@@ -1,0 +1,1 @@
+- **Share preview opens over the page.** Share preview, and Take offline and Delete in the same bar, open as a dialog over the page. They were clipped to the bar.
