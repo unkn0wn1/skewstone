@@ -40,11 +40,11 @@ flowchart TD
   Login["Sign in"] --> Shell["Builder shell<br/>left nav + top bar<br/>(search, notifications, user menu)<br/>no global chat"]
   Shell --> Pages["Pages"]
   Shell --> Parts["Site parts"]
-  Shell --> Sections["Sections<br/>types, preview, CSS and defaults<br/>(editors and up)"]
   Shell --> Media["Media"]
   Shell --> Forms["Forms and embeds"]
   Shell --> Approvals["Publish history"]
   Shell --> Brand["Brand and Design 🤖<br/>(editors and up)"]
+  Shell --> Sections["Sections<br/>types, preview, CSS and defaults<br/>(editors and up)"]
   Shell --> Templates["Page types 🤖<br/>(editors+)"]
   Shell --> Settings["Settings"]
 
@@ -70,11 +70,11 @@ flowchart TD
 | --- | --- | --- |
 | **Pages** | Pages list, page tree and addresses, new page (blank, or from a kit page), page editor, system pages such as 404, bin | Editors and up |
 | **Site parts** | Header, footer, menus. Later: reusable sections, site banner | Editors and up |
-| **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections) | Editors and up |
 | **Media** | Library, upload, processing status, alt text, crops, bin | Editors and up |
 | **Forms and embeds** | Register a form or embed by name (Virtuous, YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe) and preview it. Which providers and hosts are allowed is set in Settings > Security | Editors and up |
 | **Publish history** | A record of publishes and failures | Editors and up |
 | **Brand and Design** 🤖 | Brand pack, including shape (corners, shadow, spacing, type scale, headings and photos), contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, custom CSS for the whole site ([11-theming.md](11-theming.md)), and Start from a kit (loads a kit's look into the draft) | Editors and up |
+| **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Editors and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Editors and up |
 | **Settings** | See below | Admins (Plugins: editors and up; System: operators) |
 
@@ -99,7 +99,7 @@ flowchart TD
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Admin or operator |
 | System | Version, disk, queue and recent job failures | Operator |
 
-Section types used to live under Settings. They are now on the main menu as **Sections**; the old
+Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.
 
 **Top bar:** site name, link to the live site, search (pages, media, sections; Ctrl or Cmd K), notifications bell, user menu (profile, password, notification settings, my assistant memory, sign out). On the left rail, your name opens **Your account** (your own AI access). When the install has more than one site and you belong to several, the site name at the top of the rail is a **site switcher** (see [Several sites](#several-sites)).
@@ -116,9 +116,9 @@ Section types used to live under Settings. They are now on the main menu as **Se
 |   Forms/embeds   |  Title            Status        Last edited     Address|
 |   Publish history |  Home             Live          2h ago, Asha    /      |
 |   Brand/Design   |  Winter appeal    Draft         5m ago, Sam     -      |
-|   Page types     |  About us         Waiting       1d ago, Priya   /about |
-|   Settings       |  Volunteer        Live, changes 3d ago, Asha    /volun.|
-|                  |                                  < 1 2 3 ... 9 >       |
+|   Sections       |  About us         Waiting       1d ago, Priya   /about |
+|   Page types     |  Volunteer        Live, changes 3d ago, Asha    /volun.|
+|   Settings       |                                  < 1 2 3 ... 9 >       |
 +------------------+--------------------------------------------------------+
 ```
 
@@ -431,7 +431,7 @@ The builder itself meets **WCAG 2.2 AA**: everything works by keyboard, focus is
 
 ## Sections
 
-The **Sections** screen (`/sections`, editors and up) is where a site's look is set per section type. It has three panes:
+The **Sections** screen (`/sections`, under Design and setup, editors and up) is where a site's look is set per section type. It has three panes:
 
 - **Left:** every section type, core and plugin.
 - **Middle:** a live preview of the selected type, redrawn a moment after typing stops. A button makes the preview full screen (the other two panes hide); the same button brings them back.
