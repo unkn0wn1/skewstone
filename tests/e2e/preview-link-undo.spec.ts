@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { createOwnedPage, quoteBlock } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -31,15 +32,15 @@ test('undoing a created preview link revokes it', async ({ page }) => {
   expect(status.configured, JSON.stringify(status)).toBe(true)
   await apiJson(page, 'PATCH', '/api/v1/settings', { previewLinks: { enabled: true } })
 
-  const pages = await apiJson(page, 'GET', '/api/v1/pages?pageSize=5')
-  const draft =
-    (pages.items as { id: string; state?: string }[] | undefined)?.find((p) => p.state !== 'live') ??
-    (pages.items as { id: string }[] | undefined)?.[0]
-  expect(draft, JSON.stringify(pages)).toBeTruthy()
+  // A page this test created. The shared list is ordered by recent edits, and a page another spec already published has nothing to preview.
+  const owned = await createOwnedPage(page, test.info(), {
+    label: 'Preview link',
+    blocks: [quoteBlock('A draft to share.')],
+  })
 
   const created = await apiJson(page, 'POST', '/api/v1/preview-links', {
     subject_type: 'page',
-    subject_id: draft!.id,
+    subject_id: owned.id,
     days: 7,
     label: 'E2E undo',
   })
@@ -53,7 +54,7 @@ test('undoing a created preview link revokes it', async ({ page }) => {
     reason: 'E2E undoing the preview link create.',
   })
 
-  const listed = await apiJson(page, 'GET', `/api/v1/preview-links?subject_type=page&subject_id=${draft!.id}`)
+  const listed = await apiJson(page, 'GET', `/api/v1/preview-links?subject_type=page&subject_id=${owned.id}`)
   const link = (listed.links as { id: string; state: string }[]).find((l) => l.id === linkId)
   expect(link?.state).toBe('revoked')
 

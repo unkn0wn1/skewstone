@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { builderApi, cardByTitle, createOwnedPage, openOwnedEditor, quoteBlock } from './owned-page'
 import { SOUL_CHAR_LIMIT } from '../../shared/soul'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -108,9 +109,7 @@ test('settings, media library and inspector crop', async ({ page }) => {
   await expect(page.getByText('800 × 500')).toBeVisible({ timeout: 20_000 })
   await page.screenshot({ path: shot('media-library.png'), fullPage: true })
 
-  await page.getByRole('link', { name: 'Pages' }).click()
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Inspector', hero: true })
   await page.getByRole('button', { name: 'Assistant' }).click()
   await expect(page.getByText(/The assistant isn't switched on yet/)).toBeVisible()
   await page.screenshot({ path: shot('editor-assistant.png'), fullPage: true })
@@ -235,40 +234,20 @@ test('site parts list, menu, header and footer', async ({ page }) => {
 test('approvals list and review', async ({ page }) => {
   await signIn(page)
 
-  const origin = new URL(page.url()).origin
-  const created = await page.request.post('/api/v1/pages', {
-    headers: { Origin: origin },
-    data: { title: 'Winter appeal review', template: 'standard' },
+  const owned = await createOwnedPage(page, test.info(), {
+    label: 'Publish review',
+    blocks: [quoteBlock('A review sample')],
   })
-  expect(created.ok(), await created.text()).toBeTruthy()
-  const createdBody = (await created.json()) as { page: { id: string; draftRevision: number }; revision: number }
-  const ops = await page.request.post(`/api/v1/pages/${createdBody.page.id}/ops`, {
-    headers: { Origin: origin, 'Content-Type': 'application/json' },
-    data: {
-      baseRevision: createdBody.revision ?? createdBody.page.draftRevision,
-      ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'A review sample', attribution: 'A volunteer' } } }],
-    },
-  })
-  expect(ops.ok(), await ops.text()).toBeTruthy()
-  const submitted = await page.evaluate(async (pageId) => {
-    const res = await fetch(`/api/v1/pages/${pageId}/publish`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note: 'Ready for the winter campaign.', overrideReason: 'The demo page has no donation form yet.' }),
-    })
-    return { ok: res.ok, status: res.status, body: await res.json() }
-  }, createdBody.page.id)
-  expect(submitted.ok, JSON.stringify(submitted.body)).toBeTruthy()
+  await builderApi(page, 'POST', `/api/v1/pages/${owned.id}/publish`, { note: 'Ready for the winter campaign.' })
 
   await page.goto('/approvals')
   await expect(page.getByRole('heading', { name: 'Publish history' })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('link', { name: 'Winter appeal review' })).toBeVisible()
+  await expect(cardByTitle(page, owned.title)).toBeVisible()
   await page.screenshot({ path: shot('approvals.png'), fullPage: true })
 
-  await page.getByRole('link', { name: 'Winter appeal review' }).click()
+  await cardByTitle(page, owned.title).click()
   // There is no approval step: publishing goes live straight away, so the history entry reads "Published".
-  await expect(page.getByRole('heading', { name: /Published: Winter appeal review/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: `Published: ${owned.title}`, exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText("Ready for the winter campaign.")).toBeVisible()
   await page.screenshot({ path: shot('review.png'), fullPage: true })
 })

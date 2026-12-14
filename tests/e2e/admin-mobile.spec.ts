@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { cardByTitle, createOwnedPage, headingByTitle } from './owned-page'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,7 +39,7 @@ async function navigate(page: Page, name: RegExp) {
   await expect(nav).not.toBeInViewport()
 }
 
-async function visitReviewFlows(page: Page, scheme: 'light' | 'dark') {
+async function visitReviewFlows(page: Page, scheme: 'light' | 'dark', title: string) {
   // Phones get a top bar; the navigation opens as a sheet.
   await expect(page.getByRole('button', { name: 'Open the menu' })).toBeVisible()
   await assertNoHorizontalOverflow(page)
@@ -65,10 +66,10 @@ async function visitReviewFlows(page: Page, scheme: 'light' | 'dark') {
 
   await navigate(page, /^Pages$/)
   await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
-  const winter = page.getByRole('link', { name: 'Winter appeal' })
-  await expect(winter).toBeVisible()
-  await winter.click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  const owned = cardByTitle(page, title)
+  await expect(owned).toBeVisible()
+  await owned.click()
+  await expect(headingByTitle(page, title)).toBeVisible({ timeout: 20_000 })
   await assertNoHorizontalOverflow(page)
   await page.getByTestId('mobile-sections').click()
   await expect(page.getByRole('button', { name: 'Outline' })).toBeVisible()
@@ -96,13 +97,17 @@ test.describe('admin mobile review flows', () => {
   test('does not overflow at 375px in light appearance', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await signIn(page)
-    await visitReviewFlows(page, 'light')
+    const owned = await createOwnedPage(page, test.info(), { label: 'Mobile', hero: true })
+    await page.goto('/pages')
+    await visitReviewFlows(page, 'light', owned.title)
   })
 
   test('does not overflow at 375px in dark appearance', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await signIn(page)
     await expect(page.locator('html')).toHaveClass(/dark/, { timeout: 10_000 })
-    await visitReviewFlows(page, 'dark')
+    const owned = await createOwnedPage(page, test.info(), { label: 'Mobile', hero: true })
+    await page.goto('/pages')
+    await visitReviewFlows(page, 'dark', owned.title)
   })
 })

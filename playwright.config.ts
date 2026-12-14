@@ -3,7 +3,7 @@ import { defineConfig } from 'playwright/test'
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: false,
-  // One shared server and database: files running side by side change each other's menus and pages.
+  // One shared server. Page fixtures are unique per test. Menus, brand and settings are still shared, so files must not run side by side.
   workers: 1,
   retries: 0,
   timeout: 60_000,

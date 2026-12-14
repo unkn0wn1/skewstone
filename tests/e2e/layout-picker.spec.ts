@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { expect, test, type Page } from 'playwright/test'
+import { openOwnedEditor } from './owned-page'
 
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
@@ -17,8 +18,8 @@ test('the layout picker switches a call to action with mouse and keyboard, undo 
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('link').filter({ has: page.getByRole('heading', { level: 2, name: 'Winter appeal', exact: true }) }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Layout picker' })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Call to action', exact: true }).click()
 

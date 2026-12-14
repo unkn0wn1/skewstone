@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { NodeResult, Result } from 'axe-core'
 import { expect, test, type Page } from 'playwright/test'
+import { cardByTitle, createOwnedPage, openOwnedEditor } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -46,16 +47,17 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('pages list', async ({ page }) => {
-  await expect(page.getByRole('link', { name: 'Winter appeal' })).toBeVisible()
+  const owned = await createOwnedPage(page, test.info(), { label: 'List check' })
+  await page.goto('/pages')
+  await expect(cardByTitle(page, owned.title)).toBeVisible()
   await check(page, 'pages')
 })
 
 test('editor', async ({ page }) => {
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Editor check', hero: true })
   await expect(page.getByRole('button', { name: 'Outline' })).toBeVisible()
   const preview = page.frameLocator('iframe[title="Page preview"]')
-  await expect(preview.getByRole('heading', { name: 'Keep them warm this winter' })).toBeVisible({ timeout: 20_000 })
+  await expect(preview.getByRole('heading', { name: 'Keep them warm this winter', exact: true })).toBeVisible({ timeout: 20_000 })
   await check(page, 'editor')
 })
 

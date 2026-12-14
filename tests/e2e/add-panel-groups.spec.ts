@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import { openOwnedEditor } from './owned-page'
 
 const CORE_HEADINGS = ['Headers', 'Text', 'Media', 'Lists', 'Calls to action', 'Embeds']
 
@@ -13,9 +14,8 @@ test('the Add panel lists People and proof after the built-in headings, and addi
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  // A page card's name includes its status, and "Winter appeal" is contained in "Winter appeal review", which an earlier spec creates.
-  await page.getByRole('link').filter({ has: page.getByRole('heading', { level: 2, name: 'Winter appeal', exact: true }) }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+  await openOwnedEditor(page, test.info(), { label: 'Add panel' })
   await page.getByRole('button', { name: 'Add' }).click()
 
   const headings = (await page.getByTestId('add-group').locator('summary').allTextContents()).map((text) => text.replace(/\s*\(\d+\)\s*$/, '').trim())
