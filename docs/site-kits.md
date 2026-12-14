@@ -77,9 +77,9 @@ Pages: Home (`/`), About (`/about`), Get help (`/get-help`), Give (`/give`), Vol
 
 ## Gather
 
-Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. The one sample event is `/events`. A nested address needs a parent page, and this kit does not add one.
+Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. The one sample event is a child of What's on, at `/whats-on/sample-event`.
 
-Pages: Home (`/`), What's on (`/whats-on`), Event (`/events`), Hire (`/hire`), Membership (`/join`).
+Pages: Home (`/`), What's on (`/whats-on`), Event (`/whats-on/sample-event`), Hire (`/hire`), Membership (`/join`).
 
 ## An existing site
 

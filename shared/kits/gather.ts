@@ -201,7 +201,7 @@ export const gather = {
               heading: 'A night at your venue',
               subheading: 'A starter page for a hall, a club or an event. Replace this line.',
               image: shot('stage'),
-              cta: { label: 'Tickets', href: '/events' },
+              cta: { label: 'Tickets', href: '/whats-on/sample-event' },
             },
           },
           {
@@ -210,7 +210,7 @@ export const gather = {
               layout: 'cards',
               heading: "What's on",
               cards: [
-                { title: 'Saturday night', label: 'Saturday, 10:00', text: 'A sample event. Replace the name and the time.', image: shot('stage'), link: { label: 'Tickets', href: '/events' } },
+                { title: 'Saturday night', label: 'Saturday, 10:00', text: 'A sample event. Replace the name and the time.', image: shot('stage'), link: { label: 'Tickets', href: '/whats-on/sample-event' } },
                 { title: 'Sunday afternoon', label: 'Sunday, 14:00', text: 'Another sample slot. Replace it, or remove the card.', image: shot('field'), link: { label: "What's on", href: '/whats-on' } },
                 { title: 'Hire the room', label: 'Any day', text: 'A sample room. Replace the rate on the hire page.', image: shot('lights'), link: { label: 'Hire', href: '/hire' } },
               ],
@@ -259,7 +259,7 @@ export const gather = {
               tone: 'accent',
               heading: 'Get tickets',
               text: 'Replace this with how someone books.',
-              button: { label: 'Tickets', href: '/events' },
+              button: { label: 'Tickets', href: '/whats-on/sample-event' },
             },
           },
         ],
@@ -299,7 +299,7 @@ export const gather = {
               layout: 'rows',
               heading: 'Coming up',
               cards: [
-                { title: 'Saturday night', label: 'Saturday, 10:00', text: 'The sample event. Replace the name and the time.', image: shot('stage'), link: { label: 'Tickets', href: '/events' } },
+                { title: 'Saturday night', label: 'Saturday, 10:00', text: 'The sample event. Replace the name and the time.', image: shot('stage'), link: { label: 'Tickets', href: '/whats-on/sample-event' } },
                 { title: 'Sunday afternoon', label: 'Sunday, 14:00', text: 'Another sample slot. This one has no page of its own yet.', image: shot('field') },
               ],
             },
@@ -308,9 +308,10 @@ export const gather = {
       },
       {
         key: 'event',
-        path: '/events',
+        path: '/whats-on/sample-event',
         title: 'Saturday night',
         pageType: 'standard',
+        parent: 'whats-on',
         seo: { description: 'A sample event. The time on this page is Saturday, 10:00.' },
         sections: [
           {
@@ -325,7 +326,7 @@ export const gather = {
           {
             type: 'RichText',
             props: {
-              content: textDoc(['Replace this with what the night is. Keep it short.', 'The prices below are samples.']),
+              content: textDoc(['Replace this with what the night is. Keep it short.']),
             },
           },
           {
@@ -345,11 +346,11 @@ export const gather = {
             props: {
               layout: 'plans',
               heading: 'Tickets',
-              intro: 'These prices are samples. Replace them.',
+              intro: 'These prices are examples.',
               items: [
-                { name: 'Standing', price: 'Sample £10', period: 'a ticket' },
-                { name: 'Seated', price: 'Sample £25', period: 'a ticket', highlight: true, tag: 'Sample' },
-                { name: 'Member', price: 'Sample £5', period: 'a ticket' },
+                { name: 'Standing', price: '£—', period: 'a ticket' },
+                { name: 'Seated', price: '£—', period: 'a ticket', highlight: true, tag: 'Sample' },
+                { name: 'Member', price: '£—', period: 'a ticket' },
               ],
             },
           },
@@ -360,7 +361,7 @@ export const gather = {
               heading: 'Questions',
               items: [
                 { question: 'When does it start?', answer: textDoc(['The sample time is Saturday, 10:00. Replace it.']) },
-                { question: 'What does a ticket cost?', answer: textDoc(['The prices on this page are samples. Replace them.']) },
+                { question: 'What does a ticket cost?', answer: textDoc(['Replace this with what a ticket includes.']) },
               ],
             },
           },
@@ -383,7 +384,7 @@ export const gather = {
         path: '/hire',
         title: 'Hire the room',
         pageType: 'standard',
-        seo: { description: 'Sample room rates. Replace the prices.' },
+        seo: { description: 'A starter page for hiring a room.' },
         sections: [
           {
             type: 'Hero',
@@ -391,7 +392,7 @@ export const gather = {
               layout: 'split',
               tone: 'accent',
               heading: 'Hire the room',
-              subheading: 'A starter page for room rates. Replace the prices.',
+              subheading: 'A starter page for hiring a room.',
               image: shot('lights'),
             },
           },
@@ -400,11 +401,11 @@ export const gather = {
             props: {
               layout: 'list',
               heading: 'Room rates',
-              intro: 'These rates are samples. Replace them.',
+              intro: 'These prices are examples.',
               items: [
-                { name: 'Main room', price: 'Sample £80', period: 'an hour' },
-                { name: 'Side room', price: 'Sample £40', period: 'an hour' },
-                { name: 'Whole venue', price: 'Sample £200', period: 'an evening' },
+                { name: 'Main room', price: '£—', period: 'an hour' },
+                { name: 'Side room', price: '£—', period: 'an hour' },
+                { name: 'Whole venue', price: '£—', period: 'an evening' },
               ],
             },
           },
@@ -428,7 +429,7 @@ export const gather = {
         path: '/join',
         title: 'Join',
         pageType: 'standard',
-        seo: { description: 'Sample membership prices. Replace them.' },
+        seo: { description: 'A starter page for membership.' },
         sections: [
           {
             type: 'Hero',
@@ -437,7 +438,7 @@ export const gather = {
               tone: 'neutral',
               size: 'short',
               heading: 'Membership',
-              subheading: 'A starter page for membership. Replace the prices.',
+              subheading: 'A starter page for membership.',
             },
           },
           {
@@ -445,11 +446,11 @@ export const gather = {
             props: {
               layout: 'plans',
               heading: 'Membership',
-              intro: 'These prices are samples. Replace them.',
+              intro: 'These prices are examples.',
               items: [
-                { name: 'Guest', price: 'Sample £0', period: 'a visit' },
-                { name: 'Member', price: 'Sample £15', period: 'a month', highlight: true, tag: 'Sample' },
-                { name: 'Supporter', price: 'Sample £40', period: 'a month' },
+                { name: 'Guest', price: '£—', period: 'a visit' },
+                { name: 'Member', price: '£—', period: 'a month', highlight: true, tag: 'Sample' },
+                { name: 'Supporter', price: '£—', period: 'a month' },
               ],
             },
           },
@@ -468,7 +469,7 @@ export const gather = {
               heading: 'Questions',
               items: [
                 { question: 'Who can join?', answer: textDoc(['Replace this with who membership is for.']) },
-                { question: 'What does it cost?', answer: textDoc(['The prices above are samples. Replace them.']) },
+                { question: 'What does it cost?', answer: textDoc(['Replace this with who pays, and when.']) },
               ],
             },
           },

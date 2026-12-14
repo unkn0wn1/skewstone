@@ -59,7 +59,7 @@ const themes = [
     pages: [
       { name: 'home', path: '/' },
       { name: 'whats-on', path: '/whats-on/' },
-      { name: 'event', path: '/events/' },
+      { name: 'event', path: '/whats-on/sample-event/' },
       { name: 'hire', path: '/hire/' },
       { name: 'join', path: '/join/' },
     ],

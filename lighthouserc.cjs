@@ -28,7 +28,7 @@ module.exports = {
         `${ledgerOrigin}/contact/`,
         `${gather}/`,
         `${gather}/whats-on/`,
-        `${gather}/events/`,
+        `${gather}/whats-on/sample-event/`,
         `${gather}/hire/`,
         `${gather}/join/`,
       ],
