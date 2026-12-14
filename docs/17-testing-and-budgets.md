@@ -39,9 +39,64 @@ Measured on the sample pages for every theme, on Lighthouse's mobile profile. CI
 
 The speed advisor in the builder uses the same numbers, so what CI enforces on sample pages, the advisor checks on real pages.
 
-The style block on a published page is capped at 124,190 bytes (`STYLE_MAX_BYTES` in `shared/css/limits.ts`). That number is the sum of the named allowances. The showcase theme layer is 4,082 bytes of source and 4,027 after the sanitiser, and `THEME_LAYER_CSS_MAX_BYTES` is that 4,027 with no spare. The block allowance stays 27,397. The bytes that left the theme sheet were radii, type scale, spacing and shadow, which are shape tokens, plus a hero height and a numbers layout that already have their own sheets.
+## Caps
 
-`sitebuilder://guide/design` is capped at 8,000 characters (`DESIGN_GUIDE_MAX_CHARS` in `server/services/agent/mcp-docs.ts`). The layouts section is a table generated from each section's schema (`designLayoutCatalogue`). Adding a layout adds the variant's name to that table. It does not raise the cap. The guide is 6,500 characters today.
+A new sheet gets a named allowance equal to its exact bytes. The page cap is the sum of the shell, site CSS, one section, the block allowance, the plugin reserve, per-type CSS on the page, glass, the theme layer, chrome, focal rules and shape. A layout sheet's own constant is that sheet's size inside the block allowance. It is not added a second time. One allowance is not worked out by subtracting the others from the page cap.
+
+`sitebuilder://guide/design` builds its layout catalogue from each section's schema (`designLayoutCatalogue`). Adding a layout adds the variant's name. It does not raise the cap.
+
+| Budget | Constant and file | Value | What it measures | Test |
+| --- | --- | --- | --- | --- |
+| Published style block | `STYLE_MAX_BYTES` in `shared/css/limits.ts` | 124,039 | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Shell | `SHELL_CSS_MAX_BYTES` in `shared/css/limits.ts` | 29,865 | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Site CSS | `SITE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 32,768 | The brand's `customCss` | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| One section | `SECTION_CSS_MAX_BYTES` in `shared/css/limits.ts` | 8,192 | CSS stored on one block | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Block allowance | `BLOCK_CSS_MAX_BYTES` in `shared/css/limits.ts` | 27,116 | Every optional block sheet on one page, together | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Primitives | `PRIMITIVES_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,203 | Exact bytes of `SK_PRIMITIVES_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Card layouts | `CARD_LAYOUT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,086 | Exact bytes of `CARD_LAYOUT_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Dark section | `DARK_SECTION_CSS_MAX_BYTES` in `shared/css/limits.ts` | 252 | Exact bytes of `darkSectionCss` for any brand. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Numbers layouts | `STATS_LAYOUT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 919 | Exact bytes of `STATS_LAYOUT_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Team | `TEAM_CSS_MAX_BYTES` in `shared/css/limits.ts` | 845 | Exact bytes of `TEAM_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Testimonials | `TESTIMONIALS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 783 | Exact bytes of `TESTIMONIALS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Timeline | `TIMELINE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,073 | Exact bytes of `TIMELINE_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Call to action layouts | `CTA_LAYOUT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,285 | Exact bytes of `CTA_LAYOUT_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Gallery layouts | `GALLERY_LAYOUT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 323 | Exact bytes of `GALLERY_LAYOUT_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Text and image styles | `TEXT_IMAGE_STYLE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,203 | Exact bytes of `TEXT_IMAGE_STYLE_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Questions and answers in columns | `FAQ_COLUMNS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 248 | Exact bytes of `FAQ_COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Pricing | `PRICING_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,306 | Exact bytes of `PRICING_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Plugin CSS on a page | `PLUGIN_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts` | 8,192 | Plugin CSS emitted for one page | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| One plugin CSS file | `PLUGIN_CSS_MAX_BYTES` in `shared/plugins/limits.ts` | 8,192 | One file in a plugin package, so the sheet still fits the page reserve | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) asserts the page reserve is this size |
+| CSS for one section type | `COMPONENT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 4,096 | Site CSS for one section type | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Per-type CSS on a page | `COMPONENT_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts` | 8,192 | Per-type site CSS one page may carry | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Liquid Glass | `GLASS_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts` | 2,048 | Step-aside rules, plugin step-aside rules, and one tint rule per hookable type | [tests/glass.test.ts](../tests/glass.test.ts) |
+| Theme layer | `THEME_LAYER_CSS_MAX_BYTES` in `shared/css/limits.ts` | 4,043 | Largest built-in theme layer after the site sanitiser | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Chrome | `CHROME_CSS_MAX_BYTES` in `shared/css/limits.ts` | 2,362 | Consent banner, both logo-pill rules, and the largest font rewrite of the theme sheet | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Focal points | `FOCAL_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,024 | Focal-point rules | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Shape | `SHAPE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 237 | Caps headings, framed photos, and the longest `:root` growth past today's values | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Custom CSS rules | `MAX_RULES` in `shared/css/limits.ts` | 1,000 | Rules in one custom stylesheet | [tests/css-sanitize.test.ts](../tests/css-sanitize.test.ts) |
+| Data URL in CSS | `DATA_URL_MAX_CHARS` in `shared/css/limits.ts` | 4,096 | Characters in one data URL inside custom CSS | none (`shared/css/sanitize.ts` rejects a longer one) |
+| Design guide | `DESIGN_GUIDE_MAX_CHARS` in `server/services/agent/mcp-docs.ts` | 8,000 | `sitebuilder://guide/design` | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Hosted fonts, warning | `HOSTED_FONT_MAX` in `shared/fonts.ts` | 2 | Families before the first page warns. Each family is two files, regular and bold | [tests/hosted-fonts.test.ts](../tests/hosted-fonts.test.ts) |
+| Hosted fonts, refused | `HOSTED_FONT_LIMIT` in `shared/fonts.ts` | 3 | Families the brand schema accepts. A fourth is refused | [tests/hosted-fonts.test.ts](../tests/hosted-fonts.test.ts) |
+| Kit list reply | `LIST_SITE_KITS_MAX_BYTES` in `shared/kits/payload.ts` | 4,096 | JSON bytes of `list_site_kits` | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
+| Kit detail reply | `GET_SITE_KIT_MAX_BYTES` in `shared/kits/payload.ts` | 20,480 | JSON bytes of one `get_site_kit` part | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
+| Kit page batch | `KIT_PAGE_BATCH` in `shared/kits/payload.ts` | 12 | Pages in one `create_pages` batch from a kit | [tests/kits/kit-read.test.ts](../tests/kits/kit-read.test.ts) |
+| Context window we design for | `MIN_CONTEXT_TOKENS` in `shared/agent/context-budget.ts` | 256,000 | Smallest model context the agent load is sized against | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Agent static load | `AGENT_LOAD_BUDGET_TOKENS` in `shared/agent/context-budget.ts` | 128,000 | Everything a normal connection loads. The lines below add up to this | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Server instructions | `AGENT_BUDGET_TOKENS.serverInstructions` in `shared/agent/context-budget.ts` | 2,000 | MCP initialize instructions. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Default tool list | `AGENT_BUDGET_TOKENS.defaultToolList` in `shared/agent/context-budget.ts` | 8,000 | Default `tools/list`. `DEFAULT_TOOL_LIST_TOKENS` is the same number. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Working set | `AGENT_BUDGET_TOKENS.workingSet` in `shared/agent/context-budget.ts` | 18,000 | One `load_tools` reply, at most eight schemas. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Guides and recipes | `AGENT_BUDGET_TOKENS.guides` in `shared/agent/context-budget.ts` | 18,000 | Every guide and recipe. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| get_site | `AGENT_BUDGET_TOKENS.rules` in `shared/agent/context-budget.ts` | 10,000 | `get_site` for one token, including its rules. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Behaviours | `AGENT_BUDGET_TOKENS.behaviours` in `shared/agent/context-budget.ts` | 8,000 | Reserved for ready-made behaviours. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Personality | `AGENT_BUDGET_TOKENS.soul` in `shared/agent/context-budget.ts` | 13,000 | `soul.md` after comments are stripped. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Headroom | `AGENT_BUDGET_TOKENS.headroom` in `shared/agent/context-budget.ts` | 51,000 | Unallocated, so one line can grow. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| list_ops reply | `LIST_OPS_TOKENS` in `shared/agent/context-budget.ts` | 6,000 | Soft target for `list_ops` JSON. A tool result, not part of the static load | [tests/agent-discovery.test.ts](../tests/agent-discovery.test.ts) |
+| Tool description | `TOOL_DESCRIPTION_MAX_CHARS` in `shared/agent/context-budget.ts` | 2,048 | Characters a strict client keeps of a tool description | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Instruction essentials | `SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS` in `shared/agent/context-budget.ts` | 2,048 | Characters of the server instructions that must stand alone | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Tool summary | `TOOL_SUMMARY_MAX_BYTES` in `shared/agent/context-budget.ts` | 1,000 | Bytes of the first line of a tool description | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Saved rules | `AGENT_RULES_MAX_CHARS` in `shared/agent/context-budget.ts` | 18,000 | Saved rules on one token, as compact JSON | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Personality text | `SOUL_CHAR_LIMIT` in `shared/soul/index.ts` | 39,000 | Characters of `soul.md` the AI sees. The personality line times three characters a token | [tests/soul.test.ts](../tests/soul.test.ts) |
 
 ## Kit HTML fixtures
 
