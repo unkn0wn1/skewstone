@@ -434,7 +434,7 @@ The **Sections** screen (`/sections`, editors and up) is where a site's look is 
 
 - **Left:** every section type, core and plugin.
 - **Middle:** a live preview of the selected type, redrawn a moment after typing stops. A button makes the preview full screen (the other two panes hide); the same button brings them back.
-- **Right:** the type's **CSS** (checked like custom CSS, scoped to that type) and its **defaults** (a JSON object laid over the type's sample when a section is added).
+- **Right:** the type's **CSS** (checked like custom CSS, scoped to that type) and its **defaults** (a JSON object of the type's own fields, each checked on its own, then laid over the sample when a section is added).
 
 Saving the CSS updates every section of that type and re-renders the live site. Defaults only fill sections added later; existing sections keep their props. What is stored, the size limits, and how releases pin it are in [11-theming.md](11-theming.md#section-types). Agents use `set_component_style` and `list_components`.
 

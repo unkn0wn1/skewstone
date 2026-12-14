@@ -100,6 +100,9 @@ describe('section type defaults', () => {
     expect(existing.props.attribution).toBeUndefined()
     const preview = await renderComponentPreview(s.ctx, { type: 'Quote' })
     expect(preview.html).toContain('A supporter')
+    const cards = saveComponentSettings(s.ctx, s.editor, 'CardGrid', { defaults: { layout: 'overlay', columns: '2' } })
+    expect(cards.defaults).toEqual({ layout: 'overlay', columns: '2' })
+    expect(() => saveComponentSettings(s.ctx, s.editor, 'CardGrid', { defaults: { layout: 'overlay', cards: [{ title: 'One' }] } })).toThrow(/photo/)
   })
 
   it('is one agent tool with the same checks', () => {

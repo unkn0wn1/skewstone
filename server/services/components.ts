@@ -70,19 +70,33 @@ export function checkComponentCss(type: string, css: string): string {
   return text
 }
 
-/** Defaults must name the type's own props and, laid over its sample, pass its schema. Returns the parsed subset. */
+/**
+ * Defaults must name the type's own props. Each value is checked on its own field.
+ * The sample is then checked with those defaults laid over it. A failure that only
+ * touches fields the default does not set is allowed: the sample card has no photo,
+ * and an overlay layout is still a valid starting point. Returns the parsed subset.
+ */
 export function checkComponentDefaults(ctx: ServiceCtx, type: string, defaults: Record<string, unknown>): Record<string, unknown> {
   const def = ctx.registry.get(type)
   if (!def) throw notFound('That section type')
-  const shape = def.props.shape as Record<string, unknown>
+  const shape = def.props.shape as Record<string, { safeParse: (value: unknown) => { success: boolean; data?: unknown; error?: Parameters<typeof zodIssues>[0] } }>
   const unknown = Object.keys(defaults).filter((key) => !(key in shape))
   if (unknown.length) throw new AppError('validation_failed', `${def.label} has no ${unknown.join(', ')} field.`, unknown.map((key) => ({ path: `defaults.${key}`, message: 'Not a field of this section.' })))
-  const parsed = def.props.safeParse({ ...(def.sample as Record<string, unknown>), ...defaults })
-  if (!parsed.success) {
-    const issues = zodIssues(parsed.error, 'defaults')
-    throw new AppError('validation_failed', issues[0]?.message ?? 'These defaults do not fit this section.', issues)
+  const parsed: Record<string, unknown> = {}
+  const fieldIssues = []
+  for (const [key, value] of Object.entries(defaults)) {
+    const one = shape[key]!.safeParse(value)
+    if (!one.success) fieldIssues.push(...zodIssues(one.error!, `defaults.${key}`))
+    else if (one.data !== undefined) parsed[key] = one.data
   }
-  const data = parsed.data as Record<string, unknown>
+  if (fieldIssues.length) throw new AppError('validation_failed', fieldIssues[0]?.message ?? 'These defaults do not fit this section.', fieldIssues)
+  const merged = def.props.safeParse({ ...(def.sample as Record<string, unknown>), ...parsed })
+  if (!merged.success) {
+    const issues = zodIssues(merged.error, 'defaults').filter((issue) => Object.hasOwn(defaults, issue.path.replace(/^defaults\./, '').split('.')[0] ?? ''))
+    if (issues.length) throw new AppError('validation_failed', issues[0]?.message ?? 'These defaults do not fit this section.', issues)
+    return parsed
+  }
+  const data = merged.data as Record<string, unknown>
   return Object.fromEntries(Object.keys(defaults).filter((key) => data[key] !== undefined).map((key) => [key, data[key]]))
 }
 

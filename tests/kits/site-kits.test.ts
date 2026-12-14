@@ -160,7 +160,17 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       if (key === 'ledger' && entry.file.endsWith('.webp')) expect(statSync(file).size, entry.file).toBeLessThanOrEqual(120 * 1024)
     }
     for (const page of kit.content.pages) expect(STARTER_TEMPLATES[page.pageType], page.pageType).toBeTruthy()
-    if (kit.key === 'haven' || kit.key === 'gather') {
+    if (kit.key === 'atelier') {
+      expect(kit.look.defaults).toEqual({
+        Hero: { layout: 'text' },
+        CardGrid: { layout: 'overlay', columns: '2' },
+        Gallery: { layout: 'columns' },
+        CallToAction: { layout: 'split' },
+        Testimonials: { layout: 'strip' },
+      })
+      expect(kit.content.pages.map((page) => page.path)).toEqual(['/', '/work', '/work/sample', '/studio', '/contact'])
+    }
+    if (kit.key === 'haven' || kit.key === 'atelier' || kit.key === 'gather') {
       const photos = kit.content.media.filter((entry) => entry.file?.endsWith('.webp'))
       expect(photos.length).toBeGreaterThanOrEqual(6)
       expect(photos.length).toBeLessThanOrEqual(8)
@@ -207,7 +217,10 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       const shape = def.props.shape as Record<string, unknown>
       for (const field of Object.keys(defaults)) expect(field in shape, `${type}.${field}`).toBe(true)
       const parsed = def.props.safeParse({ ...(def.sample as Record<string, unknown>), ...defaults })
-      expect(parsed.success, `${type} ${JSON.stringify(parsed.success ? '' : parsed.error.issues)}`).toBe(true)
+      if (!parsed.success) {
+        const onDefault = parsed.error.issues.filter((issue) => Object.hasOwn(defaults, String(issue.path[0] ?? '')))
+        expect(onDefault, `${type} ${JSON.stringify(parsed.error.issues)}`).toEqual([])
+      }
     }
 
     const mediaCatalog: SiteRenderContext['media'] = {}
