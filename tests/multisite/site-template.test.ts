@@ -88,7 +88,7 @@ describe('riverside site template', () => {
   }, 300_000)
 
   it('refuses an unknown kit and leaves nothing behind when the content step fails', async () => {
-    await expect(provisionFromKit(install, pool, target.dir, { kit: 'nope', slug: 'nope', adminIdentityId: target.people.admin.id })).rejects.toThrow(/Kits: riverside, lumenvale, haven, ledger/)
+    await expect(provisionFromKit(install, pool, target.dir, { kit: 'nope', slug: 'nope', adminIdentityId: target.people.admin.id })).rejects.toThrow(/Kits: riverside, lumenvale, haven, ledger, gather/)
     expect(install.prepare("SELECT 1 FROM sites WHERE slug = 'nope'").get()).toBeUndefined()
 
     vi.spyOn(kitsApply, 'applyKit').mockRejectedValueOnce(new Error('disk full'))

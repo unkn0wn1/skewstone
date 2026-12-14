@@ -53,6 +53,17 @@ const themes = [
       { name: 'contact', path: '/contact/' },
     ],
   },
+  {
+    theme: 'gather',
+    origin: process.env.SITE_QUALITY_GATHER_ORIGIN ?? 'http://127.0.0.1:4177',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'whats-on', path: '/whats-on/' },
+      { name: 'event', path: '/whats-on/sample-event/' },
+      { name: 'hire', path: '/hire/' },
+      { name: 'join', path: '/join/' },
+    ],
+  },
 ] as const
 
 const outDir = 'tests/a11y-results'

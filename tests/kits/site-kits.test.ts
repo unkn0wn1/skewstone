@@ -144,6 +144,14 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(siteKitSchema.parse(kit)).toEqual(kit)
     expect(kit.version).toBe(1)
     if (key === 'riverside' || key === 'lumenvale') expect(kit.look.defaults).toEqual({})
+    if (key === 'gather') {
+      expect(kit.look.defaults).toEqual({
+        Hero: { layout: 'split', tone: 'accent' },
+        Stats: { layout: 'band' },
+        Gallery: { layout: 'mosaic' },
+        Timeline: { layout: 'agenda' },
+      })
+    }
     for (const entry of kit.content.media) {
       if (!entry.file) continue
       const file = join(repo, entry.file)
@@ -151,7 +159,7 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       if (key === 'ledger' && entry.file.endsWith('.webp')) expect(statSync(file).size, entry.file).toBeLessThanOrEqual(120 * 1024)
     }
     for (const page of kit.content.pages) expect(STARTER_TEMPLATES[page.pageType], page.pageType).toBeTruthy()
-    if (kit.key === 'haven') {
+    if (kit.key === 'haven' || kit.key === 'gather') {
       const photos = kit.content.media.filter((entry) => entry.file?.endsWith('.webp'))
       expect(photos.length).toBeGreaterThanOrEqual(6)
       expect(photos.length).toBeLessThanOrEqual(8)

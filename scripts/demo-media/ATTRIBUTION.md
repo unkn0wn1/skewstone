@@ -15,3 +15,7 @@ Lumenvale does not use these files. Its pictures are generated from the palette 
 Ledger uses four office photographs in `scripts/demo-media/ledger/`, three of the portraits above, and original SVG
 marks. The credit for each one is on its media entry in `shared/kits/ledger.ts`. The portraits are sample photos, not
 staff. The office photographs are sample interiors, not a real practice.
+
+Gather's photos are in `scripts/demo-media/gather/`. Three are concert photographs from Unsplash. Three portraits
+are copies of Riverside's person files, with the same credits. Sponsor marks and the wordmark are original SVG.
+The credit for each file is on that file's media entry in `shared/kits/gather.ts`.
