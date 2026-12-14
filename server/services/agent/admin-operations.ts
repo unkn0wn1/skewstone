@@ -676,7 +676,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: updateUserUndo,
     run: (ctx, agent, input) => { updateUser(ctx, actorOf(agent), input.user_id, { role: input.role, isOperator: input.is_operator, status: input.status }); return { ok: true } },
     summary: 'Change a user\'s role, operator flag or active status.',
-    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner\'s admin access.',
+    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner\'s admin access.',
     use: 'The person asked to change what someone can do, or to remove their access.', not: 'You want to invite someone new (invite_user).',
     effect: 'LIVE. Applies at once.', returns: '`{ ok: true }`.', hint: HINT_SECURITY, example: { user_id: 'usr_01K...', role: 'editor', reason: 'The owner asked to promote Sam.' },
   }),

@@ -77,6 +77,21 @@ async function changeRole(item: UserItem, role: string) {
   }
 }
 
+/** Turn the operator flag on or off. Clearing it on a person with no site role gives them the least role, so they are not left without one. */
+async function setOperator(item: UserItem, on: boolean) {
+  error.value = ''
+  saved.value = ''
+  try {
+    const body = on ? { isOperator: true } : { isOperator: false, role: item.role === 'none' ? 'publisher' : item.role }
+    await api(`/users/${item.id}`, { method: 'PATCH', body })
+    saved.value = on ? `${item.name} is now an operator.` : `${item.name} is no longer an operator.`
+    await load()
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not change the operator setting.'
+    await load()
+  }
+}
+
 async function setStatus(item: UserItem, status: 'active' | 'deactivated') {
   if (status === 'deactivated' && !confirm(`Deactivate ${item.name}? They will be signed out and won't be able to sign in.`)) return
   error.value = ''
@@ -150,7 +165,7 @@ const aiFor = ref<UserItem | null>(null)
           <FwbTableCell>
             {{ item.name }}
             <span v-if="item.status === 'deactivated'" class="ml-2 text-xs text-gray-500 dark:text-gray-400">Deactivated</span>
-            <span v-if="item.isOperator" class="ml-2 text-xs text-gray-500 dark:text-gray-400">Operator</span>
+            <span v-if="item.isOperator" class="ml-2 rounded bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800 dark:bg-purple-900 dark:text-purple-200" data-testid="operator-badge">Operator</span>
           </FwbTableCell>
           <FwbTableCell>{{ item.email }}</FwbTableCell>
           <FwbTableCell>
@@ -158,12 +173,17 @@ const aiFor = ref<UserItem | null>(null)
               class="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm"
               :aria-label="`Role for ${item.name}`"
               :value="item.role"
-              :disabled="item.id === me?.id"
+              :disabled="item.id === me?.id || item.isOperator"
               @change="changeRole(item, ($event.target as HTMLSelectElement).value)"
             >
               <option v-if="item.role === 'none'" value="none">No site role (operator)</option>
               <option v-for="role in ROLES" :key="role" :value="role">{{ role[0]!.toUpperCase() + role.slice(1) }}</option>
             </select>
+            <p v-if="item.isOperator" class="m-0 mt-1 max-w-xs text-xs text-gray-500 dark:text-gray-400" data-testid="operator-role-note">Ignored. Operators have full access on every site. Clear the operator setting to give a site role.</p>
+            <label v-if="me?.isOperator" class="mt-1 flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300">
+              <input type="checkbox" :checked="item.isOperator" :aria-label="`Operator: ${item.name}`" @change="setOperator(item, ($event.target as HTMLInputElement).checked)">
+              Operator
+            </label>
           </FwbTableCell>
           <FwbTableCell>{{ item.lastLoginAt ? timeAgo(item.lastLoginAt) : 'Never' }}</FwbTableCell>
           <FwbTableCell>
