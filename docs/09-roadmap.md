@@ -2,7 +2,7 @@
 
 Draft. Timings are rough guesses for one developer with AI help, not commitments. The v1 design decisions are in [decisions/](decisions/) (ADRs 0004 to 0015).
 
-> **Note (Dec 2026):** phases below are historical delivery notes. Approvals / two-person review are gone ([ADR 0005](decisions/0005-rollback-and-approval.md)). AI–user parity, the `invoke` middle tier and undo-on-every-write ([ADR 0029](decisions/0029-every-write-undoable.md)) are shipped. Read "Approvals" in old progress lines as publish history.
+> **Note (Dec 2026):** phases below are historical delivery notes. Approvals / two-person review are gone ([ADR 0005](decisions/0005-rollback-and-approval.md)). AI–user parity and the `invoke` middle tier are shipped. Undo covers site content; access settings are audited, not undone ([ADR 0029](decisions/0029-every-write-undoable.md), amended 15 December 2026). Read "Approvals" in old progress lines as publish history.
 
 ## Phase 0: Design (done for v1)
 

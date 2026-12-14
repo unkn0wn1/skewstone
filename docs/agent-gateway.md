@@ -322,7 +322,7 @@ Some clients cut text shorter than this. Claude Code keeps 2,048 characters of e
 - The gateway ignores cookies, so a signed-in browser cannot be used to reach it, and a token cannot be used to reach the builder.
 - Keep rules narrow. Put legal pages on the `drafts` preset unless you have decided otherwise. Prefer short expiry.
 - Nothing is closed to a token that its owner can do. A token has its owner's access, so keep the owner's role no higher than the job needs, and use deny rules and short expiries to narrow a token.
-- **Responsibility sits with the person the token acts for.** The gateway does not second-guess them; it enforces access, records every publish with its actor and `via`, and makes undo one call.
+- **Responsibility sits with the person the token acts for.** The gateway does not second-guess them; it enforces access, records every publish with its actor and `via`, and makes undo one call for a change to the site. A change to users, roles, the operator flag, invites or agent tokens is audited and is not undone ([ADR 0029](decisions/0029-every-write-undoable.md)).
 
 ## Troubleshooting
 

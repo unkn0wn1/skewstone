@@ -1,6 +1,6 @@
 # 0029: Every mutating write is undoable (or explicitly exempt)
 
-- **Status:** Accepted (structure, change log, area PRs, and final rename / `describe_op` undo kind landed)
+- **Status:** Accepted (structure, change log, area PRs, and final rename / `describe_op` undo kind landed). **Amended** 15 December 2026: undo covers site content; access settings are audited, not undoable.
 - **Date:** 2026-12-12
 
 ## Context
@@ -8,6 +8,8 @@
 A core product promise is that every change is undoable. Page and site-part content already flow through agent changes: draft, `publish_change`, and `undo_change` (plus admin undo). Many manage writes — settings, brand publish, page types, redirects, embeds, plugin config, media delete/replace, and related builder-only ops — still apply live immediately. `undo_change` cannot reverse them.
 
 ADR 0005 keeps responsibility with the person and makes undo easy. That promise is incomplete while manage writes sit outside the change log.
+
+The amendment of 15 December 2026 narrows the promise to what makes up the site. Access settings are audited, not undone.
 
 ## Decision
 
@@ -34,7 +36,7 @@ One site-scoped table: `changes` (renamed from `agent_changes`). Under ADR 0005 
 
 `undo_change` (and admin undo) dispatches on `kind`. Content keeps the existing restore-and-publish path. Snapshot restore is wired per area PR as that area's `TODO(0029)` exemptions go. There is no second change log.
 
-Snapshot undo re-authorizes as the **original op** under the undoer's principal (`can()` / token deny rules for that op), not only as `undo_change`. Owning the change row is not enough: a demoted admin must not restore an `update_settings` / `update_user` they can no longer perform.
+Snapshot undo re-authorizes as the **original op** under the undoer's principal (`can()` / token deny rules for that op), not only as `undo_change`. Owning the change row is not enough: a demoted admin must not restore an `update_settings` they can no longer perform. (`update_user` left the undoable set on 15 December 2026; see the amendment.)
 
 Content undo (`kind: 'content'`) likewise re-authorizes as the original write(s): `page.edit` / `sitePart.edit` / `page.unpublish` as needed, plus the token's deny rules for each recorded action on each target (not merely `undo_change`). Emergency `rollback_site` already requires `site.rollback` on the actor who rolls back.
 
@@ -52,7 +54,7 @@ Media delete and page delete are soft delete into a bin (`deletedAt`). Each writ
 
 ### Exemptions
 
-Only security or irreversible ops (password, TOTP reset, token revoke/rotate/create, OAuth disconnect that revokes a stored credential, preview-link revoke, session-ending kills), and external side effects that cannot be recalled (sending mail, firing a test webhook, starting domain/OAuth verification, billable probe calls). `checkpoint_page` and `add_review_comment` are exempt too: a named checkpoint and a review comment are additive history and conversation, and neither changes the published page or site part. Credential revocation must not be snapshot-undoable: undoing would silently restore a secret or share URL the person chose to revoke. `update_token` is not in that set: it never destroys a secret, and restoring prior access, rules, expiry or paused state is what calling `update_token` again would do (refuses if the token was revoked or rotated since; never un-revokes). `invite_user` is snapshot-undoable while the invite is still unaccepted: undo deactivates via the same `update_user` path and invalidates invite links; the email already sent is not recalled. After accept — or any sign-in for an `active: true` account — undo refuses with a conflict (deactivate with `update_user` instead). Re-inviting the same email reuses the deactivated row. Those credential ops set `revokesCredential: true` on the registry entry, which the type system ties to `undo.kind === 'exempt'` (no hand-kept name list for the exempt check). Each exemption carries a human reason string. Any remaining `TODO(0029)` is a CI failure. The admin undo GUI op is `admin_undo_change` (`admin_undo_agent_change` kept as an alias), since under ADR 0005 every change is a user change.
+Only security or irreversible ops (password, TOTP reset, token revoke/rotate/create, OAuth disconnect that revokes a stored credential, preview-link revoke, session-ending kills), and external side effects that cannot be recalled (sending mail, firing a test webhook, starting domain/OAuth verification, billable probe calls). `checkpoint_page` and `add_review_comment` are exempt too: a named checkpoint and a review comment are additive history and conversation, and neither changes the published page or site part. Credential revocation must not be snapshot-undoable: undoing would silently restore a secret or share URL the person chose to revoke. ~~`update_token` is not in that set: it never destroys a secret, and restoring prior access, rules, expiry or paused state is what calling `update_token` again would do (refuses if the token was revoked or rotated since; never un-revokes). `invite_user` is snapshot-undoable while the invite is still unaccepted: undo deactivates via the same `update_user` path and invalidates invite links; the email already sent is not recalled. After accept — or any sign-in for an `active: true` account — undo refuses with a conflict (deactivate with `update_user` instead). Re-inviting the same email reuses the deactivated row.~~ **Superseded 15 December 2026:** users, roles, the operator flag, invites and agent tokens, including `update_user`, `invite_user`, `update_token` and pause-all, are not undoable. See the amendment below. Those credential ops set `revokesCredential: true` on the registry entry, which the type system ties to `undo.kind === 'exempt'` (no hand-kept name list for the exempt check). Each exemption carries a human reason string. Any remaining `TODO(0029)` is a CI failure. The admin undo GUI op is `admin_undo_change` (`admin_undo_agent_change` kept as an alias), since under ADR 0005 every change is a user change.
 
 ### Surfaces
 
@@ -73,3 +75,46 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 - A page brief's build has no undo of its own (12 December 2026). The page is a `create_page` content change on both surfaces: a token row and a session row (`tokenId` null) with the same targets. `discard_change` bins it while the change is open, and `undo_change` after publish takes it offline, refusing if a later publish overwrote it. Publish sends that open change when it is the caller's one open content change for the page. A page type saved from the brief is a `define_page_type` draft: `undo_change` applies only after `publish_page_type`, and a later publish of that type blocks undo of the earlier one. Undoing the page leaves the type. `start_page_brief` and `answer_page_brief` are exempt (a billable interview; nothing is published).
 - `publish_page` and `publish_site_part` are snapshots taken at publish, for a session and for a token (13 December 2026). The row stores the prior live version, or that it was not live. `undo_change` puts that version live again, or takes a first publish offline, and refuses if a later publish overwrote it. Draft edits stay in the draft. When the caller already has exactly one open content change that includes the target, Publish sends that change and does not also write a snapshot.
 - The builder `edit_site_part` autosave is the draft pipeline, like page OT (13 December 2026). The draft document is the record until publish. `publish_site_part` is the snapshot `undo_change` restores. An autosave does not open a content change.
+
+## Amendment, 15 December 2026: undo covers site content; access settings are audited
+
+Spencer decided this on 15 December 2026. It narrows the promise in Context to what makes up the site, and it supersedes the Exemptions sentences that made `update_token` and `invite_user` snapshot-undoable. Credential exemptions already in Exemptions (password, TOTP reset, token create, rotate and revoke, and the rest of that list) stand. This amendment does not move mail setup or domains onto the list below.
+
+There is no separate audit ADR. Who did what is the `audit_events` row from `audit()` (`server/services/audit.ts`): actor, action, time and target. [ADR 0005](0005-rollback-and-approval.md), [ADR 0018](0018-agent-gateway.md) and [ADR 0021](0021-multisite.md) already require that record for publishes, token calls and operator actions. Draft ADR 0035 (PR #278, open, not accepted) describes a richer trail, including the channel and the token's id and name, never the secret, and the same operator-flag rule. This amendment does not depend on it.
+
+### Undoable
+
+Everything that makes up the site:
+
+- pages
+- blocks
+- sections
+- media
+- brand
+- nav (header, footer, menus and the banner)
+- page types
+- publishes
+
+The undo is there so that if someone messes up a site or loses content, an operator, an admin or an AI can look at it and restore it. Publish of a page, a site part or the brand stays a snapshot, as in the consequences above. Draft content stays on the draft pipeline.
+
+### Not undoable
+
+Access settings:
+
+- users
+- roles
+- the operator flag
+- invites
+- agent tokens, including pause-all (`set_agents_paused`)
+
+These are audited instead. The record says who changed what, when and why. Undoing an access change is a security hazard, because undoing a revoke quietly gives the access back. Restoring access is a deliberate new change, made by someone allowed to make it, and authorised by the token's role like any other operation ([ADR 0005](0005-rollback-and-approval.md): the AI and a user follow one rule).
+
+The operator flag is static. It must be cleared before a person's site role can change. Core refuses that change with a 409 otherwise. A request that clears the flag and sets the role together is that deliberate change, not an undo. The 409 is being built in PR #280; this record does not wait on that PR.
+
+Ops in this set declare `{ kind: 'exempt', reason }`. Ones that already revoke a secret (`create_token`, `rotate_token`, `revoke_token`, `reset_user_totp`) keep `revokesCredential: true`. The others are exempt without that flag. `describe_op` shows the reason. `undo_change` does not restore them.
+
+The registry still snapshots `update_user`, `invite_user`, `update_token` and `set_agents_paused`. Those registrations come out in follow-up changes. This record does not change them. `update_user` is already being removed in PR #280.
+
+### How a later setting joins this list
+
+Other settings, such as mail setup and domains, can join the not-undoable list later, one at a time. Each joins by an amendment to this record that adds that one setting to the list above and says why. A setting stays undoable until an amendment names it. Sending mail and starting domain verification stay exempt for the external-side-effect reasons already in Exemptions; that is not the same as putting mail setup or domains on this list.

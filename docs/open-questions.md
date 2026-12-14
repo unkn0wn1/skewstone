@@ -20,7 +20,7 @@ Decisions still to make. v1 decisions made on 17 Nov 2026 are recorded as ADRs 0
 - **Where the repo lives:** private repo under unkn0wn1.
 - **AI provider default:** Grok for the pilot, any OpenAI-compatible provider by config ([12-ai-harness.md](12-ai-harness.md#bring-your-own-model)).
 - **Publishing approach:** compile once, render changed pages ([ADR 0004](decisions/0004-incremental-publish.md)).
-- **AI–user parity and undo:** access is the only rule; no self-approval / approvers; every mutating op declares undo ([ADR 0005](decisions/0005-rollback-and-approval.md), [ADR 0029](decisions/0029-every-write-undoable.md)).
+- **AI–user parity and undo:** access is the only rule; no self-approval / approvers; every mutating op declares undo. Site content is undoable. Users, roles, the operator flag, invites and agent tokens are audited, not undone ([ADR 0005](decisions/0005-rollback-and-approval.md), [ADR 0029](decisions/0029-every-write-undoable.md), amended 15 December 2026).
 - **Agent never-list:** removed 2 Dec 2026. A token edits donation forms, embeds and bound props when its owner could; `create_embed` needs `embed.manage` (Editor and up).
 - **Custom code and upgrades:** `site/` layer ([ADR 0006](decisions/0006-site-layer.md)).
 - **Single or multi-site, install method, Cloudflare Access, operator role** ([ADR 0007](decisions/0007-single-site-install.md); multisite since decided in [ADR 0021](decisions/0021-multisite.md)).
