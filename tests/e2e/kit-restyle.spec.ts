@@ -26,7 +26,7 @@ test('Start from a kit loads the look into the draft, and undo puts it back', as
   await page.getByRole('button', { name: 'Start from a kit' }).click()
   await page.getByRole('radio', { name: /Riverside Community Pantry/ }).check()
   await page.getByTestId('use-kit-look').click()
-  await expect(page.getByText('This kit does not set layouts for new sections.')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('This kit sets layouts for new sections. Sections already on the site stay as they are.')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('save-status')).toHaveText('Saved')
   await expect(accent).toHaveValue('#2c6a49')
 
