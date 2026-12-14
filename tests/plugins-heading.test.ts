@@ -79,14 +79,15 @@ describe('plugin Add-panel heading', () => {
       expect(byType.Timeline?.group).toBeUndefined()
       expect(byType.Hero?.group).toBeUndefined()
       const lists = grouped.find(([name]) => name === 'Lists')![1].map((item) => item.type)
-      expect(lists).toEqual(expect.arrayContaining(['Stats', 'Timeline', 'CardGrid']))
+      expect(lists).toEqual(expect.arrayContaining(['Stats', 'Timeline', 'CardGrid', 'Pricing']))
       expect(lists).not.toContain('Team')
       const text = grouped.find(([name]) => name === 'Text')![1].map((item) => item.type)
       expect(text).not.toContain('Quote')
       expect(text).not.toContain('Testimonials')
       expect(grouped.find(([name]) => name === 'Media')![1].map((item) => item.type)).not.toContain('LogoCloud')
       expect(byType['hello-note/Note']).toMatchObject({ category: 'Text', group: 'Appeals', plugin: true })
-      expect(blockCatalog().some((item) => item.type === 'Pricing')).toBe(false)
+      expect(byType.Pricing).toMatchObject({ category: 'Lists', label: 'Pricing' })
+      expect(byType.Pricing?.group).toBeUndefined()
     } finally {
       setPluginCatalog([])
     }

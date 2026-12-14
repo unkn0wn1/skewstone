@@ -129,8 +129,8 @@ describe('list_components detail', () => {
       expect(byType[type].group).toBe('People and proof')
       expect(byType[type].category).not.toBe('People and proof')
     }
-    for (const type of ['Hero', 'Stats', 'Timeline', 'CardGrid']) expect(byType[type].group).toBeUndefined()
-    expect(byType.Pricing).toBeUndefined()
+    for (const type of ['Hero', 'Stats', 'Timeline', 'CardGrid', 'Pricing']) expect(byType[type].group).toBeUndefined()
+    expect(byType.Pricing.category).toBe('Lists')
     const grouped = summary.components.filter((component: { group?: string }) => component.group)
     expect(grouped).toHaveLength(4)
     expect(JSON.stringify(grouped.map((component: { group: string }) => component.group)).length).toBeLessThan(80)
