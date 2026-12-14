@@ -64,6 +64,7 @@ const submittable = computed(() => {
   return out
 })
 const anyError = computed(() => editor.error.value || strip.error.value)
+const publishNotice = computed(() => editor.publishNotice.value || (stripId.value ? strip.publishNotice.value : ''))
 
 async function load() {
   loading.value = true
@@ -151,12 +152,13 @@ function openSubmit() {
 }
 async function onSubmit() {
   const note = submitNote.value.trim() || undefined
-  for (const s of submittable.value.filter((x) => submitWhich.value.includes(x.id))) {
+  const which = submittable.value.filter((x) => submitWhich.value.includes(x.id))
+  showSubmit.value = false
+  submitNote.value = ''
+  for (const s of which) {
     await s.ed.submit(note)
     if (s.ed.error.value) return
   }
-  showSubmit.value = false
-  submitNote.value = ''
 }
 </script>
 
@@ -204,6 +206,7 @@ async function onSubmit() {
           </FwbButton>
         </div>
       </header>
+      <FwbAlert v-if="publishNotice" type="warning" class="rounded-none" data-testid="publish-notice">{{ publishNotice }}</FwbAlert>
       <FwbAlert v-if="anyError" type="danger" class="rounded-none">{{ anyError }}</FwbAlert>
       <FwbAlert v-else-if="editor.warnings.value.length" type="warning" class="rounded-none">{{ editor.warnings.value.map((w) => w.message).join(' ') }}</FwbAlert>
       <div v-if="editor.conflict.value" class="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">

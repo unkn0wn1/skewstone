@@ -208,7 +208,7 @@ There is no approval step. If you can edit it, you can publish it ([ADR 0005](de
 
 1. **Publish** opens a panel: optional note, an automatic change summary (editable), and the checks ([17-testing-and-budgets.md](17-testing-and-budgets.md#checks-before-review)). Blocking problems have **Fix** links, and an **Override** link that asks for a reason (logged) for anyone who may edit.
 2. The publish is **pinned to that version**. Editing a page while it is being published is refused until it is live.
-3. Publish progress, then a link to the live page.
+3. The status label stays on Publishing while the job runs. The brand, page, page type and site part screens keep reading that record every few hundred milliseconds until it leaves Publishing (Live, or the state it had before if the publish failed). They stop after 30 seconds. If it is still Publishing then, the screen says to refresh instead of leaving that label up until you reload.
 4. **Publish history** (the old Approvals screen) is the record: who published what, when, how (a person, the assistant or an agent token), the note, the changes and the checks. It is read-only.
 
 Page states and transitions are defined once in [13-data-model.md](13-data-model.md#page-workflow-states).

@@ -4,6 +4,7 @@ import type { SitePartDoc } from '#shared/site-parts'
 import type { FieldIssue } from '#shared/issues'
 import type { SitePartDetail } from '../utils/site-parts'
 import { cloneDraft } from '#shared/clone'
+import { usePublishWatch } from './usePublishWatch'
 
 export type PartSaveStatus = 'saved' | 'saving' | 'error' | 'conflict'
 
@@ -17,6 +18,7 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
   const conflict = ref<{ message: string; current: { revision: number; doc: SitePartDoc } } | null>(null)
   const submitting = ref(false)
   const dirty = ref(false)
+  const { notice: publishNotice, afterPublish } = usePublishWatch()
   let timer: ReturnType<typeof setTimeout> | null = null
   let inflight: Promise<void> | null = null
 
@@ -119,9 +121,23 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     if (conflict.value || saveStatus.value === 'error') return
     submitting.value = true
     error.value = ''
+    publishNotice.value = ''
     try {
       await api(`/site-parts/${toValue(id)}/publish`, { method: 'POST', body: note ? { note } : {} })
-      await load()
+      const result = await afterPublish(async () => {
+        const data = await api<SitePartDetail>(`/site-parts/${toValue(id)}`)
+        if (detail.value) {
+          detail.value.part.workflowState = data.part.workflowState
+          detail.value.part.publishedVersionId = data.part.publishedVersionId
+          detail.value.part.draftVersionId = data.part.draftVersionId
+        }
+        return {
+          workflowState: data.part.workflowState,
+          hasUnpublishedChanges: !!data.part.publishedVersionId && data.part.publishedVersionId !== data.part.draftVersionId,
+        }
+      })
+      // One full read once the job has left `approved`, so the draft matches what went live.
+      if (!result.timedOut && result.workflowState !== 'approved') await load()
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
     } finally {
@@ -139,5 +155,5 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     void flush()
   })
 
-  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, hasUnpublishedChanges, canSubmitNow, load, flush, patch, keepMine, useTheirs, submit }
+  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, load, flush, patch, keepMine, useTheirs, submit }
 }

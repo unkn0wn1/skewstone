@@ -4,7 +4,8 @@ import type { Device, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
 import { can } from '#shared/roles'
-import { canPublish as stateAllowsPublish } from '#shared/workflow'
+import { canPublish as stateAllowsPublish, type WorkflowState } from '#shared/workflow'
+import { usePublishWatch } from '../../composables/usePublishWatch'
 import { blockIndexFromPath, describeIssues, issuesUnder } from '#shared/field-issues'
 import { blockCatalog, blockLabel } from '../../utils/block-fields'
 import CssEditor from '../css/CssEditor.vue'
@@ -30,6 +31,7 @@ const assistant = useAssistant(() => props.editor)
 
 const submitting = ref(false)
 const submitError = ref('')
+const { notice: publishNotice, afterPublish } = usePublishWatch()
 const submitIssues = ref<FieldIssue[]>([])
 /** Set when the publish was stopped by checks: the person may publish anyway with a reason (Settings › Checks and code). */
 const canPublishAnyway = ref(false)
@@ -145,6 +147,7 @@ async function submit(anyway = false) {
   submitError.value = ''
   submitIssues.value = []
   canPublishAnyway.value = false
+  publishNotice.value = ''
   submitting.value = true
   try {
     if (!(await props.editor.flushAll())) {
@@ -157,7 +160,14 @@ async function submit(anyway = false) {
     }
     await api(`/pages/${props.editor.pageId}/publish`, { method: 'POST', body: anyway ? { overrideReason: overrideReason.value.trim() } : {} })
     overrideReason.value = ''
-    emit('submitted')
+    const result = await afterPublish(async () => {
+      const data = await api<{ page: { workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null } }>(`/pages/${props.editor.pageId}`)
+      const hasUnpublishedChanges = Boolean(data.page.publishedVersionId && data.page.draftVersionId !== data.page.publishedVersionId)
+      props.editor.state = data.page.workflowState
+      props.editor.hasUnpublishedChanges = hasUnpublishedChanges
+      return { workflowState: data.page.workflowState, hasUnpublishedChanges }
+    })
+    if (!result.timedOut && result.workflowState !== 'approved') emit('submitted')
   } catch (error) {
     if (error instanceof ApiError) {
       submitError.value = error.message
@@ -195,6 +205,7 @@ async function submit(anyway = false) {
         </FwbButton>
       </div>
     </header>
+    <p v-if="publishNotice" class="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50" data-testid="publish-notice">{{ publishNotice }}</p>
     <div v-if="submitError || editor.error || labelledIssues.length" class="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950 dark:border-red-900 dark:bg-red-950 dark:text-red-50" data-testid="submit-issues">
       <p class="m-0 font-medium">{{ submitError || editor.error || 'Fix these before publishing.' }}</p>
       <ul v-if="labelledIssues.length" class="mt-2 mb-0 list-disc space-y-2 pl-5">
