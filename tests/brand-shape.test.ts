@@ -192,14 +192,13 @@ describe('brand shape', () => {
     expect(styleOf(caps.html)).toContain('text-transform:uppercase')
   })
 
-  it('drops the showcase :root block when a shape is set and keeps the rest of the layer', async () => {
+  it('leaves the showcase sheet intact when a shape is set, because the sheet no longer sets radii', async () => {
     const full = themeLayerCss('showcase')
-    const dropped = themeLayerCss('showcase', { omitRoot: true })
-    expect(Buffer.byteLength(full, 'utf8') - Buffer.byteLength(dropped, 'utf8')).toBe(521)
-    expect(dropped.startsWith('body{')).toBe(true)
-    expect(dropped).not.toContain('--radius-card:22px')
-    expect(dropped).toContain('.split picture::before')
-    expect(() => sanitizeCss(dropped, { scope: 'site', mode: 'check' })).not.toThrow()
+    expect(themeLayerCss('showcase', { omitRoot: true })).toBe(full)
+    expect(full.startsWith('body{')).toBe(true)
+    expect(full).not.toContain('--radius-card:')
+    expect(full).toContain('.split picture::before')
+    expect(() => sanitizeCss(full, { scope: 'site', mode: 'check' })).not.toThrow()
     expect(themeLayerCss('default', { omitRoot: true })).toBe('')
 
     const doc = page()
@@ -224,8 +223,8 @@ describe('brand shape', () => {
         themeCss: themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, shape),
       }),
     })
-    expect(styleOf(open.html)).toContain('--radius-card:22px')
-    expect(styleOf(open.html)).toContain('8vw,108px')
+    expect(styleOf(open.html)).toContain('--radius-card: 20px')
+    expect(styleOf(open.html)).not.toContain('8vw,108px')
     expect(styleOf(closed.html)).not.toContain('--radius-card:22px')
     expect(styleOf(closed.html)).not.toContain('8vw,108px')
     expect(styleOf(closed.html)).toContain('--radius-card: 28px')

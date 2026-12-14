@@ -12,10 +12,10 @@ The format is version 1 (`version: 1`). A kit is data.
   key: 'riverside', version: 1, label: 'Riverside Community Pantry',
   summary: '…',
   look: {
-    brand: { tokens, fonts, theme: 'showcase', menuStyle: 'simple', customCss: '…', logo: '@logo' },
+    brand: { tokens, fonts, theme: 'showcase', shape: { corners: 'round', controls: 'pill', shadow: 'lifted', density: 'airy', scale: 'display', headings: 'heavy', images: 'plain' }, menuStyle: 'simple', customCss: '…', logo: '@logo' },
     header: { style: 'simple', appearance: 'light', overHero: true, menuKey: 'main', cta: { label: 'Give food', page: 'give-food' }, utility: null },
     footer: { paragraphs: ['…'], layout: 'columns', appearance: 'dark' },
-    defaults: {},
+    defaults: { Hero: { size: 'medium' }, Stats: { layout: 'plain' } },
   },
   content: {
     media: [{ key: 'hero', file: 'scripts/demo-media/hero-delivery.webp', filename: 'pantry-delivery.webp', alt: '…', credit: '…' }],
@@ -25,12 +25,13 @@ The format is version 1 (`version: 1`). A kit is data.
 }
 ```
 
-`look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside and Lumenvale
-leave it empty, matching the sites as they are today. Haven sets Numbers to `plain`, Testimonials to `feature`, and
-Call to action to the accent tone. Atelier sets a text hero, overlay cards in two columns, a columns gallery, a
-split call to action, and a testimonial strip. A default names the type's own fields and, laid over the type's
-sample, passes its schema. The Cards sample includes the same sample photo the builder preview already draws, so
-an overlay default passes that check. Ledger sets the layouts its pages use.
+`look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside sets a
+medium hero and plain numbers, the same choices as the showcase look. Lumenvale leaves it empty. Haven sets Numbers
+to `plain`, Testimonials to `feature`, and Call to action to the accent tone. Atelier sets a text hero, overlay cards
+in two columns, a columns gallery, a split call to action, and a testimonial strip. A default names the type's own
+fields and, laid over the type's sample, passes its schema. The Cards sample includes the same sample photo the
+builder preview already draws, so an overlay default passes that check. Ledger sets the layouts its pages use.
+Haven uses the default theme, with its own shape.
 
 ## Pictures
 

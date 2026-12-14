@@ -19,6 +19,7 @@ import { STYLE_MAX_BYTES } from '../../shared/css/limits'
 import { embedIsSample } from '../../shared/embeds'
 import { SITE_KITS, siteKitSchema, type SiteKit } from '../../shared/kits'
 import { kitPlaceholderProblems } from '../../shared/kits/sample-content'
+import { SHOWCASE_DEFAULTS, SHOWCASE_SHAPE } from '../../shared/showcase-look'
 import { expandKitPages } from '../../shared/kits/expand'
 import { resolveKitValue } from '../../shared/kits/resolve'
 import { blockDefinitions } from '../../shared/plugins/manifest'
@@ -144,7 +145,11 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
     expect(JSON.parse(JSON.stringify(kit))).toEqual(kit)
     expect(siteKitSchema.parse(kit)).toEqual(kit)
     expect(kit.version).toBe(1)
-    if (key === 'riverside' || key === 'lumenvale') expect(kit.look.defaults).toEqual({})
+    if (key === 'lumenvale') expect(kit.look.defaults).toEqual({})
+    if (key === 'riverside') {
+      expect(kit.look.defaults).toEqual(SHOWCASE_DEFAULTS)
+      expect(kit.look.brand.shape).toEqual(SHOWCASE_SHAPE)
+    }
     if (key === 'gather') {
       expect(kit.look.defaults).toEqual({
         Hero: { layout: 'split', tone: 'accent' },

@@ -22,7 +22,8 @@
  *  stays. HERO_LAYOUT_CSS is 2750 and is emitted only when a Hero uses split or
  *  text. The allowance grew by those 2750 bytes, to 16590. The twelve block
  *  sheets measure 16571, so the 19-byte spare stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
- *  (source 10650, emitted 10076). CHROME_CSS_MAX_BYTES is the consent banner (916),
+ *  (source 4082, emitted 4027). Radii, type scale, spacing and shadow are the showcase shape.
+ *  CHROME_CSS_MAX_BYTES is the consent banner (916),
  *  both logo-pill rules (113) and the font reserve (1333): @font-face for the three
  *  longest families the brand schema allows (1014: Atkinson Hyperlegible, Source
  *  Serif 4 and Space Grotesk; a site may load any three of six, not all six), a
@@ -125,7 +126,7 @@ export const COMPONENT_CSS_PAGE_MAX_BYTES = 8192
  *  (tests/glass.test.ts sums them). Emitted only on glass pages, so a full page with glass on is not rejected. */
 export const GLASS_CSS_PAGE_MAX_BYTES = 2048
 /** Largest built-in theme layer, as the page ships it (sanitiser emit, not the source text). */
-export const THEME_LAYER_CSS_MAX_BYTES = 10076
+export const THEME_LAYER_CSS_MAX_BYTES = 4027
 /** Consent banner, both logo-pill rules, and the largest font rewrite of the theme sheet. */
 export const CHROME_CSS_MAX_BYTES = 2362
 /** Focal-point rules. 26 longest distinct rules are 1016 bytes; 8 bytes remain. */

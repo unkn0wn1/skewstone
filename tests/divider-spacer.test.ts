@@ -89,7 +89,8 @@ describe('divider and spacer rendering', () => {
     expect(showcase.html).toContain('<div class="spacer sp-m" aria-hidden="true"></div>')
     const showcaseCss = styleOf(showcase.html)
     expect(showcaseCss).toContain('var(--section-y)')
-    expect(showcaseCss).toMatch(/--section-y:\s*clamp\(60px/)
+    expect(showcaseCss).toMatch(/--section-y:\s*clamp\(48px, 6vw, 72px\)/)
+    expect(showcaseCss).not.toMatch(/--section-y:\s*clamp\(60px/)
   })
 })
 

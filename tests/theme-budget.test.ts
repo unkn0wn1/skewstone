@@ -140,14 +140,14 @@ describe('theme budget', () => {
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
-    expect(Buffer.byteLength(themeLayerCss('showcase'), 'utf8')).toBe(10650)
+    expect(Buffer.byteLength(themeLayerCss('showcase'), 'utf8')).toBe(4082)
     let largestLayer = 0
     for (const key of THEME_KEYS) {
       const raw = themeLayerCss(key)
       if (!raw) continue
       largestLayer = Math.max(largestLayer, Buffer.byteLength(sanitizeCss(raw, { scope: 'site', mode: 'emit' }), 'utf8'))
     }
-    expect(largestLayer).toBe(10076)
+    expect(largestLayer).toBe(4027)
     expect(THEME_LAYER_CSS_MAX_BYTES).toBe(largestLayer)
 
     expect(Buffer.byteLength(CONSENT_CSS, 'utf8')).toBe(916)
@@ -204,7 +204,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(130239)
+    expect(STYLE_MAX_BYTES).toBe(124190)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 

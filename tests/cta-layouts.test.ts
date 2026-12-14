@@ -171,7 +171,7 @@ describe('call to action layouts', () => {
     const rendered = await renderPageHtml({ ...SECTION_RENDER, doc, site: branded })
     const style = styleOf(rendered.html)
     const sheet = style.indexOf(CTA_LAYOUT_CSS.trim())
-    const theme = style.indexOf('.cta-band{position:relative')
+    const theme = style.indexOf('.cta-band.tone-accent{background:radial-gradient')
     const dark = style.indexOf('.bg-dark{')
     expect(theme).toBeGreaterThan(-1)
     expect(dark).toBeGreaterThan(theme)

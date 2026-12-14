@@ -4,6 +4,7 @@ import { can } from '#shared/roles'
 import { defaultBrandDoc, type BrandDoc, type BrandTokens } from '#shared/brand'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONTS, type HostedFontKey } from '#shared/fonts'
 import { DEFAULT_BRAND_SHAPE, logoPillColour, themeCssFromTokens, type BrandShape } from '#shared/theme-css'
+import { showcaseLook } from '#shared/showcase-look'
 import { THEMES, THEME_KEYS } from '#shared/themes'
 import { scopeThemeCss } from '../../utils/theme-css'
 import { mediaFileUrl, type MediaItem } from '../../utils/media'
@@ -301,6 +302,18 @@ function patch(update: Partial<BrandDoc>) {
   scheduleSave()
 }
 
+function chooseTheme(key: string) {
+  if (!canEdit.value || key === doc.value.theme) return
+  if (key !== 'showcase') {
+    patch({ theme: key as BrandDoc['theme'] })
+    return
+  }
+  const look = showcaseLook()
+  patch({ theme: 'showcase', shape: look.edit_brand.set.shape })
+  kitDefaults.value = look.component_styles
+  kitDefaultsNote.value = 'Showcase sets a medium hero and plain numbers for new sections. Sections already on the site stay as they are.'
+}
+
 function onCssSave(css: string) {
   const next: BrandDoc = { ...doc.value }
   if (css.trim()) next.customCss = css
@@ -571,10 +584,10 @@ onBeforeUnmount(() => {
           <h2 class="mt-0 mb-3 text-base font-semibold text-gray-900 dark:text-white">Theme</h2>
           <div class="space-y-2">
             <label v-for="key in THEME_KEYS" :key="key" class="flex items-start gap-2 text-sm text-gray-800 dark:text-gray-200">
-              <input type="radio" name="sb-theme" class="mt-1" :value="key" :checked="doc.theme === key" :disabled="!canEdit" @change="patch({ theme: key })" />
+              <input type="radio" name="sb-theme" class="mt-1" :value="key" :checked="doc.theme === key" :disabled="!canEdit" @change="chooseTheme(key)" />
               <span><strong>{{ THEMES[key].label }}</strong><br /><span class="text-gray-600 dark:text-gray-400">{{ THEMES[key].description }}</span></span>
             </label>
-            <p class="text-xs text-gray-500 dark:text-gray-400">The theme sits under your site-wide CSS, so anything in Custom CSS still wins.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">The theme sits under your site-wide CSS, so anything in Custom CSS still wins. Showcase also sets the showcase shape: round corners, a lifted shadow, airy sections and display type. Choosing Default leaves that shape as it is.</p>
           </div>
         </section>
         <section v-if="contrastWarnings.length" class="rounded-xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
