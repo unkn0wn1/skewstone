@@ -13,6 +13,7 @@ import { AppError, forbidden, notFound } from './errors'
 import { enqueueJob } from './jobs'
 import { sitePartsLinkingTo } from './site-parts'
 import { enforcedTemplateRules, getTemplateRules } from './templates'
+import { sampleContentForPage } from './kits/sample-check'
 import { getVersionRow, insertVersion as insertTargetVersion, saveDraftSnapshot, type VersionRow } from './versions'
 
 const insertVersion = (ctx: ServiceCtx, pageId: string, doc: PageDoc, actor: ActingAs, kind: VersionRow['kind'], sealed: boolean, summary?: string) =>
@@ -178,6 +179,7 @@ export function getPage(ctx: ServiceCtx, id: string) {
     revision: page.draftRevision,
     review: review ?? null,
     template: rules ? { key: page.template, label: rules.label, rules: enforcedTemplateRules(ctx, rules) } : { key: page.template, label: page.template, rules: null },
+    sampleContent: sampleContentForPage(ctx, doc),
   }
 }
 

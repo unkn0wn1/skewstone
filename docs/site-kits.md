@@ -138,3 +138,26 @@ A logo that is an SVG in the kit is turned into PNG in memory, the same way crea
 `import_kit_media` runs. Artwork is drawn to WebP in memory the same way. A file picture is read from its checkout
 path (`scripts/demo-media/`). The built server looks beside the app, not inside the bundle. Nothing is copied into
 the site's library until `import_kit_media` runs.
+
+## Sample content
+
+Publishing a page warns when a section still has sample content from a kit. The warning does not stop the publish.
+The same warning is returned to the builder and to an agent token (`publish_page` and `run_checks`). The builder
+lists it above the page, and each line jumps to that section.
+
+A section is listed when any of these is true:
+
+- Its props still match a kit's starter props. The comparison is a hash of the section type and props. Media ids,
+  embed ids, `@adminUrl`, other generated ids, and dates written from the build clock are normalised away, so two
+  sites made from the same kit share the hash. Nothing is stored on the section. Every kit in `SITE_KITS` is included,
+  including a kit added later.
+- The page draws a sample embed (`your-form`, the sample map address, or the sample Calendly address).
+- A placeholder from `KIT_PLACEHOLDERS` in `shared/kits/schema.ts` is still in the props: `TBC`, `£—`, a figure that
+  is only `—`, "Sample quote", or "Name Surname".
+
+The message is "This page still has sample content from the kit", then the reason (`starter text`, `sample embed`,
+`placeholder figure`) and the section id. One warning per section.
+
+`TBC` is still the blocking placeholder check. Publishing a kit page that contains it needs the existing
+`overrideReason`, the same note Publish anyway stores on the publish record. The sample-content warning is extra.
+It does not replace that check, and the quality publish of a kit still passes the same reason.
