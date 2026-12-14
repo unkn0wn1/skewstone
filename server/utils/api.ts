@@ -6,6 +6,7 @@ import { zodIssues } from '../../shared/issues'
 import { can, type Action } from '../../shared/roles'
 import type { ActingAs, ServiceCtx } from '../services/context'
 import { AppError, forbidden } from '../services/errors'
+import { identityOf } from '../services/multisite/identity-session'
 import { useServiceCtx } from './state'
 
 export function defineApi<T>(fn: (event: H3Event, ctx: ServiceCtx) => T | Promise<T>) {
@@ -48,6 +49,16 @@ export function requireActor(event: H3Event): ActingAs {
   const actor = event.context.actor as ActingAs | undefined
   if (!actor) throw new AppError('unauthenticated', 'Please sign in.')
   return actor
+}
+
+/**
+ * For the few session reads that also answer for a signed-in person with no role on this site (the site list): their
+ * actor on this site, or a no-rights actor for who they are. Anything that needs a right still calls requireActor.
+ */
+export function requireSessionActor(event: H3Event): ActingAs {
+  const who = identityOf(event.context)
+  if (!event.context.actor && who) return { id: who.id, role: 'none', isOperator: false }
+  return requireActor(event)
 }
 
 export function requireCan(event: H3Event, action: Action): ActingAs {

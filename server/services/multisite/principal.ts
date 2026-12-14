@@ -22,6 +22,7 @@ export function principalOnSite(install: Database.Database, identityId: string, 
   return actorOf({ id: identityId, role: membership?.role ?? 'none', isOperator })
 }
 
+
 /** The actor for a person on this context's site, from its install.db. Null when they may not act on the site. */
 export function actorFor(ctx: ServiceCtx, identityId: string): Actor | null {
   return principalOnSite(installOf(ctx), identityId, ctx.siteId)
