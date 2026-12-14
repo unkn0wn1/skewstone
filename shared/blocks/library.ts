@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS, GALLERY_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -198,10 +198,10 @@ export const TextAndImage = defineBlock({
   category: 'Text',
   ai: {
     purpose: 'A section of copy beside a photograph.',
-    useWhen: 'A short story or explanation with one supporting image.',
+    useWhen: 'A short story or explanation with one supporting image. contained keeps the photo in the column, bleed runs it to the screen edge, overlap puts the copy on a card over the photo.',
     pairsWith: ['Hero', 'Quote', 'CallToAction'],
-    avoidWhen: 'It is a true before-and-after rescue (use StoryBeforeAfter) or a set of photos (use Gallery).',
-    fields: 'heading, content, image with alt, layout (image-left or image-right).',
+    avoidWhen: 'It is a true before-and-after rescue (use StoryBeforeAfter) or a set of photos (use Gallery). Do not use the same style as the section just before this one.',
+    fields: 'heading, content, image with alt, layout (image-left or image-right). style is contained (the photo stays in the column, the default), bleed (the photo runs to the edge of the screen, for a studio or a place) or overlap (the copy sits on a card over the photo; the card uses the surface colour and the ink colour).',
     good: {
       note: 'One supporting photograph beside a short explanation.',
       props: { heading: 'How your gift helps', content: richTextFromParagraphs(['Blankets, food and treatment for animals in our care.']), image: sampleImage },
@@ -217,6 +217,8 @@ export const TextAndImage = defineBlock({
       content: richTextDoc,
       image: imageRef,
       layout: z.enum(['image-left', 'image-right']).default('image-right'),
+      /** contained is today's photo in the column. bleed runs it to the viewport edge. overlap puts the copy on a card. */
+      style: z.enum(TEXT_IMAGE_STYLES).default('contained'),
       background: sectionBackground,
     })
     .strict(),

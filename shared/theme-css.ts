@@ -1122,6 +1122,37 @@ export const GALLERY_LAYOUT_CSS = `
 .gallery-columns img{width:100%;height:auto;object-fit:fill}
 `
 
+/** Text and image treatment. `contained` is today's photo in the column. The sheet below is emitted only for bleed and overlap. */
+export const TEXT_IMAGE_STYLES = ['contained', 'bleed', 'overlap'] as const
+export type TextImageStyle = (typeof TEXT_IMAGE_STYLES)[number]
+
+/** Bleed (the photo runs to the viewport edge) and overlap (the copy is a card on the photo).
+ *  Appended only when a TextAndImage section uses one, so contained stays byte-identical.
+ *  Both take split-open. The pull and the photo radius are custom properties. Overlap sets them
+ *  so the photo stays in the column. Bleed sets overflow-x: clip, so a full-viewport photo cannot
+ *  scroll the page sideways. The card fill is .sk-fill from the primitive sheet (the surface token).
+ *  This sheet sets the ink colour. It does not restate the split grid, the gap, or image-left order.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the style class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. */
+export const TEXT_IMAGE_STYLE_CSS = `
+.split-open{--split-pull:max(var(--space),calc((100vw - var(--max)) / 2));--split-radius:0}
+.split-bleed{overflow-x:clip}
+.split-overlap{--split-pull:0px;--split-radius:var(--radius-media);--split-card:clamp(4rem,12vw,8rem)}
+:where(.split-open) .split picture{display:block;min-width:0;max-width:none}
+:where(.split-open) .split img{display:block;width:100%;object-fit:cover;aspect-ratio:4/3;border-radius:var(--split-radius)}
+:where(.split-overlap) .split-copy{position:relative;z-index:1;color:var(--ink);padding:clamp(1.25rem,3vw,2.25rem);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+@media (min-width:700px){
+:where(.split-open) picture{width:calc(100% + var(--split-pull));justify-self:start}
+:where(.split-open) :where(.split-image-left) picture{justify-self:end}
+:where(.split-overlap) .split-copy{margin-inline-end:calc(-1 * var(--split-card))}
+:where(.split-overlap) :where(.split-image-left) .split-copy{margin-inline:calc(-1 * var(--split-card)) 0}
+}
+@media (max-width:699px){
+:where(.split-open) picture{width:calc(100% + 2 * var(--split-pull));margin-inline:calc(-1 * var(--split-pull))}
+:where(.split-overlap) picture{margin-block-start:calc(-1 * var(--split-card))}
+}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */
