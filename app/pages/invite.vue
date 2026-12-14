@@ -10,6 +10,8 @@ const name = ref('')
 const password = ref('')
 const error = ref('')
 const done = ref(false)
+// After setup the person signs in, then lands on the site the invite was for (site #1 invites just go to the sign-in page).
+const signInTo = ref('/login')
 const busy = ref(false)
 // A link that cannot work (used, expired, unknown) is reported on load, in place of the form.
 const linkError = ref('')
@@ -40,7 +42,8 @@ async function accept() {
   busy.value = true
   error.value = ''
   try {
-    await api('/auth/invite/accept', { method: 'POST', body: { token: token.value, name: name.value, password: password.value } })
+    const accepted = (await api('/auth/invite/accept', { method: 'POST', body: { token: token.value, name: name.value, password: password.value } })) as { user: { siteSlug?: string | null } }
+    if (accepted.user.siteSlug) signInTo.value = `/login?next=${encodeURIComponent(`/s/${accepted.user.siteSlug}/pages`)}`
     done.value = true
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Something went wrong. Try the link again.'
@@ -60,7 +63,7 @@ async function accept() {
       </div>
       <template v-if="done">
         <p class="text-gray-600 dark:text-gray-400">You're all set.</p>
-        <NuxtLink to="/login" class="font-medium text-blue-700 dark:text-blue-300">Sign in</NuxtLink>
+        <NuxtLink :to="signInTo" class="font-medium text-blue-700 dark:text-blue-300">Sign in</NuxtLink>
       </template>
       <p v-else-if="checking" class="text-gray-600 dark:text-gray-400">Checking your link…</p>
       <p v-else-if="!token" class="text-gray-600 dark:text-gray-400">This link is missing its code. Open the link from your invite again, or ask for a new one.</p>

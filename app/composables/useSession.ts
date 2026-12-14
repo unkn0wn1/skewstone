@@ -29,13 +29,21 @@ export function useSession() {
   const site = useState<SessionSite | null>('session-site', () => null)
   const sites = useState<SessionSiteChoice[]>('session-sites', () => [])
   const loaded = useState('session-loaded', () => false)
+  const landing = useState<string | null>('session-landing', () => null)
+
+  /** Where a signed-in person starts: the landing site the server chose (this domain's site, else their first). Site #1 is plain /pages. */
+  function homePath(): string {
+    const start = sites.value.find((s) => s.slug === landing.value)
+    return !start || start.legacy ? '/pages' : `/s/${start.slug}/pages`
+  }
 
   async function load() {
     try {
-      const data = await api<{ user: SessionUser; site: SessionSite; sites?: SessionSiteChoice[] }>('/auth/me')
+      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null }>('/auth/me')
       user.value = data.user
       site.value = data.site
       sites.value = data.sites ?? []
+      landing.value = data.landing ?? null
       setDefaultSiteSlug(sites.value.find((s) => s.legacy)?.slug ?? null)
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) throw error
@@ -78,5 +86,5 @@ export function useSession() {
     await navigateTo('/login')
   }
 
-  return { user, site, sites, loaded, load, login, loginTotp, logout }
+  return { user, site, sites, loaded, load, login, loginTotp, logout, homePath }
 }
