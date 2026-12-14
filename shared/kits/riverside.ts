@@ -1,5 +1,7 @@
-// Riverside Community Pantry, the public demo's charity site. The words and photos moved here from the seed.
-import { SHOWCASE_DEFAULTS, SHOWCASE_SHAPE } from '../showcase-look'
+// Riverside Community Pantry, the public demo's charity site. The words and photos stay here.
+// Brand, theme and the layouts new sections start with are Haven's look, the same object Start from a kit writes.
+// Header and footer stay, because Haven's button points at a page this site does not publish and the footer is the pantry's address.
+import { haven } from './haven'
 import { textDoc } from './text'
 
 const sampleAlt = 'Sample photo for the Skewstone demo, not a real pantry volunteer.'
@@ -38,30 +40,7 @@ export const riverside = {
   label: 'Riverside Community Pantry',
   summary: 'The fictional Riverside Community Pantry from the public demo: five pages, photos, plugins and brand.',
   look: {
-    brand: {
-      tokens: {
-        ink: '#1c2a22',
-        paper: '#faf7ee',
-        muted: '#56635a',
-        accent: '#2c6a49',
-        accentInk: '#fffdf6',
-        line: '#ddd8c4',
-        band: '#ece8d6',
-        urgent: '#8b1e1e',
-        celebrate: '#2c6a49',
-        highlight: '#e3a73c',
-      },
-      fonts: {
-        body: 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-        heading: '"Source Serif 4", Georgia, "Times New Roman", serif',
-        hosted: ['source-serif-4'],
-      },
-      shape: SHOWCASE_SHAPE,
-      theme: 'showcase' as const,
-      menuStyle: 'simple' as const,
-      customCss: ':root{--font-serif:Georgia, "Times New Roman", serif}\n',
-      logo: '@logo',
-    },
+    brand: haven.look.brand,
     header: {
       style: 'simple' as const,
       appearance: 'light' as const,
@@ -84,7 +63,7 @@ export const riverside = {
       linksMenuKey: 'main',
       legalText: 'A fictional charity for the Skewstone public demo. Not a real organisation.',
     },
-    defaults: SHOWCASE_DEFAULTS,
+    defaults: haven.look.defaults,
   },
   content: {
     settings: { seo: indexingOff },
