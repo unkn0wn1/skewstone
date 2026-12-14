@@ -110,8 +110,9 @@ test('the editor can add a team, change the layout, and undo it', async ({ page 
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('link', { name: 'Winter appeal' }).click()
-  await expect(page.getByRole('heading', { name: 'Winter appeal' })).toBeVisible({ timeout: 20_000 })
+  // A page card's name includes its status, and "Winter appeal" is contained in "Winter appeal review", which an earlier spec creates.
+  await page.getByRole('link').filter({ has: page.getByRole('heading', { level: 2, name: 'Winter appeal', exact: true }) }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Winter appeal', exact: true })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Team', exact: true }).click()
   await expect(page.getByLabel('Layout')).toBeVisible()
