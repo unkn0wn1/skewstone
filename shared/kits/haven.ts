@@ -137,9 +137,9 @@ export const haven = {
               heading: 'Figures you will add',
               layout: 'plain',
               items: [
-                { value: 'TBC', label: 'People helped' },
-                { value: 'TBC', label: 'Volunteers' },
-                { value: 'TBC', label: 'Days open' },
+                { value: '—', label: 'People helped' },
+                { value: '—', label: 'Volunteers' },
+                { value: '—', label: 'Days open' },
               ],
             },
           },
@@ -169,8 +169,8 @@ export const haven = {
             type: 'DonationProgress',
             props: {
               heading: 'Appeal progress',
-              raised: 'TBC',
-              goal: 'TBC',
+              raised: '£—',
+              goal: '£—',
               label: 'raised so far',
               matchLine: 'Replace these figures before publishing.',
               cta: { label: 'Give', href: '/give' },

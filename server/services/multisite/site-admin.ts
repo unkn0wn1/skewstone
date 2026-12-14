@@ -3,6 +3,7 @@
 // some sites still lists every site its owner can open.
 import type { ActingAs } from '../context'
 import { AppError, forbidden } from '../errors'
+import type { HeldKitPage } from '../kits/apply'
 import { syncEdgeConfig } from './edge-sync'
 import { provisionFromKit } from './site-templates'
 import { provisionSite, sitesFor, type SiteChoice } from './sites'
@@ -14,11 +15,18 @@ export function listSitesFor(actor: ActingAs): { sites: SiteChoice[] } {
   return { sites: ms ? sitesFor(ms.install, actor.id, actor.isOperator) : [] }
 }
 
+export interface CreatedSite {
+  siteId: string
+  slug: string
+  /** Set when the site came from a kit. Pages a blocking check left as drafts, with those checks. */
+  drafts?: HeldKitPage[]
+}
+
 /** Provision a site; the operator who asked becomes its first admin. A kit returns a promise; an empty site returns at once. */
 export function createSiteAs(
   actor: ActingAs,
   input: { name: string; slug?: string; kit?: string; content?: boolean },
-): { siteId: string; slug: string } | Promise<{ siteId: string; slug: string }> {
+): CreatedSite | Promise<CreatedSite> {
   if (!actor.isOperator) throw forbidden('Only a platform operator can create sites.')
   const ms = useMultisite()
   if (!ms) throw new AppError('not_set_up', 'Multisite is not switched on for this builder.')

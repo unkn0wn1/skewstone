@@ -14,8 +14,14 @@ const slugTouched = ref(false)
 const kit = ref('')
 const includePages = ref(true)
 const busy = ref(false)
+interface CreatedSite {
+  siteId: string
+  slug: string
+  drafts?: { path: string; title: string; checks: { message: string }[] }[]
+}
+
 const error = ref('')
-const created = ref<{ siteId: string; slug: string } | null>(null)
+const created = ref<CreatedSite | null>(null)
 
 watch(name, (n) => { if (!slugTouched.value) slug.value = suggestSlug(n) })
 watch(kit, (key, prev) => {
@@ -28,7 +34,7 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    created.value = await api<{ siteId: string; slug: string }>('/sites', {
+    created.value = await api<CreatedSite>('/sites', {
       method: 'POST',
       body: {
         name: name.value,
@@ -70,7 +76,13 @@ async function create() {
     <p v-if="error" class="m-0 text-sm text-red-700 dark:text-red-400" data-testid="create-site-error">{{ error }}</p>
     <div><FwbButton type="submit" :disabled="busy || !name.trim()">{{ busy ? 'Creating…' : 'Create site' }}</FwbButton></div>
     <div v-if="created" class="max-w-xl rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm dark:border-emerald-700 dark:bg-emerald-950" data-testid="site-created">
-      Site created. <a :href="`/s/${created.slug}/pages`">Open it in the builder</a>.
+      <p class="m-0">Site created. <a :href="`/s/${created.slug}/pages`">Open it in the builder</a>.</p>
+      <div v-if="created.drafts?.length" class="mt-2" data-testid="site-created-drafts">
+        <p class="m-0">These pages are drafts. A check stopped them being published. Open each one, fix the check, and publish.</p>
+        <ul class="mt-1 list-disc pl-5">
+          <li v-for="page in created.drafts" :key="page.path">{{ page.title }} ({{ page.path }}): {{ page.checks.map((check) => check.message).join(' ') }}</li>
+        </ul>
+      </div>
     </div>
   </form>
 </template>

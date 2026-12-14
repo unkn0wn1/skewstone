@@ -204,6 +204,7 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
 
   it('draws placeholder figures, prices, quotes and names from the shared list', () => {
     expect(kitPlaceholderProblems(kit)).toEqual([])
+    expect(JSON.stringify(kit), 'starter figures use — or £—, which warn, and not TBC, which blocks a publish').not.toMatch(/\bTBC\b/)
   })
 
   it('passes the block, brand and shell checks, and every page renders under the cap', async () => {

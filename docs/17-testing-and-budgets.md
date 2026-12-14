@@ -130,7 +130,7 @@ Anything that stops a publish can still be published anyway: the editor shows **
 - Missing SEO description, or a title over 60 characters.
 - Link text such as "click here".
 - An image used much smaller than its upload (wasted bytes are fine, but noted).
-- A section still has sample content from a site kit: starter text (the section's props still match the kit, compared by a hash that ignores per-site ids and dates), a sample embed, or a placeholder figure (`TBC`, `£—`, `—`, "Sample quote", "Name Surname"). The warning names the section id. It does not stop the publish. `TBC` is also the blocking placeholder check, so a page that still says `TBC` needs Publish anyway and the usual `overrideReason`.
+- A section still has sample content from a site kit: starter text (the section's props still match the kit, compared by a hash that ignores per-site ids and dates), a sample embed, or a placeholder figure (`TBC`, `£—`, `—`, "Sample quote", "Name Surname"). The warning names the section id. It does not stop the publish. The hash is taken from the text the kit ships, so a change to that text changes the hash with it. `TBC` is also the blocking placeholder check, so a page an editor or the assistant writes that still says `TBC` needs Publish anyway and the usual `overrideReason`. Kit starter figures use `—` or `£—`, so they warn here and do not block.
 
 ## AI evals
 
