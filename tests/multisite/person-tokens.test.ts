@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { changes, users } from '../../server/db/schema'
-import { adminUndoChange } from '../../server/services/agent/admin'
 import { guiPrincipal, invoke } from '../../server/services/agent/operations'
 import { tokenById } from '../../server/services/agent/token-store'
 import { authenticateAgent, createAgentToken, listAgentTokens, revokeAgentToken, updateAgentToken } from '../../server/services/agent/tokens'
@@ -156,12 +155,11 @@ describe('someone else\'s token is managed on every site it reaches', () => {
     expect(regenerateAgentToken(B, kate.onB, mine.token.id).token.siteIds).toBeNull()
   })
 
-  it('undo of update_token restores the site list', async () => {
+  it('update_token records no undo snapshot (token changes are audited, not undone)', () => {
     const own = createAgentToken(B, kate.onB, { name: 'Mine' })
     invoke(B, guiPrincipal(kate.onB), 'update_token', { token_id: own.token.id, siteIds: [ids.B] })
     expect(tokenById(f.install, own.token.id)!.siteIds).toEqual([ids.B])
-    const snap = B.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().at(-1)!
-    await adminUndoChange(B, kate.onB, snap.id, 'Put the sites back.')
-    expect(tokenById(f.install, own.token.id)!.siteIds).toBeNull()
+    const snaps = B.db.select().from(changes).where(eq(changes.kind, 'snapshot')).all().filter((r) => (r.snapshot as { op?: string } | null)?.op === 'update_token')
+    expect(snaps).toHaveLength(0)
   })
 })

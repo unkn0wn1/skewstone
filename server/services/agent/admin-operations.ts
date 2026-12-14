@@ -62,8 +62,6 @@ import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
-import { updateTokenUndo } from './undo-tokens'
-import { inviteUserUndo, setAgentsPausedUndo, updateUserUndo } from './undo-users-access'
 import { GuiContent } from './gui-content'
 import { GuiAdmin } from './gui-admin'
 import { GuiBrand } from './gui-brand'
@@ -663,20 +661,20 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'invite_user', action: 'manage_users', path: '/manage/users/invite', input: I.inviteUser,
-    undo: inviteUserUndo,
+    undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
     summary: 'Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.',
-    what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.',
+    what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.',
     use: 'The person asked to add someone to the site.', not: 'You want to change an existing user (update_user).',
     effect: 'LIVE. The account exists at once and an email is queued, unless the install cannot send mail.', returns: '`user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.', hint: HINT_SECURITY,
     example: { email: 'sam@example.org', name: 'Sam Lee', role: 'editor', reason: 'The owner asked to add Sam as an editor.' },
   }),
   m({
     name: 'update_user', action: 'manage_users', path: '/manage/users/update', input: I.updateUser,
-    undo: updateUserUndo,
+    undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => { updateUser(ctx, actorOf(agent), input.user_id, { role: input.role, isOperator: input.is_operator, status: input.status }); return { ok: true } },
     summary: 'Change a user\'s role, operator flag or active status.',
-    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner\'s admin access.',
+    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner\'s admin access.',
     use: 'The person asked to change what someone can do, or to remove their access.', not: 'You want to invite someone new (invite_user).',
     effect: 'LIVE. Applies at once.', returns: '`{ ok: true }`.', hint: HINT_SECURITY, example: { user_id: 'usr_01K...', role: 'editor', reason: 'The owner asked to promote Sam.' },
   }),
@@ -709,10 +707,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,
-    undo: updateTokenUndo,
+    undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status, siteIds: i.site_ids }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
-    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.',
+    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.',
     use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
     effect: 'LIVE. Applies at once.', returns: 'The token summary.', hint: HINT_SECURITY, example: { token_id: 'agt_01K...', status: 'paused', reason: 'The owner asked to pause the drafting token.' },
   }),
@@ -759,7 +757,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'set_agents_paused', action: 'manage_tokens', path: '/manage/agents/pause', input: I.setAgentsPaused,
-    undo: setAgentsPausedUndo,
+    undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => setAgentsPaused(ctx, actorOf(agent), input.paused),
     summary: 'Pause or resume every agent token at once (the kill switch).',
     what: 'While paused, every token is refused, this one included. Only a person can resume (in Settings, Agents), because a paused token cannot call anything.',

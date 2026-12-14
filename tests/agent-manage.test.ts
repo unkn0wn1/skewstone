@@ -79,7 +79,7 @@ describe('an admin owner', () => {
     const id = w.ctx.db.select().from(users).all().find((u) => u.email === 'new@example.org')!.id
     call(w, 'update_user', { user_id: id, role: 'publisher' })
     expect(accessOf(w.ctx, id)!.role).toBe('publisher')
-    expect(await code(() => call(w, 'invite_user', { email: 'op2@example.org', name: 'Op Two', role: 'admin', is_operator: true }))).toBe('forbidden')
+    expect(await code(() => call(w, 'invite_user', { email: 'op2@example.org', name: 'Op Two', role: 'none', is_operator: true }))).toBe('forbidden')
   })
 
   it('writes a secret but never gets one back, in any output, audit row or call log', async () => {
@@ -179,7 +179,7 @@ describe('operator actions', () => {
 
   it('let an operator owner make an operator, which an admin owner cannot', async () => {
     const o = await operatorWorld()
-    call(o.w, 'invite_user', { email: 'op2@example.org', name: 'Op Two', role: 'admin', is_operator: true }, o.agent)
+    call(o.w, 'invite_user', { email: 'op2@example.org', name: 'Op Two', role: 'none', is_operator: true }, o.agent)
     expect(accessOf(o.w.ctx, o.w.ctx.db.select().from(users).all().find((u) => u.email === 'op2@example.org')!.id)!.isOperator).toBe(true)
   })
 })

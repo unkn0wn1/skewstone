@@ -72,7 +72,7 @@ describe('who may set the operator flag', () => {
     expect(w.flag(w.editor.id)).toBe(true)
     expect(code(() => updateUser(w.ctx, w.operator, w.editor.id, { isOperator: false }))).toBe('ok')
     expect(w.flag(w.editor.id)).toBe(false)
-    const out = inviteUser(w.ctx, w.operator, { email: 'host@example.org', name: 'Host', role: 'editor', isOperator: true })
+    const out = inviteUser(w.ctx, w.operator, { email: 'host@example.org', name: 'Host', role: 'none', isOperator: true })
     expect(w.flag(out.user.id)).toBe(true)
   })
 
@@ -147,11 +147,13 @@ describe('the operator-only account (no site role)', () => {
     expect(code(() => inviteUser(w.ctx, w.operator, { email: 'h@example.org', name: 'H', role: 'none' }))).toBe('validation_failed')
     const host = inviteUser(w.ctx, w.operator, { email: 'h@example.org', name: 'H', role: 'none', isOperator: true }).user
     expect(host.role).toBe('none')
-    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false }))).toBe('validation_failed')
+    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false }))).toBe('invalid_state')
     expect(code(() => updateUser(w.ctx, w.operator, w.editor.id, { role: 'none' }))).toBe('validation_failed')
     expect(code(() => updateUser(w.ctx, w.admin, w.editor.id, { role: 'none' }))).toBe('forbidden')
-    // Giving the host a real role is fine, and any admin can do it.
-    expect(code(() => updateUser(w.ctx, w.admin, host.id, { role: 'editor' }))).toBe('ok')
+    // A site role on an operator would be ignored (full access everywhere), so the API refuses it.
+    expect(code(() => updateUser(w.ctx, w.admin, host.id, { role: 'editor' }))).toBe('invalid_state')
+    // Clearing the flag and giving a role in one step is fine.
+    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false, role: 'editor' }))).toBe('ok')
   })
 
   it('a plain admin still cannot remove their own admin access', () => {
@@ -221,5 +223,23 @@ describe('what an operator does is in the audit log, marked as the operator', ()
     const w = world()
     expect(code(() => updateUser(w.ctx, w.admin, w.admin.id, { isOperator: true }))).toBe('forbidden')
     expect(events(w).filter((e) => e.action.startsWith('user.operator'))).toEqual([])
+  })
+})
+
+describe('the last operator and operator invites', () => {
+  it('the last active operator cannot be deactivated, by anyone', () => {
+    const w = world()
+    expect(code(() => updateUser(w.ctx, w.admin, w.operator.id, { status: 'deactivated' }))).toBe('invalid_state')
+    expect(code(() => updateUser(w.ctx, w.operator, w.operator.id, { status: 'deactivated' }))).not.toBe('ok')
+    expect(w.ctx.db.select().from(users).where(eq(users.id, w.operator.id)).get()!.status).toBe('active')
+    // With a second operator, deactivating one is allowed.
+    const second = createUser(w.ctx, { email: 'second@example.org', name: 'Second', role: 'none', isOperator: true, password: 'a-long-test-password' }).user
+    expect(code(() => updateUser(w.ctx, w.operator, second.id, { status: 'deactivated' }))).toBe('ok')
+  })
+
+  it('an invite cannot make an operator who also has a site role', () => {
+    const w = world()
+    expect(code(() => inviteUser(w.ctx, w.operator, { email: 'op-role@example.org', name: 'Op Role', role: 'editor', isOperator: true }))).toBe('validation_failed')
+    expect(code(() => inviteUser(w.ctx, w.operator, { email: 'op-none@example.org', name: 'Op None', role: 'none', isOperator: true }))).toBe('ok')
   })
 })

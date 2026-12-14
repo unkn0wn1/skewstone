@@ -2844,7 +2844,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 ### Description sent to the AI
 
 ```text
-Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.
+Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
 Effect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
@@ -2872,7 +2872,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/update`.
 ### Description sent to the AI
 
 ```text
-Change a user's role, operator flag or active status. Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. You cannot remove your own owner's admin access.
+Change a user's role, operator flag or active status. Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner's admin access.
 Use when: The person asked to change what someone can do, or to remove their access.
 Not when: You want to invite someone new (invite_user).
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
@@ -2952,7 +2952,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 ### Description sent to the AI
 
 ```text
-Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. Undo restores the prior settings through the same path; refuses if the token was revoked or rotated since.
+Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.
 Use when: The person asked to narrow, widen, rename, pause or resume a token.
 Not when: You want to change your own limits. Ask the person to do it in Settings, Agents.
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.

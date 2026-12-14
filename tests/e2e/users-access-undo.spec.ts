@@ -23,7 +23,7 @@ async function apiJson(page: Page, method: string, path: string, body?: unknown)
   return text ? JSON.parse(text) : {}
 }
 
-test('undoing a user role change restores the prior role', async ({ page }) => {
+test('a user role change is applied and leaves no undoable change', async ({ page }) => {
   test.setTimeout(90_000)
   await signIn(page)
 
@@ -42,16 +42,7 @@ test('undoing a user role change restores the prior role', async ({ page }) => {
   expect((mid.items as { id: string; role: string }[]).find((u) => u.id === userId)?.role).toBe('publisher')
 
   const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
-  const change = (changes.changes as { id: string; title: string }[]).find((c) => c.title === 'update_user')
-  expect(change, JSON.stringify(changes)).toBeTruthy()
-
-  await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, {
-    reason: 'E2E undoing the user role change.',
-  })
-
-  const after = await apiJson(page, 'GET', '/api/v1/users')
-  expect((after.items as { id: string; role: string }[]).find((u) => u.id === userId)?.role).toBe('editor')
-
-  const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)
-  expect(undone.change.status).toBe('undone')
+  const titles = (changes.changes as { title: string }[]).map((c) => c.title)
+  expect(titles).not.toContain('update_user')
+  expect(titles).not.toContain('invite_user')
 })

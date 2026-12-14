@@ -14,7 +14,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { changeTargets, refreshChange, requireChange, undoChange, type ChangeRow } from './changes'
 import { changeView } from './gateway'
-import { undoSnapshotChange } from './snapshot-changes'
+import { snapshotRowUndoable, undoSnapshotChange } from './snapshot-changes'
 import { requireAgentToken, type SignedInAgent } from './tokens'
 
 /** One can() gate for a person and a token (ADR 0005): a token is its owner. */
@@ -42,7 +42,7 @@ export function listAllChanges(ctx: ServiceCtx, admin: ActingAs, q: { status?: C
   for (const r of rows) refreshChange(ctx, r)
   return rows.map((r) => {
     const row = requireChange(ctx, r.id)
-    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: row.tokenId ? (names.get(row.tokenId) ?? 'Deleted token') : 'Builder', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })) }
+    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: row.tokenId ? (names.get(row.tokenId) ?? 'Deleted token') : 'Builder', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, undoable: snapshotRowUndoable(row), targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })) }
   })
 }
 
@@ -67,7 +67,7 @@ export function getAnyChange(ctx: ServiceCtx, admin: ActingAs, id: string) {
         token_name: tokenName,
         kind: row.kind,
       },
-      next_steps: row.status === 'published' ? ['Undo from Settings › Agents › Changes if this should go back.'] : [],
+      next_steps: row.status === 'published' && snapshotRowUndoable(row) ? ['Undo from Settings › Agents › Changes if this should go back.'] : [],
     }
   }
   return changeView(ctx, agentFor(ctx, admin, row), row)

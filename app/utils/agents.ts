@@ -36,6 +36,7 @@ export interface AgentChangeItem {
   createdAt: string
   publishedAt: string | null
   undoOf: string | null
+  undoable?: boolean
   targets: { type: 'page' | 'site_part'; id: string; label: string; path: string | null }[]
 }
 

@@ -23,34 +23,21 @@ async function apiJson(page: Page, method: string, path: string, body?: unknown)
   return text ? JSON.parse(text) : {}
 }
 
-test('undoing a token pause restores active status', async ({ page }) => {
+async function changeTitles(page: Page) {
+  const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  return (changes.changes as { title: string }[]).map((c) => c.title)
+}
+
+test('a token pause is applied and leaves no undoable change', async ({ page }) => {
   test.setTimeout(90_000)
   await signIn(page)
 
-  const minted = await apiJson(page, 'POST', '/api/v1/agent/tokens', {
-    name: `Undo token ${Date.now()}`,
-    access: 'draft',
-    rules: [],
-  })
-  const tokenId = (minted.token as { id: string; status: string }).id
-  expect(tokenId).toBeTruthy()
-  expect((minted.token as { status: string }).status).toBe('active')
-
+  const minted = await apiJson(page, 'POST', '/api/v1/agent/tokens', { name: `Undo token ${Date.now()}`, access: 'draft', rules: [] })
+  const tokenId = (minted.token as { id: string }).id
   await apiJson(page, 'PATCH', `/api/v1/agent/tokens/${tokenId}`, { status: 'paused' })
   const mid = await apiJson(page, 'GET', '/api/v1/agent/tokens')
   expect((mid.tokens as { id: string; status: string }[]).find((t) => t.id === tokenId)?.status).toBe('paused')
 
-  const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
-  const change = (changes.changes as { id: string; title: string }[]).find((c) => c.title === 'update_token')
-  expect(change, JSON.stringify(changes)).toBeTruthy()
-
-  await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, {
-    reason: 'E2E undoing the token pause.',
-  })
-
-  const after = await apiJson(page, 'GET', '/api/v1/agent/tokens')
-  expect((after.tokens as { id: string; status: string }[]).find((t) => t.id === tokenId)?.status).toBe('active')
-
-  const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)
-  expect(undone.change.status).toBe('undone')
+  expect(await changeTitles(page)).not.toContain('update_token')
 })
+

@@ -24,7 +24,7 @@ function undone(message: string) {
   void load()
 }
 const badge = (c: AgentChangeItem) => (c.status === 'published' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100' : c.status === 'publishing' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100' : c.status === 'failed' ? 'bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200')
-const canUndo = (c: AgentChangeItem) => c.status === 'published' && !c.undoOf
+const canUndo = (c: AgentChangeItem) => c.status === 'published' && !c.undoOf && c.undoable !== false
 
 onMounted(load)
 </script>
