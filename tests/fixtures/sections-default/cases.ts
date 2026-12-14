@@ -326,4 +326,47 @@ export const TESTIMONIAL_CASES: SectionCase[] = [
   },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES]
+const stepItems = [
+  { when: 'Day one', title: 'Get in touch', text: 'Tell us what you need.', link: { label: 'Write to us', href: '/contact' } },
+  { title: 'We reply', text: 'You hear back with the next step.' },
+  { when: 'The week after', title: 'We meet', text: 'We agree what happens next.' },
+]
+
+function timelinePage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'Timeline', v: 1, props }]
+  return doc
+}
+
+/** One page per timeline layout. Timeline is not in the all-blocks golden. */
+export const TIMELINE_LAYOUT_CASES: SectionCase[] = [
+  { name: 'timeline-steps', doc: timelinePage('b_tlsteps', { heading: 'How it works', layout: 'steps', items: stepItems }), site: sectionSite() },
+  {
+    name: 'timeline-milestones',
+    doc: timelinePage('b_tlmiles', {
+      heading: 'A short history',
+      layout: 'milestones',
+      items: [
+        { when: '2014', title: 'The shelter opened', text: 'Twelve kennels on the high street.' },
+        { when: '2019', title: 'The clinic', text: 'A vet on site, three days a week.' },
+        { title: 'Today', text: 'The work continues.' },
+      ],
+    }),
+    site: sectionSite(),
+  },
+  {
+    name: 'timeline-agenda',
+    doc: timelinePage('b_tlagenda', {
+      heading: 'The day',
+      layout: 'agenda',
+      items: [
+        { when: '09:30', title: 'Doors', text: 'The hall opens.' },
+        { when: '10:00', title: 'Talk', text: 'A short introduction.' },
+        { when: '11:30', title: 'Close', text: 'The hall clears.' },
+      ],
+    }),
+    site: sectionSite(),
+  },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES]

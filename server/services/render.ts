@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -353,6 +353,35 @@ function statsLayoutName(props: Record<string, unknown>): StatsLayoutName {
 /** True when a Numbers section uses plain or band. `boxes`, and a missing layout, do not. */
 function statsUsesLayoutSheet(props: Record<string, unknown>): boolean {
   return statsLayoutName(props) !== 'boxes'
+}
+
+type TimelineLayoutName = 'steps' | 'milestones' | 'agenda'
+
+interface TimelineItem {
+  when?: string
+  title?: string
+  text?: string
+  link?: { label: string; href: string }
+}
+
+function timelineLayoutName(props: Record<string, unknown>): TimelineLayoutName {
+  return props.layout === 'milestones' || props.layout === 'agenda' ? props.layout : 'steps'
+}
+
+function timelineItems(props: Record<string, unknown>): TimelineItem[] {
+  return Array.isArray(props.items) ? (props.items as TimelineItem[]) : []
+}
+
+/** Agenda always uses the list primitives. A link on any layout uses the text-link primitive. */
+function timelineUsesPrimitives(props: Record<string, unknown>): boolean {
+  if (timelineLayoutName(props) === 'agenda') return true
+  return timelineItems(props).some((item) => typeof item?.link?.href === 'string' && item.link.href.length > 0)
+}
+
+function timelineSectionClass(layout: TimelineLayoutName): string {
+  if (layout === 'agenda') return ' timeline-agenda'
+  if (layout === 'milestones') return ' timeline-line timeline-milestones'
+  return ' timeline-line timeline-steps'
 }
 
 function cardGridClass(props: Record<string, unknown>): string {
@@ -1204,6 +1233,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderTeam(block.id, p, site, bag)
     case 'Testimonials':
       return renderTestimonials(block.id, p, site, bag)
+    case 'Timeline':
+      return renderTimeline(block.id, p, bag)
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -1638,6 +1669,36 @@ function logoPicture(image: ImageRef | undefined, site: SiteRenderContext, bag: 
     sizes: GRID_SIZES,
     ...(known && !cropped ? {} : { slot: LOGO_SLOT }),
   })
+}
+
+function renderTimeline(blockId: string, p: Record<string, unknown>, bag: Collector): VNode {
+  const layout = timelineLayoutName(p)
+  const items = timelineItems(p)
+  const heading = typeof p.heading === 'string' ? p.heading.trim() : ''
+  const headingId = heading ? `${blockId}-heading` : undefined
+  return wrapSection([
+    heading ? h('h2', { id: headingId }, heading) : null,
+    h(
+      'ol',
+      {
+        class: layout === 'agenda' ? 'timeline sk-list' : 'timeline',
+        ...(headingId ? { 'aria-labelledby': headingId } : {}),
+      },
+      items.map((item, index) => {
+        const when = typeof item.when === 'string' ? item.when.trim() : ''
+        const title = h('h3', item.title ?? '')
+        const whenNode = when ? h('p', { class: 'eyebrow' }, when) : null
+        const head = when && layout === 'agenda' ? h('div', { class: 'sk-head' }, [title, whenNode]) : null
+        const text = typeof item.text === 'string' && item.text.trim() ? h('p', item.text) : null
+        const mark = layout === 'agenda'
+          ? null
+          : h('span', { class: 'timeline-mark', 'aria-hidden': 'true' }, layout === 'steps' ? String(index + 1) : '')
+        const liClass = layout === 'agenda' && index < items.length - 1 ? 'sk-rules' : undefined
+        const children = [mark, head ?? whenNode, head ? null : title, text, linkButton(asLink(item.link), bag, 'btn-link')].filter((node) => node != null)
+        return h('li', liClass ? { class: liClass } : {}, children)
+      }),
+    ),
+  ], p, timelineSectionClass(layout))
 }
 
 function renderLogoCloud(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
@@ -2650,12 +2711,13 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
   const teamCss = doc.blocks.some((block) => block.type === 'Team') ? TEAM_CSS : ''
   const testimonialsCss = doc.blocks.some((block) => block.type === 'Testimonials') ? TESTIMONIALS_CSS : ''
+  const timelineCss = doc.blocks.some((block) => block.type === 'Timeline') ? TIMELINE_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2666,7 +2728,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

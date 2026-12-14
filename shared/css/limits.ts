@@ -57,7 +57,12 @@
  *  TESTIMONIALS_CSS is 783 and is emitted only when a page has a Testimonials
  *  section. It follows the theme layer, after the team sheet. The
  *  allowance grew by those 783 bytes, to 21678. The eighteen block sheets
- *  measure 21659, so the 19-byte spare stays. */
+ *  measure 21659, so the 19-byte spare stays.
+ *  TIMELINE_CSS is 1073. It is emitted only when a page has a Timeline. Steps and
+ *  milestones share timeline-line, and the mark size is one custom property that
+ *  milestones overrides. Agenda reuses the list, rule, head and text-link primitives.
+ *  The allowance grew by those 1073 bytes, to 22751. The nineteen block sheets
+ *  measure 22732, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -73,7 +78,9 @@ export const STATS_LAYOUT_CSS_MAX_BYTES = 919
 export const TEAM_CSS_MAX_BYTES = 845
 /** Testimonials grid, feature quote and strip. Exact bytes of TESTIMONIALS_CSS. */
 export const TESTIMONIALS_CSS_MAX_BYTES = 783
-export const BLOCK_CSS_MAX_BYTES = 21678
+/** Timeline steps, milestones and agenda. Exact bytes of TIMELINE_CSS. */
+export const TIMELINE_CSS_MAX_BYTES = 1073
+export const BLOCK_CSS_MAX_BYTES = 22751
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

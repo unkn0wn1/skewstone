@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -1115,6 +1115,80 @@ export const Testimonials = defineBlock({
   },
 })
 
+const timelineItem = z
+  .object({
+    when: text({ max: 40 }),
+    title: text({ max: 80, required: true }),
+    text: text({ max: 280 }),
+    link: linkRef.optional(),
+  })
+  .strict()
+
+/** An ordered list: numbered steps, a line of milestones, or agenda rows. */
+export const Timeline = defineBlock({
+  type: 'Timeline',
+  version: 1,
+  label: 'Timeline',
+  category: 'Lists',
+  ai: {
+    purpose: 'An ordered list of steps, milestones or a programme the person has already described.',
+    useWhen: 'The person has given the steps, the dates or the programme. steps for how it works, milestones for a history, agenda for the order of a day.',
+    pairsWith: ['Hero', 'RichText', 'CallToAction', 'FAQ'],
+    avoidWhen: 'You would have to invent a date or an event. Never invent one. Do not use the same layout as the section just before this one.',
+    fields: 'optional heading. layout is steps (numbered, the default, for how it works), milestones (a line, for a history) or agenda (rows, for a programme). Each item has a title, an optional when (a date or a time the person gave, under 40 characters), optional text (under 280) and an optional link. Steps and milestones take 2 to 12 items. Agenda takes 2 to 24. Leave when out when the person gave no date.',
+    good: {
+      note: 'Steps the person described. A date is included only where they gave one.',
+      props: {
+        heading: 'How it works',
+        layout: 'steps',
+        items: [
+          { title: 'Get in touch', text: 'Tell us what you need.' },
+          { when: 'The next working day', title: 'We reply', text: 'You hear back with the next step.' },
+        ],
+      },
+    },
+    bad: {
+      note: 'A history with dates the person never gave.',
+      props: {
+        layout: 'milestones',
+        heading: 'Our story',
+        items: [
+          { when: '1998', title: 'Founded' },
+          { when: '2012', title: 'National award' },
+        ],
+      },
+    },
+  },
+  props: z
+    .object({
+      heading: text({ max: 80 }),
+      /** steps is numbered. milestones is a line of dates. agenda is programme rows. */
+      layout: z.enum(TIMELINE_LAYOUTS).default('steps'),
+      items: z
+        .array(timelineItem)
+        .min(2, { message: 'Add at least 2 items.' })
+        .max(24, { message: 'Show at most 24 items.' }),
+      background: sectionBackground,
+    })
+    .strict()
+    .superRefine((value, ctx) => {
+      if (value.layout === 'agenda' || value.items.length <= 12) return
+      ctx.addIssue({
+        code: 'custom',
+        path: ['items'],
+        message: 'Show at most 12 items. Agenda can show 24.',
+      })
+    }),
+  headingProps: ['heading'],
+  sample: {
+    heading: 'How it works',
+    items: [
+      { title: 'Get in touch', text: 'Tell us what you need.' },
+      { title: 'We reply', text: 'You hear back with the next step.' },
+    ],
+  },
+})
+
 const stripeTier = z
   .object({
     amount: text({ max: 24, required: true }),
@@ -1294,5 +1368,5 @@ export const Team = defineBlock({
 
 export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials]
 
-/** Every core block: the starter library, Stripe donation links, Custom HTML, the divider and spacer, and the button group. */
-export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup]
+/** Every core block. Timeline is a core section and is not in STARTER_BLOCKS, so the all-blocks golden stays byte-identical. */
+export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline]
