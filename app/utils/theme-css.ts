@@ -89,6 +89,11 @@ export function scopedCardLayoutCss(): string {
   return scopeThemeCss(CARD_LAYOUT_CSS)
 }
 
+/** Dark-section rules for the editor frame. The colours are the brand's, already written into `css`. */
+export function scopedDarkSectionCss(css: string): string {
+  return scopeThemeCss(css)
+}
+
 /** Section rhythm rules for the editor frame, scoped so they paint only inside .sb-canvas. */
 export function scopedRhythmCss(): string {
   return scopeThemeCss(RHYTHM_CSS)

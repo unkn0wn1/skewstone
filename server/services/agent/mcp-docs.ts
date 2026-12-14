@@ -390,6 +390,7 @@ export const DESIGN_LAYOUT_LINES = [
   'CardGrid plain: no boxes. Services. Class cards-plain. Same columns as cards.',
   'CardGrid overlay: words on the photo. Projects and stories. Class cards-overlay. Every card needs a photo. Same columns as cards.',
   'CardGrid rows: a list with a rule between items. News and events. Class cards-rows. columns is ignored. An optional label is a date or a category, in words, under 40 characters.',
+  'Section background dark: the section uses the ink colour and the text uses the page colour. Links use the text colour. Buttons keep the accent and its text. Class bg-dark. Leave it unset and the section stays as it is.',
 ]
 
 /** What each shape token, hosted font and current layout does, plus the CSS limits. About 4,100 characters. Later section PRs add one layout line. */
