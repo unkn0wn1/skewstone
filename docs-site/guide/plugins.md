@@ -96,6 +96,16 @@ A client refuses an Official install when that signature is missing, unreadable,
 
 The in-app catalogue is Settings, Plugins, under **Add from the Skewstone repository**.
 
+## Superseded official packages
+
+Testimonials (`testimonials`, version 1.0.3) and Team grid (`team-grid`, version 1.0.3) stay installed. A page that already uses one keeps rendering that plugin section. The block version stays 1. Templates and CSS are unchanged.
+
+`agent.describe` is `Superseded by the core Testimonials section` and `Superseded by the core Team section`. An agent sees that sentence as the section's purpose. `npm run plugin-repo-build` copies each block's `describe` onto `index.html`. The signed `index.json` has no text field (a client requires the entry keys to be exactly id, version, content hash, archive, signature, key id and core), so the sentence is not in the index. The in-app catalogue reads that index and shows id, version, trust, core and hash.
+
+The recipe `convert-plugin-section` (`sitebuilder://recipe/convert-plugin-section`) reads the plugin section, adds the core section with the mapped props at the same index, copies section CSS when the section has any, and removes the plugin section. That is one draft. One undo puts the plugin section back. Reinstalling 1.0.3 updates the hint. It does not rewrite a page.
+
+Signing and publishing the packages is the release routine in [how-to/plugins-and-signing.md](https://github.com/unkn0wn1/skewstone/blob/main/docs/how-to/plugins-and-signing.md). The private key stays outside this repository.
+
 ## Environment
 
 These are commented in `deploy/env.example`. Leave them unset on a production install unless a line says otherwise.

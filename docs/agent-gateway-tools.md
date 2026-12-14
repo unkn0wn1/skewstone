@@ -4510,6 +4510,46 @@ GOAL: the draft brand and the pages match the look the person agreed. Brief: {br
 Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.
 ```
 
+### Replace a testimonials or team plugin section with the core section
+
+Resource: `sitebuilder://recipe/convert-plugin-section`. Copy a testimonials or team plugin section into the core section at the same place, then remove the plugin section. One draft, one undo.
+
+```text
+GOAL: each testimonials/Testimonials and team-grid/Team section on {page} becomes the core section in the same place, in one draft. When {block_id} is set, convert only that section.
+
+1. get_page for {page}. If you.access is "read", stop. Note index, block_id, props and custom_css. Finish one section before the next so later indexes stay valid.
+2. If add_component says the type is not allowed, stop. Story does not allow Team or Testimonials.
+3. Copy every value. Do not shorten one.
+
+testimonials/Testimonials becomes Testimonials:
+- heading → heading
+- items → items, same order
+- items.quote → items.quote
+- items.name → items.name
+- items.role → items.role
+- items.photo → items.photo, the whole object (media, alt, decorative)
+- The plugin has no layout. Set layout to cards. Do not use feature or strip.
+- The plugin has no background. Leave it unset.
+
+team-grid/Team becomes Team:
+- heading → heading
+- intro → intro
+- people → people, same order
+- people.name → name
+- people.role → role
+- people.bio → bio
+- people.photo → photo, the whole object (media, alt, decorative)
+- The plugin has no layout. Set layout to grid. Do not use list or names.
+- The plugin has no person link and no background. Leave both unset.
+For each list above, every plugin prop has a core field. If a prop is not in this list, stop and tell the person the prop name. Do not drop it.
+
+4. One change_id for the page. add_component at that index. If custom_css is true, set_block_css on the new id from sections_now with the same css and the same change_id. Then remove_component on the plugin block_id, same change_id.
+5. get_page, then preview_change, then publish per sitebuilder://recipe/publish-or-ask. Do not install or remove the plugin.
+6. undo_change of that published change puts the plugin sections back, with their props, CSS and place. Before publish, discard_change throws the draft away.
+
+Copy only what is already there. Do not invent a quote, a name or a person.
+```
+
 ### Publish a change
 
 Resource: `sitebuilder://recipe/publish-or-ask`. The last step after any edit: preview, then publish_change.

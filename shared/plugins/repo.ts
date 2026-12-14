@@ -215,6 +215,8 @@ export interface BuiltPackage {
   keyId: string
   archive: Buffer
   signature: string
+  /** Block `describe` lines, shown on the HTML listing. The signed index has no text field. */
+  summary?: string
 }
 
 function escapeHtml(value: string): string {
@@ -229,6 +231,7 @@ export function renderIndexHtml(packages: readonly BuiltPackage[]): string {
       return [
         '<article class="card">',
         `<h2>${escapeHtml(plugin.name)}</h2>`,
+        ...(plugin.summary ? [`<p>${escapeHtml(plugin.summary)}</p>`] : []),
         `<p>${escapeHtml(plugin.id)}, version ${escapeHtml(plugin.version)}</p>`,
         `<p>Core ${escapeHtml(plugin.core)}</p>`,
         `<p>Content hash ${escapeHtml(plugin.contentHash)}</p>`,

@@ -1,7 +1,7 @@
 {
   "id": "team-grid",
   "name": "Team grid",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "sitebuilder": ">=0.1.0 <0.3.0",
   "permissions": ["blocks"],
   "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
@@ -43,7 +43,7 @@
         ]
       },
       "imageSlots": { "people.photo": { "width": 640, "height": 640 } },
-      "agent": { "writable": true, "describe": "A grid of people with names, roles, short bios and optional photos." }
+      "agent": { "writable": true, "describe": "Superseded by the core Team section" }
     }
   ],
   "head": []

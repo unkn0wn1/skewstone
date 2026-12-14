@@ -1,7 +1,7 @@
 {
   "id": "testimonials",
   "name": "Testimonials",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "sitebuilder": ">=0.1.0 <0.3.0",
   "permissions": ["blocks"],
   "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
@@ -41,7 +41,7 @@
         ]
       },
       "imageSlots": { "items.photo": { "width": 320, "height": 320 } },
-      "agent": { "writable": true, "describe": "A row of short quotes with optional photos. Mark sample quotes clearly." }
+      "agent": { "writable": true, "describe": "Superseded by the core Testimonials section" }
     }
   ],
   "head": []
