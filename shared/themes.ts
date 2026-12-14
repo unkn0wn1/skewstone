@@ -50,11 +50,11 @@ const SHOWCASE_CSS = `body{font-size:18px;line-height:1.65}
 .faq summary::after{content:"+";font-size:1.6rem;line-height:1;font-weight:400;color:var(--accent);transition:transform .2s}
 .faq details[open] summary::after{transform:rotate(45deg)}
 .faq details>.prose{padding:0 1.4rem 1.3rem;max-width:none}
-.cta-band.tone-accent{background:radial-gradient(90% 120% at 88% 0%,color-mix(in srgb,var(--highlight) 36%,var(--accent)),transparent 58%),linear-gradient(160deg,var(--accent),var(--accent-strong))}
+:where(.cta-band).tone-accent{background:radial-gradient(90% 120% at 88% 0%,color-mix(in srgb,var(--highlight) 36%,var(--accent)),transparent 58%),linear-gradient(160deg,var(--accent),var(--accent-strong))}
 section.match-block .match-percent::after{content:" of the goal";font-family:system-ui,sans-serif;font-size:clamp(16px,1.6vw,20px);font-weight:600;color:var(--muted)}
 @media (max-width:700px){
 .hero::after{background:linear-gradient(to top,color-mix(in srgb,var(--ink) 82%,transparent),color-mix(in srgb,var(--ink) 48%,transparent) 42%,transparent 72%),linear-gradient(to bottom,color-mix(in srgb,var(--ink) 48%,transparent),transparent 24%)}
-.hero .btn,.cta-band .btn{width:100%}
+.hero .btn,:where(.cta-band) .btn{width:100%}
 .card picture{aspect-ratio:16/10}
 .split picture::before{right:-8px;bottom:-8px}
 .split-image-left picture::before{left:-8px}

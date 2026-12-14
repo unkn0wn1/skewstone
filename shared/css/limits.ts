@@ -22,7 +22,8 @@
  *  stays. HERO_LAYOUT_CSS is 2750 and is emitted only when a Hero uses split or
  *  text. The allowance grew by those 2750 bytes, to 16590. The twelve block
  *  sheets measure 16571, so the 19-byte spare stays. THEME_LAYER_CSS_MAX_BYTES is the showcase layer after the site sanitiser
- *  (source 4082, emitted 4027). Radii, type scale, spacing and shadow are the showcase shape.
+ *  (source 4098, emitted 4043). Radii, type scale, spacing and shadow are the showcase shape. The radial closing
+ *  band is :where(.cta-band).tone-accent, so it stays on the band and does not paint split or panel.
  *  CHROME_CSS_MAX_BYTES is the consent banner (916),
  *  both logo-pill rules (113) and the font reserve (1333): @font-face for the three
  *  longest families the brand schema allows (1014: Atkinson Hyperlegible, Source
@@ -35,7 +36,10 @@
  *  heading rule (104), the framed-photo rule (129), two newlines (one between the rules
  *  and one after) and the longest :root growth past today's values (2, a lifted shadow
  *  and airy spacing). 104 + 129 + 2 + 2 = 237.
- *  A brand with no shape adds nothing, so the shell measurement stays 29732 of 29751.
+ *  A brand with no shape adds nothing, so the shell measurement stays 29846 of 29865. The theme sheet is 114 bytes
+ *  longer than before the band selectors moved into :where(): those wraps, the accent button rule also matching an
+ *  open layout, and --btn-hover on that rule. .btn:hover stays at (0, 2, 0) and reads --btn-hover, so the accent
+ *  button keeps the surface colour and a later (0, 1, 0) rule does not cancel hover. The 19-byte spare stays.
  *  Do not fold the theme layer, the chrome reserve, the focal reserve or the shape
  *  allowance into the shell cap.
  *  SK_PRIMITIVES_CSS is 1203 and CARD_LAYOUT_CSS is 1086. The primitive sheet is
@@ -64,35 +68,36 @@
  *  milestones overrides. Agenda reuses the list, rule, head and text-link primitives.
  *  The allowance grew by those 1073 bytes, to 22751. The nineteen block sheets
  *  measure 22732, so the 19-byte spare stays.
- *  CTA_LAYOUT_CSS is 1566. It is emitted only when a Call to action uses split
- *  or panel. Split and panel share cta-open. The fill, the ink and the button
- *  colours are custom properties that the tone sets and the panel overrides.
- *  The allowance grew by those 1566 bytes, to 24317. The twenty block sheets
- *  measure 24298, so the 19-byte spare stays.
+ *  CTA_LAYOUT_CSS is 1285. It is emitted only when a Call to action uses split
+ *  or panel. Split and panel share cta-open. The flat fill and the card colour
+ *  are custom properties that the tone sets and the panel overrides. Accent ink
+ *  and the accent button are the band's rules, shared with :where(.cta-open.tone-accent) a.btn.
+ *  The allowance grew by those 1285 bytes, to 24036. The twenty block sheets
+ *  measure 24017, so the 19-byte spare stays.
  *  GALLERY_LAYOUT_CSS is 323. It is emitted only when a Gallery uses mosaic
  *  or columns. Mosaic reuses the square crop on the primitive sheet, and both
  *  layouts share gallery-open with one custom property for the span. The
- *  allowance grew by those 323 bytes, to 24640. The twenty-one block sheets
- *  measure 24621, so the 19-byte spare stays.
+ *  allowance grew by those 323 bytes, to 24359. The twenty-one block sheets
+ *  measure 24340, so the 19-byte spare stays.
  *  TEXT_IMAGE_STYLE_CSS is 1203. It is emitted only when a TextAndImage section
  *  uses bleed or overlap. Both share split-open. The pull and the photo radius
  *  are custom properties that overlap sets, and bleed adds overflow-x: clip.
  *  The overlap card fill is .sk-fill, already in the primitive sheet. The allowance
- *  grew by those 1203 bytes, to 25843. The twenty-two block sheets measure 25824,
+ *  grew by those 1203 bytes, to 25562. The twenty-two block sheets measure 25543,
  *  so the 19-byte spare stays.
  *  FAQ_COLUMNS_CSS is 248. It is emitted only when an FAQ uses columns. The
  *  two columns are .sk-c2 from the primitive sheet, so this sheet does not
- *  repeat that grid. The allowance grew by those 248 bytes, to 26091. The
- *  twenty-three block sheets measure 26072, so the 19-byte spare stays.
+ *  repeat that grid. The allowance grew by those 248 bytes, to 25810. The
+ *  twenty-three block sheets measure 25791, so the 19-byte spare stays.
  *  PRICING_CSS is 1306. Plans reuse the shell's .tiers grid and .tier card.
  *  A price list and a feature list add .sk-list rather than a new list reset.
  *  Both layouts share .price, and the mark colour is one custom property that a
  *  highlighted item overrides. The sheet is emitted only when a page has a Pricing
- *  section. The allowance grew by those 1306 bytes, to 27397. The twenty-four block
- *  sheets measure 27378, so the 19-byte spare stays. */
+ *  section. The allowance grew by those 1306 bytes, to 27116. The twenty-four block
+ *  sheets measure 27097, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
-export const SHELL_CSS_MAX_BYTES = 29751
+export const SHELL_CSS_MAX_BYTES = 29865
 /** Shared primitives (columns, treatments, media ratios, a text link). Exact bytes of SK_PRIMITIVES_CSS. */
 export const PRIMITIVES_CSS_MAX_BYTES = 1203
 /** CardGrid plain, overlay, rows and the label. Exact bytes of CARD_LAYOUT_CSS. */
@@ -108,7 +113,7 @@ export const TESTIMONIALS_CSS_MAX_BYTES = 783
 /** Timeline steps, milestones and agenda. Exact bytes of TIMELINE_CSS. */
 export const TIMELINE_CSS_MAX_BYTES = 1073
 /** Call to action split and panel. Exact bytes of CTA_LAYOUT_CSS. */
-export const CTA_LAYOUT_CSS_MAX_BYTES = 1566
+export const CTA_LAYOUT_CSS_MAX_BYTES = 1285
 /** Gallery mosaic and columns. Exact bytes of GALLERY_LAYOUT_CSS. */
 export const GALLERY_LAYOUT_CSS_MAX_BYTES = 323
 /** TextAndImage bleed and overlap. Exact bytes of TEXT_IMAGE_STYLE_CSS. */
@@ -117,7 +122,7 @@ export const TEXT_IMAGE_STYLE_CSS_MAX_BYTES = 1203
 export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
 /** Pricing plans and list. Exact bytes of PRICING_CSS. */
 export const PRICING_CSS_MAX_BYTES = 1306
-export const BLOCK_CSS_MAX_BYTES = 27397
+export const BLOCK_CSS_MAX_BYTES = 27116
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096
@@ -126,7 +131,7 @@ export const COMPONENT_CSS_PAGE_MAX_BYTES = 8192
  *  (tests/glass.test.ts sums them). Emitted only on glass pages, so a full page with glass on is not rejected. */
 export const GLASS_CSS_PAGE_MAX_BYTES = 2048
 /** Largest built-in theme layer, as the page ships it (sanitiser emit, not the source text). */
-export const THEME_LAYER_CSS_MAX_BYTES = 4027
+export const THEME_LAYER_CSS_MAX_BYTES = 4043
 /** Consent banner, both logo-pill rules, and the largest font rewrite of the theme sheet. */
 export const CHROME_CSS_MAX_BYTES = 2362
 /** Focal-point rules. 26 longest distinct rules are 1016 bytes; 8 bytes remain. */

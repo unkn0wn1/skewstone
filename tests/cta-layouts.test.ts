@@ -10,7 +10,8 @@ import { defaultBrandDoc } from '../shared/brand'
 import { pagePlanSchema } from '../shared/page-brief'
 import { resolveBlockType, validateAndRepairBlock } from '../shared/page-compose'
 import { emptyPageDoc } from '../shared/page'
-import { CTA_LAYOUT_CSS, SK_PRIMITIVES_CSS } from '../shared/theme-css'
+import { CTA_LAYOUT_CSS, SHAPE_HEADING_CSS, SK_PRIMITIVES_CSS, THEME_CSS } from '../shared/theme-css'
+import { themeLayerCss } from '../shared/themes'
 import { CTA_LAYOUT_CASES, SECTION_CASES, SECTION_RENDER } from './fixtures/sections-default/cases'
 
 const registry = createDefaultRegistry()
@@ -106,10 +107,11 @@ describe('call to action layouts', () => {
     expect(omitted.html).toContain('class="cta-band tone-accent"')
     expect(omitted.html).toContain('<h2>')
     expect(omitted.html).not.toContain('<h1>')
-    expect(omitted.html).not.toContain('cta-open')
-    expect(omitted.html).not.toContain('cta-split')
-    expect(omitted.html).not.toContain('cta-panel')
-    expect(omitted.html).not.toContain('cta-copy')
+    const body = omitted.html.slice(omitted.html.indexOf('<body'), omitted.html.indexOf('</body>'))
+    expect(body).not.toContain('cta-open')
+    expect(body).not.toContain('cta-split')
+    expect(body).not.toContain('cta-panel')
+    expect(body).not.toContain('cta-copy')
     expect(omitted.html).not.toMatch(/<script src=/)
   })
 
@@ -155,6 +157,32 @@ describe('call to action layouts', () => {
     expect(CTA_LAYOUT_CSS).not.toContain('letter-spacing')
     expect(CTA_LAYOUT_CSS.match(/color-mix\(/g)).toHaveLength(1)
     expect(CTA_LAYOUT_CSS.match(/@media/g)).toHaveLength(1)
+    expect(CTA_LAYOUT_CSS).not.toMatch(/--cta-btn(?!-place)/)
+    expect(CTA_LAYOUT_CSS).not.toContain('--cta-ink')
+  })
+
+  it('keeps every call-to-action band selector at the cap', () => {
+    const sources = [THEME_CSS, themeLayerCss('showcase'), ...Object.values(SHAPE_HEADING_CSS)]
+    const seen: string[] = []
+    for (const css of sources) {
+      for (const line of css.split('\n')) {
+        if (!line.includes('.cta-band') || !line.includes('{') || line.trim().startsWith('@')) continue
+        for (const selector of line.slice(0, line.indexOf('{')).split(',')) {
+          if (!selector.includes('.cta-band')) continue
+          seen.push(selector.trim())
+          const [a, b, c] = specificity(selector.trim())
+          expect(a, selector).toBe(0)
+          expect(b, selector).toBeLessThanOrEqual(1)
+          expect(c, selector).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+    expect(seen).toEqual(expect.arrayContaining([
+      ':where(.cta-band) .btn',
+      ':where(.cta-band).tone-accent',
+      ':where(.cta-band.tone-accent) a.btn',
+      '.cta-band h2',
+    ]))
   })
 
   it('lets site CSS follow the call to action sheet, after the dark section and the theme layer, and keeps the glass hook', async () => {
@@ -171,7 +199,7 @@ describe('call to action layouts', () => {
     const rendered = await renderPageHtml({ ...SECTION_RENDER, doc, site: branded })
     const style = styleOf(rendered.html)
     const sheet = style.indexOf(CTA_LAYOUT_CSS.trim())
-    const theme = style.indexOf('.cta-band.tone-accent{background:radial-gradient')
+    const theme = style.indexOf(':where(.cta-band).tone-accent{background:radial-gradient')
     const dark = style.indexOf('.bg-dark{')
     expect(theme).toBeGreaterThan(-1)
     expect(dark).toBeGreaterThan(theme)
