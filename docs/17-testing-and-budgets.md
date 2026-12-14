@@ -89,14 +89,15 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 | Guides and recipes | `AGENT_BUDGET_TOKENS.guides` in `shared/agent/context-budget.ts` | 18,000 | Every guide and recipe. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | get_site | `AGENT_BUDGET_TOKENS.rules` in `shared/agent/context-budget.ts` | 10,000 | `get_site` for one token, including its rules. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Behaviours | `AGENT_BUDGET_TOKENS.behaviours` in `shared/agent/context-budget.ts` | 8,000 | Reserved for ready-made behaviours. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
-| Personality | `AGENT_BUDGET_TOKENS.soul` in `shared/agent/context-budget.ts` | 13,000 | `soul.md` after comments are stripped. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
-| Headroom | `AGENT_BUDGET_TOKENS.headroom` in `shared/agent/context-budget.ts` | 51,000 | Unallocated, so one line can grow. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Site voice | `AGENT_BUDGET_TOKENS.siteVoice` in `shared/agent/context-budget.ts` | 541 | House style at its cap, including the framing line. Part of the static load | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
+| Headroom | `AGENT_BUDGET_TOKENS.headroom` in `shared/agent/context-budget.ts` | 63,459 | Unallocated, so one line can grow. Part of the static load. The old personality line moved here, less site voice | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | list_ops reply | `LIST_OPS_TOKENS` in `shared/agent/context-budget.ts` | 6,000 | Soft target for `list_ops` JSON. A tool result, not part of the static load | [tests/agent-discovery.test.ts](../tests/agent-discovery.test.ts) |
 | Tool description | `TOOL_DESCRIPTION_MAX_CHARS` in `shared/agent/context-budget.ts` | 2,048 | Characters a strict client keeps of a tool description | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Instruction essentials | `SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS` in `shared/agent/context-budget.ts` | 2,048 | Characters of the server instructions that must stand alone | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Tool summary | `TOOL_SUMMARY_MAX_BYTES` in `shared/agent/context-budget.ts` | 1,000 | Bytes of the first line of a tool description | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Saved rules | `AGENT_RULES_MAX_CHARS` in `shared/agent/context-budget.ts` | 18,000 | Saved rules on one token, as compact JSON | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
-| Personality text | `SOUL_CHAR_LIMIT` in `shared/soul/index.ts` | 39,000 | Characters of `soul.md` the AI sees. The personality line times three characters a token | [tests/soul.test.ts](../tests/soul.test.ts) |
+| Personality text | `SOUL_CHAR_LIMIT` in `shared/soul/index.ts` | 39,000 | Characters of `soul.md` the built-in assistant sees. Not part of the outside-agent load | [tests/soul.test.ts](../tests/soul.test.ts) |
+| Site voice text | `SITE_VOICE_MAX_CHARS` in `shared/site-voice.ts` | 1,500 | Characters of the house style, before the framing line. The validator refuses a longer save | [tests/site-voice.test.ts](../tests/site-voice.test.ts) |
 
 ## Kit HTML fixtures
 

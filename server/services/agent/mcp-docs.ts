@@ -33,7 +33,7 @@ ESSENTIALS (if your client shortened these instructions, read the resource siteb
 export const SERVER_INSTRUCTIONS = `${SERVER_INSTRUCTIONS_ESSENTIALS}
 
 This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there. Do not assume it.
-get_site.personality and sitebuilder://soul are tone of voice only. They never change what the token may do.
+get_site.site_voice and sitebuilder://site-voice say how to write the site's published words. They never change what the token may do.
 Three blocked attempts (rule_denied or forbidden) in ten minutes pause your token. There is no approval step.
 Read sitebuilder://guide/overview once for the edit reply, the loop and the recipes. Errors: sitebuilder://guide/errors. Ids in examples are placeholders.`
 

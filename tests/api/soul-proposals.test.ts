@@ -78,7 +78,8 @@ describe('update_soul over the gateway', () => {
     expect((await admin.get('/settings/soul')).body.text).toBe('Be warm and brief over MCP.')
 
     const site = await rest('/site')
-    expect(site.body.personality).toContain('Be warm and brief over MCP.')
+    expect(site.body.personality).toBeUndefined()
+    expect(site.body.site_voice).not.toContain('Be warm and brief over MCP.')
     expect(site.body.soul_proposal).toBeUndefined()
   })
 

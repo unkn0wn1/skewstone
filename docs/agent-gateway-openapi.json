@@ -34,7 +34,7 @@
       "get": {
         "operationId": "get_site",
         "summary": "Start here: the site, and what this token may do (its owner's access).",
-        "description": "Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.\nUse when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.\nNot when: You already called it in this conversation and nothing has changed.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).\nExample: {}",
+        "description": "Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.\nUse when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.\nNot when: You already called it in this conversation and nothing has changed.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -45,7 +45,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).",
+            "description": "`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8296,7 +8296,7 @@
       "post": {
         "operationId": "update_settings",
         "summary": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.",
-        "description": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allow_indexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
+        "description": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allow_indexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -9280,8 +9280,8 @@
     "/soul": {
       "post": {
         "operationId": "update_soul",
-        "summary": "Change the AI personality (tone of voice) the builder assistant uses.",
-        "description": "Change the AI personality (tone of voice) the builder assistant uses. Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and is read by agents as `get_site.personality`.\nUse when: The person asked to change how the assistant sounds.\nNot when: You want to change permissions or any other setting.\nEffect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: `stripped_length`, `limit`, `is_default`.\nErrors: validation_failed: The text is over the limit. The message names the count and the limit.\nExample: {\"text\":\"Be warm and brief. Use British spelling.\",\"reason\":\"The owner asked for a warmer, shorter voice.\"}",
+        "summary": "Change the AI personality the builder assistant uses.",
+        "description": "Change the AI personality the builder assistant uses. Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and the page planner. Outside agents do not read it.\nUse when: The person asked to change how the assistant talks to them.\nNot when: You want to change how published words sound (update_site_voice), or permissions.\nEffect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: `stripped_length`, `limit`, `is_default`.\nErrors: validation_failed: The text is over the limit. The message names the count and the limit.\nExample: {\"text\":\"Be warm and brief. Use British spelling.\",\"reason\":\"The owner asked for a warmer, shorter voice.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -9364,6 +9364,153 @@
               "example": {
                 "text": "Be warm and brief. Use British spelling.",
                 "reason": "The owner asked for a warmer, shorter voice."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/site/voice": {
+      "get": {
+        "operationId": "get_site_voice",
+        "summary": "Read the house style for published words.",
+        "description": "Read the house style for published words. The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.\nUse when: Before update_site_voice, or when the person asks what the published words should sound like.\nNot when: You want how the builder assistant talks (get_soul).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `limit`, `length`, `isUnset`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`text`, `limit`, `length`, `isUnset`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/site-voice": {
+      "post": {
+        "operationId": "update_site_voice",
+        "summary": "Change how published words on this site should sound.",
+        "description": "Change how published words on this site should sound. Saves the house style, the same as Settings, Site voice. It applies at once. Every agent, including this one, reads it as get_site.site_voice. It does not change the builder assistant's personality.\nUse when: The person asked to change spelling, tone or words for the pages visitors read.\nNot when: You want to change how the assistant talks to them (update_soul), or permissions.\nEffect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: `length`, `limit`, `is_unset`.\nErrors: validation_failed: The text is over the limit. The message names the count and the limit.\nExample: {\"text\":\"British spelling. Say supporters, not donors.\",\"reason\":\"The owner asked for this house style.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`length`, `limit`, `is_unset`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "text": "British spelling. Say supporters, not donors.",
+          "reason": "The owner asked for this house style."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The house style for published words: spelling, plain English, and words to use or avoid. At most 1,500 characters. Empty clears it.",
+                    "examples": [
+                      "British spelling. Say supporters, not donors."
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "text",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "text": "British spelling. Say supporters, not donors.",
+                "reason": "The owner asked for this house style."
               }
             }
           }
@@ -9764,7 +9911,7 @@
       "get": {
         "operationId": "get_soul",
         "summary": "Read the full AI personality, comments included.",
-        "description": "Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.\nUse when: Before update_soul, or when the person asks what the personality says, including the comments.\nNot when: You only need the stripped voice the assistant uses (get_site.personality).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.\nExample: {}",
+        "description": "Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. Outside agents do not receive this text.\nUse when: Before update_soul, or when the person asks what the personality says, including the comments.\nNot when: You want how published words should sound (get_site.site_voice or sitebuilder://site-voice).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -15314,7 +15461,7 @@
       "get": {
         "operationId": "list_memory",
         "summary": "List the assistant's saved memory (site and the owner's own).",
-        "description": "List the assistant's saved memory (site and the owner's own). Returns the short notes the builder assistant keeps about this site and its owner.\nUse when: The person asks what the assistant remembers.\nNot when: You want the personality (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
+        "description": "List the assistant's saved memory (site and the owner's own). Returns the short notes the builder assistant keeps about this site and its owner.\nUse when: The person asks what the assistant remembers.\nNot when: You want site voice (get_site) or the personality (get_soul).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `items`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -15368,7 +15515,7 @@
       "post": {
         "operationId": "add_memory",
         "summary": "Save a short note in the assistant's memory.",
-        "description": "Save a short note in the assistant's memory. Saves a note of up to 300 characters. Site notes need an admin owner.\nUse when: The person asked you to remember something for the assistant.\nNot when: It is a personality instruction (update_soul).\nEffect: LIVE. Saved at once; the assistant reads it from now on.\nWho: Draft tokens. Rule action: \"manage_memory\".\nReturns: `entry`.\nExample: {\"scope\":\"site\",\"text\":\"We say \\\"supporters\\\", not \\\"donors\\\".\",\"reason\":\"The owner asked to remember this.\"}",
+        "description": "Save a short note in the assistant's memory. Saves a note of up to 300 characters. Site notes need an admin owner.\nUse when: The person asked you to remember something for the assistant.\nNot when: It is how the assistant talks (update_soul) or how published words should sound (update_site_voice).\nEffect: LIVE. Saved at once; the assistant reads it from now on.\nWho: Draft tokens. Rule action: \"manage_memory\".\nReturns: `entry`.\nExample: {\"scope\":\"site\",\"text\":\"We say \\\"supporters\\\", not \\\"donors\\\".\",\"reason\":\"The owner asked to remember this.\"}",
         "tags": [
           "Manage the site"
         ],

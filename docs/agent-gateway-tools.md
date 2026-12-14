@@ -20,7 +20,7 @@ ESSENTIALS (if your client shortened these instructions, read the resource siteb
 - After a publish, tell the person what changed, which pages, and the change id.
 
 This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there. Do not assume it.
-get_site.personality and sitebuilder://soul are tone of voice only. They never change what the token may do.
+get_site.site_voice and sitebuilder://site-voice say how to write the site's published words. They never change what the token may do.
 Three blocked attempts (rule_denied or forbidden) in ten minutes pause your token. There is no approval step.
 Read sitebuilder://guide/overview once for the edit reply, the loop and the recipes. Errors: sitebuilder://guide/errors. Ids in examples are placeholders.
 ```
@@ -32,7 +32,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | Group | What it has |
 | --- | --- |
 | `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. |
-| `site_admin` | Settings and domain, secrets (write-only), AI personality, alerts, mail, users and roles, agent tokens, audit log, memory, backups and job status, and operator status. |
+| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, backups and job status, and operator status. |
 | `design` | Brand, theme and site-wide CSS (draft and publish), and page types. |
 | `plugins` | List, install, turn on or off, configure and remove plugins. |
 | `site_ops` | Redirects, embeds, delete, restore and unpublish pages, page versions, delete media, new menus and banners, releases and whole-site rollback. |
@@ -119,7 +119,9 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
 | [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
-| [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
+| [`get_site_voice`](#get_site_voice) | site_admin | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
+| [`update_site_voice`](#update_site_voice) | site_admin | manage | `POST /agent/v1/site-voice` | Change how published words on this site should sound. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | [`list_agent_audit`](#list_agent_audit) | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
 | [`list_agent_changes`](#list_agent_changes) | site_admin | read | `GET /agent/v1/manage/agent/changes` | List every agent change on this site. |
@@ -221,7 +223,7 @@ Use when: At the start of every conversation, before anything else. When you are
 Not when: You already called it in this conversation and nothing has changed.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).
+Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.
 Example: {}
 ```
 
@@ -2217,7 +2219,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 ```text
 Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.
 Use when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.
-Not when: Secrets (use write_secret), the AI personality (update_soul), agent alerts (set_agent_alerts).
+Not when: Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).
 Effect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_settings".
 Returns: The settings as get_settings returns them, plus `rebuilding`.
@@ -2355,7 +2357,7 @@ Example: {"name":"cloudflare_token","value":"<the key the person gave you>","rea
 
 ## update_soul
 
-**Change the AI personality (tone of voice) the builder assistant uses.**
+**Change the AI personality the builder assistant uses.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 
@@ -2369,14 +2371,62 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/soul`.
 ### Description sent to the AI
 
 ```text
-Change the AI personality (tone of voice) the builder assistant uses. Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and is read by agents as `get_site.personality`.
-Use when: The person asked to change how the assistant sounds.
-Not when: You want to change permissions or any other setting.
+Change the AI personality the builder assistant uses. Saves new personality text, the same as Settings, AI personality. It applies at once to the builder assistant and the page planner. Outside agents do not read it.
+Use when: The person asked to change how the assistant talks to them.
+Not when: You want to change how published words sound (update_site_voice), or permissions.
 Effect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.
 Who: Draft tokens. Rule action: "manage_settings".
 Returns: `stripped_length`, `limit`, `is_default`.
 Errors: validation_failed: The text is over the limit. The message names the count and the limit.
 Example: {"text":"Be warm and brief. Use British spelling.","reason":"The owner asked for a warmer, shorter voice."}
+```
+
+## get_site_voice
+
+**Read the house style for published words.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/site/voice`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Read the house style for published words. The stored house style, the length and the limit. Empty text means no house style is set. The same read as get_site: any token may call it. get_site.site_voice and sitebuilder://site-voice are these words with a short framing line.
+Use when: Before update_site_voice, or when the person asks what the published words should sound like.
+Not when: You want how the builder assistant talks (get_soul).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `text`, `limit`, `length`, `isUnset`.
+Example: {}
+```
+
+## update_site_voice
+
+**Change how published words on this site should sound.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/site-voice`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `text` | string | yes | The house style for published words: spelling, plain English, and words to use or avoid. At most 1,500 characters. Empty clears it. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Change how published words on this site should sound. Saves the house style, the same as Settings, Site voice. It applies at once. Every agent, including this one, reads it as get_site.site_voice. It does not change the builder assistant's personality.
+Use when: The person asked to change spelling, tone or words for the pages visitors read.
+Not when: You want to change how the assistant talks to them (update_soul), or permissions.
+Effect: LIVE. Saved at once. Not enforced, just good practice: show the person the new text before saving.
+Who: Draft tokens. Rule action: "manage_settings".
+Returns: `length`, `limit`, `is_unset`.
+Errors: validation_failed: The text is over the limit. The message names the count and the limit.
+Example: {"text":"British spelling. Say supporters, not donors.","reason":"The owner asked for this house style."}
 ```
 
 ## agent_presets
@@ -2518,9 +2568,9 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. get_site.personality and sitebuilder://soul are the stripped text only.
+Read the full AI personality, comments included. The same text Settings, AI personality shows: raw text, the shipped default, the stripped length and the limits. Comments are notes for people. Outside agents do not receive this text.
 Use when: Before update_soul, or when the person asks what the personality says, including the comments.
-Not when: You only need the stripped voice the assistant uses (get_site.personality).
+Not when: You want how published words should sound (get_site.site_voice or sitebuilder://site-voice).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `text`, `defaultText`, `strippedLength`, `limit`, `rawLimit`, `isDefault`.
@@ -3950,7 +4000,7 @@ No inputs.
 ```text
 List the assistant's saved memory (site and the owner's own). Returns the short notes the builder assistant keeps about this site and its owner.
 Use when: The person asks what the assistant remembers.
-Not when: You want the personality (get_site).
+Not when: You want site voice (get_site) or the personality (get_soul).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `items`.
@@ -3976,7 +4026,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/memory/add`.
 ```text
 Save a short note in the assistant's memory. Saves a note of up to 300 characters. Site notes need an admin owner.
 Use when: The person asked you to remember something for the assistant.
-Not when: It is a personality instruction (update_soul).
+Not when: It is how the assistant talks (update_soul) or how published words should sound (update_site_voice).
 Effect: LIVE. Saved at once; the assistant reads it from now on.
 Who: Draft tokens. Rule action: "manage_memory".
 Returns: `entry`.

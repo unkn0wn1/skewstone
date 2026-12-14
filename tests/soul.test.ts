@@ -1,8 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
-import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
-import { getSite } from '../server/services/agent/gateway'
 import { startAiSession } from '../server/services/ai'
 import { buildTurnMessages } from '../server/services/ai-context'
 import { ALT_TEXT_SYSTEM_PROMPT } from '../server/services/alt-text'
@@ -13,7 +11,6 @@ import { getSoul, saveSoul } from '../server/services/soul'
 import { auditEvents, sites } from '../server/db/schema'
 import { DEFAULT_SOUL, SOUL_CHAR_LIMIT, personalitySection, soulForPrompt, storedSoul, stripSoulComments } from '../shared/soul'
 import { mergeSettings, readSettings, settingsPatchSchema, siteSettingsSchema } from '../shared/settings'
-import { world } from './agent-helpers'
 import { setup } from './helpers'
 
 const ANCHOR = 'Write in plain English, with British spelling.'
@@ -56,9 +53,12 @@ describe('stripSoulComments', () => {
 describe('storage', () => {
   it('parses settings from before this field', () => {
     expect(siteSettingsSchema.parse({ titlePattern: 'News' }).soul).toBeNull()
+    expect(siteSettingsSchema.parse({}).siteVoice).toBeNull()
     expect(readSettings({}).soul).toBeNull()
+    expect(readSettings({}).siteVoice).toBeNull()
     expect(readSettings({ titlePattern: '{page} | {site}' }).soul).toBeNull()
     expect(settingsPatchSchema.safeParse({ soul: 'hello' }).success).toBe(false)
+    expect(settingsPatchSchema.safeParse({ siteVoice: 'hello' }).success).toBe(false)
     const current = readSettings({ soul: 'custom voice' })
     const next = mergeSettings(current, { ai: { enabled: true } })
     expect(next.soul).toBe('custom voice')
@@ -129,6 +129,7 @@ describe('injection', () => {
     expect(system.startsWith('You are the Skewstone assistant.')).toBe(true)
     expect(system).toContain(ANCHOR)
     expect(system).toContain('Site personality')
+    expect(system).toContain("Write the site's words like this.")
     expect(system).not.toContain('<!--')
     expect(system.indexOf('Site personality')).toBeLessThan(system.indexOf('Task:'))
 
@@ -145,27 +146,6 @@ describe('injection', () => {
     expect(brief).not.toContain('<!--')
     expect(interviewSystemPrompt({ templates: ['standard'], embeds: [] }, [], 0, '')).not.toContain('Site personality')
     expect(ALT_TEXT_SYSTEM_PROMPT).not.toContain('Site personality')
-  })
-
-  it('gives agents the stripped personality and omits it when empty', async () => {
-    const w = await world()
-    sqlite = w.sqlite
-    const site = getSite(w.ctx, w.agent) as { personality?: string }
-    expect(site.personality).toContain(ANCHOR)
-    expect(site.personality).not.toContain('<!--')
-    const rpc = (method: string, params?: Record<string, unknown>): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
-    const listed = (handleRpc(w.ctx, w.agent, rpc('resources/list')) as { result: { resources: { uri: string }[] } }).result.resources
-    expect(listed.map((r) => r.uri)).toContain('sitebuilder://soul')
-    const read = (handleRpc(w.ctx, w.agent, rpc('resources/read', { uri: 'sitebuilder://soul' })) as { result: { contents: { mimeType: string; text: string }[] } }).result.contents[0]!
-    expect(read.mimeType).toBe('text/markdown')
-    expect(read.text).toContain(ANCHOR)
-    expect(read.text).not.toContain('<!--')
-
-    writeStored(w.ctx, '<!-- nothing for the model -->')
-    expect(getSite(w.ctx, w.agent)).not.toHaveProperty('personality')
-    const empty = (handleRpc(w.ctx, w.agent, rpc('resources/read', { uri: 'sitebuilder://soul' })) as { result: { contents: { text: string }[] } }).result.contents[0]!
-    expect(empty.text).toBe('')
-    expect((handleRpc(w.ctx, w.agent, rpc('resources/list')) as { result: { resources: { uri: string }[] } }).result.resources.map((r) => r.uri)).toContain('sitebuilder://soul')
   })
 })
 

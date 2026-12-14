@@ -1,10 +1,9 @@
-// The soul.md budget comes from the agent context budget (shared/agent/context-budget.ts), so the two can't drift.
-import { AGENT_BUDGET_TOKENS, CHARS_PER_TOKEN } from '../agent/context-budget'
+// Personality for the built-in assistant and the page planner. Outside agents do not load this.
+// The character cap is not part of the agent connection budget (that budget is site voice).
 import { DEFAULT_SOUL_TEXT } from './default-soul'
 
-export { CHARS_PER_TOKEN }
-export const SOUL_BUDGET_TOKENS = AGENT_BUDGET_TOKENS.soul
-export const SOUL_CHAR_LIMIT = SOUL_BUDGET_TOKENS * CHARS_PER_TOKEN
+/** Characters of soul.md the assistant sees, after comments are stripped. */
+export const SOUL_CHAR_LIMIT = 39_000
 export const SOUL_RAW_MAX = 200_000
 
 /** The shipped personality, comments included. `null` in settings means this text. */

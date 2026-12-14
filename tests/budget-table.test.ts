@@ -7,6 +7,7 @@ import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, C
 import { HOSTED_FONT_LIMIT, HOSTED_FONT_MAX } from '../shared/fonts'
 import { GET_SITE_KIT_MAX_BYTES, KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES } from '../shared/kits/payload'
 import { PLUGIN_CSS_MAX_BYTES } from '../shared/plugins/limits'
+import { SITE_VOICE_MAX_CHARS } from '../shared/site-voice'
 import { SOUL_CHAR_LIMIT } from '../shared/soul'
 import { DESIGN_GUIDE_MAX_CHARS } from '../server/services/agent/mcp-docs'
 
@@ -56,7 +57,7 @@ const rows: [string, string, number][] = [
   ['AGENT_BUDGET_TOKENS.guides', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.guides],
   ['AGENT_BUDGET_TOKENS.rules', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.rules],
   ['AGENT_BUDGET_TOKENS.behaviours', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.behaviours],
-  ['AGENT_BUDGET_TOKENS.soul', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.soul],
+  ['AGENT_BUDGET_TOKENS.siteVoice', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.siteVoice],
   ['AGENT_BUDGET_TOKENS.headroom', 'shared/agent/context-budget.ts', AGENT_BUDGET_TOKENS.headroom],
   ['LIST_OPS_TOKENS', 'shared/agent/context-budget.ts', LIST_OPS_TOKENS],
   ['TOOL_DESCRIPTION_MAX_CHARS', 'shared/agent/context-budget.ts', TOOL_DESCRIPTION_MAX_CHARS],
@@ -64,6 +65,7 @@ const rows: [string, string, number][] = [
   ['TOOL_SUMMARY_MAX_BYTES', 'shared/agent/context-budget.ts', TOOL_SUMMARY_MAX_BYTES],
   ['AGENT_RULES_MAX_CHARS', 'shared/agent/context-budget.ts', AGENT_RULES_MAX_CHARS],
   ['SOUL_CHAR_LIMIT', 'shared/soul/index.ts', SOUL_CHAR_LIMIT],
+  ['SITE_VOICE_MAX_CHARS', 'shared/site-voice.ts', SITE_VOICE_MAX_CHARS],
 ]
 
 function cells(row: string): string[] {

@@ -20,6 +20,7 @@ import { composePageFromPlan, extractJson, planFromAnswers, type ComposeEmbed, t
 import { isTrustMedia, type TrustMedia, type TrustStripSource } from '../../shared/trust-marks'
 import { enrichPlanSections, formatPlannerGuidance } from '../../shared/ai/block-guide'
 import { personalitySection } from '../../shared/soul'
+import { siteVoiceText } from './site-voice'
 import { strippedSoul } from './soul'
 import { aiSessions, media, pageBriefs, pages } from '../db/schema'
 import { audit } from './audit'
@@ -224,7 +225,7 @@ function finalisePlan(plan: PagePlan, row: BriefRow): PagePlan {
   return enrichPlanSections(plan, { prompt: row.prompt, answers })
 }
 
-export function interviewSystemPrompt(ctxInfo: { templates: string[]; embeds: ComposeEmbed[] }, asked: string[], questionCount: number, stripped = ''): string {
+export function interviewSystemPrompt(ctxInfo: { templates: string[]; embeds: ComposeEmbed[] }, asked: string[], questionCount: number, stripped = '', voice = ''): string {
   const embedList = ctxInfo.embeds.length
     ? ctxInfo.embeds.map((e) => `${e.name} (${e.id}${e.kind ? `, ${e.kind}` : ''})`).join('; ')
     : 'none registered'
@@ -247,9 +248,14 @@ Do not invent statistics, totals, ratings, deadlines or quotes as if they were f
 The page will stay a draft and will not be published.
 
 ${formatPlannerGuidance()}`
-  const section = personalitySection(stripped)
-  if (!section) return base
-  return `${base}\n\n${section}\n\nThe reply is still a single JSON object.`
+  const preface = [personalitySection(stripped), voice].filter(Boolean).join('\n\n')
+  if (!preface) return base
+  return `${base}\n\n${preface}\n\nThe reply is still a single JSON object.`
+}
+
+/** Personality and site voice for one site, then the interview instructions. */
+export function pageBriefSystem(ctx: ServiceCtx, info: { templates: string[]; embeds: ComposeEmbed[] }, asked: string[], questionCount: number): string {
+  return interviewSystemPrompt(info, asked, questionCount, strippedSoul(ctx), siteVoiceText(ctx))
 }
 
 async function callModel(ctx: ServiceCtx, actor: ActingAs, sessionId: string, system: string, user: string): Promise<{ text: string } | { error: string }> {
@@ -292,7 +298,7 @@ async function nextTurn(ctx: ServiceCtx, actor: ActingAs, row: BriefRow, warning
 
   if (forcePlan) {
     const user = buildUserMessage(row.prompt, answers, 'Return a plan now. Do not ask another question.')
-    const called = row.sessionId ? await callModel(ctx, actor, row.sessionId, interviewSystemPrompt(info, asked, answers.length, strippedSoul(ctx)), user) : { error: 'no session' }
+    const called = row.sessionId ? await callModel(ctx, actor, row.sessionId, pageBriefSystem(ctx, info, asked, answers.length), user) : { error: 'no session' }
     let plan: PagePlan | undefined
     if ('text' in called) {
       try {
@@ -311,7 +317,7 @@ async function nextTurn(ctx: ServiceCtx, actor: ActingAs, row: BriefRow, warning
   }
 
   const user = buildUserMessage(row.prompt, answers, 'Ask the next useful question, or return a plan if you already have enough.')
-  const called = row.sessionId ? await callModel(ctx, actor, row.sessionId, interviewSystemPrompt(info, asked, answers.length, strippedSoul(ctx)), user) : { error: 'no session' }
+  const called = row.sessionId ? await callModel(ctx, actor, row.sessionId, pageBriefSystem(ctx, info, asked, answers.length), user) : { error: 'no session' }
   if ('text' in called) {
     try {
       const parsed = parseTurn(extractJson(called.text), new Set(asked))

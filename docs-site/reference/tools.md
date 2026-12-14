@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **161** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **163** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -86,7 +86,9 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **161** tools
 | `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
 | `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
-| `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
+| `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
+| `get_site_voice` | site_admin | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
+| `update_site_voice` | site_admin | manage | `POST /agent/v1/site-voice` | Change how published words on this site should sound. |
 | `agent_presets` | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
 | `list_agent_audit` | site_admin | read | `GET /agent/v1/manage/agent/audit` | List agent audit events on this site, newest first. |
 | `list_agent_changes` | site_admin | read | `GET /agent/v1/manage/agent/changes` | List every agent change on this site. |

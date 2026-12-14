@@ -1,8 +1,9 @@
 <!--
 AI PERSONALITY (soul.md)
 
-This text tells the site's AI helpers how the charity sounds: the builder's own assistant, the page planner,
-and any outside AI agent connected through the agent gateway (it reads this through get_site).
+This text tells the builder's own assistant, and the page planner, how to talk with the person editing the site.
+It does not go to outside agents, and it is not the voice of the published pages. How published words should
+sound is Site voice (Settings, Site voice). Outside agents read that, not this file.
 
 HOW THIS FILE WORKS
 - Anything between the comment markers, like this note, is for people only. Comments are removed before the

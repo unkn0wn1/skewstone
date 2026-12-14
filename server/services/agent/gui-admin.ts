@@ -6,6 +6,7 @@ import { settingsPatchSchema } from '../../../shared/settings'
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
 import { getSettings, updateSettings } from '../settings'
+import { getSiteVoice, saveSiteVoice } from '../site-voice'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify } from '../site-admin'
@@ -66,6 +67,8 @@ export const GuiI = {
   writeSecret: z.object({ name: z.string().trim().min(1).max(80), value: z.string().min(1).max(4000) }).strict(),
   getSoul: none,
   updateSoul: z.object({ text: z.string() }).strict(),
+  getSiteVoice: none,
+  updateSiteVoice: z.object({ text: z.string() }).strict(),
   listSoulProposals: none,
   approveSoulProposal: z
     .object({
@@ -148,6 +151,10 @@ export const GuiAdmin = {
   },
   updateSoul: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateSoul>) =>
     saveSoul(ctx, principal.actor, input.text),
+  // Same read as get_site: any signed-in person. The Settings screen stays admin-only (settings-areas).
+  getSiteVoice: (ctx: ServiceCtx) => getSiteVoice(ctx),
+  updateSiteVoice: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateSiteVoice>) =>
+    saveSiteVoice(ctx, principal.actor, input.text),
   listSoulProposals: (ctx: ServiceCtx, principal: Principal) => listSoulProposals(ctx, principal.actor),
   approveSoulProposal: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.approveSoulProposal>) =>
     approveSoulProposal(ctx, principal.actor, input.proposal_id, { overwrite: input.overwrite, currentHash: input.currentHash }),

@@ -179,7 +179,7 @@ To keep a model's context small, MCP `tools/list` is the core discovery set: `ge
 | Group | What it has |
 | --- | --- |
 | `content` | Read the site; draft, publish and undo pages, menus, banner, header, footer and media |
-| `site_admin` | Settings and domain, secrets (write-only), AI personality, alerts, mail, users and roles, tokens, audit log, memory, backups, job status, operator status |
+| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, tokens, audit log, memory, backups, job status, operator status |
 | `design` | Brand, theme and site-wide CSS, page types |
 | `plugins` | Install, enable, configure and remove plugins |
 | `site_ops` | Redirects, embeds, deleting and restoring pages, versions, media deletes, new menus and banners, releases and rollback |
@@ -194,16 +194,22 @@ With a signed-in token, `tools/list` is role- and deny-filtered with the same `c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 161 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
-- **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `design`, `errors`, and `sitebuilder://you` (its own live permissions). `design` is shape, hosted fonts, the layouts that exist, class hooks and the CSS limits. It is a suggestion. It names the same Brand and Design controls and the same Sections screen a person uses.
-- `get_site` includes `design` (the draft theme, shape, fonts, site CSS size in bytes, and which section types have CSS) and `good_practice.design`. `get_site.personality` and `sitebuilder://soul` are the tone of voice (comments stripped). `get_soul` reads the full text; `update_soul` replaces it, as the owner would on Settings, AI personality. It does not change what the token may do. Other settings have their own tools (see Managing the site).
+- **Tools**: 163 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `design`, `errors`, and `sitebuilder://you` (its own live permissions). `design` is shape, hosted fonts, the layouts that exist, class hooks and the CSS limits. It is a suggestion. It names the same Brand and Design controls and the same Sections screen a person uses. `sitebuilder://site-voice` is how to write this site's published words.
+- `get_site` includes `design` (the draft theme, shape, fonts, site CSS size in bytes, and which section types have CSS), `good_practice.design`, and `site_voice` (the same words as `sitebuilder://site-voice`, framed as "write the site's words like this"). It does not include the assistant personality. `get_soul` reads that personality; `update_soul` replaces it, as the owner would on Settings, AI personality. `get_site_voice` is the stored house style, the same read as `get_site` (any token). `update_site_voice` saves it, and that needs `settings.manage`, the same role as other site settings. Neither text changes what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `build_a_site`, `restyle_site`, `convert_plugin_section`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`. `build_a_site` asks for a look before the pages. `restyle_site` sets the brand, then defaults for new sections, then layouts on the pages that exist. `convert_plugin_section` replaces a testimonials or team-grid plugin section with the core section in one draft.
 
 All of it is reproduced in [agent-gateway-tools.md](agent-gateway-tools.md) so a person can read what the AI reads.
 
 ## AI personality
 
-A token whose owner may manage settings (an admin or an operator) changes the personality with `update_soul` (`POST /agent/v1/soul`). Send the full text and a reason. The assistant sees at most 39,000 characters. Comments are not counted. It applies at once, exactly like a save in the builder, and is audited as `settings.soul.updated` with the token. The text is not copied into the audit log. Read tokens, owners who are not admins and tokens with an owner deny rule on `manage_settings` (or an unscoped deny of every action) are refused. A deny scoped to some pages or parts does not apply.
+A token whose owner may manage settings (an admin or an operator) changes the personality with `update_soul` (`POST /agent/v1/soul`). Send the full text and a reason. The built-in assistant sees at most 39,000 characters. Comments are not counted. It applies at once, exactly like a save in the builder, and is audited as `settings.soul.updated` with the token. The text is not copied into the audit log. Outside agents do not receive it. Read tokens, owners who are not admins and tokens with an owner deny rule on `manage_settings` (or an unscoped deny of every action) are refused. A deny scoped to some pages or parts does not apply.
+
+## Site voice
+
+How published words should sound is a separate setting, **Settings > Site voice**. It is a short house style (at most 1,500 characters): spelling, plain English, words to use and words to avoid. A stored null means no house style is set, and agents are told that in one sentence. A custom personality is not copied into it.
+
+Every agent reads it. `get_site.site_voice` and `sitebuilder://site-voice` are the same text, framed as "write the site's words like this". `get_site_voice` (`GET /agent/v1/site/voice`) is the stored text, with the same access as `get_site`: a read-only token may call it, and it does not need `settings.manage`. The built-in assistant and the page planner read the framed text as well as the personality. `update_site_voice` (`POST /agent/v1/site-voice`) saves it. The role is `settings.manage`, the same role as `update_settings`. The Settings screen stays admin-only. The save is a snapshot: `undo_change` restores the previous text. The text is not copied into the audit log (`settings.site_voice.updated`). It does not change what the token may do.
 
 Proposals made before 2 December 2026 can still be approved or rejected on Settings, AI personality, with `POST /api/v1/settings/soul/proposals/:id/approve` and `/reject`, or with `list_soul_proposals`, `approve_soul_proposal` and `reject_soul_proposal` (the same ops; `settings.manage`). Nothing creates new ones, and `get_site` no longer has a `soul_proposal` field.
 
@@ -265,7 +271,7 @@ An agent will not edit a page that is **being published** (wait a moment and ret
 
 ## Audit, notifications and undo
 
-- Everything an agent does is an audit event with actor type `agent` and the token's name: edits (`agent.change.edited`), publishes (`agent.change.published`, and `publish.requested` with `via: "token"`), discards, undo, blocked attempts (`agent.call.blocked`), token changes (`agent.token.*`), personality updates (`settings.soul.updated` via `update_soul`), and automatic pauses.
+- Everything an agent does is an audit event with actor type `agent` and the token's name: edits (`agent.change.edited`), publishes (`agent.change.published`, and `publish.requested` with `via: "token"`), discards, undo, blocked attempts (`agent.call.blocked`), token changes (`agent.token.*`), personality updates (`settings.soul.updated` via `update_soul`), site voice updates (`settings.site_voice.updated` via `update_site_voice`), and automatic pauses.
 - The agent's `reason` is saved on the change and the audit entry. It is **the agent's words, not proof of what a person said**: the builder cannot see the chat.
 - When a change is **published**, the token's owner and all admins are notified (in the app, and by email with the diff and how to undo it).
 - Admin API: `GET /api/v1/agent/changes` (all agent changes), `GET /api/v1/agent/changes/:id`, and **`POST /api/v1/agent/changes/:id/undo` with `{ "reason" }`**: restores the earlier content and publishes it now. Pages the change created are taken offline (the reply lists them in `pagesTakenOffline`). A menu or footer that had never been published is put back to its draft from before the change. It is refused if the page was published again since; use the whole-site rollback ([ADR 0005](decisions/0005-rollback-and-approval.md)) then.
@@ -285,18 +291,18 @@ Per-token limits can be changed when the token is made or edited.
 
 ### How much an AI has to load
 
-We design for models with at least 256k tokens of context, and keep everything a normal connection loads inside 128k tokens, so the other half is free for the conversation. That is the server instructions, the default tools/list, one `load_tools` reply (at most 8 schemas), the guides and recipes, the token's rules, behaviours and soul.md. The split lives in `shared/agent/context-budget.ts` and `tests/agent-mcp.test.ts` checks the real text against it. Characters are counted at 3 a token, which overcounts English and is about right for JSON.
+We design for models with at least 256k tokens of context, and keep everything a normal connection loads inside 128k tokens, so the other half is free for the conversation. That is the server instructions, the default tools/list, one `load_tools` reply (at most 8 schemas), the guides and recipes, the token's rules, behaviours and site voice. The assistant personality (`soul.md`) is not part of this load. The split lives in `shared/agent/context-budget.ts` and `tests/agent-mcp.test.ts` checks the real text against it. Characters are counted at 3 a token, which overcounts English and is about right for JSON.
 
 | Item | Budget (tokens) | Today |
 | --- | --- | --- |
-| Server instructions | 4,000 | 8,246 characters |
-| Default tools/list (core discovery) | 8,000 | 6,028 characters |
-| On-demand working set (largest `load_tools` reply, 8 schemas) | 18,000 | 42,863 characters |
-| Guides and recipes | 18,000 | 45,381 characters |
-| Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters |
+| Server instructions | 2,000 | capped in `tests/agent-mcp.test.ts` |
+| Default tools/list (core discovery) | 8,000 | capped in `tests/agent-mcp.test.ts` |
+| On-demand working set (largest `load_tools` reply, 8 schemas) | 18,000 | capped in `tests/agent-mcp.test.ts` |
+| Guides and recipes | 18,000 | capped in `tests/agent-mcp.test.ts` |
+| Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters. The check uses the short unset site voice |
 | Behaviours | 8,000 | not built; reserved |
-| soul.md (AI personality) | 13,000 | Settings, AI personality; saves over 39,000 characters (comments not counted) are refused |
-| Headroom | 49,000 | unallocated |
+| Site voice | 541 | at most 1,621 characters (1,500 of house style plus the framing line) |
+| Headroom | 63,459 | unallocated. The old 13,000-token personality line moved here, less site voice |
 
 A `?tools=` query is not in the table. Any value is refused, including `all` and a group name (`content`, `site_admin`, `design`, `plugins`, `site_ops`). Claude Code, Cursor, ChatGPT, claude.ai and Grok connect with no query ([how-to/connect-mcp.md](how-to/connect-mcp.md)). Those clients can only call tools from `tools/list`, and `call_tool` is in that list. `list_ops` still takes an optional `group` to filter the name index. That filter is not connect-time registration.
 

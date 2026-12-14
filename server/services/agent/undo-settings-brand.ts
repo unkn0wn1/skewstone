@@ -7,6 +7,7 @@ import { audit } from '../audit'
 import { editBrand, getOrCreateBrand, readBrandDoc } from '../brand'
 import { currentRelease } from '../publish'
 import { publishBrand } from '../publish-now'
+import { applySiteVoice } from '../site-voice'
 import { applySoul } from '../soul'
 import { enqueueJob } from '../jobs'
 import { backupSettingsSnapshot, updateBackupSettings } from '../site-admin'
@@ -71,6 +72,21 @@ export const updateSoulUndo: OperationUndo = {
       return
     }
     applySoul(ctx, actor, soul)
+  },
+}
+
+export const updateSiteVoiceUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: (ctx) => ({ siteVoice: readSettings(siteRow(ctx).settings).siteVoice }),
+  restore: (ctx, snap, actor) => {
+    const siteVoice = (snap as { siteVoice: string | null }).siteVoice
+    if (siteVoice === null) {
+      const site = siteRow(ctx)
+      ctx.db.update(sites).set({ settings: { ...readSettings(site.settings), siteVoice: null } }).where(eq(sites.id, ctx.siteId)).run()
+      audit(ctx, actor, 'settings.site_voice.updated', { type: 'site', id: ctx.siteId }, { isUnset: true, length: 0, via: 'undo' })
+      return
+    }
+    applySiteVoice(ctx, actor, siteVoice)
   },
 }
 

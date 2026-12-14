@@ -168,7 +168,9 @@ Builder chat tools call `invoke(chatPrincipal(...))` after the task scope check 
 | `GET /settings`, `PATCH /settings` | Admin | Site settings, including `previewLinks.enabled`, mail and the assistant (provider, model, monthly/session/request caps in pence) |
 | `POST /settings/ai/test` | Admin | One-shot connection test. Does not start a session or count against caps. Never returns the key |
 | `GET /settings/ai/models` | Admin | xAI chat models for the picker. Uses the site's xAI key or sign-in when one is set, otherwise a short curated list. Never returns the key |
-| `GET /settings/soul`, `PUT /settings/soul` | Admin | The assistant's personality. A stored null means the shipped default. PUT checks the 39,000 character limit after comments are removed. The raw text can be up to 200,000 characters |
+| `GET /settings/soul`, `PUT /settings/soul` | Admin | The assistant's personality. A stored null means the shipped default. PUT checks the 39,000 character limit after comments are removed. The raw text can be up to 200,000 characters. Outside agents do not read it |
+| `GET /settings/site-voice` | Signed in | The stored house style. The same read as `get_site` and `get_site_voice`: it does not need `settings.manage`. The Settings screen stays admin-only |
+| `PUT /settings/site-voice` | Admin | Saves the house style. PUT checks the 1,500 character limit. The same `settings.manage` role as other site settings, and the save can be undone |
 | `GET /settings/soul/proposals` | Admin | Pending personality proposals from before 2 Dec 2026 (nothing creates new ones; with the raw text) and the 20 newest decided ones (without the text) |
 | `POST /settings/soul/proposals/:id/approve` | Admin | Apply a pending proposal. Body `{ overwrite?: boolean }`. Stale without overwrite is 409 with `stale: true` |
 | `POST /settings/soul/proposals/:id/reject` | Admin | Reject a pending proposal. Body `{ note? }`, trimmed, at most 500 characters. An empty note is stored as null |

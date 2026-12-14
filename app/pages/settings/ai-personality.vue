@@ -95,7 +95,7 @@ watch(text, () => void nextTick(grow))
       </template>
     </SettingsNav>
     <p class="mb-6 max-w-3xl text-gray-600 dark:text-gray-400">
-      This is the voice the assistant uses. Comments in the text are notes for people. The assistant does not see them. It does not change who can publish.
+      This is how the built-in assistant talks to you. Comments in the text are notes for people. The assistant does not see them. It does not change who can publish, and outside agents do not read it. How published words should sound is Site voice.
     </p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading personality…</p>
     <template v-else>

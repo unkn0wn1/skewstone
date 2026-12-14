@@ -86,7 +86,8 @@ flowchart TD
 | Publishing (rules) | The publishing rule (anyone who can edit a thing can publish it, the assistant and agents too), releases, rollback and the audit log | Admin |
 | Integrations | Cloudflare zone and token; email (Google Workspace) | Admin or operator |
 | AI | Provider, model and key, caps, and a test call | Admin |
-| AI personality | How the assistant writes: tone, spelling, and what it must not invent | Admin |
+| AI personality | How the built-in assistant talks to you. Outside agents do not read it | Admin |
+| Site voice | How published words should sound: spelling, terms, and words to avoid. Every agent reads it | Admin |
 | Tracking and consent | Named integrations by id: GA4, Tag Manager, Plausible, Cookiebot, plus an opt-in for Cloudflare Web Analytics in the page security policy (off by default; cookieless, no banner). Consent Mode defaults to denied; a built-in banner asks visitors unless Cookiebot is set or consent is turned off ([ADR 0011](decisions/0011-named-tracking-integrations.md)) | Admin |
 | SEO and redirects | Editable robots.txt (safe default; if indexing is off, `Disallow: /` always wins), default social image, redirects table | Admin |
 | Security | Embed domain allow-list | Admin |
