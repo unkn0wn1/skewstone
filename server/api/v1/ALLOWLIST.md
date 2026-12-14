@@ -6,7 +6,7 @@ Routes outside this list must call `invoke(guiPrincipal(…))` only: no `can()` 
 
 | Path prefix / file | Why it stays HTTP |
 |---|---|
-| `auth/**` | Session cookie, password, invite, and TOTP enrolment — not registry ops. |
+| `auth/**` | Session cookie, password, invite (`auth/invite/accept`, and `auth/invite/check`, which reads a link without using it), and TOTP enrolment — not registry ops. |
 | `demo/**` | Demo sandbox reset/status — install-local, not site ops. |
 | `health.get.ts` | Liveness probe; no actor. |
 | `preview/**` | Draft HTML/asset/media streaming for the editor canvas. |

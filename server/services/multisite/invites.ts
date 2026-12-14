@@ -7,7 +7,7 @@ import type Database from 'better-sqlite3'
 import { NO_CONTENT_ROLE, type Role } from '../../../shared/roles'
 import { newId } from '../../../shared/ids'
 import { audit } from '../audit'
-import { hashPassword, passwordSchema, sha256 } from '../auth'
+import { hashPassword, LINK_GONE, passwordSchema, sha256 } from '../auth'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import type { SitePool } from '../site-pool'
@@ -61,21 +61,38 @@ export function inviteToSite(install: Database.Database, pool: SitePool, ctx: Se
   return { user: { id, email, name: found?.name ?? input.name.trim(), role, status }, existing: !!found, inviteToken }
 }
 
-/** Accept an install.db invite: set the name and password, and switch the account on. False if the token is not one of these. */
-export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string } | null {
-  const token = install.prepare("SELECT id, identity_id, expires_at, used_at FROM auth_tokens WHERE id = ? AND purpose = 'invite'").get(sha256(raw)) as
-    | { id: string; identity_id: string; expires_at: string; used_at: string | null }
-    | undefined
+interface SiteInviteToken { id: string; identity_id: string; site_id: string; expires_at: string; used_at: string | null }
+
+/** The install.db invite behind a link, with its person. Null when the link is not one of these; throws when it is one that no longer works. */
+function usableSiteInvite(install: Database.Database, raw: string, now: Date): { token: SiteInviteToken; person: IdentityRow } | null {
+  const token = install.prepare("SELECT id, identity_id, site_id, expires_at, used_at FROM auth_tokens WHERE id = ? AND purpose = 'invite'").get(sha256(raw)) as SiteInviteToken | undefined
   if (!token) return null
-  if (token.used_at || token.expires_at < now.toISOString()) throw new AppError('validation_failed', 'This link has expired or was already used. Ask for a new one.')
+  if (token.used_at || token.expires_at < now.toISOString()) throw new AppError('validation_failed', LINK_GONE)
+  const person = install.prepare('SELECT id, email, name, status, password_hash FROM identities WHERE id = ?').get(token.identity_id) as IdentityRow | undefined
+  if (!person || person.status === 'deactivated') throw new AppError('validation_failed', LINK_GONE)
+  return { token, person }
+}
+
+/** Check an install.db invite without using it. False if the link is not one of these; throws if it is one that is used, expired or void. */
+export function checkSiteInvite(install: Database.Database, raw: string, now = new Date()): boolean {
+  return usableSiteInvite(install, raw, now) !== null
+}
+
+/**
+ * Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these.
+ * `siteSlug` is the site the invite was for, so the page can send the person there after they sign in.
+ */
+export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string; siteSlug: string | null } | null {
+  const found = usableSiteInvite(install, raw, now)
+  if (!found) return null
+  const { token, person } = found
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
-  const person = install.prepare('SELECT id, email, name, status FROM identities WHERE id = ?').get(token.identity_id) as IdentityRow | undefined
-  if (!person || person.status === 'deactivated') throw new AppError('validation_failed', 'This link has expired or was already used. Ask for a new one.')
   install.transaction(() => {
     install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ?').run(now.toISOString(), token.id)
     // Only an invited account takes a password here: an active one keeps its own (it already signs in elsewhere).
     if (person.status === 'invited') install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashPassword(password), person.id)
   })()
-  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email }
+  const site = install.prepare('SELECT slug FROM sites WHERE id = ?').get(token.site_id) as { slug: string } | undefined
+  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email, siteSlug: site?.slug ?? null }
 }

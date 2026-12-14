@@ -136,9 +136,14 @@ export async function undoSnapshotChange(
   const envelope = row.snapshot as SnapshotEnvelope | null
   if (!envelope || typeof envelope.op !== 'string') throw new AppError('invalid_state', `Change ${row.id} has no snapshot payload.`)
   const o = resolveSnapshotOp(envelope.op)
-  if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
-  // Re-authorize as the original write: owning the change / calling undo_change is not enough.
-  assertMayUndoSnapshotOp(envelope.op, input.actor, input.agent)
+  // Re-authorize as the original write first, before saying why a row cannot be undone.
+  if (o && o.level !== 'read') assertMayUndoSnapshotOp(envelope.op, input.actor, input.agent)
+  if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') {
+    if (o?.undo?.kind === 'exempt') {
+      throw new AppError('invalid_state', `Change ${row.id} (${envelope.op}) cannot be undone: ${o.undo.reason} Nothing was changed.`)
+    }
+    throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
+  }
   const undo = o.undo
 
   const record = (nowBefore: UndoSnapshot) =>
@@ -176,4 +181,12 @@ export async function undoSnapshotChange(
   // Restore may be async (plugin registry reload). Only record the undo after it succeeds.
   await undo.restore(ctx, envelope.before, input.actor)
   return record(nowBefore)
+}
+
+/** Whether a recorded snapshot row can still be undone: its op is still registered and still snapshot-undoable. */
+export function snapshotRowUndoable(row: { kind: string; snapshot: unknown }): boolean {
+  if (row.kind !== 'snapshot') return true
+  const op = (row.snapshot as SnapshotEnvelope | null)?.op
+  const o = typeof op === 'string' ? resolveSnapshotOp(op) : undefined
+  return !!o && o.level !== 'read' && o.undo?.kind === 'snapshot'
 }

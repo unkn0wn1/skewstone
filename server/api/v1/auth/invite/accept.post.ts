@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { acceptInvite } from '../../../../services/auth'
 import { acceptSiteInvite } from '../../../../services/multisite/invites'
+import { refreshPerson } from '../../../../services/multisite/refresh-person'
 import { useMultisite } from '../../../../services/multisite/state'
 import { defineApi, parseBody } from '../../../../utils/api'
 
@@ -11,7 +12,11 @@ export default defineApi(async (event, ctx) => {
   // Multisite: invites to sites other than #1 live in install.db; anything else is a site #1 invite, as before.
   const ms = useMultisite()
   const onSite = ms ? acceptSiteInvite(ms.install, input.token, input.name, input.password) : null
-  if (onSite) return { user: onSite }
+  if (ms && onSite) {
+    // The site's own copy of the person (shown on its Users screen, needed to mint tokens) must now say active.
+    refreshPerson(ms.install, ms.pool, onSite.id, ctx.now)
+    return { user: onSite }
+  }
   const user = acceptInvite(ctx, input.token, input.name, input.password)
   return { user: { id: user.id, name: user.name, email: user.email } }
 })

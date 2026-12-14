@@ -44,7 +44,12 @@ export default defineEventHandler((event) => {
     if (ms) {
       const identity = installSessionIdentity(ms.install, token)
       const actor = identity ? principalOnSite(ms.install, identity.id, ctx.siteId) : null
-      if (!actor) return siteRoute ? hidden() : undefined
+      if (!actor) {
+        // Signed in, but with no role on this site. Only the session reads (/auth/me, /sites) use this; every other route still sees no actor.
+        // Any active signed-in identity, even one on no site yet: the session reads (/auth/me, /sites) answer for them.
+        if (identity) event.context.identity = { id: identity.id, name: identity.name, email: identity.email }
+        return siteRoute ? hidden() : undefined
+      }
       // Keep the site file's people row in step, so foreign keys (created_by, author) hold for anyone acting here.
       // Site #1's rows are the source install.db mirrors from, so they are left alone.
       if (ctx.siteId !== ms.legacySiteId) ensurePerson(ctx, { id: identity!.id, email: identity!.email, name: identity!.name, status: 'active' })
