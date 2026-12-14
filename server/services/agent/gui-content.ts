@@ -21,6 +21,7 @@ import {
 } from '../preview-links'
 import { addReviewComment, getReview, listReviews } from '../reviews'
 import { adminUndoChange, getAnyChange, listAllChanges, previewForAdmin } from './admin'
+import { stagePages } from './gateway'
 import { BUILDER_CHANGE_REASON, discardAuthoredChange, inputId, publishOwnedChangeOr, runInChangeAs, undoAuthoredChange, type ChangeAuthor, requireChange } from './changes'
 import type { Principal } from './principal'
 import { undoSnapshotChange } from './snapshot-changes'
@@ -158,6 +159,11 @@ export const GuiContent = {
     })
     const { page, doc } = done.result
     return { page, doc, revision: page.draftRevision, changeId: done.change.id }
+  },
+  createPages: (ctx: ServiceCtx, principal: Principal, input: { pages: Parameters<typeof stagePages>[2]['pages']; change_id?: string }) => {
+    need(principal, 'page.edit', 'create pages')
+    const done = stagePages(ctx, sessionAuthor(principal), { pages: input.pages, change_id: input.change_id, reason: BUILDER_CHANGE_REASON })
+    return { change_id: done.change.id, ...done.result }
   },
   publishPage: (ctx: ServiceCtx, principal: Principal, input: { page_id?: string; pageId?: string; note?: string; overrideReason?: string }) => {
     const pageId = inputId(input, ['pageId', 'page_id'])

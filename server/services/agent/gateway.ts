@@ -47,11 +47,14 @@ import {
   discardChange,
   evaluateChange,
   refreshChange,
+  authorOf,
   requireOwnChange,
   runInChange,
+  runInChangeAs,
   sendChange,
   undoChange,
   listChanges,
+  type ChangeAuthor,
   type ChangeEvaluation,
   type ChangeHandle,
   type ChangeRow,
@@ -975,6 +978,13 @@ function inPage<T>(index: number, title: string, blockOffset: number, fn: () => 
 
 /** Build several pages in one change (phase 5). All or nothing: one bad page, section or menu item and nothing is created. */
 export function createPagesFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.createPagesInput>) {
+  if (agent.token.access !== 'draft') throw new AppError('forbidden', 'This token is read-only. Ask the site owner for a token that can make drafts.')
+  const done = stagePages(ctx, authorOf(agent), input)
+  return { ...editView(ctx, agent, done.change), result: done.result }
+}
+
+/** The same page build, for a builder session as well as a token. The caller supplies the reason. */
+export function stagePages(ctx: ServiceCtx, author: ChangeAuthor, input: In<typeof S.createPagesInput>) {
   const refs = new Set<string>()
   input.pages.forEach((p, i) => {
     const at = `pages.${i}`
@@ -987,7 +997,7 @@ export function createPagesFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<
     for (const sec of p.sections) {
             }
   })
-  const done = runInChange(ctx, agent, { changeId: input.change_id, title: input.pages.length === 1 ? `Create page: ${input.pages[0]!.title}` : `Build ${input.pages.length} pages: ${input.pages.map((p) => p.title).join(', ').slice(0, 80)}`, reason: input.reason }, (h) => {
+  const done = runInChangeAs(ctx, author, { changeId: input.change_id, title: input.pages.length === 1 ? `Create page: ${input.pages[0]!.title}` : `Build ${input.pages.length} pages: ${input.pages.map((p) => p.title).join(', ').slice(0, 80)}`, reason: input.reason }, (h) => {
     const byRef = new Map<string, string>()
     const made: { ref: string | null; page_id: string; path: string; title: string; page_type: string; menu?: { menu_key: string; label: string; under_label?: string } }[] = []
     for (const [i, p] of input.pages.entries()) {
@@ -1021,7 +1031,7 @@ export function createPagesFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<
     return { made, menus }
   })
   return {
-    ...editView(ctx, agent, done.change),
+    change: done.change,
     result: {
       pages_created: done.result.made.map((m) => ({ ref: m.ref, page_id: m.page_id, path: m.path, title: m.title, page_type: m.page_type, added_to_menu: m.menu ? m.menu.menu_key : null })),
       menus_edited: done.result.menus,

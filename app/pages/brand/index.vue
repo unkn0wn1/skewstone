@@ -30,6 +30,14 @@ const showSubmit = ref(false)
 const submitNote = ref('')
 const showLogo = ref(false)
 const logoPreview = ref<string | null>(null)
+const showKits = ref(false)
+const kits = ref<{ key: string; label: string; summary: string; preview: { ink: string; paper: string; accent: string; accentInk: string } }[]>([])
+const kitKey = ref('')
+const kitApplying = ref(false)
+const kitUndo = ref<BrandDoc | null>(null)
+const kitUndoLogo = ref<string | null>(null)
+const kitDefaults = ref<{ type: string; defaults: Record<string, unknown> }[]>([])
+const kitDefaultsNote = ref('')
 const showLogoDark = ref(false)
 const logoDarkPreview = ref<string | null>(null)
 const review = ref<{ id: string } | null>(null)
@@ -181,6 +189,113 @@ async function flush() {
   }
 }
 
+interface KitLook {
+  ready: boolean
+  uploads: { key: string }[]
+  edit_brand: { set: Record<string, unknown>; unset?: string[] }
+  component_styles: { type: string; defaults: Record<string, unknown> }[]
+}
+
+async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
+  const mediaIds: Record<string, string> = {}
+  for (let i = 0; i < pictureKeys.length; i += 20) {
+    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
+    Object.assign(mediaIds, data.media_ids)
+  }
+  return mediaIds
+}
+
+async function openKits() {
+  showKits.value = true
+  error.value = ''
+  if (kits.value.length) return
+  try {
+    const data = await api<{ kits: typeof kits.value }>('/kits')
+    kits.value = data.kits
+    kitKey.value = data.kits[0]?.key ?? ''
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load the kits.'
+  }
+}
+
+async function useKit() {
+  if (!kitKey.value || kitApplying.value) return
+  kitApplying.value = true
+  error.value = ''
+  const previous = cloneDraft(doc.value)
+  const previousLogo = logoPreview.value
+  try {
+    const first = await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look' } })
+    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
+    const look = Object.keys(mediaIds).length
+      ? await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look', media_ids: mediaIds } })
+      : first
+    if (!look.ready) {
+      error.value = 'The kit still names a picture that is not in the library.'
+      return
+    }
+    const next = cloneDraft(previous) as BrandDoc & Record<string, unknown>
+    for (const field of look.edit_brand.unset ?? []) delete next[field]
+    Object.assign(next, look.edit_brand.set)
+    doc.value = next
+    const logoId = typeof next.logoMediaId === 'string' ? next.logoMediaId : null
+    logoPreview.value = logoId ? await previewFor(logoId) : previousLogo
+    dirty = true
+    await flush()
+    if (saveStatus.value === 'error') {
+      doc.value = previous
+      logoPreview.value = previousLogo
+      return
+    }
+    kitUndo.value = previous
+    kitUndoLogo.value = previousLogo
+    kitDefaults.value = look.component_styles
+    kitDefaultsNote.value = look.component_styles.length
+      ? 'This kit sets layouts for new sections. Sections already on the site stay as they are.'
+      : 'This kit does not set layouts for new sections.'
+    showKits.value = false
+  } catch (err) {
+    doc.value = previous
+    logoPreview.value = previousLogo
+    error.value = err instanceof ApiError ? err.message : 'Could not load that kit.'
+  } finally {
+    kitApplying.value = false
+  }
+}
+
+async function undoKitLook() {
+  if (!kitUndo.value) return
+  const back = cloneDraft(kitUndo.value)
+  const backLogo = kitUndoLogo.value
+  const current = cloneDraft(doc.value)
+  const currentLogo = logoPreview.value
+  doc.value = back
+  logoPreview.value = backLogo
+  dirty = true
+  await flush()
+  if (saveStatus.value === 'error') {
+    doc.value = current
+    logoPreview.value = currentLogo
+    return
+  }
+  kitUndo.value = null
+  kitDefaults.value = []
+  kitDefaultsNote.value = ''
+}
+
+async function applyKitDefaults() {
+  error.value = ''
+  try {
+    for (const style of kitDefaults.value) {
+      await api('/components', { method: 'PUT', body: { type: style.type, defaults: style.defaults } })
+    }
+    kitDefaults.value = []
+    kitDefaultsNote.value = 'New sections will start with these layouts. Undo is in Agents, Changes.'
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not save those layouts.'
+  }
+}
+
 function patch(update: Partial<BrandDoc>) {
   doc.value = { ...doc.value, ...update }
   scheduleSave()
@@ -303,6 +418,16 @@ onBeforeUnmount(() => {
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading brand and design…</p>
     <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div class="space-y-8">
+        <section v-if="canEdit" class="rounded-xl border border-gray-200/90 bg-white p-5 dark:border-gray-800 dark:bg-gray-900" data-testid="start-from-kit">
+          <h2 class="mt-0 mb-2 text-base font-semibold text-gray-900 dark:text-white">Start from a kit</h2>
+          <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">Load a kit's colours, type and shape into this draft. Pages stay as they are.</p>
+          <div class="flex flex-wrap gap-2">
+            <FwbButton color="light" @click="openKits">Start from a kit</FwbButton>
+            <FwbButton v-if="kitUndo" color="light" data-testid="undo-kit-look" @click="undoKitLook">Undo kit look</FwbButton>
+          </div>
+          <p v-if="kitDefaultsNote" class="mt-3 mb-0 text-sm text-gray-600 dark:text-gray-300">{{ kitDefaultsNote }}</p>
+          <FwbButton v-if="kitDefaults.length" class="mt-3" color="light" @click="applyKitDefaults">Use these layouts for new sections</FwbButton>
+        </section>
         <section class="rounded-xl border border-gray-200/90 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
           <h2 class="mt-0 mb-3 text-base font-semibold text-gray-900 dark:text-white">Colours</h2>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -512,6 +637,33 @@ onBeforeUnmount(() => {
     <MediaPickerModal v-if="showLogo" :selected-id="doc.logoMediaId" @close="showLogo = false" @pick="onLogo" />
     <MediaPickerModal v-if="showLogoDark" :selected-id="doc.logoDarkMediaId" @close="showLogoDark = false" @pick="onLogoDark" />
 
+    <FwbModal v-if="showKits" @close="showKits = false">
+      <template #header>Start from a kit</template>
+      <template #body>
+        <p v-if="!kits.length" class="text-sm text-gray-500 dark:text-gray-400">Loading kits…</p>
+        <div v-else class="flex flex-col gap-2" role="radiogroup" aria-label="Kits">
+          <label v-for="kit in kits" :key="kit.key" class="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50 dark:border-gray-700 dark:has-[:checked]:bg-blue-500/10">
+            <input v-model="kitKey" type="radio" name="kit" :value="kit.key" class="mt-1 text-blue-600" />
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium text-gray-900 dark:text-white">{{ kit.label }}</span>
+              <span class="mt-1 block text-gray-600 dark:text-gray-300">{{ kit.summary }}</span>
+              <span class="mt-2 flex gap-1" aria-hidden="true">
+                <span class="h-5 w-5 rounded-full border border-gray-300" :style="{ background: kit.preview.ink }" />
+                <span class="h-5 w-5 rounded-full border border-gray-300" :style="{ background: kit.preview.paper }" />
+                <span class="h-5 w-5 rounded-full border border-gray-300" :style="{ background: kit.preview.accent }" />
+                <span class="h-5 w-5 rounded-full border border-gray-300" :style="{ background: kit.preview.accentInk }" />
+              </span>
+            </span>
+          </label>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <FwbButton color="light" @click="showKits = false">Cancel</FwbButton>
+          <FwbButton :disabled="kitApplying || !kitKey" data-testid="use-kit-look" @click="useKit">{{ kitApplying ? 'Loading the kit…' : 'Use this look' }}</FwbButton>
+        </div>
+      </template>
+    </FwbModal>
     <FwbModal v-if="showSubmit" @close="showSubmit = false">
       <template #header>Publish these changes</template>
       <template #body>

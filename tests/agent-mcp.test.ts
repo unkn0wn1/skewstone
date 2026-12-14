@@ -290,8 +290,12 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(look.steps).toContain('LOOK.')
     expect(look.steps).not.toMatch(/list_site_kits|get_site_kit/)
     const restyle = RECIPES.find((r) => r.id === 'restyle-site')!
+    expect(restyle.steps).toContain('list_site_kits')
+    expect(restyle.steps).toContain('get_site_kit')
+    expect(restyle.steps).toContain('import_kit_media')
     expect(restyle.steps).toContain('publish_brand')
-    expect(restyle.steps).not.toMatch(/list_site_kits|get_site_kit/)
+    expect(restyle.steps).toContain('part "look"')
+    expect(restyle.steps).not.toMatch(/edit_component|data_base64/)
     expect(RESOURCES.some((r) => r.uri === 'sitebuilder://guide/design')).toBe(true)
     expect(toolDescription(OPERATIONS.find((o) => o.name === 'set_block_css')!)).toContain('does not fit the brief or the brand')
     expect(toolDescription(OPERATIONS.find((o) => o.name === 'set_component_style')!)).toContain('choose the layout new sections of that type start with')

@@ -28,6 +28,17 @@ const showNew = ref(false)
 const newTitle = ref('')
 const newTemplate = ref('standard')
 const templates = ref<{ key: string; label: string }[]>([])
+const kitMode = ref(false)
+const kits = ref<{ key: string; label: string; summary: string }[]>([])
+const kitKey = ref('')
+const kitPages = ref<{ key: string; title: string; path: string }[]>([])
+const kitPageKey = ref('')
+const kitNote = ref('')
+const kitParent = computed(() => {
+  const path = kitPages.value.find((page) => page.key === kitPageKey.value)?.path ?? ''
+  const parts = path.split('/').filter(Boolean)
+  return parts.length > 1 ? `/${parts.slice(0, -1).join('/')}` : ''
+})
 
 const canEdit = computed(() => user.value && can(user.value, 'page.edit'))
 const canRestore = computed(() => user.value && can(user.value, 'page.restoreFromBin'))
@@ -65,6 +76,95 @@ onMounted(async () => {
     ]
   }
 })
+
+interface KitPages {
+  ready: boolean
+  plugins: 'official' | null
+  unresolved: { media: string[]; embeds: string[] }
+  uploads: { key: string }[]
+  embeds: { key: string; provider: string; name: string; config: Record<string, string> }[]
+  choices: { key: string; title: string; path: string }[]
+  pages: { pages: Record<string, unknown>[] }[]
+}
+
+async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
+  const mediaIds: Record<string, string> = {}
+  for (let i = 0; i < pictureKeys.length; i += 20) {
+    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
+    Object.assign(mediaIds, data.media_ids)
+  }
+  return mediaIds
+}
+
+async function openKitPages() {
+  kitMode.value = true
+  error.value = ''
+  kitNote.value = ''
+  if (kits.value.length) return
+  try {
+    const data = await api<{ kits: typeof kits.value }>('/kits')
+    kits.value = data.kits
+    kitKey.value = data.kits[0]?.key ?? ''
+    if (kitKey.value) await loadKitPages()
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load the kits.'
+  }
+}
+
+async function loadKitPages() {
+  kitPages.value = []
+  kitPageKey.value = ''
+  kitNote.value = ''
+  if (!kitKey.value) return
+  try {
+    const data = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages' } })
+    kitPages.value = data.choices
+    kitPageKey.value = data.choices[0]?.key ?? ''
+    if (data.plugins === 'official') kitNote.value = 'This kit uses plugin sections. They need to be installed, or creating the page will say which section is not allowed.'
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not load that kit.'
+  }
+}
+
+async function createFromKit() {
+  if (!kitKey.value || !kitPageKey.value) return
+  creating.value = true
+  error.value = ''
+  try {
+    const first = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value } })
+    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
+    const embedIds: Record<string, string> = {}
+    for (const embed of first.embeds) {
+      const made = await api<{ id: string }>('/embeds', { method: 'POST', body: { provider: embed.provider, name: embed.name, config: embed.config } })
+      embedIds[embed.key] = made.id
+    }
+    const ready = await api<KitPages>('/kits/get', {
+      method: 'POST',
+      body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value, media_ids: mediaIds, embed_ids: embedIds },
+    })
+    if (!ready.ready) {
+      error.value = 'Some pictures or forms in this page are still unresolved.'
+      return
+    }
+    const batch = ready.pages[0]
+    if (!batch) {
+      error.value = 'That kit page has nothing to create.'
+      return
+    }
+    const made = await api<{ pages_created: { page_id: string }[] }>('/pages/build', { method: 'POST', body: { pages: batch.pages } })
+    const id = made.pages_created[0]?.page_id
+    if (!id) {
+      error.value = 'The page was not created.'
+      return
+    }
+    showNew.value = false
+    await navigateTo(`/pages/${id}`)
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Could not create that page.'
+  } finally {
+    creating.value = false
+  }
+}
 
 async function createPage() {
   if (!newTitle.value.trim()) return
@@ -164,7 +264,7 @@ function setState(value: string) {
     <FwbModal v-if="showNew" @close="showNew = false">
       <template #header>New page</template>
       <template #body>
-        <form class="flex flex-col gap-4" @submit.prevent="createPage">
+        <form v-if="!kitMode" class="flex flex-col gap-4" @submit.prevent="createPage">
           <FwbInput v-model="newTitle" label="Title" required />
           <div>
             <p class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Page type</p>
@@ -175,12 +275,32 @@ function setState(value: string) {
               </label>
             </div>
           </div>
+          <button type="button" class="self-start text-sm font-medium text-blue-700 underline dark:text-blue-300" @click="openKitPages">From a kit page</button>
+        </form>
+        <form v-else class="flex flex-col gap-4" @submit.prevent="createFromKit">
+          <p v-if="error" class="text-sm text-red-700 dark:text-red-300" role="alert">{{ error }}</p>
+          <label class="block text-sm">
+            <span class="mb-1 block font-medium text-gray-900 dark:text-white">Kit</span>
+            <select v-model="kitKey" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white" @change="loadKitPages">
+              <option v-for="kit in kits" :key="kit.key" :value="kit.key">{{ kit.label }}</option>
+            </select>
+          </label>
+          <label class="block text-sm">
+            <span class="mb-1 block font-medium text-gray-900 dark:text-white">Page</span>
+            <select v-model="kitPageKey" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+              <option v-for="page in kitPages" :key="page.key" :value="page.key">{{ page.title }}</option>
+            </select>
+          </label>
+          <p v-if="kitNote" class="mb-0 text-sm text-gray-600 dark:text-gray-300">{{ kitNote }}</p>
+          <p v-if="kitParent" class="mb-0 text-sm text-gray-600 dark:text-gray-300">This page sits under {{ kitParent }}. Create that page first.</p>
+          <button type="button" class="self-start text-sm font-medium text-blue-700 underline dark:text-blue-300" @click="kitMode = false">Blank page</button>
         </form>
       </template>
       <template #footer>
         <div class="flex justify-end gap-2">
           <FwbButton color="light" @click="showNew = false">Cancel</FwbButton>
-          <FwbButton :disabled="creating || !newTitle.trim()" @click="createPage">{{ creating ? 'Creating…' : 'Create page' }}</FwbButton>
+          <FwbButton v-if="!kitMode" :disabled="creating || !newTitle.trim()" @click="createPage">{{ creating ? 'Creating…' : 'Create page' }}</FwbButton>
+          <FwbButton v-else :disabled="creating || !kitPageKey" @click="createFromKit">{{ creating ? 'Creating…' : 'Create this page' }}</FwbButton>
         </div>
       </template>
     </FwbModal>

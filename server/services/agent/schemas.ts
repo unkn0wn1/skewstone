@@ -72,6 +72,27 @@ const empty = z.object({}).strict()
 // Read
 
 export const getSiteInput = empty
+export const listSiteKitsInput = empty
+export const importKitMediaInput = z
+  .object({
+    key: z.string().trim().min(1).max(40).meta({ description: 'The kit key from list_site_kits.', examples: ['riverside'] }),
+    media: z
+      .array(z.string().trim().min(1).max(40))
+      .min(1)
+      .max(20)
+      .meta({ description: 'Picture keys from the kit manifest (uploads[].key), at most 20. The server reads the files. Do not send the bytes.', examples: [['logo']] }),
+    reason,
+  })
+  .strict()
+export const getSiteKitInput = z
+  .object({
+    key: z.string().trim().min(1).max(40).meta({ description: 'The kit key from list_site_kits.', examples: ['riverside'] }),
+    part: z.enum(['look', 'pages']).meta({ description: 'look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page.' }),
+    page_key: z.string().trim().min(1).max(80).optional().meta({ description: 'With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit.' }),
+    media_ids: z.record(z.string().max(64), z.string().max(80)).optional().meta({ description: 'From import_kit_media: "@logo" (or logo) to a media id. @key in the payloads is replaced with that id. This call does not return file bytes.' }),
+    embed_ids: z.record(z.string().max(40), z.string().max(80)).optional().meta({ description: 'Kit embed key to an embed id from create_embed. @key in the payloads is replaced with that id.' }),
+  })
+  .strict()
 export const listOpsInput = z
   .object({
     group: z

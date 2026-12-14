@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `158` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `161` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -72,6 +72,9 @@ Held back, not parity gaps:
 | name | group | level | action | undo | admin op | findings |
 | --- | --- | --- | --- | --- | --- | --- |
 | `get_site` | content | read | `—` | — | no | — |
+| `list_site_kits` | content | read | `—` | — | no | — |
+| `get_site_kit` | content | read | `—` | — | no | — |
+| `import_kit_media` | content | draft | `—` | snapshot | no | — |
 | `list_ops` | content | read | `—` | — | no | — |
 | `describe_op` | content | read | `—` | — | no | — |
 | `run_checks` | content | read | `—` | — | no | — |
@@ -237,7 +240,7 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 158 |
+| OPERATIONS (MCP/REST) | 161 |
 | ADMIN_OPERATIONS (subset) | 90 |
 | GUI_ONLY_OPERATIONS | 3 |
 | CHAT_ONLY_OPERATIONS | 4 |

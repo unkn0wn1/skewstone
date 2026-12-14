@@ -294,6 +294,7 @@ export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { fil
     uploadedBy: actor.id,
     createdAt: iso(ctx),
     deletedAt: null,
+    kitSource: null,
   }
   mkdirSync(mediaPaths(input.mediaDir).originals, { recursive: true })
   writeFileSync(masterPath(input.mediaDir, row), master)
@@ -363,6 +364,7 @@ async function uploadSanitisedSvg(ctx: ServiceCtx, actor: ActingAs, input: { fil
     uploadedBy: actor.id,
     createdAt: iso(ctx),
     deletedAt: null,
+    kitSource: null,
   }
   const paths = mediaPaths(input.mediaDir)
   mkdirSync(paths.originals, { recursive: true })
@@ -408,6 +410,7 @@ function storeReadyFile(
     uploadedBy: actor.id,
     createdAt: iso(ctx),
     deletedAt: null,
+    kitSource: null,
   }
   const paths = mediaPaths(input.mediaDir)
   mkdirSync(paths.originals, { recursive: true })

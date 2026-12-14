@@ -110,6 +110,9 @@ function createdIdsFromUploadResult(result: unknown): string[] {
   }
   // GUI upload_media returns `{ media, duplicate }`.
   if (r.media?.id && !r.duplicate) return [r.media.id]
+  // import_kit_media returns the new library rows. A re-import leaves this empty.
+  const created = (result as { created_ids?: unknown }).created_ids
+  if (Array.isArray(created)) return created.filter((id): id is string => typeof id === 'string' && id.length > 0)
   // MCP upload_media returns `{ results: [{ status, duplicate, media }] }`.
   if (!Array.isArray(r.results)) return []
   const ids: string[] = []

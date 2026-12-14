@@ -32,6 +32,8 @@ import { GuiContent, GuiContentI } from './gui-content'
 import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
+import { importKitMedia } from '../kits/import'
+import { getSiteKit, listSiteKits } from '../kits/read'
 import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
@@ -194,6 +196,70 @@ export const OPERATIONS: Operation[] = [
       effect: READ_EFFECT,
       returns: '`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`, `personality` (tone of voice only, omitted when empty).',
       example: { input: {}, note: 'No inputs.' },
+    },
+  }),
+  op({
+    name: 'list_site_kits',
+    level: 'read',
+    method: 'GET',
+    path: '/site-kits',
+    input: S.listSiteKitsInput,
+    allowGui: true,
+    run: (_ctx, agent) => listSiteKits(agent.actor),
+    runGui: (_ctx, principal) => listSiteKits(principal.actor),
+    doc: {
+      summary: 'List the site kits: a short look for each.',
+      what: 'Returns each kit\'s key, label, summary, a colour preview, fonts and shape. It does not return pages or file bytes. Nothing is written.',
+      useWhen: ['The person wants to restyle the site from a kit, or to start a new page from a kit page.', 'You need the kit keys before get_site_kit.'],
+      dontUseWhen: ['You already have the key and want the payloads: get_site_kit.'],
+      before: [],
+      effect: READ_EFFECT,
+      returns: '`kits` (key, label, summary, preview, fonts, shape) and a `note`.',
+      example: { input: {}, note: 'No inputs.' },
+    },
+  }),
+  op({
+    name: 'get_site_kit',
+    level: 'read',
+    method: 'POST',
+    path: '/site-kits/get',
+    input: S.getSiteKitInput,
+    allowGui: true,
+    run: (ctx, agent, input) => getSiteKit(ctx, agent.actor, input),
+    runGui: (ctx, principal, input) => getSiteKit(ctx, principal.actor, input),
+    doc: {
+      summary: 'Read one kit as payloads for the existing write ops.',
+      what: 'part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.',
+      useWhen: ['The person has chosen a kit from list_site_kits.', 'import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.'],
+      dontUseWhen: ['You have not listed the kits yet.', 'You want one new page with no kit: create_page.', 'You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.'],
+      before: ['list_site_kits for the key.', 'import_kit_media with the uploads keys, then call again with media_ids.', 'create_embed for each embeds entry, then call again with embed_ids.'],
+      effect: READ_EFFECT,
+      returns: 'For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads` (key, filename, alt, focal, credit, bytes — not the file), `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.',
+      errors: { not_found: 'No kit with that key, or no page with that page_key.' },
+      example: { input: { key: 'riverside', part: 'look' }, note: 'The look, with the logo still to import. Pass media_ids on the next call.' },
+    },
+  }),
+  op({
+    name: 'import_kit_media',
+    level: 'draft',
+    undo: uploadMediaUndo,
+    method: 'POST',
+    path: '/kits/import',
+    input: S.importKitMediaInput,
+    allowGui: true,
+    guiInput: z.object({ key: S.importKitMediaInput.shape.key, media: S.importKitMediaInput.shape.media }).strict(),
+    run: (ctx, agent, input) => importKitMedia(ctx, agent.actor, input, agent.token.id),
+    runGui: (ctx, principal, input) => importKitMedia(ctx, principal.actor, { ...input, reason: 'Imported from a site kit.' }),
+    doc: {
+      summary: 'Copy kit pictures into the media library.',
+      what: 'Reads the named pictures from the kit on the server and stores them with upload_media. Sets alt and focal from the kit. Returns media_ids. The same site, kit and key returns the existing id and does not add a copy.',
+      useWhen: ['get_site_kit listed pictures in uploads and you need media ids for edit_brand or create_pages.'],
+      dontUseWhen: ['The person gave you their own files: upload_media.', 'The photo is at a public address: import_media.', 'You only need the manifest: get_site_kit.'],
+      before: ['get_site_kit, for the picture keys. Send those keys, not the bytes.'],
+      effect: 'DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file. Undo bins the rows this call created. A re-import creates nothing, so undo of that call changes nothing.',
+      returns: '`media_ids` (`@key` to a media id) and `created_ids` (new rows only; empty when every picture was already imported).',
+      errors: { not_found: 'No kit with that key.', validation_failed: 'A picture key is not in the kit, or the same key is listed twice. Nothing was imported.', forbidden: 'You may not upload media.' },
+      example: { input: { key: 'riverside', media: ['logo'], reason: 'The owner asked to use the Riverside logo.' }, note: 'One kit picture, stored in the library.' },
     },
   }),
   op({
@@ -863,7 +929,10 @@ export const OPERATIONS: Operation[] = [
     method: 'POST',
     path: '/edits/create-pages',
     input: S.createPagesInput,
+    allowGui: true,
+    guiInput: z.object({ pages: S.createPagesInput.shape.pages, change_id: S.changeId }).strict(),
     run: (ctx, agent, input) => G.createPagesFor(ctx, agent, input),
+    runGui: GuiContent.createPages,
     doc: {
       summary: 'Build several new pages (and menu entries) as one draft change.',
       what: `Creates 1 to ${S.MAX_PAGES_IN_BUILD} new pages in ONE change, each with a page type and starting sections, optionally under an existing page (parent_path) or an earlier page in the call (parent_ref), and optionally added to a menu. All or nothing: if anything is invalid, nothing is created.`,
@@ -2066,7 +2135,7 @@ function permissionText(o: Operation): string {
   if (o.level === 'manage') return `Draft tokens. Rule action: "${o.action}".`
   if (o.name === 'publish_change') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
   if (o.name === 'discard_change') return 'Draft tokens, own changes only.'
-  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop' || o.name === 'suggest_media_alt' || o.name === 'suggest_media_alt_batch') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
+  if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'import_kit_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop' || o.name === 'suggest_media_alt' || o.name === 'suggest_media_alt_batch') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
   return `Draft tokens.${o.action ? ` Rule action: "${o.action}".` : ''}`
 }
 
