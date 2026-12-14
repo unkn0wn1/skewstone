@@ -18,6 +18,7 @@ import { createDefaultRegistry, type BlockRegistry } from '../../shared/blocks/r
 import { STYLE_MAX_BYTES } from '../../shared/css/limits'
 import { embedIsSample } from '../../shared/embeds'
 import { SITE_KITS, siteKitSchema, type SiteKit } from '../../shared/kits'
+import { kitPlaceholderProblems } from '../../shared/kits/sample-content'
 import { expandKitPages } from '../../shared/kits/expand'
 import { resolveKitValue } from '../../shared/kits/resolve'
 import { blockDefinitions } from '../../shared/plugins/manifest'
@@ -169,6 +170,10 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
         expect(entry.credit, entry.key).toContain('https://unsplash.com/license')
       }
     }
+  })
+
+  it('draws placeholder figures, prices, quotes and names from the shared list', () => {
+    expect(kitPlaceholderProblems(kit)).toEqual([])
   })
 
   it('passes the block, brand and shell checks, and every page renders under the cap', async () => {

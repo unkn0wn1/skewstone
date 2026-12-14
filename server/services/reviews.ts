@@ -21,6 +21,7 @@ import { readSitePartDoc, requireSitePart, sitePartChecks } from './site-parts'
 import { brandContrastChecks } from '../../shared/brand'
 import { enforcedTemplateRules, getTemplateRules, readTemplateDoc, requireTemplate, siteCheckLevels } from './templates'
 import { templateChecks } from '../../shared/templates'
+import { sampleContentForPage } from './kits/sample-check'
 
 export type ReviewRow = typeof reviews.$inferSelect
 
@@ -114,6 +115,7 @@ export function checksFor(ctx: ServiceCtx, template: string, doc: PageDoc) {
     })
   }
   if (!valid.ok) checks.blocking.unshift(...valid.issues)
+  checks.warnings.push(...sampleContentForPage(ctx, doc))
   return checks
 }
 

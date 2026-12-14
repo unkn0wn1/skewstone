@@ -1,6 +1,12 @@
 // A site kit is plain data: the look and the starter pages, with no functions.
 // Version 1. Media and embeds are named with @key and resolved when a site is created.
 import { z } from 'zod'
+
+/**
+ * Stand-in words a kit may use. The sample-content check flags a section that still contains one.
+ * A new kit uses these phrases. `—` is a whole figure (Ledger's number stand-in). A dash inside a sentence is not this phrase.
+ */
+export const KIT_PLACEHOLDERS = ['TBC', '£\u2014', '\u2014', 'Sample quote', 'Name Surname'] as const
 import { HEADER_STYLES } from '../site-parts'
 import { THEME_KEYS } from '../themes'
 

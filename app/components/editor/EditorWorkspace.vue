@@ -10,7 +10,7 @@ import { blockCatalog, blockLabel } from '../../utils/block-fields'
 import CssEditor from '../css/CssEditor.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
 
-const props = defineProps<{ editor: PageEditor }>()
+const props = defineProps<{ editor: PageEditor; sampleContent?: FieldIssue[] }>()
 const emit = defineEmits<{ submitted: [] }>()
 
 const { user } = useSession()
@@ -36,6 +36,7 @@ const canPublishAnyway = ref(false)
 const overrideReason = ref('')
 // Problems from the submit check, plus any field the last save was turned down for.
 const shownIssues = computed(() => [...props.editor.saveIssues, ...submitIssues.value])
+const sampleContent = computed(() => props.sampleContent ?? [])
 const showMobileFields = ref(false)
 const showMobileRail = ref(false)
 
@@ -208,6 +209,13 @@ async function submit(anyway = false) {
         <input id="override-reason" v-model="overrideReason" type="text" maxlength="500" class="min-w-0 flex-1 rounded-lg border border-red-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-red-800 dark:bg-gray-900 dark:text-white" placeholder="Why, for the audit log (for example: heading order is intentional)" />
         <FwbButton size="sm" color="red" type="submit" :disabled="submitting">Publish anyway</FwbButton>
       </form>
+    </div>
+    <div v-if="sampleContent.length" class="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50" data-testid="sample-content">
+      <ul class="m-0 list-disc space-y-1 pl-5">
+        <li v-for="(issue, i) in sampleContent" :key="`${issue.path}-${i}`">
+          <button type="button" class="text-left underline decoration-amber-400 underline-offset-2 hover:decoration-amber-700" @click="focusIssue(issue)">{{ issue.message }}</button>
+        </li>
+      </ul>
     </div>
     <div
       v-if="showMobileFields && editor.selected"
