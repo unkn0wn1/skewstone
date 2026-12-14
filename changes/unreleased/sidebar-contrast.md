@@ -1,0 +1,1 @@
+- Sidebar group labels and the Add-panel section counts meet contrast. The page preview can be focused, so the keyboard can scroll it.

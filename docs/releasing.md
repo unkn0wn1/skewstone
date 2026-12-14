@@ -8,16 +8,24 @@ after every merge. Versions follow semantic versioning; while the version is 0.x
 1. Work on a branch, open a pull request against `main`.
 2. CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, API tests and the Playwright e2e suite. `main` is protected: those checks must
    pass, and nobody force-pushes to it.
-3. Add a line under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) when the change is visible to users, operators
-   or plugin authors.
+3. When the change is visible to users, operators or plugin authors, add one file
+   `changes/unreleased/<slug>.md`. The file is a single changelog bullet (`- **Title.** What changed.`), in the same
+   prose as [CHANGELOG.md](../CHANGELOG.md). Leave the **Unreleased** heading in that file as the pointer it is.
+   Two pull requests that each add their own file do not conflict.
 4. Merge with a merge commit.
+
+The docs site does not render the changelog. Fragments stay in the repository, and they are not copied into
+`docs-site/`. A release folds them into CHANGELOG.md; that file is what a reader of the repository sees.
 
 ## Cutting a release (maintainers)
 
-1. On a branch, move the **Unreleased** notes under a new `## vX.Y.Z (date)` heading and bump `version` in
-   `package.json`. Open a PR and merge it when CI is green. When the minor version changes, widen the `sitebuilder`
-   range of every official plugin to include it and bump each plugin's `version`: the core refuses a plugin whose range
-   leaves it out, and the demo's golden build stops on one.
+1. On a branch, fold the fragments and bump the version. `npm run changelog:release -- X.Y.Z` writes
+   `## vX.Y.Z (date)` (today's UTC date; pass `--date YYYY-MM-DD` to set it) above the previous release, in
+   lexicographic order of the fragment filenames, then deletes those files. With none left it does not change
+   CHANGELOG.md, so running it again is safe. Bump `version` in `package.json`. Open a PR and merge it when CI is
+   green. When the minor version changes, widen the `sitebuilder` range of every official plugin to include it and
+   bump each plugin's `version`: the core refuses a plugin whose range leaves it out, and the demo's golden build
+   stops on one.
 2. Tag the merge commit on `main` with an annotated tag and push it:
    `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 3. Create the GitHub Release from the tag, pasting that version's CHANGELOG section as the notes:
@@ -36,7 +44,7 @@ There is no published Docker image yet. Self-hosters build the image from the ta
 ## npm packages
 
 `packages/create-skewstone-plugin` is versioned and published on its own by a maintainer. Bump its `package.json`,
-note it in the CHANGELOG, and publish from a clean checkout of the tagged commit.
+note it in a changelog fragment (`changes/unreleased/<slug>.md`), and publish from a clean checkout of the tagged commit.
 
 ## Official plugins
 

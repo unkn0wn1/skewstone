@@ -1,0 +1,1 @@
+- **Settings › Users:** each person's role control has an accessible name (`Role for <name>`), so a screen reader can say whose role it changes (#106).

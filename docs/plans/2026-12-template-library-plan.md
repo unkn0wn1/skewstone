@@ -354,7 +354,7 @@ The primitives sheet is one sheet rather than many micro-groups. Splitting it wo
 2. **Specificity.** No selector in a primitive or variant sheet may exceed (0,1,1). Variant descendants wrap the variant class in `:where()`, for example `:where(.cards-plain) .card`. A variant then still beats the base rule (same specificity, later in the sheet), and a site author's plain `.card { … }` still beats the variant. Enforce this with a test over the new sheets.
 3. **Canvas scoper.** One rule per line, with the opening brace on the selector line and no commas inside functional pseudo-classes. `scopeThemeCss` (`app/utils/theme-css.ts`) splits selectors on commas.
 4. **Tokens only.** No literal colours except `#fff` over photos, and no `@keyframes` (the theme rule in `docs/11-theming.md`). Motion stays out.
-5. **Stable hooks.** Class names that authors and the agent may target (listed in the design guide, PR 6) are a public contract. Renaming one is treated like a schema change: keep the old class for a release and note it in the CHANGELOG.
+5. **Stable hooks.** Class names that authors and the agent may target (listed in the design guide, PR 6) are a public contract. Renaming one is treated like a schema change: keep the old class for a release and note it in a changelog fragment (`changes/unreleased/<slug>.md`).
 
 ### 7.4 Effect on the budget
 
@@ -427,7 +427,7 @@ Static load: guides grow by about 5,500 characters (about 1,800 tokens) against 
 
 - `shared/blocks/library.ts` (a new block sets `tier: 'core'`; `starter` is only for a block whose sample belongs on the all-blocks golden), the case in `server/services/render.ts`, and the sheet in `shared/theme-css.ts` with its exact-byte allowance in `shared/css/limits.ts`.
 - Canvas scoping in `app/utils/theme-css.ts` and `RenderedPage.vue`, field labels in `fields.ts`, aliases and repair in `shared/page-compose.ts`, `NEW_LIBRARY_BLOCKS` and the seed `ALL`, `GLASS_HOOKS` where hookable.
-- `docs/03-block-model.md`, the budget paragraph in `docs/11-theming.md`, and CHANGELOG "Unreleased".
+- `docs/03-block-model.md`, the budget paragraph in `docs/11-theming.md`, and a fragment `changes/unreleased/<slug>.md`.
 - Tests: blocks, render, theme budget (exact bytes), theme scope, sections golden (default fixtures unchanged; a new block sets `tier: 'core'`, and `starter` is only for a block whose sample belongs on the all-blocks golden; a new golden per non-default layout), an e2e spec (add, change layout, undo), the a11y spec on both themes, and a `tests/<family>.test.ts`.
 
 Unless stated otherwise, every section addition has these properties:
