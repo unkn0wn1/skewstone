@@ -75,9 +75,30 @@ SVG in the kit, and `import_kit_media` turns them into PNG.
 Pages: Home (`/`), About (`/about`), Get help (`/get-help`), Give (`/give`), Volunteer (`/volunteer`), Stories
 (`/stories`) and one story (`/stories/sample`).
 
+## Ledger
+
+Ledger is a starter for a local practice: an accountant, a solicitor, a clinic or a trade. It is not a public demo site.
+The look is calm and compact. Manrope is the heading and the body. The page is cool white with navy ink, one teal accent,
+hairline borders and no card shadow. The header is simple and light, with the placeholder phone number and a Book a call
+button. The footer is light columns. New sections start as a split hero, plain cards in three columns, a split call to
+action, questions in two columns, and a team list.
+
+Prices are examples, written `£—`. Names are "Name Surname". Quotes say "Sample quote". The phone number is 01234 567890.
+The map and the booking form use the sample addresses. The page shows a note, and no frame loads until those samples
+are replaced.
+
+Pages:
+
+- Home `/`
+- Services `/services/`
+- One service `/services/advice/`
+- Prices `/prices/`
+- About `/about/`
+- Contact `/contact/`
+
 ## Gather
 
-Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. The one sample event is a child of What's on, at `/whats-on/sample-event`.
+Gather is a starter for a hall, a club or an event. The page is light paper with an electric accent, a yellow highlight and dark bands. Headings are Space Grotesk, in capitals and bold. Body text is Manrope. Corners are round, controls are pills, and the shadow is lifted. The header is simple and dark, with a Tickets button. The footer is columns, and dark. Photos are files under `scripts/demo-media/gather/`. Sponsor marks and the wordmark are SVG in the kit, and `import_kit_media` turns them into PNG. The map and the enquiry form use the same sample sentinels as Haven, so the published page shows text and no third-party script. Ticket and room prices are `£—`, and each price list has one line saying they are examples. The one sample event is a child of What's on, at `/whats-on/sample-event`.
 
 Pages: Home (`/`), What's on (`/whats-on`), Event (`/whats-on/sample-event`), Hire (`/hire`), Membership (`/join`).
 
@@ -117,24 +138,3 @@ A logo that is an SVG in the kit is turned into PNG in memory, the same way crea
 `import_kit_media` runs. Artwork is drawn to WebP in memory the same way. A file picture is read from its checkout
 path (`scripts/demo-media/`). The built server looks beside the app, not inside the bundle. Nothing is copied into
 the site's library until `import_kit_media` runs.
-
-## Ledger
-
-Ledger is a starter for a local practice: an accountant, a solicitor, a clinic or a trade. It is not a public demo site.
-The look is calm and compact. Manrope is the heading and the body. The page is cool white with navy ink, one teal accent,
-hairline borders and no card shadow. The header is simple and light, with the placeholder phone number and a Book a call
-button. The footer is light columns. New sections start as a split hero, plain cards in three columns, a split call to
-action, questions in two columns, and a team list.
-
-Prices are examples, written `£—`. Names are "Name Surname". Quotes say "Sample quote". The phone number is 01234 567890.
-The map and the booking form use the sample addresses. The page shows a note, and no frame loads until those samples
-are replaced.
-
-Pages:
-
-- Home `/`
-- Services `/services/`
-- One service `/services/advice/`
-- Prices `/prices/`
-- About `/about/`
-- Contact `/contact/`
