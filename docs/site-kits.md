@@ -2,7 +2,7 @@
 
 **Type:** reference. A kit is the plain data for a starter site: its look, its pages and its pictures.
 Riverside and Lumenvale, the two public-demo sites, are kits. Creating one of those sites reads the kit.
-`create_site` takes `kit` (`riverside`, `lumenvale`, `haven`, `ledger` or `gather`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven, Ledger and Gather are starters and are not public demos.
+`create_site` takes `kit` (`riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`) and `content` (default true). `content` false applies the look only: brand, site parts and per-type defaults. Menus that would point at a page are left out. An unknown kit is refused, and the message lists the keys. Settings, Sites calls that operation. The command is `npx tsx scripts/site.ts create --kit <key>` (`--no-content` for the look only). `riverside` and `lumenvale` are the public demo. Haven, Ledger, Atelier and Gather are starters and are not public demos.
 
 The files are `shared/kits/schema.ts` (`siteKitSchema`), one file per kit, and `shared/kits/index.ts` (`SITE_KITS`).
 The format is version 1 (`version: 1`). A kit is data.
@@ -27,7 +27,10 @@ The format is version 1 (`version: 1`). A kit is data.
 
 `look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside and Lumenvale
 leave it empty, matching the sites as they are today. Haven sets Numbers to `plain`, Testimonials to `feature`, and
-Call to action to the accent tone. Ledger sets the layouts its pages use.
+Call to action to the accent tone. Atelier sets a text hero, overlay cards in two columns, a columns gallery, a
+split call to action, and a testimonial strip. A default names the type's own fields and, laid over the type's
+sample, passes its schema. The Cards sample includes the same sample photo the builder preview already draws, so
+an overlay default passes that check. Ledger sets the layouts its pages use.
 
 ## Pictures
 
@@ -35,10 +38,13 @@ A section names a picture with `@key`, for example `{ media: '@hero', alt: '…'
 created, and the `@key` is replaced then. The same form names an embed (`embed: '@donate'`).
 
 `credit` stays on the media entry. Riverside's photos are the files in `scripts/demo-media/`. Haven recompresses eight
-of those Unsplash photographs into `scripts/demo-media/haven/`. Lumenvale's pictures are drawn from a palette and a
-seed when the site is created, and its logo is an SVG in the kit. Haven's logo and partner marks are SVG in the kit too.
-Ledger's office photographs are in `scripts/demo-media/ledger/`. It reuses three Riverside portraits. Its logo and
-sample accreditation marks are SVG in the kit.
+of those Unsplash photographs into `scripts/demo-media/haven/`. Atelier's eight Unsplash photographs are files under
+`scripts/demo-media/atelier/`. Lumenvale's pictures are drawn from a palette and a seed when the site is created, and
+its logo is an SVG in the kit. Haven's logo and partner marks, Ledger's logo and sample accreditation marks, and
+Atelier's logo and client marks, are SVG in the kit. Ledger's office photographs are in `scripts/demo-media/ledger/`.
+It reuses three Riverside portraits. Gather's photographs are in `scripts/demo-media/gather/`, and its sponsor marks
+and wordmark are SVG in the kit. `import_kit_media` turns those SVG marks into PNG. The read reply does not
+include the picture bytes.
 
 ## News dates
 
@@ -95,6 +101,19 @@ Pages:
 - Prices `/prices/`
 - About `/about/`
 - Contact `/contact/`
+
+## Atelier
+
+Atelier is a quiet starter for a studio or a portfolio. Fraunces display headings, Inter for body text, square
+corners, airy spacing, and plain photos at their own shape. The paper is off-white, the ink near-black, and the
+accent is one vermilion. The header is a light hamburger with no button. The footer is simple and light. Dark
+bands are dark sections. New sections start as a text hero, overlay cards in two columns, a columns gallery, a
+split call to action, and a testimonial strip. Figures on the sample project are TBC. The quality publish records
+an override for those figures. Photos are files under `scripts/demo-media/atelier/`. `get_site_kit` names them in
+`uploads`. `import_kit_media` reads those files, and turns the SVG logo and client marks into PNG. The reply does
+not include the picture bytes.
+
+Pages: Home (`/`), Work (`/work`), one project (`/work/sample`), Studio (`/studio`) and Contact (`/contact`).
 
 ## Gather
 

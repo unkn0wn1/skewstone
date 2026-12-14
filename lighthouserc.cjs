@@ -1,8 +1,9 @@
-// Lighthouse CI for the published Riverside demo, Haven, Ledger and Gather (mobile, 3 runs, median).
+// Lighthouse CI for the published Riverside demo, Haven, Ledger, Atelier and Gather (mobile, 3 runs, median).
 const origin = process.env.SITE_QUALITY_ORIGIN ?? 'http://127.0.0.1:4173'
 const havenOrigin = process.env.SITE_QUALITY_HAVEN_ORIGIN ?? 'http://127.0.0.1:4175'
 const ledgerOrigin = process.env.SITE_QUALITY_LEDGER_ORIGIN ?? 'http://127.0.0.1:4176'
 const gather = process.env.SITE_QUALITY_GATHER_ORIGIN ?? 'http://127.0.0.1:4177'
+const atelierOrigin = process.env.SITE_QUALITY_ATELIER_ORIGIN ?? 'http://127.0.0.1:4178'
 
 /** @type {import('@lhci/cli').Config} */
 module.exports = {
@@ -26,6 +27,11 @@ module.exports = {
         `${ledgerOrigin}/prices/`,
         `${ledgerOrigin}/about/`,
         `${ledgerOrigin}/contact/`,
+        `${atelierOrigin}/`,
+        `${atelierOrigin}/work/`,
+        `${atelierOrigin}/work/sample/`,
+        `${atelierOrigin}/studio/`,
+        `${atelierOrigin}/contact/`,
         `${gather}/`,
         `${gather}/whats-on/`,
         `${gather}/whats-on/sample-event/`,

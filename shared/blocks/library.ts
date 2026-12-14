@@ -406,7 +406,8 @@ export const CardGrid = defineBlock({
     }),
   imageSlots: { 'cards.image': { width: 640, height: 480 } },
   headingProps: ['heading'],
-  sample: { cards: [{ title: 'Adopt', text: 'Give a rescued animal a home.' }] },
+  // The photo is the shared sample image, so a layout default such as overlay still passes when it is laid over this sample.
+  sample: { cards: [{ title: 'Adopt', text: 'Give a rescued animal a home.', image: sampleImage }] },
 })
 
 export const CallToAction = defineBlock({

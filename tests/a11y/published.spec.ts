@@ -54,6 +54,17 @@ const themes = [
     ],
   },
   {
+    theme: 'atelier',
+    origin: process.env.SITE_QUALITY_ATELIER_ORIGIN ?? 'http://127.0.0.1:4178',
+    pages: [
+      { name: 'home', path: '/' },
+      { name: 'work', path: '/work/' },
+      { name: 'sample', path: '/work/sample/' },
+      { name: 'studio', path: '/studio/' },
+      { name: 'contact', path: '/contact/' },
+    ],
+  },
+  {
     theme: 'gather',
     origin: process.env.SITE_QUALITY_GATHER_ORIGIN ?? 'http://127.0.0.1:4177',
     pages: [
