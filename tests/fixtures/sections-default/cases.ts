@@ -369,4 +369,24 @@ export const TIMELINE_LAYOUT_CASES: SectionCase[] = [
   },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES]
+const ctaCopy = {
+  heading: 'Help us this winter',
+  text: 'Every blanket and meal is paid for by people like you.',
+  button: { label: 'Donate', href: '#donate' },
+  tone: 'accent' as const,
+}
+
+function ctaPage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'CallToAction', v: 1, props }]
+  return doc
+}
+
+/** One page per call to action layout. The all-blocks sample stays the centred band with no layout prop. */
+export const CTA_LAYOUT_CASES: SectionCase[] = [
+  { name: 'cta-band', doc: ctaPage('b_ctaband', { ...ctaCopy, layout: 'band' }), site: sectionSite() },
+  { name: 'cta-split', doc: ctaPage('b_ctasplit', { ...ctaCopy, layout: 'split' }), site: sectionSite() },
+  { name: 'cta-panel', doc: ctaPage('b_ctapanel', { ...ctaCopy, layout: 'panel' }), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES]

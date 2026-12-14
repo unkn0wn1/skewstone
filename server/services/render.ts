@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -382,6 +382,22 @@ function timelineSectionClass(layout: TimelineLayoutName): string {
   if (layout === 'agenda') return ' timeline-agenda'
   if (layout === 'milestones') return ' timeline-line timeline-milestones'
   return ' timeline-line timeline-steps'
+}
+
+type CtaLayoutName = 'band' | 'split' | 'panel'
+
+function ctaLayoutName(props: Record<string, unknown>): CtaLayoutName {
+  return props.layout === 'split' || props.layout === 'panel' ? props.layout : 'band'
+}
+
+/** True when a Call to action uses split or panel. `band`, and a missing layout, do not. */
+function ctaUsesLayoutSheet(props: Record<string, unknown>): boolean {
+  return ctaLayoutName(props) !== 'band'
+}
+
+/** The inset panel centres its words with .sk-center. Split does not use a primitive. */
+function ctaUsesPrimitives(props: Record<string, unknown>): boolean {
+  return ctaLayoutName(props) === 'panel'
 }
 
 function cardGridClass(props: Record<string, unknown>): string {
@@ -1148,14 +1164,31 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
         ),
       ], p)
     }
-    case 'CallToAction':
-      return h('section', { class: `cta-band tone-${String(p.tone ?? 'accent')}` }, [
+    case 'CallToAction': {
+      const toneClass = `tone-${String(p.tone ?? 'accent')}`
+      const button = linkButton(p.button as { label: string; href: string } | undefined, bag)
+      const layout = ctaLayoutName(p)
+      // Absent and band stay the centred band, with the same classes and the same children.
+      if (layout === 'band') {
+        return h('section', { class: `cta-band ${toneClass}` }, [
+          h('div', { class: 'wrap' }, [
+            h('h2', String(p.heading ?? '')),
+            p.text ? h('p', String(p.text)) : null,
+            button,
+          ]),
+        ])
+      }
+      const open = layout === 'panel' ? `cta-open cta-panel sk-center ${toneClass}` : `cta-open cta-split ${toneClass}`
+      return h('section', { class: open }, [
         h('div', { class: 'wrap' }, [
-          h('h2', String(p.heading ?? '')),
-          p.text ? h('p', String(p.text)) : null,
-          linkButton(p.button as { label: string; href: string } | undefined, bag),
+          h('div', { class: 'cta-copy' }, [
+            h('h2', String(p.heading ?? '')),
+            p.text ? h('p', String(p.text)) : null,
+          ]),
+          button,
         ]),
       ])
+    }
     case 'ButtonGroup': {
       const buttons = Array.isArray(p.buttons) ? p.buttons : []
       const heading = typeof p.heading === 'string' ? p.heading.trim() : ''
@@ -2711,13 +2744,14 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
   const teamCss = doc.blocks.some((block) => block.type === 'Team') ? TEAM_CSS : ''
   const testimonialsCss = doc.blocks.some((block) => block.type === 'Testimonials') ? TESTIMONIALS_CSS : ''
   const timelineCss = doc.blocks.some((block) => block.type === 'Timeline') ? TIMELINE_CSS : ''
+  const ctaLayoutCss = doc.blocks.some((block) => block.type === 'CallToAction' && ctaUsesLayoutSheet(block.props as Record<string, unknown>)) ? CTA_LAYOUT_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2728,7 +2762,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

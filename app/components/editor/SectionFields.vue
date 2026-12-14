@@ -63,6 +63,12 @@ const QUOTE_LAYOUT_NAMES: Record<string, string> = {
   strip: 'Strip',
 }
 
+const CTA_LAYOUT_NAMES: Record<string, string> = {
+  band: 'Centred band',
+  split: 'Split',
+  panel: 'Inset panel',
+}
+
 function enumOptions(field: FieldSpec) {
   return (field.options ?? []).map((option) => ({
     value: option,
@@ -76,10 +82,11 @@ function optionName(field: FieldSpec, option: string): string {
   if (props.type === 'Stats' && field.name === 'layout') return STATS_LAYOUT_NAMES[option] ?? option
   if (props.type === 'Team' && field.name === 'layout') return TEAM_LAYOUT_NAMES[option] ?? option
   if (props.type === 'Testimonials' && field.name === 'layout') return QUOTE_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'CallToAction' && field.name === 'layout') return CTA_LAYOUT_NAMES[option] ?? option
   return option.replace(/-/g, ' ')
 }
 
-/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, and an empty testimonials layout as Cards. Stored only when changed. */
+/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, an empty testimonials layout as Cards, and an empty call to action layout as Centred band. Stored only when changed. */
 function enumValue(field: FieldSpec): string {
   const value = textValue(field.path)
   if (props.type === 'Hero' && field.name === 'mode' && !value) return 'image'
@@ -88,6 +95,7 @@ function enumValue(field: FieldSpec): string {
   if (props.type === 'Stats' && field.name === 'layout' && !value) return 'boxes'
   if (props.type === 'Team' && field.name === 'layout' && !value) return 'grid'
   if (props.type === 'Testimonials' && field.name === 'layout' && !value) return 'cards'
+  if (props.type === 'CallToAction' && field.name === 'layout' && !value) return 'band'
   return value
 }
 

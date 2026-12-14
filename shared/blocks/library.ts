@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TIMELINE_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -404,11 +404,11 @@ export const CallToAction = defineBlock({
   label: 'Call to action',
   category: 'Calls to action',
   ai: {
-    purpose: 'A mid-page or closing ask with a button.',
-    useWhen: 'People should donate, sign up or follow a link. On a campaign, use this as the closing ask after the donation form.',
+    purpose: 'A mid-page or closing ask with a button: a centred band, a compact split, or an inset panel.',
+    useWhen: 'People should donate, sign up or follow a link. On a campaign, use this as the closing ask after the donation form. band for a centred close, split for the heading beside the button, panel for an inset card.',
     pairsWith: ['DonationEmbed', 'Hero', 'ImpactTiers', 'TrustStrip'],
-    avoidWhen: 'A second identical button would only repeat the form with no extra line of encouragement.',
-    fields: 'heading, optional text, button label and href, tone from the brand pack.',
+    avoidWhen: 'A second identical button would only repeat the form with no extra line of encouragement. Do not use the same layout as the section just before this one.',
+    fields: 'heading, optional text, button label and href, tone from the brand pack. layout is band (centred, the default; leave it out and the page stays as it is), split (the heading beside the button, for a service or an about page) or panel (an inset card, for the end of a story or a prices page). The button stays 48px and the heading stays h2.',
     good: {
       note: 'A short closing ask after the donation form, pointing at the same #donate anchor.',
       props: { heading: 'Help us this winter', text: 'Every blanket and meal is paid for by people like you.', button: { label: 'Donate', href: '#donate' } },
@@ -418,7 +418,16 @@ export const CallToAction = defineBlock({
       props: { heading: 'Donate', button: { label: 'Donate', href: '#donate' } },
     },
   },
-  props: z.object({ heading: text({ max: 80, required: true }), text: text({ max: 240 }), button: linkRef, tone: tone.default('accent') }).strict(),
+  props: z
+    .object({
+      heading: text({ max: 80, required: true }),
+      /** band is today's centred band. split puts the heading beside the button. panel is an inset card. */
+      layout: z.enum(CTA_LAYOUTS).default('band'),
+      text: text({ max: 240 }),
+      button: linkRef,
+      tone: tone.default('accent'),
+    })
+    .strict(),
   headingProps: ['heading'],
   sample: { heading: 'Help us this winter', button: { label: 'Donate', href: '#donate' } },
 })
