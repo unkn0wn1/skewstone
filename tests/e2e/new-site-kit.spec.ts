@@ -24,7 +24,7 @@ test('New site offers a kit', async ({ page }) => {
   const picker = page.getByTestId('kit-picker')
   await expect(picker.getByRole('radio', { name: 'Empty site' })).toBeChecked()
   const lumenvale = page.getByTestId('kit-card-lumenvale')
-  await expect(lumenvale.getByTestId('kit-swatch-accent')).toHaveCSS('background-color', 'rgb(11, 93, 115)')
+  await expect(lumenvale.getByTestId('kit-swatch-accent')).toHaveCSS('background-color', 'rgb(12, 92, 102)')
   expect(await serious(page, '[data-testid="kit-picker"]')).toBe('')
 
   await lumenvale.getByRole('radio').check()

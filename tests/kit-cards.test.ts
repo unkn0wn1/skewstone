@@ -14,7 +14,7 @@ describe('kit previews', () => {
     })
     expect(cards[1]).toMatchObject({
       accent: SITE_KITS.lumenvale.look.brand.tokens.accent,
-      font: null,
+      font: 'Manrope',
     })
     expect(cards[2]).toMatchObject({
       label: SITE_KITS.haven.label,

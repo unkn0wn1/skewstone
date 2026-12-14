@@ -28,11 +28,14 @@ The format is version 1 (`version: 1`). A kit is data.
 `look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside's brand
 and these defaults are Haven's object: the default theme, Haven's colours, shape and type, plain numbers, a feature
 testimonial, and an accent call to action. Pages stay Riverside's. The header stays simple, with Give food, because
-Haven's button points at `/give`, a page this site does not publish. The footer keeps the pantry's address. Lumenvale leaves defaults empty. Haven
-sets the same defaults on its own pages. Atelier sets a text hero, overlay cards in two columns, a columns gallery, a
-split call to action, and a testimonial strip. A default names the type's own fields and, laid over the type's sample,
-passes its schema. The Cards sample includes the same sample photo the builder preview already draws, so an overlay
-default passes that check. Ledger sets the layouts its pages use. Haven uses the default theme, with its own shape.
+Haven's button points at `/give`, a page this site does not publish. The footer keeps the pantry's address. Lumenvale
+uses Ledger's brand, theme and defaults: the object in `shared/kits/lumenvale.ts` is Ledger's look, not a copy of the
+colours and layouts. Its pages, pictures, header and footer stay Lumenvale's, so a section already on the site keeps
+its own layout. Haven sets the same defaults on its own pages. Atelier sets a text hero, overlay cards in two columns,
+a columns gallery, a split call to action, and a testimonial strip. A default names the type's own fields and, laid
+over the type's sample, passes its schema. The Cards sample includes the same sample photo the builder preview already
+draws, so an overlay default passes that check. Ledger sets the layouts its pages use. Haven uses the default theme,
+with its own shape.
 
 ## Pictures
 
@@ -185,7 +188,7 @@ It does not replace that check, and the quality publish of a kit still passes th
 
 ## Published-site quality
 
-CI checks the published pages of the seeded Riverside demo, the default-theme Lumenvale site, and every other kit in
+CI checks the published pages of the seeded Riverside demo, the Lumenvale site (Lumenvale's pages with Ledger's look, on the default theme), and every other kit in
 `SITE_KITS`. `scripts/site-quality-serve.ts` publishes the starters, serves each site on a port it assigns, and writes
 `.data/site-quality/manifest.json` (`kit`, `origin`, `paths`, `lighthouse`). The published-page axe run reads
 `paths`. Lighthouse reads `lighthouse`. For a starter the two lists are the same. Both come from the kit.
