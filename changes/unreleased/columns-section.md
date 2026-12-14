@@ -1,0 +1,1 @@
+- **Columns section, proposed.** [ADR 0034](docs/decisions/0034-columns-section.md) specifies one section with two to four columns at preset ratios, ordinary sections inside each column, and a reading-order stack on a narrow screen. Nothing in the editor or the published HTML changes yet.

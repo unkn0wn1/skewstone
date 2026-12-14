@@ -22,5 +22,5 @@ The first editor sketch had four regions (block panel, canvas, properties under 
 ## Consequences
 
 - The canvas can show a true desktop width on a normal laptop.
-- Flat sections keep the editor, the diff, the AI tools and the renderer simple. Nested layouts can come later behind a schema version bump.
+- Flat sections keep the editor, the diff, the AI tools and the renderer simple. Nested layouts can come later behind a schema version bump. A Columns section, proposed in [0034](0034-columns-section.md), keeps the page list flat: the nesting sits in that one block's props, and the page `schemaVersion` stays 1.
 - Inline editing makes "fix a typo" a few seconds' job, at the cost of some editor complexity.
