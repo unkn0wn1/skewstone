@@ -1,11 +1,13 @@
-// ADR 0029: update_user and set_agents_paused are snapshot-undoable.
+// Access settings (users, roles, the operator flag, invites and tokens) are not undoable: they get an audit trail instead.
+// Site content keeps its undo. A change recorded before this rule (a snapshot row) is refused cleanly when someone tries to undo it.
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { changes, users } from '../server/db/schema'
+import { auditEvents, changes, users } from '../server/db/schema'
 import { accessOf } from '../server/services/people-access'
 import { agentsPaused } from '../server/services/agent/tokens'
-import { callOperation, world } from './agent-helpers'
+import { callOperation, code, world } from './agent-helpers'
 import { invoke, guiPrincipal } from '../server/services/agent/operations'
+import type { ServiceCtx } from '../server/services/context'
 
 const REASON = 'The owner asked for this in the chat.'
 
@@ -13,56 +15,93 @@ afterEach(() => {
   delete process.env.SITEBUILDER_SECRET_KEY
 })
 
-function lastSnapshot(ctx: Parameters<typeof callOperation>[0], op: string) {
-  return ctx.db
+const snapshotsFor = (ctx: ServiceCtx, op: string) =>
+  ctx.db
     .select()
     .from(changes)
     .where(eq(changes.kind, 'snapshot'))
     .all()
     .filter((r) => (r.snapshot as { op?: string } | null)?.op === op)
-    .at(-1)!
+
+/** A snapshot row as an older version wrote it, so undoing it can be tried. */
+function oldSnapshot(w: Awaited<ReturnType<typeof world>>, op: string, before: unknown, input: unknown) {
+  const id = 'chg_old_' + op
+  const now = w.ctx.now().toISOString()
+  w.ctx.db
+    .insert(changes)
+    .values({
+      id,
+      siteId: w.ctx.siteId,
+      tokenId: w.tokenId,
+      sessionId: null,
+      ownerUserId: w.admin.id,
+      kind: 'snapshot',
+      title: op,
+      reason: REASON,
+      status: 'published',
+      targets: [],
+      snapshot: { op, input, before },
+      undoOf: null,
+      createdAt: now,
+      updatedAt: now,
+      appliedAt: now,
+      publishedAt: now,
+    })
+    .run()
+  return id
 }
 
-describe('users and access undo (ADR 0029)', () => {
-  it('MCP: update_user then undo_change restores prior role', async () => {
+describe('access settings are not undoable', () => {
+  it('MCP: update_user records no undo snapshot, and undoing an older one is refused with nothing changed', async () => {
     const w = await world()
-    expect(accessOf(w.ctx, w.editor.id)!.role).toBe('editor')
     callOperation(w.ctx, w.agent, 'update_user', { user_id: w.editor.id, role: 'publisher', reason: REASON })
     expect(accessOf(w.ctx, w.editor.id)!.role).toBe('publisher')
-    const row = lastSnapshot(w.ctx, 'update_user')
-    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: row.id, reason: 'Put the role back.' })
-    expect(accessOf(w.ctx, w.editor.id)!.role).toBe('editor')
-    expect(w.ctx.db.select().from(changes).where(eq(changes.id, row.id)).get()!.status).toBe('undone')
+    expect(snapshotsFor(w.ctx, 'update_user')).toHaveLength(0)
+
+    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'editor', isOperator: false, status: 'active' }, { user_id: w.editor.id })
+    let message = ''
+    try {
+      await callOperation(w.ctx, w.agent, 'undo_change', { change_id: id, reason: 'Put the role back.' })
+    } catch (e) {
+      message = (e as Error).message
+    }
+    expect(message).toMatch(/cannot be undone/)
+    expect(message).toMatch(/audit log/)
+    expect(accessOf(w.ctx, w.editor.id)!.role).toBe('publisher')
+    expect(w.ctx.db.select().from(changes).where(eq(changes.id, id)).get()!.status).toBe('published')
   })
 
-  it('GUI: update_user deactivate then admin undo restores active', async () => {
+  it('GUI: undoing an older update_user change from the admin changes list is refused with nothing changed', async () => {
     const w = await world()
-    expect(w.ctx.db.select().from(users).where(eq(users.id, w.publisher.id)).get()!.status).toBe('active')
     invoke(w.ctx, guiPrincipal(w.admin), 'update_user', { user_id: w.publisher.id, status: 'deactivated' })
     expect(w.ctx.db.select().from(users).where(eq(users.id, w.publisher.id)).get()!.status).toBe('deactivated')
-    const row = lastSnapshot(w.ctx, 'update_user')
-    expect(row.tokenId).toBeNull()
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Bring them back.' })
-    expect(w.ctx.db.select().from(users).where(eq(users.id, w.publisher.id)).get()!.status).toBe('active')
+    expect(snapshotsFor(w.ctx, 'update_user')).toHaveLength(0)
+    const id = oldSnapshot(w, 'update_user', { userId: w.publisher.id, role: 'publisher', isOperator: false, status: 'active' }, { user_id: w.publisher.id })
+    expect(await code(() => invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: id, reason: 'Bring them back.' }))).toBe('invalid_state')
+    expect(w.ctx.db.select().from(users).where(eq(users.id, w.publisher.id)).get()!.status).toBe('deactivated')
+    expect(w.ctx.db.select().from(changes).where(eq(changes.id, id)).get()!.status).toBe('published')
   })
 
-  it('MCP: set_agents_paused then undo_change restores prior kill switch', async () => {
+  it('invite_user, update_token and set_agents_paused record no undo snapshot', async () => {
     const w = await world()
-    expect(agentsPaused(w.ctx)).toBe(false)
-    callOperation(w.ctx, w.agent, 'set_agents_paused', { paused: true, reason: REASON })
-    expect(agentsPaused(w.ctx)).toBe(true)
-    const row = lastSnapshot(w.ctx, 'set_agents_paused')
-    // A paused kill switch blocks agent calls; undo via admin GUI principal instead.
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Resume agents.' })
-    expect(agentsPaused(w.ctx)).toBe(false)
-  })
-
-  it('GUI: set_agents_paused then admin undo restores prior value', async () => {
-    const w = await world()
+    callOperation(w.ctx, w.agent, 'invite_user', { email: 'new@example.org', name: 'New', role: 'editor', reason: REASON })
+    expect(snapshotsFor(w.ctx, 'invite_user')).toHaveLength(0)
     invoke(w.ctx, guiPrincipal(w.admin), 'set_agents_paused', { paused: true })
     expect(agentsPaused(w.ctx)).toBe(true)
-    const row = lastSnapshot(w.ctx, 'set_agents_paused')
-    await invoke(w.ctx, guiPrincipal(w.admin), 'admin_undo_agent_change', { change_id: row.id, reason: 'Clear the pause.' })
-    expect(agentsPaused(w.ctx)).toBe(false)
+    expect(snapshotsFor(w.ctx, 'set_agents_paused')).toHaveLength(0)
+  })
+
+  it('every user change is audited with who, the channel and the token name, never a token secret', async () => {
+    const w = await world()
+    callOperation(w.ctx, w.agent, 'update_user', { user_id: w.editor.id, role: 'publisher', reason: REASON })
+    invoke(w.ctx, guiPrincipal(w.admin), 'update_user', { user_id: w.editor.id, role: 'editor' })
+    const rows = w.ctx.db.select().from(auditEvents).all().filter((r) => r.action === 'user.updated' && r.targetId === w.editor.id)
+    expect(rows).toHaveLength(2)
+    const byAgent = rows.find((r) => r.actorType === 'agent')!
+    expect(byAgent.actorId).toBe(w.admin.id)
+    expect(byAgent.details).toMatchObject({ agent: { tokenId: w.tokenId, tokenName: 'Claude at 3am' } })
+    const byGui = rows.find((r) => r.actorType === 'user')!
+    expect(byGui.actorId).toBe(w.admin.id)
+    expect(JSON.stringify(rows)).not.toContain(w.secret)
   })
 })

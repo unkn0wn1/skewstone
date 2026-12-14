@@ -136,7 +136,12 @@ export async function undoSnapshotChange(
   const envelope = row.snapshot as SnapshotEnvelope | null
   if (!envelope || typeof envelope.op !== 'string') throw new AppError('invalid_state', `Change ${row.id} has no snapshot payload.`)
   const o = resolveSnapshotOp(envelope.op)
-  if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
+  if (!o || o.level === 'read' || o.undo?.kind !== 'snapshot') {
+    if (o?.undo?.kind === 'exempt') {
+      throw new AppError('invalid_state', `Change ${row.id} (${envelope.op}) cannot be undone: ${o.undo.reason} Nothing was changed.`)
+    }
+    throw new AppError('invalid_state', `Cannot restore op "${envelope.op}".`)
+  }
   // Re-authorize as the original write: owning the change / calling undo_change is not enough.
   assertMayUndoSnapshotOp(envelope.op, input.actor, input.agent)
   const undo = o.undo
