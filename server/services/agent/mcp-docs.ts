@@ -490,7 +490,7 @@ edit_brand sets shape, then publish_brand. Leave it unset and the CSS is unchang
 - headings: ${SHAPE_HEADINGS.join(', ')}. A rule is written only when this is not heavy. caps is CSS uppercase; the stored words stay.
 - images: ${SHAPE_IMAGES.join(', ')}. framed adds a border and shadow on split, figure, gallery and before-and-after photos.
 
-When shape is set, showcase leaves out its :root block and these values win. Site CSS is later, so a :root rule in customCss overrides a variable.
+The showcase theme does not set radii, type scale, spacing or shadow. The showcase shape does: round corners, pill controls, a lifted shadow, airy sections, display type, heavy headings and plain photos. New heroes start at medium and new numbers start plain. edit_brand and set_component_style write that, in the builder and for an agent. A leading :root on the showcase sheet, if one is added, is still left out when a shape is set. Site CSS is later, so a :root rule in customCss overrides a variable.
 
 ## Fonts
 

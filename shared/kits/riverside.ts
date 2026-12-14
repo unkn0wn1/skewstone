@@ -1,4 +1,5 @@
 // Riverside Community Pantry, the public demo's charity site. The words and photos moved here from the seed.
+import { SHOWCASE_DEFAULTS, SHOWCASE_SHAPE } from '../showcase-look'
 import { textDoc } from './text'
 
 const sampleAlt = 'Sample photo for the Skewstone demo, not a real pantry volunteer.'
@@ -55,6 +56,7 @@ export const riverside = {
         heading: '"Source Serif 4", Georgia, "Times New Roman", serif',
         hosted: ['source-serif-4'],
       },
+      shape: SHOWCASE_SHAPE,
       theme: 'showcase' as const,
       menuStyle: 'simple' as const,
       customCss: ':root{--font-serif:Georgia, "Times New Roman", serif}\n',
@@ -82,7 +84,7 @@ export const riverside = {
       linksMenuKey: 'main',
       legalText: 'A fictional charity for the Skewstone public demo. Not a real organisation.',
     },
-    defaults: {},
+    defaults: SHOWCASE_DEFAULTS,
   },
   content: {
     settings: { seo: indexingOff },
@@ -123,6 +125,7 @@ export const riverside = {
             type: 'Stats',
             props: {
               heading: 'A week at the pantry (sample figures)',
+              layout: 'plain',
               background: 'warm',
               items: [
                 { value: '40+', label: 'bags packed in a typical week' },
@@ -174,7 +177,7 @@ export const riverside = {
         pageType: 'standard',
         seo: { description: 'Who runs the fictional Riverside Community Pantry, and how food reaches 18 Harbour Lane. A sample page from the Skewstone demo.' },
         sections: [
-          { type: 'Hero', props: { heading: 'About the pantry', subheading: 'A group of neighbours, a door on Harbour Lane, and a lot of tins.', image: shot('volunteers'), tone: 'primary', mode: 'image' } },
+          { type: 'Hero', props: { heading: 'About the pantry', subheading: 'A group of neighbours, a door on Harbour Lane, and a lot of tins.', image: shot('volunteers'), tone: 'primary', mode: 'image', size: 'medium' } },
           {
             type: 'TextAndImage',
             props: {
@@ -219,7 +222,7 @@ export const riverside = {
         pageType: 'standard',
         seo: { description: 'Opening times and what to bring to the fictional Riverside Community Pantry. No referral needed. A sample page from the Skewstone demo.' },
         sections: [
-          { type: 'Hero', props: { heading: 'Get food', subheading: 'Weekday afternoons at 18 Harbour Lane. Bring a bag. No referral needed.', image: shot('produce'), tone: 'primary', mode: 'image' } },
+          { type: 'Hero', props: { heading: 'Get food', subheading: 'Weekday afternoons at 18 Harbour Lane. Bring a bag. No referral needed.', image: shot('produce'), tone: 'primary', mode: 'image', size: 'medium' } },
           {
             type: 'TextAndImage',
             props: {
@@ -252,7 +255,7 @@ export const riverside = {
         pageType: 'standard',
         seo: { description: 'Leave food at 18 Harbour Lane or give money through the pantry form. Sample amounts on a demo page built with Skewstone.' },
         sections: [
-          { type: 'Hero', props: { heading: 'Give food', subheading: 'Tins on the shelf or a gift to the pantry. Both land the same week.', image: shot('greens'), cta: { label: 'Give a gift', href: '#donate' }, tone: 'primary', mode: 'image' } },
+          { type: 'Hero', props: { heading: 'Give food', subheading: 'Tins on the shelf or a gift to the pantry. Both land the same week.', image: shot('greens'), cta: { label: 'Give a gift', href: '#donate' }, tone: 'primary', mode: 'image', size: 'medium' } },
           {
             type: 'TextAndImage',
             props: {
@@ -287,7 +290,7 @@ export const riverside = {
         pageType: 'story',
         seo: { description: 'A sample week at the fictional Riverside Community Pantry, told in photographs. A story page from the Skewstone demo.' },
         sections: [
-          { type: 'Hero', props: { heading: 'Stories from the pantry', subheading: 'A sample week on Harbour Lane, told in photographs.', image: shot('market'), tone: 'primary', mode: 'image' } },
+          { type: 'Hero', props: { heading: 'Stories from the pantry', subheading: 'A sample week on Harbour Lane, told in photographs.', image: shot('market'), tone: 'primary', mode: 'image', size: 'medium' } },
           { type: 'RichText', props: { content: textDoc(['These notes are a sample week at the fictional pantry, written so the demo can show a story page, a before-and-after pair, and photographs.', 'Nothing here describes a real delivery or a real household.']) } },
           {
             type: 'StoryBeforeAfter',
