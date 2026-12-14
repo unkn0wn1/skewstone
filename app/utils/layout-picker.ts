@@ -55,6 +55,7 @@ const LAYOUT_SCHEMATICS: Record<string, readonly LayoutMark[]> = {
   columns: [rect(2, 8, 8, 11), rect(12, 2, 8, 17), rect(22, 5, 8, 14)],
   picker: [rect(6, 1, 20, 5), rect(6, 7.5, 20, 5, true), rect(6, 14, 20, 5)],
   list: [circle(4, 4, 2), rect(8, 3, 16, 2, true), circle(4, 10, 2), rect(8, 9, 18, 2, true), circle(4, 16, 2), rect(8, 15, 12, 2, true)],
+  plans: [rect(1, 4, 9, 14), rect(11.5, 2, 9, 16), rect(22, 4, 9, 14), rect(13.5, 5, 5, 2, true)],
   names: [rect(2, 3, 16, 2, true), rect(2, 9, 22, 2, true), rect(2, 15, 12, 2, true)],
   feature: [rect(2, 1, 28, 18), rect(6, 5, 14, 2, true), rect(6, 9, 18, 2, true), rect(6, 13, 10, 2, true)],
   strip: [rect(1, 5, 9, 10), rect(11.5, 5, 9, 10), rect(22, 5, 9, 10)],

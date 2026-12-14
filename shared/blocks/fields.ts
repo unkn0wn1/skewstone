@@ -93,6 +93,12 @@ function labelize(name: string): string {
     logos: 'Logos',
     greyscale: 'Greyscale',
     note: 'Note',
+    price: 'Price',
+    period: 'Period',
+    features: 'Features',
+    feature: 'Feature',
+    highlight: 'Highlighted',
+    tag: 'Tag',
     matched: 'Matched',
     donors: 'Donors',
     matchCap: 'Match fund cap',
@@ -186,11 +192,12 @@ function describe(schema: Zodish, name: string, path: string): FieldSpec {
   if (type === 'array' && inner.def.element) {
     const el = unwrap(inner.def.element).schema
     const max = maxOf(inner)
+    const itemName = name === 'features' ? 'feature' : 'item'
     return {
       ...base,
       kind: 'list',
       ...(max !== undefined ? { max } : {}),
-      item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element, 'item', `${path}[]`)],
+      item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element, itemName, `${path}[]`)],
     }
   }
   if (type === 'object') return { ...base, kind: 'object', fields: describeObject(inner, path) }

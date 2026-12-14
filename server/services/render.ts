@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -1326,6 +1326,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderTestimonials(block.id, p, site, bag)
     case 'Timeline':
       return renderTimeline(block.id, p, bag)
+    case 'Pricing':
+      return renderPricing(block.id, p, bag)
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -1393,6 +1395,71 @@ function tierGiveAttrs(item: TierItem, className: string): Record<string, string
   if (prefill.frequency) attrs['data-donate-frequency'] = prefill.frequency
   if (prefill.label) attrs['data-donate-label'] = prefill.label
   return attrs
+}
+
+interface PricingItem {
+  name?: unknown
+  price?: unknown
+  period?: unknown
+  note?: unknown
+  features?: unknown
+  cta?: unknown
+  highlight?: unknown
+  tag?: unknown
+}
+
+function pricingText(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/** True when a Pricing section uses `.sk-list`: the price list, or any plan with features. */
+export function pricingUsesPrimitives(props: Record<string, unknown>): boolean {
+  if (props.layout === 'list') return true
+  const items = Array.isArray(props.items) ? (props.items as PricingItem[]) : []
+  return items.some((item) => {
+    const features = item?.features
+    return Array.isArray(features) && features.some((feature) => pricingText(feature).trim())
+  })
+}
+
+/** Plans reuse `.tiers` and `.tier`. A list is that grid plus `.sk-list` (one column, no gap).
+ *  The containers are divs, the same way card rows carry `.sk-list`: a ul would need its own margin and marker reset.
+ *  `role="list"` keeps them list items. The price string is rendered as given. */
+function renderPricing(blockId: string, p: Record<string, unknown>, bag: Collector): VNode {
+  const layout = p.layout === 'list' ? 'list' : 'plans'
+  const items = Array.isArray(p.items) ? (p.items as PricingItem[]) : []
+  const heading = pricingText(p.heading).trim()
+  const intro = pricingText(p.intro).trim()
+  const headingId = heading ? `${blockId}-heading` : undefined
+  const listClass = layout === 'list' ? 'tiers price-list sk-list' : items.length === 4 ? 'tiers price-plans price-four' : 'tiers price-plans'
+  const rows = items.map((item) => {
+    const tag = pricingText(item.tag).trim()
+    const features = Array.isArray(item.features) ? item.features.map(pricingText).filter((feature) => feature.trim()) : []
+    const mark = item.highlight === true ? ' price-mark' : ''
+    const featureList = features.length
+      ? h('div', { class: 'tiers price-features sk-list', role: 'list' }, features.map((feature) => h('div', { class: 'price-feature', role: 'listitem' }, feature)))
+      : null
+    const body = [
+      tag ? h('p', { class: 'eyebrow' }, tag) : null,
+      h('h3', pricingText(item.name)),
+      h('p', { class: 'tier-amount' }, pricingText(item.price)),
+      pricingText(item.period).trim() ? h('p', { class: 'price-period' }, pricingText(item.period)) : null,
+      pricingText(item.note).trim() ? h('p', { class: 'price-note' }, pricingText(item.note)) : null,
+      featureList,
+      linkButton(asLink(item.cta), bag),
+    ]
+    if (layout === 'list') return h('div', { class: `price-row${mark}`, role: 'listitem' }, body)
+    return h('article', { class: `tier${mark}`, role: 'listitem' }, [h('div', { class: 'tier-body' }, body)])
+  })
+  return wrapSection(
+    [
+      heading ? h('h2', { id: headingId }, heading) : null,
+      intro ? h('p', { class: 'lede' }, intro) : null,
+      h('div', { class: listClass, role: 'list', ...(headingId ? { 'aria-labelledby': headingId } : {}) }, rows),
+    ],
+    p,
+    ' price',
+  )
 }
 
 function renderImpactTiers(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
@@ -2802,7 +2869,7 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) || (block.type === 'Pricing' && pricingUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
@@ -2813,6 +2880,7 @@ export async function renderPageHtml(input: {
   const galleryLayoutCss = doc.blocks.some((block) => block.type === 'Gallery' && galleryUsesLayoutSheet(block.props as Record<string, unknown>)) ? GALLERY_LAYOUT_CSS : ''
   const textImageCss = doc.blocks.some((block) => block.type === 'TextAndImage' && textImageUsesStyleSheet(block.props as Record<string, unknown>)) ? TEXT_IMAGE_STYLE_CSS : ''
   const faqColumnsCss = doc.blocks.some((block) => block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) ? FAQ_COLUMNS_CSS : ''
+  const pricingCss = doc.blocks.some((block) => block.type === 'Pricing') ? PRICING_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2823,7 +2891,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + pricingCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

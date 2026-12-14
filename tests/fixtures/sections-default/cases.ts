@@ -423,4 +423,27 @@ export const TEXT_IMAGE_STYLE_CASES: SectionCase[] = [
   { name: 'text-image-overlap', doc: textImagePage('b_tioverlap', { ...textImageSample, style: 'overlap' }), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES, ...TEXT_IMAGE_STYLE_CASES]
+const planItems = [
+  { name: 'Consultation', price: '£120 including VAT', period: 'an hour', note: 'Weekdays' },
+  { name: 'Retainer', price: '£49 a month', tag: 'Most booked', highlight: true, features: ['One return visit'], cta: { label: 'Book', href: '/contact' } },
+]
+
+const listItems = [
+  { name: 'Consultation', price: '£120 including VAT', period: 'an hour' },
+  { name: 'Follow-up', price: '£75 including VAT' },
+  { name: 'Letter', price: '£40 including VAT', note: 'Posted the same week' },
+]
+
+function pricingPage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'Pricing', v: 1, props }]
+  return doc
+}
+
+/** One page per pricing layout. Pricing is not in the all-blocks golden. */
+export const PRICING_CASES: SectionCase[] = [
+  { name: 'pricing-plans', doc: pricingPage('b_priceplans', { heading: 'Fees', intro: 'Prices as given.', layout: 'plans', items: planItems }), site: sectionSite() },
+  { name: 'pricing-list', doc: pricingPage('b_pricelist', { heading: 'Fees', layout: 'list', items: listItems }), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES, ...TEXT_IMAGE_STYLE_CASES, ...PRICING_CASES]

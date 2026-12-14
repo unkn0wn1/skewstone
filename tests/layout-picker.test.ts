@@ -27,7 +27,7 @@ describe('layout picker', () => {
       return field ? [{ type: block.type, field }] : []
     })
     expect(layouts.map((row) => row.type).sort()).toEqual(
-      ['CallToAction', 'CardGrid', 'FAQ', 'Gallery', 'Hero', 'ImpactTiers', 'Stats', 'Team', 'Testimonials', 'TextAndImage', 'Timeline'].sort(),
+      ['CallToAction', 'CardGrid', 'FAQ', 'Gallery', 'Hero', 'ImpactTiers', 'Pricing', 'Stats', 'Team', 'Testimonials', 'TextAndImage', 'Timeline'].sort(),
     )
 
     for (const { type, field } of layouts) {
