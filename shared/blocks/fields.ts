@@ -103,6 +103,12 @@ function labelize(name: string): string {
     other: 'Other amount',
     smallPrint: 'Small print',
     prefillClientReference: 'Add the page address for Stripe',
+    people: 'People',
+    name: 'Name',
+    role: 'Role',
+    bio: 'Bio',
+    photo: 'Photo',
+    link: 'Link',
   }
   return words[name] ?? name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())
 }

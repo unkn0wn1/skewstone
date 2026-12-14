@@ -7,7 +7,7 @@ import { sanitizeBadgeHtml } from '../badge-html'
 import { defineBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
-import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS } from '../theme-css'
+import { CARD_COLUMNS, CARD_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS } from '../theme-css'
 
 export const SAMPLE_MEDIA_ID = 'med_00000000000000000000000001'
 export const SAMPLE_VIDEO_ID = 'med_00000000000000000000000002'
@@ -1194,7 +1194,46 @@ export const Spacer = defineBlock({
   sample: { space: 'small' },
 })
 
-export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud]
+export const Team = defineBlock({
+  type: 'Team',
+  version: 1,
+  label: 'Team',
+  category: 'Lists',
+  ai: {
+    purpose: 'A list of real people, with photos and short bios or as names only.',
+    useWhen: 'The person named real people to show: staff on a grid, a short directory as a list, or trustees as names.',
+    avoidWhen: 'You would have to invent a person. Only include people the person named. Do not repeat this layout in the next section.',
+    pairsWith: ['Hero', 'RichText', 'CallToAction'],
+    fields: 'optional heading and introduction. layout is grid (photos, names, roles and bios; the default), list (a directory with a small photo) or names (names and roles only; photos and bios stay stored and are not shown). people is 1 to 24: name (required), optional role, optional photo, optional bio under 280 characters, optional link (the same label and address as other links). Only name real people the person named.',
+    good: { props: { heading: 'The team', layout: 'grid', people: [{ name: 'Alex', role: 'Coordinator', photo: { media: SAMPLE_MEDIA_ID, alt: 'Alex at the door' } }] }, note: 'Real people the person named, each with the role they actually have.' },
+    bad: { props: { people: [{ name: '' }] }, note: 'Invented names, or a person with no name.' },
+  },
+  props: z.object({
+    heading: text({ max: 80 }),
+    intro: text({ max: 240 }),
+    layout: z.enum(TEAM_LAYOUTS).default('grid'),
+    people: z.array(z.object({
+      name: text({ max: 80, required: true }),
+      role: text({ max: 80 }),
+      photo: imageRef.optional(),
+      bio: text({ max: 280 }),
+      link: linkRef.optional(),
+    }).strict()).min(1, 'Add at least one person.').max(24, 'Show at most 24 people.'),
+    background: sectionBackground,
+  }).strict(),
+  imageSlots: { 'people.photo': { width: 640, height: 640 } },
+  headingProps: ['heading'],
+  sample: {
+    heading: 'The team',
+    intro: 'Replace these names with the real people.',
+    people: [
+      { name: 'Alex', role: 'Coordinator', bio: 'Opens the door on weekday afternoons.', photo: { media: SAMPLE_MEDIA_ID, alt: 'Alex at the door' } },
+      { name: 'Sam', role: 'Volunteer', bio: 'Packs bags after a delivery.' },
+    ],
+  },
+})
+
+export const STARTER_BLOCKS = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team]
 
 /** Every core block: the starter library, Stripe donation links, Custom HTML, the divider and spacer, and the button group. */
 export const CORE_BLOCKS = [...STARTER_BLOCKS, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup]

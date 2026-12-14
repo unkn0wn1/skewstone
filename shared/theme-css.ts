@@ -883,6 +883,33 @@ export const CARD_LAYOUT_CSS = `
 .card-label{margin:0 0 .4rem}
 `
 
+/** Team composition. `grid` is the boxed portrait grid. The sheet below is emitted whenever a page has a Team. */
+export const TEAM_LAYOUTS = ['grid', 'list', 'names'] as const
+export type TeamLayout = (typeof TEAM_LAYOUTS)[number]
+
+/** Grid, list and names. Appended only when a page has a Team.
+ *  Square photos, round portraits and the single column are the sk-r1, sk-avatar and sk-list primitives.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector. Tokens only. */
+export const TEAM_CSS = `
+:where(.team) h3{margin:0 0 .15rem;font-size:clamp(20px,2.2vw,24px)}
+:where(.team) .eyebrow{margin:0 0 .4rem}
+:where(.team) .team-bio{margin:0;color:var(--muted)}
+:where(.team) .btn,:where(.team) .btn-link{margin-top:.75rem}
+.team{list-style:none;margin:0;padding:0}
+:where(.team-list) .team-row{display:grid;gap:1rem;align-items:center;padding-block:1rem}
+:where(.team-list) .card-body{padding:0}
+:where(.team-list) .team-row-photo{grid-template-columns:4.5rem minmax(0,1fr)}
+:where(.team-list) .sk-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.team-names{list-style:none;margin:0;padding:0;display:grid;gap:.75rem 2rem}
+:where(.team-names) li{margin:0}
+.team-name{margin:0;font-weight:800}
+.team-role{margin:0;color:var(--muted)}
+@media (min-width:700px){
+.team-names{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+`
+
 type Rgb = [number, number, number]
 
 const HEX_COLOUR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
