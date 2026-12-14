@@ -41,6 +41,8 @@ The speed advisor in the builder uses the same numbers, so what CI enforces on s
 
 The style block on a published page is capped at 124,190 bytes (`STYLE_MAX_BYTES` in `shared/css/limits.ts`). That number is the sum of the named allowances. The showcase theme layer is 4,082 bytes of source and 4,027 after the sanitiser, and `THEME_LAYER_CSS_MAX_BYTES` is that 4,027 with no spare. The block allowance stays 27,397. The bytes that left the theme sheet were radii, type scale, spacing and shadow, which are shape tokens, plus a hero height and a numbers layout that already have their own sheets.
 
+`sitebuilder://guide/design` is capped at 8,000 characters (`DESIGN_GUIDE_MAX_CHARS` in `server/services/agent/mcp-docs.ts`). The layouts section is a table generated from each section's schema (`designLayoutCatalogue`). Adding a layout adds the variant's name to that table. It does not raise the cap. The guide is 6,500 characters today.
+
 ## Checks before review
 
 The same checks run in the editor (as warnings while you work), at submit, and on the review screen.

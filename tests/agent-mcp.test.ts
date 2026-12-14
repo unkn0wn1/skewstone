@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { AppError } from '../server/services/errors'
 import { handleRpc, loadTools, parseRpc, toolList, LOAD_TOOLS_MAX_NAMES, type RpcRequest } from '../server/services/agent/mcp'
 import { CORE_MCP_TOOL_NAMES } from '../shared/agent/toolsets'
-import { DESIGN_LAYOUT_LINES, PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS, designGuide } from '../server/services/agent/mcp-docs'
+import { DESIGN_GUIDE_MAX_CHARS, PROMPTS, RECIPES, RESOURCES, SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS_ESSENTIALS, designGuide, designLayoutCatalogue } from '../server/services/agent/mcp-docs'
+import { CORE_BLOCKS } from '../shared/blocks/library'
 import { DEFAULT_TOOL_LIST_TOKENS, AGENT_BUDGET_TOKENS, AGENT_LOAD_BUDGET_TOKENS, AGENT_RULES_MAX_CHARS, MIN_CONTEXT_TOKENS, SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS, TOOL_DESCRIPTION_MAX_CHARS, TOOL_SUMMARY_MAX_BYTES, budgetChars } from '../shared/agent/context-budget'
 import { DESIGN_HINT, getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
@@ -272,14 +274,28 @@ describe('process is hinted to the AI, never enforced', () => {
     const listed = callOperation(w.ctx, w.agent, 'list_components', { detail: 'summary' }) as { note: string }
     expect(listed.note).toBe('Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
     const guide = designGuide()
-    // Plan section 8.2 aimed at about 3,500 characters. Later section PRs add one layout line.
-    // Text and image measured 8,930. FAQ brought it to 9,276. Pricing's two lines bring the guide to 10,038.
-    // 11,000 still stops a runaway page. The agent load budget is the real limit.
-    expect(guide.length).toBeGreaterThan(2_800)
-    expect(guide.length).toBeLessThan(11_000)
-    for (const line of DESIGN_LAYOUT_LINES) {
-      expect(line, line).not.toContain('\n')
-      expect(guide).toContain(`- ${line}`)
+    // designLayoutCatalogue() is the generated table under ## Layouts.
+    // Adding a layout adds the variant name there. It must not raise DESIGN_GUIDE_MAX_CHARS.
+    expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
+    expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
+    // Today's size.
+    expect(guide.length).toBe(6_500)
+    const catalogue = designLayoutCatalogue()
+    expect(guide).toContain(catalogue)
+    expect(guide).toContain('list_components')
+    expect(guide).toContain('fields_guidance')
+    expect(catalogue).toContain('background: card, warm, dark')
+    for (const block of CORE_BLOCKS) {
+      const schema = z.toJSONSchema(block.props, { io: 'input' }) as { properties?: Record<string, { enum?: unknown[]; default?: unknown }> }
+      const props = schema.properties ?? {}
+      const row = catalogue.split('\n').find((line) => line.startsWith(`| ${block.type} |`))
+      for (const key of ['layout', 'style'] as const) {
+        const field = props[key]
+        if (!field?.enum?.every((value) => typeof value === 'string')) continue
+        expect(row, block.type).toBeTruthy()
+        for (const value of field.enum as string[]) expect(row, `${block.type}.${key}`).toContain(value)
+        if (typeof field.default === 'string') expect(row, `${block.type}.${key} default`).toContain(`${field.default} (default)`)
+      }
     }
     for (const key of HOSTED_FONT_KEYS) expect(guide, key).toContain(key)
     expect(guide).toContain(String(HOSTED_FONT_LIMIT))
