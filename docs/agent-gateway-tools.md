@@ -138,7 +138,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`disconnect_google_mail`](#disconnect_google_mail) | site_admin | manage | `POST /agent/v1/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | [`disconnect_xai_login`](#disconnect_xai_login) | site_admin | manage | `POST /agent/v1/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | [`list_users`](#list_users) | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
-| [`invite_user`](#invite_user) | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
+| [`invite_user`](#invite_user) | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
 | [`update_user`](#update_user) | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
 | [`reset_user_totp`](#reset_user_totp) | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | [`list_tokens`](#list_tokens) | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
@@ -2826,7 +2826,7 @@ Example: {}
 
 ## invite_user
 
-**Invite a person and give them a role. They get an invite email, or with `active: true` are active at once.**
+**Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 
@@ -2844,12 +2844,12 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 ### Description sent to the AI
 
 ```text
-Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. Creates the account and emails the invite link (not with `active: true`). Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.
+Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. Undo removes the unaccepted account (via the same deactivate path as update_user) and invalidates the invite link; the email already sent is not recalled. After they accept — or sign in, for an `active: true` account — undo refuses; deactivate with update_user instead. Re-inviting the same email reuses the deactivated row.
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
-Effect: LIVE. The account exists at once and an email is queued. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
+Effect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_users".
-Returns: `user` (id, email, name, role, status).
+Returns: `user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.
 Example: {"email":"sam@example.org","name":"Sam Lee","role":"editor","reason":"The owner asked to add Sam as an editor."}
 ```
 
