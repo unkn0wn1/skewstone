@@ -8771,8 +8771,8 @@
     "/manage/sites/create": {
       "post": {
         "operationId": "create_site",
-        "summary": "Operator only: create a new site.",
-        "description": "Operator only: create a new site. As Settings, Sites: a new empty site, your owner its first admin.\nUse when: An operator asked for a new site.\nNot when: The owner is not an operator (it refuses).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`.\nExample: {\"name\":\"Harbour Trust\",\"reason\":\"The owner asked for a site for the Harbour Trust.\"}",
+        "summary": "Operator only: create a new site, empty or from a kit.",
+        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. Deleting the site is the undo.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -8820,7 +8820,8 @@
         },
         "x-example-input": {
           "name": "Harbour Trust",
-          "reason": "The owner asked for a site for the Harbour Trust."
+          "kit": "lumenvale",
+          "reason": "The owner asked for a Lumenvale site for the Harbour Trust."
         },
         "requestBody": {
           "required": true,
@@ -8840,6 +8841,16 @@
                     "type": "string",
                     "maxLength": 48
                   },
+                  "kit": {
+                    "description": "A site kit. One of: riverside, lumenvale. Leave out for an empty site. riverside and lumenvale are the kit keys.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "content": {
+                    "description": "With a kit, true includes its pages. Omit it for true. false applies only the look: brand, site parts and per-type defaults. Menus that would point at a page are left out.",
+                    "type": "boolean"
+                  },
                   "reason": {
                     "type": "string",
                     "minLength": 5,
@@ -8858,7 +8869,8 @@
               },
               "example": {
                 "name": "Harbour Trust",
-                "reason": "The owner asked for a site for the Harbour Trust."
+                "kit": "lumenvale",
+                "reason": "The owner asked for a Lumenvale site for the Harbour Trust."
               }
             }
           }

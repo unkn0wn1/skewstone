@@ -17,9 +17,13 @@ describe('create-site screen', () => {
     for (const n of ['Harbour Food Bank', 'Café — Ünïcode!', '  --x--  ']) expect(suggestSlug(n)).toBe(siteSlug(n).replace(/^site$/, ''))
   })
   it('posts to the operator-gated sites API', () => {
-    const page = readFileSync('app/pages/settings/sites.vue', 'utf8')
-    expect(page).toContain("api<{ siteId: string; slug: string }>('/sites', { method: 'POST'")
+    const form = readFileSync('app/components/sites/NewSiteForm.vue', 'utf8')
+    expect(form).toContain("api<{ siteId: string; slug: string }>('/sites', {")
+    expect(form).toContain("method: 'POST'")
+    expect(form).toContain('content: includePages.value')
+    expect(readFileSync('app/pages/settings/sites.vue', 'utf8')).toContain('NewSiteForm')
     expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain("'create_site'")
     expect(readFileSync('server/services/multisite/site-admin.ts', 'utf8')).toContain('if (!actor.isOperator)')
   })
 })
+

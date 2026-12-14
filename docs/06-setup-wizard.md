@@ -8,6 +8,8 @@ The output is the **brand pack**: a locked set of choices that editors and the a
 
 ## Step 1: Brand
 
+Kit choice on a single-site first run is not built yet; multisite uses Settings > Sites.
+
 - Organisation name, short description and tone of voice (used by the agent when it writes copy).
 - Logo (SVG preferred) and favicon.
 - Colours: primary, secondary, accent, neutrals. The wizard checks contrast and warns about pairs that fail accessibility checks.

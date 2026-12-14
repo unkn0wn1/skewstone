@@ -114,7 +114,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
-| [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site. |
+| [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | [`agent_presets`](#agent_presets) | site_admin | read | `GET /agent/v1/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |
@@ -2217,7 +2217,7 @@ Example: {}
 
 ## create_site
 
-**Operator only: create a new site.**
+**Operator only: create a new site, empty or from a kit.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 
@@ -2227,18 +2227,21 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 | --- | --- | --- | --- |
 | `name` | string (max 120 chars) | yes | A name, in plain words. |
 | `slug` | string (max 48 chars) | no | Leave out to derive it from the name. |
+| `kit` | string (max 40 chars) | no | A site kit. One of: riverside, lumenvale. Leave out for an empty site. riverside and lumenvale are the kit keys. |
+| `content` | boolean | no | With a kit, true includes its pages. Omit it for true. false applies only the look: brand, site parts and per-type defaults. Menus that would point at a page are left out. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Operator only: create a new site. As Settings, Sites: a new empty site, your owner its first admin.
-Use when: An operator asked for a new site.
-Not when: The owner is not an operator (it refuses).
+Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. Deleting the site is the undo.
+Use when: An operator asked for a new site, or for one that starts from a kit.
+Not when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).
 Effect: LIVE. The site exists at once. Not undoable.
 Who: Draft tokens. Rule action: "operator".
 Returns: `siteId`, `slug`.
-Example: {"name":"Harbour Trust","reason":"The owner asked for a site for the Harbour Trust."}
+Errors: validation_failed: The kit is not one of the kits. The message lists the keys.
+Example: {"name":"Harbour Trust","kit":"lumenvale","reason":"The owner asked for a Lumenvale site for the Harbour Trust."}
 ```
 
 ## write_secret

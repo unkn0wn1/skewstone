@@ -54,6 +54,7 @@ import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
 import { systemStatus } from '../system'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
+import { contentField, kitField } from '../multisite/kit-fields'
 import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
@@ -153,7 +154,7 @@ const I = {
       reason,
     })
     .strict(),
-  createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional().meta({ description: 'Leave out to derive it from the name.' }), reason }).strict(),
+  createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional().meta({ description: 'Leave out to derive it from the name.' }), kit: kitField, content: contentField, reason }).strict(),
   listUsers: none,
   inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
   updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional().meta({ description: 'active or deactivated.' }), reason }).strict(),
@@ -435,13 +436,14 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'create_site', action: 'operator', path: '/manage/sites/create', input: I.createSite,
-    undo: exemptUndo('Provisions a new site; not reversible via undo_change.'),
+    undo: exemptUndo('Provisions a new site; not reversible via undo_change. Deleting the site is the undo.'),
     run: (_ctx, agent, input) => createSiteAs(actorOf(agent), input),
-    summary: 'Operator only: create a new site.',
-    what: 'As Settings, Sites: a new empty site, your owner its first admin.',
-    use: 'An operator asked for a new site.', not: 'The owner is not an operator (it refuses).',
+    summary: 'Operator only: create a new site, empty or from a kit.',
+    what: 'As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. Deleting the site is the undo.',
+    use: 'An operator asked for a new site, or for one that starts from a kit.', not: 'The owner is not an operator (it refuses). An existing site (there is no kit write for one).',
     effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`.',
-    example: { name: 'Harbour Trust', reason: 'The owner asked for a site for the Harbour Trust.' },
+    example: { name: 'Harbour Trust', kit: 'lumenvale', reason: 'The owner asked for a Lumenvale site for the Harbour Trust.' },
+    errors: { validation_failed: 'The kit is not one of the kits. The message lists the keys.' },
   }),
   m({
     name: 'write_secret', action: 'manage_settings', path: '/manage/secrets', input: I.writeSecret,

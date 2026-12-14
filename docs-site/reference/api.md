@@ -81,7 +81,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **158** o
 | `GET` | `/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `POST` | `/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `GET` | `/manage/sites` | List the sites your owner can open, with their role on each. |
-| `POST` | `/manage/sites/create` | Operator only: create a new site. |
+| `POST` | `/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality (tone of voice) the builder assistant uses. |
 | `GET` | `/manage/agent/presets` | List ready-made deny-rule presets and the action vocabulary. |

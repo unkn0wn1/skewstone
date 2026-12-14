@@ -15,6 +15,7 @@ import {
   uploadMedia,
 } from '../media'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
+import { contentField, kitField } from '../multisite/kit-fields'
 import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { installPluginArchive } from '../plugins/install'
 import { publishSitePart } from '../publish-now'
@@ -64,7 +65,7 @@ export const GuiInfraI = {
     })
     .strict(),
   listSites: none,
-  createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional() }).strict(),
+  createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional(), kit: kitField, content: contentField }).strict(),
   listMedia: z
     .object({
       page: z.coerce.number().int().min(1).optional(),

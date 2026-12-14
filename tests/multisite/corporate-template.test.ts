@@ -9,7 +9,7 @@ import { SITE_KITS } from '../../shared/kits'
 import { artworkSvg } from '../../server/services/kit-artwork'
 import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
-import { provisionFromTemplate } from '../../server/services/multisite/site-templates'
+import { provisionFromKit } from '../../server/services/multisite/site-templates'
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -48,7 +48,7 @@ function files(dir: string): string[] {
 
 describe('lumenvale corporate template', () => {
   it('publishes home, about, services, a news listing with dated posts, and contact', async () => {
-    const { siteId } = await provisionFromTemplate(install, pool, target.dir, { template: 'lumenvale', slug: 'lumenvale', adminIdentityId: target.people.admin.id, rootDomain: 'skewstone.example' })
+    const { siteId } = await provisionFromKit(install, pool, target.dir, { kit: 'lumenvale', slug: 'lumenvale', adminIdentityId: target.people.admin.id, rootDomain: 'skewstone.example' })
     pool.close(siteId)
     const paths = v2SitePaths(target.dir, siteId)
     const db = new Database(paths.db, { readonly: true })

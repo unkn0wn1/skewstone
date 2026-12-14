@@ -1,0 +1,20 @@
+// The New site picker reads SITE_KITS. list_site_kits is a separate change and is not used here.
+import { describe, expect, it } from 'vitest'
+import { kitPreviews } from '../app/utils/kit-cards'
+import { SITE_KITS } from '../shared/kits'
+
+describe('kit previews', () => {
+  it('reads the colours and hosted font of each kit', () => {
+    const cards = kitPreviews()
+    expect(cards.map((card) => card.key)).toEqual(['riverside', 'lumenvale'])
+    expect(cards[0]).toMatchObject({
+      label: SITE_KITS.riverside.label,
+      accent: SITE_KITS.riverside.look.brand.tokens.accent,
+      font: 'Source Serif 4',
+    })
+    expect(cards[1]).toMatchObject({
+      accent: SITE_KITS.lumenvale.look.brand.tokens.accent,
+      font: null,
+    })
+  })
+})
