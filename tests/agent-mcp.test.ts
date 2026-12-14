@@ -273,10 +273,10 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(listed.note).toBe('Summary only. Fields marked * are required. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
     const guide = designGuide()
     // Plan section 8.2 aimed at about 3,500 characters. Later section PRs add one layout line.
-    // Gallery layouts measured 8,395. With the three text-and-image lines the guide is 8,930.
-    // 9,000 still stops a runaway page. The agent load budget is the real limit.
+    // Text and image measured 8,930. With the two FAQ lines the guide is 9,276.
+    // 10,000 still stops a runaway page. The agent load budget is the real limit.
     expect(guide.length).toBeGreaterThan(2_800)
-    expect(guide.length).toBeLessThan(9_000)
+    expect(guide.length).toBeLessThan(10_000)
     for (const line of DESIGN_LAYOUT_LINES) {
       expect(line, line).not.toContain('\n')
       expect(guide).toContain(`- ${line}`)

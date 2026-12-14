@@ -1153,6 +1153,23 @@ export const TEXT_IMAGE_STYLE_CSS = `
 }
 `
 
+/** Questions and answers. `accordion` is today's details list. The sheet below is emitted only for columns. */
+export const FAQ_LAYOUTS = ['accordion', 'columns'] as const
+export type FaqLayout = (typeof FAQ_LAYOUTS)[number]
+
+/** Open questions in two columns. Appended only when an FAQ uses columns, so an accordion stays byte-identical.
+ *  The two columns are .sk-c2 from the primitive sheet. This sheet does not repeat that grid.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
+ *  No comma inside :where(), so the canvas scoper can prefix each selector.
+ *  The showcase theme caps .faq at 52rem. Columns lifts that so the pairs use the page width.
+ *  Glass stays on accordion details. Columns is open text, so this sheet adds no card surface. */
+export const FAQ_COLUMNS_CSS = `
+.faq-columns{margin:0;max-width:none;gap:1.75rem clamp(1.5rem,4vw,3.5rem)}
+:where(.faq-columns) > div{min-width:0}
+:where(.faq-columns) dt{margin:0 0 .45rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+:where(.faq-columns) dd{margin:0}
+`
+
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */

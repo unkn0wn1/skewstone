@@ -8,7 +8,7 @@ import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
 import { darkSectionCss } from '#shared/theme-css'
-import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedGalleryLayoutCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedTextImageStyleCss, scopedThermometerCss, scopedTimelineCss } from '../../utils/theme-css'
+import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedFaqColumnsCss, scopedGalleryLayoutCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedTextImageStyleCss, scopedThermometerCss, scopedTimelineCss } from '../../utils/theme-css'
 import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
@@ -206,7 +206,8 @@ function applyCanvasBlockCss(doc: Document) {
   const hasCtaLayout = !!doc.querySelector('.cta-open')
   const hasGalleryLayout = !!doc.querySelector('.gallery-open')
   const hasTextImageStyle = !!doc.querySelector('.split-open')
-  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout || hasPrimitives || hasCardLayout || hasDark || hasStatsLayout || hasTeam || hasQuotes || hasTimeline || hasCtaLayout || hasGalleryLayout || hasTextImageStyle)
+  const hasFaqColumns = !!doc.querySelector('.faq-columns')
+  doc.documentElement.classList.toggle('sb-canvas', hasCarousel || hasThermometer || hasPicker || hasDonate || hasRhythm || hasContact || hasSpace || hasBtnRow || hasLogoCloud || hasHeroLayout || hasPrimitives || hasCardLayout || hasDark || hasStatsLayout || hasTeam || hasQuotes || hasTimeline || hasCtaLayout || hasGalleryLayout || hasTextImageStyle || hasFaqColumns)
   injectScopedSheet(doc, 'data-sb-hero-carousel', hasCarousel, scopedHeroCarouselCss())
   injectScopedSheet(doc, 'data-sb-thermometer', hasThermometer, scopedThermometerCss())
   injectScopedSheet(doc, 'data-sb-picker', hasPicker, scopedPickerCss())
@@ -228,6 +229,7 @@ function applyCanvasBlockCss(doc: Document) {
   injectScopedSheet(doc, 'data-sb-cta-layout', hasCtaLayout, scopedCtaLayoutCss())
   injectScopedSheet(doc, 'data-sb-gallery-layout', hasGalleryLayout, scopedGalleryLayoutCss())
   injectScopedSheet(doc, 'data-sb-text-image', hasTextImageStyle, scopedTextImageStyleCss())
+  injectScopedSheet(doc, 'data-sb-faq-columns', hasFaqColumns, scopedFaqColumnsCss())
 }
 
 /** The brand colours on :root. The dark sheet is generated from these, the same way the published page is. */

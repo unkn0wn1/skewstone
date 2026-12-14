@@ -34,6 +34,7 @@ export const GLASS_HOOKS = {
   Gallery: [{ kind: 'lens', tag: 'picture', parent: 'gallery' }],
   TextAndImage: [{ kind: 'lens', tag: 'picture', within: 'split' }],
   StoryBeforeAfter: [{ kind: 'lens', tag: 'picture', within: 'before-after' }],
+  // Columns is a dl of open text, not details. There is no card surface, so glass does not hook it.
   FAQ: [{ kind: 'card', tag: 'details', parent: 'faq' }],
   'gift-tiers/Tiers': [{ kind: 'card', tag: 'li', within: 'gift-wrap' }],
   'testimonials/Testimonials': [{ kind: 'card', tag: 'li', within: 'testimonials' }],
