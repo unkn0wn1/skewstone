@@ -5,7 +5,7 @@
 - **Supersedes in part:** [ADR 0007](0007-single-site-install.md) ("one site per install", the operator flag on a user row, and "the operator cannot edit or publish content"). The rest of 0007 (Docker Compose install, Cloudflare Access in front of the builder) stands.
 - **Touches:** [0003](0003-static-output.md) (static output), [0004](0004-incremental-publish.md) (publish), [0009](0009-sqlite-drizzle-and-jobs.md) (SQLite and jobs), [0018](0018-agent-gateway.md) (tokens), [0020](0020-plugins.md) (plugins), [0020 addendum](0020-addendum-public-demo.md) (demo sandboxes).
 - **Superseded in part by:** [0031](0031-person-scoped-tokens.md): agent tokens belong to a person in `install.db`, not to a site file. A call is for the site in its URL and is authorized by the membership there.
-- **Also superseded in part by:** [0035](0035-one-policy-path-and-one-account-per-person.md): mail is per site, one policy path in core, sign-in is install level, site admins are site-local, operator is explicit for tokens.
+- **Also superseded in part by:** [0035](0035-one-policy-path-and-one-account-per-person.md): mail is per site with an optional global fallback, one policy path in core, sign-in is install level, site admins are site-local, operator is explicit for tokens.
 - **Companion:** [multisite-scoping.md](../multisite-scoping.md) has the module-by-module change list, the phases with sizes, and the gate tests.
 
 ## Summary
