@@ -28,8 +28,9 @@ The format is version 1 (`version: 1`). A kit is data.
 `look.defaults` is the per-type settings a new section starts with. It is present on every kit. Riverside and Lumenvale
 leave it empty, matching the sites as they are today. Haven sets Numbers to `plain`, Testimonials to `feature`, and
 Call to action to the accent tone. Atelier sets a text hero, overlay cards in two columns, a columns gallery, a
-split call to action, and a testimonial strip. A default names the type's own fields. Each field is checked on its
-own. A sample that fails only on a field the default does not set does not block the save.
+split call to action, and a testimonial strip. A default names the type's own fields and, laid over the type's
+sample, passes its schema. The Cards sample includes the same sample photo the builder preview already draws, so
+an overlay default passes that check. Ledger sets the layouts its pages use.
 
 ## Pictures
 

@@ -217,10 +217,7 @@ describe.each(Object.entries(SITE_KITS))('%s kit', (key, kit) => {
       const shape = def.props.shape as Record<string, unknown>
       for (const field of Object.keys(defaults)) expect(field in shape, `${type}.${field}`).toBe(true)
       const parsed = def.props.safeParse({ ...(def.sample as Record<string, unknown>), ...defaults })
-      if (!parsed.success) {
-        const onDefault = parsed.error.issues.filter((issue) => Object.hasOwn(defaults, String(issue.path[0] ?? '')))
-        expect(onDefault, `${type} ${JSON.stringify(parsed.error.issues)}`).toEqual([])
-      }
+      expect(parsed.success, `${type} ${JSON.stringify(parsed.success ? '' : parsed.error.issues)}`).toBe(true)
     }
 
     const mediaCatalog: SiteRenderContext['media'] = {}
