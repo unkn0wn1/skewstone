@@ -1,5 +1,6 @@
-// Site kits: the format checks, and Riverside and Lumenvale still publish the pages main published.
-import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
+// Site kits: the format checks, and Riverside and Lumenvale still publish the markup in the fixtures.
+// Stylesheet bytes are not part of that comparison. See tests/kits/stabilize-html.ts.
+import { mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -317,7 +318,7 @@ describe('ported kits publish the same pages', () => {
     target.close()
   })
 
-  it.each(['riverside', 'lumenvale'] as const)('%s matches the pages captured from main', async (template) => {
+  it.each(['riverside', 'lumenvale'] as const)('%s matches the fixture markup', async (template) => {
     const { siteId } = await provisionFromKit(install, pool, target.dir, {
       kit: template,
       slug: template,
@@ -334,7 +335,13 @@ describe('ported kits publish the same pages', () => {
       const style = html.match(/<style>([\s\S]*?)<\/style>/)
       expect(style?.[1], file).toBeTruthy()
       expect(Buffer.byteLength(style?.[1] ?? '', 'utf8'), file).toBeLessThanOrEqual(STYLE_MAX_BYTES)
-      expect(stabilizeHtml(html), file).toBe(readFileSync(join(expectedDir, file), 'utf8'))
+      const stabilized = stabilizeHtml(html)
+      if (process.env.UPDATE_KIT_FIXTURES === '1') {
+        const dest = join(expectedDir, file)
+        mkdirSync(dirname(dest), { recursive: true })
+        writeFileSync(dest, stabilized)
+      }
+      expect(stabilized, file).toBe(readFileSync(join(expectedDir, file), 'utf8'))
     }
   }, 400_000)
 })
