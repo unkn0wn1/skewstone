@@ -241,4 +241,23 @@ export const DARK_SECTION_CASES: SectionCase[] = [
   { name: 'dark-section', doc: darkQuotePage(), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES]
+const statItems = [
+  { value: '1,000+', label: 'animals treated each month' },
+  { value: '48', label: 'volunteers on the rota' },
+  { value: '12', label: 'years of rescue' },
+]
+
+function statsPage(id: string, props: Record<string, unknown>): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{ id, type: 'Stats', v: 1, props }]
+  return doc
+}
+
+/** One page per numbers layout. The all-blocks sample stays the boxed row with no layout prop. */
+export const STATS_LAYOUT_CASES: SectionCase[] = [
+  { name: 'stats-boxes', doc: statsPage('b_statsboxes', { heading: 'This year so far', layout: 'boxes', items: statItems }), site: sectionSite() },
+  { name: 'stats-plain', doc: statsPage('b_statsplain', { heading: 'This year so far', layout: 'plain', items: statItems }), site: sectionSite() },
+  { name: 'stats-band', doc: statsPage('b_statsband', { heading: 'This year so far', layout: 'band', items: statItems }), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES]
