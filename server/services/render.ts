@@ -48,7 +48,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FOOTER_COLUMNS_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, THERMOMETER_CSS, TILE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -366,6 +366,85 @@ function cardGridClass(props: Record<string, unknown>): string {
   if (layout !== 'rows' && columns === '4') classes.push('sk-c4')
   return classes.join(' ')
 }
+
+type TeamLayoutName = 'grid' | 'list' | 'names'
+
+interface TeamPerson {
+  name?: string
+  role?: string
+  photo?: ImageRef
+  bio?: string
+  link?: { label: string; href: string }
+}
+
+const TEAM_PHOTO = { width: 640, height: 640 }
+const TEAM_LIST_SIZES = '4.5rem'
+
+function teamLayoutName(props: Record<string, unknown>): TeamLayoutName {
+  return props.layout === 'list' || props.layout === 'names' ? props.layout : 'grid'
+}
+
+function teamPeople(props: Record<string, unknown>): TeamPerson[] {
+  return Array.isArray(props.people) ? (props.people as TeamPerson[]) : []
+}
+
+/** True when the rendered team uses a class from SK_PRIMITIVES_CSS. */
+export function teamUsesPrimitives(props: Record<string, unknown>): boolean {
+  const layout = teamLayoutName(props)
+  const people = teamPeople(props)
+  if (layout === 'list') return true
+  if (layout === 'names') return people.some((person) => typeof person?.link?.href === 'string' && person.link.href.length > 0)
+  return people.some((person) => !!person?.photo?.media)
+}
+
+function renderTeamPerson(person: TeamPerson, layout: TeamLayoutName, site: SiteRenderContext, bag: Collector): VNode {
+  const name = typeof person.name === 'string' ? person.name : ''
+  const role = typeof person.role === 'string' ? person.role.trim() : ''
+  const link = asLink(person.link)
+  if (layout === 'names') {
+    return h('li', [
+      h('p', { class: 'team-name' }, name),
+      role ? h('p', { class: 'team-role' }, role) : null,
+      linkButton(link, bag, 'btn-link'),
+    ])
+  }
+  const bio = typeof person.bio === 'string' ? person.bio.trim() : ''
+  const photo = person.photo
+    ? pictureVNode(person.photo, site, bag, {
+      slot: TEAM_PHOTO,
+      class: layout === 'list' ? 'sk-avatar' : 'sk-r1',
+      sizes: layout === 'list' ? TEAM_LIST_SIZES : GRID_SIZES,
+    })
+    : null
+  const body = h('div', { class: 'card-body' }, [
+    h('h3', name),
+    role ? h('p', { class: 'eyebrow' }, role) : null,
+    bio ? h('p', { class: 'team-bio' }, bio) : null,
+    linkButton(link, bag, layout === 'list' ? 'btn-link' : 'btn'),
+  ])
+  if (layout === 'list') {
+    return h('li', { class: photo ? 'card sk-bare sk-rules team-row team-row-photo' : 'card sk-bare sk-rules team-row' }, [photo, body])
+  }
+  return h('li', { class: 'card' }, [photo, body])
+}
+
+function renderTeam(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
+  const layout = teamLayoutName(p)
+  const heading = typeof p.heading === 'string' ? p.heading.trim() : ''
+  const intro = typeof p.intro === 'string' ? p.intro.trim() : ''
+  const headingId = heading ? `${blockId}-heading` : undefined
+  const listLabel = headingId ? { 'aria-labelledby': headingId } : { 'aria-label': 'People' }
+  const items = teamPeople(p).map((person) => renderTeamPerson(person, layout, site, bag))
+  const list = layout === 'names'
+    ? h('ul', { class: 'team-names', ...listLabel }, items)
+    : h('ul', { class: layout === 'list' ? 'cards team team-list sk-list' : 'cards team', ...listLabel }, items)
+  return wrapSection([
+    heading ? h('h2', { id: headingId }, heading) : null,
+    intro ? h('p', { class: 'lede' }, intro) : null,
+    list,
+  ], p)
+}
+
 const FIGURE_SIZES = '(min-width: 1160px) 70rem, calc(100vw - 2.5rem)'
 const TRUST_SIZES = '10rem'
 const LOGO_SLOT = { width: 320, height: 160 }
@@ -1114,6 +1193,8 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
     }
     case 'LogoCloud':
       return renderLogoCloud(block.id, p, site, bag)
+    case 'Team':
+      return renderTeam(block.id, p, site, bag)
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -2506,10 +2587,11 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = doc.blocks.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = doc.blocks.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
-  const primitivesCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) ? SK_PRIMITIVES_CSS : ''
+  const primitivesCss = doc.blocks.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = doc.blocks.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = doc.blocks.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = doc.blocks.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
+  const teamCss = doc.blocks.some((block) => block.type === 'Team') ? TEAM_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = doc.blocks.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2520,7 +2602,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + doc.blocks.map((block) => emitSectionCss(block as StoredBlock, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''

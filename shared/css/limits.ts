@@ -49,7 +49,11 @@
  *  STATS_LAYOUT_CSS is 919. It is emitted only when a Stats section uses plain
  *  or band. Plain and band share stats-open, and the rule colour is one custom
  *  property that band overrides. The allowance grew by those 919 bytes, to 20050.
- *  The sixteen block sheets measure 20031, so the 19-byte spare stays. */
+ *  The sixteen block sheets measure 20031, so the 19-byte spare stays.
+ *  TEAM_CSS is 845. It is emitted only when a page has a Team. Square photos,
+ *  round portraits and the single column stay on the primitive sheet. The
+ *  allowance grew by those 845 bytes, to 20895. The seventeen block sheets
+ *  measure 20876, so the 19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29751
@@ -61,7 +65,9 @@ export const CARD_LAYOUT_CSS_MAX_BYTES = 1086
 export const DARK_SECTION_CSS_MAX_BYTES = 252
 /** Stats plain and band. Exact bytes of STATS_LAYOUT_CSS. */
 export const STATS_LAYOUT_CSS_MAX_BYTES = 919
-export const BLOCK_CSS_MAX_BYTES = 20050
+/** Team grid, list and names. Exact bytes of TEAM_CSS. */
+export const TEAM_CSS_MAX_BYTES = 845
+export const BLOCK_CSS_MAX_BYTES = 20895
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

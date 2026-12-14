@@ -51,6 +51,12 @@ const STATS_LAYOUT_NAMES: Record<string, string> = {
   band: 'Accent band',
 }
 
+const TEAM_LAYOUT_NAMES: Record<string, string> = {
+  grid: 'Grid',
+  list: 'List',
+  names: 'Names only',
+}
+
 function enumOptions(field: FieldSpec) {
   return (field.options ?? []).map((option) => ({
     value: option,
@@ -62,6 +68,7 @@ function optionName(field: FieldSpec, option: string): string {
   if (props.type === 'Hero' && field.name === 'mode') return HERO_LAYOUT_NAMES[option] ?? option
   if (props.type === 'CardGrid' && field.name === 'layout') return CARD_LAYOUT_NAMES[option] ?? option
   if (props.type === 'Stats' && field.name === 'layout') return STATS_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'Team' && field.name === 'layout') return TEAM_LAYOUT_NAMES[option] ?? option
   return option.replace(/-/g, ' ')
 }
 
@@ -72,6 +79,7 @@ function enumValue(field: FieldSpec): string {
   if (props.type === 'CardGrid' && field.name === 'layout' && !value) return 'cards'
   if (props.type === 'CardGrid' && field.name === 'columns' && !value) return '3'
   if (props.type === 'Stats' && field.name === 'layout' && !value) return 'boxes'
+  if (props.type === 'Team' && field.name === 'layout' && !value) return 'grid'
   return value
 }
 

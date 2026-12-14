@@ -97,7 +97,8 @@ function sectionSite(themeCss?: string): SiteRenderContext {
 
 function sectionsDoc(): PageDoc {
   const doc = emptyPageDoc('Sections')
-  doc.blocks = STARTER_BLOCKS.map((block) => {
+  // Team has its own layout goldens. Leaving it off this page keeps the all-blocks HTML byte-identical.
+  doc.blocks = STARTER_BLOCKS.filter((block) => block.type !== 'Team').map((block) => {
     const id = BLOCK_IDS[block.type]
     if (!id) throw new Error(`Add a stable id for ${block.type} in tests/fixtures/sections-default/cases.ts`)
     // The MatchBanner sample ends on 2026-12-01 and hides itself after that day
@@ -260,4 +261,32 @@ export const STATS_LAYOUT_CASES: SectionCase[] = [
   { name: 'stats-band', doc: statsPage('b_statsband', { heading: 'This year so far', layout: 'band', items: statItems }), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES]
+const teamPeople = [
+  {
+    name: 'Alex',
+    role: 'Coordinator',
+    bio: 'Opens the door on weekday afternoons.',
+    photo: { media: SAMPLE_MEDIA_ID, alt: 'Alex at the door' },
+    link: { label: 'Write to Alex', href: 'mailto:alex@example.org' },
+  },
+  { name: 'Sam', role: 'Volunteer', bio: 'Packs bags after a delivery.' },
+]
+
+function teamPage(id: string, layout: 'list' | 'names'): PageDoc {
+  const doc = emptyPageDoc('Sections')
+  doc.blocks = [{
+    id,
+    type: 'Team',
+    v: 1,
+    props: { heading: 'The team', intro: 'The people who keep the doors open.', layout, people: teamPeople },
+  }]
+  return doc
+}
+
+/** List and names. The grid is the default and stays out of the all-blocks page. */
+export const TEAM_LAYOUT_CASES: SectionCase[] = [
+  { name: 'team-list', doc: teamPage('b_teamlist', 'list'), site: sectionSite() },
+  { name: 'team-names', doc: teamPage('b_teamnames', 'names'), site: sectionSite() },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES]

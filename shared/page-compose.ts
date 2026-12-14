@@ -86,6 +86,9 @@ const TYPE_ALIASES: Record<string, string> = {
   'logo cloud': 'LogoCloud',
   logos: 'LogoCloud',
   supporters: 'LogoCloud',
+  team: 'Team',
+  staff: 'Team',
+  'the team': 'Team',
 }
 
 const STORY_ALLOWED = new Set([
@@ -319,6 +322,12 @@ function placeholderSample(type: string, sample: Record<string, unknown>, opts: 
       after: imageRef(opts, 'After: add a recovery photo', 1),
       afterCaption: markPlaceholder('After'),
       cta: { label: ctaLabel, href: ctaHref },
+    }
+  }
+  if (type === 'Team') {
+    return {
+      heading: 'The team',
+      people: [{ name: markPlaceholder('Name'), role: markPlaceholder('Role') }],
     }
   }
   if (type === 'LogoCloud') {
