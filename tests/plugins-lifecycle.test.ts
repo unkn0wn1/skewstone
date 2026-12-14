@@ -412,7 +412,7 @@ describe('plugin lifecycle', () => {
     const theming = readFileSync(new URL('../docs/11-theming.md', import.meta.url), 'utf8')
     expect(theming).toContain("the site CSS, plugin CSS, then each section's CSS.")
     expect(theming).toContain('121,721')
-    expect(theming).toContain('**29751 bytes**')
+    expect(theming).toContain('**29836 bytes**')
     const catalog = readFileSync(new URL('../server/api/v1/plugins/catalog.get.ts', import.meta.url), 'utf8')
     expect(catalog).toContain('requireActor(event)')
     expect(catalog).toContain("'plugin_catalog'")

@@ -138,8 +138,8 @@ describe('button group rendering', () => {
     expect(buttonRow(plain.html)).toBe(buttonRow(showcase.html))
     expect(buttonRow(plain.html)).toContain('class="btn"')
     expect(buttonRow(plain.html)).toContain('class="btn-secondary"')
-    expect(plain.html).not.toContain('.cta-band.tone-accent{background:radial-gradient')
-    expect(showcase.html).toContain('.cta-band.tone-accent{background:radial-gradient')
+    expect(plain.html).not.toContain(':where(.cta-band).tone-accent{background:radial-gradient')
+    expect(showcase.html).toContain(':where(.cta-band).tone-accent{background:radial-gradient')
   })
 
   it('leaves the row sheet off a page that has no button group', async () => {

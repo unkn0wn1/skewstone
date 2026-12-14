@@ -305,15 +305,15 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .cta-btn, .btn, .btn-secondary { display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:.75rem 1.65rem;border-radius:var(--radius-pill);min-height:48px;font-weight:800;line-height:1.2;transition:background-color .15s, transform .15s;}
 .cta-btn, .btn { background:var(--accent);color:var(--accent-ink);border:0;}
 .btn-secondary { background:var(--surface);color:var(--ink);border:2px solid var(--line);}
-.btn:hover, .cta-btn:hover { background:var(--accent-strong);transform:translateY(-1px);}
+:where(.btn):hover, :where(.cta-btn):hover { background:var(--accent-strong);transform:translateY(-1px);}
 .btn:focus-visible, .cta-btn:focus-visible, .btn-secondary:focus-visible { outline:2px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px var(--paper);}
 .btn:active, .cta-btn:active, .btn-secondary:active { transform:none;}
 .btn-secondary:hover { transform:translateY(-1px);}
 .cta-band h2 { font-size: clamp(30px, 7.5vw, 52px); line-height: 1.08; letter-spacing: -0.015em; }
 .cta-band p { font-size: clamp(17px, 2.4vw, 20px); }
-.cta-band .btn { min-height: 60px; font-size: 20px; }
+:where(.cta-band) .btn { min-height: 60px; font-size: 20px; }
 @media (max-width: 480px) {
-  .cta-band .btn { width: 100%; }
+  :where(.cta-band) .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn, .cta-btn, .btn-secondary { transition:none;}
@@ -368,8 +368,8 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
   .card-body { padding:22px;}
 }
 .cta-band { background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)));padding:var(--section-y) 0;text-align:center;}
-.cta-band.tone-accent, .match-banner.tone-primary, .match-banner.tone-accent { background:linear-gradient(165deg, var(--accent), var(--accent-strong));color:var(--accent-ink);}
-.cta-band.tone-accent a.btn, .match-banner.tone-primary a.btn, .match-banner.tone-accent a.btn { background:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised);}
+:where(.cta-band).tone-accent, .match-banner.tone-primary, .match-banner.tone-accent { background:linear-gradient(165deg, var(--accent), var(--accent-strong));color:var(--accent-ink);}
+:where(.cta-band.tone-accent) a.btn, :where(.cta-open.tone-accent) a.btn, .match-banner.tone-primary a.btn, .match-banner.tone-accent a.btn { background:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised);}
 .faq { display:grid;gap:.75rem;}
 .faq details { background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-tile);padding:.85rem 1rem;}
 .faq summary { cursor:pointer;font-weight:600;}
@@ -1075,25 +1075,27 @@ export const CTA_LAYOUTS = ['band', 'split', 'panel'] as const
 export type CtaLayout = (typeof CTA_LAYOUTS)[number]
 
 /** Split (the heading beside the button) and panel (an inset card).
- *  Appended only when a Call to action uses one, so a centred band stays byte-identical.
- *  Both layouts take cta-open. Shared rules are written once against it.
- *  The fill, the ink, the button colours, the columns and where the button sits are custom properties.
- *  Panel overrides the ones that differ, after the tone, so a tone cannot paint the section full-bleed again.
+ *  Appended only when a Call to action uses one, so a centred band stays on .cta-band alone.
+ *  Both layouts take cta-open. The grid, the type and the panel card are written once against it.
+ *  Accent ink and the accent button are the band's rules. :where(.cta-open.tone-accent) a.btn is in that
+ *  same rule, so this sheet does not restate them. The band's fill is a gradient; split and panel stay flat,
+ *  and the panel paints that flat fill on the card, so those two overrides stay here.
+ *  Panel clears the section fill after the tone, so a tone cannot paint the section full-bleed again.
  *  The panel centres its words with .sk-center from the primitive sheet.
  *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
  *  No comma inside :where(), so the canvas scoper can prefix each selector.
  *  The button stays at least 48px. The heading stays an h2 and sets no tracking, so a brand heading rule still reaches it.
  *  cta-split is a hook only. It has no rules of its own. */
 export const CTA_LAYOUT_CSS = `
-.cta-open{--cta-bg:var(--paper);--cta-ink:var(--ink);--cta-btn:var(--accent);--cta-btn-ink:var(--accent-ink);--cta-btn-shadow:none;--cta-cols:minmax(0,1fr) auto;background:var(--cta-bg);color:var(--cta-ink);padding:clamp(1.5rem,4vw,2.75rem) 0;border-top:1px solid var(--line)}
+.cta-open{--cta-bg:var(--paper);--cta-cols:minmax(0,1fr) auto;background:var(--cta-bg);color:var(--ink);padding:clamp(1.5rem,4vw,2.75rem) 0;border-top:1px solid var(--line)}
 :where(.cta-open).tone-neutral{--cta-bg:var(--band);--cta-card:var(--band)}
-:where(.cta-open).tone-accent{--cta-bg:var(--accent);--cta-card:var(--accent);--cta-ink:var(--accent-ink);--cta-btn:var(--surface);--cta-btn-ink:var(--ink);--cta-btn-shadow:var(--shadow-raised);border-top-color:transparent}
+:where(.cta-open).tone-accent{--cta-bg:var(--accent);--cta-card:var(--accent);color:var(--accent-ink);border-top-color:transparent}
 .cta-panel{--cta-bg:transparent;--cta-cols:minmax(0,1fr);--cta-btn-place:center;border-top-color:transparent}
 :where(.cta-open) .wrap{display:grid;grid-template-columns:var(--cta-cols);align-items:center;gap:1rem 2rem}
 :where(.cta-open) h2{margin:0;font-size:var(--fs-h2);line-height:1.1;max-width:28ch;text-wrap:balance}
 :where(.cta-open) p{margin:.45rem 0 0;max-width:46ch}
-:where(.cta-open) .btn{min-height:48px;background:var(--cta-btn);color:var(--cta-btn-ink);box-shadow:var(--cta-btn-shadow);justify-self:var(--cta-btn-place,auto)}
-:where(.cta-panel) .wrap{max-width:36rem;background:var(--cta-card, var(--surface));padding:clamp(1.75rem,3vw,2.5rem);border:1px solid color-mix(in srgb, var(--cta-ink) 28%, transparent);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+:where(.cta-open) .btn{min-height:48px;justify-self:var(--cta-btn-place,auto)}
+:where(.cta-panel) .wrap{max-width:36rem;background:var(--cta-card, var(--surface));padding:clamp(1.75rem,3vw,2.5rem);border:1px solid color-mix(in srgb, currentColor 28%, transparent);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
 :where(.cta-panel) h2,:where(.cta-panel) p{margin-inline:auto}
 @media (max-width:700px){
 :where(.cta-open) .wrap{grid-template-columns:1fr}

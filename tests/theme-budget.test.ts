@@ -93,7 +93,7 @@ function padTo(emit: (css: string) => string, target: number): string {
 describe('theme budget', () => {
   it('keeps every built-in sheet inside its own cap, and the page cap is the sum', () => {
     // The shell cap is not STYLE_MAX minus the other allowances. That subtraction would let the shell grow into them.
-    expect(SHELL_CSS_MAX_BYTES).toBe(29751)
+    expect(SHELL_CSS_MAX_BYTES).toBe(29836)
     expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
     expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
     expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2750)
@@ -104,7 +104,7 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(STATS_LAYOUT_CSS, 'utf8')).toBe(919)
     expect(Buffer.byteLength(TESTIMONIALS_CSS, 'utf8')).toBe(783)
     expect(Buffer.byteLength(TIMELINE_CSS, 'utf8')).toBe(1073)
-    expect(Buffer.byteLength(CTA_LAYOUT_CSS, 'utf8')).toBe(1566)
+    expect(Buffer.byteLength(CTA_LAYOUT_CSS, 'utf8')).toBe(1285)
     expect(Buffer.byteLength(TEXT_IMAGE_STYLE_CSS, 'utf8')).toBe(1203)
     expect(Buffer.byteLength(FAQ_COLUMNS_CSS, 'utf8')).toBe(248)
     expect(Buffer.byteLength(PRICING_CSS, 'utf8')).toBe(1306)
@@ -116,7 +116,7 @@ describe('theme budget', () => {
     expect(STATS_LAYOUT_CSS_MAX_BYTES).toBe(919)
     expect(TESTIMONIALS_CSS_MAX_BYTES).toBe(783)
     expect(TIMELINE_CSS_MAX_BYTES).toBe(1073)
-    expect(CTA_LAYOUT_CSS_MAX_BYTES).toBe(1566)
+    expect(CTA_LAYOUT_CSS_MAX_BYTES).toBe(1285)
     expect(TEXT_IMAGE_STYLE_CSS_MAX_BYTES).toBe(1203)
     expect(FAQ_COLUMNS_CSS_MAX_BYTES).toBe(248)
     expect(PRICING_CSS_MAX_BYTES).toBe(1306)
@@ -125,7 +125,7 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
     expect(Buffer.byteLength(GALLERY_LAYOUT_CSS, 'utf8')).toBe(323)
     expect(GALLERY_LAYOUT_CSS_MAX_BYTES).toBe(323)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(27397)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(27116)
     expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
     const shell = Buffer.byteLength(
       THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
@@ -135,19 +135,19 @@ describe('theme budget', () => {
       THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS,
       'utf8',
     )
-    expect(shell).toBe(29732)
-    expect(blocks).toBe(27378)
+    expect(shell).toBe(29817)
+    expect(blocks).toBe(27097)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
-    expect(Buffer.byteLength(themeLayerCss('showcase'), 'utf8')).toBe(4082)
+    expect(Buffer.byteLength(themeLayerCss('showcase'), 'utf8')).toBe(4098)
     let largestLayer = 0
     for (const key of THEME_KEYS) {
       const raw = themeLayerCss(key)
       if (!raw) continue
       largestLayer = Math.max(largestLayer, Buffer.byteLength(sanitizeCss(raw, { scope: 'site', mode: 'emit' }), 'utf8'))
     }
-    expect(largestLayer).toBe(4027)
+    expect(largestLayer).toBe(4043)
     expect(THEME_LAYER_CSS_MAX_BYTES).toBe(largestLayer)
 
     expect(Buffer.byteLength(CONSENT_CSS, 'utf8')).toBe(916)
@@ -204,7 +204,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(124190)
+    expect(STYLE_MAX_BYTES).toBe(124010)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 

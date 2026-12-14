@@ -99,8 +99,8 @@ export interface GlassRenderConfig {
  */
 export const GLASS_STEP_ASIDE_CSS =
   '.btn:where([data-glass-ready]),.cta-btn:where([data-glass-ready]){background:transparent;border-color:transparent;box-shadow:none}' +
-  '.btn:where([data-glass-ready]):hover,.cta-btn:where([data-glass-ready]):hover{background:transparent}' +
-  '.cta-band.tone-accent a.btn:where([data-glass-ready]){background:transparent;box-shadow:none}' +
+  ':where(.btn):where([data-glass-ready]):hover,:where(.cta-btn):where([data-glass-ready]):hover{background:transparent}' +
+  ':where(.cta-band.tone-accent) a.btn:where([data-glass-ready]),:where(.cta-open.tone-accent) a.btn:where([data-glass-ready]){background:transparent;box-shadow:none}' +
   '.card:where([data-glass-ready]),.donate-box:where([data-glass-ready]),.tier:where([data-glass-ready]){background:transparent}' +
   '.donate-box:has(.donate-preview):where([data-glass-ready]){background:transparent}' +
   '.faq details:where([data-glass-ready]){background:transparent}'
