@@ -77,12 +77,32 @@ async function changeRole(item: UserItem, role: string) {
   }
 }
 
+/** The operator whose flag is being cleared and who has no site role: a level must be chosen before saving. */
+const clearingNoRole = ref<UserItem | null>(null)
+const chosenRole = ref('')
+
 /** Turn the operator flag on or off. The browser sends only the flag: core decides whether the person is left with a valid role, and its message is shown if not. */
 async function setOperator(item: UserItem, on: boolean) {
+  if (!on && item.role === 'none') {
+    clearingNoRole.value = item
+    chosenRole.value = ''
+    return
+  }
+  await saveOperator(item, on)
+}
+
+async function saveClearingWithRole() {
+  const item = clearingNoRole.value
+  if (!item || !chosenRole.value) return
+  await saveOperator(item, false, chosenRole.value)
+  clearingNoRole.value = null
+}
+
+async function saveOperator(item: UserItem, on: boolean, role?: string) {
   error.value = ''
   saved.value = ''
   try {
-    const body = { isOperator: on }
+    const body = role ? { isOperator: on, role } : { isOperator: on }
     await api(`/users/${item.id}`, { method: 'PATCH', body })
     saved.value = on ? `${item.name} is now an operator.` : `${item.name} is no longer an operator.`
     await load()
@@ -184,6 +204,15 @@ const aiFor = ref<UserItem | null>(null)
               <input type="checkbox" :checked="item.isOperator" :aria-label="`Operator: ${item.name}`" @change="setOperator(item, ($event.target as HTMLInputElement).checked)">
               Operator
             </label>
+            <div v-if="clearingNoRole?.id === item.id" class="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="clear-operator-role-choice">
+              <span>{{ item.name }} has no site role. Choose one:</span>
+              <select v-model="chosenRole" class="rounded-md border border-gray-300 px-1 py-0.5" :aria-label="'New role for ' + item.name" data-testid="clear-operator-role-select">
+                <option value="">Choose a role</option>
+                <option v-for="role in ROLES" :key="role" :value="role">{{ role[0]!.toUpperCase() + role.slice(1) }}</option>
+              </select>
+              <FwbButton size="xs" :disabled="!chosenRole" data-testid="clear-operator-role-save" @click="saveClearingWithRole()">Save</FwbButton>
+              <FwbButton size="xs" color="light" @click="clearingNoRole = null; load()">Cancel</FwbButton>
+            </div>
           </FwbTableCell>
           <FwbTableCell>{{ item.lastLoginAt ? timeAgo(item.lastLoginAt) : 'Never' }}</FwbTableCell>
           <FwbTableCell>

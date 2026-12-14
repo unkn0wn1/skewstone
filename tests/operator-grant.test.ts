@@ -147,7 +147,7 @@ describe('the operator-only account (no site role)', () => {
     expect(code(() => inviteUser(w.ctx, w.operator, { email: 'h@example.org', name: 'H', role: 'none' }))).toBe('validation_failed')
     const host = inviteUser(w.ctx, w.operator, { email: 'h@example.org', name: 'H', role: 'none', isOperator: true }).user
     expect(host.role).toBe('none')
-    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false }))).toBe('validation_failed')
+    expect(code(() => updateUser(w.ctx, w.operator, host.id, { isOperator: false }))).toBe('invalid_state')
     expect(code(() => updateUser(w.ctx, w.operator, w.editor.id, { role: 'none' }))).toBe('validation_failed')
     expect(code(() => updateUser(w.ctx, w.admin, w.editor.id, { role: 'none' }))).toBe('forbidden')
     // A site role on an operator would be ignored (full access everywhere), so the API refuses it.
