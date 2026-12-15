@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { api, apiUpload, ApiError, waitForJob } from '../../utils/api'
 import type { MediaItem } from '../../utils/media'
 import { mediaFileUrl } from '../../utils/media'
 
@@ -7,8 +6,7 @@ const props = defineProps<{
   kind?: 'image' | 'video' | 'document' | 'font'
   selectedId?: string | null
 }>()
-
-const FILE_EXT = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'odt', 'csv', 'txt', 'woff2'])
+const emit = defineEmits<{ choose: [item: MediaItem]; uploaded: [item: MediaItem] }>()
 
 const accept = computed(() => {
   if (props.kind === 'image' || props.kind === 'video') return 'image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm'
@@ -16,75 +14,16 @@ const accept = computed(() => {
   return 'image/jpeg,image/png,image/webp,image/avif,image/svg+xml,video/mp4,video/webm,.pdf,.docx,.xlsx,.pptx,.odt,.csv,.txt,.woff2'
 })
 
-function takeFile(file: File): boolean {
-  const photoOrVideo = file.type.startsWith('image/') || file.type.startsWith('video/')
-  if (props.kind === 'image' || props.kind === 'video') return photoOrVideo
-  if (photoOrVideo) return true
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  return FILE_EXT.has(ext)
-}
-const emit = defineEmits<{ choose: [item: MediaItem]; uploaded: [item: MediaItem] }>()
+const { items, total, search, loading, error, uploading, load, uploadFiles } = useMediaGrid(() => props.kind, (item) => {
+  emit('uploaded', item)
+  emit('choose', item)
+})
 
-const items = ref<MediaItem[]>([])
-const total = ref(0)
-const search = ref('')
-const loading = ref(true)
-const error = ref('')
-const uploading = ref(false)
 const dragOver = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const q = new URLSearchParams()
-    if (search.value) q.set('search', search.value)
-    if (props.kind) q.set('kind', props.kind)
-    q.set('pageSize', '50')
-    const data = await api<{ items: MediaItem[]; total: number }>(`/media?${q.toString()}`)
-    items.value = data.items
-    total.value = data.total
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the media library.'
-  } finally {
-    loading.value = false
-  }
-}
-
 onMounted(load)
 watch(() => props.kind, load)
-
-async function uploadFiles(files: FileList | File[]) {
-  const list = [...files].filter((f) => takeFile(f))
-  if (!list.length) {
-    error.value = props.kind === 'image' || props.kind === 'video' ? 'Use a JPEG, PNG, WebP, AVIF or a prepared video.' : 'Use a photo, a prepared video, a document (PDF, Word, Excel, PowerPoint, OpenDocument, csv or txt) or a WOFF2 font.'
-    return
-  }
-  uploading.value = true
-  error.value = ''
-  try {
-    let last: MediaItem | null = null
-    for (const file of list) {
-      const result = await apiUpload<{ media: MediaItem; jobId: string | null; duplicate?: boolean }>('/media', file)
-      last = result.media
-      if (result.jobId) {
-        const job = await waitForJob(result.jobId)
-        if (job.state === 'failed') throw new ApiError(500, 'job_failed', job.lastError || 'Making web-friendly sizes failed.')
-      }
-    }
-    await load()
-    if (last) {
-      const fresh = items.value.find((i) => i.id === last!.id) ?? last
-      emit('uploaded', fresh)
-      emit('choose', fresh)
-    }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not upload that file.'
-  } finally {
-    uploading.value = false
-  }
-}
 
 function onDrop(event: DragEvent) {
   dragOver.value = false
