@@ -12,6 +12,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { currentSandbox } from '../demo-sandbox'
 import { installOf } from '../install-db'
+import { decideTokenExpiry } from './token-expiry'
 import { createAgentToken, requireAgentToken, requireCallerCovers, requireCanActAs, requireOverReach, requireTokenAdmin, tokenReach, tokenSummary, TOKEN_PREFIX } from './tokens'
 import { setToken, tokenById, tokensOnSite } from './token-store'
 
@@ -45,7 +46,7 @@ export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: strin
   if (actor.agent && !can(actor, 'settings.manage')) throw forbidden('Only an admin or operator token can rotate tokens.')
   requireCanActAs(ctx, actor, { id: token.ownerUserId })
   if (token.status === 'revoked') throw new AppError('invalid_state', 'This token was revoked. Issue a new one.')
-  if (token.expiresAt && Date.parse(token.expiresAt) <= ctx.now().getTime()) throw new AppError('invalid_state', 'This token has expired. Set a new expiry first (update_token), or make a new one.')
+  if (decideTokenExpiry(ctx.now(), token.expiresAt).expired) throw new AppError('invalid_state', 'This token has expired. Set a new expiry first (update_token), or make a new one.')
   // A token held back by deny rules must not pick up a wider one's secret: it may rotate itself only.
   if (actor.agent && actor.agent.tokenId !== id) {
     const caller = tokenById(installOf(ctx), actor.agent.tokenId)

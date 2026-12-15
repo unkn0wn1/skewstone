@@ -8,11 +8,18 @@ const emit = defineEmits<{ saved: [message: string, secret?: string]; cancel: []
 const editing = computed(() => !!props.token)
 const name = ref(props.token?.name ?? '')
 const access = ref<'read' | 'draft'>(props.token?.access ?? 'draft')
-const days = ref('')
+const days = ref(props.token ? '' : '90')
+const never = ref(false)
 const keepExpiry = ref(true)
 const ips = ref((props.token?.ipAllow ?? []).join(', '))
 const busy = ref(false)
 const error = ref('')
+
+function expiryFields(): Record<string, unknown> {
+  if (never.value) return { expiresAt: null }
+  if (days.value.trim() === '') return {}
+  return { expiresInDays: Number(days.value) }
+}
 
 async function save() {
   busy.value = true
@@ -22,12 +29,11 @@ async function save() {
     const base = { name: name.value.trim(), access: access.value, ipAllow: ipAllow.length ? ipAllow : null }
     if (props.token) {
       const body: Record<string, unknown> = { ...base }
-      if (!keepExpiry.value) body.expiresAt = days.value ? new Date(Date.now() + Number(days.value) * 86_400_000).toISOString() : null
+      if (!keepExpiry.value) Object.assign(body, expiryFields())
       await api(`/agent/tokens/${props.token.id}`, { method: 'PATCH', body })
       emit('saved', `Saved "${base.name}".`)
     } else {
-      const body = { ...base, ...(days.value ? { expiresAt: new Date(Date.now() + Number(days.value) * 86_400_000).toISOString() } : {}) }
-      const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body })
+      const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields() } })
       emit('saved', `Made "${base.name}".`, made.secret)
     }
   } catch (err) {
@@ -36,6 +42,8 @@ async function save() {
     busy.value = false
   }
 }
+
+const currentExpiry = computed(() => (props.token?.expiresAt ? new Date(props.token.expiresAt).toLocaleString() : 'does not expire'))
 </script>
 
 <template>
@@ -51,8 +59,12 @@ async function save() {
     <p class="m-0 text-sm text-gray-600 dark:text-gray-400">The token acts as you. It can edit and publish exactly what your role can in the builder, nothing more and nothing less. A page goes live only at a public address the person has confirmed.</p>
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
-        <label v-if="editing" class="mb-2 flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="keepExpiry" type="checkbox" /> Keep the current expiry ({{ token!.expiresAt ? new Date(token!.expiresAt).toLocaleDateString() : 'none' }})</label>
-        <FwbInput v-if="!editing || !keepExpiry" v-model="days" type="number" label="Expires after this many days (blank = never)" />
+        <label v-if="editing" class="mb-2 flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="keepExpiry" type="checkbox" /> Keep the current expiry ({{ currentExpiry }})</label>
+        <template v-if="!editing || !keepExpiry">
+          <label class="mb-2 flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="never" type="checkbox" /> Does not expire</label>
+          <FwbInput v-if="!never" v-model="days" type="number" min="1" label="Expires after this many days" />
+          <p class="m-0 mt-1 text-sm text-gray-500 dark:text-gray-400">Leave the number empty for 90 days. “Does not expire” applies only when that box is ticked.</p>
+        </template>
       </div>
       <FwbInput v-model="ips" label="Only from these IP addresses (blank = anywhere)" placeholder="203.0.113.7, 198.51.100.0/24" />
     </div>

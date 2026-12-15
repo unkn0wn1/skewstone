@@ -12,6 +12,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { jobs, media, users } from '../../db/schema'
 import { installOf } from '../install-db'
+import { decideTokenExpiry } from './token-expiry'
 import { tokenById } from './token-store'
 import { audit } from '../audit'
 import type { ActingAs, ServiceCtx } from '../context'
@@ -246,7 +247,7 @@ export function createMediaImportHandler(mediaDir: string | (() => string), deps
     async run(ctx, job) {
       const p = job.payload as unknown as ImportPayload
       const tok = tokenById(installOf(ctx), p.tokenId)
-      if (!tok || tok.status !== 'active' || (tok.expiresAt && Date.parse(tok.expiresAt) <= ctx.now().getTime())) return { skipped: 'The token is no longer active, so the import was cancelled.' }
+      if (!tok || tok.status !== 'active' || decideTokenExpiry(ctx.now(), tok.expiresAt).expired) return { skipped: 'The token is no longer active, so the import was cancelled.' }
       const owner = ctx.db.select().from(users).where(eq(users.id, tok.ownerUserId)).get()
       if (!owner || owner.status !== 'active') return { skipped: 'The token owner is no longer active, so the import was cancelled.' }
       const ownerActor = actorFor(ctx, owner.id)

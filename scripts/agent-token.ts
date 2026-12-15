@@ -3,7 +3,7 @@
 // The secret is printed once. Only its hash is stored. See docs/agent-gateway.md.
 //
 //   npx tsx scripts/agent-token.ts presets
-//   npx tsx scripts/agent-token.ts create --name "Claude, emergencies" --preset takedown [--admin you@example.org] [--days 90] [--ip 203.0.113.0/24]
+//   npx tsx scripts/agent-token.ts create --name "Claude, emergencies" --preset takedown [--admin you@example.org] [--days 30] [--never] [--ip 203.0.113.0/24]
 //   npx tsx scripts/agent-token.ts create --name "Claude, copy" --access draft --rules rules.json
 //   npx tsx scripts/agent-token.ts list
 //   npx tsx scripts/agent-token.ts revoke agt_...
@@ -62,21 +62,24 @@ if (command === 'create') {
   const rules = arg('--rules') ? JSON.parse(readFileSync(arg('--rules')!, 'utf8')) : (preset?.rules ?? [])
   const access = (arg('--access') ?? preset?.access ?? 'draft') as 'read' | 'draft'
   const days = arg('--days')
+  const never = process.argv.includes('--never')
+  if (never && days) fail('Pass --days or --never, not both. Leaving both out is 90 days.')
+  if (days !== undefined && (!/^\d+$/.test(days) || Number(days) < 1)) fail('--days needs a whole number of days, at least 1.')
   const ip = arg('--ip')
   const { token, secret } = createAgentToken(ctx, admin, {
     name: name as string,
     access,
     rules,
-    expiresAt: days ? new Date(Date.now() + Number(days) * 86_400_000).toISOString() : null,
+    ...(never ? { expiresAt: null } : days ? { expiresInDays: Number(days) } : {}),
     ipAllow: ip ? ip.split(',') : null,
   })
-  console.log(`Token "${token.name}" (${token.id}) made for ${adminEmail}. Access: ${token.access}. Rules: ${token.rules.length}.`)
+  console.log(`Token "${token.name}" (${token.id}) made for ${adminEmail}. Access: ${token.access}. Rules: ${token.rules.length}. Expires: ${token.expiresAt ?? 'does not expire'}.`)
   console.log('Copy the secret now. It is not stored and cannot be shown again:\n')
   console.log(secret)
   console.log('\nIt acts as that admin, with that admin\'s access, narrowed only by any deny rules. Revoke it any time: agent-token.ts revoke ' + token.id)
 } else if (command === 'list') {
   for (const t of listAgentTokens(ctx, admin)) {
-    console.log(`${t.id}  ${t.status.padEnd(8)} ${t.access.padEnd(6)} ${t.prefix}…  ${t.name}  (last used ${t.lastUsedAt ?? 'never'})`)
+    console.log(`${t.id}  ${t.status.padEnd(8)} ${t.access.padEnd(6)} ${t.prefix}…  ${t.name}  (expires ${t.expiresAt ?? 'never'}, last used ${t.lastUsedAt ?? 'never'})`)
   }
 } else if (command === 'revoke') {
   const id = process.argv[3] ?? fail('Give the token id.')

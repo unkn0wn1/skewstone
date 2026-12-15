@@ -110,6 +110,7 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
     if (patch.role === NO_CONTENT_ROLE) throw new AppError('validation_failed', 'Pick a site role.', [{ path: 'role', message: 'Pick a site role.' }])
     updateMembership(ms.install, ctx.siteId, id, { role: patch.role as Exclude<Role, 'none'> | undefined, status: patch.status }, ctx.now())
   }
+  // ADR 0036: clearing the operator flag, or setting status back to active, does not resume a paused token.
   if (patch.status) ctx.db.update(users).set({ status: patch.status }).where(eq(users.id, id)).run()
   if (!(ms && ctx.siteId !== ms.legacySiteId)) writeAccess(ctx, id, patch)
   // On another site, deactivating removes this site's access only, so the person stays signed in to their other sites.

@@ -5,7 +5,7 @@ import { api, ApiError } from '../../utils/api'
 import { claudeSnippet, mcpUrl } from '../../utils/ai-access'
 
 const props = defineProps<{ userId: string; userName: string }>()
-interface TokenRow { id: string; name: string; prefix: string; access: 'read' | 'draft'; status: string; createdAt: string; lastUsedAt: string | null }
+interface TokenRow { id: string; name: string; prefix: string; access: 'read' | 'draft'; status: string; createdAt: string; lastUsedAt: string | null; expiresAt: string | null }
 const tokens = ref<TokenRow[]>([])
 const secret = ref('')
 const error = ref('')
@@ -45,7 +45,7 @@ onMounted(() => run(async () => {}))
     <ul class="m-0 list-none space-y-2 p-0">
       <li v-for="t in tokens" :key="t.id" class="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
         <code>{{ t.prefix }}…</code> <span>{{ t.name }}</span>
-        <span class="text-xs text-gray-500">{{ t.access === 'read' ? 'read only' : 'drafts and publish, as their role allows' }} · made {{ when(t.createdAt) }} · last used {{ when(t.lastUsedAt) }}<template v-if="t.status === 'paused'"> · paused</template></span>
+        <span class="text-xs text-gray-500">{{ t.access === 'read' ? 'read only' : 'drafts and publish, as their role allows' }} · made {{ when(t.createdAt) }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.status === 'paused'"> · paused</template></span>
         <FwbButton size="xs" color="light" :disabled="busy" @click="regenerate(t)">Regenerate</FwbButton>
         <FwbButton size="xs" color="red" :disabled="busy" @click="revoke(t)">Revoke</FwbButton>
       </li>
