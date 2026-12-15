@@ -80,14 +80,6 @@
       "count": 1
     }
   },
-  "app/components/preview/ShareLinks.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "app/components/settings/agents/AgentTokens.vue": {
     "boundaries/element-types": {
       "count": 1

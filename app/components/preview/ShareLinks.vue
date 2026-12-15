@@ -1,31 +1,11 @@
 <script setup lang="ts">
 // "Share preview" (G12): make a read-only link to a draft for someone with no sign-in, see the links already made, and
 // end them. The link itself is shown once, right after it is made. The API checks every right; this only mirrors it.
-import { api, ApiError } from '../../utils/api'
-
-type State = 'active' | 'expired' | 'revoked' | 'ended' | 'live'
-interface LinkView {
-  id: string
-  prefix: string
-  label: string | null
-  createdBy: { id: string; name: string }
-  createdAt: string
-  expiresAt: string
-  lastViewedAt: string | null
-  viewCount: number
-  state: State
-  newerDraft: boolean
-}
-interface ListPayload {
-  enabled: boolean
-  serverOff: boolean
-  configured: boolean
-  links: LinkView[]
-}
+import type { PreviewLinkState } from '../../composables/usePreviewLinks'
 
 const props = defineProps<{ subjectType: 'page' | 'change'; subjectId: string; title: string }>()
 
-const STATE_LABELS: Record<State, string> = { active: 'Working', expired: 'Expired', revoked: 'Ended by hand', ended: 'Ended', live: 'Now live' }
+const STATE_LABELS: Record<PreviewLinkState, string> = { active: 'Working', expired: 'Expired', revoked: 'Ended by hand', ended: 'Ended', live: 'Now live' }
 const DAYS = [
   { value: 1, label: '1 day' },
   { value: 7, label: '7 days' },
@@ -33,51 +13,20 @@ const DAYS = [
 ]
 
 const open = ref(false)
-const loading = ref(false)
-const busy = ref(false)
-const error = ref('')
-const data = ref<ListPayload | null>(null)
-const days = ref(7)
-const label = ref('')
-const made = ref<string | null>(null)
 const copied = ref(false)
+const { loading, busy, error, data, days, label, made, load, make, revoke } = usePreviewLinks(
+  () => props.subjectType,
+  () => props.subjectId,
+  () => { copied.value = false },
+)
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-const query = computed(() => `/preview-links?subject_type=${props.subjectType}&subject_id=${encodeURIComponent(props.subjectId)}`)
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    data.value = await api<ListPayload>(query.value)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the preview links.'
-  } finally {
-    loading.value = false
-  }
-}
 
 function show() {
   open.value = true
   made.value = null
   copied.value = false
   void load()
-}
-
-async function make() {
-  busy.value = true
-  error.value = ''
-  try {
-    const r = await api<{ url: string }>('/preview-links', { method: 'POST', body: { subject_type: props.subjectType, subject_id: props.subjectId, days: days.value, label: label.value.trim() || null } })
-    made.value = r.url
-    copied.value = false
-    label.value = ''
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not make the link.'
-  } finally {
-    busy.value = false
-  }
 }
 
 async function copy() {
@@ -87,19 +36,6 @@ async function copy() {
     copied.value = true
   } catch {
     copied.value = false
-  }
-}
-
-async function revoke(id: string) {
-  busy.value = true
-  error.value = ''
-  try {
-    await api(`/preview-links/${id}`, { method: 'DELETE' })
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not end the link.'
-  } finally {
-    busy.value = false
   }
 }
 </script>
