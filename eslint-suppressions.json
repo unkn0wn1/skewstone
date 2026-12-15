@@ -43,6 +43,12 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -73,6 +79,9 @@
   },
   "app/components/preview/RenderedPage.vue": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
       "count": 1
     },
     "no-restricted-syntax": {
@@ -168,8 +177,19 @@
     }
   },
   "app/composables/useAssistant.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
     "no-restricted-syntax": {
       "count": 2
+    }
+  },
+  "app/composables/useSitePartEditor.ts": {
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "app/pages/approvals/[id].vue": {
@@ -190,6 +210,9 @@
   },
   "app/pages/brand/index.vue": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-syntax": {
@@ -293,6 +316,9 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-syntax": {
       "count": 10
     }
@@ -339,6 +365,9 @@
   },
   "app/pages/settings/plugins/index.vue": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-syntax": {
@@ -389,6 +418,9 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "no-restricted-syntax": {
       "count": 2
     }
@@ -433,6 +465,11 @@
   "app/utils/page-actions.ts": {
     "no-restricted-syntax": {
       "count": 4
+    }
+  },
+  "app/utils/page-editor.ts": {
+    "max-lines": {
+      "count": 1
     }
   },
   "app/utils/plugin-actions.ts": {
@@ -783,6 +820,11 @@
       "count": 3
     }
   },
+  "server/db/schema.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
   "server/middleware/00.access.ts": {
     "boundaries/element-types": {
       "count": 1
@@ -839,6 +881,9 @@
   "server/plugins/04.demo-request.ts": {
     "boundaries/element-types": {
       "count": 12
+    },
+    "complexity": {
+      "count": 1
     }
   },
   "server/plugins/04.plugins.ts": {
@@ -883,6 +928,9 @@
     "boundaries/element-types": {
       "count": 3
     },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 1
     },
@@ -905,6 +953,15 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -914,6 +971,15 @@
   },
   "server/services/agent/chat-ops.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -935,6 +1001,12 @@
   },
   "server/services/agent/gateway.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1010,16 +1082,25 @@
   "server/services/agent/mcp-docs.ts": {
     "boundaries/element-types": {
       "count": 1
+    },
+    "max-lines": {
+      "count": 1
     }
   },
   "server/services/agent/mcp.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
       "count": 1
     }
   },
   "server/services/agent/media.ts": {
     "boundaries/element-types": {
       "count": 1
+    },
+    "complexity": {
+      "count": 2
     },
     "no-restricted-imports": {
       "count": 2
@@ -1037,7 +1118,18 @@
     "boundaries/element-types": {
       "count": 38
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "server/services/agent/schemas.ts": {
+    "max-lines": {
       "count": 1
     }
   },
@@ -1070,6 +1162,12 @@
   },
   "server/services/agent/tokens.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1177,6 +1275,15 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -1233,9 +1340,23 @@
       "count": 1
     }
   },
+  "server/services/backup-format.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "server/services/backup-restore.ts": {
     "boundaries/element-types": {
       "count": 4
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-restricted-imports": {
       "count": 3
@@ -1243,6 +1364,9 @@
   },
   "server/services/backup.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1254,6 +1378,12 @@
   },
   "server/services/brand-icons.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1298,12 +1428,25 @@
       "count": 1
     }
   },
+  "server/services/demo-locks.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "server/services/demo-sandbox.ts": {
     "boundaries/element-types": {
       "count": 5
     },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 3
+    }
+  },
+  "server/services/draft-preview.ts": {
+    "complexity": {
+      "count": 1
     }
   },
   "server/services/email.ts": {
@@ -1319,6 +1462,9 @@
   },
   "server/services/gmail.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1348,6 +1494,12 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     }
@@ -1355,6 +1507,9 @@
   "server/services/kits/import.ts": {
     "boundaries/element-types": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
     },
     "no-restricted-imports": {
       "count": 2
@@ -1378,6 +1533,15 @@
   },
   "server/services/media.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1409,11 +1573,17 @@
     }
   },
   "server/services/multisite/edge.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-syntax": {
       "count": 2
     }
   },
   "server/services/multisite/import.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -1426,6 +1596,12 @@
   "server/services/multisite/phase1.ts": {
     "boundaries/element-types": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     },
     "no-restricted-syntax": {
       "count": 1
@@ -1444,6 +1620,11 @@
       "count": 2
     }
   },
+  "server/services/net-guard.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "server/services/notify.ts": {
     "boundaries/element-types": {
       "count": 1
@@ -1456,6 +1637,12 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -1465,6 +1652,9 @@
   },
   "server/services/pages.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1483,6 +1673,12 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -1492,6 +1688,9 @@
   },
   "server/services/plugins/lifecycle.ts": {
     "boundaries/element-types": {
+      "count": 1
+    },
+    "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
@@ -1529,6 +1728,9 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -1539,6 +1741,9 @@
   "server/services/preview-share.ts": {
     "boundaries/element-types": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
     },
     "no-restricted-imports": {
       "count": 2
@@ -1560,6 +1765,15 @@
   "server/services/publish.ts": {
     "boundaries/element-types": {
       "count": 1
+    },
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
     },
     "no-restricted-imports": {
       "count": 2
@@ -1590,6 +1804,15 @@
   "server/services/render.ts": {
     "boundaries/element-types": {
       "count": 1
+    },
+    "complexity": {
+      "count": 15
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
     },
     "no-restricted-imports": {
       "count": 2
@@ -1754,6 +1977,9 @@
     "boundaries/element-types": {
       "count": 1
     },
+    "complexity": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 2
     },
@@ -1775,7 +2001,15 @@
     }
   },
   "server/services/xai-oauth.ts": {
+    "max-lines": {
+      "count": 1
+    },
     "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "server/theme/default.ts": {
+    "max-lines": {
       "count": 1
     }
   },
@@ -1805,8 +2039,166 @@
       "count": 1
     }
   },
+  "shared/agent/content.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
   "shared/ai-tasks.ts": {
     "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "shared/ai/block-guide.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/badge-html.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "shared/blocks/fields.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/blocks/library.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/checks.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/css/prefix.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/css/sanitize.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/embeds.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/kits/gather.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/kits/haven.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/kits/ledger.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/kits/schema.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "shared/ops.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "shared/page-compose.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/plugins/archive.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/plugins/compute.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/plugins/manifest.ts": {
+    "complexity": {
+      "count": 5
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "shared/plugins/repo.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/plugins/schema-subset.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "shared/plugins/template.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/robots.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "shared/svg-sanitize.ts": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  "shared/theme-css.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "shared/trust-marks.ts": {
+    "complexity": {
       "count": 1
     }
   }

@@ -12,15 +12,15 @@ These are the rules for new code. [ADR 0040](docs/decisions/0040-delivery-pipeli
 
 ### Nice, clean, uniform code
 
-Write the same kind of code in every file. One error shape (`{ error: { code, message, fields? } }`). One way to name an operation (the registry name, snake_case on the wire). Match the file you are editing until a formatter exists. ESLint (`eslint.config.mjs`) holds the layer boundaries in [ADR 0052](docs/decisions/0052-code-layers.md). There is no Prettier config and no style ruleset. ADR 0040 adds those.
+Write the same kind of code in every file. One error shape (`{ error: { code, message, fields? } }`). One way to name an operation (the registry name, snake_case on the wire). Match the file you are editing until a formatter exists. ESLint (`eslint.config.mjs`) holds the layer boundaries and the size caps in [ADR 0052](docs/decisions/0052-code-layers.md). There is no Prettier config and no style ruleset. ADR 0040 adds those.
 
 No `any`. A scan for `: any`, `as any`, `<any>` and `any[]` in `app/`, `server/` and `shared/` finds none. Five uses sit in `scripts/showcase/design.ts` and `scripts/showcase/landing.ts`. Those two files are the baseline. Tests are out of scope, as ADR 0040 says. The check is ADR 0040's types script: a new `any`, or a suppression (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`) without a reason on that comment, fails the commit.
 
 ### Readability over complexity
 
-Prefer the straight version a reader can follow top to bottom. A new function stays at or under **80 lines**. Once ESLint lands, a new function also stays at or under **complexity 20** (ESLint's cyclomatic score).
+Prefer the straight version a reader can follow top to bottom. A new function stays at or under **80 lines** and at or under **complexity 20** (ESLint's cyclomatic score).
 
-Why 80 lines: most functions are short. Two that are not, read by hand, are `placeholderSample` in `shared/page-compose.ts` (lines 205–391) and `createPublishHandler` in `server/services/publish.ts` (it starts at line 77 and is still open past line 285). A regex count of function length is not accurate enough to publish as the baseline (braces inside regular expressions confuse it). The baseline is whatever the TypeScript AST check lists on the day it lands, and that list may only shrink. Complexity is not measured here, because nothing in the repository computes it yet. Do not invent a list of functions to freeze.
+Why 80 lines: most functions are short. Two that are not, read by hand, are `placeholderSample` in `shared/page-compose.ts` (lines 205–391) and `createPublishHandler` in `server/services/publish.ts` (it starts at line 77 and is still open past line 285). A regex count of function length is not accurate enough to publish as the baseline (braces inside regular expressions confuse it). `max-lines-per-function` and `complexity` in `eslint.config.mjs` enforce the two caps on the same product files as the boundary rules. `eslint-suppressions.json` is the baseline and may only shrink.
 
 ### DRY
 
@@ -71,7 +71,7 @@ A file does one job and stays short enough to read in one sitting.
 
 96 files are over 200 lines, 48 over 300, **35 over 400**, 23 over 500, 8 over 800, 6 over 1,000. After `render.ts` the longest are `server/services/agent/operations.ts` (2,280), `shared/blocks/library.ts` (1,524), `server/services/agent/admin-operations.ts` (1,328), `server/services/agent/gateway.ts` (1,314) and `shared/theme-css.ts` (1,219).
 
-**New files stay at or under 400 lines.** Why 400: the median file is 49 lines, so this is not a target for ordinary files. It sits at the current 95th percentile (420). It catches the tail. A 300-line cap would freeze 48 files, including ordinary services, before anyone has split them. The 35 files already over 400 are the baseline and may only shrink. The six over 1,000 get split when their area is rewritten, not in a drive-by.
+**New files stay at or under 400 lines.** Why 400: the median file is 49 lines, so this is not a target for ordinary files. It sits at the current 95th percentile (420). It catches the tail. A 300-line cap would freeze 48 files, including ordinary services, before anyone has split them. `max-lines` in `eslint.config.mjs` enforces the cap and counts every line, including blanks and comments, on the same product files as the boundary rules. It reports the same 35. `glass/` and `modules/` are outside that lint and add no file over 400. Those rows in `eslint-suppressions.json` are the baseline and may only shrink. The six over 1,000 get split when their area is rewritten, not in a drive-by.
 
 ## Themes
 
@@ -169,6 +169,6 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0040](docs/decisions/0040-delivery-pipeline.md) (Proposed).
 
-**Today.** Six jobs in `.github/workflows/ci.yml`. The `lint` job runs `npm run lint` and `npm run lint:suppressions`. Husky runs those lint rules on staged files at commit, and `npm run typecheck` plus `npm test` at push. ESLint covers the layer boundaries only. There is no Prettier config. `scripts/checks/lint-suppressions.mjs` fails when the suppressions file is out of date or a rule's count grew.
+**Today.** Six jobs in `.github/workflows/ci.yml`. The `lint` job runs `npm run lint` and `npm run lint:suppressions`. Husky runs those lint rules on staged files at commit, and `npm run typecheck` plus `npm test` at push. ESLint covers the layer boundaries and the size caps (`max-lines`, `max-lines-per-function`, `complexity`). There is no Prettier config. `scripts/checks/lint-suppressions.mjs` fails when the suppressions file is out of date or a rule's count grew.
 
 **Target.** CI on GitHub-hosted runners is the gate. Husky runs the same checks and is not the gate by itself. An accepted ADR names the test that keeps it. Content installs are upgraded, not rebuilt from empty. Migrations stay readable by the previous release. Staging and the upgrade script are not built. Gates attach to the twelve live records only. The count is in the review.

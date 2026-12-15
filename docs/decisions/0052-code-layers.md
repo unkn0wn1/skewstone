@@ -36,13 +36,13 @@ Imports go one way: client, then a composable, then `api()` over HTTP, then tran
 
 Nitro does not auto-import `server/utils`. Helpers such as `defineEventHandler` are imported by name, so a database import is a line a reader can see.
 
-**Enforced by.** `boundaries/element-types`, `no-restricted-imports` and `no-restricted-syntax` in `eslint.config.mjs`. `tests/architecture/registry.test.ts` checks every new-registry entry for name, input, right, reversibility and audit, and refuses `none` on site data. `tests/architecture/edit-site-part.test.ts` is the behaviour of the exemplar. `tests/api-v1-thin-adapters.test.ts` checks that a handler outside the allowlist calls `invoke()`. The `lint` job in `.github/workflows/ci.yml` runs `npm run lint` and `npm run lint:suppressions`. A new violation fails lint. `eslint-suppressions.json` fails CI if it is out of date or a rule's count grew. Husky runs the same lint on staged files, and the same typecheck and unit tests as CI, on push.
+**Enforced by.** `boundaries/element-types`, `no-restricted-imports`, `no-restricted-syntax`, `max-lines`, `max-lines-per-function` and `complexity` in `eslint.config.mjs`. `tests/architecture/registry.test.ts` checks every new-registry entry for name, input, right, reversibility and audit, and refuses `none` on site data. `tests/architecture/edit-site-part.test.ts` is the behaviour of the exemplar. `tests/api-v1-thin-adapters.test.ts` checks that a handler outside the allowlist calls `invoke()`. The `lint` job in `.github/workflows/ci.yml` runs `npm run lint` and `npm run lint:suppressions`. A new violation fails lint. `eslint-suppressions.json` fails CI if it is out of date or a rule's count grew. Husky runs the same lint on staged files, and the same typecheck and unit tests as CI, on push.
 
 ## Exemplar
 
 `edit_site_part` is the operation to copy. No page edit that calls `applyPageOps` has a GUI caller: the editor saves through `apply_page_ops`, which stays GUI-only (ADR 0033). `edit_site_part` is the builder's whole-draft save for a menu, header, footer or banner. It has a GUI caller, a draft inverse and an audit row. The draft pipeline is `server/services/site-parts/draft.ts`, not `applyPageOps`.
 
-The handler, the operation, the repo, the composable and the page are the five files. Policy is `server/services/policy/authorise.ts`. Those files have no suppressions.
+The handler, the operation, the repo, the composable and the page are the five files. Policy is `server/services/policy/authorise.ts`. None of them has a boundary suppression. The composable is over the 80-line function cap, and that one row is in `eslint-suppressions.json`.
 
 The schema is one snake_case object. A token and the builder send `base_revision`, `ops`, and `reason` when they have one. Autosave sends no reason, and the audit row leaves the reason out.
 

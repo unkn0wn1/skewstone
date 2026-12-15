@@ -1,4 +1,4 @@
-// Layer boundaries only. Style rules belong to ADR 0040.
+// Layer boundaries and the size caps in ARCHITECTURE.md. Style rules belong to ADR 0040.
 import boundaries from 'eslint-plugin-boundaries'
 import tseslint from 'typescript-eslint'
 import vueParser from 'vue-eslint-parser'
@@ -122,6 +122,14 @@ export default [
     },
     rules: {
       'boundaries/element-types': ['error', { default: 'disallow', rules: allow }],
+    },
+  },
+  {
+    files: product,
+    rules: {
+      'max-lines': ['error', { max: 400, skipBlankLines: false, skipComments: false }],
+      'max-lines-per-function': ['error', { max: 80 }],
+      complexity: ['error', { max: 20 }],
     },
   },
   {
