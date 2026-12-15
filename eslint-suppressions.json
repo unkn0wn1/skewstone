@@ -355,17 +355,6 @@
       "count": 1
     }
   },
-  "app/pages/settings/tracking.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/pages/settings/users.vue": {
     "boundaries/element-types": {
       "count": 1
