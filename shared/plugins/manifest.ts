@@ -110,6 +110,7 @@ function parseOrigin(value: string): string | null {
   return url.origin
 }
 
+// Must refuse protocol-relative and backslash addresses: browsers read them as another host.
 function isSitePath(href: string): boolean {
   return href.length >= 1 && href.length <= 200 && /^\/[A-Za-z0-9._~%+/-]*$/.test(href) && !href.includes('//')
 }
@@ -137,6 +138,8 @@ function originListed(declared: Iterable<string>, origin: string): boolean {
  * Preconnect and alternate are not covered by the page policy, so the caller leaves the tag out when this is false.
  */
 export function headLinkAllowed(href: string, declared: Iterable<string>, siteOrigin: string | null = null): boolean {
+  // The parser drops leading and trailing controls and spaces, and the tag would still contain them.
+  if (href !== href.replace(/^[\u0000-\u001F ]+|[\u0000-\u001F ]+$/g, '')) return false
   if (isSitePath(href)) return true
   let url: URL
   try {

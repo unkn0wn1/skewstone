@@ -314,6 +314,28 @@ describe('plugin lifecycle', () => {
     const schemeErr = await catchError(() => savePluginSettings(ctx, admin, installed.id, { cdn: scheme, tone: 'sea blue' }))
     expect(schemeErr.code).toBe('validation_failed')
     expect(JSON.stringify(schemeErr.toBody())).not.toContain(scheme)
+
+    const refused = [
+      '//not-listed.example/x',
+      `/${'\\'.repeat(2)}not-listed.example`,
+      '\\'.repeat(4) + 'not-listed.example',
+      '/ /not-listed.example',
+      '\thttps://images.example/x',
+      '\nhttps://images.example/x',
+      'http://images.example/x',
+      'HTTPS://NOT-LISTED.EXAMPLE',
+    ]
+    for (const value of refused) {
+      const rejected = await catchError(() => savePluginSettings(ctx, admin, installed.id, { cdn: value, tone: 'sea blue' }))
+      expect(rejected.code).toBe('validation_failed')
+      expect(rejected.message).toBe('List this address in the plugin allowed origins, or use a site path.')
+      expect(JSON.stringify(rejected.toBody())).not.toContain(value)
+    }
+    expect(ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'head-note')).get()?.doc).toMatchObject({ cdn: '/rss.xml', tone: 'sea blue' })
+    // %2F stays in the path, so this remains a site path and is saved.
+    const encoded = '/%2F%2Fnot-listed.example'
+    await savePluginSettings(ctx, admin, installed.id, { cdn: encoded, tone: 'sea blue' })
+    expect(ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'head-note')).get()?.doc).toMatchObject({ cdn: encoded, tone: 'sea blue' })
   })
 
   it('rejects a settings value without echoing it', async () => {

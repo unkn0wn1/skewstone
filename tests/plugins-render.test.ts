@@ -256,6 +256,39 @@ describe('plugin pages', () => {
     expect(rendered.html).not.toContain('user:pw')
   })
 
+  it('drops a settings head address a browser would read as another host', async () => {
+    const doc = emptyPageDoc('Host')
+    const kept = '/%2F%2Fnot-listed.example'
+    const dropped = [
+      '//not-listed.example/x',
+      `/${'\\'.repeat(2)}not-listed.example`,
+      '\\'.repeat(4) + 'not-listed.example',
+      '/ /not-listed.example',
+      '\thttps://images.example/x',
+      '\nhttps://images.example/x',
+      'http://images.example/x',
+      'HTTPS://NOT-LISTED.EXAMPLE',
+    ]
+    const settings: Record<string, string> = { kept }
+    const head: PluginBlockRuntime['head'] = [{ tag: 'link', rel: 'alternate', href: '{{settings.kept}}' }]
+    dropped.forEach((value, index) => {
+      const name = `bad${index}`
+      settings[name] = value
+      head.push({ tag: 'link', rel: 'preconnect', href: `{{settings.${name}}}` })
+    })
+    const block = runtime('<section>Hi</section>', [], {
+      head,
+      settings,
+      csp: { img: ['https://images.example'], frame: [], connect: [], font: [] },
+    })
+    doc.blocks = [{ id: 'b_note0001', type: 'hello-note/Note', v: 1, props: {} }]
+    const rendered = await render(doc, { pluginBlocks: { 'hello-note/Note': block } })
+    const links = [...rendered.html.matchAll(/<link rel="(?:preconnect|alternate)" href="([^"]*)">/g)].map((match) => match[1])
+    // %2F stays in the path, so this remains a site path and is emitted.
+    expect(links).toEqual([kept])
+    for (const value of dropped) expect(rendered.html).not.toContain(value)
+  })
+
   it('emits one defer tag per plugin and adds a script origin to script-src and connect-src', async () => {
     const doc = emptyPageDoc('Scripts')
     const block = runtime('<section>Hi</section>', [], {
