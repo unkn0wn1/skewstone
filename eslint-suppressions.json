@@ -225,11 +225,8 @@
     }
   },
   "app/pages/pages/new-assistant.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 7
+      "count": 2
     }
   },
   "app/pages/sections/index.vue": {
