@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import type { MediaDetails, MediaItem } from '../../utils/media'
+import type { MediaItem } from '../../utils/media'
 import { mediaPublicPath } from '#shared/media-files'
 import { mediaFileUrl } from '../../utils/media'
 import { can } from '#shared/roles'
@@ -11,37 +10,14 @@ const emit = defineEmits<{ updated: [item: MediaItem]; binned: [id: string] }>()
 const { user } = useSession()
 const canBin = computed(() => user.value && can(user.value, 'media.delete'))
 
-const details = ref<MediaDetails | null>(null)
-const error = ref('')
-const saving = ref(false)
-const alt = ref('')
-const decorative = ref(false)
-const suggestion = ref<string | null>(null)
-const suggestMessage = ref('')
-const suggesting = ref(false)
-const aiAvailable = ref(false)
-
-async function load() {
-  error.value = ''
-  try {
-    const data = await api<MediaDetails>(`/media/${props.itemId}`)
-    details.value = data
-    alt.value = data.media.alt ?? ''
-    decorative.value = data.media.decorative
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load that photo.'
-    details.value = null
-  }
-}
-
-async function loadAiStatus() {
-  try {
-    const data = await api<{ available: boolean }>('/ai/status')
-    aiAvailable.value = data.available
-  } catch {
-    aiAvailable.value = false
-  }
-}
+const {
+  details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest,
+  load, loadAiStatus, patch, saveAlt, suggestAlt, bin: remove,
+} = useMediaItemPanel(
+  () => props.itemId,
+  (item) => emit('updated', item),
+  (id) => emit('binned', id),
+)
 
 watch(() => props.itemId, () => {
   suggestion.value = null
@@ -50,49 +26,6 @@ watch(() => props.itemId, () => {
 }, { immediate: true })
 
 onMounted(loadAiStatus)
-
-async function patch(body: Record<string, unknown>) {
-  if (!details.value) return
-  saving.value = true
-  error.value = ''
-  try {
-    const data = await api<{ media: MediaItem }>(`/media/${props.itemId}`, { method: 'PATCH', body })
-    details.value.media = { ...details.value.media, ...data.media }
-    emit('updated', details.value.media)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save that.'
-  } finally {
-    saving.value = false
-  }
-}
-
-async function saveAlt() {
-  await patch({ alt: decorative.value ? null : alt.value.trim() || null, decorative: decorative.value })
-}
-
-const canSuggest = computed(() => {
-  const media = details.value?.media
-  if (!media || decorative.value) return false
-  if (media.kind !== 'image' && media.kind !== 'svg') return false
-  return aiAvailable.value
-})
-
-async function suggestAlt() {
-  if (!canSuggest.value) return
-  suggesting.value = true
-  suggestMessage.value = ''
-  suggestion.value = null
-  error.value = ''
-  try {
-    const data = await api<{ suggestion: string | null; message?: string }>(`/media/${props.itemId}/suggest-alt`, { method: 'POST', body: {} })
-    suggestion.value = data.suggestion
-    suggestMessage.value = data.message ?? (data.suggestion ? '' : 'No suggestion was returned.')
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not suggest alt text.'
-  } finally {
-    suggesting.value = false
-  }
-}
 
 async function acceptSuggestion() {
   if (!suggestion.value) return
@@ -126,13 +59,7 @@ async function bin() {
     return
   }
   if (!confirm('Move this photo to the bin?')) return
-  error.value = ''
-  try {
-    await api(`/media/${props.itemId}`, { method: 'DELETE' })
-    emit('binned', props.itemId)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not bin that photo.'
-  }
+  await remove()
 }
 
 const previewUrl = computed(() => {
