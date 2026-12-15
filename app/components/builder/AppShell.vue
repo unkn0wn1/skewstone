@@ -2,7 +2,6 @@
 // The builder shell (docs/19-admin-redesign.md): a fixed sidebar on large screens, a sheet on phones, and an icon rail
 // for the full-width editors.
 import { can } from '#shared/roles'
-import { api } from '../../utils/api'
 import { currentSiteSlug, stripSite } from '../../utils/site-scope'
 import { SETTINGS_AREAS } from '../../utils/settings-areas'
 import type { IconName } from '../ui/Icon.vue'
@@ -19,53 +18,26 @@ function switchSite(event: Event) {
   if (next) window.location.assign(next.legacy ? '/pages' : `/s/${next.slug}/pages`)
 }
 const { status: demoStatus, load: loadDemo } = useDemoStatus()
-const pendingCount = ref(0)
+// Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
+const { pendingCount, backupBanner, resetError, resetting, loadPendingCount, loadBackupBanner, confirmReset } = useAppShell(
+  () => {
+    const actor = user.value
+    return !!actor && can(actor, 'review.read')
+  },
+  () => {
+    const actor = user.value
+    return !!actor && can(actor, 'backups.manage')
+  },
+  () => window.location.reload(),
+)
 const sheetOpen = ref(false)
 const resetOpen = ref(false)
-const resetError = ref('')
-const resetting = ref(false)
-
-async function loadPendingCount() {
-  const actor = user.value
-  if (!actor || !can(actor, 'review.read')) return
-  try {
-    const data = await api<{ items: { id: string }[] }>('/reviews?state=pending')
-    pendingCount.value = data.items.length
-  } catch {
-    pendingCount.value = 0
-  }
-}
-
-// Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
-const backupBanner = ref<{ level: 'danger' | 'warning'; message: string } | null>(null)
-async function loadBackupBanner() {
-  const actor = user.value
-  if (!actor || !can(actor, 'backups.manage')) return
-  try {
-    const data = await api<{ banner: { level: 'danger' | 'warning'; message: string } | null }>('/backups?banner=1')
-    backupBanner.value = data.banner
-  } catch {
-    backupBanner.value = null
-  }
-}
 
 onMounted(() => {
   void loadPendingCount()
   void loadDemo()
   void loadBackupBanner()
 })
-
-async function confirmReset() {
-  resetError.value = ''
-  resetting.value = true
-  try {
-    await api('/demo/reset', { method: 'POST' })
-    window.location.reload()
-  } catch (err) {
-    resetError.value = err instanceof Error ? err.message : 'Could not reset the demo.'
-    resetting.value = false
-  }
-}
 
 const lastResetLabel = computed(() => {
   const at = demoStatus.value?.lastReset
