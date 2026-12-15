@@ -4,6 +4,7 @@
 import type { FieldIssue } from './issues'
 import type { PageDoc } from './page'
 import type { BlockRegistry } from './blocks/registry'
+import { sectionOwnProps } from './blocks/columns'
 import { eachBlock } from './blocks/walk'
 import { checkTemplateRules, type TemplateRules } from './templates'
 import { cssCautionWarnings } from './css/cautions'
@@ -66,19 +67,21 @@ export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: Template
     for (const issue of issues) if (levels.pageTypeRules === 'warn' || issue.path === 'blocks') add(levels.pageTypeRules, issue)
   }
 
-  doc.blocks.forEach((block, i) => {
-    const base = `blocks.${i}.props`
+  for (const visit of eachBlock(doc.blocks)) {
+    const block = visit.block
+    const props = sectionOwnProps(block)
+    const base = `${visit.path}.props`
     const def = registry.get(block.type)
     if (!def && block.type.includes('/')) {
-      warnings.push({ path: `blocks.${i}.type`, message: 'Plugin missing. This section is left out of the published page.' })
+      warnings.push({ path: `${visit.path}.type`, message: 'Plugin missing. This section is left out of the published page.' })
     }
 
     for (const prop of def?.headingProps ?? []) {
-      const value = block.props[prop]
+      const value = props[prop]
       if (typeof value === 'string' && value.trim() === '') add(levels.emptyHeadings, { path: `${base}.${prop}`, message: 'This heading is empty. Add text or remove it.' })
     }
 
-    walk(block.props, base, (value, path) => {
+    walk(props, base, (value, path) => {
       if (isImageRef(value) && !value.decorative && !(value.alt && value.alt.trim())) {
         add(levels.altText, { path, message: 'This photo needs a short description (alt text), or mark it as decorative.' })
       }
@@ -108,8 +111,8 @@ export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: Template
       }
     })
 
-    warnings.push(...cssCautionWarnings(block.css ?? '', `blocks.${i}.css`))
-  })
+    warnings.push(...cssCautionWarnings(block.css ?? '', `${visit.path}.css`))
+  }
 
   if (looksLikePlaceholder(doc.title)) add(levels.placeholders, { path: 'title', message: 'The page title looks like placeholder text.' })
   if (!doc.seo.description) warnings.push({ path: 'seo.description', message: 'Add a short description for search engines and social media.' })

@@ -3,7 +3,9 @@
 // and dates from the build clock) are normalised away, so two sites from the same kit share a hash.
 // node:crypto: import this from the server or from tests, not from the Nuxt client.
 import { createHash } from 'node:crypto'
+import { sectionOwnProps } from '../blocks/columns'
 import { SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID } from '../blocks/library'
+import { eachBlock } from '../blocks/walk'
 import type { BlockRegistry } from '../blocks/registry'
 import { embedIsSample } from '../embeds'
 import { ID_PREFIXES } from '../ids'
@@ -183,17 +185,19 @@ const REASONS = ['starter text', 'sample embed', 'placeholder figure'] as const
 export function sampleContentFindings(doc: PageDoc, registry: BlockRegistry, embeds: ReadonlyMap<string, SampleEmbed> = new Map()): FieldIssue[] {
   const starters = starterHashes(registry)
   const issues: FieldIssue[] = []
-  doc.blocks.forEach((block, index) => {
+  for (const visit of eachBlock(doc.blocks)) {
+    const block = visit.block
+    const props = sectionOwnProps(block)
     const reasons: string[] = []
     if (starters.has(sampleContentHash(registry, block.type, block.props))) reasons.push(REASONS[0])
-    if (sampleEmbed(block.props, embeds)) reasons.push(REASONS[1])
-    if (placeholderFigure(block.props)) reasons.push(REASONS[2])
-    if (!reasons.length) return
+    if (sampleEmbed(props, embeds)) reasons.push(REASONS[1])
+    if (placeholderFigure(props)) reasons.push(REASONS[2])
+    if (!reasons.length) continue
     issues.push({
-      path: `blocks.${index}`,
+      path: visit.path,
       message: `${SAMPLE_CONTENT_MESSAGE} (${reasons.join(', ')}). Section ${block.id}.`,
     })
-  })
+  }
   return issues
 }
 

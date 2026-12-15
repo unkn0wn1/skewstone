@@ -1,6 +1,6 @@
 // Find and replace through every section, including sections inside a column. One walk.
 import { replaceText, pathString, type ReplaceOptions } from '../../../shared/agent/content'
-import { COLUMNS_TYPE } from '../../../shared/blocks/columns'
+import { sectionOwnProps } from '../../../shared/blocks/columns'
 import type { StoredBlock } from '../../../shared/blocks/registry'
 import { eachBlock } from '../../../shared/blocks/walk'
 import type { InternalOp } from '../../../shared/ops'
@@ -19,19 +19,12 @@ export function propsDiff(before: Record<string, unknown>, after: Record<string,
   return Object.keys(props).length || unset.length ? { props, unset } : null
 }
 
-/** Props that belong to the section itself. A Columns section's children are their own sections. */
-function ownProps(block: StoredBlock): Record<string, unknown> {
-  if (block.type !== COLUMNS_TYPE) return block.props
-  const { columns: _columns, ...rest } = block.props
-  return rest
-}
-
 export function textEditsInBlocks(blocks: readonly StoredBlock[], find: string, replace: string, opts: ReplaceOptions): { ops: InternalOp[]; count: number; samples: TextEditSample[] } {
   const ops: InternalOp[] = []
   const samples: TextEditSample[] = []
   let count = 0
   for (const visit of eachBlock(blocks)) {
-    const source = ownProps(visit.block)
+    const source = sectionOwnProps(visit.block)
     const edited = replaceText(source, find, replace, opts)
     const matches = edited.replacements.reduce((sum, item) => sum + item.count, 0)
     if (!matches) continue

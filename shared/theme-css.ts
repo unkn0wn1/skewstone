@@ -768,7 +768,8 @@ export function brandChromeCss(
 /** Vertical space for a Divider or a Spacer. small is `--space`, medium is twice that, large is `--section-y`. */
 export const SECTION_SPACES = ['small', 'medium', 'large'] as const
 
-/** Divider and Spacer. One custom property, three steps of the theme scale. Appended only when a page has either. */
+/** Divider and Spacer. One custom property, three steps of the theme scale. Appended when a page has either.
+ *  A Columns section reuses `.sp-s`, `.sp-m` and `.sp-l` for its gap, so the sheet is appended then too. */
 export const SPACE_CSS = `
 .sp-s{--sk-gap:var(--space)}
 .sp-m{--sk-gap:calc(var(--space) * 2)}
@@ -1217,3 +1218,29 @@ export const PRICING_CSS = `
 export const HERO_SIZES = ['short', 'medium', 'tall', 'full'] as const
 export type HeroSize = (typeof HERO_SIZES)[number]
 export const HERO_SIZE_CSS = `.hero.hero-short{min-height:min(46vh,26rem)}.hero.hero-medium{min-height:min(68vh,36rem)}.hero.hero-tall{min-height:min(90vh,54rem)}.hero.hero-full{min-height:100vh;min-height:100svh}.hero-lead.hero-short,.hero-lead.hero-medium{grid-template-rows:auto 1fr}@media (max-width:700px){.hero.hero-short{min-height:min(40svh,20rem)}.hero.hero-medium{min-height:min(56svh,26rem)}.hero.hero-tall{min-height:min(82svh,38rem)}}`
+
+/** Side-by-side sections. Emitted only when a page has a Columns section.
+ *  From 700px, `grid-column` follows `data-col`, so the document order can be the stack.
+ *  Below 700px there is one track and an empty column is hidden. Gap is `--sk-gap`. No `order` property.
+ *  `min-width: 0` lets a column shrink to its track. */
+export const COLUMNS_CSS = `
+.sk-columns{display:grid;grid-template-columns:1fr;gap:var(--sk-gap)}
+.sk-col{min-width:0}
+.sk-col[data-align=top]{align-self:start}
+.sk-col[data-align=middle]{align-self:center}
+.sk-col[data-align=bottom]{align-self:end}
+.sk-col:empty{display:none}
+@media (min-width:700px){
+.sk-columns[data-ratio="1:1"]{grid-template-columns:1fr 1fr}
+.sk-columns[data-ratio="2:1"]{grid-template-columns:2fr 1fr}
+.sk-columns[data-ratio="1:2"]{grid-template-columns:1fr 2fr}
+.sk-columns[data-ratio="1:1:1"]{grid-template-columns:1fr 1fr 1fr}
+.sk-columns[data-ratio="1:2:1"]{grid-template-columns:1fr 2fr 1fr}
+.sk-columns[data-ratio="1:1:1:1"]{grid-template-columns:1fr 1fr 1fr 1fr}
+.sk-col[data-col="1"]{grid-column:1}
+.sk-col[data-col="2"]{grid-column:2}
+.sk-col[data-col="3"]{grid-column:3}
+.sk-col[data-col="4"]{grid-column:4}
+.sk-col:empty{display:block}
+}
+`

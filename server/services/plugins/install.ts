@@ -1,6 +1,8 @@
 // Install a plugin archive. Human review stays in front of enable when origins are involved.
 import { createHash } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
+import type { StoredBlock } from '../../../shared/blocks/registry'
+import { eachBlock } from '../../../shared/blocks/walk'
 import { newId } from '../../../shared/ids'
 import type { FieldIssue } from '../../../shared/issues'
 import { ArchiveError, readTarGz } from '../../../shared/plugins/archive'
@@ -94,12 +96,14 @@ function storedBlockVersions(doc: unknown): { type: string; v: number }[] {
   if (!doc || typeof doc !== 'object') return []
   const blocks = (doc as { blocks?: unknown }).blocks
   if (!Array.isArray(blocks)) return []
+  const safe = blocks.filter((block): block is StoredBlock => {
+    if (!block || typeof block !== 'object' || Array.isArray(block)) return false
+    const row = block as Partial<StoredBlock>
+    return typeof row.type === 'string' && !!row.props && typeof row.props === 'object' && !Array.isArray(row.props)
+  })
   const out: { type: string; v: number }[] = []
-  for (const block of blocks) {
-    if (!block || typeof block !== 'object') continue
-    const type = (block as { type?: unknown }).type
-    const version = (block as { v?: unknown }).v
-    if (typeof type === 'string' && typeof version === 'number') out.push({ type, v: version })
+  for (const visit of eachBlock(safe)) {
+    if (typeof visit.block.type === 'string' && typeof visit.block.v === 'number') out.push({ type: visit.block.type, v: visit.block.v })
   }
   return out
 }

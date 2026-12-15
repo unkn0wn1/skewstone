@@ -115,6 +115,13 @@ const columnsPropsSchema = z
     return { ...value, stack: defaultStack(COLUMN_RATIOS[value.ratio]) }
   })
 
+/** Props that belong to the section. A Columns section's children are not part of it. */
+export function sectionOwnProps(block: { type: string; props: Record<string, unknown> }): Record<string, unknown> {
+  if (block.type !== COLUMNS_TYPE) return block.props
+  const { columns: _columns, ...rest } = block.props
+  return rest
+}
+
 /** Left-to-right child lists, when this block is Columns and `columns` is an array. */
 export function columnChildLists(block: { type: string; props: Record<string, unknown> }): unknown[][] | undefined {
   if (block.type !== COLUMNS_TYPE) return undefined
