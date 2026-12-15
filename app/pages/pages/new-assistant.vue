@@ -1,156 +1,20 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import type { BriefQuestion, PagePlan } from '#shared/page-brief'
 import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })
-
-interface BriefView {
-  id: string
-  state: 'interviewing' | 'planned' | 'built'
-  prompt: string
-  questionCount: number
-  question?: BriefQuestion
-  plan?: PagePlan
-  pageId?: string | null
-  templateId?: string | null
-  warning?: string
-}
-
-interface AiStatus {
-  enabled: boolean
-  available: boolean
-  reason: string
-  message: string | null
-}
 
 const { user } = useSession()
 const canEdit = computed(() => !!user.value && can(user.value, 'page.edit'))
 const canSaveTemplate = computed(() => !!user.value && can(user.value, 'template.edit'))
 const route = useRoute()
-
-const status = ref<AiStatus | null>(null)
-const loading = ref(true)
-const busy = ref(false)
-const error = ref('')
-const warning = ref('')
-const prompt = ref('')
-const answer = ref('')
-const selectedChip = ref('')
-const brief = ref<BriefView | null>(null)
-const saveAsTemplate = ref(false)
-const building = ref(false)
-const included = ref<boolean[]>([])
-
-const step = computed(() => {
-  if (!status.value?.available || !status.value.enabled) return 'unavailable'
-  if (!brief.value) return 'prompt'
-  if (brief.value.state === 'built' && brief.value.pageId) return 'built'
-  if (brief.value.state === 'planned' && brief.value.plan) return 'plan'
-  return 'question'
-})
-
-async function loadStatus() {
-  loading.value = true
-  error.value = ''
-  try {
-    status.value = await api<AiStatus>('/ai/status')
-    const id = typeof route.query.brief === 'string' ? route.query.brief : ''
-    if (id && status.value.available && status.value.enabled) {
-      brief.value = await api<BriefView>(`/ai/page-briefs/${id}`)
-      warning.value = brief.value.warning ?? ''
-      included.value = brief.value.plan?.sections?.map(() => true) ?? []
-    }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not check the assistant just then.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function setBrief(next: BriefView) {
-  brief.value = next
-  warning.value = next.warning ?? ''
-  answer.value = ''
-  selectedChip.value = ''
-  included.value = next.plan?.sections?.map(() => true) ?? []
-  if (route.query.brief !== next.id) {
-    await navigateTo({ path: '/pages/new-assistant', query: { brief: next.id } }, { replace: true })
-  }
-}
-
-async function startBrief() {
-  const text = prompt.value.trim()
-  if (!text) {
-    error.value = 'Say what you want the page to be.'
-    return
-  }
-  busy.value = true
-  error.value = ''
-  try {
-    const next = await api<BriefView>('/ai/page-briefs', { method: 'POST', body: { prompt: text } })
-    await setBrief(next)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'The assistant could not start just then.'
-  } finally {
-    busy.value = false
-  }
-}
-
-function pickChip(chip: string) {
-  selectedChip.value = selectedChip.value === chip ? '' : chip
-}
-
-async function submitAnswer() {
-  if (!brief.value) return
-  const text = answer.value.trim()
-  const chip = selectedChip.value
-  if (!chip && !text) {
-    error.value = 'Choose a suggestion or write an answer.'
-    return
-  }
-  busy.value = true
-  error.value = ''
-  try {
-    const next = await api<BriefView>(`/ai/page-briefs/${brief.value.id}/answers`, {
-      method: 'POST',
-      body: {
-        questionId: brief.value.question?.id,
-        prompt: brief.value.question?.prompt,
-        ...(chip ? { chip } : {}),
-        ...(text ? { text } : {}),
-      },
-    })
-    await setBrief(next)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'The assistant could not continue just then.'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function build() {
-  if (!brief.value) return
-  building.value = true
-  error.value = ''
-  try {
-    const sections = (brief.value.plan?.sections ?? []).filter((_, i) => included.value[i] !== false)
-    if (!sections.length) {
-      error.value = 'Keep at least one section.'
-      return
-    }
-    const next = await api<BriefView>(`/ai/page-briefs/${brief.value.id}/build`, {
-      method: 'POST',
-      body: { saveAsTemplate: canSaveTemplate.value && saveAsTemplate.value, sections },
-    })
-    await setBrief(next)
-    if (next.pageId) await navigateTo(`/pages/${next.pageId}`)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'The page could not be built just then.'
-  } finally {
-    building.value = false
-  }
-}
+const {
+  status, loading, busy, error, warning, prompt, answer, selectedChip, brief, saveAsTemplate, building, included, step,
+  loadStatus, startBrief, pickChip, submitAnswer, build,
+} = useNewAssistant(
+  navigateTo,
+  () => canSaveTemplate.value,
+  () => route.query.brief,
+)
 
 onMounted(loadStatus)
 </script>
