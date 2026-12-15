@@ -8,7 +8,7 @@ Measured on `main` at `3ea5082`.
 
 ## Coding standards
 
-These are the rules for new code. [ADR 0040](https://github.com/unkn0wn1/skewstone/pull/290) (Proposed) is the check catalogue. Where a check does not exist yet, the paragraph says what to add. A baseline may only shrink: a file or function already over the cap is listed, and a change may make it shorter, not longer.
+These are the rules for new code. [ADR 0040](docs/decisions/0040-delivery-pipeline.md) (Proposed) is the check catalogue. Where a check does not exist yet, the paragraph says what to add. A baseline may only shrink: a file or function already over the cap is listed, and a change may make it shorter, not longer.
 
 ### Nice, clean, uniform code
 
@@ -70,7 +70,7 @@ A file does one job and stays short enough to read in one sitting.
 
 ## Themes
 
-Each theme is one live ADR. **Today** is what the code does, with a citation. **Target** is decided and not built, with the pull request in the [plan on PR #287](https://github.com/unkn0wn1/skewstone/blob/branch/architecture-review-core-layer-2031/docs/reviews/2026-12-architecture-review.md#pr-plan) that delivers it. ADR 0040's own file is on PR #290 and is not edited here. Its today and target are in the delivery theme.
+Each theme is one live ADR. **Today** is what the code does, with a citation. **Target** is decided and not built, with the pull request in the [plan](docs/reviews/2026-12-architecture-review.md#pr-plan) that delivers it.
 
 ### Static output and publishing
 
@@ -162,7 +162,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 ### Delivery
 
-[ADR 0040](https://github.com/unkn0wn1/skewstone/pull/290) (Proposed). The file is on that pull request.
+[ADR 0040](docs/decisions/0040-delivery-pipeline.md) (Proposed).
 
 **Today.** Five jobs in `.github/workflows/ci.yml`. No Husky, no `scripts/checks/`, no ESLint config.
 

@@ -2,10 +2,10 @@
 
 - **Date:** 15 December 2026. Second pass the same day.
 - **For:** Spencer. This pull request decides nothing.
-- **Base:** `main` at `3ea5082`. [ADR 0039](https://github.com/unkn0wn1/skewstone/pull/287) and [ADR 0040](https://github.com/unkn0wn1/skewstone/pull/290) were read from those pull requests. They are not on `main`.
+- **Base:** `main` at `3ea5082`. [ADR 0039](../decisions/0039-core-operations-layer.md) and [ADR 0040](../decisions/0040-delivery-pipeline.md) are the files.
 - **Does not:** edit an old ADR, delete a page, or merge.
 
-ADRs already written are frozen history. Current truth is [ARCHITECTURE.md](../../ARCHITECTURE.md) plus twelve live records, one per theme. Eleven of them are Proposed in this pull request. ADR 0040 stays on its own pull request and is not copied. A follow-up adds `Superseded by …` or `Retired` on each old file. It does not change the old decision text.
+ADRs already written are frozen history. Current truth is [ARCHITECTURE.md](../../ARCHITECTURE.md) plus twelve live records, one per theme. Eleven of them are Proposed in this pull request. [0040](../decisions/0040-delivery-pipeline.md) is the twelfth, Proposed. A follow-up adds `Superseded by …` or `Retired` on each old file. It does not change the old decision text.
 
 Number 0017 was never used. 0034 is the columns proposal on PR #270 and is not in `docs/decisions/` on this commit, so it has no row.
 
@@ -24,7 +24,7 @@ Number 0017 was never used. 0034 is the columns proposal on PR #270 and is not i
 | [0049](../decisions/0049-demo.md) | Demo | 0020 addendum, 0023 |
 | [0050](../decisions/0050-liquid-glass.md) | Look and feel | 0026, 0027 |
 | [0051](../decisions/0051-stack-and-dependencies.md) | Stack and dependencies | 0001, 0009, 0011, 0014 (the ban), 0016 |
-| [0040](https://github.com/unkn0wn1/skewstone/pull/290) | Delivery | Stays as written. Not replaced |
+| [0040](../decisions/0040-delivery-pipeline.md) | Delivery | Stays as written. Not replaced |
 
 ## Retired (7)
 
@@ -51,7 +51,7 @@ Checked against the code. The clusters stand, with these differences.
 - **0022 folds into access.** The mechanism (separate host, pinned, off by default) and the role rule (0030) are one decision. A preview link is an access rule, not a publishing rule.
 - **0024 and 0025 are retired, not merged into a live plan.** The only fact still true is that skewstone.com has not moved. 0025:83 still says tokens live in the site file. 0031 moved them to `install.db`. Keeping the plan as a live ADR would keep that stale sentence in force.
 - **0011's ban is the default, not a ban.** The 7 December amendment, and `tracking.scripts` plus `choices.customCode` in `shared/settings.ts`, allow https scripts and a head snippet when the owner turns custom code on. 0051 states that. The original "no raw slot" sentence does not.
-- **0039 is not a thirteenth live ADR.** Spencer decided the shape on 15 December. 0042 is the short record of it. The long design on PR #287 is the history 0042 replaces. Do not accept both.
+- **0039 is not a thirteenth live ADR.** Spencer decided the shape on 15 December. 0042 is the short record of it. The long design in [0039](../decisions/0039-core-operations-layer.md) is the history 0042 replaces. Do not accept both.
 - **Glass is one record, and it is built.** 0026 is still marked Proposed, and `app/pages/showcase.vue` plus the module at `nuxt.config.ts:11` are on `main`. 0027:6 says "Doc only", and `glass/runtime/` plus `tests/glass.test.ts` have landed.
 - **Stack is a record, not only a paragraph.** The dependency ban and the xAI flag need a record a check can name. ARCHITECTURE.md points at 0051.
 
@@ -109,8 +109,8 @@ Checked against the code. The clusters stand, with these differences.
 | 0036 | Token lifecycle | Accepted | Access | 0043 | supersede | 90 days, "never" only if chosen. Promotion pause is decided and not built | `decideTokenExpiry` in `token-expiry.ts`. No `owner_promoted` string in the tree | None beyond the GUI blank, which this review did not re-open |
 | 0037 | Mail per site | Accepted | Mail | 0045 | supersede | Which mailbox. It does not retire Gmail | Not built. One resolver in `email.ts:54-60` | `docs/16-operations.md` and `email.ts:3` still describe a single Workspace connection |
 | 0038 | Audit log | Accepted | Undo | 0044 | supersede | Append-only, one writer, no secrets. Triggers are not in the tree | `audit()` in `server/services/audit.ts`. No triggers under `server/db/` | Four raw inserts: `sign-in.ts:53`, `multisite/sites.ts:128`, `site-templates.ts:85`, `import.ts:263` |
-| 0039 | One core, thin clients | Proposed (PR #287) | Parity | 0042 | supersede | The shape stands. 0042 states it in full, including the adapters, the tests, the rejected alternatives and the decisions in section 8. Do not keep both live | Not built. `invoke()` still authorises nothing (`operations.ts:2222`). `update_user` is fixed in the service (#289) | Depends on `authorise()`, which does not exist |
-| 0040 | Delivery pipeline | Proposed (PR #290) | Delivery | — | keep | The twelfth live record. Gates below attach to the live set only | Five jobs in `.github/workflows/ci.yml`. No Husky, no ESLint, no `scripts/checks/` | The rights check must point at `shared/roles.ts` until `authorise()` exists |
+| [0039](../decisions/0039-core-operations-layer.md) | One core, thin clients | Proposed | Parity | 0042 | supersede | The shape stands. 0042 states it in full, including the adapters, the tests, the rejected alternatives and the decisions in section 8. Do not keep both live | Not built. `invoke()` still authorises nothing (`operations.ts:2222`). `update_user` is fixed in the service (#289) | Depends on `authorise()`, which does not exist |
+| [0040](../decisions/0040-delivery-pipeline.md) | Delivery pipeline | Proposed | Delivery | — | keep | The twelfth live record. Gates below attach to the live set only | Five jobs in `.github/workflows/ci.yml`. No Husky, no ESLint, no `scripts/checks/` | The rights check must point at `shared/roles.ts` until `authorise()` exists |
 
 ## Docs cut
 
@@ -255,7 +255,7 @@ What stays, one source each:
 
 0040 counted 36 accepted records: **14** with a check, **18** still to write, **4** no test can hold (0001, 0008, 0012, 0024).
 
-Recounted on the 12 live records. A check is named once, on the record that owns the rule. Retired records get no gate. 0040's own text is on PR #290 and is not edited here.
+Recounted on the 12 live records. A check is named once, on the record that owns the rule. Retired records get no gate. 0040's own text is [0040](../decisions/0040-delivery-pipeline.md).
 
 | Live ADR | Has a check today | Still to write | No test can hold it |
 | --- | --- | --- | --- |

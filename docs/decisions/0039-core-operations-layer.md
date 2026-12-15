@@ -1,6 +1,6 @@
 # 0039: One core operations layer, thin clients
 
-- **Status:** Proposed. Spencer decided the shape of the core layer on 15 December 2026, about 09:58 ICT ([his decision](#spencers-decision-15-december-2026)). The record stays Proposed until he approves the pull request.
+- **Status:** Superseded by [0042](0042-one-core-and-ai-parity.md).
 - **Date:** 2026-12-15
 - **Builds on:** [0005](0005-rollback-and-approval.md) (access is the only rule), [0018](0018-agent-gateway.md) (one operation table), [0029](0029-every-write-undoable.md) (undo), [0033](0033-page-ot-stays-gui-only.md) (page OT stays GUI only), [0035](0035-one-policy-path-and-one-account-per-person.md) (the policy module), [0036](0036-agent-token-lifecycle.md) (token life), [0037](0037-mail-per-site.md) (mail) and [0038](0038-audit-log.md) (the audit log).
 - **Would supersede in part, if accepted:** in [0018](0018-agent-gateway.md), the two HTTP doors (an agent REST API at `/agent/v1` beside the builder's `/api/v1`) and the rule that the agent door never reads a cookie, which becomes a rule for each request. Also the 11 December 2026 amendments that give an operation its own GUI handler and input (`allowGui`, `runGui`, `guiInput`) or chat handler and input (`allowChat`, `runChat`, `chatInput`), with the rule that GUI bodies stay camelCase and leave out `reason`. MCP stays as 0018 built it.

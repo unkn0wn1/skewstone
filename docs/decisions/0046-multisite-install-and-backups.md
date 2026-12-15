@@ -25,4 +25,4 @@ skewstone.com is still its own install on the same host. Moving it onto this ins
 
 - Backup tests and the multisite tests are the gates.
 - A test cannot see which machine hosts skewstone.com. Do not add one.
-- Delivery of upgrades is [0040](https://github.com/unkn0wn1/skewstone/pull/290).
+- Delivery of upgrades is [0040](0040-delivery-pipeline.md).

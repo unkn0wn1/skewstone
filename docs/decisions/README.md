@@ -19,8 +19,7 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0049](0049-demo.md) | Public demo and its private agent door | Proposed |
 | [0050](0050-liquid-glass.md) | Liquid glass | Proposed |
 | [0051](0051-stack-and-dependencies.md) | Stack and dependencies | Proposed |
-
-[0040](https://github.com/unkn0wn1/skewstone/pull/290) (delivery pipeline) is the twelfth live record. It is Proposed on that pull request and is not copied here.
+| [0040](0040-delivery-pipeline.md) | Delivery pipeline | Proposed |
 
 ## History
 
@@ -63,5 +62,4 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0036](0036-agent-token-lifecycle.md) | A token is the person and can only be narrowed; 90-day expiry unless "never" is chosen at mint time; revoke; pause tokens minted by others when the owner becomes an operator | Accepted |
 | [0037](0037-mail-per-site.md) | Mail is per site, with an optional install-level mailer as the fallback (supersedes 0021's install-level mailer) | Accepted |
 | [0038](0038-audit-log.md) | The audit log is a first-class, append-only record (access changes, publishes, rollbacks and undos; channel and token id, never a secret) | Accepted |
-| [0039](0039-core-operations-layer.md) | One core operations layer: `invoke()` is the one way in and authorises every principal; one REST API generated from the registry serves the GUI, the CLI and any app with the same bodies; no separate agents API; MCP tools come from the same registry and call `invoke()` in process; held by tests (shape decided by Spencer, 15 Dec 2026) | Proposed |
-| [0040](0040-delivery-pipeline.md) | Delivery pipeline: CI is the gate, Husky runs the same checks first, staging pulls a green main, content installs are upgraded with a rollback | Proposed |
+| [0039](0039-core-operations-layer.md) | One core operations layer, thin clients | Superseded by 0042 |

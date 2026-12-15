@@ -2,11 +2,11 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-15
-- **Supersedes:** the parity half of [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0033](0033-page-ot-stays-gui-only.md), and [0039](https://github.com/unkn0wn1/skewstone/pull/287) in full
+- **Supersedes:** the parity half of [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0033](0033-page-ot-stays-gui-only.md), and [0039](0039-core-operations-layer.md) in full
 
 This record is the current statement of 0039. The decisions below are the decisions. They are not a summary that leaves the rest on the superseded record.
 
-The order of work is the [PR plan](https://github.com/unkn0wn1/skewstone/blob/branch/architecture-review-core-layer-2031/docs/reviews/2026-12-architecture-review.md#pr-plan) on PR #287. PR numbers below are that plan's numbers. PR 1 landed as #289.
+The order of work is the [PR plan](../reviews/2026-12-architecture-review.md#pr-plan). PR numbers below are that plan's numbers. PR 1 landed as #289.
 
 ## 1. One source of truth
 
