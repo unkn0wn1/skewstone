@@ -623,12 +623,6 @@
   },
   "server/api/v1/auth/me.get.ts": {
     "boundaries/element-types": {
-      "count": 7
-    },
-    "no-restricted-imports": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
       "count": 2
     }
   },

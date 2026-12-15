@@ -1,0 +1,8 @@
+// A site's name. No rules: the service decides what a missing row means.
+import { eq } from 'drizzle-orm'
+import type { Db } from '../db/client'
+import { sites } from '../db/schema'
+
+export function findSiteName(db: Db, siteId: string): { name: string } | undefined {
+  return db.select({ name: sites.name }).from(sites).where(eq(sites.id, siteId)).get()
+}
