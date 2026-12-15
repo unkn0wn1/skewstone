@@ -1,37 +1,8 @@
 <script setup lang="ts">
 // Liquid Glass on the published site (ADR 0027): one switch per site, off by default, admins only.
-import { api, ApiError } from '../../utils/api'
-import type { SettingsPayload } from '../../utils/settings'
+const { enabled, loaded, saving, message, error, load, save } = useGlassSetting()
 
-const enabled = ref(false)
-const loaded = ref(false)
-const saving = ref(false)
-const message = ref('')
-const error = ref('')
-
-onMounted(async () => {
-  try {
-    const data = await api<SettingsPayload>('/settings')
-    enabled.value = (data.settings as { glass?: { enabled?: boolean } }).glass?.enabled ?? false
-    loaded.value = true
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the glass setting.'
-  }
-})
-
-async function save() {
-  saving.value = true
-  error.value = ''
-  message.value = ''
-  try {
-    const r = await api<{ rebuilding?: boolean }>('/settings', { method: 'PATCH', body: { glass: { enabled: enabled.value } } })
-    message.value = (enabled.value ? 'Liquid Glass is on.' : 'Liquid Glass is off.') + (r.rebuilding ? ' The public site is being rebuilt.' : '')
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save.'
-  } finally {
-    saving.value = false
-  }
-}
+onMounted(load)
 </script>
 
 <template>
