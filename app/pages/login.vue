@@ -15,6 +15,7 @@ const error = ref('')
 const busy = ref(false)
 const route = useRoute()
 const demo = ref(false)
+const { load: loadDemo } = useDemoStatus()
 const config = useRuntimeConfig()
 // A leftover {{...}} placeholder means the process had no site key. Do not load the widget.
 const turnstileSiteKey = computed(() => {
@@ -67,7 +68,7 @@ function loadTurnstile() {
 
 onMounted(async () => {
   try {
-    const status = await $fetch<{ demo: boolean }>('/api/v1/demo/status')
+    const status = await loadDemo()
     demo.value = status.demo
     if (status.demo) {
       email.value = DEMO_EMAIL
