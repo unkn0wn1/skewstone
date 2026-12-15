@@ -18,9 +18,9 @@ export function primaryHostOf(ctx: ServiceCtx): string | null {
   return ctx.db.select({ d: sites.primaryDomain }).from(sites).where(eq(sites.id, ctx.siteId)).get()?.d?.trim() || null
 }
 
-/** `https://<primary host>`, or null. Only a single-site install falls back to PUBLIC_HOST. */
+/** The site's canonical https origin, or null. Only a single-site install falls back to PUBLIC_HOST. */
 export function publicOriginOf(ctx: ServiceCtx): string | null {
   const host = primaryHostOf(ctx)
-  if (host) return `https://${host}`
+  if (host) return siteOrigin(host)
   return useMultisite() ? null : siteOrigin(null)
 }

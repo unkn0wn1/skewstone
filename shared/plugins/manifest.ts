@@ -96,7 +96,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseOrigin(value: string): string | null {
+/** The origin of an https address with a host and no user, query, hash or extra path. The parser's origin, not the raw text. */
+function httpsOrigin(value: string): string | null {
   if (value.length > 200 || value.includes('*') || value.includes('\\') || /\s/.test(value)) return null
   let url: URL
   try {
@@ -106,12 +107,60 @@ function parseOrigin(value: string): string | null {
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
   if (url.pathname !== '/' && url.pathname !== '') return null
-  if (value !== url.origin) return null
   return url.origin
 }
 
+/** Accepts the address only when it is already that origin. A capital, a trailing slash or `:443` is refused, not rewritten. */
+function parseOrigin(value: string): string | null {
+  const origin = httpsOrigin(value)
+  if (!origin || value !== origin) return null
+  return origin
+}
+
+// Must refuse protocol-relative and backslash addresses: browsers read them as another host.
 function isSitePath(href: string): boolean {
   return href.length >= 1 && href.length <= 200 && /^\/[A-Za-z0-9._~%+/-]*$/.test(href) && !href.includes('//')
+}
+
+/** The name inside `{{settings.name}}`, or null when the value is not that placeholder. */
+export function headSettingName(value: string): string | null {
+  return SETTINGS_REF.exec(value)?.[1] ?? null
+}
+
+/** Origins a plugin declared for images, frames, scripts, connections and fonts. */
+export function cspOriginList(csp: Partial<PluginManifest['csp']> | null | undefined): string[] {
+  if (!csp) return []
+  return [...(csp.img ?? []), ...(csp.frame ?? []), ...(csp.script ?? []), ...(csp.connect ?? []), ...(csp.font ?? [])]
+}
+
+/**
+ * Exact match against origins that are already canonical: the parser's `url.origin`, a manifest origin
+ * that `parseOrigin` kept, or the site origin from `siteOrigin`. Nothing here is lowercased.
+ */
+function originListed(declared: Iterable<string>, origin: string, siteOrigin: string | null): boolean {
+  if (siteOrigin !== null && siteOrigin === origin) return true
+  for (const item of declared) if (item === origin) return true
+  return false
+}
+
+/**
+ * A head-link address after a settings placeholder has been filled in.
+ * A site path stays, and so does an address on the site's own origin.
+ * Any other address must be https, with no username or password, and its origin must be one this plugin declared.
+ * Preconnect and alternate are not covered by the page policy, so the caller leaves the tag out when this is false.
+ */
+export function headLinkAllowed(href: string, declared: Iterable<string>, siteOrigin: string | null = null): boolean {
+  // The parser drops leading and trailing controls and spaces, and the tag would still contain them.
+  if (href !== href.replace(/^[\u0000-\u001F ]+|[\u0000-\u001F ]+$/g, '')) return false
+  if (isSitePath(href)) return true
+  let url: URL
+  try {
+    url = new URL(href)
+  } catch {
+    return false
+  }
+  if (url.username || url.password || url.protocol !== 'https:') return false
+  return originListed(declared, url.origin, siteOrigin)
 }
 
 function relativeFile(value: unknown, suffix: string): string | null {
@@ -182,12 +231,14 @@ function readCsp(raw: unknown, issues: FieldIssue[]): PluginManifest['csp'] | nu
       continue
     }
     value.forEach((entry, index) => {
-      if (typeof entry !== 'string' || !parseOrigin(entry)) {
-        issues.push({ path: `csp.${dir}.${index}`, message: 'Use an https address with a host and no path.' })
-        ok = false
+      if (typeof entry === 'string' && parseOrigin(entry)) {
+        out[dir].push(entry)
         return
       }
-      out[dir].push(entry)
+      const origin = typeof entry === 'string' ? httpsOrigin(entry) : null
+      const message = origin ? `Write this origin as ${origin}.` : 'Use an https address with a host and no path.'
+      issues.push({ path: `csp.${dir}.${index}`, message })
+      ok = false
     })
   }
   return ok ? out : null
@@ -446,31 +497,19 @@ function readHead(raw: unknown, index: number, stringSettings: Set<string>, cspO
 }
 
 function checkHeadValue(value: string, stringSettings: Set<string>, cspOrigins: Set<string>, path: string, issues: FieldIssue[]): boolean {
-  const setting = SETTINGS_REF.exec(value)
-  if (setting?.[1]) {
-    if (!stringSettings.has(setting[1])) {
+  const setting = headSettingName(value)
+  if (setting) {
+    if (!stringSettings.has(setting)) {
       issues.push({ path, message: 'This setting is not a text field on the plugin.' })
       return false
     }
     return true
   }
-  if (isSitePath(value)) return true
-  const origin = parseOrigin(value) ?? (value.startsWith('https://') ? safeOrigin(value) : null)
-  if (!origin || !cspOrigins.has(origin)) {
+  if (!headLinkAllowed(value, cspOrigins)) {
     issues.push({ path, message: 'List this address in the plugin allowed origins, or use a site path.' })
     return false
   }
   return true
-}
-
-function safeOrigin(value: string): string | null {
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:' || url.username || url.password) return null
-    return url.origin
-  } catch {
-    return null
-  }
 }
 
 function stringSettingNames(settings: Record<string, unknown> | undefined): Set<string> {
@@ -601,7 +640,7 @@ function collectOrigins(csp: PluginManifest['csp'], head: PluginHead[]): PluginO
   }
   for (const entry of head) {
     if (entry.tag !== 'link') continue
-    if (SETTINGS_REF.test(entry.href)) origins.push({ directive: 'head', origin: entry.href })
+    if (headSettingName(entry.href)) origins.push({ directive: 'head', origin: entry.href })
   }
   return origins
 }

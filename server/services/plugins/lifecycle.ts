@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import type { BlockRegistry } from '../../../shared/blocks/registry'
 import { hasPrefix } from '../../../shared/ids'
 import { zodIssues, type FieldIssue } from '../../../shared/issues'
-import type { PluginManifest, PluginOrigin } from '../../../shared/plugins/manifest'
+import { cspOriginList, headLinkAllowed, headSettingName, type PluginManifest, type PluginOrigin } from '../../../shared/plugins/manifest'
 import { compileObjectSchema } from '../../../shared/plugins/schema-subset'
 import { decideTrust } from '../../../shared/plugins/signature'
 import { CssRejected, cssIssueMessage, PLUGIN_CSS_PAGE_MAX_BYTES, sanitizeCss } from '../../../shared/css/sanitize'
@@ -13,6 +13,7 @@ import { audit } from '../audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 import { queuePluginRebuild } from '../publish'
+import { publicOriginOf } from '../site-host'
 import { adminConfirmsPluginOrigins, installPluginArchive, type InstallResult } from './install'
 import { allowPluginBlocksOnPageTypes } from './page-types'
 import { officialKeys } from './official-keys'
@@ -184,6 +185,25 @@ function stringValues(value: unknown, out: string[] = []): string[] {
   return out
 }
 
+/** A head link that reads a setting must name a declared origin, a site path, or this site. */
+function headSettingIssues(manifest: PluginManifest, saved: Record<string, unknown>, siteOrigin: string | null): FieldIssue[] {
+  const declared = cspOriginList(manifest.csp)
+  const issues: FieldIssue[] = []
+  const seen = new Set<string>()
+  const head = Array.isArray(manifest.head) ? manifest.head : []
+  for (const entry of head) {
+    if (!entry || entry.tag !== 'link' || typeof entry.href !== 'string') continue
+    const name = headSettingName(entry.href)
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    const value = saved[name]
+    if (typeof value !== 'string' || value.length === 0) continue
+    if (headLinkAllowed(value, declared, siteOrigin)) continue
+    issues.push({ path: name, message: 'List this address in the plugin allowed origins, or use a site path.' })
+  }
+  return issues
+}
+
 /** Drop a submitted secret from a validation message. Field names stay when they are short. */
 function scrubIssues(fields: FieldIssue[], submitted: unknown): FieldIssue[] {
   const needles = stringValues(submitted).filter((item) => item.length >= 12)
@@ -318,6 +338,8 @@ export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: s
   for (const field of compiled.settingsFields) {
     if (!Object.prototype.hasOwnProperty.call(saved, field.key) && field.hasDefault) saved[field.key] = field.defaultValue
   }
+  const headIssues = scrubIssues(headSettingIssues(manifest, saved, publicOriginOf(ctx)), doc)
+  if (headIssues.length) throw new AppError('validation_failed', headIssues[0]?.message ?? 'These settings were rejected.', headIssues)
   inTx(ctx, () => {
     const existing = ctx.db
       .select()
