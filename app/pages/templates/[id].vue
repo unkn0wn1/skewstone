@@ -1,28 +1,34 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import { canSubmit, statusLabel, type WorkflowState } from '#shared/workflow'
+import { canSubmit, statusLabel } from '#shared/workflow'
 import { can } from '#shared/roles'
-import { usePublishWatch } from '../../composables/usePublishWatch'
-import type { TemplateRules } from '#shared/templates'
-import type { PluginCatalogBlock } from '#shared/blocks/fields'
-import { blockCatalog, blockLabel, setPluginCatalog, type CatalogItem } from '../../utils/block-fields'
-import { cloneDraft } from '#shared/clone'
+import { blockCatalog, blockLabel, type CatalogItem } from '../../utils/block-fields'
 
 definePageMeta({ layout: 'builder' })
-
-interface TemplateRow {
-  id: string
-  key: string
-  label: string
-  workflowState: WorkflowState
-  draftVersionId: string | null
-  publishedVersionId: string | null
-}
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 const { user } = useSession()
 const canEdit = computed(() => user.value && can(user.value, 'template.edit'))
+const {
+  loading,
+  error,
+  pack,
+  doc,
+  review,
+  saveStatus,
+  submitting,
+  showSubmit,
+  submitNote,
+  publishNotice,
+  hasChanges,
+  queueSave,
+  load,
+  onSubmit,
+} = useTemplateEditor(
+  () => id.value,
+  () => canEdit.value,
+  (message) => window.prompt(`${message} Publish anyway? Say briefly why (it goes in the audit log).`),
+)
 const catalog = computed(() => blockCatalog())
 const grouped = computed(() => {
   const map = new Map<string, CatalogItem[]>()
@@ -34,33 +40,10 @@ const grouped = computed(() => {
   return [...map.entries()]
 })
 
-const loading = ref(true)
-const error = ref('')
-const pack = ref<TemplateRow | null>(null)
-const { notice: publishNotice, afterPublish } = usePublishWatch()
-const doc = ref<TemplateRules | null>(null)
-const revision = ref(0)
-const review = ref<{ id: string } | null>(null)
-const saveStatus = ref<'saved' | 'saving' | 'error' | ''>('')
-const submitting = ref(false)
-const showSubmit = ref(false)
-const submitNote = ref('')
-let timer: ReturnType<typeof setTimeout> | null = null
-let pending = false
-
-const edited = ref(false)
-const hasChanges = computed(() => edited.value || (!!pack.value && pack.value.draftVersionId !== pack.value.publishedVersionId))
 const canSubmitNow = computed(() => canEdit.value && pack.value && canSubmit(pack.value.workflowState) && hasChanges.value && saveStatus.value !== 'saving')
 
 function sampleProps(type: string): Record<string, unknown> {
   return { ...(catalog.value.find((block) => block.type === type)?.sample ?? {}) }
-}
-
-function queueSave() {
-  if (!canEdit.value) return
-  pending = true
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(() => { void save() }, 400)
 }
 
 function isAllowed(type: string) {
@@ -133,104 +116,7 @@ const startingOptions = computed(() => {
   return [{ name: 'Add a starting section', value: '__add__' }, ...catalog.value.filter((block) => allowed.includes(block.type)).map((block) => ({ name: block.label, value: block.type }))]
 })
 
-async function load(opts?: { quiet?: boolean }) {
-  if (!opts?.quiet) {
-    loading.value = true
-    error.value = ''
-  }
-  try {
-    const [data, catalogRes] = await Promise.all([
-      api<{ template: TemplateRow; doc: TemplateRules; revision: number; review: { id: string } | null }>(`/templates/${id.value}`),
-      opts?.quiet ? Promise.resolve(null) : api<{ blocks: PluginCatalogBlock[] }>('/plugins/catalog').catch(() => null),
-    ])
-    if (!opts?.quiet) {
-      if (catalogRes) setPluginCatalog(catalogRes.blocks)
-      else error.value = 'Plugin sections could not be loaded.'
-    }
-    pack.value = data.template
-    doc.value = data.doc
-    revision.value = data.revision
-    review.value = data.review
-    edited.value = data.template.draftVersionId !== data.template.publishedVersionId
-  } catch (err) {
-    if (opts?.quiet) throw err
-    error.value = err instanceof ApiError ? err.message : 'Could not load this page type.'
-  } finally {
-    if (!opts?.quiet) loading.value = false
-  }
-}
-
-async function save() {
-  if (!doc.value || !canEdit.value || !pending) return
-  pending = false
-  saveStatus.value = 'saving'
-  error.value = ''
-  try {
-    const result = await api<{ revision: number; doc: TemplateRules; reviewWithdrawn?: boolean }>(`/templates/${id.value}/ops`, {
-      method: 'POST',
-      body: { baseRevision: revision.value, ops: [{ op: 'replace', doc: cloneDraft(doc.value) }] },
-    })
-    revision.value = result.revision
-    doc.value = result.doc
-    edited.value = true
-    if (pack.value) {
-      pack.value.label = result.doc.label
-      if (result.reviewWithdrawn) {
-        pack.value.workflowState = pack.value.publishedVersionId ? 'published' : 'draft'
-        review.value = null
-      }
-    }
-    saveStatus.value = 'saved'
-  } catch (err) {
-    saveStatus.value = 'error'
-    error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save this page type.'
-    if (err instanceof ApiError && err.code === 'conflict') await load()
-  }
-}
-
-async function onSubmit() {
-  submitting.value = true
-  error.value = ''
-  publishNotice.value = ''
-  try {
-    if (pending) await save()
-    const note = submitNote.value.trim() ? { note: submitNote.value.trim() } : {}
-    try {
-      await api(`/templates/${id.value}/publish`, { method: 'POST', body: note })
-    } catch (err) {
-      // Checks stopped it. The owner may publish anyway with a reason (no-nanny, 7 Dec 2026).
-      if (!(err instanceof ApiError) || err.code !== 'validation_failed') throw err
-      const reason = window.prompt(`${err.message} Publish anyway? Say briefly why (it goes in the audit log).`)
-      if (!reason || reason.trim().length < 5) throw err
-      await api(`/templates/${id.value}/publish`, { method: 'POST', body: { ...note, overrideReason: reason.trim() } })
-    }
-    showSubmit.value = false
-    submitNote.value = ''
-    const result = await afterPublish(async () => {
-      const data = await api<{ template: TemplateRow }>(`/templates/${id.value}`)
-      if (pack.value) {
-        pack.value.workflowState = data.template.workflowState
-        pack.value.publishedVersionId = data.template.publishedVersionId
-        pack.value.draftVersionId = data.template.draftVersionId
-        edited.value = data.template.draftVersionId !== data.template.publishedVersionId
-      }
-      return {
-        workflowState: data.template.workflowState,
-        hasUnpublishedChanges: data.template.draftVersionId !== data.template.publishedVersionId,
-      }
-    })
-    if (!result.timedOut && result.workflowState !== 'approved') await load({ quiet: true })
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
-  } finally {
-    submitting.value = false
-  }
-}
-
 onMounted(load)
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-})
 </script>
 
 <template>
