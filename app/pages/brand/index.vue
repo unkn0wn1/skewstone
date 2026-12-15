@@ -1,53 +1,55 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import { can } from '#shared/roles'
-import { defaultBrandDoc, type BrandDoc, type BrandTokens } from '#shared/brand'
+import { type BrandDoc, type BrandTokens } from '#shared/brand'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONTS, type HostedFontKey } from '#shared/fonts'
 import { DEFAULT_BRAND_SHAPE, logoPillColour, themeCssFromTokens, type BrandShape } from '#shared/theme-css'
 import { showcaseLook } from '#shared/showcase-look'
 import { THEMES, THEME_KEYS } from '#shared/themes'
 import { scopeThemeCss } from '../../utils/theme-css'
-import { mediaFileUrl, type MediaItem } from '../../utils/media'
-import { statusLabel, type WorkflowState } from '#shared/workflow'
-import type { FieldIssue } from '#shared/issues'
-import { usePublishWatch } from '../../composables/usePublishWatch'
+import { type MediaItem } from '../../utils/media'
+import { statusLabel } from '#shared/workflow'
 import MediaPickerModal from '../../components/media/MediaPickerModal.vue'
 import CssEditor from '../../components/css/CssEditor.vue'
-import { cloneDraft } from '#shared/clone'
 
 definePageMeta({ layout: 'builder' })
 
 const { user } = useSession()
 const canEdit = computed(() => !!user.value && can(user.value, 'brand.edit'))
+const {
+  pack,
+  doc,
+  warnings,
+  saveStatus,
+  error,
+  loading,
+  submitting,
+  showSubmit,
+  submitNote,
+  logoPreview,
+  logoDarkPreview,
+  showKits,
+  kits,
+  kitKey,
+  kitApplying,
+  kitUndo,
+  kitDefaults,
+  kitDefaultsNote,
+  withdrawnNotice,
+  publishNotice,
+  scheduleSave,
+  snapshot,
+  loadLogo,
+  loadLogoDark,
+  openKits,
+  useKit,
+  undoKitLook,
+  applyKitDefaults,
+  onSubmit,
+  load,
+} = useBrandEditor(() => canEdit.value)
 
-const pack = ref<{ id: string; workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null } | null>(null)
-const doc = ref<BrandDoc>(defaultBrandDoc())
-const revision = ref(0)
-const warnings = ref<FieldIssue[]>([])
-const saveStatus = ref<'saved' | 'saving' | 'error'>('saved')
-const error = ref('')
-const loading = ref(true)
-const submitting = ref(false)
-const showSubmit = ref(false)
-const submitNote = ref('')
 const showLogo = ref(false)
-const logoPreview = ref<string | null>(null)
-const showKits = ref(false)
-const kits = ref<{ key: string; label: string; summary: string; preview: { ink: string; paper: string; accent: string; accentInk: string } }[]>([])
-const kitKey = ref('')
-const kitApplying = ref(false)
-const kitUndo = ref<BrandDoc | null>(null)
-const kitUndoLogo = ref<string | null>(null)
-const kitDefaults = ref<{ type: string; defaults: Record<string, unknown> }[]>([])
-const kitDefaultsNote = ref('')
 const showLogoDark = ref(false)
-const logoDarkPreview = ref<string | null>(null)
-const review = ref<{ id: string } | null>(null)
-const withdrawnNotice = ref('')
-const { notice: publishNotice, afterPublish } = usePublishWatch()
-let timer: ReturnType<typeof setTimeout> | null = null
-let lastSaved = ''
-let dirty = false
 
 type ColourToken = Exclude<keyof BrandTokens, 'logoPill'>
 
@@ -95,220 +97,6 @@ const statusClass = computed(() => {
   if (state === 'published' && !hasUnpublishedChanges.value) return 'sb-status-published'
   return 'sb-status-draft'
 })
-
-function snapshot(value: BrandDoc) {
-  return JSON.stringify(cloneDraft(value))
-}
-
-function markClean(value: BrandDoc) {
-  lastSaved = snapshot(value)
-  dirty = false
-}
-
-type BrandPayload = { pack: { id: string; workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null }; doc: BrandDoc; revision: number; review: { id: string } | null; checks: { warnings: FieldIssue[] } }
-
-async function load(opts?: { quiet?: boolean }) {
-  if (!opts?.quiet) {
-    loading.value = true
-    error.value = ''
-  }
-  const prevLogo = doc.value.logoMediaId
-  const prevLogoDark = doc.value.logoDarkMediaId
-  try {
-    const data = await api<BrandPayload>('/brand')
-    pack.value = data.pack
-    doc.value = data.doc
-    revision.value = data.revision
-    review.value = data.review
-    warnings.value = data.checks.warnings
-    markClean(data.doc)
-    if (!opts?.quiet || data.doc.logoMediaId !== prevLogo) {
-      if (data.doc.logoMediaId) await loadLogo(data.doc.logoMediaId)
-      else logoPreview.value = null
-    }
-    if (!opts?.quiet || data.doc.logoDarkMediaId !== prevLogoDark) {
-      if (data.doc.logoDarkMediaId) await loadLogoDark(data.doc.logoDarkMediaId)
-      else logoDarkPreview.value = null
-    }
-  } catch (err) {
-    if (opts?.quiet) throw err
-    error.value = err instanceof ApiError ? err.message : 'Could not load the brand pack.'
-  } finally {
-    if (!opts?.quiet) loading.value = false
-  }
-}
-
-async function previewFor(id: string): Promise<string | null> {
-  try {
-    const item = await api<MediaItem & { preview?: string | null; renditions?: string[] }>(`/media/${id}`)
-    const name = item.preview ?? item.renditions?.find((n) => n.endsWith('.svg') || n.endsWith('.webp')) ?? item.renditions?.[0]
-    return name ? mediaFileUrl(id, name) : null
-  } catch {
-    return null
-  }
-}
-
-async function loadLogo(id: string) {
-  logoPreview.value = await previewFor(id)
-}
-
-async function loadLogoDark(id: string) {
-  logoDarkPreview.value = await previewFor(id)
-}
-
-function scheduleSave() {
-  if (!canEdit.value) return
-  dirty = true
-  saveStatus.value = 'saving'
-  if (timer) clearTimeout(timer)
-  timer = setTimeout(() => void flush(), 600)
-}
-
-async function flush() {
-  if (timer) {
-    clearTimeout(timer)
-    timer = null
-  }
-  if (!canEdit.value) {
-    if (saveStatus.value === 'saving') saveStatus.value = 'saved'
-    return
-  }
-  if (!dirty && snapshot(doc.value) === lastSaved) {
-    if (saveStatus.value === 'saving') saveStatus.value = 'saved'
-    return
-  }
-  saveStatus.value = 'saving'
-  error.value = ''
-  try {
-    const result = await api<{ revision: number; doc: BrandDoc; warnings: FieldIssue[]; reviewWithdrawn?: boolean }>('/brand/ops', {
-      method: 'POST',
-      body: { baseRevision: revision.value, ops: [{ op: 'replace', doc: cloneDraft(doc.value) }] },
-    })
-    revision.value = result.revision
-    warnings.value = result.warnings ?? []
-    markClean(doc.value)
-    saveStatus.value = 'saved'
-    // Reload pack pointers so Submit knows there are changes, and so a
-    // withdrawn review is reflected before we leave the page.
-    const fresh = await api<{ pack: typeof pack.value; review: { id: string } | null; checks: { warnings: FieldIssue[] } }>('/brand')
-    pack.value = fresh.pack
-    review.value = fresh.review
-    warnings.value = fresh.checks?.warnings ?? warnings.value
-    if (result.reviewWithdrawn) {
-      withdrawnNotice.value = 'The draft changed after a publish was started. Publish it again when you are ready.'
-    }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save the brand pack.'
-    saveStatus.value = 'error'
-  }
-}
-
-interface KitLook {
-  ready: boolean
-  uploads: { key: string }[]
-  edit_brand: { set: Record<string, unknown>; unset?: string[] }
-  component_styles: { type: string; defaults: Record<string, unknown> }[]
-}
-
-async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
-  const mediaIds: Record<string, string> = {}
-  for (let i = 0; i < pictureKeys.length; i += 20) {
-    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
-    Object.assign(mediaIds, data.media_ids)
-  }
-  return mediaIds
-}
-
-async function openKits() {
-  showKits.value = true
-  error.value = ''
-  if (kits.value.length) return
-  try {
-    const data = await api<{ kits: typeof kits.value }>('/kits')
-    kits.value = data.kits
-    kitKey.value = data.kits[0]?.key ?? ''
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the kits.'
-  }
-}
-
-async function useKit() {
-  if (!kitKey.value || kitApplying.value) return
-  kitApplying.value = true
-  error.value = ''
-  const previous = cloneDraft(doc.value)
-  const previousLogo = logoPreview.value
-  try {
-    const first = await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look' } })
-    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
-    const look = Object.keys(mediaIds).length
-      ? await api<KitLook>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'look', media_ids: mediaIds } })
-      : first
-    if (!look.ready) {
-      error.value = 'The kit still names a picture that is not in the library.'
-      return
-    }
-    const next = cloneDraft(previous) as BrandDoc & Record<string, unknown>
-    for (const field of look.edit_brand.unset ?? []) delete next[field]
-    Object.assign(next, look.edit_brand.set)
-    doc.value = next
-    const logoId = typeof next.logoMediaId === 'string' ? next.logoMediaId : null
-    logoPreview.value = logoId ? await previewFor(logoId) : previousLogo
-    dirty = true
-    await flush()
-    if (saveStatus.value === 'error') {
-      doc.value = previous
-      logoPreview.value = previousLogo
-      return
-    }
-    kitUndo.value = previous
-    kitUndoLogo.value = previousLogo
-    kitDefaults.value = look.component_styles
-    kitDefaultsNote.value = look.component_styles.length
-      ? 'This kit sets layouts for new sections. Sections already on the site stay as they are.'
-      : 'This kit does not set layouts for new sections.'
-    showKits.value = false
-  } catch (err) {
-    doc.value = previous
-    logoPreview.value = previousLogo
-    error.value = err instanceof ApiError ? err.message : 'Could not load that kit.'
-  } finally {
-    kitApplying.value = false
-  }
-}
-
-async function undoKitLook() {
-  if (!kitUndo.value) return
-  const back = cloneDraft(kitUndo.value)
-  const backLogo = kitUndoLogo.value
-  const current = cloneDraft(doc.value)
-  const currentLogo = logoPreview.value
-  doc.value = back
-  logoPreview.value = backLogo
-  dirty = true
-  await flush()
-  if (saveStatus.value === 'error') {
-    doc.value = current
-    logoPreview.value = currentLogo
-    return
-  }
-  kitUndo.value = null
-  kitDefaults.value = []
-  kitDefaultsNote.value = ''
-}
-
-async function applyKitDefaults() {
-  error.value = ''
-  try {
-    for (const style of kitDefaults.value) {
-      await api('/components', { method: 'PUT', body: { type: style.type, defaults: style.defaults } })
-    }
-    kitDefaults.value = []
-    kitDefaultsNote.value = 'New sections will start with these layouts. Undo is in Agents, Changes.'
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save those layouts.'
-  }
-}
 
 function patch(update: Partial<BrandDoc>) {
   doc.value = { ...doc.value, ...update }
@@ -403,44 +191,7 @@ function onLogoDark(item: MediaItem) {
   void loadLogoDark(item.id)
 }
 
-async function onSubmit() {
-  await flush()
-  if (saveStatus.value === 'error') return
-  submitting.value = true
-  error.value = ''
-  withdrawnNotice.value = ''
-  publishNotice.value = ''
-  try {
-    await api('/brand/publish', { method: 'POST', body: submitNote.value.trim() ? { note: submitNote.value.trim() } : {} })
-    showSubmit.value = false
-    submitNote.value = ''
-    const result = await afterPublish(async () => {
-      const data = await api<BrandPayload>('/brand')
-      if (pack.value) {
-        pack.value.workflowState = data.pack.workflowState
-        pack.value.publishedVersionId = data.pack.publishedVersionId
-        pack.value.draftVersionId = data.pack.draftVersionId
-      }
-      return {
-        workflowState: data.pack.workflowState,
-        hasUnpublishedChanges: data.pack.draftVersionId !== data.pack.publishedVersionId,
-      }
-    })
-    if (!result.timedOut && result.workflowState !== 'approved') await load({ quiet: true })
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
-  } finally {
-    submitting.value = false
-  }
-}
-
 onMounted(load)
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-  // A flush of an unchanged draft used to withdraw a just-submitted review
-  // as soon as the admin left the page for Approvals.
-  if (dirty) void flush()
-})
 </script>
 
 <template>
