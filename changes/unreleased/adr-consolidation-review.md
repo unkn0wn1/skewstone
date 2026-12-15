@@ -1,0 +1,1 @@
+- **Architecture review.** A draft `ARCHITECTURE.md` and a verdict for every ADR. Nothing is superseded or deleted here; each verdict is for Spencer to accept or reject.
