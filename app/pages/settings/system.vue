@@ -1,26 +1,10 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
 
-interface SystemStatus {
-  version: string
-  node: string
-  uptimeSeconds: number
-  memoryRssBytes: number
-  disk: { freeBytes: number; totalBytes: number } | null
-  databaseBytes: number | null
-  databasePath: string | null
-  lastRelease: { id: string; kind: string; state: string; createdAt: string } | null
-  lastBackup: { finishedAt: string | null; state: string } | null
-  jobs: { counts: { lane: string; state: string; n: number }[]; oldestQueuedAt: string | null; recentFailures: { id: string; kind: string; lastError: string | null; finishedAt: string | null }[] }
-}
-
-const loading = ref(true)
-const error = ref('')
-const status = ref<SystemStatus | null>(null)
+const { loading, error, status, load } = useSystemSettings()
 
 function bytes(n: number | null | undefined): string {
   if (n == null) return '—'
@@ -36,18 +20,6 @@ function uptime(seconds: number): string {
   if (h > 48) return `${Math.floor(h / 24)}d ${h % 24}h`
   if (h) return `${h}h ${m}m`
   return `${m}m`
-}
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    status.value = await api<SystemStatus>('/system')
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load system status.'
-  } finally {
-    loading.value = false
-  }
 }
 
 onMounted(load)
