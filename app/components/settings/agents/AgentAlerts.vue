@@ -1,63 +1,9 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
-
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
-interface Hook {
-  url: string | null
-  events: string[]
-  secretSet: boolean
-  allEvents: { key: string; label: string }[]
-}
-const loading = ref(true)
-const saving = ref(false)
-const hook = ref<Hook | null>(null)
-const view = computed<Hook>(() => hook.value ?? { url: null, events: [], secretSet: false, allEvents: [] })
-const url = ref('')
-const events = ref<string[]>([])
-const secret = ref('')
-const clearSecret = ref(false)
-
-async function load() {
-  loading.value = true
-  try {
-    const loaded = await api<Hook>('/agent/webhook')
-    hook.value = loaded
-    url.value = loaded.url ?? ''
-    events.value = [...loaded.events]
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : 'Could not load alert settings.')
-  } finally {
-    loading.value = false
-  }
-}
-async function save() {
-  saving.value = true
-  try {
-    const body: Record<string, unknown> = { url: url.value.trim() || null, events: events.value }
-    if (secret.value) body.secret = secret.value
-    else if (clearSecret.value) body.secret = null
-    const saved = await api<Hook>('/agent/webhook', { method: 'PUT', body })
-    hook.value = saved
-    secret.value = ''
-    clearSecret.value = false
-    emit('message', saved.url ? 'Alert settings saved.' : 'Alerts are off.')
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : 'Could not save alert settings.')
-  } finally {
-    saving.value = false
-  }
-}
-async function sendTest() {
-  try {
-    await api('/agent/webhook/test', { method: 'POST', body: {} })
-    emit('message', 'A test alert is on its way. It can take a few seconds.')
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : 'Could not send a test.')
-  }
-}
-function toggle(key: string, on: boolean) {
-  events.value = on ? [...new Set([...events.value, key])] : events.value.filter((e) => e !== key)
-}
+const { loading, saving, hook, view, url, events, secret, clearSecret, load, save, sendTest, toggle } = useAgentAlerts(
+  (text) => emit('message', text),
+  (text) => emit('error', text),
+)
 onMounted(load)
 </script>
 
