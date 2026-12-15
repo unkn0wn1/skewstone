@@ -188,7 +188,6 @@ export const GuiAdmin = {
   inviteUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.inviteUser>) =>
     inviteAndNotify(ctx, principal.actor, input),
   updateUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateUser>) => {
-    need(principal, 'users.manage', 'manage users')
     updateUser(ctx, principal.actor, input.user_id, {
       role: input.role,
       isOperator: input.isOperator,

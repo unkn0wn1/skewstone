@@ -442,7 +442,7 @@ Saving the CSS updates every section of that type and re-renders the live site. 
 ## AI access (tokens belong to people)
 
 An AI token acts as one person, with that person's role on the site: an editor's token can do what the editor can, and
-nothing more. A token stops when its person is deactivated, loses the site, or the token is revoked.
+nothing more. Changing a person's role, operator flag or status needs `users.manage` in the user service, so the builder, REST and MCP agree: a publisher or an editor is refused, and a role cannot be set above the caller's own level. A token stops when its person is deactivated, loses the site, or the token is revoked.
 
 - **Admins** open **AI access** next to anyone on Settings, Users to issue, regenerate or revoke a token. Regenerate makes a new secret for the same token (name, access and rules stay) and the old secret stops at once.
 - **Everyone** can do the same for themselves on **Your account** (click your name in the left rail). An AI token cannot issue or regenerate tokens, because the secret would reach the AI.

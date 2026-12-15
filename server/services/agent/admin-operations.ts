@@ -674,7 +674,11 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => { updateUser(ctx, actorOf(agent), input.user_id, { role: input.role, isOperator: input.is_operator, status: input.status }); return { ok: true } },
     summary: 'Change a user\'s role, operator flag or active status.',
-    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an operator owner can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner\'s admin access.',
+    what: 'Changes the role, deactivates or reactivates a person. A deactivated person is signed out everywhere. Only an admin or an operator may do this, on every door. A role cannot be set above the caller\'s own level. Only an operator can change the operator flag. A role cannot be set on an operator (they have full access on every site): clear the operator flag first. You cannot remove your own owner\'s admin access.',
+    errors: {
+      forbidden: 'You may not manage users, the new role is above your own, or only an operator may change the operator flag.',
+      invalid_state: 'You cannot remove your own admin access, set a role on an operator, or deactivate or clear the last operator.',
+    },
     use: 'The person asked to change what someone can do, or to remove their access.', not: 'You want to invite someone new (invite_user).',
     effect: 'LIVE. Applies at once.', returns: '`{ ok: true }`.', hint: HINT_SECURITY, example: { user_id: 'usr_01K...', role: 'editor', reason: 'The owner asked to promote Sam.' },
   }),
