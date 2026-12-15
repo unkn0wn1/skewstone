@@ -80,14 +80,6 @@
       "count": 1
     }
   },
-  "app/components/settings/agents/AgentTokens.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
   "app/composables/useAssistant.ts": {
     "complexity": {
       "count": 1
