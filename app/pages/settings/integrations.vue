@@ -1,117 +1,34 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import { emptyToNull, type SettingsPayload } from '../../utils/settings'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const loading = ref(true)
-const saving = ref(false)
-const connecting = ref(false)
-const testing = ref(false)
-const error = ref('')
-const saved = ref('')
-const testResult = ref('')
-const mail = ref<SettingsPayload['mail'] | null>(null)
-const secretsSet = ref<Record<string, boolean>>({})
-const googleClientId = ref('')
-const googleSecret = ref('')
-const from = ref('')
-const cloudflareToken = ref('')
-const testTo = ref('')
+const {
+  loading,
+  saving,
+  connecting,
+  testing,
+  error,
+  saved,
+  testResult,
+  mail,
+  secretsSet,
+  googleClientId,
+  googleSecret,
+  from,
+  cloudflareToken,
+  testTo,
+  load,
+  saveCloudflare,
+  saveMail,
+  connect,
+  disconnect: disconnectGoogle,
+  sendTest,
+} = useIntegrations((url) => { window.location.href = url })
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await api<SettingsPayload>('/settings')
-    mail.value = data.mail
-    secretsSet.value = data.secretsSet
-    googleClientId.value = data.settings.mail.googleClientId ?? ''
-    from.value = data.settings.mail.from ?? ''
-    googleSecret.value = ''
-    cloudflareToken.value = ''
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load settings.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function saveCloudflare() {
-  saving.value = true
-  error.value = ''
-  saved.value = ''
-  try {
-    if (cloudflareToken.value.trim()) {
-      await api('/settings/secrets/cloudflare_token', { method: 'PUT', body: { value: cloudflareToken.value.trim() } })
-      cloudflareToken.value = ''
-    }
-    saved.value = 'Cloudflare token saved. The zone is set when the site is installed, not on this screen.'
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save the Cloudflare token.'
-  } finally {
-    saving.value = false
-  }
-}
-
-async function saveMail() {
-  saving.value = true
-  error.value = ''
-  saved.value = ''
-  try {
-    await api('/settings', { method: 'PATCH', body: { mail: { googleClientId: emptyToNull(googleClientId.value), from: emptyToNull(from.value) } } })
-    if (googleSecret.value.trim()) {
-      await api('/settings/secrets/google_oauth_client_secret', { method: 'PUT', body: { value: googleSecret.value.trim() } })
-      googleSecret.value = ''
-    }
-    saved.value = 'Email settings saved.'
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save email settings.'
-  } finally {
-    saving.value = false
-  }
-}
-
-async function connect() {
-  connecting.value = true
-  error.value = ''
-  try {
-    const data = await api<{ url: string }>('/settings/mail/google/start', { method: 'POST', body: {} })
-    window.location.href = data.url
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not start Google sign-in.'
-    connecting.value = false
-  }
-}
-
-async function disconnect() {
+function disconnect() {
   if (!confirm('Disconnect Google Workspace mail? Invites and notices will stop going out until you connect again.')) return
-  error.value = ''
-  try {
-    await api('/settings/mail/google/disconnect', { method: 'POST', body: {} })
-    saved.value = 'Google Workspace is disconnected.'
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not disconnect Google Workspace.'
-  }
-}
-
-async function sendTest() {
-  testing.value = true
-  testResult.value = ''
-  error.value = ''
-  try {
-    const body = testTo.value.trim() ? { to: testTo.value.trim() } : {}
-    await api('/settings/mail/test', { method: 'POST', body })
-    testResult.value = testTo.value.trim() ? `A test email was sent to ${testTo.value.trim()}.` : 'A test email was sent to you.'
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not send a test email.'
-  } finally {
-    testing.value = false
-  }
+  return disconnectGoogle()
 }
 
 onMounted(load)
