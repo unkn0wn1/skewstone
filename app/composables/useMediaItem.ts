@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { api, ApiError } from '../utils/api'
+import { readAiAvailable } from '../utils/ai-status'
 import { mediaFileUrl, type MediaDetails, type MediaItem } from '../utils/media'
 import type { CropRect } from '#shared/crop'
 import { SAMPLE_MEDIA_ID } from '#shared/blocks/library'
@@ -72,11 +73,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
   }
 
   async function loadAiStatus() {
-    try {
-      aiAvailable.value = (await api<{ available: boolean }>('/ai/status')).available
-    } catch {
-      aiAvailable.value = false
-    }
+    aiAvailable.value = await readAiAvailable()
   }
 
   async function patch(body: Record<string, unknown>) {
