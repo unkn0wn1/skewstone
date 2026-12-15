@@ -1,81 +1,18 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import { ROLES, type Role } from '#shared/roles'
+import type { UserItem } from '../../composables/useUsersAdmin'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 import AiAccess from '../../components/users/AiAccess.vue'
 
 definePageMeta({ layout: 'builder' })
 
-interface UserItem {
-  id: string
-  email: string
-  name: string
-  role: Role
-  isOperator: boolean
-  status: 'active' | 'deactivated'
-  lastLoginAt: string | null
-  totpEnabled?: boolean
-}
-
 const { user: me } = useSession()
-const loading = ref(true)
-const error = ref('')
-const saved = ref('')
-const items = ref<UserItem[]>([])
-const inviting = ref(false)
-const inviteName = ref('')
-const inviteEmail = ref('')
-const inviteRole = ref<Role>('editor')
-const inviteLink = ref('')
+const {
+  loading, error, saved, items, inviting, inviteName, inviteEmail, inviteRole, inviteLink,
+  load, invite, changeRole, saveOperator, setStatus: applyStatus, resetTotp: clearTotp,
+} = useUsersAdmin()
 const roleOptions = ROLES.map((role) => ({ name: role[0]!.toUpperCase() + role.slice(1), value: role }))
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await api<{ items: UserItem[] }>('/users')
-    items.value = data.items
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load users.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function invite() {
-  if (!inviteName.value.trim() || !inviteEmail.value.trim()) return
-  inviting.value = true
-  error.value = ''
-  saved.value = ''
-  try {
-    const r = await api<{ existing?: boolean; inviteUrl?: string; emailConfigured?: boolean }>('/users', { method: 'POST', body: { name: inviteName.value.trim(), email: inviteEmail.value.trim(), role: inviteRole.value } })
-    inviteLink.value = r.inviteUrl ?? ''
-    inviteName.value = ''
-    inviteEmail.value = ''
-    inviteRole.value = 'editor'
-    saved.value = r.existing ? 'They already have an account, so they can sign in and open this site now.' : r.inviteUrl ? (r.emailConfigured === false ? 'Invited, but this install cannot send email, so none was sent. Send them the link below yourself (it works once, for 7 days).' : 'Invited. Send them the link below (it works once, for 7 days).') : 'Invite sent. They will get an email with a link to set a password.'
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not invite that person.'
-  } finally {
-    inviting.value = false
-  }
-}
-
-async function changeRole(item: UserItem, role: string) {
-  if (role === item.role) return
-  error.value = ''
-  saved.value = ''
-  try {
-    await api(`/users/${item.id}`, { method: 'PATCH', body: { role } })
-    item.role = role as Role
-    saved.value = `Updated ${item.name}'s role.`
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not change that role.'
-    await load()
-  }
-}
 
 /** The operator whose flag is being cleared and who has no site role: a level must be chosen before saving. */
 const clearingNoRole = ref<UserItem | null>(null)
@@ -98,44 +35,14 @@ async function saveClearingWithRole() {
   clearingNoRole.value = null
 }
 
-async function saveOperator(item: UserItem, on: boolean, role?: string) {
-  error.value = ''
-  saved.value = ''
-  try {
-    const body = role ? { isOperator: on, role } : { isOperator: on }
-    await api(`/users/${item.id}`, { method: 'PATCH', body })
-    saved.value = on ? `${item.name} is now an operator.` : `${item.name} is no longer an operator.`
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not change the operator setting.'
-    await load()
-  }
-}
-
 async function setStatus(item: UserItem, status: 'active' | 'deactivated') {
   if (status === 'deactivated' && !confirm(`Deactivate ${item.name}? They will be signed out and won't be able to sign in.`)) return
-  error.value = ''
-  saved.value = ''
-  try {
-    await api(`/users/${item.id}`, { method: 'PATCH', body: { status } })
-    item.status = status
-    saved.value = status === 'deactivated' ? `${item.name} is deactivated.` : `${item.name} can sign in again.`
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not update that account.'
-  }
+  await applyStatus(item, status)
 }
 
 async function resetTotp(item: UserItem) {
   if (!confirm(`Turn off two-factor sign-in for ${item.name}? They will sign in with their password only until they turn it on again.`)) return
-  error.value = ''
-  saved.value = ''
-  try {
-    await api(`/users/${item.id}/totp/reset`, { method: 'POST', body: {} })
-    item.totpEnabled = false
-    saved.value = `Two-factor sign-in is off for ${item.name}.`
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not reset two-factor sign-in.'
-  }
+  await clearTotp(item)
 }
 
 onMounted(load)
