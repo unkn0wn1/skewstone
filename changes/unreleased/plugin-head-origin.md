@@ -1,0 +1,1 @@
+- **Plugin head links.** A head link that takes its address from a plugin setting is written only when that address is a site path, this site's own origin, or an origin the plugin declared. Any other address is left off the page, and saving the setting says so. A declared origin is kept only when it is already `https://` and a lowercase host.

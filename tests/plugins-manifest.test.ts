@@ -38,6 +38,32 @@ function issuesOf(raw: unknown) {
 }
 
 describe('plugin manifests', () => {
+  it('accepts a settings head link and still checks a literal address', () => {
+    const parsed = parseManifest(manifest({
+      permissions: ['blocks', 'head', 'settings'],
+      csp: { img: ['https://images.example'], frame: [], script: [], connect: [], font: [] },
+      settings: { type: 'object', fields: { cdn: { type: 'string', max: 200 } } },
+      head: [
+        { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+        { tag: 'link', rel: 'preconnect', href: 'https://images.example/lib' },
+      ],
+    }), files)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.manifest.head).toEqual([
+      { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+      { tag: 'link', rel: 'preconnect', href: 'https://images.example/lib' },
+    ])
+    expect(parsed.value.origins).toContainEqual({ directive: 'head', origin: '{{settings.cdn}}' })
+
+    const off = issuesOf(manifest({
+      permissions: ['blocks', 'head'],
+      head: [{ tag: 'link', rel: 'preconnect', href: 'https://not-listed.example' }],
+    }))
+    expect(off).toContainEqual({ path: 'head.0.href', message: 'List this address in the plugin allowed origins, or use a site path.' })
+    expect(JSON.stringify(off).includes('not-listed.example')).toBe(false)
+  })
+
   it('accepts a small declarative package', () => {
     const parsed = parseManifest(manifest(), files)
     expect(parsed.ok).toBe(true)
@@ -57,6 +83,23 @@ describe('plugin manifests', () => {
     const http = issuesOf(manifest({ csp: { img: ['http://images.example'], frame: [], script: [], connect: [], font: [] } }))
     expect(http).toContainEqual({ path: 'csp.img.0', message: 'Use an https address with a host and no path.' })
     expect(JSON.stringify(http).includes('images.example')).toBe(false)
+  })
+
+  it('refuses a csp origin that is not already the canonical form', () => {
+    const issues = issuesOf(manifest({
+      csp: {
+        img: ['https://CDN.Example.com'],
+        frame: ['https://cdn.example.com/'],
+        script: ['https://cdn.example.com:443'],
+        connect: [],
+        font: [],
+      },
+    }))
+    const message = 'Write this origin as https://cdn.example.com.'
+    expect(issues).toContainEqual({ path: 'csp.img.0', message })
+    expect(issues).toContainEqual({ path: 'csp.frame.0', message })
+    expect(issues).toContainEqual({ path: 'csp.script.0', message })
+    expect(JSON.stringify(issues).includes('CDN.Example')).toBe(false)
   })
 
   it('accepts a script origin and a listed script file', () => {

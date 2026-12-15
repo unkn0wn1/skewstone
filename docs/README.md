@@ -42,6 +42,7 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | [site-kits.md](site-kits.md) | Site kit format: look, pages, pictures and how a kit is applied |
 | [17-testing-and-budgets.md](17-testing-and-budgets.md) | Test layers and performance budgets |
 | [audits/2026-12-mcp-tools.md](audits/2026-12-mcp-tools.md) | MCP tool inventory audit (naming, undo, casing, ADR 0005 parity gaps) |
+| [reviews/2026-12-architecture-review.md](reviews/2026-12-architecture-review.md) | Architecture review: every write path from GUI, REST and MCP to storage, logic outside the core, parity gaps, and the PR plan behind ADR 0039 |
 
 ## Explanation: understand the design
 
