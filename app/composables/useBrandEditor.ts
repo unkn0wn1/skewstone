@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
+import { importKitPictures } from '../utils/kit-import'
 import { cloneDraft } from '#shared/clone'
 import { defaultBrandDoc, type BrandDoc } from '#shared/brand'
 import type { FieldIssue } from '#shared/issues'
@@ -189,15 +190,6 @@ async function flushBrand(state: State) {
     state.error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save the brand pack.'
     state.saveStatus.value = 'error'
   }
-}
-
-async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
-  const mediaIds: Record<string, string> = {}
-  for (let i = 0; i < pictureKeys.length; i += 20) {
-    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
-    Object.assign(mediaIds, data.media_ids)
-  }
-  return mediaIds
 }
 
 async function openBrandKits(state: State) {

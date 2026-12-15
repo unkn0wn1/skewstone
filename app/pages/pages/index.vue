@@ -1,185 +1,27 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
-import type { WorkflowState } from '#shared/workflow'
 import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })
 
-interface PageItem {
-  id: string
-  title: string
-  path: string | null
-  template: string
-  state: WorkflowState
-  hasUnpublishedChanges: boolean
-  updatedAt: string
-}
-
 const { user } = useSession()
-const items = ref<PageItem[]>([])
-const total = ref(0)
-const search = ref('')
-const state = ref('')
-const error = ref('')
-const loading = ref(true)
-const creating = ref(false)
-const showNew = ref(false)
-const newTitle = ref('')
-const newTemplate = ref('standard')
-const templates = ref<{ key: string; label: string }[]>([])
-const kitMode = ref(false)
-const kits = ref<{ key: string; label: string; summary: string }[]>([])
-const kitKey = ref('')
-const kitPages = ref<{ key: string; title: string; path: string }[]>([])
-const kitPageKey = ref('')
-const kitNote = ref('')
+const {
+  items, total, search, state, error, loading, creating, showNew, newTitle, newTemplate, templates,
+  kitMode, kits, kitKey, kitPages, kitPageKey, kitNote,
+  load, loadTemplates, openKitPages, loadKitPages, createFromKit, createPage,
+} = usePagesList(navigateTo)
+const canEdit = computed(() => user.value && can(user.value, 'page.edit'))
+const canRestore = computed(() => user.value && can(user.value, 'page.restoreFromBin'))
 const kitParent = computed(() => {
   const path = kitPages.value.find((page) => page.key === kitPageKey.value)?.path ?? ''
   const parts = path.split('/').filter(Boolean)
   return parts.length > 1 ? `/${parts.slice(0, -1).join('/')}` : ''
 })
 
-const canEdit = computed(() => user.value && can(user.value, 'page.edit'))
-const canRestore = computed(() => user.value && can(user.value, 'page.restoreFromBin'))
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const q = new URLSearchParams()
-    if (search.value) q.set('search', search.value)
-    if (state.value) q.set('state', state.value)
-    const data = await api<{ items: PageItem[]; total: number }>(`/pages?${q.toString()}`)
-    items.value = data.items
-    total.value = data.total
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load pages.'
-  } finally {
-    loading.value = false
-  }
-}
-
 onMounted(async () => {
   await load()
-  try {
-    const data = await api<{ items: { key: string; label: string; live?: boolean }[] }>('/templates')
-    templates.value = data.items.filter((item) => item.live !== false)
-    if (templates.value.some((t) => t.key === 'standard')) newTemplate.value = 'standard'
-    else if (templates.value[0]) newTemplate.value = templates.value[0].key
-  } catch {
-    templates.value = [
-      { key: 'standard', label: 'Standard' },
-      { key: 'home', label: 'Home' },
-      { key: 'campaign', label: 'Campaign' },
-      { key: 'story', label: 'Story' },
-    ]
-  }
+  await loadTemplates()
 })
-
-interface KitPages {
-  ready: boolean
-  plugins: 'official' | null
-  unresolved: { media: string[]; embeds: string[] }
-  uploads: { key: string }[]
-  embeds: { key: string; provider: string; name: string; config: Record<string, string> }[]
-  choices: { key: string; title: string; path: string }[]
-  pages: { pages: Record<string, unknown>[] }[]
-}
-
-async function importKitPictures(key: string, pictureKeys: string[]): Promise<Record<string, string>> {
-  const mediaIds: Record<string, string> = {}
-  for (let i = 0; i < pictureKeys.length; i += 20) {
-    const data = await api<{ media_ids: Record<string, string> }>('/kits/import', { method: 'POST', body: { key, media: pictureKeys.slice(i, i + 20) } })
-    Object.assign(mediaIds, data.media_ids)
-  }
-  return mediaIds
-}
-
-async function openKitPages() {
-  kitMode.value = true
-  error.value = ''
-  kitNote.value = ''
-  if (kits.value.length) return
-  try {
-    const data = await api<{ kits: typeof kits.value }>('/kits')
-    kits.value = data.kits
-    kitKey.value = data.kits[0]?.key ?? ''
-    if (kitKey.value) await loadKitPages()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the kits.'
-  }
-}
-
-async function loadKitPages() {
-  kitPages.value = []
-  kitPageKey.value = ''
-  kitNote.value = ''
-  if (!kitKey.value) return
-  try {
-    const data = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages' } })
-    kitPages.value = data.choices
-    kitPageKey.value = data.choices[0]?.key ?? ''
-    if (data.plugins === 'official') kitNote.value = 'This kit uses plugin sections. They need to be installed, or creating the page will say which section is not allowed.'
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load that kit.'
-  }
-}
-
-async function createFromKit() {
-  if (!kitKey.value || !kitPageKey.value) return
-  creating.value = true
-  error.value = ''
-  try {
-    const first = await api<KitPages>('/kits/get', { method: 'POST', body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value } })
-    const mediaIds = first.uploads.length ? await importKitPictures(kitKey.value, first.uploads.map((file) => file.key)) : {}
-    const embedIds: Record<string, string> = {}
-    for (const embed of first.embeds) {
-      const made = await api<{ id: string }>('/embeds', { method: 'POST', body: { provider: embed.provider, name: embed.name, config: embed.config } })
-      embedIds[embed.key] = made.id
-    }
-    const ready = await api<KitPages>('/kits/get', {
-      method: 'POST',
-      body: { key: kitKey.value, part: 'pages', page_key: kitPageKey.value, media_ids: mediaIds, embed_ids: embedIds },
-    })
-    if (!ready.ready) {
-      error.value = 'Some pictures or forms in this page are still unresolved.'
-      return
-    }
-    const batch = ready.pages[0]
-    if (!batch) {
-      error.value = 'That kit page has nothing to create.'
-      return
-    }
-    const made = await api<{ pages_created: { page_id: string }[] }>('/pages/build', { method: 'POST', body: { pages: batch.pages } })
-    const id = made.pages_created[0]?.page_id
-    if (!id) {
-      error.value = 'The page was not created.'
-      return
-    }
-    showNew.value = false
-    await navigateTo(`/pages/${id}`)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not create that page.'
-  } finally {
-    creating.value = false
-  }
-}
-
-async function createPage() {
-  if (!newTitle.value.trim()) return
-  creating.value = true
-  error.value = ''
-  try {
-    const data = await api<{ page: { id: string } }>('/pages', { method: 'POST', body: { title: newTitle.value.trim(), template: newTemplate.value } })
-    showNew.value = false
-    await navigateTo(`/pages/${data.page.id}`)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not create that page.'
-  } finally {
-    creating.value = false
-  }
-}
 
 const states = [
   { value: '', name: 'All' },
