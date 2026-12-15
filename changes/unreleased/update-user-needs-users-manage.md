@@ -1,0 +1,1 @@
+- **Changing a person's role needs the right on every door.** `update_user` over MCP and the agent REST API now checks `users.manage`, as the builder already did. Before, a publisher's or an editor's agent token could change a member's role or status, including its own owner's.

@@ -1,7 +1,7 @@
 // Inviting and changing users. The operator flag (ADR 0007) is god mode, so only an existing operator may set
 // or clear it (shared/roles.ts).
 import { and, eq } from 'drizzle-orm'
-import { NO_CONTENT_ROLE, type Role } from '../../shared/roles'
+import { NO_CONTENT_ROLE, can, type Role } from '../../shared/roles'
 import { users } from '../db/schema'
 import { accessOf, writeAccess } from './people-access'
 import { audit } from './audit'
@@ -86,6 +86,8 @@ export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: str
 }
 
 export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: UserPatch): void {
+  // The GUI, REST and MCP handlers all call this directly, so this is the only users.manage check on any door.
+  if (!can(actor, 'users.manage')) throw forbidden('You may not manage users.')
   const user = ctx.db.select().from(users).where(and(eq(users.id, id), eq(users.siteId, ctx.siteId))).get()
   if (!user) throw notFound('That user')
   const current = accessOf(ctx, id) ?? { role: 'none' as const, isOperator: false }
