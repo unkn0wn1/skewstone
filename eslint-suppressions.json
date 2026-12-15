@@ -261,14 +261,6 @@
       "count": 10
     }
   },
-  "app/pages/settings/backups.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
   "app/pages/settings/integrations.vue": {
     "boundaries/element-types": {
       "count": 1
