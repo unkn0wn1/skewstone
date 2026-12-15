@@ -2,26 +2,20 @@
 import { z } from 'zod'
 import { zodIssues, type FieldIssue } from './issues'
 import { mediaId } from './blocks/define'
+import { COLUMNS_TYPE } from './blocks/columns'
+import { blockIdSchema, storedBlockSchema } from './blocks/stored'
+import { eachBlock, type BlockVisit } from './blocks/walk'
 import type { BlockRegistry, StoredBlock } from './blocks/registry'
 import { checkTemplateRules, type TemplateRules } from './templates'
 import { cloneDraft } from './clone'
 import { CssRejected, cssIssueMessage, sanitizeCss } from './css/sanitize'
-import { SECTION_CSS_MAX_BYTES } from './css/limits'
+
+export { blockIdSchema, storedBlockSchema }
 
 export const CURRENT_PAGE_SCHEMA_VERSION = 1
 
-export const blockIdSchema = z.string().regex(/^b_[a-z0-9]{4,16}$/, { message: 'Not a valid section id.' })
-
-export const storedBlockSchema = z
-  .object({
-    id: blockIdSchema,
-    type: z.string().min(1).max(60),
-    v: z.number().int().min(1),
-    props: z.record(z.string(), z.unknown()),
-    /** Author's CSS. Empty or whitespace is dropped in validatePageDoc, not stored as "". */
-    css: z.string().max(SECTION_CSS_MAX_BYTES).optional(),
-  })
-  .strict()
+const PAGE_SECTION_CAP = 100
+const PAGE_SECTION_CAP_MESSAGE = `A page can have at most ${PAGE_SECTION_CAP} sections.`
 
 export const seoSchema = z
   .object({
@@ -42,7 +36,7 @@ export const pageDocSchema = z
     schemaVersion: z.number().int().min(1),
     title: pageTitleSchema,
     seo: seoSchema,
-    blocks: z.array(storedBlockSchema).max(100, { message: 'A page can have at most 100 sections.' }),
+    blocks: z.array(storedBlockSchema).max(PAGE_SECTION_CAP, PAGE_SECTION_CAP_MESSAGE),
   })
   .strict()
 
@@ -86,6 +80,39 @@ function sectionCss(value: unknown): { css?: string; issue?: string } {
   }
 }
 
+interface CheckState {
+  ids: Set<string>
+  issues: FieldIssue[]
+  kept: Map<string, StoredBlock>
+}
+
+function rememberSection(visit: BlockVisit, registry: BlockRegistry, state: CheckState): void {
+  const { block, path } = visit
+  if (state.ids.has(block.id)) state.issues.push({ path: `${path}.id`, message: 'Two sections have the same id.' })
+  state.ids.add(block.id)
+  const result = registry.validate(block, `${path}.props`)
+  const css = sectionCss(block.css)
+  if (css.issue) state.issues.push({ path: `${path}.css`, message: css.issue })
+  if (!result.ok) state.issues.push(...result.issues)
+  if (!result.ok || css.issue) return
+  const stored: StoredBlock = { id: block.id, type: block.type, v: block.v, props: result.props }
+  if (css.css) stored.css = css.css
+  state.kept.set(path, stored)
+}
+
+function assembleSections(blocks: StoredBlock[], kept: Map<string, StoredBlock>, prefix: string): StoredBlock[] {
+  return blocks.map((block, index) => {
+    const path = `${prefix}.${index}`
+    const stored = kept.get(path) ?? block
+    if (stored.type !== COLUMNS_TYPE || !Array.isArray(stored.props.columns)) return stored
+    const columns = (stored.props.columns as { blocks?: StoredBlock[] }[]).map((column, columnIndex) => ({
+      ...column,
+      blocks: assembleSections(column.blocks ?? [], kept, `${path}.props.columns.${columnIndex}.blocks`),
+    }))
+    return { ...stored, props: { ...stored.props, columns } }
+  })
+}
+
 /**
  * Validate a (migrated) document: shape, every block's props, and the template's rules.
  * Returns the normalised document (defaults filled in) or the issues.
@@ -98,23 +125,11 @@ export function validatePageDoc(
 ): { ok: true; doc: PageDoc } | { ok: false; issues: FieldIssue[] } {
   const shape = pageDocSchema.safeParse(doc)
   if (!shape.success) return { ok: false, issues: zodIssues(shape.error) }
-  const issues: FieldIssue[] = []
-  const ids = new Set<string>()
-  const blocks: StoredBlock[] = []
-  shape.data.blocks.forEach((block, i) => {
-    if (ids.has(block.id)) issues.push({ path: `blocks.${i}.id`, message: 'Two sections have the same id.' })
-    ids.add(block.id)
-    const result = registry.validate(block as StoredBlock, `blocks.${i}.props`)
-    const css = sectionCss(block.css)
-    if (css.issue) issues.push({ path: `blocks.${i}.css`, message: css.issue })
-    if (result.ok && !css.issue) {
-      const stored: StoredBlock = { ...(block as StoredBlock), props: result.props }
-      if (css.css) stored.css = css.css
-      else delete stored.css
-      blocks.push(stored)
-    } else if (!result.ok) issues.push(...result.issues)
-  })
-  if (rules) issues.push(...checkTemplateRules(shape.data.blocks.map((b) => b.type), rules, opts))
-  if (issues.length) return { ok: false, issues }
-  return { ok: true, doc: { ...shape.data, blocks } }
+  const state: CheckState = { ids: new Set(), issues: [], kept: new Map() }
+  const visits = [...eachBlock(shape.data.blocks)]
+  if (visits.length > PAGE_SECTION_CAP) state.issues.push({ path: 'blocks', message: PAGE_SECTION_CAP_MESSAGE })
+  for (const visit of visits) rememberSection(visit, registry, state)
+  if (rules) state.issues.push(...checkTemplateRules(visits, rules, opts))
+  if (state.issues.length) return { ok: false, issues: state.issues }
+  return { ok: true, doc: { ...shape.data, blocks: assembleSections(shape.data.blocks, state.kept, 'blocks') } }
 }

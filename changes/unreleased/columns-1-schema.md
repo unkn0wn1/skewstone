@@ -1,0 +1,1 @@
+- **Columns props are validated.** Ratio, gap, stack and the sections inside a column are checked. The block is not available yet.

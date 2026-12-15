@@ -4,6 +4,7 @@
 import type { FieldIssue } from './issues'
 import type { PageDoc } from './page'
 import type { BlockRegistry } from './blocks/registry'
+import { eachBlock } from './blocks/walk'
 import { checkTemplateRules, type TemplateRules } from './templates'
 import { cssCautionWarnings } from './css/cautions'
 import { DEFAULT_CHECK_LEVELS, type CheckLevel, type CheckLevels } from './choices'
@@ -60,7 +61,7 @@ export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: Template
   }
 
   if (rules) {
-    const issues = checkTemplateRules(doc.blocks.map((b) => b.type), rules, { enforceRequired: true })
+    const issues = checkTemplateRules([...eachBlock(doc.blocks)], rules, { enforceRequired: true })
     // Blocking mode: validatePageDoc already refuses sections that aren't allowed, so only "required" issues are added here.
     for (const issue of issues) if (levels.pageTypeRules === 'warn' || issue.path === 'blocks') add(levels.pageTypeRules, issue)
   }
