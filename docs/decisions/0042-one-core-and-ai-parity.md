@@ -24,6 +24,10 @@ The right is one of: a rung of the ladder, `self` (the caller's own rows), or `p
 
 The core is three things: operations, the policy module and the domain services. The policy module decides who may. An operation decides what happens and in what order. Domain services hold the rules about data. Clients make no decision.
 
+A principal carries an identity id (null only for the system principal), the site, the stored role (kept for an operator too), the operator flag, narrowing, a channel (`gui`, `chat`, `rest`, `mcp` or `system`), an optional token id and name (never the secret), and an optional assistant session id. Narrowing is a token (read or draft, deny rules, an optional site list) or chat focus (one target). A write is level `draft`, `decide` or `manage`. An operation may name aliases, a deny action, a per-channel redact (the alert address, shown as origin or omitted), and a publish budget that counts against a token's publish limits. Audit `changes` hold only names listed in the operation's audit fields.
+
+Code lands as `server/services/ops/` (define, invoke, the registry, one file per area), `server/services/policy/`, `server/services/people/`, `server/services/tokens/`, `server/services/mail/`, `server/services/audit/`, domain services that call no `can()`, and `server/adapters/{rest,mcp,chat}/`. `app/` and `scripts/` are clients. `server/services/agent/` moves as each area is rewritten. There is no rename-only pull request.
+
 ## 2. Every client uses that one path
 
 **Today.** The GUI, chat, MCP and agent REST each have a branch inside `invoke()`, and the GUI and chat branches skip the token checks. Kit apply writes by importing services (`server/services/kits/apply.ts` imports `editBrand`, `applyPageOps`, `uploadMedia`, `createPage` and the publish helpers). Jobs are rows claimed in `server/services/jobs.ts` and run as services, not as a principal through `invoke()`. There is no product CLI that calls the API. `packages/create-skewstone-plugin` is a file tool, not a client of the registry. Install, seed and the demo golden are not `invoke()` calls as a system principal.
@@ -113,6 +117,8 @@ Spencer settled the wire format (snake_case for every caller), the router merge 
 
 ## Consequences
 
-- One place decides. One schema per operation. One audit row per write. A new operation cannot ship without a right, an undo kind and an audit record.
+- One place decides. One schema per operation. One audit row per write. Undo is recorded with the write. A new operation cannot ship without a right, an undo kind and an audit record. The browser shows only what the server allows. Merging the six twins makes the tool list shorter. The core `tools/list` is unchanged, and the 128k budget test stays.
+- The cost is the plan's pull requests, about twenty, with the 0035 to 0038 steps between them. The GUI changes its bodies to snake_case and its paths to the registry's. About 135 builder route files go. `docs/14-api.md` and the gateway REST docs become one REST reference.
+- The risk is a handler that allowed more than its declared right starts refusing when the gate lands (plan PR 4). The role matrix lists every such case first. Merging the routers moves where bearer calls arrive, which is open question 2. Content is the largest change (plan PR 16).
 - Who may do what is [0043](0043-access-roles-and-tokens.md). Undo and audit are [0044](0044-undo-and-audit.md). Mail is [0045](0045-mail.md).
 - Callers of `/agent/v1` and of the twin names move during the alias period in question 2. Plan PR 21 removes the aliases, one release after PR 8.

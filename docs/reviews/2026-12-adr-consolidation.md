@@ -116,7 +116,7 @@ Checked against the code. The clusters stand, with these differences.
 
 Markdown under `docs/` and `docs-site/`, not counting this review: **103 pages, 14,404 lines** before this pass. JSON is not in that count (`docs/agent-gateway-openapi.json` is generated). This pass adds 11 ADRs (229 lines) and 22 lines on the decision index. The follow-up deletes and shrinks. It does not delete a page in this pull request.
 
-**After the follow-up: 85 pages, 9,755 lines.** That is 29 pages removed and 11 added, and 4,649 lines removed (32%). The 9,755 already includes the new ADRs (384 lines once 0042 carries 0039 in full). A third of the pages is not available: 39 historical ADR files and 15 public guide pages are 54 of the 103, and they stay. The line cut is the one that meets the target.
+**After the follow-up: 85 pages, 9,761 lines.** That is 29 pages removed and 11 added, and 4,643 lines removed (32%). The 9,761 already includes the new ADRs (390 lines once 0042 carries 0039 in full). A third of the pages is not available: 39 historical ADR files and 15 public guide pages are 54 of the 103, and they stay. The line cut is the one that meets the target.
 
 What goes:
 
@@ -200,7 +200,7 @@ What stays, one source each:
 | docs/decisions/0037-mail-per-site.md | 49 | 49 | keep | Frozen history. Status line only, in the follow-up |
 | docs/decisions/0038-audit-log.md | 155 | 155 | keep | Frozen history. Status line only, in the follow-up |
 | docs/decisions/0041-static-output-and-publishing.md | 0 | 28 | keep | New record, this pull request |
-| docs/decisions/0042-one-core-and-ai-parity.md | 0 | 118 | keep | New record. Carries 0039 in full |
+| docs/decisions/0042-one-core-and-ai-parity.md | 0 | 124 | keep | New record. Carries 0039 in full |
 | docs/decisions/0043-access-roles-and-tokens.md | 0 | 31 | keep | New record, this pull request |
 | docs/decisions/0044-undo-and-audit.md | 0 | 28 | keep | New record, this pull request |
 | docs/decisions/0045-mail.md | 0 | 26 | keep | New record, this pull request |
@@ -249,7 +249,7 @@ What stays, one source each:
 | docs-site/reference/api.md | 175 | 175 | keep | Public guide. Generated summary |
 | docs-site/reference/tools.md | 175 | 175 | keep | Public guide. Generated summary |
 
-9,755 = 2,563 history + 65 index + 384 new ADRs + 844 docs-site + 4,768 tool catalogue + 1,131 of everything else. 56 + 12 + 120 + 70 + 50 + 35 + 60 + 38 + 62 + 61 + 59 + 91 + 50 + 45 + 20 + 52 + 150 + 64 + 36 = 1,131.
+9,761 = 2,563 history + 65 index + 390 new ADRs + 844 docs-site + 4,768 tool catalogue + 1,131 of everything else. 56 + 12 + 120 + 70 + 50 + 35 + 60 + 38 + 62 + 61 + 59 + 91 + 50 + 45 + 20 + 52 + 150 + 64 + 36 = 1,131.
 
 ## ADR 0040 backlog, live records only
 
