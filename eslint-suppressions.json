@@ -650,10 +650,7 @@
   },
   "server/api/v1/demo/reset.post.ts": {
     "boundaries/element-types": {
-      "count": 10
-    },
-    "no-restricted-imports": {
-      "count": 2
+      "count": 8
     }
   },
   "server/api/v1/demo/status.get.ts": {
