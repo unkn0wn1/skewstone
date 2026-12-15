@@ -96,14 +96,6 @@
       "count": 3
     }
   },
-  "app/components/settings/GlassToggle.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/components/settings/SoulProposals.vue": {
     "boundaries/element-types": {
       "count": 1
