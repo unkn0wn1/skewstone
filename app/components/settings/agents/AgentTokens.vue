@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
-import { describeRule, when, type ActionInfo, type AgentTokenItem, type RulePreset } from '../../../utils/agents'
+import { describeRule, when, type AgentTokenItem } from '../../../utils/agents'
 import { mcpUrl } from '../../../utils/ai-access'
 import TokenForm from './TokenForm.vue'
 
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
-
-const loading = ref(true)
-const tokens = ref<AgentTokenItem[]>([])
-const gatewayEnabled = ref(true)
-const allPaused = ref(false)
-const agentOrigin = ref<string | null>(null)
-const privateDoor = ref(false)
-const presets = ref<RulePreset[]>([])
-const actions = ref<ActionInfo[]>([])
+const {
+  loading, tokens, gatewayEnabled, allPaused, agentOrigin, privateDoor, presets, actions, pausing,
+  load, setAllPaused: pauseAll, setStatus, revoke: revokeToken,
+} = useAgentTokenList(
+  (text) => emit('message', text),
+  (text) => emit('error', text),
+)
 const mode = ref<'list' | 'new'>('list')
 const editingId = ref('')
 const newSecret = ref('')
-const pausing = ref(false)
 
 const labels = computed(() => Object.fromEntries(actions.value.map((a) => [a.key, a.label])))
 const origin = computed(() => agentOrigin.value ?? (import.meta.client ? window.location.origin : ''))
@@ -26,47 +22,13 @@ const { sites } = useSession()
 const mcpAddress = computed(() => (import.meta.client ? mcpUrl(origin.value, window.location.pathname, sites.value.find((s) => s.legacy)?.slug ?? null) : `${origin.value}/agent/mcp`))
 const ordered = computed(() => [...tokens.value].sort((a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked')))
 
-async function load() {
-  loading.value = true
-  try {
-    const [list, pre] = await Promise.all([
-      api<{ tokens: AgentTokenItem[]; gatewayEnabled: boolean; allPaused: boolean; agentOrigin?: string | null; privateDoor?: boolean }>('/agent/tokens'),
-      api<{ presets: RulePreset[]; actions: ActionInfo[] }>('/agent/presets'),
-    ])
-    tokens.value = list.tokens
-    gatewayEnabled.value = list.gatewayEnabled
-    allPaused.value = list.allPaused
-    agentOrigin.value = list.agentOrigin ?? null
-    privateDoor.value = list.privateDoor === true
-    presets.value = pre.presets
-    actions.value = pre.actions
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : 'Could not load tokens.')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function run(job: () => Promise<unknown>, ok: string, fail: string) {
-  try {
-    await job()
-    emit('message', ok)
-    await load()
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : fail)
-  }
-}
-
 async function setAllPaused(paused: boolean) {
   if (paused && !confirm('Stop every agent token now? They all answer "paused" until you resume.')) return
-  pausing.value = true
-  await run(() => api('/agent/pause', { method: 'POST', body: { paused } }), paused ? 'All agents are paused.' : 'Agents are running again.', 'Could not change that.')
-  pausing.value = false
+  await pauseAll(paused)
 }
-const setStatus = (t: AgentTokenItem, status: 'active' | 'paused') => run(() => api(`/agent/tokens/${t.id}`, { method: 'PATCH', body: { status } }), status === 'paused' ? `Paused "${t.name}".` : `"${t.name}" is active again.`, 'Could not change that token.')
 function revoke(t: AgentTokenItem) {
   if (!confirm(`Revoke "${t.name}"? It stops working for good. This cannot be undone.`)) return
-  return run(() => api(`/agent/tokens/${t.id}`, { method: 'DELETE' }), `Revoked "${t.name}".`, 'Could not revoke it.')
+  return revokeToken(t)
 }
 
 function formSaved(message: string, secret?: string) {
