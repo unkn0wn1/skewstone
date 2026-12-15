@@ -41,3 +41,4 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0036](0036-agent-token-lifecycle.md) | A token is the person and can only be narrowed; 90-day expiry unless "never" is chosen at mint time; revoke; pause tokens minted by others when the owner becomes an operator | Accepted |
 | [0037](0037-mail-per-site.md) | Mail is per site, with an optional install-level mailer as the fallback (supersedes 0021's install-level mailer) | Accepted |
 | [0038](0038-audit-log.md) | The audit log is a first-class, append-only record (access changes, publishes, rollbacks and undos; channel and token id, never a secret) | Accepted |
+| [0039](0039-core-operations-layer.md) | One core operations layer: an operation is one definition (one schema, one right, one `execute`, one undo, one audit record); `invoke()` authorises every principal; GUI, REST, MCP, chat and CLI are thin adapters, held by tests | Proposed |
