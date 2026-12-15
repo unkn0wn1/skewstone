@@ -7,7 +7,9 @@ import { can } from '#shared/roles'
 import { canPublish as stateAllowsPublish, type WorkflowState } from '#shared/workflow'
 import { usePublishWatch } from '../../composables/usePublishWatch'
 import { blockIndexFromPath, describeIssues, issuesUnder } from '#shared/field-issues'
+import { eachBlock } from '#shared/blocks/walk'
 import { blockCatalog, blockLabel } from '../../utils/block-fields'
+import ColumnsInspector from './ColumnsInspector.vue'
 import CssEditor from '../css/CssEditor.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
 
@@ -51,8 +53,15 @@ const labelledIssues = computed(() =>
 )
 
 function issuePathFor(blockId: string): string {
-  const index = props.editor.doc.blocks.findIndex((block) => block.id === blockId)
-  return index >= 0 ? `blocks.${index}` : ''
+  for (const visit of eachBlock(props.editor.doc.blocks)) {
+    if (visit.block.id === blockId) return visit.path
+  }
+  return ''
+}
+
+function onColumnsPatch(next: Record<string, unknown>, unset?: string[]) {
+  const id = props.editor.selectedId
+  if (id) props.editor.updateProps(id, next, unset)
 }
 
 function issuesForBlock(blockId: string): FieldIssue[] {
@@ -237,7 +246,9 @@ async function submit(anyway = false) {
         <p class="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ blockLabel(editor.selected.type) }}</p>
         <button type="button" class="text-sm text-gray-600 dark:text-gray-400 hover:underline" @click="showMobileFields = false">Close</button>
       </div>
+      <ColumnsInspector v-if="editor.selected.type === 'Columns'" :section="editor.selected.props" @patch="onColumnsPatch" />
       <EditorSectionFields
+        v-else
         :type="editor.selected.type"
         :model-value="editor.selected.props"
         :issues="issuesForBlock(editor.selected.id)"

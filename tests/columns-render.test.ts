@@ -125,6 +125,7 @@ describe('columns render', () => {
     expect(style).toContain(COLUMNS_CSS.trim())
     expect(style).toContain(darkSectionCss(DEFAULT_THEME_TOKENS).trim())
     expect(COLUMNS_CSS).not.toMatch(/(^|[{;}])\s*order\s*:/)
+    expect(COLUMNS_CSS).toContain('.sk-col[data-col]{grid-row:1}')
   })
 
   it('keeps an empty column in the markup and hides it only below 700px', async () => {

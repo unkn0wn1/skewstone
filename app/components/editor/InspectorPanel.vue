@@ -5,7 +5,9 @@ import type { InspectorTab, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
 import { can } from '#shared/roles'
+import { eachBlock } from '#shared/blocks/walk'
 import CssEditor from '../css/CssEditor.vue'
+import ColumnsInspector from './ColumnsInspector.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
 
 const props = withDefaults(defineProps<{ editor: PageEditor; issues?: FieldIssue[] }>(), { issues: () => [] })
@@ -87,6 +89,20 @@ function onProps(next: Record<string, unknown>) {
   props.editor.updateProps(block.id, next, unset)
 }
 
+function onColumnsPatch(next: Record<string, unknown>, unset?: string[]) {
+  const block = props.editor.selected
+  if (block) props.editor.updateProps(block.id, next, unset)
+}
+
+function selectedPath(): string {
+  const id = props.editor.selectedId
+  if (!id) return ''
+  for (const visit of eachBlock(props.editor.doc.blocks)) {
+    if (visit.block.id === id) return visit.path
+  }
+  return ''
+}
+
 async function saveVersion() {
   const summary = versionName.value.trim()
   if (!summary) return
@@ -136,11 +152,13 @@ async function restore(id: string) {
     <div class="min-h-0 flex-1 overflow-y-auto p-4">
       <p v-if="editor.inspectorTab === 'section' && !editor.selected" class="text-sm text-gray-500 dark:text-gray-400">Select a section to edit its fields.</p>
       <div v-else-if="editor.inspectorTab === 'section' && editor.selected">
-                <EditorSectionFields
+        <ColumnsInspector v-if="editor.selected.type === 'Columns'" :section="editor.selected.props" @patch="onColumnsPatch" />
+        <EditorSectionFields
+          v-else
           :type="editor.selected.type"
           :model-value="editor.selected.props"
           :issues="issues"
-          :base-path="`blocks.${editor.doc.blocks.findIndex((b) => b.id === editor.selected!.id)}.props`"
+          :base-path="`${selectedPath()}.props`"
           @update:model-value="onProps"
           @remove="editor.removeSection(editor.selected.id)"
         />

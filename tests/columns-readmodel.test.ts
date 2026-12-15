@@ -9,7 +9,6 @@ import { runTool, startAiSession } from '../server/services/ai'
 import { listBlockAiSummaries } from '../shared/ai/block-guide'
 import { previewProps } from '../shared/agent/content'
 import { agentSections } from '../shared/agent/page-sections'
-import { columnsBlock } from '../shared/blocks/columns'
 import { createDefaultRegistry, type StoredBlock } from '../shared/blocks/registry'
 import { diffPages, type BlockChange, type PageDiff } from '../shared/diff'
 import { findBlock } from '../shared/ops-columns'
@@ -69,7 +68,7 @@ function ofKind(diff: PageDiff, kind: BlockChange['kind']) {
 
 function columnsSite() {
   const s = setup()
-  s.ctx.registry = createDefaultRegistry([columnsBlock])
+  s.ctx.registry = createDefaultRegistry()
   s.runtime.registry = s.ctx.registry
   const pack = s.ctx.db.select().from(templates).where(eq(templates.siteId, s.ctx.siteId)).all().find((row) => row.key === 'standard')
   const version = s.ctx.db.select().from(versions).where(eq(versions.id, pack!.publishedVersionId!)).get()
@@ -253,17 +252,21 @@ describe('get_page, list_components and child edits', () => {
     expect(alone).not.toHaveProperty('parent_id')
   })
 
-  it('lists Columns fields without every child schema, and the static catalogue stays without it', () => {
+  it('lists Columns fields without every child schema, and the guide rides that result', () => {
     const s = columnsSite()
     const summary = call(s, 'list_components', { detail: 'summary' }).components.find((row: { type: string }) => row.type === 'Columns')
     expect(summary.fields).toEqual(['ratio', 'gap', 'stack', 'columns*', 'background'])
-    expect(summary.purpose).toBeNull()
+    expect(summary.purpose).toMatch(/side by side/)
+    expect(summary.group).toBe('Layout')
     const full = call(s, 'list_components', { detail: 'full', types: ['Columns'] }).components[0]
     const schema = JSON.stringify(full.props_schema)
     expect(schema).not.toContain('Hero')
     expect(schema).not.toContain('CallToAction')
     expect(schema).not.toContain('subheading')
-    expect(listBlockAiSummaries().some((row) => row.type === 'Columns')).toBe(false)
+    expect(full.fields_guidance).toMatch(/add_component/)
+    expect(full.fields_guidance).toMatch(/column/)
+    expect(full.fields_guidance).toMatch(/parent_id/)
+    expect(listBlockAiSummaries().some((row) => row.type === 'Columns')).toBe(true)
   })
 
   it('searches, edits, inserts and rewrites a link on the child, and undo puts each back', async () => {

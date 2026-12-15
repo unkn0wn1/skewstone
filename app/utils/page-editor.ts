@@ -1,13 +1,15 @@
 // Client-side page editor: optimistic ops, 1s autosave, undo/redo, conflict handling.
+import { eachBlock } from '#shared/blocks/walk'
+import { cloneDraft } from '#shared/clone'
 import { newId } from '#shared/ids'
+import type { FieldIssue } from '#shared/issues'
 import { applyOps, type Op, type PageMeta } from '#shared/ops'
 import type { PageDoc, PageSeo } from '#shared/page'
 import type { TemplateRules } from '#shared/templates'
 import { canPublish, type WorkflowState } from '#shared/workflow'
 import { ApiError } from './api'
-import type { FieldIssue } from '#shared/issues'
 import { blockRegistry, editorRegistry, newSectionProps, pluginSample } from './block-fields'
-import { cloneDraft } from '#shared/clone'
+import { blockIdForPath, copiedSection } from './columns-outline'
 
 export const DEVICE_WIDTHS = { desktop: 1280, tablet: 768, mobile: 390 } as const
 export type Device = keyof typeof DEVICE_WIDTHS
@@ -122,6 +124,8 @@ export class PageEditor {
   leftTab: LeftTab = 'add'
   inspectorTab: InspectorTab = 'page'
   device: Device = 'desktop'
+  /** Set while the Add list is placing a section inside a column. */
+  columnTarget: { parentId: string; column: number } | null = null
   /**
    * Valid section CSS the person is typing. The preview injects it until the rendered HTML includes the same text.
    * Invalid CSS stays in the field and is not stored here.
@@ -172,15 +176,19 @@ export class PageEditor {
           out.push({ path: issue.path, message: issue.message })
           continue
         }
-        const index = this.doc.blocks.findIndex((b) => b.id === issue.blockId)
-        if (index >= 0) out.push({ path: `blocks.${index}${issue.path ? `.${issue.path}` : ''}`, message: issue.message })
+        const visit = [...eachBlock(this.doc.blocks)].find((item) => item.block.id === issue.blockId)
+        if (visit) out.push({ path: `${visit.path}${issue.path ? `.${issue.path}` : ''}`, message: issue.message })
       }
     }
     return [...out, ...this.otherIssues]
   }
 
   get selected() {
-    return this.doc.blocks.find((b) => b.id === this.selectedId) ?? null
+    if (!this.selectedId) return null
+    for (const visit of eachBlock(this.doc.blocks)) {
+      if (visit.block.id === this.selectedId) return visit.block
+    }
+    return null
   }
 
   get canSubmit(): boolean {
@@ -204,6 +212,11 @@ export class PageEditor {
 
   setLeftTab(tab: LeftTab) {
     this.leftTab = tab
+  }
+
+  setColumnTarget(target: { parentId: string; column: number } | null) {
+    this.columnTarget = target
+    if (target) this.leftTab = 'add'
   }
 
   setInspectorTab(tab: InspectorTab) {
@@ -254,9 +267,15 @@ export class PageEditor {
   }
 
   removeSection(id: string) {
-    const idx = this.doc.blocks.findIndex((b) => b.id === id)
+    const visit = [...eachBlock(this.doc.blocks)].find((item) => item.block.id === id)
+    const idx = visit && visit.parentId === undefined ? visit.index : -1
+    if (this.columnTarget?.parentId === id) this.columnTarget = null
     this.queue([{ op: 'remove_block', blockId: id }])
-    const next = this.doc.blocks[Math.min(idx, this.doc.blocks.length - 1)]
+    if (visit?.parentId) {
+      this.select(visit.parentId)
+      return
+    }
+    const next = idx >= 0 ? this.doc.blocks[Math.min(idx, this.doc.blocks.length - 1)] : undefined
     this.select(next?.id ?? null)
   }
 
@@ -275,14 +294,15 @@ export class PageEditor {
   }
 
   duplicateSection(id: string) {
-    const block = this.doc.blocks.find((b) => b.id === id)
-    if (!block) return
-    const copy: { id: string; type: string; props: Record<string, unknown>; css?: string } = { id: newId('block'), type: block.type, props: cloneDraft(block.props) }
-    if (block.css) copy.css = block.css
-    this.queue([{ op: 'add_block', afterBlockId: id, block: copy }])
-    const idx = this.doc.blocks.findIndex((b) => b.id === id)
-    const added = this.doc.blocks[idx + 1]
-    if (added) this.select(added.id)
+    const visit = [...eachBlock(this.doc.blocks)].find((item) => item.block.id === id)
+    if (!visit) return
+    const copy = copiedSection(visit.block)
+    if (visit.parentId !== undefined && visit.column !== undefined) {
+      this.queue([{ op: 'add_block', parentId: visit.parentId, column: visit.column, index: visit.index + 1, block: copy }])
+    } else {
+      this.queue([{ op: 'add_block', afterBlockId: id, block: copy }])
+    }
+    this.select(copy.id)
   }
 
   setBlockCss(blockId: string, css: string) {
@@ -499,7 +519,7 @@ export class PageEditor {
   }
 
   private reselect() {
-    if (this.selectedId && this.doc.blocks.some((b) => b.id === this.selectedId)) {
+    if (this.selectedId && [...eachBlock(this.doc.blocks)].some((item) => item.block.id === this.selectedId)) {
       this.selectedIndex = this.doc.blocks.findIndex((b) => b.id === this.selectedId)
       return
     }
@@ -558,9 +578,8 @@ export class PageEditor {
     const located = fields
       .filter((f) => typeof f.path === 'string')
       .map((f) => {
-        const m = /^blocks\.(\d+)(?:\.(.*))?$/.exec(f.path!)
-        const blockId = m && after ? after.blocks[Number(m[1])]?.id : undefined
-        if (blockId) return { blockId, path: m![2] ?? '', message: f.message }
+        const locatedBlock = after ? blockIdForPath(after.blocks, f.path!) : undefined
+        if (locatedBlock) return { blockId: locatedBlock.id, path: locatedBlock.rest, message: f.message }
         const o = /^ops\.(\d+)(?:\.(.*))?$/.exec(f.path!)
         const op = o ? ops[Number(o[1])] : undefined
         if (op?.op === 'update_props') return { blockId: op.blockId, path: o![2] ?? '', message: f.message }

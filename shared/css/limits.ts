@@ -95,10 +95,12 @@
  *  highlighted item overrides. The sheet is emitted only when a page has a Pricing
  *  section. The allowance grew by those 1306 bytes, to 27116. The twenty-four block
  *  sheets measure 27097, so the 19-byte spare stays.
- *  COLUMNS_CSS is 846. It is emitted only when a page has a Columns section.
- *  From 700px the columns are a grid placed by data-col. Below that they stack, and an
- *  empty column is hidden. The allowance grew by those 846 bytes, to 27962. The
- *  twenty-five block sheets measure 27943, so the 19-byte spare stays. */
+ *  COLUMNS_CSS is 876. It is emitted only when a page has a Columns section.
+ *  From 700px the columns are a grid placed by data-col, and grid-row keeps every
+ *  column on one row when the reading order is not left to right. Below that they
+ *  stack, and an empty column is hidden. The allowance grew by 846, then by 30 for
+ *  that row rule, to 27992. The twenty-five block sheets measure 27973, so the
+ *  19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 8192
 export const SITE_CSS_MAX_BYTES = 32768
 export const SHELL_CSS_MAX_BYTES = 29865
@@ -127,8 +129,8 @@ export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
 /** Pricing plans and list. Exact bytes of PRICING_CSS. */
 export const PRICING_CSS_MAX_BYTES = 1306
 /** Columns grid. Exact bytes of COLUMNS_CSS. */
-export const COLUMNS_CSS_MAX_BYTES = 846
-export const BLOCK_CSS_MAX_BYTES = 27962
+export const COLUMNS_CSS_MAX_BYTES = 876
+export const BLOCK_CSS_MAX_BYTES = 27992
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
 export const COMPONENT_CSS_MAX_BYTES = 4096

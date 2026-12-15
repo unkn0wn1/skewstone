@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { richTextDoc, richTextFromParagraphs } from '../richtext'
 import { safeHref } from '../richtext'
 import { sanitizeBadgeHtml } from '../badge-html'
+import { columnsBlock } from './columns'
 import { defineBlock as declareBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone, type BlockDefinition, type BlockTier } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
@@ -1517,7 +1518,7 @@ export const Pricing = defineBlock({
   },
 })
 
-const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing]
+const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing, columnsBlock]
 
 /** A new block sets `tier: 'core'` (it stays in the library, the Add panel and the agent catalogue, and off the all-blocks golden page so the fixture stays byte-identical). `starter` is only for a block whose sample belongs on that page, and these lists are that field. */
 export const STARTER_BLOCKS = LIBRARY.filter((block) => block.tier === 'starter')

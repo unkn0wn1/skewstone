@@ -1222,6 +1222,7 @@ export const HERO_SIZE_CSS = `.hero.hero-short{min-height:min(46vh,26rem)}.hero.
 /** Side-by-side sections. Emitted only when a page has a Columns section.
  *  From 700px, `grid-column` follows `data-col`, so the document order can be the stack.
  *  Below 700px there is one track and an empty column is hidden. Gap is `--sk-gap`. No `order` property.
+ *  `grid-row: 1` keeps every column on that one row when the reading order is not left to right.
  *  `min-width: 0` lets a column shrink to its track. */
 export const COLUMNS_CSS = `
 .sk-columns{display:grid;grid-template-columns:1fr;gap:var(--sk-gap)}
@@ -1237,6 +1238,7 @@ export const COLUMNS_CSS = `
 .sk-columns[data-ratio="1:1:1"]{grid-template-columns:1fr 1fr 1fr}
 .sk-columns[data-ratio="1:2:1"]{grid-template-columns:1fr 2fr 1fr}
 .sk-columns[data-ratio="1:1:1:1"]{grid-template-columns:1fr 1fr 1fr 1fr}
+.sk-col[data-col]{grid-row:1}
 .sk-col[data-col="1"]{grid-column:1}
 .sk-col[data-col="2"]{grid-column:2}
 .sk-col[data-col="3"]{grid-column:3}

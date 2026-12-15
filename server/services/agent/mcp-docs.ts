@@ -423,7 +423,7 @@ export interface ResourceDef {
   text: () => string
 }
 
-const LAYOUT_FIELDS = ['layout', 'style'] as const
+const LAYOUT_FIELDS = ['layout', 'style', 'ratio', 'gap', 'columns'] as const
 
 interface SchemaEnum {
   values: string[]
@@ -454,7 +454,7 @@ function formatChoices(field: string, choice: SchemaEnum): string {
 
 /**
  * The layouts section of sitebuilder://guide/design.
- * One row per section that has a layout or style enum, then the shared background enum.
+ * One row per section that has a layout, style, ratio, gap or columns enum, then the shared background enum.
  * Generated from the block schema. A new layout adds its name here. It must not raise DESIGN_GUIDE_MAX_CHARS.
  */
 export function designLayoutCatalogue(): string {

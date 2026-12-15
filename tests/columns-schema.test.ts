@@ -8,7 +8,7 @@ import { emptyPageDoc, validatePageDoc } from '../shared/page'
 import { blockDefinitions, type PluginManifest } from '../shared/plugins/manifest'
 import type { TemplateRules } from '../shared/templates'
 
-const registry = createDefaultRegistry([columnsBlock])
+const registry = createDefaultRegistry()
 
 function bid(n: number): string {
   return `b_${n.toString(36).padStart(4, '0')}`
@@ -167,7 +167,7 @@ describe('Columns schema', () => {
   })
 
   it('allows a plugin block in a column and checks its props', () => {
-    const withNote = createDefaultRegistry([columnsBlock, ...blockDefinitions(noteManifest(), 'self')])
+    const withNote = createDefaultRegistry(blockDefinitions(noteManifest(), 'self'))
     const note = (heading: string): StoredBlock => ({ id: bid(2), type: 'hello-note/Note', v: 1, props: { heading } })
     const ok = validatePageDoc(page([columns({ columns: [{ blocks: [note('Hello')] }, { blocks: [] }] })]), withNote, null)
     expect(ok.ok).toBe(true)

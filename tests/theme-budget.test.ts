@@ -109,8 +109,8 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(TEXT_IMAGE_STYLE_CSS, 'utf8')).toBe(1203)
     expect(Buffer.byteLength(FAQ_COLUMNS_CSS, 'utf8')).toBe(248)
     expect(Buffer.byteLength(PRICING_CSS, 'utf8')).toBe(1306)
-    expect(Buffer.byteLength(COLUMNS_CSS, 'utf8')).toBe(846)
-    expect(COLUMNS_CSS_MAX_BYTES).toBe(846)
+    expect(Buffer.byteLength(COLUMNS_CSS, 'utf8')).toBe(876)
+    expect(COLUMNS_CSS_MAX_BYTES).toBe(876)
     expect(PRIMITIVES_CSS_MAX_BYTES).toBe(1203)
     expect(CARD_LAYOUT_CSS_MAX_BYTES).toBe(1086)
     expect(Buffer.byteLength(TEAM_CSS, 'utf8')).toBe(845)
@@ -128,7 +128,7 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
     expect(Buffer.byteLength(GALLERY_LAYOUT_CSS, 'utf8')).toBe(323)
     expect(GALLERY_LAYOUT_CSS_MAX_BYTES).toBe(323)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(27962)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(27992)
     expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
     const shell = Buffer.byteLength(
       THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
@@ -139,7 +139,7 @@ describe('theme budget', () => {
       'utf8',
     )
     expect(shell).toBe(29846)
-    expect(blocks).toBe(27943)
+    expect(blocks).toBe(27973)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
@@ -207,7 +207,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(124885)
+    expect(STYLE_MAX_BYTES).toBe(124915)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
