@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { api, apiUpload, ApiError, waitForJob } from '../utils/api'
+import { readAiAvailable } from '../utils/ai-status'
 import type { MediaItem } from '../utils/media'
 
 export interface AltSuggestion {
@@ -39,11 +40,7 @@ export function useMediaLibrary() {
   }
 
   async function loadAi() {
-    try {
-      aiAvailable.value = (await api<{ available: boolean }>('/ai/status')).available
-    } catch {
-      aiAvailable.value = false
-    }
+    aiAvailable.value = await readAiAvailable()
   }
 
   async function batchSuggest() {
