@@ -120,14 +120,6 @@
       "count": 5
     }
   },
-  "app/components/settings/agents/TokenForm.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/components/sites/NewSiteForm.vue": {
     "boundaries/element-types": {
       "count": 1

@@ -1,48 +1,14 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
 import type { AgentTokenItem } from '../../../utils/agents'
 
 const props = defineProps<{ token?: AgentTokenItem }>()
 const emit = defineEmits<{ saved: [message: string, secret?: string]; cancel: [] }>()
 
 const editing = computed(() => !!props.token)
-const name = ref(props.token?.name ?? '')
-const access = ref<'read' | 'draft'>(props.token?.access ?? 'draft')
-const days = ref(props.token ? '' : '90')
-const never = ref(false)
-const keepExpiry = ref(true)
-const ips = ref((props.token?.ipAllow ?? []).join(', '))
-const busy = ref(false)
-const error = ref('')
-
-function expiryFields(): Record<string, unknown> {
-  if (never.value) return { expiresAt: null }
-  if (days.value.trim() === '') return {}
-  return { expiresInDays: Number(days.value) }
-}
-
-async function save() {
-  busy.value = true
-  error.value = ''
-  try {
-    const ipAllow = ips.value.split(/[,\s]+/).filter(Boolean)
-    const base = { name: name.value.trim(), access: access.value, ipAllow: ipAllow.length ? ipAllow : null }
-    if (props.token) {
-      const body: Record<string, unknown> = { ...base }
-      if (!keepExpiry.value) Object.assign(body, expiryFields())
-      await api(`/agent/tokens/${props.token.id}`, { method: 'PATCH', body })
-      emit('saved', `Saved "${base.name}".`)
-    } else {
-      const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields() } })
-      emit('saved', `Made "${base.name}".`, made.secret)
-    }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save that token.'
-  } finally {
-    busy.value = false
-  }
-}
-
+const { name, access, days, never, keepExpiry, ips, busy, error, save } = useAgentTokenForm(
+  () => props.token,
+  (message, secret) => emit('saved', message, secret),
+)
 const currentExpiry = computed(() => (props.token?.expiresAt ? new Date(props.token.expiresAt).toLocaleString() : 'does not expire'))
 </script>
 
