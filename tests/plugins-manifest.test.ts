@@ -38,6 +38,32 @@ function issuesOf(raw: unknown) {
 }
 
 describe('plugin manifests', () => {
+  it('accepts a settings head link and still checks a literal address', () => {
+    const parsed = parseManifest(manifest({
+      permissions: ['blocks', 'head', 'settings'],
+      csp: { img: ['https://images.example'], frame: [], script: [], connect: [], font: [] },
+      settings: { type: 'object', fields: { cdn: { type: 'string', max: 200 } } },
+      head: [
+        { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+        { tag: 'link', rel: 'preconnect', href: 'https://images.example/lib' },
+      ],
+    }), files)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.manifest.head).toEqual([
+      { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+      { tag: 'link', rel: 'preconnect', href: 'https://images.example/lib' },
+    ])
+    expect(parsed.value.origins).toContainEqual({ directive: 'head', origin: '{{settings.cdn}}' })
+
+    const off = issuesOf(manifest({
+      permissions: ['blocks', 'head'],
+      head: [{ tag: 'link', rel: 'preconnect', href: 'https://not-listed.example' }],
+    }))
+    expect(off).toContainEqual({ path: 'head.0.href', message: 'List this address in the plugin allowed origins, or use a site path.' })
+    expect(JSON.stringify(off).includes('not-listed.example')).toBe(false)
+  })
+
   it('accepts a small declarative package', () => {
     const parsed = parseManifest(manifest(), files)
     expect(parsed.ok).toBe(true)

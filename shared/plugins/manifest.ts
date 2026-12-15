@@ -114,6 +114,49 @@ function isSitePath(href: string): boolean {
   return href.length >= 1 && href.length <= 200 && /^\/[A-Za-z0-9._~%+/-]*$/.test(href) && !href.includes('//')
 }
 
+/** The name inside `{{settings.name}}`, or null when the value is not that placeholder. */
+export function headSettingName(value: string): string | null {
+  return SETTINGS_REF.exec(value)?.[1] ?? null
+}
+
+/** Origins a plugin declared for images, frames, scripts, connections and fonts. */
+export function cspOriginList(csp: Partial<PluginManifest['csp']> | null | undefined): string[] {
+  if (!csp) return []
+  return [...(csp.img ?? []), ...(csp.frame ?? []), ...(csp.script ?? []), ...(csp.connect ?? []), ...(csp.font ?? [])]
+}
+
+function originListed(declared: Iterable<string>, origin: string): boolean {
+  for (const item of declared) if (item === origin) return true
+  return false
+}
+
+/**
+ * A head-link address after a settings placeholder has been filled in.
+ * A site path stays, and so does an address on the site's own origin.
+ * Any other address must be https, with no username or password, and its origin must be one this plugin declared.
+ * Preconnect and alternate are not covered by the page policy, so the caller leaves the tag out when this is false.
+ */
+export function headLinkAllowed(href: string, declared: Iterable<string>, siteOrigin: string | null = null): boolean {
+  if (isSitePath(href)) return true
+  let url: URL
+  try {
+    url = new URL(href)
+  } catch {
+    return false
+  }
+  if (url.username || url.password) return false
+  if (siteOrigin) {
+    try {
+      const home = new URL(siteOrigin)
+      if (!home.username && !home.password && url.origin === home.origin) return true
+    } catch {
+      /* the site has no origin to compare */
+    }
+  }
+  if (url.protocol !== 'https:') return false
+  return originListed(declared, url.origin)
+}
+
 function relativeFile(value: unknown, suffix: string): string | null {
   if (typeof value !== 'string') return null
   const path = value.normalize('NFC')
@@ -446,31 +489,19 @@ function readHead(raw: unknown, index: number, stringSettings: Set<string>, cspO
 }
 
 function checkHeadValue(value: string, stringSettings: Set<string>, cspOrigins: Set<string>, path: string, issues: FieldIssue[]): boolean {
-  const setting = SETTINGS_REF.exec(value)
-  if (setting?.[1]) {
-    if (!stringSettings.has(setting[1])) {
+  const setting = headSettingName(value)
+  if (setting) {
+    if (!stringSettings.has(setting)) {
       issues.push({ path, message: 'This setting is not a text field on the plugin.' })
       return false
     }
     return true
   }
-  if (isSitePath(value)) return true
-  const origin = parseOrigin(value) ?? (value.startsWith('https://') ? safeOrigin(value) : null)
-  if (!origin || !cspOrigins.has(origin)) {
+  if (!headLinkAllowed(value, cspOrigins)) {
     issues.push({ path, message: 'List this address in the plugin allowed origins, or use a site path.' })
     return false
   }
   return true
-}
-
-function safeOrigin(value: string): string | null {
-  try {
-    const url = new URL(value)
-    if (url.protocol !== 'https:' || url.username || url.password) return null
-    return url.origin
-  } catch {
-    return null
-  }
 }
 
 function stringSettingNames(settings: Record<string, unknown> | undefined): Set<string> {
@@ -601,7 +632,7 @@ function collectOrigins(csp: PluginManifest['csp'], head: PluginHead[]): PluginO
   }
   for (const entry of head) {
     if (entry.tag !== 'link') continue
-    if (SETTINGS_REF.test(entry.href)) origins.push({ directive: 'head', origin: entry.href })
+    if (headSettingName(entry.href)) origins.push({ directive: 'head', origin: entry.href })
   }
   return origins
 }

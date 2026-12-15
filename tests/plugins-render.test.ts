@@ -219,6 +219,43 @@ describe('plugin pages', () => {
     expect(body.toLowerCase()).not.toContain('<script')
   })
 
+  it('emits a settings head address only when its origin was declared', async () => {
+    const doc = emptyPageDoc('Head')
+    const block = runtime('<section>Hi</section>', [], {
+      head: [
+        { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+        { tag: 'link', rel: 'preconnect', href: '{{settings.other}}' },
+        { tag: 'link', rel: 'alternate', href: '{{settings.scriptScheme}}' },
+        { tag: 'link', rel: 'alternate', href: '{{settings.dataScheme}}' },
+        { tag: 'link', rel: 'alternate', href: '{{settings.broken}}' },
+        { tag: 'link', rel: 'preconnect', href: 'https://fonts.example' },
+        { tag: 'link', rel: 'alternate', href: '{{settings.feed}}' },
+        { tag: 'link', rel: 'alternate', href: '{{settings.local}}' },
+        { tag: 'link', rel: 'preconnect', href: '{{settings.userinfo}}' },
+      ],
+      settings: {
+        cdn: 'https://images.example/lib',
+        other: 'https://not-listed.example',
+        scriptScheme: 'javascript:nope',
+        dataScheme: 'data:text/plain,nope',
+        broken: 'not a url',
+        feed: 'https://example.org/feed.xml',
+        local: '/rss.xml',
+        userinfo: 'https://user:pw@images.example/x',
+      },
+      csp: { img: ['https://images.example'], frame: [], connect: [], font: ['https://fonts.example'] },
+    })
+    doc.blocks = [{ id: 'b_note0001', type: 'hello-note/Note', v: 1, props: {} }]
+    const rendered = await render(doc, { pluginBlocks: { 'hello-note/Note': block } })
+    const links = [...rendered.html.matchAll(/<link rel="(?:preconnect|alternate)" href="([^"]*)">/g)].map((match) => match[1])
+    expect(links).toEqual(['https://images.example/lib', 'https://fonts.example', 'https://example.org/feed.xml', '/rss.xml'])
+    expect(rendered.html).not.toContain('not-listed.example')
+    expect(rendered.html).not.toContain('javascript:')
+    expect(rendered.html).not.toContain('data:text/plain')
+    expect(rendered.html).not.toContain('not a url')
+    expect(rendered.html).not.toContain('user:pw')
+  })
+
   it('emits one defer tag per plugin and adds a script origin to script-src and connect-src', async () => {
     const doc = emptyPageDoc('Scripts')
     const block = runtime('<section>Hi</section>', [], {

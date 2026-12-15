@@ -276,6 +276,46 @@ describe('plugin lifecycle', () => {
     expect(ctx.db.select().from(plugins).where(eq(plugins.pluginId, 'hello-note')).get()?.version).toBe('1.0.0')
   })
 
+  it('refuses a head-link setting on an origin the plugin did not declare', async () => {
+    const { ctx, admin } = setup()
+    ctx.db.update(sites).set({ primaryDomain: 'example.org' }).where(eq(sites.id, ctx.siteId)).run()
+    const doc = manifest({
+      id: 'head-note',
+      permissions: ['blocks', 'head', 'settings'],
+      csp: { img: ['https://images.example'], frame: [], script: [], connect: [], font: [] },
+      settings: {
+        type: 'object',
+        fields: {
+          cdn: { type: 'string', max: 200 },
+          tone: { type: 'string', max: 40, default: 'calm' },
+        },
+      },
+      head: [
+        { tag: 'link', rel: 'preconnect', href: '{{settings.cdn}}' },
+        { tag: 'meta', name: 'theme-color', content: '{{settings.tone}}' },
+      ],
+    })
+    const installed = await installPluginArchive(ctx, admin, pack(doc), null, { confirmOrigins: true })
+    if (installed.status !== 'enabled') throw new Error(installed.status)
+    const saved = await savePluginSettings(ctx, admin, installed.id, { cdn: 'https://images.example/lib', tone: 'sea blue' })
+    expect(saved.pluginId).toBe('head-note')
+    await savePluginSettings(ctx, admin, installed.id, { cdn: 'https://example.org/feed.xml', tone: 'sea blue' })
+    await savePluginSettings(ctx, admin, installed.id, { cdn: '/rss.xml', tone: 'sea blue' })
+
+    const bad = 'https://not-listed.example/lib'
+    const err = await catchError(() => savePluginSettings(ctx, admin, installed.id, { cdn: bad, tone: 'sea blue' }))
+    expect(err.code).toBe('validation_failed')
+    expect(err.message).toBe('List this address in the plugin allowed origins, or use a site path.')
+    expect(err.fields).toEqual([{ path: 'cdn', message: 'List this address in the plugin allowed origins, or use a site path.' }])
+    expect(JSON.stringify(err.toBody())).not.toContain('not-listed')
+    expect(ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'head-note')).get()?.doc).toMatchObject({ cdn: '/rss.xml', tone: 'sea blue' })
+
+    const scheme = 'javascript:nope'
+    const schemeErr = await catchError(() => savePluginSettings(ctx, admin, installed.id, { cdn: scheme, tone: 'sea blue' }))
+    expect(schemeErr.code).toBe('validation_failed')
+    expect(JSON.stringify(schemeErr.toBody())).not.toContain(scheme)
+  })
+
   it('rejects a settings value without echoing it', async () => {
     const { ctx, admin } = setup()
     const installed = await installPluginArchive(ctx, admin, pack(settingsDoc()), null)

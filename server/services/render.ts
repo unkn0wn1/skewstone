@@ -35,6 +35,7 @@ import { migratePageDoc, type PageDoc } from '../../shared/page'
 import { containsBlockquote, isSafeHref, type RichTextDoc, type TextNode } from '../../shared/richtext'
 import { evaluateComputed } from '../../shared/plugins/compute'
 import { pluginTypeSlug } from '../../shared/plugins/html-allow'
+import { cspOriginList, headLinkAllowed, headSettingName } from '../../shared/plugins/manifest'
 import type { TemplateHooks } from '../../shared/plugins/template'
 import { getPluginRuntime, pluginRuntimesFor, type PluginBlockRuntime } from './plugins/runtime'
 import {
@@ -2819,12 +2820,10 @@ function emitPluginCss(doc: PageDoc, site: SiteRenderContext): string {
   return css
 }
 
-const HEAD_SETTING = /^\{\{settings\.([a-z][a-zA-Z0-9]{0,31})\}\}$/
-
 function headText(value: string, settings: Record<string, unknown>): string {
-  const match = HEAD_SETTING.exec(value)
-  if (!match) return value
-  const raw = settings[match[1] ?? '']
+  const name = headSettingName(value)
+  if (!name) return value
+  const raw = settings[name]
   return typeof raw === 'string' ? raw : ''
 }
 
@@ -2854,9 +2853,11 @@ function emitPluginHead(doc: PageDoc, site: SiteRenderContext): string {
         if (tag.name) html += `<meta name="${escapeHtml(tag.name)}" content="${content}">\n  `
         else if (tag.property) html += `<meta property="${escapeHtml(tag.property)}" content="${content}">\n  `
       } else {
-        const href = escapeHtml(headText(tag.href, runtime.settings))
+        const href = headText(tag.href, runtime.settings)
+        // Preconnect and alternate are not covered by the page policy, so an address outside this plugin's declared origins is left out.
+        if (!headLinkAllowed(href, cspOriginList(runtime.csp), site.origin)) continue
         const rel = tag.rel === 'preconnect' ? 'preconnect' : 'alternate'
-        html += `<link rel="${rel}" href="${href}">\n  `
+        html += `<link rel="${rel}" href="${escapeHtml(href)}">\n  `
       }
     }
   }
