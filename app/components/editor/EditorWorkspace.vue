@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import type { Device, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
 import { can } from '#shared/roles'
-import { canPublish as stateAllowsPublish, type WorkflowState } from '#shared/workflow'
-import { usePublishWatch } from '../../composables/usePublishWatch'
+import { canPublish as stateAllowsPublish } from '#shared/workflow'
 import { blockIndexFromPath, describeIssues, issuesUnder } from '#shared/field-issues'
 import { eachBlock } from '#shared/blocks/walk'
 import { blockCatalog, blockLabel } from '../../utils/block-fields'
@@ -31,13 +29,11 @@ function onCssPreview(live: LiveCss | null) {
 
 const assistant = useAssistant(() => props.editor)
 
-const submitting = ref(false)
-const submitError = ref('')
-const { notice: publishNotice, afterPublish } = usePublishWatch()
-const submitIssues = ref<FieldIssue[]>([])
-/** Set when the publish was stopped by checks: the person may publish anyway with a reason (Settings › Checks and code). */
-const canPublishAnyway = ref(false)
-const overrideReason = ref('')
+const { submitting, submitError, submitIssues, canPublishAnyway, overrideReason, publishNotice, submit } = useEditorPublish(
+  () => props.editor,
+  () => emit('submitted'),
+  focusIssue,
+)
 // Problems from the submit check, plus any field the last save was turned down for.
 const shownIssues = computed(() => [...props.editor.saveIssues, ...submitIssues.value])
 const sampleContent = computed(() => props.sampleContent ?? [])
@@ -147,50 +143,6 @@ onBeforeUnmount(() => {
   void props.editor.flush()
   props.editor.dispose()
 })
-
-async function submit(anyway = false) {
-  if (anyway && overrideReason.value.trim().length < 5) {
-    submitError.value = 'Say briefly why you are publishing anyway (at least 5 characters). It goes in the audit log.'
-    return
-  }
-  submitError.value = ''
-  submitIssues.value = []
-  canPublishAnyway.value = false
-  publishNotice.value = ''
-  submitting.value = true
-  try {
-    if (!(await props.editor.flushAll())) {
-      submitError.value = props.editor.conflict
-        ? 'Sort out the conflict above before publishing, so the live site gets your latest changes.'
-        : props.editor.held.length
-          ? 'Fix the fields marked in red first. What you typed there is kept, but it is not saved until it is valid.'
-          : 'Some changes are not saved yet, so they would not go live. Check your connection and try again.'
-      return
-    }
-    await api(`/pages/${props.editor.pageId}/publish`, { method: 'POST', body: anyway ? { overrideReason: overrideReason.value.trim() } : {} })
-    overrideReason.value = ''
-    const result = await afterPublish(async () => {
-      const data = await api<{ page: { workflowState: WorkflowState; publishedVersionId: string | null; draftVersionId: string | null } }>(`/pages/${props.editor.pageId}`)
-      const hasUnpublishedChanges = Boolean(data.page.publishedVersionId && data.page.draftVersionId !== data.page.publishedVersionId)
-      props.editor.state = data.page.workflowState
-      props.editor.hasUnpublishedChanges = hasUnpublishedChanges
-      return { workflowState: data.page.workflowState, hasUnpublishedChanges }
-    })
-    if (!result.timedOut && result.workflowState !== 'approved') emit('submitted')
-  } catch (error) {
-    if (error instanceof ApiError) {
-      submitError.value = error.message
-      const fields = error.details.fields
-      submitIssues.value = Array.isArray(fields) ? (fields as FieldIssue[]) : []
-      canPublishAnyway.value = error.code === 'validation_failed' && submitIssues.value.length > 0
-      if (submitIssues.value[0]) focusIssue(submitIssues.value[0]!)
-    } else {
-      submitError.value = 'Could not publish this page.'
-    }
-  } finally {
-    submitting.value = false
-  }
-}
 </script>
 
 <template>
