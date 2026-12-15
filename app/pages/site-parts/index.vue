@@ -1,38 +1,16 @@
 <script setup lang="ts">
 // Site parts as the visitor meets them (docs/19-admin-redesign.md): the top of every page (top strip and header), the
 // menus, and the bottom of every page (footer). Each card says what is in it now.
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import { can } from '#shared/roles'
-import { HEADER_STYLE_LABELS, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc, type SitePartDoc } from '#shared/site-parts'
-import type { SitePartDetail, SitePartListItem } from '../../utils/site-parts'
+import { HEADER_STYLE_LABELS, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '#shared/site-parts'
 
 definePageMeta({ layout: 'builder' })
 
 const { user } = useSession()
-const items = ref<SitePartListItem[]>([])
-const docs = ref<Record<string, SitePartDoc>>({})
-const error = ref('')
-const loading = ref(true)
+const { items, docs, error, loading, newMenuLabel, creating, load, createMenu } = useSiteParts(navigateTo)
 const showNewMenu = ref(false)
-const newMenuLabel = ref('')
-const creating = ref(false)
 const canEdit = computed(() => !!user.value && can(user.value, 'sitePart.edit'))
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await api<{ items: SitePartListItem[] }>('/site-parts')
-    items.value = data.items
-    const details = await Promise.all(data.items.map((p) => api<SitePartDetail>(`/site-parts/${p.id}`).then((d) => [p.id, d.doc] as const)))
-    docs.value = Object.fromEntries(details)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the site parts.'
-  } finally {
-    loading.value = false
-  }
-}
 onMounted(load)
 
 const header = computed(() => items.value.find((p) => p.kind === 'header') ?? null)
@@ -54,18 +32,6 @@ function usedIn(key: string): string[] {
 const menuLabels = (id: string) => ((docs.value[id] as MenuDoc | undefined)?.items ?? []).map((i) => i.label)
 const subCount = (id: string) => ((docs.value[id] as MenuDoc | undefined)?.items ?? []).reduce((n, i) => n + i.children.length, 0)
 const STRIP_TONE: Record<string, string> = { accent: 'bg-orange-700', info: 'bg-sky-600', urgent: 'bg-red-600', celebrate: 'bg-emerald-600' }
-
-async function createMenu() {
-  if (!newMenuLabel.value.trim()) return
-  creating.value = true
-  try {
-    const made = await api<{ id: string }>('/site-parts', { method: 'POST', body: { kind: 'menu', label: newMenuLabel.value.trim() } })
-    await navigateTo(`/site-parts/${made.id}`)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not add that menu.'
-    creating.value = false
-  }
-}
 </script>
 
 <template>
