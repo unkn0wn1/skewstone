@@ -71,7 +71,7 @@ function withdrawIfReviewing(ctx: ServiceCtx, part: SitePartRow, actor: ActingAs
   return restingState({ publishedVersionId: part.publishedVersionId, wasUnpublished: part.wasUnpublished })
 }
 
-export function writeSitePartDraft(ctx: ServiceCtx, actor: ActingAs, id: string, baseRevision: number, doc: unknown, opts: { undoOf?: string; auditAction?: string } = {}): DraftResult {
+export function writeSitePartDraft(ctx: ServiceCtx, actor: ActingAs, id: string, baseRevision: number, doc: unknown, opts: { undoOf?: string; auditAction?: string; reason?: string } = {}): DraftResult {
   return inTx(ctx, () => {
     const part = requirePart(ctx, id)
     if (part.workflowState === 'approved') throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
@@ -86,7 +86,7 @@ export function writeSitePartDraft(ctx: ServiceCtx, actor: ActingAs, id: string,
   })
 }
 
-function commitDraft(ctx: ServiceCtx, actor: ActingAs, part: SitePartRow, current: SitePartDoc, doc: SitePartDoc, warnings: FieldIssue[], opts: { undoOf?: string; auditAction?: string }): DraftResult {
+function commitDraft(ctx: ServiceCtx, actor: ActingAs, part: SitePartRow, current: SitePartDoc, doc: SitePartDoc, warnings: FieldIssue[], opts: { undoOf?: string; auditAction?: string; reason?: string }): DraftResult {
   const headId = saveDraftSnapshot(ctx, 'site_part', part.id, part.draftVersionId, doc, actor)
   const revision = part.draftRevision + 1
   const key = actorKey(actor)
@@ -107,7 +107,7 @@ function commitDraft(ctx: ServiceCtx, actor: ActingAs, part: SitePartRow, curren
   })
   const state = part.workflowState === 'in_review' ? withdrawIfReviewing(ctx, part, actor) : part.workflowState
   updateSitePart(ctx.db, part.id, { draftVersionId: headId, draftRevision: revision, workflowState: state, updatedAt: iso(ctx) })
-  audit(ctx, actor, opts.auditAction ?? 'site_part.edited', { type: 'site_part', id: part.id }, { revision })
+  audit(ctx, actor, opts.auditAction ?? 'site_part.edited', { type: 'site_part', id: part.id }, opts.reason ? { revision, reason: opts.reason } : { revision })
   return { revision, doc, warnings, reviewWithdrawn: state !== part.workflowState }
 }
 

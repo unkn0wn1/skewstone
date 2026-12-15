@@ -82,7 +82,7 @@ describe('site parts over HTTP', () => {
     const menu = parts.find((p) => p.key === 'main')!
     const doc = { schemaVersion: 1, items: [{ id: 'b_home0001', label: 'Home', target: { type: 'url', url: '/' } }] }
     const current = (await editor.get(`/site-parts/${menu.id}`)).body
-    const e = await editor.post(`/site-parts/${menu.id}/ops`, { baseRevision: current.revision, ops: [{ op: 'replace', doc }] })
+    const e = await editor.post(`/site-parts/${menu.id}/ops`, { base_revision: current.revision, ops: [{ op: 'replace', doc }] })
     expect(e.status).toBe(200)
     const sub = await editor.post(`/site-parts/${menu.id}/publish`, {})
     expect(sub.status).toBe(200)

@@ -45,7 +45,7 @@ function audits(w: World) {
 describe('edit_site_part', () => {
   it('refuses a publisher before lookup, and lets an editor save', async () => {
     const w = await world()
-    const missing = { site_part_id: 'sp_missing', baseRevision: 0, ops: [{ op: 'replace', doc: withLabel('Home') }] }
+    const missing = { site_part_id: 'sp_missing', base_revision: 0, ops: [{ op: 'replace', doc: withLabel('Home') }] }
     const refused = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', missing))
     expect(refused.code).toBe('forbidden')
     const lookedUp = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', missing))
@@ -55,7 +55,7 @@ describe('edit_site_part', () => {
     const next = withLabel('Home editor')
     const saved = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
       site_part_id: w.menuId,
-      baseRevision: current.revision,
+      base_revision: current.revision,
       ops: [{ op: 'replace', doc: next }],
     })) as Saved
     expect(saved.site_content_notice).toBeUndefined()
@@ -68,9 +68,12 @@ describe('edit_site_part', () => {
       const w = await world()
       const current = menu(w)
       const next = withLabel('Home shared')
-      const body = via === 'gui'
-        ? { site_part_id: w.menuId, baseRevision: current.revision, ops: [{ op: 'replace', doc: next }] }
-        : { site_part_id: w.menuId, base_revision: current.revision, ops: [{ op: 'replace', doc: next }], reason: REASON }
+      const body = {
+        site_part_id: w.menuId,
+        base_revision: current.revision,
+        ops: [{ op: 'replace', doc: next }],
+        ...(via === 'gui' ? {} : { reason: REASON }),
+      }
       const principal = via === 'gui' ? guiPrincipal(w.editor) : agentPrincipal(w.agent, via)
       const saved = (await invoke(w.ctx, principal, 'edit_site_part', body)) as Saved
       return { saved, stored: menu(w).doc }
@@ -90,7 +93,7 @@ describe('edit_site_part', () => {
   it('undo restores the previous draft', async () => {
     const w = await world()
     const before = menu(w)
-    const body = { site_part_id: w.menuId, baseRevision: before.revision, ops: [{ op: 'replace', doc: withLabel('Home briefly') }] }
+    const body = { site_part_id: w.menuId, base_revision: before.revision, ops: [{ op: 'replace', doc: withLabel('Home briefly') }] }
     await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', body)
     expect((menu(w).doc as MenuDoc).items[0]!.label).toBe('Home briefly')
     const principal = guiPrincipal(w.editor)
@@ -106,7 +109,7 @@ describe('edit_site_part', () => {
     const current = menu(w)
     const beforeAudits = audits(w).length
     const next = withLabel('Home rolled back')
-    const body = { site_part_id: w.menuId, baseRevision: current.revision, ops: [{ op: 'replace', doc: next }] }
+    const body = { site_part_id: w.menuId, base_revision: current.revision, ops: [{ op: 'replace', doc: next }] }
     expect(() => {
       w.ctx.db.transaction(() => {
         invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', body)
@@ -120,14 +123,35 @@ describe('edit_site_part', () => {
     const rows = audits(w)
     expect(rows).toHaveLength(beforeAudits + 1)
     expect(rows.at(-1)?.details).toMatchObject({ revision: saved.revision })
+    expect(rows.at(-1)?.details).not.toHaveProperty('reason')
 
     const bad = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
       site_part_id: w.menuId,
-      baseRevision: saved.revision,
+      base_revision: saved.revision,
       ops: [{ op: 'replace', doc: { schemaVersion: 1 } }],
     }))
     expect(bad.code).toBe('validation_failed')
     expect(audits(w)).toHaveLength(beforeAudits + 1)
     expect(menu(w).revision).toBe(saved.revision)
+  })
+
+  it('records a reason only when the caller sent one', async () => {
+    const w = await world()
+    const current = menu(w)
+    const plain = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
+      site_part_id: w.menuId,
+      base_revision: current.revision,
+      ops: [{ op: 'replace', doc: withLabel('Home plain') }],
+    })) as Saved
+    expect(audits(w).at(-1)?.details).toMatchObject({ revision: plain.revision })
+    expect(audits(w).at(-1)?.details).not.toHaveProperty('reason')
+
+    const noted = (await invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'edit_site_part', {
+      site_part_id: w.menuId,
+      base_revision: plain.revision,
+      ops: [{ op: 'replace', doc: withLabel('Home noted') }],
+      reason: REASON,
+    })) as Saved
+    expect(audits(w).at(-1)?.details).toMatchObject({ revision: noted.revision, reason: REASON })
   })
 })

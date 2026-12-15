@@ -69,7 +69,7 @@ describe('site parts on MCP use the same gate as the builder', () => {
     sessionNext.items[0]!.label = 'Home session'
     const sessionEdit = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
       site_part_id: w.menuId,
-      baseRevision: tokenEdit.revision,
+      base_revision: tokenEdit.revision,
       ops: [{ op: 'replace', doc: sessionNext }],
     })) as { revision: number; doc: MenuDoc }
     expect(sessionEdit.revision).toBe(tokenEdit.revision + 1)
@@ -102,7 +102,7 @@ describe('site parts on MCP use the same gate as the builder', () => {
     }, publisher.agent))
     const sessionEdit = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', {
       site_part_id: w.menuId,
-      baseRevision: 0,
+      base_revision: 0,
       ops: [{ op: 'replace', doc }],
     }))
     expect(tokenEdit.code).toBe('forbidden')

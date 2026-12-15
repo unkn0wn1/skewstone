@@ -71,7 +71,7 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
         const sending = cloneDraft(doc.value)
         const result = await api<{ revision: number; doc: SitePartDoc; warnings: FieldIssue[]; reviewWithdrawn?: boolean }>(`/site-parts/${toValue(id)}/ops`, {
           method: 'POST',
-          body: { baseRevision: base, ops: [{ op: 'replace', doc: sending }] },
+          body: { base_revision: base, ops: [{ op: 'replace', doc: sending }] },
         })
         revision.value = result.revision
         warnings.value = result.warnings ?? []

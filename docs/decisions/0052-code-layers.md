@@ -44,7 +44,7 @@ Nitro does not auto-import `server/utils`. Helpers such as `defineEventHandler` 
 
 The handler, the operation, the repo, the composable and the page are the five files. Policy is `server/services/policy/authorise.ts`. Those files have no suppressions.
 
-The one schema is a union for now. A token sends snake_case and a `reason`. The GUI sends camelCase `baseRevision` and no reason. 0042's target is one snake_case body. That lands with the generated router (plan PR 8), not by changing what the builder sends in this change. Autosave stays as it is.
+The schema is one snake_case object. A token and the builder send `base_revision`, `ops`, and `reason` when they have one. Autosave sends no reason, and the audit row leaves the reason out.
 
 `editSitePart()` in `server/services/site-parts.ts` still checks `can()` for callers that do not go through `invoke()` (kits, scripts, tests). The operation does not. New code calls `invoke()`.
 
