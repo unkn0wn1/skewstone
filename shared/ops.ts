@@ -6,6 +6,7 @@ import { blockIdSchema, pageTitleSchema, seoSchema, type PageDoc, type PageSeo }
 import type { BlockRegistry, StoredBlock } from './blocks/registry'
 import { cloneDraft } from './clone'
 import { SECTION_CSS_MAX_BYTES } from './css/limits'
+import { applyBlockOp } from './ops-columns'
 
 export const slugSchema = z
   .string()
@@ -24,11 +25,17 @@ const blockInput = z
   })
   .strict()
 
+const columnIndex = z.number().int().min(0).max(3)
+
 const addBlockOp = z
   .object({
     op: z.literal('add_block'),
     index: z.number().int().min(0).optional(),
     afterBlockId: blockIdSchema.optional(),
+    /** Left-to-right column. index is then the position inside that column. */
+    column: columnIndex.optional(),
+    /** The Columns section, when the page has more than one. */
+    parentId: blockIdSchema.optional(),
     block: blockInput,
   })
   .strict()
@@ -42,7 +49,17 @@ const updatePropsOp = z
   })
   .strict()
 
-const moveBlockOp = z.object({ op: z.literal('move_block'), blockId: blockIdSchema, toIndex: z.number().int().min(0) }).strict()
+const moveBlockOp = z
+  .object({
+    op: z.literal('move_block'),
+    blockId: blockIdSchema,
+    toIndex: z.number().int().min(0),
+    /** Left-to-right column to land in. Omitted, the section lands among the top-level sections. */
+    column: columnIndex.optional(),
+    /** The Columns section, when the page has more than one. */
+    parentId: blockIdSchema.optional(),
+  })
+  .strict()
 const removeBlockOp = z.object({ op: z.literal('remove_block'), blockId: blockIdSchema }).strict()
 const setBlockCssOp = z
   .object({
@@ -79,7 +96,7 @@ export const opsRequestSchema = z.object({ baseRevision: z.number().int().min(0)
 export type Op = z.infer<typeof opSchema>
 
 /** Internal ops can carry a full stored block (used by undo of a removal). */
-export type InternalOp = Op | { op: 'restore_block'; index: number; block: StoredBlock }
+export type InternalOp = Op | { op: 'restore_block'; index: number; block: StoredBlock; parentId?: string; column?: number }
 
 export interface PageMeta {
   slug: string
@@ -112,16 +129,6 @@ export interface ApplyContext {
   newBlockId: () => string
 }
 
-function indexOf(doc: PageDoc, blockId: string, path: string): number {
-  const i = doc.blocks.findIndex((b) => b.id === blockId)
-  if (i < 0) throw new OpError('That section no longer exists. It may have been removed by someone else.', path, 'missing_block')
-  return i
-}
-
-function clampIndex(i: number, length: number) {
-  return Math.max(0, Math.min(i, length))
-}
-
 /**
  * Apply ops to a draft. Pure: returns a new state and the applied ops with inverses and touched keys.
  * Does not validate props against block schemas; the caller validates the whole document afterwards.
@@ -134,79 +141,15 @@ export function applyOps(state: DraftState, ops: InternalOp[], ctx: ApplyContext
   ops.forEach((op, n) => {
     const path = `ops.${n}`
     switch (op.op) {
-      case 'add_block': {
-        const def = ctx.registry.get(op.block.type)
-        if (!def) throw new OpError(`"${op.block.type}" is not a section type.`, `${path}.block.type`)
-        let index = op.index ?? doc.blocks.length
-        if (op.afterBlockId) index = indexOf(doc, op.afterBlockId, `${path}.afterBlockId`) + 1
-        index = clampIndex(index, doc.blocks.length)
-        const id = op.block.id ?? ctx.newBlockId()
-        if (doc.blocks.some((b) => b.id === id)) throw new OpError('That section is already on the page.', `${path}.block.id`)
-        const block: StoredBlock = { id, type: op.block.type, v: def.version, props: op.block.props }
-        if (typeof op.block.css === 'string' && op.block.css.trim()) block.css = op.block.css
-        doc.blocks.splice(index, 0, block)
-        const normalised: InternalOp = { op: 'restore_block', index, block: cloneDraft(block) }
-        applied.push({ op: normalised, inverse: { op: 'remove_block', blockId: block.id }, touches: [`block:${block.id}`] })
-        break
-      }
-      case 'restore_block': {
-        if (doc.blocks.some((b) => b.id === op.block.id)) throw new OpError('That section is already on the page.', path)
-        const index = clampIndex(op.index, doc.blocks.length)
-        doc.blocks.splice(index, 0, cloneDraft(op.block))
-        applied.push({ op, inverse: { op: 'remove_block', blockId: op.block.id }, touches: [`block:${op.block.id}`] })
-        break
-      }
-      case 'update_props': {
-        if (Object.prototype.hasOwnProperty.call(op.props, 'css') || (op.unset ?? []).includes('css')) {
-          throw new OpError('Custom CSS is not one of the section fields.', `${path}.props.css`)
-        }
-        const i = indexOf(doc, op.blockId, `${path}.blockId`)
-        const block = doc.blocks[i]!
-        const before: Record<string, unknown> = {}
-        const unsetBack: string[] = []
-        const keys = [...Object.keys(op.props), ...(op.unset ?? [])]
-        for (const key of keys) {
-          if (key in block.props) before[key] = cloneDraft(block.props[key])
-          else unsetBack.push(key)
-        }
-        const props = { ...block.props, ...cloneDraft(op.props) }
-        for (const key of op.unset ?? []) delete props[key]
-        doc.blocks[i] = { ...block, props }
-        applied.push({
-          op,
-          inverse: { op: 'update_props', blockId: op.blockId, props: before, ...(unsetBack.length ? { unset: unsetBack } : {}) },
-          touches: keys.map((k) => `block:${op.blockId}.${k}`),
-        })
-        break
-      }
-      case 'set_block_css': {
-        const i = indexOf(doc, op.blockId, `${path}.blockId`)
-        const block = doc.blocks[i]!
-        const previous = block.css ?? ''
-        const next = op.css.trim() ? op.css : ''
-        const stored: StoredBlock = { ...block }
-        if (next) stored.css = next
-        else delete stored.css
-        doc.blocks[i] = stored
-        applied.push({
-          op,
-          inverse: { op: 'set_block_css', blockId: op.blockId, css: previous },
-          touches: [`block:${op.blockId}.css`],
-        })
-        break
-      }
-      case 'move_block': {
-        const from = indexOf(doc, op.blockId, `${path}.blockId`)
-        const [block] = doc.blocks.splice(from, 1)
-        const to = clampIndex(op.toIndex, doc.blocks.length)
-        doc.blocks.splice(to, 0, block!)
-        applied.push({ op: { ...op, toIndex: to }, inverse: { op: 'move_block', blockId: op.blockId, toIndex: from }, touches: [`order:${op.blockId}`] })
-        break
-      }
+      case 'add_block':
+      case 'restore_block':
+      case 'update_props':
+      case 'set_block_css':
+      case 'move_block':
       case 'remove_block': {
-        const i = indexOf(doc, op.blockId, `${path}.blockId`)
-        const [block] = doc.blocks.splice(i, 1)
-        applied.push({ op, inverse: { op: 'restore_block', index: i, block: block! }, touches: [`block:${op.blockId}.*`] })
+        const result = applyBlockOp(doc, op, ctx, path)
+        doc = result.doc
+        applied.push(result.applied)
         break
       }
       case 'set_meta': {

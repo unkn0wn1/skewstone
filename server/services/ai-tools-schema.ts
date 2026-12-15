@@ -20,16 +20,16 @@ const SCHEMAS: Record<string, { description: string; parameters: Record<string, 
     parameters: object({ title: { type: 'string' }, template: { type: 'string' }, slug: { type: 'string' }, parentId: { type: ['string', 'null'] } }, ['title']),
   },
   add_block: {
-    description: 'Add a section. Use sample-quality props that match the section schema.',
-    parameters: object({ block: blockInput, afterBlockId: { type: 'string' }, index: { type: 'integer' } }, ['block']),
+    description: 'Add a section. Use sample-quality props that match the section schema. column is the left-to-right index inside a Columns section.',
+    parameters: object({ block: blockInput, afterBlockId: { type: 'string' }, index: { type: 'integer' }, column: { type: 'integer' }, parentId: { type: 'string' } }, ['block']),
   },
   update_props: {
     description: 'Change props on an existing section. Only send the fields you are changing.',
     parameters: object({ blockId: { type: 'string' }, props: { type: 'object' }, unset: { type: 'array', items: { type: 'string' } } }, ['blockId', 'props']),
   },
   move_block: {
-    description: 'Move a section to a new index (0 is the top).',
-    parameters: object({ blockId: { type: 'string' }, toIndex: { type: 'integer' } }, ['blockId', 'toIndex']),
+    description: 'Move a section to a new index. column is the left-to-right index of the column it lands in; leave it out for the top level.',
+    parameters: object({ blockId: { type: 'string' }, toIndex: { type: 'integer' }, column: { type: 'integer' }, parentId: { type: 'string' } }, ['blockId', 'toIndex']),
   },
   remove_block: {
     description: 'Remove a section from the page.',

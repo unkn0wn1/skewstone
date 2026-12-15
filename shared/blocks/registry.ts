@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { zodIssues, type FieldIssue } from '../issues'
 import type { BlockDefinition } from './define'
+import { columnsBlock } from './columns'
 import { CORE_BLOCKS } from './library'
 import { cloneDraft } from '../clone'
 
@@ -79,7 +80,14 @@ export function createRegistry(defs: BlockDefinition[]): BlockRegistry {
   }
 }
 
+/** Test servers set this to register Columns before it is in the catalogue. Production leaves it unset. */
+function testColumns(extra: BlockDefinition[]): BlockDefinition[] {
+  if (process.env['SITEBUILDER_TEST_COLUMNS'] !== '1') return []
+  if (extra.some((def) => def.type === columnsBlock.type)) return []
+  return [columnsBlock]
+}
+
 /** Core blocks plus any extra (site layer) blocks. */
 export function createDefaultRegistry(extra: BlockDefinition[] = []): BlockRegistry {
-  return createRegistry([...CORE_BLOCKS, ...extra] as BlockDefinition[])
+  return createRegistry([...CORE_BLOCKS, ...testColumns(extra), ...extra] as BlockDefinition[])
 }

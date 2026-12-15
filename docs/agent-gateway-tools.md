@@ -1006,21 +1006,23 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/add-component`.
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `type` | string (max 60 chars) | yes | The section type, from list_components, for example "RichText" or "CardGrid". The page type must allow it (list_page_types). |
 | `props` | object (default {}) | no | The props for the new section, matching `props_schema` from list_components. Required props must be present. |
-| `after_block_id` | string (max 40 chars) | no | Put the new section after this section (its block_id). Give this or `index`; if neither, it goes at the end. |
-| `index` | integer (0..100) | no | Position from the top, starting at 0. |
+| `after_block_id` | string (max 40 chars) | no | Put the new section after this top-level section (its block_id). Not a way into a column. Give this or `index`; if neither, it goes at the end. |
+| `index` | integer (0..100) | no | Position from the top, starting at 0. Inside a column, this is the position in that column. |
+| `column` | integer (0..3) | no | Left-to-right column index inside a Columns section. index is then the position in that column. Leave it out for a top-level section. |
+| `parent_id` | string (max 40 chars) | no | The Columns section this column belongs to, when the page has more than one. Its block_id. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Add a section to a page. Adds a new section of the given type with the given props, after a section, at an index, or at the end.
+Add a section to a page. Adds a new section of the given type with the given props, after a section, at an index, or at the end. column is the left-to-right index inside a Columns section; index is then the position in that column.
 Use when: The person asks for a new block of content on an existing page.
 Not when: Adding a whole new page: create_page. Adding words to an existing text section: insert_rich_text. Building a whole new page: create_page.
 First: list_components for the type and props_schema. list_page_types or get_page to check the page type allows the section.
 Effect: Adds the section. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_sections".
-Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.sections_now` lists section ids and types in order.
+Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.sections_now` lists each section in the tree. A section inside a column includes parent_id and column.
 Example: {"path":"/about","type":"RichText","props":{"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Our story starts in 1998."}]}]}},"reason":"The owner asked for a short story section."}
 ```
 
@@ -1066,14 +1068,16 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/move-component`.
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section to move: its `block_id` from get_page. |
-| `to_index` | integer (0..100) | yes | Where it should end up, from the top, starting at 0. |
+| `to_index` | integer (0..100) | yes | Where it should end up, starting at 0. Inside a column, this is the position in that column. |
+| `column` | integer (0..3) | no | Left-to-right column index to land in. Leave it out to land among the top-level sections. |
+| `parent_id` | string (max 40 chars) | no | The Columns section this column belongs to, when the page has more than one. Its block_id. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Move a section up or down a page. Moves the section to a new position.
+Move a section up or down a page. Moves the section to a new position. column is the left-to-right index of the column it lands in; leave it out to land among the top-level sections.
 Use when: The person wants the order changed.
 Not when: You only need to move a section that is already in the right place.
 First: get_page for the block_id and the current order.

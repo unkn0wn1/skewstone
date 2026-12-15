@@ -2036,14 +2036,6 @@
       "count": 2
     }
   },
-  "shared/ops.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "shared/page-compose.ts": {
     "complexity": {
       "count": 2

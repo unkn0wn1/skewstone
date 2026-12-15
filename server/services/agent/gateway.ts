@@ -14,9 +14,9 @@ import {
   markdownToRichText,
   pathString,
   previewProps,
+  replaceText,
   removeLinks,
   replaceLinks,
-  replaceText,
   richTextToMarkdown,
   searchText,
   type LinkHit,
@@ -24,7 +24,10 @@ import {
 } from '../../../shared/agent/content'
 import { listBlockAiSummaries } from '../../../shared/ai/block-guide'
 import { newId } from '../../../shared/ids'
+import { findBlock } from '../../../shared/ops-columns'
 import type { InternalOp, Op } from '../../../shared/ops'
+import { propsDiff, textEditsInBlocks } from './page-text'
+import { sectionsNow } from './sections-now'
 import type { PageDoc } from '../../../shared/page'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
@@ -617,14 +620,6 @@ function assertNotBlocked(items: { blocked: string | null }[], skip: boolean | u
   return blocked
 }
 
-function propsDiff(before: Record<string, unknown>, after: Record<string, unknown>): { props: Record<string, unknown>; unset: string[] } | null {
-  const props: Record<string, unknown> = {}
-  const unset: string[] = []
-  for (const k of Object.keys(after)) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) props[k] = after[k]
-  for (const k of Object.keys(before)) if (!(k in after)) unset.push(k)
-  return Object.keys(props).length || unset.length ? { props, unset } : null
-}
-
 function updateOps(blocks: PageDoc['blocks'], next: PageDoc['blocks']): InternalOp[] {
   const ops: InternalOp[] = []
   blocks.forEach((b, i) => {
@@ -661,19 +656,9 @@ export function editText(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof
 
   for (const p of c.pages.filter((x) => !x.blocked)) {
     const doc = readDoc(ctx, p.draftVersionId!)
-    const blocks = doc.blocks
-    let count = 0
-    const samples: PagePlan['samples'] = []
-    const next = blocks.map((b) => {
-      const r = replaceText(b.props, input.find, input.replace, opts)
-      const matches = r.replacements.reduce((s, x) => s + x.count, 0)
-      if (!matches) return b
-      found += matches
-      count += matches
-      for (const x of r.replacements.slice(0, 3)) samples.push({ where: `${b.id}.${pathString(x.path)}`, before: x.before, after: x.after })
-      return { ...b, props: r.value }
-    })
-    if (count) pagePlans.push({ page: p, ops: updateOps(blocks, next), count, samples })
+    const edited = textEditsInBlocks(doc.blocks, input.find, input.replace, opts)
+    found += edited.count
+    if (edited.count) pagePlans.push({ page: p, ops: edited.ops, count: edited.count, samples: edited.samples })
   }
   for (const part of c.parts.filter((x) => !x.blocked)) {
     const doc = readSitePartDoc(ctx, part)
@@ -817,7 +802,7 @@ export function replaceLink(ctx: ServiceCtx, agent: SignedInAgent, input: In<typ
 export function insertRichTextInto(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.insertRichTextInput>) {
   const page = resolvePage(ctx, input)
   const doc = readDoc(ctx, page.draftVersionId!)
-  const block = doc.blocks.find((b) => b.id === input.block_id)
+  const block = findBlock(doc, input.block_id)?.block
   if (!block) throw new AppError('not_found', `The page "${page.title}" has no section ${input.block_id}. Use get_page to see the section ids.`)
   const current = block.props[input.prop]
   if (!isRichTextValue(current)) throw new AppError('validation_failed', `The "${input.prop}" prop of this ${block.type} section is not rich text. get_page lists rich-text props under rich_text. For other props use edit_component.`, [{ path: 'prop', message: 'Not a rich-text prop.' }])
@@ -842,7 +827,7 @@ function pageOf(ctx: ServiceCtx, input: { page_id?: string; path?: string }) {
 function requireBlock(ctx: ServiceCtx, pageId: string, blockId: string) {
   const page = requirePage(ctx, pageId)
   const doc = readDoc(ctx, page.draftVersionId!)
-  const block = doc.blocks.find((b) => b.id === blockId)
+  const block = findBlock(doc, blockId)?.block
   if (!block) throw new AppError('not_found', `The page "${page.title}" has no section ${blockId}. Use get_page to see the section ids.`)
   return { page, doc, block }
 }
@@ -867,7 +852,7 @@ export function setBlockCss(ctx: ServiceCtx, agent: SignedInAgent, input: In<typ
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Custom CSS on ${block.type} on ${page.title}`, reason: input.reason }, (h) => {
     return h.editPage(page.id, 'edit_css', [{ op: 'set_block_css', blockId: block.id, css: input.css }])
   })
-  const stored = done.result.doc.blocks.find((b) => b.id === block.id)?.css
+  const stored = findBlock(done.result.doc, block.id)?.block.css
   return { ...editView(ctx, agent, done.change), result: { page_id: page.id, block_id: block.id, custom_css: !!stored } }
 }
 
@@ -875,23 +860,23 @@ export function addComponent(ctx: ServiceCtx, agent: SignedInAgent, input: In<ty
   const page = pageOf(ctx, input)
   if (!ctx.registry.has(input.type)) throw new AppError('validation_failed', `"${input.type}" is not a section type. Use list_components for the types.`, [{ path: 'type', message: 'Unknown section type.' }])
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Add ${input.type} to ${page.title}`, reason: input.reason }, (h) => {
-    return h.editPage(page.id, 'edit_sections', [{ op: 'add_block', block: { type: input.type, props: withComponentDefaults(ctx, input.type, input.props) }, ...(input.after_block_id ? { afterBlockId: input.after_block_id } : {}), ...(input.index !== undefined ? { index: input.index } : {}) }])
+    return h.editPage(page.id, 'edit_sections', [{ op: 'add_block', block: { type: input.type, props: withComponentDefaults(ctx, input.type, input.props) }, ...(input.after_block_id ? { afterBlockId: input.after_block_id } : {}), ...(input.index !== undefined ? { index: input.index } : {}), ...(input.column !== undefined ? { column: input.column } : {}), ...(input.parent_id ? { parentId: input.parent_id } : {}) }])
   })
-  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, sections_now: done.result.doc.blocks.map((b) => ({ block_id: b.id, type: b.type })) } }
+  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, sections_now: sectionsNow(done.result.doc.blocks) } }
 }
 
 export function removeComponent(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.removeComponentInput>) {
   const page = pageOf(ctx, input)
   const { block } = requireBlock(ctx, page.id, input.block_id)
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Remove ${block.type} from ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_sections', [{ op: 'remove_block', blockId: block.id }]))
-  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, removed_block_id: block.id, sections_now: done.result.doc.blocks.map((b) => ({ block_id: b.id, type: b.type })) } }
+  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, removed_block_id: block.id, sections_now: sectionsNow(done.result.doc.blocks) } }
 }
 
 export function moveComponent(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.moveComponentInput>) {
   const page = pageOf(ctx, input)
   const { block } = requireBlock(ctx, page.id, input.block_id)
-  const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Move ${block.type} on ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_sections', [{ op: 'move_block', blockId: block.id, toIndex: input.to_index }]))
-  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, sections_now: done.result.doc.blocks.map((b) => ({ block_id: b.id, type: b.type })) } }
+  const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Move ${block.type} on ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_sections', [{ op: 'move_block', blockId: block.id, toIndex: input.to_index, ...(input.column !== undefined ? { column: input.column } : {}), ...(input.parent_id ? { parentId: input.parent_id } : {}) }]))
+  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, sections_now: sectionsNow(done.result.doc.blocks) } }
 }
 
 /** The draft ops for set_page_details. Chat and MCP both call this, then applyPageOps. */
