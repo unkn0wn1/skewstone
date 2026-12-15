@@ -38,11 +38,16 @@ describe('create_token and the active-user path', () => {
     expect(await code(() => read(w, 'list_users', signed))).toBe('forbidden')
   })
 
-  it('mints for its own owner when no owner is given, and expires_in_days null means never', async () => {
+  it('mints for its own owner when no owner is given; expires_in_days null does not expire, and cannot outlive the caller', async () => {
     const w = await world()
     const minted = call(w, 'create_token', { name: 'Second laptop', expires_in_days: null })
     expect(minted.token.ownerUserId).toBe(w.admin.id)
-    expect(minted.token.expiresAt).toBeNull()
+    // The calling token itself expires, so "does not expire" is pulled back to that time.
+    expect(minted.token.expiresAt).toBe(w.agent.token.expiresAt)
+    const open = createAgentToken(w.ctx, w.admin, { name: 'No end', access: 'draft', expiresAt: null })
+    expect(open.token.expiresAt).toBeNull()
+    const child = call(w, 'create_token', { name: 'Also open', expires_in_days: null }, authenticateAgent(w.ctx, open.secret, null))
+    expect(child.token.expiresAt).toBeNull()
   })
 
   it('an invited user cannot own a token; an active one can at once', async () => {

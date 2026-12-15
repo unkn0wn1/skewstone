@@ -21,14 +21,13 @@ import { readSettings } from '../../../shared/settings'
 import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
 import { installOf } from '../install-db'
+import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
 
 export type { AgentTokenRow }
+export { TOKEN_DEFAULT_EXPIRY_DAYS } from './token-expiry'
 
 export const TOKEN_PREFIX = 'sbt_'
-
-/** Days a token minted by create_token lasts unless the caller says otherwise (null there means never). */
-export const TOKEN_DEFAULT_EXPIRY_DAYS = 90
 
 export interface RateLimits {
   readPerMinute: number
@@ -55,6 +54,8 @@ export const tokenInputSchema = z
     access: z.enum(['read', 'draft']).default('draft'),
     rules: z.array(z.unknown()).max(50).default([]),
     expiresAt: z.iso.datetime().nullable().optional(),
+    /** Days from now. null means it does not expire. Omit this and expiresAt for 90 days (decideTokenExpiry). */
+    expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
     ipAllow: z.array(z.string().trim().min(1).max(64)).max(20).nullable().optional(),
     limits: limitsSchema.optional(),
     /** The person the token acts as (Kate's use case). Default: the admin making it. It can never do more than that person's role. */
@@ -111,7 +112,7 @@ export function requireTokenAdmin(actor: ActingAs, token: Pick<AgentTokenRow, 'o
 }
 
 /** Fields that decide how much a token may do. A token may not change these on itself: its owner's deny rules and limits would mean nothing. */
-const SELF_LOCKED = ['access', 'rules', 'expiresAt', 'ipAllow', 'limits', 'siteIds'] as const
+const SELF_LOCKED = ['access', 'rules', 'expiresAt', 'expiresInDays', 'ipAllow', 'limits', 'siteIds'] as const
 
 function checkIpList(list: string[] | null | undefined) {
   for (const entry of list ?? []) if (!parseIpEntry(entry)) throw new AppError('validation_failed', `"${entry}" is not an IP address or an IPv4 range like 203.0.113.0/24.`, [{ path: 'ipAllow', message: 'Not an IP address or range.' }])
@@ -236,23 +237,23 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
   // A minted token is never wider than the one that made it: same or narrower access, the caller's deny rules and
   // address list carried over, and it expires no later than the caller does.
   let ipAllowIn = input.ipAllow ?? null
-  let expiresIn = input.expiresAt ?? null
+  // One rule for every mint (GUI, REST, MCP, the CLI): omit the choice for 90 days, null to not expire.
+  let { expiresAt } = decideTokenExpiry(ctx.now(), { expiresAt: input.expiresAt, expiresInDays: input.expiresInDays })
   if (caller) {
     if (caller.access === 'read' && input.access !== 'read') throw forbidden('A read-only token can only make read-only tokens.')
     const own = tokenRules(caller)
     if (own.length) rules = parseRules([...own, ...rules.filter((r) => !own.some((o) => o.id === r.id))])
     if (!ipAllowIn && caller.ipAllow?.length) ipAllowIn = caller.ipAllow
-    if (caller.expiresAt && (!expiresIn || Date.parse(expiresIn) > Date.parse(caller.expiresAt))) expiresIn = caller.expiresAt
+    if (caller.expiresAt && (!expiresAt || Date.parse(expiresAt) > Date.parse(caller.expiresAt))) expiresAt = caller.expiresAt
   }
   // Demo sandboxes (ADR 0023): the secret names its sandbox, and limits, expiry and count are capped.
   const sandbox = currentSandbox()
   let limits = input.limits ?? null
-  let expiresAt = expiresIn
   if (sandbox) {
     const active = tokensOnSite(installOf(ctx), ctx.siteId).filter((t) => t.status === 'active').length
     if (active >= DEMO_TOKEN_MAX_ACTIVE) throw new AppError('validation_failed', `The demo allows ${DEMO_TOKEN_MAX_ACTIVE} active tokens. Revoke one first.`, [{ path: 'name', message: 'Too many tokens.' }])
     limits = clampDemoLimits(input.limits)
-    expiresAt = clampDemoExpiry(input.expiresAt, ctx.now())
+    expiresAt = clampDemoExpiry(expiresAt, ctx.now())
   }
   const secret = sandbox ? `${TOKEN_PREFIX}d${sandbox.id}_${randomBytes(32).toString('base64url')}` : `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
   const id = newId('agentToken', ctx.now().getTime())
@@ -328,7 +329,14 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   if (patch.access !== undefined) set.access = patch.access
   if (patch.rules !== undefined) set.rules = parseRules(patch.rules)
   const sandbox = currentSandbox()
-  if (patch.expiresAt !== undefined) set.expiresAt = sandbox ? clampDemoExpiry(patch.expiresAt, ctx.now()) : patch.expiresAt
+  const sent = raw as Record<string, unknown>
+  if (sent.expiresAt !== undefined || sent.expiresInDays !== undefined) {
+    const choice: { expiresAt?: string | null; expiresInDays?: number | null } = {}
+    if (sent.expiresAt !== undefined) choice.expiresAt = patch.expiresAt
+    if (sent.expiresInDays !== undefined) choice.expiresInDays = patch.expiresInDays
+    const decided = decideTokenExpiry(ctx.now(), choice).expiresAt
+    set.expiresAt = sandbox ? clampDemoExpiry(decided, ctx.now()) : decided
+  }
   if (patch.ipAllow !== undefined) {
     checkIpList(patch.ipAllow)
     set.ipAllow = patch.ipAllow
@@ -431,8 +439,8 @@ export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: st
   const token = tokenByHash(install, hash)
   // The lookup is by hash, so there is nothing secret left to compare, but keep the check constant-time anyway.
   if (!token || !timingSafeEqual(Buffer.from(token.secretHash), Buffer.from(hash))) throw new AppError('unauthenticated', INVALID)
-  if (token.status === 'revoked') throw new AppError('unauthenticated', INVALID)
-  if (token.expiresAt && Date.parse(token.expiresAt) <= ctx.now().getTime()) throw new AppError('unauthenticated', INVALID)
+  // Revoked and expired are the same refusal: one message, one 401. decideTokenExpiry is the expiry half.
+  if (token.status === 'revoked' || decideTokenExpiry(ctx.now(), token.expiresAt).expired) throw new AppError('unauthenticated', INVALID)
   if (!ipAllowed(ip, token.ipAllow)) throw new AppError('forbidden', 'This token cannot be used from this address.')
   if (!usableOn(token, ctx.siteId)) throw new AppError('forbidden', 'This token is limited to other sites. Use it on one of them, or ask for this site to be added.')
   if (agentsPaused(ctx)) throw new AppError('agent_paused', 'An admin has paused all agent access to this site.')

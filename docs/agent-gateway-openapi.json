@@ -11481,7 +11481,7 @@
                     }
                   },
                   "expires_at": {
-                    "description": "When the token stops working (ISO date and time), or null for never.",
+                    "description": "When the token stops working (ISO date and time). null means it does not expire. Leave it out to keep the current expiry.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -11590,7 +11590,7 @@
       "post": {
         "operationId": "create_token",
         "summary": "Make an agent token for a user (or your own owner). Returns the secret once.",
-        "description": "Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Narrow it after with update_token.\nUse when: The person asked for a token for themselves, a colleague or another AI.\nNot when: You want a new secret for an existing token (rotate_token).\nEffect: LIVE. Works at once. Hand the secret over once; do not repeat it.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary) and `secret` (shown once).\nExample: {\"name\":\"Sam's AI\",\"owner_user_id\":\"usr_01K...\",\"expires_in_days\":90,\"reason\":\"The owner asked for a token for Sam's assistant.\"}",
+        "description": "Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token.\nUse when: The person asked for a token for themselves, a colleague or another AI.\nNot when: You want a new secret for an existing token (rotate_token).\nEffect: LIVE. Works at once. Hand the secret over once; do not repeat it.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary, including expiresAt) and `secret` (shown once).\nExample: {\"name\":\"Sam's AI\",\"owner_user_id\":\"usr_01K...\",\"expires_in_days\":90,\"reason\":\"The owner asked for a token for Sam's assistant.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11601,7 +11601,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`token` (summary) and `secret` (shown once).",
+            "description": "`token` (summary, including expiresAt) and `secret` (shown once).",
             "content": {
               "application/json": {
                 "schema": {
@@ -11674,8 +11674,7 @@
                     ]
                   },
                   "expires_in_days": {
-                    "default": 90,
-                    "description": "Days until the token stops working. Default 90. null for never.",
+                    "description": "Days until the token stops working. Leave out for 90 days. null means it does not expire.",
                     "anyOf": [
                       {
                         "type": "integer",

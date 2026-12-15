@@ -131,7 +131,7 @@ defineExpose({ reload: load })
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
               <h3 class="m-0 break-words text-base font-semibold text-gray-900 dark:text-gray-100">{{ t.name }}</h3>
-              <p class="m-0 mt-1 text-xs text-gray-500 dark:text-gray-400"><code>{{ t.prefix }}…</code> · {{ t.access === 'draft' ? 'can make drafts' : 'read only' }} · last used {{ when(t.lastUsedAt) }}<template v-if="t.expiresAt"> · expires {{ when(t.expiresAt) }}</template><template v-if="t.ipAllow?.length"> · only from {{ t.ipAllow.join(', ') }}</template></p>
+              <p class="m-0 mt-1 text-xs text-gray-500 dark:text-gray-400"><code>{{ t.prefix }}…</code> · {{ t.access === 'draft' ? 'can make drafts' : 'read only' }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.ipAllow?.length"> · only from {{ t.ipAllow.join(', ') }}</template></p>
             </div>
             <div class="flex flex-wrap gap-2">
               <span class="rounded px-2 py-0.5 text-xs font-medium" :class="statusClass(t)">{{ statusLabel(t) }}</span>

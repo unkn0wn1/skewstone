@@ -2942,7 +2942,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 | `name` | string (max 80 chars) | no | A name, in plain words. |
 | `access` | one of "read", "draft" | no | read (cannot change anything) or draft (acts as its owner). |
 | `rules` | array | no | The full list of deny rules (replaces the old list). Nested rule fields are snake_case (page_templates, page_paths, site_parts). |
-| `expires_at` | any | no | When the token stops working (ISO date and time), or null for never. |
+| `expires_at` | any | no | When the token stops working (ISO date and time). null means it does not expire. Leave it out to keep the current expiry. |
 | `ip_allow` | any | no | IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere. |
 | `limits` | object | no | Rate limits: read_per_minute, write_per_minute, publish_per_hour, publish_per_day. |
 | `status` | one of "active", "paused" | no | active or paused. |
@@ -2974,19 +2974,19 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/create`.
 | `name` | string (max 80 chars) | yes | A name people will recognise, for example "Claude Code, Sam". |
 | `owner_user_id` | string (max 80 chars) | no | The user the token acts as (from list_users). Leave out for your own owner. |
 | `access` | one of "read", "draft" (default "draft") | no | read (cannot change anything) or draft (acts as its owner). |
-| `expires_in_days` | any (default 90) | no | Days until the token stops working. Default 90. null for never. |
+| `expires_in_days` | any | no | Days until the token stops working. Leave out for 90 days. null means it does not expire. |
 | `site_ids` | any | no | Sites it may be used on. null: all the owner's. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Narrow it after with update_token.
+Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token.
 Use when: The person asked for a token for themselves, a colleague or another AI.
 Not when: You want a new secret for an existing token (rotate_token).
 Effect: LIVE. Works at once. Hand the secret over once; do not repeat it.
 Who: Draft tokens. Rule action: "manage_tokens".
-Returns: `token` (summary) and `secret` (shown once).
+Returns: `token` (summary, including expiresAt) and `secret` (shown once).
 Example: {"name":"Sam's AI","owner_user_id":"usr_01K...","expires_in_days":90,"reason":"The owner asked for a token for Sam's assistant."}
 ```
 

@@ -180,4 +180,15 @@ CREATE UNIQUE INDEX agent_tokens_secret_hash ON agent_tokens (secret_hash);
 CREATE INDEX agent_tokens_identity ON agent_tokens (identity_id);
 `,
   },
+  {
+    // ADR 0036. A null expiry was the old "blank means never", not a choice. Set those to 90 days from this
+    // run (TOKEN_DEFAULT_EXPIRY_DAYS). Applied once: a null written later is the deliberate "does not expire".
+    // The WHERE leaves a row that already has an expiry.
+    name: '0004_agent_token_expiry.sql',
+    sql: `
+UPDATE agent_tokens
+SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+90 days')
+WHERE expires_at IS NULL;
+`,
+  },
 ]
