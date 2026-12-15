@@ -1,6 +1,6 @@
 # Decision records
 
-Short records of decisions that are locked in. Each has a status, the context, the decision and the consequences. To change one, add a new record that supersedes it. Number 0017 was never used.
+Short records of decisions that are locked in. Each has a status, the context, the decision and the consequences. To change one, add a new record that supersedes it. Numbers 0017 and 0034 were never used.
 
 The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARCHITECTURE.md) plus the Proposed records in the next table. Those records are not accepted until Spencer says so. A follow-up adds the status line on each old file. This index does not rewrite an old decision.
 
@@ -14,7 +14,7 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0044](0044-undo-and-audit.md) | Undo for site content, audit for access | Proposed |
 | [0045](0045-mail.md) | Mail: Gmail transport, per-site mailbox | Proposed |
 | [0046](0046-multisite-install-and-backups.md) | Multisite, install and backups | Proposed |
-| [0047](0047-content-model.md) | Validated blocks, page types, custom CSS | Proposed |
+| [0047](0047-content-model.md) | Validated blocks, page types, Columns, custom CSS | Proposed |
 | [0048](0048-plugins.md) | Declarative plugins | Proposed |
 | [0049](0049-demo.md) | Public demo and its private agent door | Proposed |
 | [0050](0050-liquid-glass.md) | Liquid glass | Proposed |

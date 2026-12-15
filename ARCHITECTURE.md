@@ -129,7 +129,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0047](docs/decisions/0047-content-model.md).
 
-**Today.** Versioned blocks, Zod props, JSON rich text, page types as data. Custom CSS is sanitised and prefixed. The right follows edit.
+**Today.** Versioned blocks, Zod props, JSON rich text, page types as data. Custom CSS is sanitised and prefixed. The right follows edit. The [Columns](docs/decisions/0047-content-model.md#columns) section of that record is accepted and is not in the editor yet.
 
 **Target.** The model stays. Callers reach it only through `invoke()` (0042, plan PRs 12 and 16).
 
