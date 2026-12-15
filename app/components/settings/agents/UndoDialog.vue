@@ -1,27 +1,14 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
 import SimpleModal from '../../builder/SimpleModal.vue'
 
 const props = defineProps<{ changeId: string; title: string }>()
 const emit = defineEmits<{ close: []; done: [message: string] }>()
 
-const reason = ref('')
-const busy = ref(false)
-const error = ref('')
-
-async function undo() {
-  busy.value = true
-  error.value = ''
-  try {
-    const r = await api<{ pagesTakenOffline?: string[] }>(`/agent/changes/${props.changeId}/undo`, { method: 'POST', body: { reason: reason.value.trim() } })
-    const offline = r.pagesTakenOffline?.length ? ` ${r.pagesTakenOffline.length === 1 ? 'The new page' : `The ${r.pagesTakenOffline.length} new pages`} (${r.pagesTakenOffline.join(', ')}) ${r.pagesTakenOffline.length === 1 ? 'is' : 'are'} being taken offline.` : ''
-    emit('done', `Undone: "${props.title}". The earlier version is going live now.${offline}`)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not undo that change.'
-  } finally {
-    busy.value = false
-  }
-}
+const { reason, busy, error, undo } = useUndoAgentChange(
+  () => props.changeId,
+  () => props.title,
+  (message) => emit('done', message),
+)
 </script>
 
 <template>

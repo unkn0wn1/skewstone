@@ -144,14 +144,6 @@
       "count": 2
     }
   },
-  "app/components/settings/agents/UndoDialog.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/components/sites/NewSiteForm.vue": {
     "boundaries/element-types": {
       "count": 1

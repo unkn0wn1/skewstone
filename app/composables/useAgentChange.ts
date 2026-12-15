@@ -69,3 +69,25 @@ export function useAgentChange(id: () => string) {
 
   return { data, loading, error, menus, pages, load }
 }
+
+export function useUndoAgentChange(changeId: () => string, title: () => string, done: (message: string) => void) {
+  const reason = ref('')
+  const busy = ref(false)
+  const error = ref('')
+
+  async function undo() {
+    busy.value = true
+    error.value = ''
+    try {
+      const r = await api<{ pagesTakenOffline?: string[] }>(`/agent/changes/${changeId()}/undo`, { method: 'POST', body: { reason: reason.value.trim() } })
+      const offline = r.pagesTakenOffline?.length ? ` ${r.pagesTakenOffline.length === 1 ? 'The new page' : `The ${r.pagesTakenOffline.length} new pages`} (${r.pagesTakenOffline.join(', ')}) ${r.pagesTakenOffline.length === 1 ? 'is' : 'are'} being taken offline.` : ''
+      done(`Undone: "${title()}". The earlier version is going live now.${offline}`)
+    } catch (err) {
+      error.value = err instanceof ApiError ? err.message : 'Could not undo that change.'
+    } finally {
+      busy.value = false
+    }
+  }
+
+  return { reason, busy, error, undo }
+}
