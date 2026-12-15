@@ -296,14 +296,6 @@
       "count": 1
     }
   },
-  "app/pages/settings/ai-personality.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/pages/settings/ai.vue": {
     "boundaries/element-types": {
       "count": 1
