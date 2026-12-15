@@ -244,11 +244,8 @@
     }
   },
   "app/pages/pages/bin.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 1
     }
   },
   "app/pages/pages/index.vue": {
