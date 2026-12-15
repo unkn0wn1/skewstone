@@ -78,7 +78,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 **Today.** Publish writes the changed pages with Vue, hard-links the rest, and switches a symlink (`server/services/publish.ts`, `server/services/release.ts`). nginx serves the files. Renditions are made at upload. No Varnish. Cloudflare is recommended. There is no Vite compile step.
 
-**Target.** The same rules. One alt-text rule for every caller is open question 1 of ADR 0042, decided in plan PR 15.
+**Target.** The same rules. Alt text is required where an image is used, not at upload ([ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md) section 8, item 1). Built in plan PR 15.
 
 ### One core and AI parity
 

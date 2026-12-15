@@ -34,7 +34,7 @@ No live record of their own. Useful leftovers move; the record does not stay a r
 | --- | --- | --- |
 | 0006 | `site/` was never built. It is the marketing readme | Nowhere. Plugins shipped instead (0048). A later compiled-block idea is a new ADR and a different path |
 | 0008 | Editor layout. Already built. No rule left to gate | `docs/04-gui.md` in the follow-up |
-| 0012 | Where the AI panel sits. Product UI | `docs/04-gui.md`. The unused task types are an open question, not a rule |
+| 0012 | Where the AI panel sits. Product UI | `docs/04-gui.md`. Unused task types are [0042](../decisions/0042-one-core-and-ai-parity.md) section 8, item 3 |
 | 0014 | The editor is ours. The only rule left is the dependency ban | 0051, and 0040's dependency check |
 | 0024 | A delivery plan for one site. The cutover has not happened | One sentence in 0046: skewstone.com is still its own install |
 | 0025 | An eight-stage plan. Stages 1–6 are done. 7 and 8 are unfinished work | The same sentence in 0046. Do not keep the stage list as a decision |
@@ -109,7 +109,7 @@ Checked against the code. The clusters stand, with these differences.
 | 0036 | Token lifecycle | Accepted | Access | 0043 | supersede | 90 days, "never" only if chosen. Promotion pause is decided and not built | `decideTokenExpiry` in `token-expiry.ts`. No `owner_promoted` string in the tree | None beyond the GUI blank, which this review did not re-open |
 | 0037 | Mail per site | Accepted | Mail | 0045 | supersede | Which mailbox. It does not retire Gmail | Not built. One resolver in `email.ts:54-60` | `docs/16-operations.md` and `email.ts:3` still describe a single Workspace connection |
 | 0038 | Audit log | Accepted | Undo | 0044 | supersede | Append-only, one writer, no secrets. Triggers are not in the tree | `audit()` in `server/services/audit.ts`. No triggers under `server/db/` | Four raw inserts: `sign-in.ts:53`, `multisite/sites.ts:128`, `site-templates.ts:85`, `import.ts:263` |
-| 0039 | One core, thin clients | Proposed (PR #287) | Parity | 0042 | supersede | The shape stands. 0042 states it in full, including the adapters, the tests, the rejected alternatives and the open questions. Do not keep both live | Not built. `invoke()` still authorises nothing (`operations.ts:2222`). `update_user` is fixed in the service (#289) | Depends on `authorise()`, which does not exist |
+| 0039 | One core, thin clients | Proposed (PR #287) | Parity | 0042 | supersede | The shape stands. 0042 states it in full, including the adapters, the tests, the rejected alternatives and the decisions in section 8. Do not keep both live | Not built. `invoke()` still authorises nothing (`operations.ts:2222`). `update_user` is fixed in the service (#289) | Depends on `authorise()`, which does not exist |
 | 0040 | Delivery pipeline | Proposed (PR #290) | Delivery | — | keep | The twelfth live record. Gates below attach to the live set only | Five jobs in `.github/workflows/ci.yml`. No Husky, no ESLint, no `scripts/checks/` | The rights check must point at `shared/roles.ts` until `authorise()` exists |
 
 ## Docs cut
@@ -276,14 +276,10 @@ Recounted on the 12 live records. A check is named once, on the record that owns
 
 ## Open questions
 
-Recommendations, not decisions. The five from 0039 are stated again in [0042](../decisions/0042-one-core-and-ai-parity.md) section 8 and stay open there. This list adds the caps.
+Alt text, the API address and aliases, assistant tasks, missing screens and idempotency keys are decided in [0042](../decisions/0042-one-core-and-ai-parity.md) section 8. What stays open:
 
-1. **Alt text.** Require alt on every client, including the builder. An explicit decorative flag allows an empty alt. The token path already requires one or the other (`server/services/agent/media.ts`). The builder upload still allows alt to be null. Recommend yes.
-2. **The old doors.** 0042 says one API under `/api/v1`. Recommend one release of aliases for `/agent/v1` and for retired tool names, then delete them. Token callers keep the Access bypass they have on `/agent` today (`server/middleware/00.access.ts`).
-3. **Routes with no screen.** Drop the `template` and `brand_design` task types, and the Memory and notifications routes, until a screen exists. The app starts `page_edit` only. Build the forgot-password page: the routes exist and the mail transport is settled (0045). Recommend yes.
-4. **Idempotency keys.** None now. The only mention found is Turnstile. Recommend leaving them out until a caller needs them.
-5. **Template library leftovers.** When the plan page is deleted, these stay product questions, not ADRs: pricing inside core; whether kits replace the Testimonials and Team plugins; Fraunces, Manrope and Space Grotesk; kit photo licensing; applying a kit to a site that already has pages; the names Haven, Ledger, Atelier and Gather. The CSS budget question in that plan is closed.
-6. **File, function and complexity caps.** 400 lines, 80 lines, complexity 20, shrink-only baselines, as written in ARCHITECTURE.md. Recommend accepting them. They are Proposed until then.
+1. **Template library leftovers.** When the plan page is deleted, these stay product questions, not ADRs: pricing inside core; whether kits replace the Testimonials and Team plugins; Fraunces, Manrope and Space Grotesk; kit photo licensing; applying a kit to a site that already has pages; the names Haven, Ledger, Atelier and Gather. The CSS budget question in that plan is closed.
+2. **File, function and complexity caps.** 400 lines, 80 lines, complexity 20, shrink-only baselines, as written in ARCHITECTURE.md. Recommend accepting them. They are Proposed until then.
 
 ## Follow-up
 
