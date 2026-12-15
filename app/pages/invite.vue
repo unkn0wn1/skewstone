@@ -1,55 +1,24 @@
 <script setup lang="ts">
 // Accept an invite: the link is /invite#token=… (the token stays in the fragment, out of logs). Choose a name and
 // password, then sign in. Works for site #1 invites and for multisite invites held in install.db.
-import { api, ApiError } from '../utils/api'
 import { setDefaultSiteSlug } from '../utils/site-scope'
 
 definePageMeta({ layout: 'default' })
-const token = ref('')
-const name = ref('')
-const password = ref('')
-const error = ref('')
-const done = ref(false)
-// After setup the person signs in, then lands on the site the invite was for (site #1 invites just go to the sign-in page).
-const signInTo = ref('/login')
-const busy = ref(false)
-// A link that cannot work (used, expired, unknown) is reported on load, in place of the form.
-const linkError = ref('')
-const checking = ref(true)
+const { token, name, password, error, done, signInTo, busy, linkError, checking, check, signOut, accept } = useInvite()
 const { user: signedInAs, load: loadSession } = useSession()
 onMounted(async () => {
   token.value = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
   if (token.value) history.replaceState(null, '', window.location.pathname)
   // Someone already signed in here is not the person this link is for. The invite page skips the session check, so ask.
   await loadSession().catch(() => {})
-  try {
-    if (token.value) await api('/auth/invite/check', { method: 'POST', body: { token: token.value } })
-  } catch (err) {
-    if (err instanceof ApiError && err.status !== 429) linkError.value = err.message
-  } finally {
-    checking.value = false
-  }
+  await check()
 })
 
 /** Sign out in place: the logout from useSession leaves for /login, and this page's link would be lost. */
 async function signOutHere() {
-  await api('/auth/logout', { method: 'POST', body: {} })
+  await signOut()
   setDefaultSiteSlug(null)
   signedInAs.value = null
-}
-
-async function accept() {
-  busy.value = true
-  error.value = ''
-  try {
-    const accepted = (await api('/auth/invite/accept', { method: 'POST', body: { token: token.value, name: name.value, password: password.value } })) as { user: { siteSlug?: string | null } }
-    if (accepted.user.siteSlug) signInTo.value = `/login?next=${encodeURIComponent(`/s/${accepted.user.siteSlug}/pages`)}`
-    done.value = true
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Something went wrong. Try the link again.'
-  } finally {
-    busy.value = false
-  }
 }
 </script>
 
