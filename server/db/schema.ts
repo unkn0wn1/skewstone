@@ -2,7 +2,9 @@
 // JSON as text, so a Postgres schema can follow later. See docs/13-data-model.md and ADR 0009.
 import { sql } from 'drizzle-orm'
 import { blob, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { CHANGE_STATUSES } from '../../shared/changes'
 import type { ComponentGlass } from '../../shared/glass'
+import { PREVIEW_LINK_SUBJECTS } from '../../shared/preview-links'
 
 const id = () => text('id').primaryKey()
 const siteId = () => text('site_id').notNull().references(() => sites.id)
@@ -446,10 +448,6 @@ export const pageBriefs = sqliteTable(
   (tb) => [index('page_briefs_site_user').on(tb.siteId, tb.userId)],
 )
 
-
-export const CHANGE_STATUSES = ['open', 'publishing', 'published', 'discarded', 'undone', 'failed'] as const
-export type ChangeStatus = (typeof CHANGE_STATUSES)[number]
-
 export const CHANGE_KINDS = ['content', 'snapshot'] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
 
@@ -667,9 +665,6 @@ export const pluginProposals = sqliteTable(
     uniqueIndex('plugin_proposals_one_pending').on(t.siteId, t.pluginId).where(sql`${t.status} = 'pending'`),
   ],
 )
-
-export const PREVIEW_LINK_SUBJECTS = ['page', 'change'] as const
-export type PreviewLinkSubject = (typeof PREVIEW_LINK_SUBJECTS)[number]
 
 /** One pinned draft version a preview link shows. Version rows never change, so the link shows exactly what was shared. */
 export interface PreviewLinkPin {

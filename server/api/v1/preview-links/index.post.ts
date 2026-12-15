@@ -1,7 +1,7 @@
 import { guiPrincipal, invoke } from '../../../services/agent/operations'
 import { defineApi, parseBody, requireActor } from '../../../utils/api'
 import { z } from 'zod'
-import { PREVIEW_LINK_SUBJECTS } from '../../../db/schema'
+import { PREVIEW_LINK_SUBJECTS } from '../../../../shared/preview-links'
 
 const schema = z
   .object({

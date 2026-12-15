@@ -7,7 +7,7 @@
 // create_token and rotate_token, and gets the new secret back once, never above its own rights (services/agent/tokens.ts).
 // Not here, on purpose: restoring a backup (an offline command-line step for people too: `npm run backup -- restore`).
 import { z } from 'zod'
-import { CHANGE_STATUSES } from '../../db/schema'
+import { CHANGE_STATUSES } from '../../../shared/changes'
 import { ROLES_WITH_NONE, can, type Action } from '../../../shared/roles'
 import type { ManageAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'

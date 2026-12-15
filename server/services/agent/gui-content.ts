@@ -2,7 +2,8 @@
 // Builder shapes stay camelCase except preview-links (one shared snake_case schema with MCP).
 // can() lives here or in the core service (via:'gui').
 import { z } from 'zod'
-import { CHANGE_STATUSES, PREVIEW_LINK_SUBJECTS } from '../../db/schema'
+import { CHANGE_STATUSES } from '../../../shared/changes'
+import { PREVIEW_LINK_SUBJECTS } from '../../../shared/preview-links'
 import { WORKFLOW_STATES, REVIEW_STATES } from '../../../shared/workflow'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
