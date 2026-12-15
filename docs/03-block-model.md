@@ -65,7 +65,7 @@ Notes:
 - `css`, when present, sits beside `props`. It is the author's custom CSS for that one section (at most 8 KB). It is checked on save. At render it is prefixed with the section id. Pages and blocks with no `css` stay as they were. See [ADR 0019](decisions/0019-custom-css.md).
 - `schemaVersion` is the page document format; `v` is the version of that block type when it was written. Both are migrated forward on read (see below).
 - Slug, path, parent, locale and template live on the page record, not in the document. See [13-data-model.md](13-data-model.md).
-- **Blocks are a flat list in v1** ([ADR 0008](decisions/0008-editor-shape.md)). Layout variety comes from options on a block (for example `layout: "image-left"`). Nested containers may come later behind a `schemaVersion` bump.
+- **Blocks are a flat list in v1** ([ADR 0008](decisions/0008-editor-shape.md)). Layout variety comes from options on a block (for example `layout: "image-left"`). A Columns section is specified in [ADR 0047](decisions/0047-content-model.md#columns) and keeps the list flat: columns live in that block's props, and `schemaVersion` stays 1. It is not yet available in the editor.
 - **Rich text is structured JSON**, not HTML: paragraphs, headings (levels 2 to 4), bullet and numbered lists, quotes (a `blockquote` of paragraphs), and text with bold, italic and links (`https:`, `http:`, `mailto:`, `tel:` or a site path). The renderer produces the HTML, so there is nothing to sanitise and nowhere to hide a script.
 - Donation forms are picked by registered embed id, never by pasting code.
 - Images refer to media by id. The renderer turns that into a full `srcset`. See [05-image-pipeline.md](05-image-pipeline.md).
