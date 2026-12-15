@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
+import type { ReleaseItem } from '../../composables/usePublishing'
 import { timeAgo } from '../../utils/format'
 import { can } from '#shared/roles'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
@@ -7,74 +7,11 @@ import GlassToggle from '../../components/settings/GlassToggle.vue'
 
 definePageMeta({ layout: 'builder' })
 
-interface ReleaseItem {
-  id: string
-  kind: 'publish' | 'rollback' | 'full_render'
-  state: 'building' | 'live' | 'failed' | 'superseded'
-  createdBy: string
-  reviewId: string | null
-  reason: string | null
-  error: string | null
-  createdAt: string
-  finishedAt: string | null
-}
-
-interface AuditItem {
-  id: string
-  actorId: string | null
-  action: string
-  targetType: string | null
-  targetId: string | null
-  at: string
-}
-
 const { user } = useSession()
 const canRollback = computed(() => user.value && can(user.value, 'site.rollback'))
 const canAudit = computed(() => user.value && can(user.value, 'audit.read'))
 const canGlass = computed(() => user.value && can(user.value, 'glass.manage'))
-const loading = ref(true)
-const error = ref('')
-const saved = ref('')
-const releases = ref<ReleaseItem[]>([])
-const audit = ref<AuditItem[]>([])
-const rollbackId = ref('')
-const rollbackReason = ref('')
-const rolling = ref(false)
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const list = await api<{ items: ReleaseItem[] }>('/releases')
-    releases.value = list.items
-    if (canAudit.value) {
-      const events = await api<{ items: AuditItem[] }>('/audit?pageSize=20')
-      audit.value = events.items
-    }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load publishing history.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function rollback() {
-  if (!rollbackId.value || rollbackReason.value.trim().length < 5) return
-  if (!confirm('Roll the whole site back to this release? This is an emergency action and does not need a second person.')) return
-  rolling.value = true
-  error.value = ''
-  saved.value = ''
-  try {
-    await api(`/releases/${rollbackId.value}/rollback`, { method: 'POST', body: { reason: rollbackReason.value.trim() } })
-    saved.value = 'Rollback started. The site is being restored to that release.'
-    rollbackReason.value = ''
-    await load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not roll back.'
-  } finally {
-    rolling.value = false
-  }
-}
+const { loading, error, saved, releases, audit, rollbackId, rollbackReason, rolling, load, rollback } = usePublishing(() => !!canAudit.value)
 
 const kindLabel: Record<ReleaseItem['kind'], string> = {
   publish: 'Publish',
