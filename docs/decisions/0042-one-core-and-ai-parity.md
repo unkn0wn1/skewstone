@@ -121,7 +121,7 @@ Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-
 | `admin-operations.ts:delete_page` | Bins the page (`deletedAt`) and takes it offline | Snapshot undo. Audit `page.binned` | Already reversible. `bin_cleanup` purges the bin after 30 days, and that job is not built |
 | `admin-operations.ts:delete_media` | Bins the media row. Files stay | Snapshot undo. Audit `media.binned` | Already a soft delete. The 30-day purge is `bin_cleanup`, not built |
 | `admin-operations.ts:change_domain` | Domain status and role, and the edge config | Exempt. No undo row | Snapshot the domain row. DNS at the registrar is outside the app. Plan PR 14. `confirm` and `fail` stay operator-only |
-| `plugins/install.ts:installPluginArchive` | The plugin row, including `cspJson`, and its files | Audit `plugin.installed` omits the origins. A non-operator with origins gets `needs_origin_confirm` and a second call | Drop `confirmOrigins`. Role decides the one install. Write the origins on the audit row. Check a settings-driven head address against the list in `emitPluginHead`. Plan PR 13 |
+| `plugins/install.ts:installPluginArchive` | The plugin row, including `cspJson`, and its files | Audit `plugin.installed` omits the origins. A non-operator with origins gets `needs_origin_confirm` and a second call | Drop `confirmOrigins`. Role decides the one install. Write the origins on the audit row. Plan PR 13. The settings-driven head-address check is fixed separately |
 | `admin-operations.ts:create_site` | A new site | Exempt. `provisionSite` inserts `site.created` | The undo is operator-only `delete_site`, kept for 30 days. Plan PR 14 |
 | `multisite/sites.ts:discardSite` | `status = deleted`, and the site directory is removed | No undo row, no audit row | Not an operation today. Target is operator-only `delete_site`, directory kept for 30 days |
 | `admin-operations.ts:remove_plugin_data` | Hard-deletes `plugin_settings` after the phrase | Exempt. Audit `plugin.data_removed` | Drop the phrase. Soft delete, purged after 30 days. Plan PR 13 |
@@ -129,7 +129,7 @@ Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-
 | `operations.ts:import_media` | Queues `agent_media_import` | Exempt | The imported media gets the `upload_media` snapshot. Plan PR 15 |
 | `operations.ts:start_page_brief`, `answer_page_brief` | Interview rows | Exempt, because the charge cannot be recalled | The stored brief can be deleted. The charge cannot. Plan PR 16 |
 | `operations.ts:checkpoint_page`, `add_review_comment` | A version note, a comment | Exempt. Audit `page.checkpoint` for the checkpoint | They do not change the published page. They stay as history |
-| `admin-operations.ts:write_secret` | Secret ciphertext | Exempt. The prior value is not restored | Keep the prior ciphertext so the write can be undone. Not one of the 30-day deletes. Plan PR 11 |
+| `admin-operations.ts:write_secret` | Secret ciphertext | Exempt. The prior value is not restored | None needed. One-way by design, audited. The name and who, never the value |
 | `invite_user`, `update_user`, `update_token`, `create_token`, `revoke_token`, `rotate_token`, `reset_user_totp`, `set_agents_paused`, `disconnect_google_mail`, `disconnect_xai_login`, `revoke_preview_link`, `revoke_all_preview_links`, `create_backup_key` | Users, roles, the operator flag, tokens, credentials | Exempt. Those services audit | User-level and credentials. Role decides. They need not be reversible |
 | `multisite/sites.ts:removeMember` | Sets a membership to `removed` | Not called from anywhere | No live path. Removing a person from a site is not built. When it is, it is user-level: audited, not reversible |
 
@@ -141,20 +141,22 @@ The 33 `server/api` routes that do not call `invoke()` are sign-in, file streami
 
 Spencer, 15 Dec 2026. No confirmation steps anywhere. Access is decided by role only. Some operations are operator-only, and deleting a site is one of them. It makes no difference whether the caller is a person or an agent. The risk that an agent is tricked into something its role allows is accepted.
 
-The safety net is reversibility, and it covers site data only: content, pages, blocks, brand, media, menus, settings, domains, the site itself and publishes. Every site-data action is reversible, through undo or, for a large delete, a soft delete kept for 30 days, and every action is written to the audit log. Global and user-level commands, such as removing an operator flag, need not be reversible. Role alone controls them, and they are still audited.
+The safety net is reversibility, and it covers site data only: content, pages, blocks, brand, media, menus, settings, domains, the site itself and publishes. Every site-data action is reversible, through undo or, for a large delete, a soft delete kept for 30 days, and every action is written to the audit log. Secrets are an exception to that reversibility. Global and user-level commands, such as removing an operator flag, need not be reversible. Role alone controls them, and they are still audited.
 
 The guidance and the tool hints that tell the model to get a person's confirmation (`server/services/agent/mcp-docs.ts`, `HINT_DELETE` in `operations.ts`) are removed or reworded so they do not imply a confirmation step. The phrase on `remove_plugin_data` goes. Site deletion is operator-only `delete_site`, a soft delete kept for 30 days. It is not that today: see `discardSite` above.
 
 Spencer, 15 Dec 2026. A plugin's outside origins are part of the install request itself. They are enforced at runtime, so the plugin cannot reach anything else, and they are written on the audit row. Role alone decides the install. There is no second call. Uninstall stops later calls and cannot recall anything already sent, so the enforced list is the safety net, not a confirmation.
 
-Spencer, 15 Dec 2026. `bin_cleanup` keeps binned pages and media for 30 days. The same 30 days applies to a soft-deleted site and to `remove_plugin_data`. `write_secret` is not in that set: the prior ciphertext is kept so the write can be undone, with no 30-day window.
+Spencer, 15 Dec 2026. `bin_cleanup` keeps binned pages and media for 30 days. The same 30 days applies to a soft-deleted site and to `remove_plugin_data`.
+
+Spencer, 15 Dec 2026. `write_secret` is a one-way overwrite. Keys are normally being rotated, and the old value must not be kept, so it is not reversible and no prior ciphertext is retained. It is credential-level, an exception to site-data reversibility. Role controls it. The audit row records the name and who, never the value.
 
 The session binding becomes chat-focus narrowing in the policy module (plan PR 17). The session stays bound to one target and to that task's tools. Jobs and bootstrap run as the system principal (plan PRs 19 and 20). Token rules stay as 0043 states them.
 
 ## 6. What stays
 
 - Page OT stays GUI-only. It is a surface limit that names 0033.
-- Undo kinds stay as [0044](0044-undo-and-audit.md). Site data is reversible. User-level and global commands stay exempt and audited. Undo is recorded in the write's transaction (plan PR 7).
+- Undo kinds stay as [0044](0044-undo-and-audit.md). Site data is reversible. Secrets are the exception. User-level and global commands stay exempt and audited. Undo is recorded in the write's transaction (plan PR 7).
 - Operation docs and the error catalogue stay. Hints that tell the model to get a person's confirmation do not (section 5). The untrusted-content notice is MCP framing.
 - Content is validated in the domain service (`applyPageOps` and the block schemas, [0047](0047-content-model.md)).
 - Token deny rules, rate limits and auto-pause stay. They are narrowing.
