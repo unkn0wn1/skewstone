@@ -326,11 +326,8 @@
     }
   },
   "app/pages/site-parts/index.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 4
+      "count": 1
     }
   },
   "app/pages/templates/[id].vue": {
