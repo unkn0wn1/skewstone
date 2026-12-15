@@ -184,14 +184,6 @@
       "count": 1
     }
   },
-  "app/pages/approvals/[id].vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 6
-    }
-  },
   "app/pages/brand/index.vue": {
     "boundaries/element-types": {
       "count": 1
