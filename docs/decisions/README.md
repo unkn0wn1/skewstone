@@ -2,6 +2,27 @@
 
 Short records of decisions that are locked in. Each has a status, the context, the decision and the consequences. To change one, add a new record that supersedes it. Number 0017 was never used.
 
+The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARCHITECTURE.md) plus the Proposed records in the next table. Those records are not accepted until Spencer says so. A follow-up adds the status line on each old file. This index does not rewrite an old decision.
+
+## Proposed, one per theme
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0041](0041-static-output-and-publishing.md) | Static output and publishing | Proposed |
+| [0042](0042-one-core-and-ai-parity.md) | One core and AI parity | Proposed |
+| [0043](0043-access-roles-and-tokens.md) | Access, roles and tokens | Proposed |
+| [0044](0044-undo-and-audit.md) | Undo for site content, audit for access | Proposed |
+| [0045](0045-mail.md) | Mail: Gmail transport, per-site mailbox | Proposed |
+| [0046](0046-multisite-install-and-backups.md) | Multisite, install and backups | Proposed |
+| [0047](0047-content-model.md) | Validated blocks, page types, custom CSS | Proposed |
+| [0048](0048-plugins.md) | Declarative plugins | Proposed |
+| [0049](0049-demo.md) | Public demo and its private agent door | Proposed |
+| [0050](0050-liquid-glass.md) | Liquid glass | Proposed |
+| [0051](0051-stack-and-dependencies.md) | Stack and dependencies | Proposed |
+| [0040](0040-delivery-pipeline.md) | Delivery pipeline | Proposed |
+
+## History
+
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-nuxt.md) | Nuxt as the framework | Accepted |
@@ -41,5 +62,4 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0036](0036-agent-token-lifecycle.md) | A token is the person and can only be narrowed; 90-day expiry unless "never" is chosen at mint time; revoke; pause tokens minted by others when the owner becomes an operator | Accepted |
 | [0037](0037-mail-per-site.md) | Mail is per site, with an optional install-level mailer as the fallback (supersedes 0021's install-level mailer) | Accepted |
 | [0038](0038-audit-log.md) | The audit log is a first-class, append-only record (access changes, publishes, rollbacks and undos; channel and token id, never a secret) | Accepted |
-| [0039](0039-core-operations-layer.md) | One core operations layer: `invoke()` is the one way in and authorises every principal; one REST API generated from the registry serves the GUI, the CLI and any app with the same bodies; no separate agents API; MCP tools come from the same registry and call `invoke()` in process; held by tests (shape decided by Spencer, 15 Dec 2026) | Proposed |
-| [0040](0040-delivery-pipeline.md) | Delivery pipeline: CI is the gate, Husky runs the same checks first, staging pulls a green main, content installs are upgraded with a rollback | Proposed |
+| [0039](0039-core-operations-layer.md) | One core operations layer, thin clients | Superseded by 0042 |
