@@ -1,6 +1,7 @@
 // Production builder pages get a per-request script nonce and a Content-Security-Policy.
 // nuxt dev leaves NODE_ENV unset as production, so the dev server does not send this.
 import { randomBytes } from 'node:crypto'
+import { defineNitroPlugin } from 'nitropack/runtime'
 import { demoMode } from '../services/demo-mode'
 import { builderCsp, stampScriptNonces } from '../utils/builder-csp'
 

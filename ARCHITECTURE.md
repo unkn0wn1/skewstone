@@ -1,6 +1,6 @@
 # Architecture
 
-Read this first. It is the current shape of Skewstone. History stays in the ADRs under [docs/decisions/](docs/decisions/README.md). Twelve live records hold the rules. The other records are frozen until a follow-up adds a status line. When a record disagrees with the code, the code is what is true. [docs/reviews/2026-12-adr-consolidation.md](docs/reviews/2026-12-adr-consolidation.md) is the ballot.
+Read this first. It is the current shape of Skewstone. History stays in the ADRs under [docs/decisions/](docs/decisions/README.md). The Proposed records hold the rules. The other records are frozen until a follow-up adds a status line. When a record disagrees with the code, the code is what is true. [docs/reviews/2026-12-adr-consolidation.md](docs/reviews/2026-12-adr-consolidation.md) is the ballot.
 
 It lives at the repository root, next to [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). [docs/02-architecture.md](docs/02-architecture.md) should become a pointer here. It still says one site per install, and that `invoke()` runs `can()`.
 
@@ -12,15 +12,15 @@ These are the rules for new code. [ADR 0040](docs/decisions/0040-delivery-pipeli
 
 ### Nice, clean, uniform code
 
-Write the same kind of code in every file. One error shape (`{ error: { code, message, fields? } }`). One way to name an operation (the registry name, snake_case on the wire). Match the file you are editing until a formatter exists. There is no ESLint config and no Prettier config today. ADR 0040 adds both, behind `scripts/checks/lint.sh`, before Husky.
+Write the same kind of code in every file. One error shape (`{ error: { code, message, fields? } }`). One way to name an operation (the registry name, snake_case on the wire). Match the file you are editing until a formatter exists. ESLint (`eslint.config.mjs`) holds the layer boundaries and the size caps in [ADR 0052](docs/decisions/0052-code-layers.md). There is no Prettier config and no style ruleset. ADR 0040 adds those.
 
 No `any`. A scan for `: any`, `as any`, `<any>` and `any[]` in `app/`, `server/` and `shared/` finds none. Five uses sit in `scripts/showcase/design.ts` and `scripts/showcase/landing.ts`. Those two files are the baseline. Tests are out of scope, as ADR 0040 says. The check is ADR 0040's types script: a new `any`, or a suppression (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`) without a reason on that comment, fails the commit.
 
 ### Readability over complexity
 
-Prefer the straight version a reader can follow top to bottom. A new function stays at or under **80 lines**. Once ESLint lands, a new function also stays at or under **complexity 20** (ESLint's cyclomatic score).
+Prefer the straight version a reader can follow top to bottom. A new function stays at or under **80 lines** and at or under **complexity 20** (ESLint's cyclomatic score).
 
-Why 80 lines: most functions are short. Two that are not, read by hand, are `placeholderSample` in `shared/page-compose.ts` (lines 205–391) and `createPublishHandler` in `server/services/publish.ts` (it starts at line 77 and is still open past line 285). A regex count of function length is not accurate enough to publish as the baseline (braces inside regular expressions confuse it). The baseline is whatever the TypeScript AST check lists on the day it lands, and that list may only shrink. Complexity is not measured here, because nothing in the repository computes it yet. Do not invent a list of functions to freeze.
+Why 80 lines: most functions are short. Two that are not, read by hand, are `placeholderSample` in `shared/page-compose.ts` (lines 205–391) and `createPublishHandler` in `server/services/publish.ts` (it starts at line 77 and is still open past line 285). A regex count of function length is not accurate enough to publish as the baseline (braces inside regular expressions confuse it). `max-lines-per-function` and `complexity` in `eslint.config.mjs` enforce the two caps on the same product files as the boundary rules. `eslint-suppressions.json` is the baseline and may only shrink.
 
 ### DRY
 
@@ -34,16 +34,21 @@ The fewest parts that do the job. SQLite and a `jobs` table, not a second databa
 
 ### Separation of concerns
 
-Four layers, and imports point inward only:
+Seven layers. Imports point inward. [ADR 0052](docs/decisions/0052-code-layers.md) is the rule. Shared code may be imported by anything and imports nothing from `server/` or `app/`.
 
-1. **GUI** (`app/`) draws screens and calls HTTP.
-2. **REST** (`server/api/`, `server/routes/`, `server/middleware/`) authenticates, decodes, calls `invoke()`, encodes.
-3. **Core** (`server/services/`, `shared/`) decides and applies the rules.
-4. **Storage** (`server/db/`) is the schema and the migrations.
+| Layer | Target path | Exemplar |
+| --- | --- | --- |
+| Transport | `server/api/*`, `server/routes/*`, later `server/adapters/{rest,mcp,chat}/` | `server/api/v1/site-parts/[id]/ops.post.ts` |
+| invoke and the registry | `server/services/ops/` | `server/services/ops/invoke.ts`. Legacy `invoke()` at `operations.ts:2220` delegates |
+| Operation | `server/services/ops/<area>/<op_name>.ts` | `server/services/ops/site-parts/edit_site_part.ts` |
+| Policy | `server/services/policy/` | `server/services/policy/authorise.ts` |
+| Domain service | `server/services/<domain>/` | `server/services/site-parts/draft.ts` |
+| Repo | `server/repos/` | `server/repos/site-parts.ts` |
+| Client | `app/composables/use*.ts`, pages and components display | `app/composables/useSitePartEditor.ts`, `app/pages/site-parts/[id].vue` |
 
-**Today.** `tests/server-no-app-imports.test.ts` stops `server/` and `shared/` importing `app/`. The other direction is not held. `invoke()` at `server/services/agent/operations.ts:2222` does not authorise on any path. There is no `server/services/policy/`. `update_user` is the one write #289 fixed in the service: `updateUser` (`server/services/users.ts:89-90`) checks `users.manage` for every caller. Until the boundary test exists, do not add a new `can()` or a new read of the operator flag outside `shared/roles.ts`.
+**Today.** Most of the code is still on the old side of that table. The counts are in ADR 0052. `edit_site_part` is the one operation on the new path. `update_user` is the write #289 fixed inside the service: `updateUser` (`server/services/users.ts:89-90`) checks `users.manage` for every caller. ESLint holds the boundaries. `eslint-suppressions.json` is the baseline and may only shrink. Do not add a `can()` or a read of the operator flag outside `server/services/policy/`. `shared/roles.ts` keeps the ladder as data.
 
-**Target.** Imports point inward, and only the policy module decides a right. Adapters decode, call `invoke()` and encode. That is ADR 0042, plan PRs 4 and 5 on PR #287.
+**Target.** The table above, for every operation. Adapters decode, call `invoke()` and encode. That is ADR 0042, plan PRs 4 and 5 on PR #287, started by 0052.
 
 ### Single responsibility
 
@@ -66,7 +71,7 @@ A file does one job and stays short enough to read in one sitting.
 
 96 files are over 200 lines, 48 over 300, **35 over 400**, 23 over 500, 8 over 800, 6 over 1,000. After `render.ts` the longest are `server/services/agent/operations.ts` (2,280), `shared/blocks/library.ts` (1,524), `server/services/agent/admin-operations.ts` (1,328), `server/services/agent/gateway.ts` (1,314) and `shared/theme-css.ts` (1,219).
 
-**New files stay at or under 400 lines.** Why 400: the median file is 49 lines, so this is not a target for ordinary files. It sits at the current 95th percentile (420). It catches the tail. A 300-line cap would freeze 48 files, including ordinary services, before anyone has split them. The 35 files already over 400 are the baseline and may only shrink. The six over 1,000 get split when their area is rewritten, not in a drive-by.
+**New files stay at or under 400 lines.** Why 400: the median file is 49 lines, so this is not a target for ordinary files. It sits at the current 95th percentile (420). It catches the tail. A 300-line cap would freeze 48 files, including ordinary services, before anyone has split them. `max-lines` in `eslint.config.mjs` enforces the cap and counts every line, including blanks and comments, on the same product files as the boundary rules. It reports the same 35. `glass/` and `modules/` are outside that lint and add no file over 400. Those rows in `eslint-suppressions.json` are the baseline and may only shrink. The six over 1,000 get split when their area is rewritten, not in a drive-by.
 
 ## Themes
 
@@ -84,7 +89,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md). That record states 0039 in full. The short form:
 
-**Today.** `invoke()` (`operations.ts:2222`) authorises nothing on any path. It branches for the GUI, chat and a token. Two HTTP APIs are mounted, `/api/v1` and `/agent/v1`. MCP is JSON-RPC in process at `/agent/mcp`. Kit apply and jobs call services directly. `update_user` checks `users.manage` in the service (#289). An assistant session is bound to one target and that task's tools (`checkToolCall` in `shared/ai-tasks.ts`). Access is the role. The server does not ask a person to confirm. Tool text still tells the model to (`mcp-docs.ts`, `HINT_DELETE`), and `remove_plugin_data` still requires a typed phrase. Content edits are drafts until publish, and publish follows the role, for a person and a token alike. The writes that cannot be undone are the table in ADR 0042.
+**Today.** Legacy `invoke()` (`operations.ts:2220`) authorises nothing. It branches for the GUI, chat and a token. `edit_site_part` is delegated to `server/services/ops/`, which calls `authorise()` (ADR 0052). Two HTTP APIs are mounted, `/api/v1` and `/agent/v1`. MCP is JSON-RPC in process at `/agent/mcp`. Kit apply and jobs call services directly. `update_user` checks `users.manage` in the service (#289). An assistant session is bound to one target and that task's tools (`checkToolCall` in `shared/ai-tasks.ts`). Access is the role. The server does not ask a person to confirm. Tool text still tells the model to (`mcp-docs.ts`, `HINT_DELETE`), and `remove_plugin_data` still requires a typed phrase. Content edits are drafts until publish, and publish follows the role, for a person and a token alike. The writes that cannot be undone are the table in ADR 0042.
 
 **Target.** `invoke(op, input, principal)` is the only way in, for the GUI, REST, MCP, the CLI, jobs and kit apply. It calls `authorise()` for every operation (plan PR 4) and the role-matrix test fails CI when a check is missing (plan PR 3). One REST API, generated from the registry, is the only HTTP API (plan PR 8). It serves a bearer token or a session, never both, with snake_case bodies. MCP is JSON-RPC over HTTP or stdio at `/mcp` and calls `invoke()` in process. It never calls our own REST API over HTTP. Transport endpoints are sign-in, file streaming, OAuth callbacks, the assistant event stream and health. The six twin reads merge. There is no confirmation step. Role decides, including operator-only `delete_site`. A plugin's outside origins are part of the one install, enforced by the page Content-Security-Policy, and written on the audit row. Site data is reversible (undo, or a soft delete kept for 30 days) and audited. The 30 days cover the bin, `delete_site` and `remove_plugin_data`. Secrets are the exception: `write_secret` is a one-way overwrite, audited by name and who, never the value. User-level and global commands need not be reversible, and they are still audited. Undo and audit are written in the same transaction as the write (plan PR 7). Install, seed and the demo golden call `invoke()` as the system principal (plan PR 20). There is no separate agents API, and MCP does not call our REST API over HTTP. There is no AI-only rulebook. The risk that an agent is tricked into something its role allows is accepted.
 
@@ -92,7 +97,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0043](docs/decisions/0043-access-roles-and-tokens.md).
 
-**Today.** The role of the person is the allow rule, implemented as `can()` scattered through services. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen, and may only be narrowed. Preview links are read-only, on a separate host, pinned, off by default, and follow the same role checks. There is no `authorise()` and no promotion pause.
+**Today.** The role of the person is the allow rule, implemented as `can()` scattered through services. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen, and may only be narrowed. Preview links are read-only, on a separate host, pinned, off by default, and follow the same role checks. `authorise()` decides `edit_site_part` (ADR 0052). The other operations are not on it yet. There is no promotion pause.
 
 **Target.** `authorise()` inside `invoke()` is the one decision (0042, plan PR 4). The pause when an owner becomes an operator is the ADR 0036 step after plan PR 10.
 
@@ -164,6 +169,6 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0040](docs/decisions/0040-delivery-pipeline.md) (Proposed).
 
-**Today.** Five jobs in `.github/workflows/ci.yml`. No Husky, no `scripts/checks/`, no ESLint config.
+**Today.** Six jobs in `.github/workflows/ci.yml`. The `lint` job runs `npm run lint` and `npm run lint:suppressions`. Husky runs those lint rules on staged files at commit, and `npm run typecheck` plus `npm test` at push. ESLint covers the layer boundaries and the size caps (`max-lines`, `max-lines-per-function`, `complexity`). There is no Prettier config. `scripts/checks/lint-suppressions.mjs` fails when the suppressions file is out of date or a rule's count grew.
 
 **Target.** CI on GitHub-hosted runners is the gate. Husky runs the same checks and is not the gate by itself. An accepted ADR names the test that keeps it. Content installs are upgraded, not rebuilt from empty. Migrations stay readable by the previous release. Staging and the upgrade script are not built. Gates attach to the twelve live records only. The count is in the review.

@@ -41,6 +41,9 @@ import { mcpSnakeSchema } from '../../../shared/mcp-snake'
 import { BRIEF_QUESTION_IDS, MAX_BRIEF_PROMPT, plannedSectionSchema } from '../../../shared/page-brief'
 import { REVIEW_STATES } from '../../../shared/workflow'
 import { answerPageBrief, buildPageBrief, getPageBrief, startPageBrief } from '../page-brief'
+import { definedOperation } from '../ops/registry'
+import { invokeDefined } from '../ops/invoke'
+import { zodToApp } from '../ops/parse'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { createPreviewLinkUndo } from './undo-preview-links'
@@ -504,19 +507,10 @@ export const OPERATIONS: Operation[] = [
     undo: DRAFT_UNDO,
     method: 'POST',
     path: '/site-parts/{site_part_id}/ops',
-    input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
-      baseRevision: z.number().int().min(0).meta({ description: 'The revision from get_site_part_doc. A save is refused if someone else changed it since.' }),
-      ops: z.array(z.object({
-        op: z.literal('replace').meta({ description: 'Replace the whole draft. This is the only op.' }),
-        doc: z.record(z.string(), z.unknown()).meta({ description: 'The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on).' }),
-      }).strict()).length(1).meta({ description: 'Exactly one replace of the whole draft.' }),
-      reason: S.reason,
-    }).strict()),
+    input: definedOperation('edit_site_part')!.input,
     allowGui: true,
-    guiInput: GuiInfraI.editSitePart,
-    runGui: GuiInfra.editSitePart,
-    run: (ctx, agent, input) => GuiInfra.editSitePart(ctx, agentPrincipal(agent, 'rest'), input),
+    runGui: (ctx, principal, input) => definedOperation('edit_site_part')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('edit_site_part')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Replace a site part draft with a whole document.',
       what: 'Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.',
@@ -526,7 +520,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.',
       returns: '`revision`, `doc`, `warnings`, `reviewWithdrawn`.',
       errors: { conflict: 'Someone else saved since base_revision.', forbidden: 'You may not edit site parts.', validation_failed: 'The document is not valid for this kind of part.' },
-      example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder calls the same op and omits reason. Send the document with the keys get_site_part_doc returned.' },
+      example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder sends the same body and fills reason from the action. Send the document with the keys get_site_part_doc returned.' },
     },
   }),
   op({
@@ -2184,11 +2178,6 @@ export interface CallResult {
   result: unknown
 }
 
-function zodToApp(error: z.ZodError, name: string): AppError {
-  const fields = error.issues.map((i) => ({ path: i.path.join('.') || '(input)', message: i.code === 'unrecognized_keys' ? `${i.message}. Check the field names in the ${name} input schema.` : i.message }))
-  return new AppError('validation_failed', `The input to ${name} is not valid: ${fields.map((f) => `${f.path}: ${f.message}`).join('; ')}`, fields)
-}
-
 const BLOCKED_CALL = ['rule_denied', 'forbidden'] as const
 
 function noteBlocked(ctx: ServiceCtx, agent: SignedInAgent, name: string, error: unknown): void {
@@ -2220,6 +2209,15 @@ function finishInvoke(name: string, result: unknown): unknown {
  * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
+  const defined = definedOperation(name)
+  if (defined) {
+    const legacy = OPERATION_BY_NAME.get(name)
+    return invokeDefined(ctx, principal, defined, raw, {
+      legacy,
+      decorate: (result) => finishInvoke(name, result),
+      onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
+    })
+  }
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
   // Non-token adapters: chat (session) and GUI (cookie session).

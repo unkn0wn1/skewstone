@@ -1,4 +1,4 @@
-import { createEventStream, setResponseStatus } from 'h3'
+import { createEventStream, defineEventHandler, setResponseStatus } from 'h3'
 import { z } from 'zod'
 import { getAiSession } from '../../../../../services/ai'
 import { resolveAi, runAiTurn, unavailableMessage } from '../../../../../services/ai-loop'

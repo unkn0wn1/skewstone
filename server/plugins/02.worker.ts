@@ -1,4 +1,5 @@
 // The job worker loop, inside the builder process (ADR 0009). Off with SITEBUILDER_WORKER=0.
+import { defineNitroPlugin } from 'nitropack/runtime'
 import { ensureBackupScheduled } from '../services/backup'
 import { applyEvictRequest, evictIdle, openSandboxes, reopenSandboxes, runInSandbox, writeHeartbeat } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'

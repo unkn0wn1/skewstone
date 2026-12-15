@@ -68,6 +68,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Nothing under server/utils is reachable without an import. Nitro's own helpers are imported by name.
+    imports: false,
     experimental: {
       // Lets {{SITEBUILDER_TURNSTILE_SITE_KEY}} resolve at process start. The shared
       // runtime config is frozen before plugins run, so a later assignment throws.

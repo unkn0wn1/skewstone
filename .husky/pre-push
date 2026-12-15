@@ -1,0 +1,3 @@
+npm run typecheck
+npm test
+# Plan PR 4 (ADR 0042): tests/architecture/role-matrix.test.ts runs with npm test once that file exists.

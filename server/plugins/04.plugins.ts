@@ -1,4 +1,5 @@
 // Load installed plugins once the database is open. A bad plugin is disabled and does not stop listen.
+import { defineNitroPlugin } from 'nitropack/runtime'
 import { AppError } from '../services/errors'
 import { bootPlugins } from '../services/plugins/load'
 import { getDbHandle } from '../utils/state'

@@ -16,7 +16,10 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck && tsc -p tsconfig.tools.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:suppressions": "node scripts/checks/lint-suppressions.mjs",
     "test": "vitest run",
+    "prepare": "husky",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "seed": "tsx scripts/seed.ts",
@@ -73,15 +76,25 @@
     "@types/node": "^26.6.6",
     "@vue/test-utils": "^2.6.0",
     "drizzle-kit": "^0.31.11",
+    "eslint": "^9.39.5",
+    "eslint-import-resolver-typescript": "^3.10.1",
+    "eslint-plugin-boundaries": "^5.4.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "playwright": "^1.65.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.0",
+    "vue-eslint-parser": "^10.5.1",
     "vue-tsc": "^3.3.14"
   },
   "engines": {
     "node": ">=22"
+  },
+  "lint-staged": {
+    "*.{ts,vue}": "eslint --max-warnings 0 --no-warn-ignored"
   },
   "overrides": {
     "@unkn0wn1/liquid-glass-vue": "file:vendor/liquid-glass/unkn0wn1-liquid-glass-vue-0.1.0.tgz"

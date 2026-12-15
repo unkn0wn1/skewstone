@@ -2,6 +2,7 @@
 // (h3 fixes the path for every middleware and the router before its own onRequest hook runs). A no-op when
 // SITEBUILDER_MULTISITE is off.
 import { eventHandler } from 'h3'
+import { defineNitroPlugin } from 'nitropack/runtime'
 import { routeSiteRequest } from '../services/multisite/route'
 
 export default defineNitroPlugin((nitroApp) => {

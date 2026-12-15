@@ -2,6 +2,7 @@
 // (services/multisite/edge-sync.ts). The sites API also syncs straight after creating a site. Cheap: the file is only
 // written when its text changes. The database plugin sets multisite up asynchronously, so each tick looks it up
 // afresh rather than deciding once at start.
+import { defineNitroPlugin } from 'nitropack/runtime'
 import { syncEdgeConfig } from '../services/multisite/edge-sync'
 import { useMultisite } from '../services/multisite/state'
 

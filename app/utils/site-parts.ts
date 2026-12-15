@@ -28,6 +28,7 @@ export interface SitePartDetail {
   revision: number
   review: { id: string } | null
   checks: { blocking: FieldIssue[]; warnings: FieldIssue[] }
+  affordances?: { edit_site_part: boolean }
 }
 
 export interface PageOption {
@@ -42,6 +43,13 @@ export const KIND_LABELS: Record<SitePartKind, string> = {
   footer: 'Footer',
   menu: 'Menu',
   banner: 'Banner',
+}
+
+export function sitePartSaveReason(kind: string, name: string | undefined, autosave: boolean): string {
+  const word = kind.trim().toLowerCase() || 'part'
+  const trimmed = name?.trim()
+  const named = trimmed && trimmed.toLowerCase() !== word ? ` "${trimmed}"` : ''
+  return `${autosave ? 'Autosaved' : 'Saved'} ${word}${named} in the site-part editor`
 }
 
 export const SOCIAL_LABELS: Record<string, string> = {

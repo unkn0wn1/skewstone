@@ -20,9 +20,9 @@ import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { installPluginArchive } from '../plugins/install'
 import { publishSitePart } from '../publish-now'
 import { inputId, publishOwnedChangeOr } from './changes'
+import { capabilities } from '../policy/capabilities'
 import {
   addSitePart,
-  editSitePart,
   getSitePart,
   listSitePartVersions,
   listSiteParts,
@@ -41,13 +41,6 @@ export const GuiInfraI = {
   listSiteParts: none,
   addSitePart: z.object({ kind: z.enum(['menu', 'banner']), label: z.string().trim().min(1).max(60) }).strict(),
   getSitePart: z.object({ site_part_id: z.string().trim().min(1).max(80) }).strict(),
-  editSitePart: z
-    .object({
-      site_part_id: z.string().trim().min(1).max(80),
-      baseRevision: z.number().int().min(0),
-      ops: z.array(z.object({ op: z.literal('replace'), doc: z.record(z.string(), z.unknown()) }).strict()).length(1),
-    })
-    .strict(),
   publishSitePart: z
     .object({
       site_part_id: z.string().trim().min(1).max(80),
@@ -123,10 +116,8 @@ export const GuiInfra = {
     addSitePart(ctx, principal.actor, input),
   getSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string }) => {
     need(principal, 'page.read', 'read site parts')
-    return getSitePart(ctx, inputId(input, ['sitePartId', 'site_part_id']))
+    return { ...getSitePart(ctx, inputId(input, ['sitePartId', 'site_part_id'])), affordances: capabilities(ctx, principal) }
   },
-  editSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string; baseRevision?: number; base_revision?: number; ops: { doc: unknown }[] }) =>
-    editSitePart(ctx, principal.actor, inputId(input, ['sitePartId', 'site_part_id']), input.baseRevision ?? input.base_revision ?? 0, input.ops[0]!.doc),
   publishSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string; note?: string }) => {
     const id = inputId(input, ['sitePartId', 'site_part_id'])
     return publishOwnedChangeOr(ctx, principal, { type: 'site_part', id }, { note: input.note }, () => publishSitePart(ctx, principal.actor, id, { note: input.note }))

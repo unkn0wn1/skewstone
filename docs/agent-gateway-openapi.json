@@ -1371,6 +1371,8 @@
                     "description": "The revision from get_site_part_doc. A save is refused if someone else changed it since."
                   },
                   "ops": {
+                    "minItems": 1,
+                    "maxItems": 1,
                     "type": "array",
                     "items": {
                       "type": "object",
