@@ -1,36 +1,19 @@
 <script setup lang="ts">
 // AI access for one person: their tokens (metadata only), issue, regenerate and revoke. A token acts as the person,
 // with their role on this site. The secret shows once, with the MCP setup line.
-import { api, ApiError } from '../../utils/api'
 import { claudeSnippet, mcpUrl } from '../../utils/ai-access'
+import type { AiAccessToken } from '../../composables/useAiAccess'
 
 const props = defineProps<{ userId: string; userName: string }>()
-interface TokenRow { id: string; name: string; prefix: string; access: 'read' | 'draft'; status: string; createdAt: string; lastUsedAt: string | null; expiresAt: string | null }
-const tokens = ref<TokenRow[]>([])
-const secret = ref('')
-const error = ref('')
-const busy = ref(false)
+const { tokens, secret, error, busy, issue, load, regenerate: regenerateToken, revoke: revokeToken } = useAiAccess(() => props.userId)
 const { sites } = useSession()
 const legacySlug = computed(() => sites.value.find((s) => s.legacy)?.slug ?? null)
 const url = computed(() => (import.meta.client ? mcpUrl(window.location.origin, window.location.pathname, legacySlug.value) : ''))
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never')
 
-async function run(task: () => Promise<unknown>) {
-  busy.value = true
-  error.value = ''
-  try {
-    await task()
-    tokens.value = (await api<{ tokens: TokenRow[] }>(`/users/${props.userId}/tokens`)).tokens
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Something went wrong.'
-  } finally {
-    busy.value = false
-  }
-}
-const issue = () => run(async () => (secret.value = (await api<{ secret: string }>(`/users/${props.userId}/tokens`, { method: 'POST', body: {} })).secret))
-const regenerate = (t: TokenRow) => confirm(`Make a new secret for "${t.name}"? The old one stops working at once.`) && run(async () => (secret.value = (await api<{ secret: string }>(`/agent/tokens/${t.id}/regenerate`, { method: 'POST' })).secret))
-const revoke = (t: TokenRow) => confirm(`Revoke "${t.name}"? Anything using it stops working.`) && run(() => api(`/agent/tokens/${t.id}`, { method: 'DELETE' }))
-onMounted(() => run(async () => {}))
+const regenerate = (t: AiAccessToken) => confirm(`Make a new secret for "${t.name}"? The old one stops working at once.`) && regenerateToken(t)
+const revoke = (t: AiAccessToken) => confirm(`Revoke "${t.name}"? Anything using it stops working.`) && revokeToken(t)
+onMounted(load)
 </script>
 
 <template>
