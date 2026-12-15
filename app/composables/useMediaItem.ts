@@ -1,7 +1,8 @@
 import { computed, ref } from 'vue'
 import { api, ApiError } from '../utils/api'
-import type { MediaDetails, MediaItem } from '../utils/media'
+import { mediaFileUrl, type MediaDetails, type MediaItem } from '../utils/media'
 import type { CropRect } from '#shared/crop'
+import { SAMPLE_MEDIA_ID } from '#shared/blocks/library'
 
 function fetchMedia(id: string) {
   return api<MediaDetails>(`/media/${id}`)
@@ -124,4 +125,33 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
   }
 
   return { details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest, load, loadAiStatus, patch, saveAlt, suggestAlt, bin }
+}
+
+export interface SectionFieldsPreview {
+  alt: string
+  src: string | null
+  width: number
+  height: number
+}
+
+export function useSectionFieldsMedia() {
+  const previews = ref<Record<string, SectionFieldsPreview>>({})
+
+  async function loadPreview(id: string) {
+    if (!id || previews.value[id] || id === SAMPLE_MEDIA_ID) return
+    try {
+      const data = await fetchMedia(id)
+      const name = data.preview ?? data.renditions.find((n) => n.endsWith('.webp'))
+      previews.value[id] = {
+        alt: data.media.alt ?? '',
+        src: name ? mediaFileUrl(id, name) : data.media.placeholder,
+        width: data.media.width ?? 0,
+        height: data.media.height ?? 0,
+      }
+    } catch {
+      previews.value[id] = { alt: '', src: null, width: 0, height: 0 }
+    }
+  }
+
+  return { previews, loadPreview }
 }
