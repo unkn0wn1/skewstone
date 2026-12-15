@@ -109,11 +109,11 @@ Access settings:
 
 These are audited instead. The record says who changed what, when and why. Undoing an access change is a security hazard, because undoing a revoke quietly gives the access back. Restoring access is a deliberate new change, made by someone allowed to make it, and authorised by the token's role like any other operation ([ADR 0005](0005-rollback-and-approval.md): the AI and a user follow one rule).
 
-The operator flag is static. It must be cleared before a person's site role can change. Core refuses that change with a 409 otherwise. A request that clears the flag and sets the role together is that deliberate change, not an undo. The 409 is being built in PR #280; this record does not wait on that PR.
+The operator flag is static. It must be cleared before a person's site role can change. Core refuses that change with a 409 otherwise. A request that clears the flag and sets the role together is that deliberate change, not an undo.
 
 Ops in this set declare `{ kind: 'exempt', reason }`. Ones that already revoke a secret (`create_token`, `rotate_token`, `revoke_token`, `reset_user_totp`) keep `revokesCredential: true`. The others are exempt without that flag. `describe_op` shows the reason. `undo_change` does not restore them.
 
-The registry still snapshots `update_user`, `invite_user`, `update_token` and `set_agents_paused`. Those registrations come out in follow-up changes. This record does not change them. `update_user` is already being removed in PR #280.
+`update_user`, `invite_user`, `update_token` and `set_agents_paused` are not undoable, and each writes an audit entry. An older snapshot row is refused with a 409, and the changes list hides Undo through the server's `undoable` flag.
 
 ### How a later setting joins this list
 
