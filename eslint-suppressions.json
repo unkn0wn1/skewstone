@@ -240,14 +240,8 @@
     }
   },
   "app/pages/settings/plugins/index.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 12
+      "count": 2
     }
   },
   "app/pages/settings/publishing.vue": {

@@ -1,62 +1,10 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
-import { apiBase } from '../../../utils/site-scope'
-import type { SettingsPayload } from '../../../utils/settings'
+import type { PluginsRow } from '../../../composables/usePlugins'
 import SettingsNav from '../../../components/settings/SettingsNav.vue'
 import { can } from '#shared/roles'
 import { pluginActions } from '../../../utils/plugin-actions'
 
 definePageMeta({ layout: 'builder' })
-
-interface Origin {
-  directive: string
-  origin: string
-}
-
-interface SettingField {
-  key: string
-  type: 'string' | 'number' | 'boolean' | 'enum'
-  options?: string[]
-  value: unknown
-}
-
-interface PluginRow {
-  id: string
-  pluginId: string
-  name: string
-  version: string
-  trust: string
-  permissions: string[]
-  origins: Origin[]
-  scripts: string[]
-  status: 'enabled' | 'disabled' | 'pending_owner'
-  settings: SettingField[]
-  blockTypes: string[]
-  css: string
-}
-
-interface ProposalRow {
-  id: string
-  agentLabel: string
-  pluginId: string
-  version: string
-  trust: string
-  reason: string
-}
-
-interface CataloguePlugin {
-  id: string
-  version: string
-  contentHash: string
-  core: string
-  compatible: boolean
-  keyId: string
-}
-
-interface Issue {
-  path: string
-  message: string
-}
 
 const DIRECTIVES: Record<string, string> = {
   img: 'Images',
@@ -72,46 +20,48 @@ const isOperator = computed(() => user.value?.isOperator === true)
 // Editor and up: settings and CSS. Admin: install, approve, turn on or off, uninstall, remove data.
 const actions = computed(() => (user.value ? pluginActions(user.value) : { configure: false, install: false }))
 const canManageSettings = computed(() => !!user.value && can(user.value, 'settings.manage'))
-const adminConfirmsOrigins = ref(true)
-const choiceSaving = ref(false)
 
-interface InstallFlags {
-  trustScripts?: boolean
-  confirmOrigins?: boolean
-}
+const {
+  loading,
+  busy,
+  loadError,
+  notice,
+  formErrors,
+  cardErrors,
+  plugins,
+  proposals,
+  leftovers,
+  catalogue,
+  catalogueLoading,
+  catalogueErrors,
+  installErrors,
+  drafts,
+  cssDrafts,
+  confirmPhrase,
+  archiveFile,
+  signatureFile,
+  formKey,
+  adminConfirmsOrigins,
+  choiceSaving,
+  trustHold,
+  originHold,
+  load,
+  loadCatalogue,
+  loadChoices,
+  installFromRepo,
+  onChoice,
+  addPlugin,
+  run,
+  textValue,
+  checked,
+  saveSettings,
+  saveCss,
+  removeData,
+  confirmTrust,
+  confirmOrigins,
+} = usePlugins()
 
-interface InstallHold {
-  source: 'file' | 'repo'
-  repoItem?: CataloguePlugin
-  origins: Origin[]
-  scripts: string[]
-  needsOriginConfirm: boolean
-}
-
-const trustHold = ref<InstallHold | null>(null)
-const originHold = ref<InstallHold | null>(null)
-
-const loading = ref(true)
-const busy = ref(false)
-const loadError = ref('')
-const notice = ref('')
-const formErrors = ref<Issue[]>([])
-const cardErrors = ref<Record<string, Issue[]>>({})
-const plugins = ref<PluginRow[]>([])
-const proposals = ref<ProposalRow[]>([])
-const leftovers = ref<{ pluginId: string }[]>([])
-const catalogue = ref<CataloguePlugin[]>([])
-const catalogueLoading = ref(false)
-const catalogueErrors = ref<Issue[]>([])
-const installErrors = ref<Issue[]>([])
-const drafts = reactive<Record<string, Record<string, string | boolean>>>({})
-const cssDrafts = reactive<Record<string, string>>({})
-const confirmPhrase = reactive<Record<string, string>>({})
-const archiveFile = ref<File | null>(null)
-const signatureFile = ref<File | null>(null)
-const formKey = ref(0)
-
-function statusLabel(status: PluginRow['status']): string {
+function statusLabel(status: PluginsRow['status']): string {
   if (status === 'enabled') return 'On'
   if (status === 'disabled') return 'Off'
   return 'Waiting for an owner'
@@ -119,142 +69,6 @@ function statusLabel(status: PluginRow['status']): string {
 
 function directiveLabel(directive: string): string {
   return DIRECTIVES[directive] ?? directive
-}
-
-function issuesFrom(err: unknown): Issue[] {
-  if (!(err instanceof ApiError)) return [{ path: '(error)', message: 'Something went wrong.' }]
-  const fields = err.details.fields
-  if (!Array.isArray(fields)) return [{ path: '(error)', message: err.message }]
-  const parsed = fields.filter((item): item is Issue => {
-    if (!item || typeof item !== 'object') return false
-    const row = item as { path?: unknown; message?: unknown }
-    return typeof row.path === 'string' && typeof row.message === 'string'
-  })
-  return parsed.length ? parsed : [{ path: '(error)', message: err.message }]
-}
-
-function fillDrafts(rows: PluginRow[]) {
-  for (const key of Object.keys(drafts)) delete drafts[key]
-  for (const key of Object.keys(cssDrafts)) delete cssDrafts[key]
-  for (const plugin of rows) {
-    const draft: Record<string, string | boolean> = {}
-    for (const field of plugin.settings) {
-      if (field.type === 'boolean') draft[field.key] = field.value === true
-      else draft[field.key] = field.value == null ? '' : String(field.value)
-    }
-    drafts[plugin.id] = draft
-    cssDrafts[plugin.id] = plugin.css ?? ''
-  }
-}
-
-async function load() {
-  loading.value = true
-  loadError.value = ''
-  try {
-    const data = await api<{ plugins: PluginRow[]; proposals: ProposalRow[]; leftovers: { pluginId: string }[] }>('/plugins')
-    plugins.value = data.plugins
-    proposals.value = data.proposals
-    leftovers.value = data.leftovers
-    fillDrafts(data.plugins)
-  } catch (err) {
-    loadError.value = err instanceof ApiError ? err.message : 'Could not load plugins.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function loadCatalogue() {
-  catalogueLoading.value = true
-  catalogueErrors.value = []
-  try {
-    const data = await api<{ repo: string; plugins: CataloguePlugin[] }>('/plugins/repository')
-    catalogue.value = data.plugins
-  } catch (err) {
-    catalogue.value = []
-    catalogueErrors.value = issuesFrom(err)
-  } finally {
-    catalogueLoading.value = false
-  }
-}
-
-function asOrigins(value: unknown): Origin[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((item) => {
-    if (!item || typeof item !== 'object') return []
-    const row = item as { directive?: unknown; origin?: unknown }
-    return typeof row.directive === 'string' && typeof row.origin === 'string' ? [{ directive: row.directive, origin: row.origin }] : []
-  })
-}
-
-function asScripts(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
-}
-
-/** True when the install is waiting for a confirm and the chosen file should stay. */
-function applyInstallResult(data: Record<string, unknown>, source: 'file' | 'repo', repoItem?: CataloguePlugin): boolean {
-  const hold = { source, repoItem, origins: asOrigins(data.origins), scripts: asScripts(data.scripts), needsOriginConfirm: data.needsOriginConfirm === true }
-  if (data.status === 'needs_trust') {
-    trustHold.value = hold
-    originHold.value = null
-    notice.value = ''
-    return true
-  }
-  if (data.status === 'needs_origin_confirm') {
-    originHold.value = hold
-    trustHold.value = null
-    notice.value = ''
-    return true
-  }
-  trustHold.value = null
-  originHold.value = null
-  notice.value = data.status === 'needs_owner' ? 'Installed. An owner has to approve this plugin before it can load those addresses.' : 'Installed and turned on.'
-  return false
-}
-
-async function installFromRepo(item: CataloguePlugin, flags: InstallFlags = {}) {
-  installErrors.value = []
-  notice.value = ''
-  busy.value = true
-  try {
-    const res = await api<Record<string, unknown>>('/plugins/repository/install', {
-      method: 'POST',
-      body: { id: item.id, version: item.version, ...(flags.trustScripts ? { trustScripts: true } : {}), ...(flags.confirmOrigins ? { confirmOrigins: true } : {}) },
-    })
-    applyInstallResult(res, 'repo', item)
-    await load()
-  } catch (err) {
-    installErrors.value = issuesFrom(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function loadChoices() {
-  try {
-    const data = await api<SettingsPayload>('/settings')
-    adminConfirmsOrigins.value = data.settings.choices?.plugins?.adminConfirmsOrigins !== false
-  } catch (err) {
-    loadError.value = err instanceof ApiError ? err.message : 'Could not load settings.'
-  }
-}
-
-async function onChoice(event: Event) {
-  const target = event.target
-  if (!(target instanceof HTMLInputElement)) return
-  const next = target.checked
-  const previous = adminConfirmsOrigins.value
-  adminConfirmsOrigins.value = next
-  choiceSaving.value = true
-  notice.value = ''
-  try {
-    await api('/settings', { method: 'PATCH', body: { choices: { plugins: { adminConfirmsOrigins: next } } } })
-    notice.value = 'Saved.'
-  } catch (err) {
-    adminConfirmsOrigins.value = previous
-    formErrors.value = issuesFrom(err)
-  } finally {
-    choiceSaving.value = false
-  }
 }
 
 function onFile(which: 'archive' | 'signature', event: Event) {
@@ -272,69 +86,10 @@ function onInstallSubmit() {
   return addPlugin()
 }
 
-async function addPlugin(flags: InstallFlags = {}) {
-  formErrors.value = []
-  notice.value = ''
-  if (!archiveFile.value) {
-    formErrors.value = [{ path: 'archive', message: 'Choose a .tar.gz file.' }]
-    return
-  }
-  busy.value = true
-  try {
-    const form = new FormData()
-    form.append('archive', archiveFile.value)
-    if (signatureFile.value) form.append('signature', signatureFile.value)
-    if (flags.trustScripts) form.append('trustScripts', 'true')
-    if (flags.confirmOrigins) form.append('confirmOrigins', 'true')
-    const res = await fetch(`${apiBase('/plugins')}/plugins`, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json' }, body: form })
-    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
-    if (!res.ok) {
-      const err = (data.error ?? {}) as Record<string, unknown>
-      throw new ApiError(res.status, typeof err.code === 'string' ? err.code : 'internal', typeof err.message === 'string' ? err.message : 'The plugin was rejected.', err)
-    }
-    const held = applyInstallResult(data, 'file')
-    if (!held) {
-      archiveFile.value = null
-      signatureFile.value = null
-      formKey.value += 1
-    }
-    await load()
-  } catch (err) {
-    formErrors.value = issuesFrom(err)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function run(id: string, action: 'enable' | 'disable' | 'approve' | 'reject' | 'uninstall') {
-  cardErrors.value = { ...cardErrors.value, [id]: [] }
-  notice.value = ''
-  busy.value = true
-  try {
-    const method = action === 'uninstall' ? 'DELETE' : 'POST'
-    await api(`/plugins/${id}/${action === 'uninstall' ? '' : action}`.replace(/\/$/, ''), { method })
-    notice.value = 'Saved.'
-    await load()
-  } catch (err) {
-    cardErrors.value = { ...cardErrors.value, [id]: issuesFrom(err) }
-  } finally {
-    busy.value = false
-  }
-}
-
-function textValue(id: string, key: string): string {
-  const value = drafts[id]?.[key]
-  return typeof value === 'string' ? value : ''
-}
-
 function setText(id: string, key: string, value: unknown) {
   const draft = drafts[id]
   if (!draft) return
   draft[key] = typeof value === 'string' ? value : String(value ?? '')
-}
-
-function checked(id: string, key: string): boolean {
-  return drafts[id]?.[key] === true
 }
 
 function onCheck(id: string, key: string, event: Event) {
@@ -348,78 +103,8 @@ function setPhrase(id: string, value: unknown) {
   confirmPhrase[id] = typeof value === 'string' ? value : ''
 }
 
-async function saveSettings(plugin: PluginRow) {
-  cardErrors.value = { ...cardErrors.value, [plugin.id]: [] }
-  notice.value = ''
-  const body: Record<string, unknown> = {}
-  for (const field of plugin.settings) {
-    if (field.type === 'boolean') body[field.key] = checked(plugin.id, field.key)
-    else if (field.type === 'number') {
-      const raw = textValue(plugin.id, field.key).trim()
-      if (raw === '') continue
-      body[field.key] = Number(raw)
-    } else body[field.key] = textValue(plugin.id, field.key)
-  }
-  busy.value = true
-  try {
-    await api(`/plugins/${plugin.id}/settings`, { method: 'PUT', body })
-    notice.value = 'Settings saved.'
-    await load()
-  } catch (err) {
-    cardErrors.value = { ...cardErrors.value, [plugin.id]: issuesFrom(err) }
-  } finally {
-    busy.value = false
-  }
-}
-
 function setCss(id: string, value: unknown) {
   cssDrafts[id] = typeof value === 'string' ? value : ''
-}
-
-async function saveCss(plugin: PluginRow) {
-  cardErrors.value = { ...cardErrors.value, [plugin.id]: [] }
-  notice.value = ''
-  busy.value = true
-  try {
-    await api(`/plugins/${plugin.id}/css`, { method: 'PUT', body: { css: cssDrafts[plugin.id] ?? '' } })
-    notice.value = 'Plugin CSS saved.'
-    await load()
-  } catch (err) {
-    cardErrors.value = { ...cardErrors.value, [plugin.id]: issuesFrom(err) }
-  } finally {
-    busy.value = false
-  }
-}
-
-async function removeData(pluginId: string, errorKey: string) {
-  cardErrors.value = { ...cardErrors.value, [errorKey]: [] }
-  notice.value = ''
-  busy.value = true
-  try {
-    await api(`/plugins/${pluginId}/remove-data`, { method: 'POST', body: { confirm: confirmPhrase[pluginId] ?? '' } })
-    confirmPhrase[pluginId] = ''
-    notice.value = 'Plugin data removed. The activity log keeps a copy.'
-    await load()
-  } catch (err) {
-    cardErrors.value = { ...cardErrors.value, [errorKey]: issuesFrom(err) }
-  } finally {
-    busy.value = false
-  }
-}
-
-async function confirmTrust() {
-  const hold = trustHold.value
-  if (!hold) return
-  const flags = { trustScripts: true, confirmOrigins: hold.needsOriginConfirm }
-  if (hold.source === 'repo' && hold.repoItem) await installFromRepo(hold.repoItem, flags)
-  else await addPlugin(flags)
-}
-
-async function confirmOrigins() {
-  const hold = originHold.value
-  if (!hold) return
-  if (hold.source === 'repo' && hold.repoItem) await installFromRepo(hold.repoItem, { confirmOrigins: true })
-  else await addPlugin({ confirmOrigins: true })
 }
 
 watch(canManageSettings, (allowed) => {
