@@ -278,11 +278,8 @@
     }
   },
   "app/pages/settings/users.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 7
+      "count": 1
     }
   },
   "app/pages/site-parts/index.vue": {
