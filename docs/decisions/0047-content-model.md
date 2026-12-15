@@ -81,6 +81,8 @@ No new operation. The GUI and the agent share the page ops in the table, plus `c
 
 `create_page` and `create_pages` send the same initial props as `add_component`. `after_block_id` still means a top-level sibling. It is not a way into a column. `column` is.
 
+Add and move also take an optional `parent_id`, the Columns section's id. It is needed when a page holds more than one Columns section. Omitted, the block's own section is used when it is already a child, otherwise the page's only Columns section, otherwise the op is refused.
+
 `sections_now` becomes `{ block_id, type, parent_id, column }[]` for the whole tree, so an index does not go stale after a nested insert. Top-level sections omit `parent_id` and `column`. Today that list is `{ block_id, type }` for `doc.blocks` only, built in `server/services/agent/gateway.ts`.
 
 Conflict keys stay as specific as they are now. A child prop edit touches `block:${id}.${key}`. A stack, ratio, gap or align edit touches `block:${columnsId}` plus that key. An add, remove or move of a child also touches `block:${columnsId}.columns` and, for a move, `order:${id}`. Two people can edit two children of the same section. They cannot both restructure it.

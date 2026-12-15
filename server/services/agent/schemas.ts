@@ -287,8 +287,10 @@ export const addComponentInput = z
     ...pageRef,
     type: z.string().trim().min(1).max(60).meta({ description: 'The section type, from list_components, for example "RichText" or "CardGrid". The page type must allow it (list_page_types).', examples: ['RichText'] }),
     props: z.record(z.string(), z.unknown()).default({}).meta({ description: 'The props for the new section, matching `props_schema` from list_components. Required props must be present.', examples: [{ content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] } }] }),
-    after_block_id: z.string().trim().max(40).optional().meta({ description: 'Put the new section after this section (its block_id). Give this or `index`; if neither, it goes at the end.' }),
-    index: z.number().int().min(0).max(100).optional().meta({ description: 'Position from the top, starting at 0.' }),
+    after_block_id: z.string().trim().max(40).optional().meta({ description: 'Put the new section after this top-level section (its block_id). Not a way into a column. Give this or `index`; if neither, it goes at the end.' }),
+    index: z.number().int().min(0).max(100).optional().meta({ description: 'Position from the top, starting at 0. Inside a column, this is the position in that column.' }),
+    column: z.number().int().min(0).max(3).optional().meta({ description: 'Left-to-right column index inside a Columns section. index is then the position in that column. Leave it out for a top-level section.' }),
+    parent_id: z.string().trim().min(1).max(40).optional().meta({ description: 'The Columns section this column belongs to, when the page has more than one. Its block_id.' }),
     change_id: changeId,
     reason,
   })
@@ -304,7 +306,9 @@ export const moveComponentInput = z
   .object({
     ...pageRef,
     block_id: z.string().trim().min(1).max(40).meta({ description: 'The section to move: its `block_id` from get_page.' }),
-    to_index: z.number().int().min(0).max(100).meta({ description: 'Where it should end up, from the top, starting at 0.' }),
+    to_index: z.number().int().min(0).max(100).meta({ description: 'Where it should end up, starting at 0. Inside a column, this is the position in that column.' }),
+    column: z.number().int().min(0).max(3).optional().meta({ description: 'Left-to-right column index to land in. Leave it out to land among the top-level sections.' }),
+    parent_id: z.string().trim().min(1).max(40).optional().meta({ description: 'The Columns section this column belongs to, when the page has more than one. Its block_id.' }),
     change_id: changeId,
     reason,
   })

@@ -41,6 +41,12 @@ function isRefused(type: string): type is RefusedChild {
   return (REFUSED_COLUMN_CHILDREN as readonly string[]).includes(type)
 }
 
+/** Why this type cannot sit in a column, or undefined when it can. */
+export function columnChildError(type: string): string | undefined {
+  if (!isRefused(type)) return undefined
+  return refusedMessage(type)
+}
+
 function refusedMessage(type: RefusedChild): string {
   switch (type) {
     case 'Columns':

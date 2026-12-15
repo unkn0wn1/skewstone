@@ -821,12 +821,12 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.addComponent(ctx, agent, input),
     doc: {
       summary: 'Add a section to a page.',
-      what: 'Adds a new section of the given type with the given props, after a section, at an index, or at the end.',
+      what: 'Adds a new section of the given type with the given props, after a section, at an index, or at the end. column is the left-to-right index inside a Columns section; index is then the position in that column.',
       useWhen: ['The person asks for a new block of content on an existing page.'],
       dontUseWhen: ['Adding a whole new page: create_page.', 'Adding words to an existing text section: insert_rich_text.', 'Building a whole new page: create_page.'],
       before: ['list_components for the type and props_schema.', 'list_page_types or get_page to check the page type allows the section.'],
       effect: DRAFT_EFFECT('Adds the section.'),
-      returns: `${CHANGE_RETURNS} \`result.sections_now\` lists section ids and types in order.`,
+      returns: `${CHANGE_RETURNS} \`result.sections_now\` lists each section in the tree. A section inside a column includes parent_id and column.`,
       example: { input: { path: '/about', type: 'RichText', props: { content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Our story starts in 1998.' }] }] } }, reason: 'The owner asked for a short story section.' }, note: 'Add a text section at the end.' },
     },
   }),
@@ -865,7 +865,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.moveComponent(ctx, agent, input),
     doc: {
       summary: 'Move a section up or down a page.',
-      what: 'Moves the section to a new position.',
+      what: 'Moves the section to a new position. column is the left-to-right index of the column it lands in; leave it out to land among the top-level sections.',
       useWhen: ['The person wants the order changed.'],
       dontUseWhen: ['You only need to move a section that is already in the right place.'],
       before: ['get_page for the block_id and the current order.'],

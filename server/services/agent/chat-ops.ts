@@ -81,7 +81,7 @@ function applyBound(ctx: ServiceCtx, principal: Principal, ops: Op[]) {
 // ---------------------------------------------------------------------------------------------------------------------
 // runChat handlers for registry content ops (OT draft; same applyPageOps as ChangeHandle.editPage)
 
-export function chatAddComponent(ctx: ServiceCtx, principal: Principal, input: { type: string; props?: Record<string, unknown>; after_block_id?: string; index?: number }) {
+export function chatAddComponent(ctx: ServiceCtx, principal: Principal, input: { type: string; props?: Record<string, unknown>; after_block_id?: string; index?: number; column?: number; parent_id?: string }) {
   if (!ctx.registry.has(input.type)) throw new AppError('validation_failed', `"${input.type}" is not a section type.`, [{ path: 'type', message: 'Unknown section type.' }])
   return applyBound(ctx, principal, [
     {
@@ -89,6 +89,8 @@ export function chatAddComponent(ctx: ServiceCtx, principal: Principal, input: {
       block: { type: input.type, props: withComponentDefaults(ctx, input.type, input.props ?? {}) },
       ...(input.after_block_id ? { afterBlockId: input.after_block_id } : {}),
       ...(input.index !== undefined ? { index: input.index } : {}),
+      ...(input.column !== undefined ? { column: input.column } : {}),
+      ...(input.parent_id ? { parentId: input.parent_id } : {}),
     },
   ])
 }
@@ -109,8 +111,8 @@ export function chatRemoveComponent(ctx: ServiceCtx, principal: Principal, input
   return applyBound(ctx, principal, [{ op: 'remove_block', blockId: input.block_id }])
 }
 
-export function chatMoveComponent(ctx: ServiceCtx, principal: Principal, input: { block_id: string; to_index: number }) {
-  return applyBound(ctx, principal, [{ op: 'move_block', blockId: input.block_id, toIndex: input.to_index }])
+export function chatMoveComponent(ctx: ServiceCtx, principal: Principal, input: { block_id: string; to_index: number; column?: number; parent_id?: string }) {
+  return applyBound(ctx, principal, [{ op: 'move_block', blockId: input.block_id, toIndex: input.to_index, ...(input.column !== undefined ? { column: input.column } : {}), ...(input.parent_id ? { parentId: input.parent_id } : {}) }])
 }
 
 export function chatSetPageDetails(
@@ -347,6 +349,8 @@ export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, se
           props: block.props ?? {},
           ...(typeof args.afterBlockId === 'string' ? { after_block_id: args.afterBlockId } : {}),
           ...(typeof args.index === 'number' ? { index: args.index } : {}),
+          ...(typeof args.column === 'number' ? { column: args.column } : {}),
+          ...(typeof args.parentId === 'string' ? { parent_id: args.parentId } : {}),
           reason: CHAT_REASON,
         },
       }
@@ -363,7 +367,7 @@ export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, se
         },
       }
     case 'move_block':
-      return { name, input: { page_id, block_id: args.blockId, to_index: args.toIndex, reason: CHAT_REASON } }
+      return { name, input: { page_id, block_id: args.blockId, to_index: args.toIndex, ...(typeof args.column === 'number' ? { column: args.column } : {}), ...(typeof args.parentId === 'string' ? { parent_id: args.parentId } : {}), reason: CHAT_REASON } }
     case 'remove_block':
       return { name, input: { page_id, block_id: args.blockId, reason: CHAT_REASON } }
     case 'set_meta':
