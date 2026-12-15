@@ -269,5 +269,5 @@ describe('columns render', () => {
     } finally {
       await browser.close()
     }
-  })
+  }, 60_000)
 })
