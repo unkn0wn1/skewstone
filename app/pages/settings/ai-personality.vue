@@ -1,37 +1,27 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import { SOUL_RAW_MAX, stripSoulComments } from '#shared/soul'
+import type { SoulView } from '../../composables/useAiPersonality'
+import { SOUL_RAW_MAX } from '#shared/soul'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 import SoulProposals from '../../components/settings/SoulProposals.vue'
 
 definePageMeta({ layout: 'builder' })
 
-interface SoulView {
-  text: string
-  defaultText: string
-  strippedLength: number
-  limit: number
-  rawLimit: number
-  isDefault: boolean
-}
-
-const loading = ref(true)
-const saving = ref(false)
-const error = ref('')
-const saved = ref('')
-const text = ref('')
-const savedText = ref('')
-const defaultText = ref('')
 const fullscreen = ref(false)
 const box = ref<HTMLTextAreaElement | null>(null)
 const proposals = ref<{ load: () => Promise<void> } | null>(null)
-
-const limit = ref(0)
-
-const counterText = computed(() => {
-  const seen = stripSoulComments(text.value).length.toLocaleString('en-GB')
-  return `${seen} of ${limit.value.toLocaleString('en-GB')} characters the AI sees (comments not counted)`
-})
+const {
+  loading,
+  saving,
+  error,
+  saved,
+  text,
+  savedText,
+  defaultText,
+  counterText,
+  apply: applyView,
+  load: loadView,
+  save: saveView,
+} = useAiPersonality()
 
 function grow() {
   const el = box.value
@@ -41,40 +31,16 @@ function grow() {
 }
 
 function apply(view: SoulView) {
-  text.value = view.text
-  savedText.value = view.text
-  defaultText.value = view.defaultText
-  limit.value = view.limit
+  applyView(view)
   void nextTick(grow)
 }
 
 async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    apply(await api<SoulView>('/settings/soul'))
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the personality.'
-  } finally {
-    loading.value = false
-    void nextTick(grow)
-  }
+  await loadView()
+  void nextTick(grow)
 }
 
-async function save() {
-  saving.value = true
-  error.value = ''
-  saved.value = ''
-  try {
-    apply(await api<SoulView>('/settings/soul', { method: 'PUT', body: { text: text.value } }))
-    saved.value = 'Saved.'
-    await proposals.value?.load()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save the personality.'
-  } finally {
-    saving.value = false
-  }
-}
+const save = () => saveView(() => proposals.value?.load())
 
 function reset() {
   text.value = defaultText.value
