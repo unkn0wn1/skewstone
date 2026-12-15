@@ -1,0 +1,71 @@
+import { ref } from 'vue'
+import { api, ApiError } from '../utils/api'
+import { CHANGE_STATUS_LABELS } from '../utils/agents'
+import type { PageOption, SitePartDetail, SitePartListItem } from '../utils/site-parts'
+import type { PageDoc } from '#shared/page'
+import type { PageDiff } from '#shared/diff'
+import type { MenuDoc, SitePartDoc, SitePartKind } from '#shared/site-parts'
+
+export interface PreviewItem {
+  type: 'page' | 'site_part'
+  id: string
+  title: string
+  path?: string
+  kind?: SitePartKind
+  created?: boolean
+  doc: PageDoc | SitePartDoc | null
+  hasBefore: boolean
+  diff?: PageDiff | null
+}
+
+export interface Preview {
+  change: {
+    id: string
+    title: string
+    status: keyof typeof CHANGE_STATUS_LABELS
+    reasonByAgent: string
+    tokenName: string
+    createdAt: string
+    publishedAt: string | null
+    undoOf: string | null
+    decision: { outcome?: string; reasons?: string[]; viaAlwaysAllow?: boolean } | null
+  }
+  mode: 'draft' | 'after_publish'
+  undoable: boolean
+  items: PreviewItem[]
+}
+
+export function useAgentChange(id: () => string) {
+  const data = ref<Preview | null>(null)
+  const loading = ref(true)
+  const error = ref('')
+  const menus = ref<Record<string, MenuDoc>>({})
+  const pages = ref<PageOption[]>([])
+
+  async function load() {
+    loading.value = true
+    error.value = ''
+    try {
+      data.value = await api<Preview>(`/agent/changes/${id()}/preview`)
+      if (data.value.items.some((i) => i.type === 'site_part')) {
+        const [pageData, partData] = await Promise.all([
+          api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'),
+          api<{ items: SitePartListItem[] }>('/site-parts'),
+        ])
+        pages.value = pageData.items
+        const loaded = await Promise.all(
+          partData.items
+            .filter((p) => p.kind === 'menu')
+            .map(async (p) => [p.key, (await api<SitePartDetail>(`/site-parts/${p.id}`)).doc as MenuDoc] as const),
+        )
+        menus.value = Object.fromEntries(loaded)
+      }
+    } catch (err) {
+      error.value = err instanceof ApiError ? err.message : 'Could not open this change.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return { data, loading, error, menus, pages, load }
+}
