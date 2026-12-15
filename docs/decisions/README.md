@@ -40,3 +40,4 @@ Short records of decisions that are locked in. Each has a status, the context, t
 | [0035](0035-one-policy-path-and-one-account-per-person.md) | One policy path in core; one account per person; install-level sign-in; the operator flag; site admins invite and disable on their own sites (supersedes parts of 0021). Companion notes on pluggable authentication | Accepted |
 | [0036](0036-agent-token-lifecycle.md) | A token is the person and can only be narrowed; 90-day expiry unless "never" is chosen at mint time; revoke; pause tokens minted by others when the owner becomes an operator | Accepted |
 | [0037](0037-mail-per-site.md) | Mail is per site, with an optional install-level mailer as the fallback (supersedes 0021's install-level mailer) | Accepted |
+| [0038](0038-audit-log.md) | The audit log is a first-class, append-only record (access changes, publishes, rollbacks and undos; channel and token id, never a secret) | Accepted |

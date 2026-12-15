@@ -80,7 +80,7 @@ The rule covers every op `invoke` can run: MCP/REST `OPERATIONS`, `CHAT_ONLY_OPE
 
 Spencer decided this on 15 December 2026. It narrows the promise in Context to what makes up the site, and it supersedes the Exemptions sentences that made `update_token` and `invite_user` snapshot-undoable. Credential exemptions already in Exemptions (password, TOTP reset, token create, rotate and revoke, and the rest of that list) stand. This amendment does not move mail setup or domains onto the list below.
 
-There is no separate audit ADR. Who did what is the `audit_events` row from `audit()` (`server/services/audit.ts`): actor, action, time and target. [ADR 0005](0005-rollback-and-approval.md), [ADR 0018](0018-agent-gateway.md) and [ADR 0021](0021-multisite.md) already require that record for publishes, token calls and operator actions. Draft ADR 0035 (PR #278, open, not accepted) describes a richer trail, including the channel and the token's id and name, never the secret, and the same operator-flag rule. This amendment does not depend on it.
+Who did what is [ADR 0038](0038-audit-log.md) (accepted 15 December 2026). The stored row is still the one `audit()` writes today (`server/services/audit.ts`): actor, action, time and target, until the follow-ups in 0038 land. [ADR 0005](0005-rollback-and-approval.md), [ADR 0018](0018-agent-gateway.md) and [ADR 0021](0021-multisite.md) already require that record for publishes, token calls and operator actions. [ADR 0035](0035-one-policy-path-and-one-account-per-person.md) and [ADR 0036](0036-agent-token-lifecycle.md) point here for the trail. This amendment does not depend on 0038 for the undo boundary.
 
 ### Undoable
 

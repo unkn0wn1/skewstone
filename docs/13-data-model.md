@@ -63,7 +63,7 @@ erDiagram
 | `redirects` | From path, to path, 301 or 302, source (`manual`, `slug_change`, `unpublish`) |
 | `releases` | Each publish or rollback: state, kind, manifest (exact version ids, bundle id), who, review, self-approved, error |
 | `jobs` | Background work: kind, payload, state, run at, attempts, lease, last error, result ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)) |
-| `audit_events` | Who (user, AI session or system) did what to which target, with details |
+| `audit_events` | Who did what to which target, with details. [ADR 0038](decisions/0038-audit-log.md) (proposed) is the record of what this table is for; the columns here are what is stored today |
 | `ai_sessions` | One AI task: user, task type, target type and id, state (`active`, `parked`, `ended`), model, token and cost totals |
 | `page_briefs` | A "New page with the assistant" interview: prompt, answers, plan, optional draft `page_id` / `template_id`, state (`interviewing`, `planned`, `built`) |
 | `ai_messages` | The messages and tool calls in a session |
