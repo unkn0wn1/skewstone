@@ -1,7 +1,7 @@
 // Inviting and changing users. The operator flag (ADR 0007) is god mode, so only an existing operator may set
 // or clear it (shared/roles.ts).
 import { and, eq } from 'drizzle-orm'
-import { NO_CONTENT_ROLE, type Role } from '../../shared/roles'
+import { atLeast, can, effectiveRole, NO_CONTENT_ROLE, type Role } from '../../shared/roles'
 import { users } from '../db/schema'
 import { accessOf, writeAccess } from './people-access'
 import { audit } from './audit'
@@ -86,9 +86,15 @@ export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: str
 }
 
 export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: UserPatch): void {
+  // One check for every caller. The builder, REST and MCP all reach this function; a door must not keep its own copy.
+  if (!can(actor, 'users.manage')) throw forbidden('You may not manage users.')
   const user = ctx.db.select().from(users).where(and(eq(users.id, id), eq(users.siteId, ctx.siteId))).get()
   if (!user) throw notFound('That user')
   const current = accessOf(ctx, id) ?? { role: 'none' as const, isOperator: false }
+  // The same ceiling as minting a token: the resulting role cannot sit above the caller's own level. An operator counts as an admin.
+  if (patch.role && patch.role !== NO_CONTENT_ROLE && !atLeast(effectiveRole(actor), patch.role)) {
+    throw forbidden('You cannot give someone a higher role than your own.')
+  }
   const changesOperator = patch.isOperator !== undefined && patch.isOperator !== current.isOperator
   const makesNone = patch.role === NO_CONTENT_ROLE && current.role !== NO_CONTENT_ROLE
   if ((changesOperator || makesNone) && !canGrantOperator(actor)) throw forbidden('Only an operator can change the operator setting.')
