@@ -1,54 +1,13 @@
 <script setup lang="ts">
 // Deleted pages. Restore undoes the delete_page change (ADR 0029), same as undo_change.
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })
 
-interface BinItem {
-  id: string
-  title: string
-  path: string | null
-  deletedAt: string
-}
-
 const { user } = useSession()
-const items = ref<BinItem[]>([])
-const loading = ref(true)
-const error = ref('')
-const notice = ref('')
-const restoring = ref<string | null>(null)
+const { items, loading, error, notice, restoring, load, restore } = usePagesBin()
 const allowed = computed(() => Boolean(user.value && can(user.value, 'page.restoreFromBin')))
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    items.value = (await api<{ items: BinItem[] }>('/pages/bin')).items
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load the bin.'
-  } finally {
-    loading.value = false
-  }
-}
-
-async function restore(item: BinItem) {
-  restoring.value = item.id
-  error.value = ''
-  notice.value = ''
-  try {
-    const result = await api<{ page: { id: string; path: string }; moved: boolean }>(`/pages/${item.id}/restore`, { method: 'POST', body: {} })
-    notice.value = result.moved
-      ? `“${item.title}” is back as a draft at ${result.page.path}, because its old address or parent was taken.`
-      : `“${item.title}” is back.`
-    items.value = items.value.filter((i) => i.id !== item.id)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not restore that page.'
-  } finally {
-    restoring.value = null
-  }
-}
 
 onMounted(load)
 </script>
