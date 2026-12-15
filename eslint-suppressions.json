@@ -42,14 +42,6 @@
       "count": 1
     }
   },
-  "app/components/media/CropDialog.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/components/media/MediaItemPanel.vue": {
     "boundaries/element-types": {
       "count": 1

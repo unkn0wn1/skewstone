@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { defaultCropRect, parseRatio, type CropRect } from '#shared/crop'
-import { api, ApiError } from '../../utils/api'
-import type { MediaDetails } from '../../utils/media'
 import { mediaFileUrl } from '../../utils/media'
 import BuilderSimpleModal from '../builder/SimpleModal.vue'
 
@@ -12,13 +10,17 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; approved: [cropId: string] }>()
 
-const error = ref('')
-const saving = ref(false)
-const details = ref<MediaDetails | null>(null)
 const rect = ref<CropRect>({ x: 0, y: 0, width: 16, height: 16 })
 const frame = ref<HTMLElement | null>(null)
 const display = ref({ width: 1, height: 1 })
 let drag: { mode: 'move' | 'resize'; startX: number; startY: number; origin: CropRect } | null = null
+
+const { error, saving, details, load: loadDetails, approve } = useMediaCrop(
+  () => props.mediaId,
+  () => props.ratio,
+  () => rect.value,
+  (cropId) => emit('approved', cropId),
+)
 
 const image = computed(() => details.value?.media)
 const src = computed(() => {
@@ -60,10 +62,10 @@ const computerPreview = computed(() => previewStyle(240))
 const phonePreview = computed(() => previewStyle(120))
 
 async function load() {
-  error.value = ''
+  await loadDetails()
+  const data = details.value
+  if (error.value || !data) return
   try {
-    const data = await api<MediaDetails>(`/media/${props.mediaId}`)
-    details.value = data
     const m = data.media
     if (!m.width || !m.height) throw new Error('This photo is still processing.')
     const existing = data.crops.find((c) => c.ratio === props.ratio)
@@ -73,7 +75,7 @@ async function load() {
     await nextTick()
     measure()
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not open this crop.'
+    error.value = err instanceof Error ? err.message : 'Could not open this crop.'
   }
 }
 
@@ -144,22 +146,6 @@ function stopDrag() {
   drag = null
   window.removeEventListener('mousemove', onDrag)
   window.removeEventListener('mouseup', stopDrag)
-}
-
-async function approve() {
-  saving.value = true
-  error.value = ''
-  try {
-    const result = await api<{ cropId: string }>(`/media/${props.mediaId}/crops`, {
-      method: 'POST',
-      body: { ratio: props.ratio, rect: rect.value },
-    })
-    emit('approved', result.cropId)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save that crop.'
-  } finally {
-    saving.value = false
-  }
 }
 
 onBeforeUnmount(stopDrag)
