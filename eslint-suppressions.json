@@ -1,10 +1,7 @@
 {
   "app/components/builder/AppShell.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 15
+      "count": 12
     }
   },
   "app/components/editor/EditorWorkspace.vue": {
