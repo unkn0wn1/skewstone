@@ -1,9 +1,9 @@
 # 0039: One core operations layer, thin clients
 
-- **Status:** Proposed
+- **Status:** Proposed. Spencer decided the shape of the core layer on 15 December 2026, about 09:58 ICT ([his decision](#spencers-decision-15-december-2026)). The record stays Proposed until he approves the pull request.
 - **Date:** 2026-12-15
 - **Builds on:** [0005](0005-rollback-and-approval.md) (access is the only rule), [0018](0018-agent-gateway.md) (one operation table), [0029](0029-every-write-undoable.md) (undo), [0033](0033-page-ot-stays-gui-only.md) (page OT stays GUI only), [0035](0035-one-policy-path-and-one-account-per-person.md) (the policy module), [0036](0036-agent-token-lifecycle.md) (token life), [0037](0037-mail-per-site.md) (mail) and [0038](0038-audit-log.md) (the audit log).
-- **Would supersede in part, if accepted:** the 11 December 2026 amendments of [0018](0018-agent-gateway.md) that give an operation its own GUI handler and input (`allowGui`, `runGui`, `guiInput`) or chat handler and input (`allowChat`, `runChat`, `chatInput`), and the rule there that GUI bodies stay camelCase and leave out `reason`. Nothing else in 0018.
+- **Would supersede in part, if accepted:** in [0018](0018-agent-gateway.md), the two HTTP doors (an agent REST API at `/agent/v1` beside the builder's `/api/v1`) and the rule that the agent door never reads a cookie, which becomes a rule for each request. Also the 11 December 2026 amendments that give an operation its own GUI handler and input (`allowGui`, `runGui`, `guiInput`) or chat handler and input (`allowChat`, `runChat`, `chatInput`), with the rule that GUI bodies stay camelCase and leave out `reason`. MCP stays as 0018 built it.
 - **Evidence:** [the December 2026 architecture review](../reviews/2026-12-architecture-review.md). Finding numbers below (F1 to F10) refer to it.
 
 ## Context
@@ -18,6 +18,17 @@ ADR 0005 says a person, the builder assistant and an agent token reach the same 
 The cause is structural. The registry gives each client its own handler, so each client's handler can decide. This record makes the operation the unit that decides, once, for every client.
 
 ## Decision
+
+### Spencer's decision (15 December 2026)
+
+1. **One core, one way in.** `invoke()` over one operation registry is the only entry point. It validates the input against the operation's schema, authorises the principal (ADR 0035's `authorise()`), executes, and writes undo or audit in the same transaction. Nothing else may reach a service that writes.
+2. **One REST API, generated from the registry.** One endpoint per operation, with the same body and the same error shape for every caller. It is the only HTTP API: the builder's `/api/v1` routes and the agent REST door merge into one router, and the GUI-specific handlers are deleted as each area moves.
+3. **The GUI, the CLI and any future app are REST clients.** The GUI sends exactly the bodies REST takes, in REST's casing (snake_case).
+4. **No separate agents API.** It would contradict ADR 0005, and it is the source of the drift the review measured.
+5. **MCP tools are generated from the same registry**, with the same names, schemas and rules. The MCP server runs inside the builder and calls `invoke()` directly with the token's principal. It makes no HTTP request to itself. A remote MCP server, if one is ever needed, is a REST client. The rule is one way in, whether or not there is a network hop.
+6. **Enforced by tests.** A test fails when a REST handler or an MCP tool does anything beyond decode, call `invoke()` and encode, and when any write path skips `invoke()`, kit apply and the CLI included.
+
+The sections below are the design that carries this out.
 
 The core tier is three things: operations, the policy module and the domain services. Every business decision is made there. The policy module decides who may, including the access invariants ADR 0035 lists (no site role on an operator, the last operator stays). An operation's code decides what happens and in what order. Domain services hold the rules about data (a live page is taken offline before it is binned; a page with pages inside it cannot be binned). Clients make no decision.
 
@@ -34,8 +45,8 @@ import type { AgentAction, AgentRule } from '../../../shared/agent/rules'
 import type { OperationDoc } from './doc'      // today's OperationDoc, unchanged
 import type { OperationUndo } from './undo'    // today's union: draft, snapshot or exempt (ADR 0029)
 
-/** The door a call came through. One list for rate limits, surfaces and audit (section 4 maps it to ADR 0038's channel). */
-export type Channel = 'gui' | 'chat' | 'rest' | 'mcp' | 'cli' | 'system'
+/** How a call arrived: a session cookie on the REST API (gui), a token on the REST API (rest), MCP, the assistant, or no person (system). Section 4 maps it to ADR 0038's channel. */
+export type Channel = 'gui' | 'chat' | 'rest' | 'mcp' | 'system'
 
 /** Who is calling. Only the policy module builds one (resolvePrincipal, ADR 0035). */
 export interface Principal {
@@ -140,7 +151,7 @@ export declare function capabilities(principal: Principal): ReadonlySet<string>
 // server/services/ops/invoke.ts
 export interface CallMeta { reason?: string; requestId?: string; idempotencyKey?: string }
 export declare function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown, meta?: CallMeta): unknown
-/** The typed form, for chat, the CLI and tests. The same pipeline. */
+/** The typed form, for the assistant, MCP, bootstrap tools and tests. The same pipeline. */
 export declare function call<I extends z.ZodType, O>(ctx: ServiceCtx, principal: Principal, op: Operation<I, O>, input: z.input<I>, meta?: CallMeta): O | Promise<O>
 ```
 
@@ -149,13 +160,12 @@ When two clients need different inputs, they are two operations, both on every d
 ### 2. `invoke()` is the only pipeline
 
 1. Find the operation by name or alias. If it is unknown, or not on the surface of `principal.channel`, the answer is `not_found`.
-2. Call `authorise(ctx, principal, op)` before reading the input. It checks that the identity is active and has a membership (or is an operator), then narrowing (a read-only token on a write, unscoped deny rules, the site list, pause, the token's rate budget, chat focus), then the operator flag, then the ladder. A refusal stops here, so a caller without the right learns nothing about the input or the target.
-3. Parse `raw` with `op.input`. Failure is `validation_failed`.
-4. Call `authorise(ctx, principal, op, input)` for the target rules. Invariants apply to operators too.
-5. A read runs `execute`. A write runs in one transaction: capture the snapshot (snapshot undo), run `execute` (or `commit`, after `prepare` has finished outside the transaction), record undo, and write the audit row from `ctx.call` and `op.audit`.
-6. Apply `redact` for the channel and return the result. The adapter frames it.
+2. Validate `raw` against `op.input`. Failure is `validation_failed`.
+3. Call `authorise(ctx, principal, op, input)`, in ADR 0035's order: the identity is active and has a membership (or is an operator); narrowing (a read-only token on a write, deny rules, the site list, pause, the token's rate budget, chat focus); the access invariants, which bind operators too; the operator flag; the ladder; the target rules. A refusal comes before any lookup or write, so a refused caller learns nothing about the target.
+4. A read runs `execute`. A write runs in one transaction: capture the snapshot (snapshot undo), run `execute` (or `commit`, after `prepare` has finished outside the transaction), record undo, and write the audit row from `ctx.call` and `op.audit`.
+5. Apply `redact` for the channel and return the result. The adapter encodes it.
 
-Today's token-only steps (read-only tokens, rate limits, deny rules, auto-pause after blocked calls) move into steps 2 and 4 as narrowing. They apply to every channel that carries that narrowing. The GUI and chat get the same order with no narrowing, or with chat focus.
+Today's token-only steps (read-only tokens, rate limits, deny rules, auto-pause after blocked calls) move into step 3 as narrowing. They apply to every channel that carries that narrowing. The GUI and the assistant get the same steps with no narrowing, or with chat focus.
 
 ### 3. The principal and the policy module
 
@@ -165,21 +175,23 @@ This is ADR 0035's module, with no second one. `resolvePrincipal` merges the two
 
 `invoke()` gives the operation `ctx.call`: the operation name, the principal (with its channel and token), the reason and a request id. `audit()` reads the channel, token, operation and reason from it, so every row written during a call carries them without each service passing them. `ActingAs` loses `agent` and `aiSessionId`. `Via`, `viaOf`, `PrincipalVia` and the audit `actorType` become the one `Channel`.
 
-`Channel` names the door. ADR 0038's channel names the credential, and the audit row derives it from the call: `gui` stays `gui`, `chat` becomes `ai`, `rest` and `mcp` become `token` (or `oauth` for an external login, as in the ADR 0035 notes), and `system` stays `system`. The door itself goes in the row's details. A CLI run as a named operator has no ADR 0038 value today, because `system` there has no person. This record proposes adding `cli` to ADR 0038's list.
+ADR 0038's channel names the credential, and the audit row derives it from the call: `gui` stays `gui`, `chat` becomes `ai`, `rest` and `mcp` become `token` (or `oauth` for an external login, as in the ADR 0035 notes), and `system` stays `system`. The door itself goes in the row's details. The CLI signs in with a token, so its calls are `token` rows.
 
 ### 5. Clients are adapters
 
-| Client | Authenticates with | Principal | It may | It may not |
+| Adapter | How it reaches `invoke()` | Principal | It may | It may not |
 | --- | --- | --- | --- | --- |
-| GUI (`/api/v1`) | session cookie and the CSRF origin check | `resolvePrincipal(…, 'gui')` | turn a multipart body into bytes; put URL parameters into the input | declare a schema for business fields; call `can()`; read a role or the operator flag; touch the database; pick defaults |
-| REST (`/agent/v1`) | bearer token | `resolvePrincipal(…, 'rest', [token])` | route by the operation's `method` and `path` | the same |
-| MCP (`/agent/mcp`) | bearer token | `resolvePrincipal(…, 'mcp', [token])` | frame JSON-RPC; build `tools/list` and `list_ops` from `capabilities()`; add the untrusted-content notice | the same |
-| Chat | session and assistant session | `resolvePrincipal(…, 'chat', [chat_focus])` | resolve aliases from the operations; fill the bound target's id from the session | the same |
-| CLI | an operator named on the command line, or `system` | `resolvePrincipal(…, 'cli')` | read arguments and files | call services directly, except the bootstrap and offline tools on its allowlist (seed, install, backup restore, demo golden) |
-| Jobs | – | `system` | run internal effects, such as the publish job, as services | offer a way into an operation that skips `invoke()` |
-| Browser (`app/`) | – | – | render; show controls from `capabilities` and from each item's `affordances` | import `can`; read the operator flag to decide |
+| The REST API (the one HTTP router) | one generic handler: an endpoint per operation, from the operation's `method` and `path` | from a bearer token, or from the session cookie with the CSRF origin check; never both on one request | decode JSON or a multipart body and URL parameters into the input; encode the result or the error | declare a schema for business fields; call `can()`; read a role or the operator flag; touch the database; pick defaults |
+| MCP (`/agent/mcp`) | in process, with tools generated from the registry | `resolvePrincipal(…, 'mcp', [token])` | frame JSON-RPC; build `tools/list` and `list_ops` from `capabilities()`; add the untrusted-content notice | the same, and make an HTTP request to the builder |
+| The builder assistant | in process | `resolvePrincipal(…, 'chat', [chat_focus])` | resolve aliases from the operations; fill the bound target's id from the session | the same |
+| Bootstrap tools (install, seed, demo golden) | in process, with the `system` principal | `system` | build a database before the builder runs | write through a service directly |
+| Jobs | – | `system` | run effects an operation queued, such as the publish job, as services | offer a way into an operation that skips `invoke()` |
 
-There is one wire format: the GUI sends the same snake_case JSON as REST and MCP. Read results carry `affordances` for rules about one item, computed in the core. For example, a page reports `{ take_offline: true, delete: { ok: false, why: 'Take it offline first.' } }`, so the browser can say why without deciding.
+Everything else is a REST client. The GUI (`app/`) calls the REST API with its session, renders, and shows controls from `capabilities` and from each item's `affordances`. It never imports `can` or reads the operator flag to decide. The CLI and any future app call the same API with a token. File-level tools that call no service, such as backup restore and the migrations, run with the builder stopped and stay on an allowlist.
+
+The only other HTTP endpoints are transport the registry cannot carry: sign-in and its steps, binary file streaming, OAuth callbacks, the assistant's event stream and health (today's `server/api/v1/ALLOWLIST.md`). The MCP endpoint is MCP, not a second API.
+
+There is one wire format, REST's: every caller sends the same snake_case JSON. Read results carry `affordances` for rules about one item, computed in the core. For example, a page reports `{ take_offline: true, delete: { ok: false, why: 'Take it offline first.' } }`, so the browser can say why without deciding.
 
 ### 6. Module layout
 
@@ -193,8 +205,8 @@ server/services/tokens/               ADR 0036: mint, expiry, revoke, pause on p
 server/services/mail/                 ADR 0037: the site's mailer, then the install's
 server/services/audit/                ADR 0038: audit(), the field allowlist, retention
 server/services/*.ts                  domain services: rules about data and storage. No can(), no operator flag, no client code
-server/adapters/{http,mcp,chat,cli}/  transport code. The Nitro files in server/api and server/routes call it
-app/                                  renders; reads capabilities and affordances
+server/adapters/{rest,mcp,chat}/      transport code. The Nitro files in server/api and server/routes call it
+app/, scripts/                        REST clients; scripts/ keeps a short allowlist of bootstrap and file-level tools
 ```
 
 `server/services/agent/` holds the registry today, mixed with token code, GUI handlers and door plumbing. Its files move as each area is rewritten. There is no rename-only pull request.
@@ -203,13 +215,14 @@ app/                                  renders; reads capabilities and affordance
 
 | Rule | Check | Where |
 | --- | --- | --- |
-| `invoke()` authorises every call | Every operation, called by a principal without its right on every door it is on, returns `forbidden` before any parse, lookup or write | `tests/architecture/role-matrix.test.ts` |
+| `invoke()` authorises every call | Every operation, called by a principal without its right on every door it is on, returns `forbidden` before any lookup or write | `tests/architecture/role-matrix.test.ts` |
 | The same answer on every door | Every operation, for a publisher, an editor, an admin and an operator (a person and a token of each), gives the same allow or deny on every door it is on, and agrees with `capabilities()` on rights that do not depend on the target | the same file |
 | One definition per operation | A registry walk: one input schema, one `execute` (or `prepare` and `commit`), a declared `right`; writes declare `undo` and `audit`; a surface limit names an ADR; each documented example parses | `tests/architecture/registry.test.ts` |
 | Only the policy module decides | Only `server/services/policy/**` imports `can`, `canOnSite` or `ACTIONS`, or reads `isOperator`, `platform_operator`, `operator` or `storedRole` in a condition | `tests/architecture/boundaries.test.ts` |
-| Adapters are transport | `server/api/**`, `server/routes/**`, `server/middleware/**`, `server/adapters/**` and `app/**` import nothing from `server/db/**`, `drizzle-orm` or the domain services, call no `.prepare(`, and import `zod` only for transport envelopes on the allowlist | the same file |
+| One HTTP API | The only route files under `server/api/**` and `server/routes/**` are the generated REST router, the MCP endpoint and the transport allowlist | the same file |
+| REST handlers and MCP tools only decode, call and encode | The REST router and the MCP tool handler call `invoke()` once per request. They, `server/middleware/**`, `server/adapters/**` and `app/**` import nothing from `server/db/**`, `drizzle-orm` or the domain services, call no `.prepare(`, and import `zod` only for transport envelopes | the same file |
+| No write path skips `invoke()` | Code outside `server/services/**` imports nothing from it but `server/services/ops`. `scripts/**` imports nothing from the server except the bootstrap tools and the file-level allowlist. Kit apply (`server/services/kits/apply.ts`) composes operations through `invoke()` and imports no service that writes | the same file |
 | One audit writer | Only `server/services/audit/**` inserts into `audit_events` (ADR 0038) | the same file |
-| Scripts go through `invoke()` | `scripts/**` imports only `server/services/ops`, except the allowlist | the same file |
 
 Today's offenders are listed in each test with their count, and the count may only go down. `tests/api-v1-thin-adapters.test.ts` folds into the boundaries test. No lint tool is added: the repository already enforces its rules with tests that read the source.
 
@@ -234,23 +247,27 @@ Today's offenders are listed in each test with their count, and the count may on
 
 **E. Replace the registry with tRPC or OpenAPI code generation.** End-to-end types would remove the casts. But the registry already generates the OpenAPI file, MCP `tools/list` and the tool reference, and MCP needs guidance per tool (when to use it, when not, hints) that those tools do not model. A typed `defineOperation` and `call()` give the same type safety without a rewrite.
 
+**F. A separate agents API.** A REST API for agents beside the builder's, as `/agent/v1` is today. Two APIs grow two sets of handlers and two input shapes for one operation, which is the second rulebook ADR 0005 rules out. The review measured what that produces: 123 operations with two or more schemas, the `update_user` check on one door only, and the alert address hidden on one route but not the other (F1, F3, F4).
+
+**G. MCP calling the builder's own REST API over HTTP.** The MCP server would be a REST client of the process it runs in. That adds a network hop, a second encoding and a second sign-in to a call that never leaves the process, and the token would have to be sent again or replaced by an internal credential. It buys nothing the rule needs: the one way in is `invoke()`, and an in-process call already goes through it. A remote MCP server, if one is ever needed, is a REST client.
+
 ## Consequences
 
 - **Good.** One place decides. One schema per operation. One audit row per write. Undo is recorded with the write. A new operation cannot ship without a right, an undo kind and an audit record. The browser shows only what the server allows. Agents see fewer tools, because the six twin reads merge.
-- **Cost.** About twenty pull requests (the review's plan), with ADR 0035 to 0038 steps between them. The GUI changes its request bodies to snake_case. `docs/14-api.md` is rewritten. Twin tools leave MCP after one release with aliases, which breaks an agent that calls a twin by its old name after that release.
-- **Risk.** A handler that allowed more than its declared right starts refusing when the gate lands (PR 4). The role matrix lists every such case first. The content area is the largest change.
+- **Cost.** About twenty pull requests (the review's plan), with ADR 0035 to 0038 steps between them. The GUI changes its request bodies to snake_case and its paths to the registry's. About 135 builder route files go. `docs/14-api.md` and the gateway REST docs become one REST reference. Callers of `/agent/v1` and of the twin tools move to the new paths and names, so an alias period is needed (open question 2).
+- **Risk.** A handler that allowed more than its declared right starts refusing when the gate lands (PR 4). The role matrix lists every such case first. Merging the routers moves where bearer calls arrive, which touches the Cloudflare Access bypass (open question 2). The content area is the largest change.
 - **Agent context.** The core `tools/list` is unchanged. Merging twins makes the full tool list shorter. The 128k budget test stays.
 
 ## Migration
 
-The review's [PR plan](../reviews/2026-12-architecture-review.md#pr-plan) is the order. In short: close the `update_user` hole; delete dead code; add the role matrix; make `invoke()` call `authorise()`; add the boundary ratchets; add the call context; put the write, undo and audit in one transaction; implement ADR 0038; then rewrite one area at a time, people and access first and content last, with ADR 0035 steps 3 to 5, ADR 0036 and ADR 0037 between them; then capabilities in the browser and the CLI through `invoke()`. One router for both HTTP doors, and idempotency keys, are optional at the end.
+The review's [PR plan](../reviews/2026-12-architecture-review.md#pr-plan) is the order. In short: close the `update_user` hole (#288); delete dead code; add the role matrix; make `invoke()` call `authorise()`; add the boundary ratchets; add the call context; put the write, undo and audit in one transaction; implement ADR 0038; merge the two HTTP routers into the one REST API; then rewrite one area at a time, people and access first and content last, deleting each area's GUI routes and handlers, with ADR 0035 steps 3 to 5, ADR 0036 and ADR 0037 between them; then capabilities in the browser, kit apply through `invoke()`, the CLI as a REST client, and retiring the old paths. Idempotency keys are optional at the end.
 
 ## Open questions for Spencer
 
-1. **Wire format.** Should the GUI send the same snake_case bodies as REST and MCP (recommended), or keep camelCase through a codec generated from the one schema?
-2. **One router.** After the area pull requests, should `/api/v1` and `/agent/v1` route from the registry and drop about 135 route files (recommended), or keep the thin routes?
-3. **Alt text at upload.** Require it on every door (today's agent rule) or on none (today's GUI rule)? Either way there is one rule.
-4. **Twin tools.** Remove the GUI-shaped twins from MCP after one release with aliases (recommended), or keep both?
-5. **Assistant tasks.** Build the Page types and Brand panels ADR 0012 promises, or drop the four task types nothing opens and amend ADR 0012?
-6. **Missing screens.** Build Memory, notifications and forgot password in the GUI, or remove the routes and correct the chat text?
-7. **Idempotency keys.** Add them for create, mint, invite and publish (plan PR 20), or not at all?
+Spencer's decision settled the wire format (REST's snake_case for every caller), the router merge (one REST API, the only HTTP API), and the GUI-shaped twin tools (the GUI uses the same operations, so the twins merge). These remain:
+
+1. **Alt text at upload.** Require it on every door (today's agent rule) or on none (today's GUI rule)? Either way there is one rule.
+2. **The one API's address, aliases and Cloudflare Access.** Recommended: the registry paths under `/api/v1` (and `/api/v1/s/<slug>/` for other sites), with the `/agent/v1` paths and the retired twin tool names kept as aliases for one release. Bearer callers cannot pass Cloudflare Access, so the API path needs the bypass `/agent/*` has today (`server/middleware/00.access.ts`). Browser calls then rest on the session cookie, the CSRF origin check and two-factor sign-in, as on an install without Access (ADR 0007). The other choice is a hostname of its own for the API, which ADR 0018 already allows for the gateway.
+3. **Assistant tasks.** Build the Page types and Brand panels ADR 0012 promises, or drop the four task types nothing opens and amend ADR 0012?
+4. **Missing screens.** Build Memory, notifications and forgot password in the GUI, or remove the routes and correct the chat text?
+5. **Idempotency keys.** Add them for create, mint, invite and publish (plan PR 22), or not at all?
