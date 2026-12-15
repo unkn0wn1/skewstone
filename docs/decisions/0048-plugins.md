@@ -12,6 +12,12 @@ The `site/` layer in [0006](0006-site-layer.md) was another extension path. It w
 
 The public demo's plugin locks are [0049](0049-demo.md).
 
+## Today and target
+
+**Today.** Install and signature checks are in `server/services/plugins/install.ts` and `tests/plugins-signature.test.ts`. The server does not run package code.
+
+**Target.** The same rule. The handler rewrite is plan PR 13 on PR #287. A test that package code is never executed is still to write.
+
 ## Consequences
 
 - `tests/plugins-signature.test.ts` is the gate for signatures.

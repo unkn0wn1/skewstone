@@ -1,1 +1,1 @@
-- **Architecture review.** Twelve Proposed records, one per theme, plus a verdict for every older ADR. `ARCHITECTURE.md` is the map. Nothing old is rewritten or deleted here; status lines and the docs cut are the follow-up.
+- **Architecture review.** Twelve Proposed records, one per theme, plus a verdict for every older ADR. ADR 0042 states ADR 0039 in full. `ARCHITECTURE.md` is the map, split into what is built and what is decided. Nothing old is rewritten or deleted here; status lines and the docs cut are the follow-up.

@@ -30,7 +30,7 @@ The duplicate detector is [jscpd](https://github.com/kucherenko/jscpd), which is
 
 ### KISS
 
-The fewest parts that do the job. SQLite and a `jobs` table, not a second database and not a queue service ([ADR 0051](docs/decisions/0051-stack-and-dependencies.md), `server/services/jobs.ts`). No Varnish ([ADR 0041](docs/decisions/0041-static-output-and-publishing.md); nothing under `deploy/` mentions Varnish). No Gissen, Page Composer or Puck dependency (ADR 0051). One `invoke()`, not a handler per client ([ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md)). The dependency ban and the jobs-table check are still to write. The nginx test already covers the no-Varnish config (`tests/skewstone-nginx.test.ts`).
+The fewest parts that do the job. SQLite and a `jobs` table, not a second database and not a queue service ([ADR 0051](docs/decisions/0051-stack-and-dependencies.md), `server/services/jobs.ts`). No Varnish ([ADR 0041](docs/decisions/0041-static-output-and-publishing.md); nothing under `deploy/` mentions Varnish). No Gissen, Page Composer or Puck dependency (ADR 0051). One `invoke()`, not a handler per client ([ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md)). **Today** the nginx test covers the shipped config (`tests/skewstone-nginx.test.ts`) and jobs are the table in `server/services/jobs.ts`. **Target** the dependency ban and the "no second queue" check, and `invoke()` as the only door (0042, plan PR 4 on PR #287).
 
 ### Separation of concerns
 
@@ -41,13 +41,15 @@ Four layers, and imports point inward only:
 3. **Core** (`server/services/`, `shared/`) decides and applies the rules.
 4. **Storage** (`server/db/`) is the schema and the migrations.
 
-`tests/server-no-app-imports.test.ts` already stops `server/` and `shared/` importing `app/`. The other direction is not held: `invoke()` does not authorise (`server/services/agent/operations.ts` parses and dispatches; it does not call `can()`), and there is no `server/services/policy/` directory. ADR 0042's boundary test, and ADR 0040's rights ratchet, are the checks that close this. Until they exist, do not add a new `can()` or a new read of the operator flag outside `shared/roles.ts`.
+**Today.** `tests/server-no-app-imports.test.ts` stops `server/` and `shared/` importing `app/`. The other direction is not held. `invoke()` at `server/services/agent/operations.ts:2222` does not authorise on any path. There is no `server/services/policy/`. `update_user` is the one write #289 fixed in the service: `updateUser` (`server/services/users.ts:89-90`) checks `users.manage` for every caller. Until the boundary test exists, do not add a new `can()` or a new read of the operator flag outside `shared/roles.ts`.
+
+**Target.** Imports point inward, and only the policy module decides a right. Adapters decode, call `invoke()` and encode. That is ADR 0042, plan PRs 4 and 5 on PR #287.
 
 ### Single responsibility
 
-One operation does one thing: one input schema, one right, one execute, one undo kind, one audit record. Clients differ by transport only. That is ADR 0042. It is not how the registry works today: `invoke()` still branches for the GUI, for chat and for a token and runs a different function for each. Page editing in the browser stays on the three GUI-only ops (`GUI_ONLY_OPERATIONS`). That exception is the one allowed second path, and it is named.
+**Today.** `invoke()` branches for the GUI, for chat and for a token (`operations.ts:2226`, `:2236`, `:2250`) and runs a different function for each. Page editing in the browser stays on the three GUI-only ops (`GUI_ONLY_OPERATIONS` at `operations.ts:1987`).
 
-The check, when ADR 0042 is accepted, is the registry boundary test that record names. ADR 0040's parity ratchet is the gate that a new operation cannot skip a door.
+**Target.** One operation does one thing: one input schema, one right, one execute, one undo kind, one audit record. Clients differ by transport only. The three GUI-only ops stay, as a surface limit that names ADR 0033. The registry test and the role matrix are ADR 0042, plan PRs 3 and 4.
 
 ### Small files
 
@@ -68,52 +70,100 @@ A file does one job and stays short enough to read in one sitting.
 
 ## Themes
 
-Each theme is one live ADR. The link is the rule. This section is the map.
+Each theme is one live ADR. **Today** is what the code does, with a citation. **Target** is decided and not built, with the pull request in the [plan on PR #287](https://github.com/unkn0wn1/skewstone/blob/branch/architecture-review-core-layer-2031/docs/reviews/2026-12-architecture-review.md#pr-plan) that delivers it. ADR 0040's own file is on PR #290 and is not edited here. Its today and target are in the delivery theme.
 
 ### Static output and publishing
 
-[ADR 0041](docs/decisions/0041-static-output-and-publishing.md). Publish writes HTML, CSS and media into a release directory and switches a symlink. nginx serves the files. Changed pages are rendered with Vue; the rest are hard-linked. There is no Vite compile step. Renditions are made at upload. No Varnish. Cloudflare is recommended, not required.
+[ADR 0041](docs/decisions/0041-static-output-and-publishing.md).
+
+**Today.** Publish writes the changed pages with Vue, hard-links the rest, and switches a symlink (`server/services/publish.ts`, `server/services/release.ts`). nginx serves the files. Renditions are made at upload. No Varnish. Cloudflare is recommended. There is no Vite compile step.
+
+**Target.** The same rules. One alt-text rule for every caller is open question 1 of ADR 0042, decided in plan PR 15.
 
 ### One core and AI parity
 
-[ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md). One registry, one `invoke()`, one REST API, MCP in process. The code still has two HTTP doors and a branch per client, and `invoke()` does not authorise. Page OT stays GUI-only.
+[ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md). That record states 0039 in full. The short form:
+
+**Today.** `invoke()` (`operations.ts:2222`) authorises nothing on any path. It branches for the GUI, chat and a token. Two HTTP APIs are mounted, `/api/v1` and `/agent/v1`. MCP is JSON-RPC in process at `/agent/mcp`. Kit apply and jobs call services directly. `update_user` checks `users.manage` in the service (#289). An assistant session is bound to one target and that task's tools (`checkToolCall` in `shared/ai-tasks.ts`). No operation requires a person to confirm before it runs. Content edits are drafts until publish, and publish follows the role, for a person and a token alike.
+
+**Target.** `invoke(op, input, principal)` is the only way in, for the GUI, REST, MCP, the CLI, jobs and kit apply. It calls `authorise()` for every operation (plan PR 4) and the role-matrix test fails CI when a check is missing (plan PR 3). One REST API, generated from the registry, is the only HTTP API (plan PR 8). It serves a bearer token or a session, never both, with snake_case bodies. MCP is JSON-RPC over HTTP or stdio at `/mcp` and calls `invoke()` in process. It never calls our own REST API over HTTP. Transport endpoints are sign-in, file streaming, OAuth callbacks, the assistant event stream and health. The six twin reads merge. Undo and audit are written in the same transaction as the write (plan PR 7). Install, seed and the demo golden call `invoke()` as the system principal (plan PR 20). There is no separate agents API, and MCP does not call our REST API over HTTP. There is no AI-only rulebook.
 
 ### Access, roles and tokens
 
-[ADR 0043](docs/decisions/0043-access-roles-and-tokens.md). The role of the person is the only allow rule. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen at mint time, and may only be narrowed. Preview links are read-only, on a separate host, pinned, off by default, and follow the same role checks. `authorise()` and the promotion pause are not in the code.
+[ADR 0043](docs/decisions/0043-access-roles-and-tokens.md).
+
+**Today.** The role of the person is the allow rule, implemented as `can()` scattered through services. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen, and may only be narrowed. Preview links are read-only, on a separate host, pinned, off by default, and follow the same role checks. There is no `authorise()` and no promotion pause.
+
+**Target.** `authorise()` inside `invoke()` is the one decision (0042, plan PR 4). The pause when an owner becomes an operator is the ADR 0036 step after plan PR 10.
 
 ### Undo and audit
 
-[ADR 0044](docs/decisions/0044-undo-and-audit.md). Undo covers site content. Access changes are audited, not undoable. The declaration test exists. The append-only triggers do not. Four call sites still insert their own audit SQL.
+[ADR 0044](docs/decisions/0044-undo-and-audit.md).
+
+**Today.** Undo covers site content. Access changes are audited, not undoable. `tests/agent-undo-policy.test.ts` checks the declaration. `audit()` exists. Four call sites still insert their own SQL. Triggers that refuse update and delete are not in the tree.
+
+**Target.** The write, the undo record and the audit row are one transaction (0042, plan PR 7). Append-only triggers and one writer are the ADR 0038 step in that plan.
 
 ### Mail
 
-[ADR 0045](docs/decisions/0045-mail.md). The transport is the Gmail API, behind `Mailer`, with a file outbox. Which mailbox sends is per site, with an install mailer as the fallback. The fallback is not built.
+[ADR 0045](docs/decisions/0045-mail.md).
+
+**Today.** The transport is the Gmail API, behind `Mailer`, with a file outbox. `resolveMailer` picks the outbox, then Gmail, then nothing.
+
+**Target.** Mail is per site, with an install mailer as the fallback. The ADR 0037 step in the plan, after plan PR 11. The transport stays Gmail.
 
 ### Multisite, install and backups
 
-[ADR 0046](docs/decisions/0046-multisite-install-and-backups.md). One install, many sites, one SQLite file each, plus `install.db`. Backups copy the install and every site, with checksums. skewstone.com is still its own install. That is unfinished work, not a live rule.
+[ADR 0046](docs/decisions/0046-multisite-install-and-backups.md).
+
+**Today.** One install, many sites, one SQLite file each, plus `install.db`. Backups copy the install and every site, with checksums. skewstone.com is still its own install.
+
+**Target.** The constitution and the backup rule are built. Moving skewstone.com is unfinished work, not a rule.
 
 ### Content model
 
-[ADR 0047](docs/decisions/0047-content-model.md). Versioned blocks, Zod props, JSON rich text, page types as data. Custom CSS is sanitised and prefixed. The right follows edit, not an admin-only gate.
+[ADR 0047](docs/decisions/0047-content-model.md).
+
+**Today.** Versioned blocks, Zod props, JSON rich text, page types as data. Custom CSS is sanitised and prefixed. The right follows edit.
+
+**Target.** The model stays. Callers reach it only through `invoke()` (0042, plan PRs 12 and 16).
 
 ### Plugins
 
-[ADR 0048](docs/decisions/0048-plugins.md). A manifest, templates, CSS and assets. No server-side package code. Official packages are signed. No public marketplace. The `site/` layer was never built and is retired.
+[ADR 0048](docs/decisions/0048-plugins.md).
+
+**Today.** A manifest, templates, CSS and assets. No server-side package code. Official packages are signed. No public marketplace. The `site/` layer was never built.
+
+**Target.** The same rule. Plan PR 13 rewrites the plugin handlers onto one schema. A test that package code never runs is still to write.
 
 ### Demo
 
-[ADR 0049](docs/decisions/0049-demo.md). One sandbox per visitor. Reset touches that copy only. The agent door answers only on the configured private host, and a token names its sandbox.
+[ADR 0049](docs/decisions/0049-demo.md).
+
+**Today.** One sandbox per visitor. Reset is of that copy. The agent door answers only on the configured private host, and a token names its sandbox.
+
+**Target.** The same sandbox. The demo golden calls `invoke()` as the system principal (0042, plan PR 20). A check that reset touches only the caller is still to write.
 
 ### Liquid glass
 
-[ADR 0050](docs/decisions/0050-liquid-glass.md). Vendored. One builder showcase page. On a published site, a per-site toggle, hooks in the markup, one injected runtime. Off is byte-identical.
+[ADR 0050](docs/decisions/0050-liquid-glass.md).
+
+**Today.** Vendored. One builder showcase page. On a published site, a per-site toggle, hooks in the markup, one injected runtime. Off is byte-identical (`tests/glass.test.ts`).
+
+**Target.** The same. This theme is built.
 
 ### Stack and dependencies
 
-[ADR 0051](docs/decisions/0051-stack-and-dependencies.md). Nuxt 4, SQLite, a jobs table. First-party Vue editor. No Gissen, Page Composer or Puck. Named tracking, with a raw head snippet only when custom code is turned on. Sign in with xAI is off unless the flag is set.
+[ADR 0051](docs/decisions/0051-stack-and-dependencies.md).
+
+**Today.** Nuxt 4, SQLite, a jobs table. First-party Vue editor. Named tracking, with a raw head snippet only when custom code is on. Sign in with xAI is off unless the flag is set.
+
+**Target.** The same stack. The dependency ban and the no-second-queue check are still to write. Jobs through `invoke()` as the system principal are 0042, not a second queue.
 
 ### Delivery
 
-[ADR 0040](https://github.com/unkn0wn1/skewstone/pull/290) (Proposed). CI on GitHub-hosted runners is the gate. Husky runs the same checks and is not the gate by itself. An accepted ADR names the test that keeps it, or says why no test can. Content installs are upgraded, not rebuilt from empty. Migrations stay readable by the previous release. Staging and the upgrade script are not built. Gates attach to the twelve live records only. The count is in the review.
+[ADR 0040](https://github.com/unkn0wn1/skewstone/pull/290) (Proposed). The file is on that pull request.
+
+**Today.** Five jobs in `.github/workflows/ci.yml`. No Husky, no `scripts/checks/`, no ESLint config.
+
+**Target.** CI on GitHub-hosted runners is the gate. Husky runs the same checks and is not the gate by itself. An accepted ADR names the test that keeps it. Content installs are upgraded, not rebuilt from empty. Migrations stay readable by the previous release. Staging and the upgrade script are not built. Gates attach to the twelve live records only. The count is in the review.

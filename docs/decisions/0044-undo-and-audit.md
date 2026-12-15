@@ -16,6 +16,12 @@ The audit log is append-only. One writer. A fixed set of fields. Channel and tok
 
 What runs today is `audit()` in `server/services/audit.ts`. The triggers that refuse update and delete are not in `server/db/`. Four call sites still insert their own SQL: `server/services/sign-in.ts`, `server/services/multisite/sites.ts`, `server/services/multisite/site-templates.ts` and `server/services/multisite/import.ts`.
 
+## Today and target
+
+**Today.** `tests/agent-undo-policy.test.ts` checks the declaration. `audit()` in `server/services/audit.ts` is the writer most calls use. The four raw inserts remain. There are no append-only triggers. Undo is not in the same transaction as every write.
+
+**Target.** Undo and the audit row are written in the write's transaction ([0042](0042-one-core-and-ai-parity.md), plan PR 7). The triggers, the field allowlist and a single writer are the ADR 0038 step in that plan.
+
 ## Consequences
 
 - The declaration test is the gate for undo.

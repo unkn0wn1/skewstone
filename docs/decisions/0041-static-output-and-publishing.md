@@ -16,6 +16,12 @@ No Varnish. Cloudflare is recommended, not required. Caddy is the path without i
 
 There is no approver queue. Whoever may edit a thing may publish it. That rule lives in [0043](0043-access-roles-and-tokens.md).
 
+## Today and target
+
+**Today.** Changed pages, hard-links and the symlink are in `server/services/publish.ts` and `server/services/release.ts`. The bundle is hand-written (`server/services/render.ts`). Renditions are made at upload (`server/services/media.ts`). `tests/skewstone-nginx.test.ts` covers the nginx config. A token upload requires alt text or a decorative flag. The builder may upload with alt still empty.
+
+**Target.** The same publishing rules. There is no Vite compile step to add. One alt-text rule for every caller is open question 1 of [0042](0042-one-core-and-ai-parity.md).
+
 ## Consequences
 
 - A check that nginx serves a release, and that renditions are not generated on a page read, belongs on this record.

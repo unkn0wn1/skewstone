@@ -15,6 +15,12 @@ Backups are install-wide. One run copies `install.db` and every site file, with 
 
 skewstone.com is still its own install on the same host. Moving it onto this install, and per-site domains after that, is unfinished work. It is not a standing architecture rule, and the stage list that tracked it is not a live decision. Tokens do not live in the site file. They live in `install.db` ([0043](0043-access-roles-and-tokens.md)).
 
+## Today and target
+
+**Today.** One install, many site files, `install.db`, a role per site, and install-wide backups are in `server/services/multisite/` and `server/services/backup.ts`. skewstone.com is still its own install (`deploy/skewstone-www/`).
+
+**Target.** The constitution and the backup rule are the target, and they are built. Moving skewstone.com onto this install is unfinished work, not a rule of this record.
+
 ## Consequences
 
 - Backup tests and the multisite tests are the gates.

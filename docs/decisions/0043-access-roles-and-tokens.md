@@ -18,6 +18,12 @@ A preview link is a read-only draft link on a separate host, pinned to a draft, 
 
 The provider of a later sign-in (OIDC or SAML) does not grant a role. Nothing in that direction is decided beyond that sentence. The notes file beside 0035 is not a decision.
 
+## Today and target
+
+**Today.** Tokens live in `install.db`. `decideTokenExpiry` is the one expiry function. Preview-link, person-token and expiry tests pass. Rights are `can()` in services and handlers. There is no `authorise()` and no `owner_promoted` pause.
+
+**Target.** `authorise()` is the one rights decision, called from `invoke()` for every operation ([0042](0042-one-core-and-ai-parity.md), plan PR 4 on PR #287). The promotion pause is the ADR 0036 step in that same plan, after the token area (plan PR 10).
+
 ## Consequences
 
 - Preview-link, person-token and expiry tests already hold the parts that are built.

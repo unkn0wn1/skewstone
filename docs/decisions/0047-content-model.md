@@ -14,6 +14,12 @@ Custom CSS is author text. One sanitiser. Section CSS is prefixed at render. The
 
 Plugins are a separate record ([0048](0048-plugins.md)). A plugin block still has to pass this model.
 
+## Today and target
+
+**Today.** `defineBlock` requires a Zod object. The CSS sanitiser and prefix tests pass. Caps live in `shared/css/limits.ts`. The same schemas are what the editor, chat and tokens run.
+
+**Target.** The model does not change. Reaching it only through `invoke()` is [0042](0042-one-core-and-ai-parity.md), plan PR 16 (content) and plan PR 12 (brand and page types).
+
 ## Consequences
 
 - Block tests, `tests/css-sanitize.test.ts` and `tests/css-prefix.test.ts` are the gates.

@@ -10,6 +10,12 @@ Liquid glass is vendored. The builder has one showcase page (`app/pages/showcase
 
 Published sites get glass only when the site turns it on. Markup carries `data-glass` hooks. One runtime is injected, and only then. Off means the HTML is byte-identical to a site that never had the toggle. `glass/runtime/attach.ts`, `glass/runtime/loader.ts` and `tests/glass.test.ts` are that rule.
 
+## Today and target
+
+**Today.** The showcase page, the Nuxt module and the per-site runtime are on `main`. `tests/glass.test.ts` checks that off is byte-identical.
+
+**Target.** The same. Nothing in this record is waiting on the core-layer plan.
+
 ## Consequences
 
 - The glass test is the gate.

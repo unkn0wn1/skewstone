@@ -109,14 +109,14 @@ Checked against the code. The clusters stand, with these differences.
 | 0036 | Token lifecycle | Accepted | Access | 0043 | supersede | 90 days, "never" only if chosen. Promotion pause is decided and not built | `decideTokenExpiry` in `token-expiry.ts`. No `owner_promoted` string in the tree | None beyond the GUI blank, which this review did not re-open |
 | 0037 | Mail per site | Accepted | Mail | 0045 | supersede | Which mailbox. It does not retire Gmail | Not built. One resolver in `email.ts:54-60` | `docs/16-operations.md` and `email.ts:3` still describe a single Workspace connection |
 | 0038 | Audit log | Accepted | Undo | 0044 | supersede | Append-only, one writer, no secrets. Triggers are not in the tree | `audit()` in `server/services/audit.ts`. No triggers under `server/db/` | Four raw inserts: `sign-in.ts:53`, `multisite/sites.ts:128`, `site-templates.ts:85`, `import.ts:263` |
-| 0039 | One core, thin clients | Proposed (PR #287) | Parity | 0042 | supersede | The shape stands. The short record is 0042. Do not keep both live | Not built. Re-checked `invoke()` and the missing policy module | Depends on `authorise()`, which does not exist |
+| 0039 | One core, thin clients | Proposed (PR #287) | Parity | 0042 | supersede | The shape stands. 0042 states it in full, including the adapters, the tests, the rejected alternatives and the open questions. Do not keep both live | Not built. `invoke()` still authorises nothing (`operations.ts:2222`). `update_user` is fixed in the service (#289) | Depends on `authorise()`, which does not exist |
 | 0040 | Delivery pipeline | Proposed (PR #290) | Delivery | — | keep | The twelfth live record. Gates below attach to the live set only | Five jobs in `.github/workflows/ci.yml`. No Husky, no ESLint, no `scripts/checks/` | The rights check must point at `shared/roles.ts` until `authorise()` exists |
 
 ## Docs cut
 
 Markdown under `docs/` and `docs-site/`, not counting this review: **103 pages, 14,404 lines** before this pass. JSON is not in that count (`docs/agent-gateway-openapi.json` is generated). This pass adds 11 ADRs (229 lines) and 22 lines on the decision index. The follow-up deletes and shrinks. It does not delete a page in this pull request.
 
-**After the follow-up: 85 pages, 9,600 lines.** That is 29 pages removed and 11 added, and 4,804 lines removed (33%), and the 9,600 already includes the new ADRs. A third of the pages is not available: 39 historical ADR files and 15 public guide pages are 54 of the 103, and they stay. The line cut is the one that meets the target.
+**After the follow-up: 85 pages, 9,755 lines.** That is 29 pages removed and 11 added, and 4,649 lines removed (32%). The 9,755 already includes the new ADRs (384 lines once 0042 carries 0039 in full). A third of the pages is not available: 39 historical ADR files and 15 public guide pages are 54 of the 103, and they stay. The line cut is the one that meets the target.
 
 What goes:
 
@@ -199,17 +199,17 @@ What stays, one source each:
 | docs/decisions/0036-agent-token-lifecycle.md | 35 | 35 | keep | Frozen history. Status line only, in the follow-up |
 | docs/decisions/0037-mail-per-site.md | 49 | 49 | keep | Frozen history. Status line only, in the follow-up |
 | docs/decisions/0038-audit-log.md | 155 | 155 | keep | Frozen history. Status line only, in the follow-up |
-| docs/decisions/0041-static-output-and-publishing.md | 0 | 22 | keep | New record, this pull request |
-| docs/decisions/0042-one-core-and-ai-parity.md | 0 | 23 | keep | New record, this pull request |
-| docs/decisions/0043-access-roles-and-tokens.md | 0 | 25 | keep | New record, this pull request |
-| docs/decisions/0044-undo-and-audit.md | 0 | 22 | keep | New record, this pull request |
-| docs/decisions/0045-mail.md | 0 | 20 | keep | New record, this pull request |
-| docs/decisions/0046-multisite-install-and-backups.md | 0 | 22 | keep | New record, this pull request |
-| docs/decisions/0047-content-model.md | 0 | 20 | keep | New record, this pull request |
-| docs/decisions/0048-plugins.md | 0 | 18 | keep | New record, this pull request |
-| docs/decisions/0049-demo.md | 0 | 18 | keep | New record, this pull request |
-| docs/decisions/0050-liquid-glass.md | 0 | 16 | keep | New record, this pull request |
-| docs/decisions/0051-stack-and-dependencies.md | 0 | 23 | keep | New record, this pull request |
+| docs/decisions/0041-static-output-and-publishing.md | 0 | 28 | keep | New record, this pull request |
+| docs/decisions/0042-one-core-and-ai-parity.md | 0 | 118 | keep | New record. Carries 0039 in full |
+| docs/decisions/0043-access-roles-and-tokens.md | 0 | 31 | keep | New record, this pull request |
+| docs/decisions/0044-undo-and-audit.md | 0 | 28 | keep | New record, this pull request |
+| docs/decisions/0045-mail.md | 0 | 26 | keep | New record, this pull request |
+| docs/decisions/0046-multisite-install-and-backups.md | 0 | 28 | keep | New record, this pull request |
+| docs/decisions/0047-content-model.md | 0 | 26 | keep | New record, this pull request |
+| docs/decisions/0048-plugins.md | 0 | 24 | keep | New record, this pull request |
+| docs/decisions/0049-demo.md | 0 | 24 | keep | New record, this pull request |
+| docs/decisions/0050-liquid-glass.md | 0 | 22 | keep | New record, this pull request |
+| docs/decisions/0051-stack-and-dependencies.md | 0 | 29 | keep | New record, this pull request |
 | docs/decisions/README.md | 43 | 65 | shrink | Index gains the live table. Old rows stay as they are |
 | docs/how-to/backup-and-restore.md | 38 | 38 | keep | Procedure |
 | docs/how-to/connect-mcp.md | 82 | 0 | delete | docs-site/guide/connect-ai.md is the guide |
@@ -249,7 +249,7 @@ What stays, one source each:
 | docs-site/reference/api.md | 175 | 175 | keep | Public guide. Generated summary |
 | docs-site/reference/tools.md | 175 | 175 | keep | Public guide. Generated summary |
 
-9,600 = 2,563 history + 65 index + 229 new ADRs + 844 docs-site + 4,768 tool catalogue + 1,131 of everything else. 56 + 12 + 120 + 70 + 50 + 35 + 60 + 38 + 62 + 61 + 59 + 91 + 50 + 45 + 20 + 52 + 150 + 64 + 36 = 1,131.
+9,755 = 2,563 history + 65 index + 384 new ADRs + 844 docs-site + 4,768 tool catalogue + 1,131 of everything else. 56 + 12 + 120 + 70 + 50 + 35 + 60 + 38 + 62 + 61 + 59 + 91 + 50 + 45 + 20 + 52 + 150 + 64 + 36 = 1,131.
 
 ## ADR 0040 backlog, live records only
 
@@ -276,7 +276,7 @@ Recounted on the 12 live records. A check is named once, on the record that owns
 
 ## Open questions
 
-Recommendations, not decisions. Six, not seven. The clustering above closes the rest.
+Recommendations, not decisions. The five from 0039 are stated again in [0042](../decisions/0042-one-core-and-ai-parity.md) section 8 and stay open there. This list adds the caps.
 
 1. **Alt text.** Require alt on every client, including the builder. An explicit decorative flag allows an empty alt. The token path already requires one or the other (`server/services/agent/media.ts`). The builder upload still allows alt to be null. Recommend yes.
 2. **The old doors.** 0042 says one API under `/api/v1`. Recommend one release of aliases for `/agent/v1` and for retired tool names, then delete them. Token callers keep the Access bypass they have on `/agent` today (`server/middleware/00.access.ts`).

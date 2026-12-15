@@ -16,6 +16,12 @@ Tracking is named integrations: GA4, Tag Manager, Plausible, Cookiebot, plus Mat
 
 Sign in with xAI is off unless `SITEBUILDER_ENABLE_XAI_OAUTH=1`. The route is 404 when the flag is off (`tests/xai-oauth.test.ts`). Bring-your-own-key is unchanged.
 
+## Today and target
+
+**Today.** The app is Nuxt 4, SQLite and a jobs table (`server/services/jobs.ts`). The xAI route is 404 unless the flag is set (`tests/xai-oauth.test.ts`). Tracking matches `shared/settings.ts`, including `tracking.scripts` and `choices.customCode`.
+
+**Target.** The same stack. The checks still to write are the dependency ban (no Gissen, Page Composer or Puck) and "no second queue". Jobs as the system principal through `invoke()` are [0042](0042-one-core-and-ai-parity.md), not a second queue.
+
 ## Consequences
 
 - The dependency ban and "no second queue" are checks still to write. They attach here, not to a separate editor ADR.
