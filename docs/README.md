@@ -42,6 +42,7 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | [site-kits.md](site-kits.md) | Site kit format: look, pages, pictures and how a kit is applied |
 | [17-testing-and-budgets.md](17-testing-and-budgets.md) | Test layers and performance budgets |
 | [audits/2026-12-mcp-tools.md](audits/2026-12-mcp-tools.md) | MCP tool inventory audit (naming, undo, casing, ADR 0005 parity gaps) |
+| [reviews/2026-12-architecture-review.md](reviews/2026-12-architecture-review.md) | Architecture review: every write path from GUI, REST and MCP to storage, logic outside the core, parity gaps, and the PR plan behind ADR 0039 |
 
 ## Explanation: understand the design
 
@@ -86,6 +87,7 @@ Locked-in decisions are short records in [decisions/](decisions/README.md). The 
 - Multisite is core (stages 1 to 6 built and live on the internal install, 7 and 8 planned): [0021](decisions/0021-multisite.md) and [0025](decisions/0025-multisite-delivery-plan.md), superseding part of [0007](decisions/0007-single-site-install.md)
 - Preview links: [0022](decisions/0022-preview-links.md), role parity [0030](decisions/0030-preview-links-role-parity.md). Demo agent door: [0023](decisions/0023-demo-agent-door.md)
 - skewstone.com runs as its own install until multisite can host it: [0024](decisions/0024-skewstone-com-own-install.md)
+- Delivery pipeline: CI is the gate, Husky runs the same checks first, staging pulls a green main, content installs are upgraded with a rollback: [0040](decisions/0040-delivery-pipeline.md)
 
 ## Conventions
 
