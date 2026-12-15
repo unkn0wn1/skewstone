@@ -1,1 +1,1 @@
-- **Architecture review.** A draft `ARCHITECTURE.md` and a verdict for every ADR. Nothing is superseded or deleted here; each verdict is for Spencer to accept or reject.
+- **Architecture review.** Twelve Proposed records, one per theme, plus a verdict for every older ADR. `ARCHITECTURE.md` is the map. Nothing old is rewritten or deleted here; status lines and the docs cut are the follow-up.

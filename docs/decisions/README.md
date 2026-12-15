@@ -2,6 +2,28 @@
 
 Short records of decisions that are locked in. Each has a status, the context, the decision and the consequences. To change one, add a new record that supersedes it. Number 0017 was never used.
 
+The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARCHITECTURE.md) plus the Proposed records in the next table. Those records are not accepted until Spencer says so. A follow-up adds the status line on each old file. This index does not rewrite an old decision.
+
+## Proposed, one per theme
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0041](0041-static-output-and-publishing.md) | Static output and publishing | Proposed |
+| [0042](0042-one-core-and-ai-parity.md) | One core and AI parity | Proposed |
+| [0043](0043-access-roles-and-tokens.md) | Access, roles and tokens | Proposed |
+| [0044](0044-undo-and-audit.md) | Undo for site content, audit for access | Proposed |
+| [0045](0045-mail.md) | Mail: Gmail transport, per-site mailbox | Proposed |
+| [0046](0046-multisite-install-and-backups.md) | Multisite, install and backups | Proposed |
+| [0047](0047-content-model.md) | Validated blocks, page types, custom CSS | Proposed |
+| [0048](0048-plugins.md) | Declarative plugins | Proposed |
+| [0049](0049-demo.md) | Public demo and its private agent door | Proposed |
+| [0050](0050-liquid-glass.md) | Liquid glass | Proposed |
+| [0051](0051-stack-and-dependencies.md) | Stack and dependencies | Proposed |
+
+[0040](https://github.com/unkn0wn1/skewstone/pull/290) (delivery pipeline) is the twelfth live record. It is Proposed on that pull request and is not copied here.
+
+## History
+
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-nuxt.md) | Nuxt as the framework | Accepted |

@@ -1,0 +1,22 @@
+# 0044: Undo and audit
+
+- **Status:** Proposed
+- **Date:** 2026-12-15
+- **Supersedes:** [0029](0029-every-write-undoable.md), [0038](0038-audit-log.md)
+
+## Decision
+
+Undo covers site content: pages, blocks, sections, media, brand, navigation, page types and publishes. Every mutating operation declares `draft`, `snapshot` or `exempt`. `tests/agent-undo-policy.test.ts` walks the registry.
+
+Users, roles, the operator flag, invites, agent tokens (including pause-all) and account deactivation are not undoable. Undoing one would hand the access back. They are audited instead.
+
+Site rollback switches the release symlink and the database pointers together (`rollbackSite` in `server/services/publish.ts`).
+
+The audit log is append-only. One writer. A fixed set of fields. Channel and token id, never a secret. Retention is the only delete. The record covers access changes, publishes, rollbacks and undos.
+
+What runs today is `audit()` in `server/services/audit.ts`. The triggers that refuse update and delete are not in `server/db/`. Four call sites still insert their own SQL: `server/services/sign-in.ts`, `server/services/multisite/sites.ts`, `server/services/multisite/site-templates.ts` and `server/services/multisite/import.ts`.
+
+## Consequences
+
+- The declaration test is the gate for undo.
+- The append-only triggers and a ban on raw inserts are the gate for audit. Do not mark that gate enforced until they exist.
