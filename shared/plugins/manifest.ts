@@ -96,7 +96,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parseOrigin(value: string): string | null {
+/** The origin of an https address with a host and no user, query, hash or extra path. The parser's origin, not the raw text. */
+function httpsOrigin(value: string): string | null {
   if (value.length > 200 || value.includes('*') || value.includes('\\') || /\s/.test(value)) return null
   let url: URL
   try {
@@ -106,8 +107,14 @@ function parseOrigin(value: string): string | null {
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
   if (url.pathname !== '/' && url.pathname !== '') return null
-  if (value !== url.origin) return null
   return url.origin
+}
+
+/** Accepts the address only when it is already that origin. A capital, a trailing slash or `:443` is refused, not rewritten. */
+function parseOrigin(value: string): string | null {
+  const origin = httpsOrigin(value)
+  if (!origin || value !== origin) return null
+  return origin
 }
 
 // Must refuse protocol-relative and backslash addresses: browsers read them as another host.
@@ -126,7 +133,12 @@ export function cspOriginList(csp: Partial<PluginManifest['csp']> | null | undef
   return [...(csp.img ?? []), ...(csp.frame ?? []), ...(csp.script ?? []), ...(csp.connect ?? []), ...(csp.font ?? [])]
 }
 
-function originListed(declared: Iterable<string>, origin: string): boolean {
+/**
+ * Exact match against origins that are already canonical: the parser's `url.origin`, a manifest origin
+ * that `parseOrigin` kept, or the site origin from `siteOrigin`. Nothing here is lowercased.
+ */
+function originListed(declared: Iterable<string>, origin: string, siteOrigin: string | null): boolean {
+  if (siteOrigin !== null && siteOrigin === origin) return true
   for (const item of declared) if (item === origin) return true
   return false
 }
@@ -147,17 +159,8 @@ export function headLinkAllowed(href: string, declared: Iterable<string>, siteOr
   } catch {
     return false
   }
-  if (url.username || url.password) return false
-  if (siteOrigin) {
-    try {
-      const home = new URL(siteOrigin)
-      if (!home.username && !home.password && url.origin === home.origin) return true
-    } catch {
-      /* the site has no origin to compare */
-    }
-  }
-  if (url.protocol !== 'https:') return false
-  return originListed(declared, url.origin)
+  if (url.username || url.password || url.protocol !== 'https:') return false
+  return originListed(declared, url.origin, siteOrigin)
 }
 
 function relativeFile(value: unknown, suffix: string): string | null {
@@ -228,12 +231,14 @@ function readCsp(raw: unknown, issues: FieldIssue[]): PluginManifest['csp'] | nu
       continue
     }
     value.forEach((entry, index) => {
-      if (typeof entry !== 'string' || !parseOrigin(entry)) {
-        issues.push({ path: `csp.${dir}.${index}`, message: 'Use an https address with a host and no path.' })
-        ok = false
+      if (typeof entry === 'string' && parseOrigin(entry)) {
+        out[dir].push(entry)
         return
       }
-      out[dir].push(entry)
+      const origin = typeof entry === 'string' ? httpsOrigin(entry) : null
+      const message = origin ? `Write this origin as ${origin}.` : 'Use an https address with a host and no path.'
+      issues.push({ path: `csp.${dir}.${index}`, message })
+      ok = false
     })
   }
   return ok ? out : null

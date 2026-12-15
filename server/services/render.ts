@@ -2999,10 +2999,26 @@ function firstHeroPreload(block: StoredBlock, site: SiteRenderContext): string {
 /** Public origin for sitemaps, robots and canonical URLs. Falls back to PUBLIC_HOST when the site has no primary domain yet. */
 export function siteOrigin(primaryDomain: string | null | undefined, publicHost = process.env.PUBLIC_HOST): string | null {
   const domain = primaryDomain?.trim()
-  if (domain) return `https://${domain}`
+  if (domain) return canonicalHttpsOrigin(domain)
   const host = publicHost?.trim()
-  if (host && host !== '_') return `https://${host}`
+  if (host && host !== '_') return canonicalHttpsOrigin(host)
   return null
+}
+
+/**
+ * Lowercase host, no trailing dot, no default port. The URL parser keeps a trailing dot and lowercases the host,
+ * so the dot is removed first and the result is `url.origin`.
+ */
+function canonicalHttpsOrigin(host: string): string {
+  const bare = host.replace(/\.+$/, '')
+  try {
+    const url = new URL(`https://${bare}`)
+    if (url.username || url.password || url.search || url.hash) return `https://${host}`
+    if (url.pathname !== '/' && url.pathname !== '') return `https://${host}`
+    return url.origin
+  } catch {
+    return `https://${host}`
+  }
 }
 
 /** Load the site shell, live pages, media and embeds needed to render a release. */

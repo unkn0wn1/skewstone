@@ -336,6 +336,10 @@ describe('plugin lifecycle', () => {
     const encoded = '/%2F%2Fnot-listed.example'
     await savePluginSettings(ctx, admin, installed.id, { cdn: encoded, tone: 'sea blue' })
     expect(ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'head-note')).get()?.doc).toMatchObject({ cdn: encoded, tone: 'sea blue' })
+    ctx.db.update(sites).set({ primaryDomain: 'Example.ORG' }).where(eq(sites.id, ctx.siteId)).run()
+    const home = 'https://example.org/feed.xml'
+    await savePluginSettings(ctx, admin, installed.id, { cdn: home, tone: 'sea blue' })
+    expect(ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'head-note')).get()?.doc).toMatchObject({ cdn: home, tone: 'sea blue' })
   })
 
   it('rejects a settings value without echoing it', async () => {

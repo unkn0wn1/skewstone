@@ -1277,6 +1277,9 @@ describe('site origin', () => {
     expect(siteOrigin('', '_')).toBe(null)
     expect(siteOrigin(null, '_')).toBe(null)
     expect(siteOrigin(null, undefined)).toBe(null)
+    expect(siteOrigin('Example.ORG', '_')).toBe('https://example.org')
+    expect(siteOrigin('Example.ORG.', '_')).toBe('https://example.org')
+    expect(siteOrigin('example.org:443', '_')).toBe('https://example.org')
   })
 
   it('emits an absolute Sitemap URL once an origin is known', () => {

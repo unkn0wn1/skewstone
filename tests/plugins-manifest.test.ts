@@ -85,6 +85,23 @@ describe('plugin manifests', () => {
     expect(JSON.stringify(http).includes('images.example')).toBe(false)
   })
 
+  it('refuses a csp origin that is not already the canonical form', () => {
+    const issues = issuesOf(manifest({
+      csp: {
+        img: ['https://CDN.Example.com'],
+        frame: ['https://cdn.example.com/'],
+        script: ['https://cdn.example.com:443'],
+        connect: [],
+        font: [],
+      },
+    }))
+    const message = 'Write this origin as https://cdn.example.com.'
+    expect(issues).toContainEqual({ path: 'csp.img.0', message })
+    expect(issues).toContainEqual({ path: 'csp.frame.0', message })
+    expect(issues).toContainEqual({ path: 'csp.script.0', message })
+    expect(JSON.stringify(issues).includes('CDN.Example')).toBe(false)
+  })
+
   it('accepts a script origin and a listed script file', () => {
     const withJs = new Map(files)
     withJs.set('assets/widget.js', Buffer.from('var end = "</script>"\n'))
