@@ -102,6 +102,21 @@ describe('update_user refuses a publisher or editor on every door', () => {
       }
     })
   }
+
+  it('a publisher token gets forbidden for an unknown user id, over MCP and REST', async () => {
+    const s = setup()
+    const minted = createAgentToken(s.ctx, s.admin, { name: 'Publisher unknown', access: 'draft', ownerUserId: s.publisher.id })
+    const agent = authenticateAgent(s.ctx, minted.secret, null)
+    const attack: Attack = { user_id: 'usr_00000000000000000000000000', role: 'editor' }
+    expectManage(await mcpError(s.ctx, agent, attack, 'direct'))
+    expectManage(await mcpError(s.ctx, agent, attack, 'call_tool'))
+    expectManage(await thrown(() => invoke(s.ctx, agentPrincipal(agent, 'rest'), 'update_user', tokenInput(attack))))
+
+    const admin = authenticateAgent(s.ctx, createAgentToken(s.ctx, s.admin, { name: 'Admin unknown', access: 'draft' }).secret, null)
+    const missing = await thrown(() => invoke(s.ctx, agentPrincipal(admin, 'rest'), 'update_user', tokenInput(attack)))
+    expect(missing?.code).toBe('not_found')
+    expect(missing?.status).toBe(404)
+  })
 })
 
 describe('an admin and an operator may still change users', () => {

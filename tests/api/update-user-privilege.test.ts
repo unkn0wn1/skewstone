@@ -114,6 +114,18 @@ describe('update_user over HTTP', () => {
     expect(row((await operator.get('/users')).body.items!, people.sam.id)?.isOperator).toBe(false)
   })
 
+  it('a publisher token gets forbidden for an unknown user id, over MCP and REST', async () => {
+    const secret = await mint(people.publisher.id, 'Publisher unknown')
+    const attack = { user_id: 'usr_00000000000000000000000000', role: 'editor' as const, reason: REASON }
+    const mcp = await json(await agent('/agent/mcp', { method: 'POST', token: secret, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_user', arguments: attack } } }))
+    expect(mcp.status).toBe(200)
+    expect(mcp.body.result?.isError).toBe(true)
+    expect(mcp.body.result?.structuredContent?.error).toMatchObject(MANAGE)
+    const rest = await json(await agent('/agent/v1/manage/users/update', { method: 'POST', token: secret, body: attack }))
+    expect(rest.status).toBe(403)
+    expect(rest.body.error).toMatchObject(MANAGE)
+  })
+
   it('invite and update_token on someone else stay refused for a publisher', async () => {
     const secret = await mint(people.publisher.id, 'Publisher checks')
     const invite = await json(await agent('/agent/v1/manage/users/invite', { method: 'POST', token: secret, body: { email: 'extra@example.org', name: 'Extra', role: 'admin', reason: REASON } }))
