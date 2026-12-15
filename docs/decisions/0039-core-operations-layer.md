@@ -2,13 +2,13 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-15
-- **Builds on:** [0005](0005-rollback-and-approval.md) (access is the only rule), [0018](0018-agent-gateway.md) (one operation table), [0029](0029-every-write-undoable.md) (undo), [0033](0033-page-ot-stays-gui-only.md) (page OT stays GUI only), 0035 to 0037 ([#284](https://github.com/unkn0wn1/skewstone/pull/284): the policy module, token life, mail) and 0038 ([#283](https://github.com/unkn0wn1/skewstone/pull/283): the audit log).
+- **Builds on:** [0005](0005-rollback-and-approval.md) (access is the only rule), [0018](0018-agent-gateway.md) (one operation table), [0029](0029-every-write-undoable.md) (undo), [0033](0033-page-ot-stays-gui-only.md) (page OT stays GUI only), [0035](0035-one-policy-path-and-one-account-per-person.md) (the policy module), [0036](0036-agent-token-lifecycle.md) (token life), [0037](0037-mail-per-site.md) (mail) and [0038](0038-audit-log.md) (the audit log).
 - **Would supersede in part, if accepted:** the 11 December 2026 amendments of [0018](0018-agent-gateway.md) that give an operation its own GUI handler and input (`allowGui`, `runGui`, `guiInput`) or chat handler and input (`allowChat`, `runChat`, `chatInput`), and the rule there that GUI bodies stay camelCase and leave out `reason`. Nothing else in 0018.
 - **Evidence:** [the December 2026 architecture review](../reviews/2026-12-architecture-review.md). Finding numbers below (F1 to F10) refer to it.
 
 ## Context
 
-ADR 0005 says a person, the builder assistant and an agent token reach the same core and are checked the same way. ADR 0018 built one operation table and `invoke()`. ADR 0035 adds one policy module. On `main` at `38f767a` the review measured this:
+ADR 0005 says a person, the builder assistant and an agent token reach the same core and are checked the same way. ADR 0018 built one operation table and `invoke()`. ADR 0035 adds one policy module. The review measured this on `main` at `38f767a`, and re-ran it on `61e1113` with the same results:
 
 - `invoke()` checks no right on any path. Rights are checked 263 times in services, handlers and the browser (F2).
 - 143 of 170 operations carry two or three handlers, and 123 carry more than one input schema (F3).

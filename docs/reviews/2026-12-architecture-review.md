@@ -3,7 +3,7 @@
 - **Date:** 15 December 2026
 - **For:** Spencer
 - **Scope:** every write path from a client to storage, business logic outside the core, parity between clients, consistency, and where ADRs 0035 to 0038 land. This review changes no code.
-- **Base:** `main` at `38f767a`. ADRs 0035 to 0037 are read from [#284](https://github.com/unkn0wn1/skewstone/pull/284) and ADR 0038 from [#283](https://github.com/unkn0wn1/skewstone/pull/283). Both pull requests are open.
+- **Base:** measured on `main` at `38f767a`, then re-run on `61e1113` after [ADR 0035](../decisions/0035-one-policy-path-and-one-account-per-person.md), [0036](../decisions/0036-agent-token-lifecycle.md), [0037](../decisions/0037-mail-per-site.md) and [0038](../decisions/0038-audit-log.md) merged (#284, #283) and [#286](https://github.com/unkn0wn1/skewstone/pull/286) merged. Every result was the same, except that #286 fixed the token expiry difference noted in F4. Line numbers are for `61e1113`.
 - **Clients:** the request named "GUI, rust and MCP". The repository has no Rust: no `*.rs` file and no `Cargo.toml` (Appendix A1). Spencer confirmed he meant REST. The three clients are the builder GUI (`/api/v1`, session cookie), the agent REST API (`/agent/v1`, bearer token) and MCP (`/agent/mcp`, bearer token). Builder chat and the CLI scripts are reported as two more clients.
 - **Method:** every count comes from a command in [Appendix A](#appendix-a-commands). Every behaviour claim was checked with a throwaway test against the real services, listed in [Appendix B](#appendix-b-probes). Those tests are not committed.
 - **Proposal:** [ADR 0039](../decisions/0039-core-operations-layer.md), status Proposed.
@@ -13,9 +13,9 @@
 1. **A publisher's or an editor's agent token can change roles and status on its site, including making its own owner an admin.** It works over MCP and REST. The GUI refuses the same call. `update_user` checks `users.manage` only in its GUI handler. Fix this first (PR 1).
 2. **`invoke()` authorises nothing.** The docs say `can()` runs inside it. Its three branches (GUI, chat, token) only parse and dispatch. Rights are checked 263 times in seven places, by 33 helper functions under 24 names, and a second, hand-kept table decides what `list_ops` shows.
 3. **The core table carries each client's code.** 143 of 170 operations have two or three handlers (`run`, `runGui`, `runChat`). 123 have more than one input schema. The thin-adapter test checks route files only, so per-client logic moved from `server/api` into `server/services/agent/gui-*.ts` instead of going away.
-4. **One operation follows different rules on different doors.** Token expiry, hiding the alert address, alt text at upload, deleting a live page and a chat-only page-type write all differ by client. Each difference is a rule written in a handler or in the browser.
+4. **One operation follows different rules on different doors.** Hiding the alert address, alt text at upload, deleting a live page, searching media from chat and a chat-only page-type write all differ by client. Each difference is a rule written in a handler or in the browser. #286 fixed one more (token expiry) by moving the rule into one core function, which is the pattern this review recommends.
 5. **Undo and audit are not atomic and not uniform.** The undo snapshot is written outside the write's transaction, and only when the call goes through `invoke()`, so kit apply and the CLI skip it. The audit log has 129 writers, 4 raw inserts and three names for the channel.
-6. **The tests would not catch this class of bug.** Cross-door parity tests name 13 of 101 writes. A generated role matrix over all 163 MCP and REST tools found the `update_user` hole in 73 seconds.
+6. **The tests would not catch this class of bug.** Cross-door parity tests name 13 of 101 writes. A generated role matrix over all 163 MCP and REST tools found the `update_user` hole in about 70 seconds.
 7. **The foundations are good.** One error envelope. Real SQLite in every test, and no `vi.mock`. No `@ts-ignore`. Four `any` in all of `server/`. One validation path for content (`applyPageOps`). HTTP routes that are already thin (168 files, 1,660 lines).
 
 The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operation is one definition, with one input schema, one declared right, one `execute`, one undo kind, one audit record and one result. `invoke()` is the only pipeline, and it calls ADR 0035's `authorise()` for every principal. Clients authenticate, decode, call and render. Tests fail when that stops being true.
@@ -43,7 +43,7 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 - Probe B1 output: `mcp publisher self -> admin: ok | stored role after: admin`, `rest … ok … admin`, `gui … forbidden … publisher`. An editor's token demotes another admin (`ok`) and deactivates one (`ok`).
 - The only `users.manage` check is in the GUI handler: `server/services/agent/gui-admin.ts:190-198`.
 - The token handler calls the service directly: `server/services/agent/admin-operations.ts:675`.
-- The service checks the operator flag, self-demotion and the last operator, but never `users.manage`: `server/services/users.ts:88-129`. Its self-demotion guard (line 96) does not stop a non-admin raising themselves, because `patch.role !== 'admin'` is false for that call.
+- The service checks the operator flag, self-demotion and the last operator, but never `users.manage`: `server/services/users.ts:88-130`. Its self-demotion guard (line 96) does not stop a non-admin raising themselves, because `patch.role !== 'admin'` is false for that call.
 - Neither door checks before `invoke()`: `server/services/agent/mcp.ts:145`, `server/utils/agent.ts:115`.
 - No test covers it. `tests/agent-manage.test.ts:132-136` checks four tools for an editor, not `update_user`. `tests/agent-gui-admin-parity.test.ts` checks `get_settings`, `list_users`, `list_tokens`, `update_settings` and `invite_user`.
 - It contradicts the red-team record: row RT3 of `docs/agent-gateway-red-team.md` says a token cannot raise its own access.
@@ -70,7 +70,7 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 | `invoke()` | 0 | 0 |
 
 - 33 wrapper functions under 24 names (Appendix A4). `need()` alone is defined 8 times: once in `admin-operations.ts` and once in each of seven `gui-*.ts` modules.
-- 14 operations have the same rule written twice, once in the GUI handler and once in the token handler, with none in the service. Examples: `get_settings` (`gui-admin.ts:141`, `admin-operations.ts:258`), `get_soul` (149, 549), `test_ai_connection` (173, 614), `get_brand` (`gui-brand.ts:59`, `admin-operations.ts:770`), `list_releases` (`gui-misc.ts:59`, `admin-operations.ts:1079`), `get_system_status` (`gui-site-ops.ts:152`, `admin-operations.ts:1119`), and the page bin (`gui-content.ts:138`, `gateway.ts:330`) and media bin (`gui-infra.ts:144`, `agent/media.ts:83`) reads. `update_user` is the operation where one copy was never written.
+- 14 operations have the same rule written twice, once in the GUI handler and once in the token handler, with none in the service. Examples: `get_settings` (`gui-admin.ts:141`, `admin-operations.ts:258`), `get_soul` (149, 549), `test_ai_connection` (173, 614), `get_brand` (`gui-brand.ts:59`, `admin-operations.ts:771`), `list_releases` (`gui-misc.ts:59`, `admin-operations.ts:1080`), `get_system_status` (`gui-site-ops.ts:152`, `admin-operations.ts:1120`), and the page bin (`gui-content.ts:138`, `gateway.ts:330`) and media bin (`gui-infra.ts:144`, `agent/media.ts:84`) reads. `update_user` is the operation where one copy was never written.
 - What `list_ops`, `tools/list`, `load_tools`, the chat tool list and snapshot-undo re-authorisation use is `operationRight()` with a 40-entry `RIGHT_OVERRIDE` (`server/services/agent/discovery.ts:32-104`). Its own comment says it "matches need()/core services", which means it is a hand copy. `invoke()` never reads it.
 - Four docs and three comments say the opposite: `docs/02-architecture.md:20` and `:56`, `docs/14-api.md:11`, `docs/positioning.md:52`, `server/services/agent/principal.ts:2`, `server/services/agent/discovery.ts:2`, `server/services/agent/operations.ts:2083`.
 
@@ -86,9 +86,9 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 
 - Handlers: 27 operations have only `run`. 125 have `run` and `runGui`, 14 have `run` and `runChat`, and 4 have all three. In all 129 operations with a `runGui`, it is a different function from `run`.
 - Three handler signatures: `(ctx, SignedInAgent, input)` for tokens and `(ctx, Principal, input)` for the GUI and chat.
-- 123 operations have more than one input schema (122 `guiInput`, 3 `chatInput`). The same field is `is_operator` on MCP and `isOperator` in the GUI (`gui-admin.ts:117-123`). `current_hash` is `currentHash`. Token expiry is `expires_in_days` on MCP and `expiresAt` in the GUI.
+- 123 operations have more than one input schema (122 `guiInput`, 3 `chatInput`). The same field is `is_operator` on MCP and `isOperator` in the GUI (`gui-admin.ts:117-123`). `current_hash` is `currentHash`. Token expiry is `expires_in_days` on MCP, and `expiresAt` or `expiresInDays` in the GUI.
 - The table changes after it is built: 103 `gui(…)` calls and 3 `enableChatOnAdmin(…)` calls attach handlers by name (`operations.ts:1861-1981`). One operation's definition can sit in four places: `operations.ts` or `admin-operations.ts`, a `gui-*.ts` module, the wiring block, and `chat-ops.ts`.
-- 34 token handlers call functions in the GUI modules. For example, `restore_page_from_bin` runs `GuiContent.restorePageFromBin` (`admin-operations.ts:1031`). 30 of them pass `agentPrincipal(agent, 'rest')`, so a call that came over MCP is recorded as REST. The "GUI adapters" are shared core code under the wrong name.
+- 34 token handlers call functions in the GUI modules. For example, `restore_page_from_bin` runs `GuiContent.restorePageFromBin` (`admin-operations.ts:1032`). 30 of them pass `agentPrincipal(agent, 'rest')`, so a call that came over MCP is recorded as REST. The "GUI adapters" are shared core code under the wrong name.
 - Handlers are stored with `input: never` and return `unknown`, so the wiring needs 105 casts (`as Operation['runGui']` and the like) and the tests use `as any` 109 times in 49 files.
 - `tests/api-v1-thin-adapters.test.ts:40-66` scans `server/api/v1` route files for service imports and `can(`. It does not scan `server/services/agent/gui-*.ts`, `chat-ops.ts`, `admin-operations.ts`, `server/routes`, `server/middleware` or `app/`. It kept the routes thin. The logic moved one folder down.
 
@@ -99,11 +99,11 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 | Operation | One door | Another door | Evidence |
 | --- | --- | --- | --- |
 | `update_user` | GUI: needs `users.manage` | Tokens: no right check | F1 |
-| `create_token` | GUI: a blank expiry means never | Tokens: defaults to 90 days | `agent/tokens.ts:57`, `admin-operations.ts:182` and `:726`. Open PR [#286](https://github.com/unkn0wn1/skewstone/pull/286) moves the choice into one function, `decideTokenExpiry`, but keeps both schemas |
-| Alert address | GUI: the full address from `get_settings` and `get_agent_alerts` | Tokens: `get_settings` hides the path (`safeSettings`, `admin-operations.ts:257-261`), but `get_agent_alerts` returns it in full, because it runs the GUI handler (`admin-operations.ts:1263`, `agent/webhook.ts:57-61`) | probe B3. ADR 0005 says agents see the host only |
-| `upload_media` | GUI: alt text not required | Tokens: alt text required for photos (`agent/media.ts:192`), plus an extra audit row, `agent.media.uploaded` (203) | |
-| `set_alt_text` | GUI: the rule at `gui-infra.ts:163`; returns the raw database row | Tokens: the same rule copied at `agent/media.ts:164`; an extra audit row with the old value (168); returns `mediaView` and a note | |
-| `delete_page` | Browser: hides Delete on a live page ("Take it offline first", `app/utils/page-actions.ts:36-37`) and shows it on other people's drafts | Server, both doors: deletes a live page in one call (`binPage(…, { takeOffline: true })`, `gui-site-ops.ts:110`, `admin-operations.ts:1020`) and refuses other people's drafts without `page.restoreFromBin` (`pages.ts:390-391`) | the browser and the server disagree both ways |
+| `create_token` | At `38f767a`, GUI: a blank expiry meant never | At `38f767a`, tokens: 90 days | Fixed by [#286](https://github.com/unkn0wn1/skewstone/pull/286): every path now calls one function, `decideTokenExpiry` (`agent/token-expiry.ts`). The two input schemas remain (`expires_in_days` on MCP; `expiresAt` or `expiresInDays` in the GUI, `agent/tokens.ts:56-58`) |
+| Alert address | GUI: the full address from `get_settings` and `get_agent_alerts` | Tokens: `get_settings` hides the path (`safeSettings`, `admin-operations.ts:257-261`), but `get_agent_alerts` returns it in full, because it runs the GUI handler (`admin-operations.ts:1264`, `agent/webhook.ts:57-61`) | probe B3. ADR 0005 says agents see the host only |
+| `upload_media` | GUI: alt text not required | Tokens: alt text required for photos (`agent/media.ts:193`), plus an extra audit row, `agent.media.uploaded` (204) | |
+| `set_alt_text` | GUI: the rule at `gui-infra.ts:163`; returns the raw database row | Tokens: the same rule copied at `agent/media.ts:165`; an extra audit row with the old value (169); returns `mediaView` and a note | |
+| `delete_page` | Browser: hides Delete on a live page ("Take it offline first", `app/utils/page-actions.ts:36-37`) and shows it on other people's drafts | Server, both doors: deletes a live page in one call (`binPage(…, { takeOffline: true })`, `gui-site-ops.ts:110`, `admin-operations.ts:1021`) and refuses other people's drafts without `page.restoreFromBin` (`pages.ts:390-391`) | the browser and the server disagree both ways |
 | `list_media` | Chat: its own query, alt text only, 20 rows (`chat-ops.ts:182-188`) | GUI and tokens: the `listMedia` service | three handlers, two queries (`operations.ts:1107-1108`, `gui-infra.ts:143-153`) |
 | `create_draft` | Chat only: changes a page's type with a raw update, with no draft op and no audit row (`chat-ops.ts:236`) | No other door has this write | |
 | `rollback_site` | GUI: the reason is checked in the route (`releases/[id]/rollback.post.ts:6`) and again in `GuiMiscI` | Tokens: the reason is checked in the op input | three schemas for one field |
@@ -123,9 +123,9 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 ### F6. Tests do not cover parity between doors (medium-high)
 
 - The nine parity test files name 28 of 170 operations and 13 of 101 writes (Appendix A8).
-- 104 unit test files import services without going through `invoke()`, so they skip the handlers where F1 sits. 90 files go through `invoke()`.
-- Probe B2 ran all 163 MCP and REST tools as a publisher's and an editor's token in 73 seconds. `list_ops` hides 83 tools from a publisher. Of those, 75 were refused, 6 returned `not_found` because they look up their target before checking the right, `disconnect_xai_login` checked its feature flag first, and `update_user` succeeded. For an editor, 49 are hidden: 47 refused, `disconnect_xai_login` again, and `update_user` succeeded.
-- The good part: no `vi.mock` anywhere, `vi.fn` in 1 file, `vi.spyOn` in 5, 256 unit test files on real SQLite, 27 HTTP API test files, 58 Playwright specs, and 54 guard tests that read source.
+- 104 unit test files import services without going through `invoke()`, so they skip the handlers where F1 sits. 91 files go through `invoke()`.
+- Probe B2 ran all 163 MCP and REST tools as a publisher's and an editor's token in about 70 seconds. `list_ops` hides 83 tools from a publisher. Of those, 75 were refused, 6 returned `not_found` because they look up their target before checking the right, `disconnect_xai_login` checked its feature flag first, and `update_user` succeeded. For an editor, 49 are hidden: 47 refused, `disconnect_xai_login` again, and `update_user` succeeded.
+- The good part: no `vi.mock` anywhere, `vi.fn` in 1 file, `vi.spyOn` in 5, 257 unit test files on real SQLite, 27 HTTP API test files, 58 Playwright specs, and 54 guard tests that read source.
 
 **Fix.** PR 3 turns probe B2 into a test.
 
@@ -142,7 +142,7 @@ The target ([ADR 0039](../decisions/0039-core-operations-layer.md)): an operatio
 
 - Six read operations have a twin, and both twins are on every door: `list_agent_changes` and `list_changes`, `get_agent_change` and `get_change`, `preview_agent_change` and `preview_change`, `list_templates` and `list_page_types`, `embed_screen` and `list_embeds`, `get_site_part_doc` and `get_site_part`. Each pair is two implementations with two shapes, and both twins count against the agent's context.
 - One idea, several names. A page type is `*_page_type` in MCP and the `templates` table, service, routes, app pages and `list_templates`. A section in the UI is a component in MCP and a block in chat, in the page document (`blocks`) and in `set_block_css`. Publish history in the UI is `reviews` in the table and operations and `approvals` in the app's routes. "Agent change" survives in GUI operation names although ADR 0029 says every change is a user change.
-- One name, different functions: `actorOf` three times (`shared/roles.ts:99`, `agent/principal.ts:40`, `admin-operations.ts:240`), `requireAgentToken` twice (`agent/tokens.ts:289`, `agent/principal.ts:48`) and `Principal` twice (`shared/roles.ts:104`, `agent/principal.ts:18`).
+- One name, different functions: `actorOf` three times (`shared/roles.ts:99`, `agent/principal.ts:40`, `admin-operations.ts:240`), `requireAgentToken` twice (`agent/tokens.ts:290`, `agent/principal.ts:48`) and `Principal` twice (`shared/roles.ts:104`, `agent/principal.ts:18`).
 
 **Fix.** In the area PRs, with an alias for one release when a tool name goes away.
 
@@ -185,23 +185,23 @@ GUI routes are under `/api/v1`. REST paths are under `/agent/v1`, and the MCP to
 | Page | `delete_page` | `DELETE /pages/:id`, then `GuiSite.deletePage` | `/manage/pages/delete` | two schemas | service `binPage` (`pages.ts:389-391`); the browser decides differently (F4) | snapshot; service audit | Yes, `binPage(…, { takeOffline: true })` |
 | Block | section edits | `POST /pages/:id/ops`, `apply_page_ops` (GUI only, ADR 0033) | `add_component`, `edit_component`, `move_component`, `remove_component`; chat `add_block` and the rest | block schemas in `applyPageOps`, plus three input schemas | `applyPageOps` (`pages.ts:226`); scoped token deny rules (`agent/changes.ts`) | draft. GUI edits group by OT op (`undo_page_op`); token edits group into a change | Yes, `applyPageOps` |
 | Section | `set_block_css`, `set_component_style` | the OT op `set_block_css`; `PUT /components` | `/edits/block-css`; `/manage/components/style` | CSS sanitiser in the service; two schemas | `applyPageOps`; `saveComponentSettings` (`components.ts:90`) | draft; snapshot | Yes |
-| Media | `upload_media` | multipart `POST /media` (allowlisted), then `GuiInfra.uploadMedia` (`gui-infra.ts:158`) | `/media/uploads`, then `M.uploadMediaFor` (`agent/media.ts:175`) | buffer for the GUI; base64, 20 MB a call and alt text required for tokens | `need()` in the GUI handler and again in `uploadMedia` (`media.ts:217`) | snapshot; service audit plus a token-only row | Service yes; rules differ (F4) |
+| Media | `upload_media` | multipart `POST /media` (allowlisted), then `GuiInfra.uploadMedia` (`gui-infra.ts:158`) | `/media/uploads`, then `M.uploadMediaFor` (`agent/media.ts:176`) | buffer for the GUI; base64, 20 MB a call and alt text required for tokens | `need()` in the GUI handler and again in `uploadMedia` (`media.ts:217`) | snapshot; service audit plus a token-only row | Service yes; rules differ (F4) |
 | Media | `set_alt_text` | `PATCH /media/:id` (two operations, F10) | `/media/{media_id}/alt` | the same rule copied twice (F4) | `updateMedia` (`media.ts:548`) | snapshot; a token-only audit row | Service yes; result shapes differ |
 | Media | `delete_media` | `DELETE /media/:id` | `/manage/media/delete` | two schemas | service `binMedia` (`media.ts:605`) | snapshot | Yes |
-| Brand | `edit_brand` | `POST /brand/ops`: a whole document and a base revision | `/manage/brand/edit`: `set` and `unset` | two input models; `validateBrandDoc` in the service | service `requireActorCanEdit` (`brand.ts:16`); a second copy in the token handler (`admin-operations.ts:780`) | draft | Yes, `editBrand`, with two input models |
+| Brand | `edit_brand` | `POST /brand/ops`: a whole document and a base revision | `/manage/brand/edit`: `set` and `unset` | two input models; `validateBrandDoc` in the service | service `requireActorCanEdit` (`brand.ts:16`); a second copy in the token handler (`admin-operations.ts:781`) | draft | Yes, `editBrand`, with two input models |
 | Brand | `publish_brand` | `POST /brand/publish` and `/brand/submit` | `/manage/brand/publish` | two schemas | service `require` (`publish-now.ts:76-77`); a second copy plus the publish rate limit on tokens | snapshot | Yes |
 | Nav | site parts | `POST /site-parts/:id/ops`, `edit_site_part` (whole document) | `add_menu_item`, `rename_menu_item`, `remove_menu_item`, `set_menu_item_tile`, `set_header`, `set_footer`, `set_banner`. Tokens can also call `edit_site_part` (`operations.ts:519`) | per-tool schemas; site-part schema in the service | service `editSitePart` (`site-parts.ts:111`); token deny rules | draft; publish is a snapshot. `edit_site_part` from a token writes a draft with no change row | Yes, `editSitePart`, with two undo groupings |
-| Page type | `update_page_type` | `POST /templates/:id/ops` (whole document) | `/manage/page-types/update` (merge) | two input models | service `editTemplate` (`templates.ts:145`); a second copy in the token handler (`admin-operations.ts:828`) | draft; publish is a snapshot | Yes |
+| Page type | `update_page_type` | `POST /templates/:id/ops` (whole document) | `/manage/page-types/update` (merge) | two input models | service `editTemplate` (`templates.ts:145`); a second copy in the token handler (`admin-operations.ts:829`) | draft; publish is a snapshot | Yes |
 | Publish | `publish_page` | `POST /pages/:id/publish` and `/submit`, with a route schema | `/pages/{page_id}/publish` (the GUI function, `operations.ts:1469`); `publish_change`; chat `publish` (`chat-ops.ts:206`) | route schema and op schemas | service `require` (`publish-now.ts:33`) | snapshot (`publish_page`); draft (`publish_change`) | Yes, `publishPage`, through four entries |
 | Publish | `rollback_site` | `POST /releases/:id/rollback` | `/manage/releases/rollback` | route schema, `GuiMiscI`, op `input` | service `rollbackSite` (`publish.ts:344`) | exempt | Yes |
-| User, role | `update_user` | `PATCH /users/:id`, then `GuiAdmin.updateUser` with `need(users.manage)` (`gui-admin.ts:190-198`) | `/manage/users/update`, straight to `updateUser` (`admin-operations.ts:675`) | camelCase in the GUI, snake_case for tokens | **GUI handler only**; the operator-flag rules sit in the service (`users.ts:88-129`) | exempt; service audit | Same function, but only the GUI door is checked (F1) |
+| User, role | `update_user` | `PATCH /users/:id`, then `GuiAdmin.updateUser` with `need(users.manage)` (`gui-admin.ts:190-198`) | `/manage/users/update`, straight to `updateUser` (`admin-operations.ts:675`) | camelCase in the GUI, snake_case for tokens | **GUI handler only**; the operator-flag rules sit in the service (`users.ts:88-130`) | exempt; service audit | Same function, but only the GUI door is checked (F1) |
 | Invite | `invite_user` | `POST /users` | `/manage/users/invite` | two schemas | service `inviteAndNotify` (`site-admin.ts:70-71`) | exempt; service audit | Yes, but site #1 uses `inviteUser` (`users.ts:55`) and other sites use `inviteToSite` (`multisite/invites.ts:28`): two implementations |
-| Token | `create_token` | `POST /agent/tokens` or `POST /users/:id/tokens` (`GuiI.createToken` takes either body, `gui-admin.ts:129`) | `/manage/tokens/create` | three body shapes; two expiry defaults (F4) | service: `requireManager`, `requireOverReach` (`agent/tokens.ts:103`, `:195`) | exempt (it reveals a secret) | Yes, `createAgentToken` or `issueUserToken` |
+| Token | `create_token` | `POST /agent/tokens` or `POST /users/:id/tokens` (`GuiI.createToken` takes either body, `gui-admin.ts:129`) | `/manage/tokens/create` | three body shapes; one expiry rule since #286 (`decideTokenExpiry`) | service: `requireManager`, `requireOverReach` (`agent/tokens.ts:104`, `:196`) | exempt (it reveals a secret) | Yes, `createAgentToken` or `issueUserToken` |
 | Token | `update_token`, `revoke_token`, `rotate_token`, `set_agents_paused` | `/agent/tokens/:id` and `/agent/pause` | `/manage/tokens/*` | two schemas each | service | exempt | Yes |
 | Site | `create_site` | `POST /sites` | `/manage/sites/create` | two schemas | service `createSiteAs` (`multisite/site-admin.ts:26-30`, an inline `isOperator`) | exempt | Yes |
 | Settings | `update_settings` | `PATCH /settings` | `/manage/settings/update` | `settingsPatchSchema`, and a snake_case copy for tokens | service `updateSettings` (`settings.ts:43`) | snapshot | Yes |
 | Mail | `start_google_mail_connect`, `send_test_email` | `/settings/mail/google/start`, `/settings/mail/test`; the OAuth callback is a browser route | `/manage/mail/google/start`, `/manage/mail/test` | two schemas | service (`gmail.ts:125`, `email.ts:119`) | exempt | Yes; tokens cannot finish the browser callback |
-| Backup | `create_backup`, `create_backup_key`, `update_backup_settings` | `/backups`, `/backups/key`, `/backups/settings` | `/manage/backups/*` (the key runs `GuiSite.backupKey`, `admin-operations.ts:1148`) | two schemas | service `requireBackupRight` (`backup.ts:512`) | exempt, exempt, snapshot | Yes. Restore is the offline command, as ADR 0028 says |
+| Backup | `create_backup`, `create_backup_key`, `update_backup_settings` | `/backups`, `/backups/key`, `/backups/settings` | `/manage/backups/*` (the key runs `GuiSite.backupKey`, `admin-operations.ts:1149`) | two schemas | service `requireBackupRight` (`backup.ts:512`) | exempt, exempt, snapshot | Yes. Restore is the offline command, as ADR 0028 says |
 | Domain | `change_domain` | `POST /domains` | `/manage/domains/change` | two schemas (`reason` in the GUI is `fail_reason` for tokens) | service `requireAdmin` plus an inline `isOperator` for confirm and fail (`multisite/domain-admin.ts:56-60`) | exempt | Yes |
 
 The pattern: content goes through one service and one validation path, which is healthy. Access settings, the alert address and media rules are where the doors disagree, because their rules sit in handlers.
@@ -284,9 +284,9 @@ See F4.
 | ADR 0035, the policy module | 263 checks in seven places; none in `invoke()` | `server/services/policy/`, called by `invoke()` for every principal. Operations declare a `right` and target rules as data | PR 3 (matrix), PR 4 (gate), PR 5 (ratchets), PR 17 (capabilities) | Split 0035 step 2 into three PRs: the parity test first, then the gate, and capabilities later |
 | ADR 0035, one authority for people | `users` rows, `identities` and the `syncPeople` loop; two invite implementations | `server/services/people/`: identities, memberships, invites, deactivation | After PR 8 | Do the people area first (PR 8), so step 3 edits one handler per operation instead of three |
 | ADR 0035, site-admin scope and operator rules | 21 places in services and routes read an actor's operator flag (Appendix A5) | Target rules in the policy module (role ceiling, operator only, not self, site-admin scope) | After 0035 step 3 | None |
-| ADR 0036, token lifecycle | Rules in `agent/tokens.ts`; expiry chosen per door (fixed by [#286](https://github.com/unkn0wn1/skewstone/pull/286)) | `server/services/tokens/`: mint, expiry, revoke, promotion pause, authenticate. The policy module reads a token's narrowing as data | #286, then PR 9. The promotion pause after 0035 step 3 | The promotion pause waits for one authority for people, so the operator grant happens in one place |
+| ADR 0036, token lifecycle | Rules in `agent/tokens.ts`; expiry decided once since #286 (`agent/token-expiry.ts`) | `server/services/tokens/`: mint, expiry, revoke, promotion pause, authenticate. The policy module reads a token's narrowing as data | PR 9. The promotion pause after 0035 step 3 | The promotion pause waits for one authority for people, so the operator grant happens in one place |
 | ADR 0037, mail per site | `resolveMailer(ctx)` reads the environment and the site's secrets (`email.ts:54-61`) | `server/services/mail/`: site mailer, then install mailer. The install mailer's settings are operations on every door | After 0035 step 5, as 0037 says | None, but build the install mailer as registry operations from the start, with no GUI-only route |
-| ADR 0038, the audit log | 129 `audit()` calls and 4 raw inserts; three channel names; provenance on `ActingAs` | `server/services/audit/`: `audit()` reads the call context (operation, channel, token, reason). Each operation declares its allowlisted fields | After PRs 6 and 7 | Later, and smaller: the call context supplies the operation, channel, token and reason for every row, so no writer passes them by hand. ADR 0038 also needs a `cli` channel for a CLI run as a named operator (ADR 0039, section 4) |
+| ADR 0038, the audit log | 129 `audit()` calls and 4 raw inserts; three channel names; provenance on `ActingAs`; the open items in ADR 0038's follow-ups (no row for an accepted invite or a password reset, no channel column, no triggers) | `server/services/audit/`: `audit()` reads the call context (operation, channel, token, reason). Each operation declares its allowlisted fields | After PRs 6 and 7 | Later, and smaller: the call context supplies the operation, channel, token and reason for every row, so no writer passes them by hand. ADR 0038 also needs a `cli` channel for a CLI run as a named operator (ADR 0039, section 4) |
 
 ## PR plan
 
@@ -306,7 +306,7 @@ Sizes: S changes one or two modules (under about 300 lines). M changes a few mod
 | ADR | ADR 0038: triggers, field allowlist, retention, the four raw inserts | M | Medium | 4 raw inserts | ADR 0038's tests | 6, 7 |
 | 8 | People and access: one handler, one schema | M | Medium | GUI handlers and schemas for users, invites and two-factor reset; the admin parity file | Matrix rows on every door | 4 |
 | ADR | ADR 0035 step 3 (one authority for people), then step 4 (site-admin scope) | per ADR 0035 | | the `syncPeople` loop, the write in middleware, the second invite implementation | per ADR 0035 | 8 |
-| 9 | Tokens: one handler, one schema | M | Medium | GUI token schemas; expiry decided once | Matrix; ADR 0036's tests | 8, #286 |
+| 9 | Tokens: one handler, one schema | M | Medium | the GUI token schemas, so `create_token` has one input as well as one expiry rule | Matrix; `tests/agent-token-expiry.test.ts` | 8 |
 | ADR | ADR 0036: pause on promotion | S | Low | | per ADR 0036 | 0035 step 3 |
 | 10 | Settings, secrets, mail, AI, personality, alerts | M | Low | GUI schemas. Redaction is declared once on the output, which fixes `get_agent_alerts` | Matrix; a redaction test on both operations | 4 |
 | ADR | ADR 0035 step 5 (Global settings), then ADR 0037 (install mailer) | per ADRs | | | per ADRs | 10 |
@@ -326,7 +326,7 @@ Sizes: S changes one or two modules (under about 300 lines). M changes a few mod
 
 - PR 1 closes a live escalation in one small change. It is a stopgap. PR 4 removes the cause.
 - PR 2 shrinks what every later PR has to read and move, and changes no behaviour.
-- PR 3 is the safety net for everything after it. The probe took 73 seconds for 326 calls with a fresh world per call. The test should build one world per role and roll each call back in a savepoint, so it stays fast as it grows to every role and door.
+- PR 3 is the safety net for everything after it. The probe took about 70 seconds for 326 calls with a fresh world per call. The test should build one world per role and roll each call back in a savepoint, so it stays fast as it grows to every role and door.
 - PR 4 is the root cause. It comes before the area PRs, so each area PR deletes checks instead of moving them.
 - PRs 6 and 7 make undo and audit uniform before any area is rewritten, so no area is rewritten twice.
 - People and access go first among the areas because they carry the security rules and unblock ADR 0035 steps 3 and 4.
@@ -334,13 +334,13 @@ Sizes: S changes one or two modules (under about 300 lines). M changes a few mod
 
 **Interactions with work in flight.**
 
-- [#286](https://github.com/unkn0wn1/skewstone/pull/286) (token expiry) touches `users.ts`, `agent/tokens.ts` and `admin-operations.ts`. PR 1 touches `users.ts` too, so whichever merges second rebases.
-- [#284](https://github.com/unkn0wn1/skewstone/pull/284), [#283](https://github.com/unkn0wn1/skewstone/pull/283) and [#270](https://github.com/unkn0wn1/skewstone/pull/270) add rows to `docs/decisions/README.md`. So does this review, so the table may conflict.
+- #284, #283 and #286 merged while this review was written. It is rebased on them, and its counts were re-run.
+- [#270](https://github.com/unkn0wn1/skewstone/pull/270) (ADR 0034, Columns) adds a row to `docs/decisions/README.md`, as this review does, so that table may conflict.
 - The template library plan (`docs/plans/2026-12-template-library-plan.md`) changes `gateway.ts` and `operations.ts` in its PRs 6, 21 and 22. Land those before PR 15, or rebase PR 15 on them. Its PR 21 (kits on existing sites) should apply a kit through `invoke()`, or after PR 18, so each step keeps its undo row (F5).
 
 ## Appendix A: commands
 
-Run from the repository root. Counts are for `38f767a`.
+Run from the repository root. Counts are for `61e1113`. They match `38f767a`, except that #286 added one unit test file.
 
 **A1. No Rust.**
 
@@ -450,7 +450,7 @@ rg -o -N --no-heading "new AppError\('[a-z_]+', '[^']{20,}'|forbidden\('[^']{15,
 rg -l "server/services" scripts --glob '*.ts' | wc -l     # 21 of 29 (find scripts -name '*.ts' | wc -l)
 rg -l "invoke\(" scripts --glob '*.ts' | wc -l            # 0
 rg -l 'vi\.mock\(' tests | wc -l                          # 0
-find tests -name '*.test.ts' -not -path 'tests/api/*' -not -path 'tests/e2e/*' | wc -l   # 256
+find tests -name '*.test.ts' -not -path 'tests/api/*' -not -path 'tests/e2e/*' | wc -l   # 257
 ```
 
 **A14. Types.**
@@ -480,7 +480,7 @@ TOKEN editor demotes admin2: ok admin2 role now publisher
 TOKEN editor deactivates admin: ok
 ```
 
-**B2. Role matrix.** For each of the 163 MCP and REST tools, and for each of a publisher's and an editor's draft tokens, take a fresh world, compare `canCallOperation()` (what `list_ops` shows) with the result of calling the tool with its documented example, with ids swapped for real ones. 326 calls in 73 seconds.
+**B2. Role matrix.** For each of the 163 MCP and REST tools, and for each of a publisher's and an editor's draft tokens, take a fresh world, compare `canCallOperation()` (what `list_ops` shows) with the result of calling the tool with its documented example, with ids swapped for real ones. 326 calls in about 70 seconds.
 
 ```ts
 for (const role of ['publisher', 'editor'] as const) {
