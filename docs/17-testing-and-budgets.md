@@ -47,11 +47,11 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 
 | Budget | Constant and file | Value | What it measures | Test |
 | --- | --- | --- | --- | --- |
-| Published style block | `STYLE_MAX_BYTES` in `shared/css/limits.ts` | 124,039 | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Published style block | `STYLE_MAX_BYTES` in `shared/css/limits.ts` | 124,885 | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Shell | `SHELL_CSS_MAX_BYTES` in `shared/css/limits.ts` | 29,865 | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Site CSS | `SITE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 32,768 | The brand's `customCss` | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One section | `SECTION_CSS_MAX_BYTES` in `shared/css/limits.ts` | 8,192 | CSS stored on one block | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
-| Block allowance | `BLOCK_CSS_MAX_BYTES` in `shared/css/limits.ts` | 27,116 | Every optional block sheet on one page, together | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Block allowance | `BLOCK_CSS_MAX_BYTES` in `shared/css/limits.ts` | 27,962 | Every optional block sheet on one page, together | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Primitives | `PRIMITIVES_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,203 | Exact bytes of `SK_PRIMITIVES_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Card layouts | `CARD_LAYOUT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,086 | Exact bytes of `CARD_LAYOUT_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Dark section | `DARK_SECTION_CSS_MAX_BYTES` in `shared/css/limits.ts` | 252 | Exact bytes of `darkSectionCss` for any brand. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
@@ -64,6 +64,7 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 | Text and image styles | `TEXT_IMAGE_STYLE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,203 | Exact bytes of `TEXT_IMAGE_STYLE_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Questions and answers in columns | `FAQ_COLUMNS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 248 | Exact bytes of `FAQ_COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Pricing | `PRICING_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,306 | Exact bytes of `PRICING_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Columns | `COLUMNS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 846 | Exact bytes of `COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Plugin CSS on a page | `PLUGIN_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts` | 8,192 | Plugin CSS emitted for one page | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One plugin CSS file | `PLUGIN_CSS_MAX_BYTES` in `shared/plugins/limits.ts` | 8,192 | One file in a plugin package, so the sheet still fits the page reserve | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) asserts the page reserve is this size |
 | CSS for one section type | `COMPONENT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 4,096 | Site CSS for one section type | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |

@@ -1,0 +1,1 @@
+- **Published pages can render a Columns section.** The block is not available yet.

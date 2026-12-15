@@ -2,6 +2,7 @@
 // the publish job puts live. It is created already approved (never pending). See ADR 0005 (amended 2 Dec 2026).
 import { assertHasAddress } from './address'
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { eachBlock } from '../../shared/blocks/walk'
 import { runChecks } from '../../shared/checks'
 import { missingMediaIssues } from './media'
 import { diffPages, type PageDiff } from '../../shared/diff'
@@ -110,9 +111,9 @@ export function checksFor(ctx: ServiceCtx, template: string, doc: PageDoc) {
   const checks = runChecks(doc, ctx.registry, rules, siteCheckLevels(ctx))
   checks.blocking.push(...missingMediaIssues(ctx, doc))
   if (!siteSettings(ctx).choices.customCode) {
-    doc.blocks.forEach((block, i) => {
-      if (block.type === 'CustomHtml') checks.warnings.push({ path: `blocks.${i}.type`, message: 'Custom HTML is turned off in Settings › Checks and code, so this section is left out of the published page.' })
-    })
+    for (const visit of eachBlock(doc.blocks)) {
+      if (visit.block.type === 'CustomHtml') checks.warnings.push({ path: `${visit.path}.type`, message: 'Custom HTML is turned off in Settings › Checks and code, so this section is left out of the published page.' })
+    }
   }
   if (!valid.ok) checks.blocking.unshift(...valid.issues)
   checks.warnings.push(...sampleContentForPage(ctx, doc))
