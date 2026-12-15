@@ -1,59 +1,10 @@
 <script setup lang="ts">
 // New site. The same create_site operation as Settings, Sites.
 // Kit cards are read from SITE_KITS. list_site_kits is a separate change and is not used here.
-import { SITE_KITS } from '#shared/kits'
-import { api, ApiError } from '../../utils/api'
-import { suggestSlug } from '../../utils/site-slug'
 import KitPicker from './KitPicker.vue'
 
 const emit = defineEmits<{ created: [] }>()
-
-const name = ref('')
-const slug = ref('')
-const slugTouched = ref(false)
-const kit = ref('')
-const includePages = ref(true)
-const busy = ref(false)
-interface CreatedSite {
-  siteId: string
-  slug: string
-  drafts?: { path: string; title: string; checks: { message: string }[] }[]
-}
-
-const error = ref('')
-const created = ref<CreatedSite | null>(null)
-
-watch(name, (n) => { if (!slugTouched.value) slug.value = suggestSlug(n) })
-watch(kit, (key, prev) => {
-  const label = key ? SITE_KITS[key as keyof typeof SITE_KITS]?.label ?? '' : ''
-  const previous = prev ? SITE_KITS[prev as keyof typeof SITE_KITS]?.label ?? '' : ''
-  if (!name.value || name.value === previous) name.value = label
-})
-
-async function create() {
-  busy.value = true
-  error.value = ''
-  try {
-    created.value = await api<CreatedSite>('/sites', {
-      method: 'POST',
-      body: {
-        name: name.value,
-        slug: slug.value || undefined,
-        ...(kit.value ? { kit: kit.value, content: includePages.value } : {}),
-      },
-    })
-    name.value = ''
-    slug.value = ''
-    slugTouched.value = false
-    kit.value = ''
-    includePages.value = true
-    emit('created')
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not create the site.'
-  } finally {
-    busy.value = false
-  }
-}
+const { name, slug, slugTouched, kit, includePages, busy, error, created, create } = useNewSite(() => emit('created'))
 </script>
 
 <template>
