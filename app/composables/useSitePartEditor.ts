@@ -4,11 +4,13 @@ import type { BannerDoc, SitePartDoc } from '#shared/site-parts'
 import type { FieldIssue } from '#shared/issues'
 import { sitePartSaveReason, type PageOption, type SitePartDetail, type SitePartListItem } from '../utils/site-parts'
 import { cloneDraft } from '#shared/clone'
+import { useCapabilities } from './useCapabilities'
 import { usePublishWatch } from './usePublishWatch'
 
 export type PartSaveStatus = 'saved' | 'saving' | 'error' | 'conflict'
 
 export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
+  const capabilities = useCapabilities()
   const detail = ref<SitePartDetail | null>(null)
   const doc = ref<SitePartDoc | null>(null)
   const revision = ref(0)
@@ -155,7 +157,7 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     void flush()
   })
 
-  const canEdit = computed(() => detail.value?.affordances?.edit_site_part === true)
+  const canEdit = computed(() => capabilities.can('sitePart.edit'))
 
   return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, canEdit, load, flush, patch, keepMine, useTheirs, submit }
 }

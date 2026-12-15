@@ -52,7 +52,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `POST /auth/totp/confirm` | Signed in | `{ code }`. Turns two-factor on and returns 8 recovery codes, once |
 | `POST /auth/totp/disable` | Signed in | `{ password }` or `{ code }`. Turns two-factor off |
 | `POST /auth/logout` | Signed in | Ends the session |
-| `GET /auth/me` | Signed in | Current user, role, operator flag |
+| `GET /auth/me` | Signed in | Current user, role, operator flag, and `capabilities` (the actions the person holds on this site) |
 | `POST /auth/invite/check` | Invite token | `{ token }`. Says `{ valid: true }` if the link still works, without using it up. A used, expired or unknown link gets the same `400 validation_failed` ("This link has expired or was already used.") as accept. The invite page calls it on load |
 | `POST /auth/invite/accept` | Invite token | Set name and password |
 | `POST /auth/password/reset-request` | Anyone | Always answers the same way, emails a link if the account exists |

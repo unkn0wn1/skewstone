@@ -1,10 +1,12 @@
 import { findSiteName } from '../repos/sites'
 import { findUser } from '../repos/users'
+import { guiPrincipal } from './agent/principal'
 import type { ActingAs, ServiceCtx } from './context'
 import { landingSlug } from './multisite/landing'
 import { sitesFor } from './multisite/sites'
 import { useMultisite } from './multisite/state'
 import { accessOf } from './people-access'
+import { capabilities } from './policy/capabilities'
 import { primaryHostOf } from './site-host'
 
 export function authMe(ctx: ServiceCtx, actor: ActingAs, host: string | null | undefined) {
@@ -20,5 +22,6 @@ export function authMe(ctx: ServiceCtx, actor: ActingAs, host: string | null | u
     sites: ms ? sitesFor(ms.install, actor.id, isOperator) : undefined,
     // Where sign-in should start them: this domain's site if they can open it, else their first site.
     landing: ms ? landingSlug(ms.install, actor.id, isOperator, host, ms.rootDomain) : undefined,
+    capabilities: capabilities(guiPrincipal(actor)),
   }
 }
