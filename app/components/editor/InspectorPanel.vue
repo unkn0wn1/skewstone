@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
 import { timeAgo } from '../../utils/format'
 import type { InspectorTab, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
@@ -30,21 +29,7 @@ const tabs: { id: InspectorTab; label: string }[] = [
   { id: 'history', label: 'History' },
 ]
 
-interface VersionItem {
-  id: string
-  number: number
-  kind: string
-  summary: string | null
-  sealed: boolean
-  createdAt: string
-  isLive: boolean
-  isDraft: boolean
-}
-
-const versions = ref<VersionItem[]>([])
-const versionError = ref('')
-const versionName = ref('')
-const savingVersion = ref(false)
+const { versions, versionError, versionName, savingVersion, loadVersions, saveVersion, restore } = usePageVersions(() => props.editor)
 
 const kindLabel: Record<string, string> = {
   created: 'Created',
@@ -55,16 +40,6 @@ const kindLabel: Record<string, string> = {
   restored: 'Restored',
   ai: 'Assistant',
   published: 'Live',
-}
-
-async function loadVersions() {
-  versionError.value = ''
-  try {
-    const data = await api<{ items: VersionItem[] }>(`/pages/${props.editor.pageId}/versions`)
-    versions.value = data.items
-  } catch (error) {
-    versionError.value = error instanceof ApiError ? error.message : 'Could not load history.'
-  }
 }
 
 watch(
@@ -101,35 +76,6 @@ function selectedPath(): string {
     if (visit.block.id === id) return visit.path
   }
   return ''
-}
-
-async function saveVersion() {
-  const summary = versionName.value.trim()
-  if (!summary) return
-  savingVersion.value = true
-  try {
-    await props.editor.flush()
-    await api(`/pages/${props.editor.pageId}/checkpoint`, { method: 'POST', body: { summary } })
-    versionName.value = ''
-    await loadVersions()
-  } catch (error) {
-    versionError.value = error instanceof ApiError ? error.message : 'Could not save that version.'
-  } finally {
-    savingVersion.value = false
-  }
-}
-
-async function restore(id: string) {
-  try {
-    await props.editor.flush()
-    const data = await api<{ revision: number; doc: typeof props.editor.doc }>(`/pages/${props.editor.pageId}/versions/${id}/restore`, { method: 'POST', body: {} })
-    props.editor.doc = data.doc
-    props.editor.revision = data.revision
-    props.editor.title = data.doc.title
-    await loadVersions()
-  } catch (error) {
-    versionError.value = error instanceof ApiError ? error.message : 'Could not restore that version.'
-  }
 }
 </script>
 
