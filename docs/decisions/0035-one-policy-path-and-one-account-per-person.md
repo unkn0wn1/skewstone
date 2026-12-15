@@ -1,6 +1,6 @@
 # 0035: One policy path in core, and one account per person
 
-- **Status:** Proposed. Spencer decided the points below on 15 Dec 2026.
+- **Status:** Accepted (Spencer, 15 Dec 2026).
 - **Date:** 2026-12-15
 - **Supersedes in part:** [0021](0021-multisite.md), see [What changes from 0021](#what-changes-from-0021).
 - **Touches:** [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0028](0028-local-backups.md), [0029](0029-every-write-undoable.md), [0031](0031-person-scoped-tokens.md), [0032](0032-credential-actions-follow-role.md).
@@ -29,7 +29,7 @@ On `main` (`5f1e6e5`):
    - Enforced by tests: the thin-adapter test also scans `app/` and the REST and MCP adapters; only the policy module reads the operator flag in decision code (writes, fixtures and the `platform_operator` column are exempt); every mutating operation maps to an action or is annotated `self` or `public`; a parity test gives the same allow or deny on GUI, REST and MCP for each role and operator combination.
 3. **One account per person, many sites.** `identities` stores who a person is (including password, 2FA, last sign-in, operator flag). `memberships` stores access. No duplicate accounts per site. The site file `users` row is a foreign key stub (id, email, name) and is never read for status, password, 2FA or last sign-in.
    - **Sign-in is install level.** The login page is the password form only (there is no site picker on it). Sign-in authenticates against the global identity, whatever address the builder was opened on. On success it redirects to a site the person belongs to, preferring the site of the current address. Today the builder is one origin, the site comes from `/s/<slug>` (else site #1), and the session cookie is host-only, so "the current address" means the current site path, or the host once host routing is wired to builder requests. The site switcher dropdown that already exists after login stays, and lists only reachable sites.
-   - **A person with no site access** signs in successfully and sees a clear message ("Your account has no sites yet. Ask an operator to add you.") instead of a 401. PR #279 currently returns a 403 and will be changed to match.
+   - **A person with no site access** signs in successfully and sees a clear message ("Your account has no sites yet. Ask an operator to add you.") instead of a 401. Done in #279 (on main through #275): sign-in succeeds and the builder shows "You're signed in, but you haven't been added to any sites yet. Ask an operator or a site admin to add you."
    - An invite link goes to setup, then to the login page, then to a site they belong to.
    - `list_sites` returns every site the identity can reach, with its level on each, and `get_site` carries the same list as `reachable_sites`. For a token, both are cut to its `siteIds`, so a pinned token never sees sites it must not (0031). `get_site` already has `owner_is_operator`, so no new operator field is added.
    - **Removing a membership does not end the session** (it is an install session). The removed site answers 404 as today. `/auth/me` and the site list must be served outside that per-site 404 so the person can still reach the switcher, or the "no sites yet" message.
@@ -63,17 +63,21 @@ Mail is [0037](0037-mail-per-site.md). Tokens are [0036](0036-agent-token-lifecy
 
 - **Good:** one place to read, test and audit every rule; GUI, REST and MCP cannot disagree; one account per person.
 - **Cost:** the refactor touches about 59 service files that import `shared/roles` and 27 files with `isOperator`. The parity and grep tests come first.
-- **Behaviour changes:** a site admin can invite onto their own sites, at or below their own level, and cannot grant operator or touch another site; disabling a person on one site no longer deactivates their account (that is `deactivate_account`); re-enabling a site disable needs `override_site_disable: true`; setting a site role on an operator is refused; sign-in no longer needs a role on site #1, and a person with no site sees the message above (PR #279 returns a 403 today and will be changed to match); backups are operator only; `get_site` and `list_sites` list every reachable site (new fields are additive, `owner_role` keeps its meaning).
+- **Behaviour changes:** a site admin can invite onto their own sites, at or below their own level, and cannot grant operator or touch another site; disabling a person on one site no longer deactivates their account (that is `deactivate_account`); re-enabling a site disable needs `override_site_disable: true`; setting a site role on an operator is refused; sign-in no longer needs a role on site #1, and a person with no site is signed in and sees a no-sites message (#279, on main through #275); backups are operator only; `get_site` and `list_sites` list every reachable site (new fields are additive, `owner_role` keeps its meaning).
 - These operations are access settings, so they are exempt from undo ([Undo](#undo)).
 
 ## Migration outline
 
 Each step is its own PR. Token expiry is [0036](0036-agent-token-lifecycle.md). The global mailer is [0037](0037-mail-per-site.md).
 
-1. **In progress elsewhere (not part of this PR):** PR #276 (invite accept, last sign-in, no-mail link), PR #277 (invite link checked on load), PR #279 (install-level sign-in; its no-site 403 will be changed to the message in decision 3), PR #280 (operator badge, refusal of a site role on an operator, last-operator guard).
+1. **Done, on main through #275:**
+   - #276: invite accept, last sign-in, and the link when no mail can be sent.
+   - #277: the invite link is checked on load.
+   - #279: install-level sign-in, including a person with no sites. They are signed in and shown "You're signed in, but you haven't been added to any sites yet. Ask an operator or a site admin to add you."
+   - #280: the operator badge, refusal of a site role on an operator, and the last-operator guard.
 2. **Policy module:** add it with the parity, grep and registry tests, route existing checks through it with no behaviour change, add `capabilities`, add the last-operator invariant.
 3. **One authority for people:** break the write loop (`syncInstallFromSite` in `phase1.ts` overwrites identity fields from the site file, and `ensurePerson` in `multisite/sites.ts` writes status back to the site row) so install writes the stub and never the reverse; the `users` row becomes a stub; a reconcile report (install wins); memberships left `invited` for an active identity become `active`. This step changes stored data, so it takes a backup first.
-4. **Site admin scope and the operator rules:** cut-down Users view, site-admin invite (the same response whether or not the account existed), operator-only creation of operators, operator-only membership on a site the caller does not administer, `deactivate_account` / `reactivate_account`, site disable with `override_site_disable` on re-enable, the refusal of a site role on an operator, the picker.
+4. **Site admin scope and the operator rules:** cut-down Users view, site-admin invite (the same response whether or not the account existed), operator-only creation of operators, operator-only membership on a site the caller does not administer, `deactivate_account` / `reactivate_account`, site disable with `override_site_disable` on re-enable, the picker. Refusal of a site role on an operator is done (#280).
 5. **Global settings** at `/global` for operators; old `/settings/sites`, `/settings/system` and `/settings/backups` redirect. The optional global mailer on that screen is [0037](0037-mail-per-site.md).
 6. **Contract,** after a backup and a week's soak (a new migration; the 0013 `copyAccessBeforeDrop` is a precedent for backup-then-drop, not reusable code): drop `users.password_hash`, `users.totp`, `users.last_login_at` and the site file `sessions` and `auth_tokens`.
 

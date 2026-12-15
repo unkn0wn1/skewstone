@@ -1,6 +1,6 @@
 # 0036: The agent token lifecycle
 
-- **Status:** Proposed. Spencer decided the points below on 15 Dec 2026.
+- **Status:** Accepted (Spencer, 15 Dec 2026).
 - **Date:** 2026-12-15
 - **Touches:** [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0029](0029-every-write-undoable.md), [0031](0031-person-scoped-tokens.md), [0032](0032-credential-actions-follow-role.md), [0035](0035-one-policy-path-and-one-account-per-person.md).
 - **See also:** the audit trail is [0038](0038-audit-log.md).

@@ -1,6 +1,6 @@
 # 0037: Mail per site, with an install-level fallback
 
-- **Status:** Proposed. Spencer decided the points below on 15 Dec 2026. The from-address rule was decided the same day at 02:01 ICT.
+- **Status:** Accepted (Spencer, 15 Dec 2026). The from-address rule was decided the same day at 02:01 ICT.
 - **Date:** 2026-12-15
 - **Supersedes in part:** [0021](0021-multisite.md) (install-level "email delivery", one mailer for invites, resets and system mail).
 - **Touches:** [0015](0015-gmail-workspace-mail.md) (the transport stays the Gmail API; this record chooses which mailer sends), [0035](0035-one-policy-path-and-one-account-per-person.md) (the account the mail is about).
