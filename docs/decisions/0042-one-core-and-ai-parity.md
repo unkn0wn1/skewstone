@@ -45,7 +45,7 @@ Jobs run effects an operation queued, as the system principal. They are not a wa
 - One REST API is the only HTTP API. It is generated from the registry, one endpoint per operation, the same body and the same error shape for every caller. The builder's `/api/v1` routes and the agent REST door merge into one router. GUI-specific handlers are deleted as each area moves (plan PRs 8, then 9 to 17).
 - A request carries a bearer token or a session cookie, one or the other, never both. A cookie request also passes the CSRF origin check.
 - Every caller sends snake_case JSON. Read results carry `affordances` for rules about one item, computed in the core, so the browser can say why without deciding.
-- The six twin reads merge. The GUI uses the same operations. Old names stay as aliases only for the period in open question 2.
+- The six twin reads merge. The GUI uses the same operations. Old names stay as aliases (section 8).
 - MCP is JSON-RPC over HTTP, or over stdio, at `/mcp`. The adapter calls `invoke()` directly in process with the token's principal. It never calls our own REST API over HTTP, so there is one auth check, not two. It frames JSON-RPC, builds `tools/list` from `capabilities()`, and adds the untrusted-content notice as framing. A remote MCP server, if one is ever needed, is a REST client of this API. The one way in is `invoke()`, whether or not there is a network hop.
 - The CLI is a token-authenticated REST client of that same API. Its audit rows are `token` rows.
 - The assistant adapter runs in process, resolves aliases, and fills the bound target's id from the session.
@@ -75,7 +75,7 @@ Jobs run effects an operation queued, as the system principal. They are not a wa
 
 There is no AI-only rulebook. A person, the builder assistant and an agent token reach the same operations and are allowed or refused by the role of the person ([0005](0005-rollback-and-approval.md), [0043](0043-access-roles-and-tokens.md)).
 
-An assistant session is bound to one target and to that task's tools. `checkToolCall` in `shared/ai-tasks.ts:68` refuses a tool outside the task list and a target other than the one the session was opened for. The comment at `shared/ai-tasks.ts:38-43` says that binding is focus, not a permission. The app starts `page_edit` only. `template`, `brand_design`, `new_page` and `alt_text` are task types with no screen (open question 3).
+An assistant session is bound to one target and to that task's tools. `checkToolCall` in `shared/ai-tasks.ts:68` refuses a tool outside the task list and a target other than the one the session was opened for. The comment at `shared/ai-tasks.ts:38-43` says that binding is focus, not a permission. The app starts `page_edit` only. `template`, `brand_design`, `new_page` and `alt_text` are task types with no screen; they are dropped (section 8).
 
 Content edits are drafts until publish ([0018](0018-agent-gateway.md): drafts by default). Publish is allowed by the role, for a person and for a token the same way. Page OT (`apply_page_ops`, `undo_page_op`, `list_page_ops`) stays GUI-only (`GUI_ONLY_OPERATIONS` at `operations.ts:1987`, [0033](0033-page-ot-stays-gui-only.md)). The assistant and a token edit a page through the block operations.
 
@@ -171,20 +171,21 @@ The session binding becomes chat-focus narrowing in the policy module (plan PR 1
 - **An external policy engine (OPA or Cedar).** Target rules need data only the app has. 0035 already chose an in-process module.
 - **Replacing the registry with tRPC or OpenAPI code generation.** The registry already generates the OpenAPI file, `tools/list` and the tool reference, and MCP needs per-tool guidance those tools do not model.
 
-## 8. Open questions
+## 8. Decided questions (15 Dec 2026)
 
-Spencer settled the wire format (snake_case for every caller), the router merge (one REST API, the only HTTP API), and the twin tools (they merge). These remain open:
+Spencer settled the wire format (snake_case for every caller), the router merge (one REST API, the only HTTP API), and the twin tools (they merge). He decided the rest on 15 Dec 2026:
 
-1. **Alt text at upload.** Require it on every door (today's token rule) or on none (today's GUI rule)? Either way there is one rule.
-2. **The one API's address, aliases and Cloudflare Access.** Recommended: registry paths under `/api/v1` (and `/api/v1/s/<slug>/` for other sites), with `/agent/v1` and the retired twin names kept as aliases for one release. Bearer callers cannot pass Cloudflare Access, so the API path needs the bypass `/agent/*` has today. Browser calls then rest on the session cookie, the CSRF origin check and two-factor sign-in. The other choice is a hostname of its own for the API.
-3. **Assistant tasks.** Build the Page types and Brand panels 0012 describes, or drop the task types nothing opens?
-4. **Missing screens.** Build Memory, notifications and forgot password in the GUI, or remove the routes and correct the chat text?
-5. **Idempotency keys.** Add them for create, mint, invite and publish (plan PR 22), or not at all?
+1. **Alt text.** Not required at upload on any door. Required where an image is used: an image block needs alt text or an explicit decorative mark, or block validation fails, so the page cannot publish. One rule for every door.
+2. **The one API's address, aliases and Cloudflare Access.** Registry paths go under `/api/v1` (and `/api/v1/s/<slug>/` for other sites). `/agent/v1` and the retired twin tool names stay as aliases for one release; plan PR 21 removes them. The Cloudflare Access bypass must not be widened to all of `/api/v1`. Cookie-authenticated GUI calls stay behind Access; the bypass is scoped to bearer-token requests or a narrow path. The exact Access change is shown to Spencer and approved by him before anything touches Cloudflare, at plan PR 8. Access policies match on path and hostname, not on the `Authorization` header, so the options at plan PR 8, with no choice among them, are: (a) a narrow bearer-only path prefix; (b) a bypass where the app still verifies the Access JWT (the `CF_Authorization` cookie) on every cookie-authenticated request; (c) a separate API hostname that refuses cookies.
+3. **Assistant tasks.** Drop the four task types nothing opens: `template`, `brand_design`, `new_page`, `alt_text`. Agents do those jobs through normal operations. [0012](0012-ai-panel-screens-v1.md) is amended to match. The code removal is a later PR.
+4. **Missing screens.** Remove the Memory and notifications routes and correct the chat text that mentions them. Forgot password is removed for now and built with mail ([0045](0045-mail.md)). Code is a later PR.
+5. **Idempotency keys.** Yes, for create, mint, invite and publish, as plan PR 22.
+6. **Audit reason.** `reason` is required on every door. The GUI fills it from the person's action (for example "Saved header in the site-part editor"). That matches the no omitted `reason` rule in section 2.
 
 ## Consequences
 
 - One place decides. One schema per operation. One audit row per write. Undo is recorded with the write. A new operation cannot ship without a right, an undo kind and an audit record. The browser shows only what the server allows. Merging the six twins makes the tool list shorter. The core `tools/list` is unchanged, and the 128k budget test stays.
 - The cost is the plan's pull requests, about twenty, with the 0035 to 0038 steps between them. The GUI changes its bodies to snake_case and its paths to the registry's. About 135 builder route files go. `docs/14-api.md` and the gateway REST docs become one REST reference.
-- The risk is a handler that allowed more than its declared right starts refusing when the gate lands (plan PR 4). The role matrix lists every such case first. Merging the routers moves where bearer calls arrive, which is open question 2. Content is the largest change (plan PR 16).
+- The risk is a handler that allowed more than its declared right starts refusing when the gate lands (plan PR 4). The role matrix lists every such case first. Merging the routers moves where bearer calls arrive (section 8). Content is the largest change (plan PR 16).
 - Who may do what is [0043](0043-access-roles-and-tokens.md). Undo and audit are [0044](0044-undo-and-audit.md). Mail is [0045](0045-mail.md).
-- Callers of `/agent/v1` and of the twin names move during the alias period in question 2. Plan PR 21 removes the aliases, one release after PR 8.
+- Callers of `/agent/v1` and of the twin names move during the alias period (section 8).

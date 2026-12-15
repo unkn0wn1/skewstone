@@ -22,3 +22,7 @@ Docs disagreed on whether approvers get the AI panel on Site parts. The agreed b
 ## Amendment (2026-11-17)
 
 The Pages list gained an entry point, **New page with the assistant**, which opens a dedicated interview screen (not a chat panel on the list). That screen is a `new_page` task: a short back-and-forth, a plan, then a draft page created only when the person confirms Build. The list itself still has no AI panel. See [07-ai-agent.md](../07-ai-agent.md).
+
+## Amendment (15 Dec 2026)
+
+The `template`, `brand_design`, `new_page` and `alt_text` task types are dropped. Page types and Brand panels for them are not built. Agents do those jobs through normal operations. See [0042 section 8](0042-one-core-and-ai-parity.md#8-decided-questions-15-dec-2026).
