@@ -13,11 +13,8 @@
     }
   },
   "app/components/editor/InspectorPanel.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 4
+      "count": 1
     }
   },
   "app/components/editor/SectionFields.vue": {
