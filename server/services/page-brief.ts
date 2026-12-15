@@ -2,6 +2,7 @@
 // created only when the person confirms Build. Reuses the existing provider,
 // caps and block schemas. Never publishes.
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { eachBlock } from '../../shared/blocks/walk'
 import { can } from '../../shared/roles'
 import { costMicrosFor, penceToMicros } from '../../shared/ai-pricing'
 import { newId } from '../../shared/ids'
@@ -146,9 +147,9 @@ function publishedTrustStrips(ctx: ServiceCtx): TrustStripSource[] {
   for (const row of rows) {
     if (!row.publishedVersionId) continue
     const doc = readDoc(ctx, row.publishedVersionId)
-    for (const block of doc.blocks) {
-      if (block.type !== 'TrustStrip') continue
-      const props = block.props as TrustStripSource
+    for (const visit of eachBlock(doc.blocks)) {
+      if (visit.block.type !== 'TrustStrip') continue
+      const props = visit.block.props as TrustStripSource
       out.push({ heading: typeof props.heading === 'string' ? props.heading : undefined, intro: typeof props.intro === 'string' ? props.intro : undefined, items: props.items ?? [] })
     }
   }

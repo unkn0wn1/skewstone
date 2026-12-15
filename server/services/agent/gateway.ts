@@ -13,7 +13,6 @@ import {
   isRichTextValue,
   markdownToRichText,
   pathString,
-  previewProps,
   replaceText,
   removeLinks,
   replaceLinks,
@@ -22,16 +21,17 @@ import {
   type LinkHit,
   type Path,
 } from '../../../shared/agent/content'
+import { agentSections, type AgentSection } from '../../../shared/agent/page-sections'
+import { linksInBlocks, textHitsInBlocks } from '../../../shared/agent/section-hits'
 import { listBlockAiSummaries } from '../../../shared/ai/block-guide'
 import { newId } from '../../../shared/ids'
 import { findBlock } from '../../../shared/ops-columns'
 import type { InternalOp, Op } from '../../../shared/ops'
-import { propsDiff, textEditsInBlocks } from './page-text'
+import { textEditsInBlocks } from './page-text'
+import { countOwnLinks, removeLinkOps, replaceLinkOps } from './page-links'
 import { sectionsNow } from './sections-now'
-import type { PageDoc } from '../../../shared/page'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
-import type { FieldIssue } from '../../../shared/issues'
 import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
 import { brandPacks, pages, sites, siteParts } from '../../db/schema'
 import { defaultBrandDoc, type BrandDoc } from '../../../shared/brand'
@@ -360,29 +360,32 @@ export function listPagesFor(ctx: ServiceCtx, input: In<typeof S.listPagesInput>
   }
 }
 
+function sectionView(ctx: ServiceCtx, section: AgentSection, paths: Map<string, string>) {
+  const block = section.block
+  const richText: { prop: string; markdown: string }[] = []
+  for (const [prop, value] of Object.entries(section.props)) if (isRichTextValue(value)) richText.push({ prop, markdown: richTextToMarkdown(value) })
+  const authored = block.css ?? ''
+  const hasCss = authored.trim().length > 0
+  return {
+    block_id: block.id,
+    index: section.index,
+    type: block.type,
+    label: ctx.registry.get(block.type)?.label ?? block.type,
+    ...(section.parentId !== undefined ? { parent_id: section.parentId, column: section.column } : {}),
+    ...(pluginHint(ctx, block.type) ? { plugin_author_hint: pluginHint(ctx, block.type) } : {}),
+    preview: section.preview,
+    props: section.props,
+    rich_text: richText,
+    links: findLinks(section.props, 'block').map((link) => linkSummary(link, ctx, paths)),
+    custom_css: hasCss,
+    ...(hasCss ? { css: authored } : {}),
+  }
+}
+
 export function getPageFor(ctx: ServiceCtx, input: In<typeof S.getPageInput>) {
   const row = resolvePage(ctx, input)
   const { page, doc, revision, template } = getPage(ctx, row.id)
   const paths = pathMap(ctx)
-  const blocks = doc.blocks.map((b, i) => {
-    const richText: { prop: string; markdown: string }[] = []
-    for (const [prop, value] of Object.entries(b.props)) if (isRichTextValue(value)) richText.push({ prop, markdown: richTextToMarkdown(value) })
-    const authored = b.css ?? ''
-    const hasCss = authored.trim().length > 0
-    return {
-      block_id: b.id,
-      index: i,
-      type: b.type,
-      label: ctx.registry.get(b.type)?.label ?? b.type,
-      ...(pluginHint(ctx, b.type) ? { plugin_author_hint: pluginHint(ctx, b.type) } : {}),
-      preview: previewProps(b.props),
-      props: b.props,
-      rich_text: richText,
-      links: findLinks(b.props, 'block').map((l) => linkSummary(l, ctx, paths)),
-      custom_css: hasCss,
-      ...(hasCss ? { css: authored } : {}),
-    }
-  })
   return {
     page: {
       page_id: page.id,
@@ -396,7 +399,7 @@ export function getPageFor(ctx: ServiceCtx, input: In<typeof S.getPageInput>) {
       seo: doc.seo,
       allowed_section_types: template.rules?.allowedBlocks ?? null,
     },
-    sections: blocks,
+    sections: agentSections(doc.blocks).map((section) => sectionView(ctx, section, paths)),
     note: 'These are the DRAFT contents (what edits will change). If has_unpublished_changes is true, the live page differs from this.',
   }
 }
@@ -494,6 +497,8 @@ interface SearchHit {
   where: string
   block_id: string | null
   block_type: string | null
+  parent_id?: string
+  column?: number
   snippet: string
   in_live: boolean
 }
@@ -504,12 +509,18 @@ export function searchContent(ctx: ServiceCtx, input: In<typeof S.searchContentI
   for (const p of allPages(ctx)) {
     const draft = readDoc(ctx, p.draftVersionId!)
     const live = p.publishedVersionId ? readDoc(ctx, p.publishedVersionId) : null
-    const liveHas = (where: string) => !!live && searchText(live.blocks, input.query).some((h) => pathString(h.path) === where)
-    draft.blocks.forEach((b, i) => {
-      for (const h of searchText(b.props, input.query)) {
-        add({ target: { type: 'page', id: p.id, label: p.title, path: p.path }, where: `blocks.${i}.props.${pathString(h.path)}`, block_id: b.id, block_type: b.type, snippet: h.snippet, in_live: liveHas(`${i}.props.${pathString(h.path)}`) })
-      }
-    })
+    const liveWhere = new Set(live ? textHitsInBlocks(live.blocks, input.query).map((hit) => hit.where) : [])
+    for (const hit of textHitsInBlocks(draft.blocks, input.query)) {
+      add({
+        target: { type: 'page', id: p.id, label: p.title, path: p.path },
+        where: hit.where,
+        block_id: hit.blockId,
+        block_type: hit.blockType,
+        ...(hit.parentId !== undefined ? { parent_id: hit.parentId, column: hit.column } : {}),
+        snippet: hit.snippet,
+        in_live: liveWhere.has(hit.where),
+      })
+    }
     const titleHit = searchText({ title: draft.title }, input.query)[0]
     if (titleHit) add({ target: { type: 'page', id: p.id, label: p.title, path: p.path }, where: 'title', block_id: null, block_type: null, snippet: titleHit.snippet, in_live: live?.title === draft.title })
     const descHit = draft.seo.description ? searchText({ description: draft.seo.description }, input.query)[0] : null
@@ -529,6 +540,8 @@ interface LinkResult {
   target: { type: 'page' | 'site_part'; id: string; label: string; path: string | null }
   block_id: string | null
   block_type: string | null
+  parent_id?: string
+  column?: number
   link: ReturnType<typeof linkSummary>
   in_live: boolean
 }
@@ -546,11 +559,17 @@ export function findLinksFor(ctx: ServiceCtx, input: In<typeof S.findLinksInput>
   for (const p of allPages(ctx)) {
     const draft = readDoc(ctx, p.draftVersionId!)
     const live = p.publishedVersionId ? readDoc(ctx, p.publishedVersionId) : null
-    const liveKeys = new Set(live ? live.blocks.flatMap((b) => findLinks(b.props, 'block').filter(matches).map((l) => `${b.id}|${pathString(l.path)}|${l.href}`)) : [])
-    for (const b of draft.blocks) {
-      for (const l of findLinks(b.props, 'block').filter(matches)) {
-        results.push({ target: { type: 'page', id: p.id, label: p.title, path: p.path }, block_id: b.id, block_type: b.type, link: linkSummary(l, ctx, paths), in_live: liveKeys.has(`${b.id}|${pathString(l.path)}|${l.href}`) })
-      }
+    const keyOf = (blockId: string, link: LinkHit) => `${blockId}|${pathString(link.path)}|${link.href}`
+    const liveKeys = new Set(live ? linksInBlocks(live.blocks).filter((row) => matches(row.link)).map((row) => keyOf(row.block.id, row.link)) : [])
+    for (const row of linksInBlocks(draft.blocks).filter((item) => matches(item.link))) {
+      results.push({
+        target: { type: 'page', id: p.id, label: p.title, path: p.path },
+        block_id: row.block.id,
+        block_type: row.block.type,
+        ...(row.parentId !== undefined ? { parent_id: row.parentId, column: row.column } : {}),
+        link: linkSummary(row.link, ctx, paths),
+        in_live: liveKeys.has(keyOf(row.block.id, row.link)),
+      })
     }
   }
   for (const part of allParts(ctx)) {
@@ -620,28 +639,10 @@ function assertNotBlocked(items: { blocked: string | null }[], skip: boolean | u
   return blocked
 }
 
-function updateOps(blocks: PageDoc['blocks'], next: PageDoc['blocks']): InternalOp[] {
-  const ops: InternalOp[] = []
-  blocks.forEach((b, i) => {
-    const d = propsDiff(b.props, next[i]!.props)
-    if (d) ops.push({ op: 'update_props', blockId: b.id, props: d.props, ...(d.unset.length ? { unset: d.unset } : {}) })
-  })
-  return ops
-}
-
 function checkExpected(found: number, expected: number | undefined, detail: unknown) {
   if (expected !== undefined && found !== expected) {
     throw new AppError('match_count_mismatch', `You expected ${expected} match${expected === 1 ? '' : 'es'} but there are ${found}. Nothing was changed. Look at "found", tell the person if it surprises you, then call again with expected_matches ${found} if that is right.`, undefined, { found: detail, actual: found })
   }
-}
-
-function blockIssues(ctx: ServiceCtx, blocks: PageDoc['blocks']): Map<number, FieldIssue[]> {
-  const out = new Map<number, FieldIssue[]>()
-  blocks.forEach((b, i) => {
-    const r = ctx.registry.validate(b, 'props')
-    if (!r.ok) out.set(i, r.issues)
-  })
-  return out
 }
 
 export function editText(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.editTextInput>) {
@@ -698,10 +699,10 @@ function linkPlan(ctx: ServiceCtx, input: { url: string; match: 'exact' | 'prefi
     .filter((p) => !p.blocked)
     .map((p) => {
       const doc = readDoc(ctx, p.draftVersionId!)
-      const hits = findLinks(doc.blocks, 'block').filter(matches)
-      return { page: p, doc, hits }
+      const hitCount = countOwnLinks(doc.blocks, matches)
+      return { page: p, doc, hitCount }
     })
-    .filter((x) => x.hits.length)
+    .filter((x) => x.hitCount)
   const partPlans = c.parts
     .filter((p) => !p.blocked)
     .map((p) => {
@@ -709,33 +710,27 @@ function linkPlan(ctx: ServiceCtx, input: { url: string; match: 'exact' | 'prefi
       return { part: p, doc, hits: findLinks(doc, 'sitepart').filter(matches) }
     })
     .filter((x) => x.hits.length)
-  const found = pagePlans.reduce((s, p) => s + p.hits.length, 0) + partPlans.reduce((s, p) => s + p.hits.length, 0)
-  const detail = [...pagePlans.map((p) => ({ page: p.page.title, path: p.page.path, links: p.hits.length })), ...partPlans.map((p) => ({ site_part: p.part.label, links: p.hits.length }))]
+  const found = pagePlans.reduce((s, p) => s + p.hitCount, 0) + partPlans.reduce((s, p) => s + p.hits.length, 0)
+  const detail = [...pagePlans.map((p) => ({ page: p.page.title, path: p.page.path, links: p.hitCount })), ...partPlans.map((p) => ({ site_part: p.part.label, links: p.hits.length }))]
   if (found === 0) throw new AppError('no_matches', `No link to "${input.url}" (match: ${input.match}) was found in ${input.everywhere ? 'the draft of any page or site part' : `"${c.pages[0]!.title}"`}. Use find_links to see the links that exist, and check the match mode.`)
   checkExpected(found, input.expected_matches, detail)
-  return { pagePlans, partPlans, skipped, found }
+  return { pagePlans, partPlans, skipped, found, matches }
 }
 
-const blockPath = (hit: LinkHit, blocks: PageDoc['blocks']) => `${blocks[hit.path[0] as number]?.id ?? '?'}.${pathString(hit.path.slice(2))}`
+function linkWhere(title: string, blockId: string, path: Path): string {
+  return `${title}: ${blockId}.${pathString(path)}`
+}
 
 export function removeLink(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.removeLinkInput>) {
   const plan = linkPlan(ctx, input)
   const couldNot: { where: string; label: string | null; href: string; why: string }[] = []
   let removedCount = 0
   const pageOps = plan.pagePlans.map((pp) => {
-    const blocks = pp.doc.blocks
-    const r = removeLinks(blocks, pp.hits)
-    for (const u of r.unremovable) couldNot.push({ where: `${pp.page.title}: ${blockPath({ path: u.path } as LinkHit, blocks)}`, label: u.label, href: u.href, why: u.reason })
-    // A section must still be valid without the link. If not, leave that section as it was.
-    const bad = blockIssues(ctx, r.value)
-    const finalBlocks = r.value.map((b, i) => {
-      if (!bad.has(i)) return b
-      const lost = r.removed.filter((x) => x.path[0] === i)
-      for (const x of lost) couldNot.push({ where: `${pp.page.title}: ${blockPath({ path: x.path } as LinkHit, blocks)}`, label: x.label, href: x.href, why: `The "${blocks[i]!.type}" section needs this link to be valid (${bad.get(i)![0]!.message}). Remove the section with remove_component, or point the link elsewhere with replace_link.` })
-      return blocks[i]!
-    })
-    removedCount += r.removed.filter((x) => !bad.has(x.path[0] as number)).length
-    return { pp, ops: updateOps(blocks, finalBlocks) }
+    const edited = removeLinkOps(pp.doc.blocks, ctx.registry, plan.matches)
+    for (const item of edited.unremovable) couldNot.push({ where: linkWhere(pp.page.title, item.blockId, item.path), label: item.label, href: item.href, why: item.reason })
+    for (const item of edited.rejected) couldNot.push({ where: linkWhere(pp.page.title, item.blockId, item.path), label: item.label, href: item.href, why: `The "${item.blockType}" section needs this link to be valid (${item.reason}). Remove the section with remove_component, or point the link elsewhere with replace_link.` })
+    removedCount += edited.removed
+    return { pp, ops: edited.ops }
   })
   const partDocs = plan.partPlans.map((pp) => {
     const r = removeLinks(pp.doc, pp.hits)
@@ -763,7 +758,7 @@ export function removeLink(ctx: ServiceCtx, agent: SignedInAgent, input: In<type
       links_removed: removedCount,
       complete: couldNot.length === 0,
       could_not_remove: couldNot,
-      pages: plan.pagePlans.map((p) => ({ page_id: p.page.id, title: p.page.title, path: p.page.path, links: p.hits.length })),
+      pages: plan.pagePlans.map((p) => ({ page_id: p.page.id, title: p.page.title, path: p.page.path, links: p.hitCount })),
       site_parts: plan.partPlans.map((p) => ({ part_id: p.part.id, label: p.part.label, links: p.hits.length })),
       skipped: plan.skipped,
     },
@@ -774,8 +769,8 @@ export function replaceLink(ctx: ServiceCtx, agent: SignedInAgent, input: In<typ
   if (!isSafeHref(input.new_url)) throw new AppError('validation_failed', 'new_url must start with https://, http://, mailto:, tel:, / or #.', [{ path: 'new_url', message: 'Not a safe link.' }])
   const plan = linkPlan(ctx, input)
   const pageOps = plan.pagePlans.map((pp) => {
-    const r = replaceLinks(pp.doc.blocks, pp.hits, input.new_url)
-    return { pp, ops: updateOps(pp.doc.blocks, r.value), changed: r.changed.length }
+    const edited = replaceLinkOps(pp.doc.blocks, plan.matches, input.new_url)
+    return { pp, ops: edited.ops, changed: edited.changed }
   })
   const partDocs = plan.partPlans.map((pp) => {
     const r = replaceLinks(pp.doc, pp.hits, input.new_url)
@@ -792,7 +787,7 @@ export function replaceLink(ctx: ServiceCtx, agent: SignedInAgent, input: In<typ
     result: {
       links_changed: pageOps.reduce((s, x) => s + x.changed, 0) + partDocs.reduce((s, x) => s + x.changed, 0),
       new_url: input.new_url,
-      pages: plan.pagePlans.map((p) => ({ page_id: p.page.id, title: p.page.title, path: p.page.path, links: p.hits.length })),
+      pages: plan.pagePlans.map((p) => ({ page_id: p.page.id, title: p.page.title, path: p.page.path, links: p.hitCount })),
       site_parts: plan.partPlans.map((p) => ({ part_id: p.part.id, label: p.part.label, links: p.hits.length })),
       skipped: plan.skipped,
     },

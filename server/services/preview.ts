@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import sharp from 'sharp'
+import { sectionOwnProps } from '../../shared/blocks/columns'
+import { eachBlock } from '../../shared/blocks/walk'
 import type { PageDoc } from '../../shared/page'
 import { templates } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -115,10 +117,12 @@ function previewCopy(ctx: ServiceCtx, session: PreviewSession): { title: string;
 }
 
 function blockLines(doc: PageDoc): string[] {
-  if (!doc.blocks.length) return ['(no sections yet)']
-  return doc.blocks.map((b, i) => {
-    const heading = firstString(b.props, ['heading', 'text', 'title', 'caption'])
-    return `${i + 1}. ${b.type}${heading ? `: ${heading}` : ''}`
+  const visits = [...eachBlock(doc.blocks)]
+  if (!visits.length) return ['(no sections yet)']
+  return visits.map((visit, index) => {
+    const heading = firstString(sectionOwnProps(visit.block), ['heading', 'text', 'title', 'caption'])
+    const pad = visit.parentId ? '  ' : ''
+    return `${pad}${index + 1}. ${visit.block.type}${heading ? `: ${heading}` : ''}`
   })
 }
 
