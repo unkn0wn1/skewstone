@@ -73,25 +73,82 @@ Jobs run effects an operation queued, as the system principal. They are not a wa
 
 ## 5. AI
 
-There is no AI-only rulebook. A person, the builder assistant and an agent token reach the same operations and are allowed or refused by the role of the person ([0005](0005-rollback-and-approval.md), [0043](0043-access-roles-and-tokens.md)). A confirmation requirement, if one is ever added, belongs to the operation and the caller's role and applies to humans and agents alike.
+There is no AI-only rulebook. A person, the builder assistant and an agent token reach the same operations and are allowed or refused by the role of the person ([0005](0005-rollback-and-approval.md), [0043](0043-access-roles-and-tokens.md)).
 
-**Today.** An assistant session is bound to one target and to that task's tools. `checkToolCall` in `shared/ai-tasks.ts:68` refuses a tool outside the task list and a target other than the one the session was opened for. The comment at `shared/ai-tasks.ts:38-43` says that binding is focus, not a permission. The app starts `page_edit` only. `template`, `brand_design`, `new_page` and `alt_text` are task types with no screen (open question 3).
+An assistant session is bound to one target and to that task's tools. `checkToolCall` in `shared/ai-tasks.ts:68` refuses a tool outside the task list and a target other than the one the session was opened for. The comment at `shared/ai-tasks.ts:38-43` says that binding is focus, not a permission. The app starts `page_edit` only. `template`, `brand_design`, `new_page` and `alt_text` are task types with no screen (open question 3).
 
 Content edits are drafts until publish ([0018](0018-agent-gateway.md): drafts by default). Publish is allowed by the role, for a person and for a token the same way. Page OT (`apply_page_ops`, `undo_page_op`, `list_page_ops`) stays GUI-only (`GUI_ONLY_OPERATIONS` at `operations.ts:1987`, [0033](0033-page-ot-stays-gui-only.md)). The assistant and a token edit a page through the block operations.
-
-No operation requires a person to confirm before it runs. **Today: none.** MCP guidance tells the model to let a person confirm high-stakes edits, and the tool text says that guidance is not enforced (`server/services/agent/mcp-docs.ts`, `HINT_DELETE` in `operations.ts`). `confirmOrigins` on a domain call is an input of that operation, the same field for every caller.
 
 A token acts as its owner and can only be narrowed. Expiry defaults to 90 days unless "never" was chosen at mint time. The rule is [0043](0043-access-roles-and-tokens.md). Deny rules, rate limits and auto-pause are narrowing, and they apply to every channel that carries them.
 
 Jobs and bootstrap do not run as the system principal. They call services, as section 2 says.
 
-**Target.** The session binding becomes chat-focus narrowing in the policy module (plan PR 17). The session stays bound to one target and to that task's tools. Jobs and bootstrap run as the system principal (plan PRs 19 and 20). Token rules stay as 0043 states them. A confirmation, when one exists, is a property of the operation and the caller's role, and it applies to a person and to a token the same way.
+### Today
+
+No operation refuses to run until a different person confirms it. The server does not enforce that. Two pieces of text still tell the model to get one: the guidance in `server/services/agent/mcp-docs.ts` ("let the person confirm (good practice, not enforced)") and `HINT_DELETE` in `operations.ts`, which the delete tools repeat.
+
+`confirmOrigins` is an input of plugin install (`server/services/plugins/install.ts`). When a package names external origins and the caller is not an operator, the install writes nothing until the same caller sends `confirmOrigins: true`. A person and a token send the same field. It is not a step that asks someone else. `change_domain` with `change: "confirm"` is the operator marking DNS as verified (`server/services/multisite/domains.ts:confirmDomain`). That is an operator-only operation, not a confirmation step. `remove_plugin_data` is a confirmation step: it refuses unless `confirm` is the phrase "remove plugin data" (`server/services/plugins/lifecycle.ts:removePluginData`).
+
+Site deletion is not a soft delete with a grace period. There is no `delete_site` operation. `discardSite` in `server/services/multisite/sites.ts` sets `sites.status` to `deleted`, writes `deleted_at`, deletes the site directory, and keeps a slug tombstone. It runs when provisioning fails and when a provisioning row is stuck. It is not an operator action, it has no grace period, and it writes no audit row. `bin_cleanup` in `server/services/worker-handlers.ts` is not built. Page delete and media delete already bin the row (`deletedAt`) and record a snapshot undo. The files stay because the purge is not built, so the bin has no defined end.
+
+Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-undo-policy.test.ts`: 33 draft, 36 snapshot, 32 exempt, none missing). The rows below are the site-data writes that cannot be undone, or that skip `invoke()`. User-level and credential writes are listed at the end so the scope in [0044](0044-undo-and-audit.md) is visible. Plan PR numbers are the architecture review on #287.
+
+| Path | Writes | Undo / audit today | Fix |
+| --- | --- | --- | --- |
+| `scripts/publish-kit.ts:publishKitSnapshot` | A new site row, a user, then kit apply | No undo row. `createSite` writes no audit row | `invoke()` as the system principal. Plan PR 19 |
+| `server/services/kits/apply.ts:applyKit` | Settings, site parts, embeds, media, pages, plugins, a publish | No undo row. Services that audit do (`settings.updated`, `page.created`, the publish audits) | Same path. Plan PR 19 |
+| `server/services/worker-handlers.ts` `publish` → `publish.ts:createPublishHandler` | Release files, the release row, live pointers | No undo row on the job. Audit as `system` (`page.published` and the other publish actions) | The operation that queued it already has snapshot undo (`publish_page`, `publish_site_part`, `publish_brand`). The handler stays that effect. Plan PR 14 |
+| `worker-handlers.ts` `media_renditions` → `media.ts:createMediaRenditionsHandler` | Rendition files | No undo row, no audit row | Derived from the media row. Undoing is binning that media. Plan PR 15 |
+| `worker-handlers.ts` `agent_media_import` → `agent/media.ts:createMediaImportHandler` | A media row and its file | No undo row. Audit `agent.media.imported` | Snapshot undo, the same kind as `upload_media`. Plan PR 15 |
+| `worker-handlers.ts` `bin_cleanup` | Not built (`skipped`) | Neither | The purge at the end of the grace period. It is not a second undo |
+| `scripts/seed.ts` | Site, user, templates, parts, pages, embeds | No undo row. Audit only where the called service writes one. `createSite` does not | `invoke()` as the system principal. Plan PR 20 |
+| `scripts/demo-golden.ts` → `demo-golden.ts:buildDemoGolden` | Two kit sites, through `applyKit` | Same as kit apply | Plan PR 20 |
+| `scripts/showcase/seed-base.ts`, `scripts/showcase/seed-before.ts` | The same golden builder | Same as kit apply | Plan PR 20 |
+| `scripts/showcase/design.ts`, `scripts/showcase/landing.ts` | Brand, parts, pages, media, publishes, through the services | No undo row. Audit where the service audits | Plan PR 20 |
+| `scripts/republish.ts` → `publish.ts:rebuildPublishedSite` | A new release of the live pages | No undo row. Audit `site.rebuilt` | The files are reversible with `rollback_site`. The rebuild goes through `invoke()` as system. Plan PR 14 |
+| `scripts/site.ts` `create` → `site-templates.ts:provisionFromKit` | A new site from a kit | No undo row. `provisionSite` inserts its own `site.created` audit row | `invoke()` as system. Plan PRs 19 and 20 |
+| `scripts/site.ts` `import` → `multisite/import.ts:importSite` | A copied site database | No undo row. Its own `site.imported` audit insert | Stays on the allowlist. The builder is stopped and the copy is the database `invoke()` would write into |
+| `scripts/backup.ts` `restore` → `backup-restore.ts:restoreBackup` | Replaces the site files and the database | No undo row | Stays on the allowlist. Restore runs with the builder stopped and replaces the database the operations write to. It is the recovery path |
+| `scripts/backup.ts` `run` | A backup copy | Does not change site content | Not a site-data write |
+| `server/db` migrations and `install-migrations.ts` | Schema, and sometimes the shape of a stored document | No undo row, no audit row | Stays on the allowlist. They run as the database opens, before a principal exists. A rewritten document is so new code can read old rows (0040 expand and contract), not a person's action |
+| `scripts/install.ts` | The compose directory and `.env` | Not the site database | Install bootstrap. The seed that follows is plan PR 20 |
+| `scripts/install-db.ts` | Copies the one site into `install.db` | No undo row | One-time copy that builds the database. Same reason as import |
+| `scripts/demo-sweep.ts` → `demo-sandbox.ts:runDemoSweep` | Deletes expired demo sandbox directories | No undo row, no audit row | Throwaway copies. The golden is the source. Stays outside `invoke()` |
+| `scripts/edge-config.ts` | `sites.conf` from `install.db` | Not site content | A derived edge file |
+| `server/api/v1/demo/reset.post.ts` → `resetDemoSandbox` | Replaces a demo sandbox from the golden | No undo row | The golden is the source. Stays outside `invoke()` |
+| `admin-operations.ts:delete_page` | Bins the page (`deletedAt`) and takes it offline | Snapshot undo. Audit `page.binned` | Already reversible. The bin has no end until `bin_cleanup` exists |
+| `admin-operations.ts:delete_media` | Bins the media row. Files stay | Snapshot undo. Audit `media.binned` | Already a soft delete. The purge is `bin_cleanup`, not built |
+| `admin-operations.ts:change_domain` | Domain status and role, and the edge config | Exempt. No undo row | Snapshot the domain row. DNS at the registrar is outside the app. Plan PR 14. `confirm` and `fail` stay operator-only |
+| `admin-operations.ts:create_site` | A new site | Exempt. `provisionSite` inserts `site.created` | The undo is the operator-only soft delete. Plan PR 14 |
+| `multisite/sites.ts:discardSite` | `status = deleted`, and the site directory is removed | No undo row, no audit row | Not an operation today. Target is the operator-only soft delete, directory kept until the grace period ends |
+| `admin-operations.ts:remove_plugin_data` | Hard-deletes `plugin_settings` after the phrase | Exempt. Audit `plugin.data_removed` | Drop the phrase. Soft delete with a grace period. Plan PR 13 |
+| `admin-operations.ts:rollback_site` → `publish.ts:rollbackSite` | The release symlink and the database pointers | Exempt. Audit `site.rolled_back` | Already reversible: roll forward to a later release. A page comes down with `unpublish_page` (snapshot undo). There is no separate unpublish of the whole site |
+| `operations.ts:import_media` | Queues `agent_media_import` | Exempt | The imported media gets the `upload_media` snapshot. Plan PR 15 |
+| `operations.ts:start_page_brief`, `answer_page_brief` | Interview rows | Exempt, because the charge cannot be recalled | The stored brief can be deleted. The charge cannot. Plan PR 16 |
+| `operations.ts:checkpoint_page`, `add_review_comment` | A version note, a comment | Exempt. Audit `page.checkpoint` for the checkpoint | They do not change the published page. They stay as history |
+| `admin-operations.ts:write_secret` | Secret ciphertext | Exempt. The prior value is not restored | Keep the prior ciphertext for the grace period. Plan PR 11 |
+| `invite_user`, `update_user`, `update_token`, `create_token`, `revoke_token`, `rotate_token`, `reset_user_totp`, `set_agents_paused`, `disconnect_google_mail`, `disconnect_xai_login`, `revoke_preview_link`, `revoke_all_preview_links`, `create_backup_key` | Users, roles, the operator flag, tokens, credentials | Exempt. Those services audit | User-level and credentials. Role decides. They need not be reversible |
+| `multisite/sites.ts:removeMember` | Sets a membership to `removed` | Not called from anywhere | No live path. Removing a person from a site is not built. When it is, it is user-level: audited, not reversible |
+
+`server/services/jobs.ts:runJobsOnce` only claims a job row. `send_email`, `purge_cache`, `agent_webhook` and `backup` do not change site content. `run_checks` and `render_preview` are not built. The other scripts write generated source or docs and do not touch the site database: `docs-site-gen.ts`, `fonts-gen.ts`, `plugin-keygen.ts`, `plugin-pack.ts`, `plugin-repo-build.ts`, `plugin-sign.ts`, `regen-golden.ts`, `site-quality-manifest.ts`, `site-quality-serve.ts`, `soul-default.ts`, `agent-docs.ts`, `audit-mcp-tools.ts`, `changelog-release.ts`. `scripts/agent-token.ts` and `scripts/reset-2fa.ts` write tokens and two-factor state. Those are user-level: audited by the services they call, not reversible.
+
+The 33 `server/api` routes that do not call `invoke()` are sign-in, file streaming, OAuth callbacks, the assistant session stream, health, previews, and the demo reset above. The rest of `server/api` calls `invoke()`, so a write there is reversible only when that operation's undo kind says so.
+
+### Target
+
+Spencer, 15 Dec 2026. No confirmation steps anywhere. Access is decided by role only. Some operations are operator-only, and deleting a site is one of them. It makes no difference whether the caller is a person or an agent. The risk that an agent is tricked into something its role allows is accepted.
+
+The safety net is reversibility, and it covers site data only: content, pages, blocks, brand, media, menus, settings, domains, the site itself and publishes. Every site-data action is reversible, through undo or, for a large delete, a soft delete with a grace period, and every action is written to the audit log. Global and user-level commands, such as removing an operator flag, need not be reversible. Role alone controls them, and they are still audited.
+
+The guidance and the tool hints that tell the model to get a person's confirmation (`server/services/agent/mcp-docs.ts`, `HINT_DELETE` in `operations.ts`) are removed or reworded so they do not imply a confirmation step. `confirmOrigins` stays an input of the install, as Today describes it. The phrase on `remove_plugin_data` goes. Site deletion is operator-only and is site data, so it is a soft delete with a grace period. It is not that today: see `discardSite` above.
+
+The session binding becomes chat-focus narrowing in the policy module (plan PR 17). The session stays bound to one target and to that task's tools. Jobs and bootstrap run as the system principal (plan PRs 19 and 20). Token rules stay as 0043 states them.
 
 ## 6. What stays
 
 - Page OT stays GUI-only. It is a surface limit that names 0033.
-- Undo kinds and exemptions stay as [0044](0044-undo-and-audit.md). The change is that undo is recorded in the write's transaction (plan PR 7).
-- Operation docs, hints and the error catalogue stay. The untrusted-content notice is MCP framing.
+- Undo kinds stay as [0044](0044-undo-and-audit.md). Site data is reversible. User-level and global commands stay exempt and audited. Undo is recorded in the write's transaction (plan PR 7).
+- Operation docs and the error catalogue stay. Hints that tell the model to get a person's confirmation do not (section 5). The untrusted-content notice is MCP framing.
 - Content is validated in the domain service (`applyPageOps` and the block schemas, [0047](0047-content-model.md)).
 - Token deny rules, rate limits and auto-pause stay. They are narrowing.
 
