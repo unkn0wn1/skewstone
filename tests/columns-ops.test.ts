@@ -4,11 +4,11 @@ import { columnsBlock } from '../shared/blocks/columns'
 import { createDefaultRegistry, type StoredBlock } from '../shared/blocks/registry'
 import { applyOps, OpError, touchesConflict, type DraftState } from '../shared/ops'
 import { emptyPageDoc, validatePageDoc } from '../shared/page'
-import { readSettings } from '../shared/settings'
+import type { TemplateRules } from '../shared/templates'
 import { sectionsNow } from '../server/services/agent/sections-now'
 import { textEditsInBlocks } from '../server/services/agent/page-text'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
-import { sites } from '../server/db/schema'
+import { templates, versions } from '../server/db/schema'
 import { applyPageOps, createPage, getPage } from '../server/services/pages'
 import { AppError } from '../server/services/errors'
 import { callOperation, code } from './agent-helpers'
@@ -183,15 +183,15 @@ describe('column operations', () => {
   })
 })
 
-describe('column operations through the page service', () => {
+describe('column operations through the agent gateway', () => {
   function site() {
     const s = setup()
     s.ctx.registry = createDefaultRegistry([columnsBlock])
     s.runtime.registry = s.ctx.registry
-    const row = s.ctx.db.select().from(sites).where(eq(sites.id, s.ctx.siteId)).get()
-    const settings = readSettings(row?.settings)
-    settings.choices = { ...settings.choices, checks: { ...settings.choices?.checks, pageTypeRules: 'warn' } }
-    s.ctx.db.update(sites).set({ settings }).where(eq(sites.id, s.ctx.siteId)).run()
+    const pack = s.ctx.db.select().from(templates).where(eq(templates.siteId, s.ctx.siteId)).all().find((row) => row.key === 'standard')
+    const version = s.ctx.db.select().from(versions).where(eq(versions.id, pack!.publishedVersionId!)).get()
+    const doc = version!.doc as TemplateRules
+    s.ctx.db.update(versions).set({ doc: { ...doc, allowedBlocks: [...doc.allowedBlocks, 'Columns'] } }).where(eq(versions.id, version!.id)).run()
     const { page } = createPage(s.ctx, s.editor, { title: 'Columns', template: 'standard', slug: 'columns' })
     const made = createAgentToken(s.ctx, s.admin, { name: 'Columns', access: 'draft', rules: [] })
     const agent = authenticateAgent(s.ctx, made.secret, null)
