@@ -277,14 +277,6 @@
       "count": 3
     }
   },
-  "app/pages/settings/security.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 6
-    }
-  },
   "app/pages/settings/users.vue": {
     "boundaries/element-types": {
       "count": 1
