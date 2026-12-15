@@ -8,6 +8,7 @@
 //                     publishing -> failed               (the publish job gave up)
 import { primaryHostOf } from '../site-host'
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import type { ChangeStatus } from '../../../shared/changes'
 import { sameDraft } from '../../../shared/clone'
 import { diffPages, type PageDiff } from '../../../shared/diff'
 import { newId } from '../../../shared/ids'
@@ -22,7 +23,7 @@ import {
   type PartTarget,
 } from '../../../shared/agent/rules'
 import { linkDelta, textLeaves, wordsChanged } from '../../../shared/agent/content'
-import { changes, pages, reviews, siteParts, sites, users, type ChangeStatus } from '../../db/schema'
+import { changes, pages, reviews, siteParts, sites, users } from '../../db/schema'
 import { audit } from '../audit'
 import { can } from '../../../shared/roles'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'

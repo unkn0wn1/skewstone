@@ -606,14 +606,6 @@
       "count": 1
     }
   },
-  "server/api/v1/agent/changes/index.get.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "server/api/v1/ai/sessions/[id]/cancel.post.ts": {
     "boundaries/element-types": {
       "count": 2
@@ -741,22 +733,6 @@
   },
   "server/api/v1/plugins/index.post.ts": {
     "boundaries/element-types": {
-      "count": 1
-    }
-  },
-  "server/api/v1/preview-links/index.get.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "server/api/v1/preview-links/index.post.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
       "count": 1
     }
   },
@@ -926,12 +902,9 @@
   },
   "server/services/agent/admin-operations.ts": {
     "boundaries/element-types": {
-      "count": 3
+      "count": 2
     },
     "max-lines": {
-      "count": 1
-    },
-    "no-restricted-imports": {
       "count": 1
     },
     "no-restricted-syntax": {
@@ -1030,12 +1003,6 @@
     }
   },
   "server/services/agent/gui-content.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 1
     }
