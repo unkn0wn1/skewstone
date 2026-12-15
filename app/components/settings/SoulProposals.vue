@@ -1,52 +1,33 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
+import type { SoulView } from '../../composables/useAiPersonality'
+import type { SoulProposalsProposal } from '../../composables/useSoulProposals'
 import { diffLines, type LineDiffRow } from '#shared/line-diff'
-
-interface SoulView {
-  text: string
-  defaultText: string
-  strippedLength: number
-  limit: number
-  rawLimit: number
-  isDefault: boolean
-}
-
-interface Proposal {
-  id: string
-  agentLabel: string
-  reason: string
-  text?: string
-  strippedLength: number
-  limit: number
-  stale: boolean
-  status: string
-  createdAt: string
-}
-
-interface ProposalList {
-  proposals: Proposal[]
-  currentHash: string | null
-  currentText: string
-}
 
 const props = defineProps<{ draft: string; saved: string }>()
 const emit = defineEmits<{ applied: [view: SoulView] }>()
 
 const STALE = 'The personality changed after this was proposed. The diff below is against the current text.'
 
-const proposals = ref<Proposal[]>([])
-const currentHash = ref<string | null>(null)
-const currentText = ref('')
-const loadError = ref('')
-const actionError = ref('')
-const notes = ref<Record<string, string>>({})
-const confirmed = ref(new Set<string>())
-const openGaps = ref(new Set<string>())
-const busy = ref('')
-const busyAction = ref<'approve' | 'reject' | ''>('')
+const {
+  currentText,
+  loadError,
+  actionError,
+  notes,
+  confirmed,
+  busy,
+  busyAction,
+  pending,
+  dirty,
+  load,
+  approve,
+  reject,
+} = useSoulProposals(
+  () => props.draft,
+  () => props.saved,
+  (view) => emit('applied', view),
+)
 
-const pending = computed(() => proposals.value.filter((proposal) => proposal.status === 'pending' && typeof proposal.text === 'string'))
-const dirty = computed(() => props.draft !== props.saved)
+const openGaps = ref(new Set<string>())
 
 function when(iso: string) {
   const date = new Date(iso)
@@ -54,22 +35,22 @@ function when(iso: string) {
   return date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function seen(proposal: Proposal) {
+function seen(proposal: SoulProposalsProposal) {
   return `${proposal.strippedLength.toLocaleString('en-GB')} of ${proposal.limit.toLocaleString('en-GB')} characters the AI sees (comments not counted)`
 }
 
-function rowsFor(proposal: Proposal): LineDiffRow[] {
+function rowsFor(proposal: SoulProposalsProposal): LineDiffRow[] {
   return diffLines(currentText.value, proposal.text ?? '')
 }
 
-function approveLabel(proposal: Proposal) {
+function approveLabel(proposal: SoulProposalsProposal) {
   if (busy.value === proposal.id && busyAction.value === 'approve') return 'Approving…'
   if (proposal.stale) return 'Approve and replace current text'
   if (confirmed.value.has(proposal.id)) return 'Approve anyway'
   return 'Approve'
 }
 
-function rejectLabel(proposal: Proposal) {
+function rejectLabel(proposal: SoulProposalsProposal) {
   return busy.value === proposal.id && busyAction.value === 'reject' ? 'Rejecting…' : 'Reject'
 }
 
@@ -82,62 +63,6 @@ function toggleGap(key: string) {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   openGaps.value = next
-}
-
-async function load(keepActionError = false) {
-  loadError.value = ''
-  if (!keepActionError) actionError.value = ''
-  try {
-    const list = await api<ProposalList>('/settings/soul/proposals')
-    proposals.value = list.proposals
-    currentHash.value = list.currentHash
-    currentText.value = list.currentText
-    const ids = new Set(list.proposals.map((proposal) => proposal.id))
-    confirmed.value = new Set([...confirmed.value].filter((id) => ids.has(id)))
-    for (const proposal of list.proposals) if (notes.value[proposal.id] === undefined) notes.value[proposal.id] = ''
-  } catch (err) {
-    loadError.value = err instanceof ApiError ? err.message : 'Could not load personality proposals.'
-  }
-}
-
-async function approve(proposal: Proposal) {
-  if (dirty.value && !confirmed.value.has(proposal.id)) {
-    confirmed.value = new Set(confirmed.value).add(proposal.id)
-    return
-  }
-  busy.value = proposal.id
-  busyAction.value = 'approve'
-  actionError.value = ''
-  try {
-    const body = proposal.stale ? { overwrite: true, currentHash: currentHash.value } : {}
-    const saved = await api<SoulView>(`/settings/soul/proposals/${proposal.id}/approve`, { method: 'POST', body })
-    confirmed.value = new Set()
-    emit('applied', saved)
-    await load()
-  } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : 'Could not approve the proposal.'
-    if (err instanceof ApiError && err.status === 409) await load(true)
-  } finally {
-    busy.value = ''
-    busyAction.value = ''
-  }
-}
-
-async function reject(proposal: Proposal) {
-  busy.value = proposal.id
-  busyAction.value = 'reject'
-  actionError.value = ''
-  try {
-    const note = notes.value[proposal.id]?.trim()
-    await api(`/settings/soul/proposals/${proposal.id}/reject`, { method: 'POST', body: note ? { note } : {} })
-    notes.value = { ...notes.value, [proposal.id]: '' }
-    await load()
-  } catch (err) {
-    actionError.value = err instanceof ApiError ? err.message : 'Could not reject the proposal.'
-  } finally {
-    busy.value = ''
-    busyAction.value = ''
-  }
 }
 
 watch(
