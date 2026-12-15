@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { columnsBlock } from '../shared/blocks/columns'
 import { createDefaultRegistry, type StoredBlock } from '../shared/blocks/registry'
 import { applyOps, OpError, touchesConflict, type DraftState } from '../shared/ops'
 import { emptyPageDoc, validatePageDoc } from '../shared/page'
@@ -14,7 +13,7 @@ import { AppError } from '../server/services/errors'
 import { callOperation, code } from './agent-helpers'
 import { setup } from './helpers'
 
-const registry = createDefaultRegistry([columnsBlock])
+const registry = createDefaultRegistry()
 let n = 0
 const ctx = { registry, newBlockId: () => `b_n${(++n).toString(36).padStart(4, '0')}` }
 
@@ -186,7 +185,7 @@ describe('column operations', () => {
 describe('column operations through the agent gateway', () => {
   function site() {
     const s = setup()
-    s.ctx.registry = createDefaultRegistry([columnsBlock])
+    s.ctx.registry = createDefaultRegistry()
     s.runtime.registry = s.ctx.registry
     const pack = s.ctx.db.select().from(templates).where(eq(templates.siteId, s.ctx.siteId)).all().find((row) => row.key === 'standard')
     const version = s.ctx.db.select().from(versions).where(eq(versions.id, pack!.publishedVersionId!)).get()

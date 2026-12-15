@@ -66,6 +66,12 @@ const LAYOUT_SCHEMATICS: Record<string, readonly LayoutMark[]> = {
   bleed: [rect(0, 2, 32, 16), rect(2, 6, 10, 2, true), rect(2, 10, 8, 1.5, true)],
   overlap: [rect(1, 1, 30, 18), rect(8, 8, 16, 9), rect(10, 10, 10, 2, true), rect(10, 13.5, 8, 1.5, true)],
   accordion: [rect(1, 1, 30, 5), rect(26, 2.5, 2, 2, true), rect(1, 7.5, 30, 5), rect(3, 9, 14, 1.5, true), rect(1, 14, 30, 5), rect(26, 15.5, 2, 2, true)],
+  '1:1': [rect(1, 2, 14, 16), rect(17, 2, 14, 16)],
+  '2:1': [rect(1, 2, 20, 16), rect(23, 2, 8, 16)],
+  '1:2': [rect(1, 2, 8, 16), rect(11, 2, 20, 16)],
+  '1:1:1': [rect(1, 2, 9, 16), rect(11.5, 2, 9, 16), rect(22, 2, 9, 16)],
+  '1:2:1': [rect(1, 2, 7, 16), rect(9, 2, 14, 16), rect(24, 2, 7, 16)],
+  '1:1:1:1': [rect(1, 2, 6.5, 16), rect(8.7, 2, 6.5, 16), rect(16.4, 2, 6.5, 16), rect(24.1, 2, 6.5, 16)],
 }
 
 /** Title case for a raw enum value, used when the field has no friendlier name. */

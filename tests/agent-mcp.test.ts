@@ -284,7 +284,7 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     // Today's size.
-    expect(guide.length).toBe(6_500)
+    expect(guide.length).toBe(6_623)
     const catalogue = designLayoutCatalogue()
     expect(guide).toContain(catalogue)
     expect(guide).toContain('list_components')
@@ -294,7 +294,7 @@ describe('process is hinted to the AI, never enforced', () => {
       const schema = z.toJSONSchema(block.props, { io: 'input' }) as { properties?: Record<string, { enum?: unknown[]; default?: unknown }> }
       const props = schema.properties ?? {}
       const row = catalogue.split('\n').find((line) => line.startsWith(`| ${block.type} |`))
-      for (const key of ['layout', 'style'] as const) {
+      for (const key of ['layout', 'style', 'ratio', 'gap', 'columns'] as const) {
         const field = props[key]
         if (!field?.enum?.every((value) => typeof value === 'string')) continue
         expect(row, block.type).toBeTruthy()

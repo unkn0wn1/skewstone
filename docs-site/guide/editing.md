@@ -4,7 +4,7 @@ title: Editing overview
 
 # Editing overview
 
-Pages are drafts until someone publishes them. The editor and the assistant change the same page model: a list of blocks, such as a hero, text, a gallery, an embed, or Custom HTML when that site setting is on.
+Pages are drafts until someone publishes them. The editor and the assistant change the same page model: a list of blocks, such as a hero, text, columns, a gallery, an embed, or Custom HTML when that site setting is on. Columns put ordinary sections side by side, and stack them in the reading order on a narrow screen.
 
 The assistant uses the same blocks and checks as the person it acts for. Section CSS follows the same edit right as the section (`page.edit`).
 

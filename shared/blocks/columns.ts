@@ -141,6 +141,21 @@ export const columnsBlock = defineBlock({
   category: 'Text',
   tier: 'core',
   group: 'Layout',
+  ai: {
+    purpose: 'Ordinary sections side by side. On a narrow screen they stack in one reading order.',
+    useWhen: 'Two or more sections should sit next to each other, such as a story beside a photo section, or three short offers.',
+    pairsWith: ['RichText', 'Image', 'Quote', 'CallToAction'],
+    avoidWhen: 'The page should open on a hero. A hero cannot sit in a column, and a Columns section cannot sit inside another.',
+    fields: 'ratio is 1:1 (default), 2:1, 1:2, 1:1:1, 1:2:1 or 1:1:1:1. It sets the column count and cannot change afterwards. gap is small (default), medium or large. stack is the reading order, one permutation of the column indexes. align is top, middle or bottom for each column, left to right, and it does not include the blocks. Children are added with add_component and column, and parent_id when the page has more than one Columns section. Do not send columns on edit_component.',
+    good: {
+      note: 'Two columns, a wide right side, with the children added into a column rather than pasted into the props.',
+      props: { ratio: '1:2', gap: 'small', columns: [{ blocks: [] }, { blocks: [] }] },
+    },
+    bad: {
+      note: 'A hero inside a column, or a Columns section nested inside another.',
+      props: { columns: [{ blocks: [{ type: 'Hero', props: { heading: 'Open' } }] }, { blocks: [] }] },
+    },
+  },
   props: columnsPropsSchema,
   sample: { columns: [{ blocks: [] }, { blocks: [] }] },
 })

@@ -141,10 +141,10 @@ A token and a session gain the same column edits, or neither does. Shipping the 
 
 ### Implementation
 
-Each pull request leaves publish working. The block stays out of `shared/blocks/library.ts`, the Add panel and `list_components` until the last one, so nobody can save a section the earlier pull requests cannot yet edit.
+Each pull request left publish working. The block is in the library, the Add panel and `list_components`.
 
-1. **Schema and checks.** The prop schema, the stack permutation, the tree walk in `validatePageDoc` and `checkTemplateRules`, the caps, and a `sampleContentHash` fixture that normalises child ids and keeps `stack`. No catalogue entry.
-2. **Ops and inverses.** Id resolution, `column`, the `align` list, the refusal of a `columns` key on `update_props`, conflict keys, and tests for add, move in, move out, reorder, stack and a ratio that does not match the count.
-3. **Render.** The grid sheet, the measured allowance, goldens for each ratio and one non-default stack, an axe check that the DOM follows `stack`, and the nested walk for type CSS and glass.
-4. **Agent read model and diff.** The `get_page` projection, `sections_now`, and `diffPages`. A test that a full Columns reply contains each child once and does not inline child props on the parent.
-5. **Turn it on.** Register the block, the `ai` guide, the library widen, and the editor (outline, inspector, drop, the 390 preview). The sentence in `docs/03-block-model.md` that points here becomes a description of the behaviour. No kit page until one needs it.
+1. **Schema and checks.** Done. The prop schema, the stack permutation, the tree walk in `validatePageDoc` and `checkTemplateRules`, the caps, and a `sampleContentHash` fixture that normalises child ids and keeps `stack`.
+2. **Ops and inverses.** Done. Id resolution, `column`, the `align` list, the refusal of a `columns` key on `update_props`, conflict keys, and tests for add, move in, move out, reorder, stack and a ratio that does not match the count.
+3. **Render.** Done. The grid sheet, the measured allowance, goldens for each ratio and one non-default stack, an axe check that the DOM follows `stack`, and the nested walk for type CSS and glass.
+4. **Agent read model and diff.** Done. The `get_page` projection, `sections_now`, and `diffPages`. A test that a full Columns reply contains each child once and does not inline child props on the parent.
+5. **Turn it on.** Done. The block is registered, with its `ai` guide and the library widen. The editor has the outline, the inspector and the 390 preview. No kit page uses it.
