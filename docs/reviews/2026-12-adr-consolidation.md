@@ -270,16 +270,15 @@ Recounted on the 12 live records. A check is named once, on the record that owns
 | 0049 | `tests/demo-agent.test.ts` | Reset touches only the caller | |
 | 0050 | `tests/glass.test.ts` | | |
 | 0051 | `tests/xai-oauth.test.ts`, `tests/consent.test.ts` | No Gissen, Puck or Page Composer. No second queue | "The repo is Nuxt" |
-| 0040 | `.github/workflows/ci.yml` (five jobs) | Husky, the check scripts, the 400/80/20 caps, jscpd, staging, upgrade-only installs | Runners are GitHub-hosted |
+| 0040 | `.github/workflows/ci.yml` (five jobs) | Husky, the check scripts, jscpd, staging, upgrade-only installs | Runners are GitHub-hosted |
 
 11 of the 12 live records already have a test. Mail does not. The table's "still to write" column is nine gaps. Three facts no test can hold: which machine hosts skewstone.com, that the repo is a Nuxt app, and that CI runs on GitHub-hosted runners. The old 18 were counted per old ADR. Retired records are not in this list, and a rule is not counted twice. Do not add a gate for a Vite compile, for one site per install, or for the `site/` folder.
 
 ## Open questions
 
-Alt text, the API address and aliases, assistant tasks, missing screens and idempotency keys are decided in [0042](../decisions/0042-one-core-and-ai-parity.md) section 8. What stays open:
+Alt text, the API address and aliases, assistant tasks, missing screens and idempotency keys are decided in [0042](../decisions/0042-one-core-and-ai-parity.md) section 8. The 400/80/20 caps are accepted 15 Dec 2026, with shrink-only baselines, enforced by [ADR 0052 / PR #293](https://github.com/unkn0wn1/skewstone/pull/293). What stays open:
 
 1. **Template library leftovers.** When the plan page is deleted, these stay product questions, not ADRs: pricing inside core; whether kits replace the Testimonials and Team plugins; Fraunces, Manrope and Space Grotesk; kit photo licensing; applying a kit to a site that already has pages; the names Haven, Ledger, Atelier and Gather. The CSS budget question in that plan is closed.
-2. **File, function and complexity caps.** 400 lines, 80 lines, complexity 20, shrink-only baselines, as written in ARCHITECTURE.md. Recommend accepting them. They are Proposed until then.
 
 ## Follow-up
 
