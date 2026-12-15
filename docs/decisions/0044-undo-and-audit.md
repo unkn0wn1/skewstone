@@ -6,7 +6,7 @@
 
 ## Decision
 
-Site data must be reversible. That is content, pages, blocks, sections, media, brand, navigation, page types, menus, settings, domains, the site itself and publishes. The reverse is undo, or, for a large delete, a soft delete with a grace period. Every such action is also written to the audit log. The gap between that and the code is the table in [0042](0042-one-core-and-ai-parity.md) section 5. Every mutating operation declares `draft`, `snapshot` or `exempt`. `tests/agent-undo-policy.test.ts` walks the registry.
+Site data must be reversible. That is content, pages, blocks, sections, media, brand, navigation, page types, menus, settings, domains, the site itself and publishes. The reverse is undo, or, for a large delete, a soft delete kept for 30 days. That window is `bin_cleanup` for pages and media, operator-only `delete_site`, and `remove_plugin_data`. `write_secret` is not in that set. Every such action is also written to the audit log. The gap between that and the code is the table in [0042](0042-one-core-and-ai-parity.md) section 5. Every mutating operation declares `draft`, `snapshot` or `exempt`. `tests/agent-undo-policy.test.ts` walks the registry.
 
 Global and user-level commands need not be reversible. That is users, roles, the operator flag, invites, agent tokens (including pause-all) and account deactivation. Role alone controls them. They are still audited. Undoing one would hand the access back.
 
@@ -20,7 +20,7 @@ What runs today is `audit()` in `server/services/audit.ts`. The triggers that re
 
 **Today.** `tests/agent-undo-policy.test.ts` checks the declaration. `audit()` in `server/services/audit.ts` is the writer most calls use. The four raw inserts remain. There are no append-only triggers. Undo is not in the same transaction as every write.
 
-**Target.** Site data is reversible, by undo or by a soft delete with a grace period, and audited. User-level and global commands stay exempt and audited. Undo and the audit row are written in the write's transaction ([0042](0042-one-core-and-ai-parity.md), plan PR 7). The triggers, the field allowlist and a single writer are the ADR 0038 step in that plan. Site deletion is operator-only and is a soft delete with a grace period. It is not that today (`discardSite` removes the directory at once).
+**Target.** Site data is reversible, by undo or by a soft delete kept for 30 days, and audited. The 30 days cover binned pages and media, operator-only `delete_site`, and `remove_plugin_data`. User-level and global commands stay exempt and audited. Undo and the audit row are written in the write's transaction ([0042](0042-one-core-and-ai-parity.md), plan PR 7). The triggers, the field allowlist and a single writer are the ADR 0038 step in that plan. Site deletion is not a 30-day soft delete today (`discardSite` removes the directory at once).
 
 ## Consequences
 
