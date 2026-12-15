@@ -1,23 +1,11 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../../utils/api'
 import { CHANGE_STATUS_LABELS, when, type AgentChangeItem } from '../../../utils/agents'
 import UndoDialog from './UndoDialog.vue'
 
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
-const loading = ref(true)
-const changes = ref<AgentChangeItem[]>([])
+const { loading, changes, load } = useAgentChangeList((text) => emit('error', text))
 const undoing = ref<AgentChangeItem | null>(null)
 
-async function load() {
-  loading.value = true
-  try {
-    changes.value = (await api<{ changes: AgentChangeItem[] }>('/agent/changes?limit=50')).changes
-  } catch (err) {
-    emit('error', err instanceof ApiError ? err.message : 'Could not load changes.')
-  } finally {
-    loading.value = false
-  }
-}
 function undone(message: string) {
   undoing.value = null
   emit('message', message)

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
-import { CHANGE_STATUS_LABELS } from '../utils/agents'
+import { CHANGE_STATUS_LABELS, type AgentChangeItem } from '../utils/agents'
 import type { PageOption, SitePartDetail, SitePartListItem } from '../utils/site-parts'
 import type { PageDoc } from '#shared/page'
 import type { PageDiff } from '#shared/diff'
@@ -90,4 +90,22 @@ export function useUndoAgentChange(changeId: () => string, title: () => string, 
   }
 
   return { reason, busy, error, undo }
+}
+
+export function useAgentChangeList(onError: (text: string) => void) {
+  const loading = ref(true)
+  const changes = ref<AgentChangeItem[]>([])
+
+  async function load() {
+    loading.value = true
+    try {
+      changes.value = (await api<{ changes: AgentChangeItem[] }>('/agent/changes?limit=50')).changes
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : 'Could not load changes.')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return { loading, changes, load }
 }
