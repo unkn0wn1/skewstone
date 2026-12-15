@@ -1,41 +1,21 @@
 <script setup lang="ts">
 // Domains (multisite, manual mode): the site's addresses, the DNS records to create for a new one, and the changes an
 // admin may make. Only a platform operator puts an address live, after checking its DNS.
-import { api, ApiError } from '../../utils/api'
+import type { Domain } from '../../composables/useDomains'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
-interface Domain { id: string; hostname: string; kind: 'builtin' | 'custom'; role: 'primary' | 'redirect'; status: string; reason: string | null; records: { type: string; name: string; value: string; note: string }[] }
-interface DomainList { provider: string; editable: boolean; operatorConfirms: boolean; domains: Domain[] }
+
 const { user } = useSession()
-const data = ref<DomainList | null>(null)
-const hostname = ref('')
-const error = ref('')
-const busy = ref(false)
+const { data, hostname, error, busy, load, change, add } = useDomains()
 const STATUS: Record<string, string> = { active: 'Live', pending: 'Waiting for DNS', verifying: 'Checking', failed: 'Failed' }
 
-async function run(task: () => Promise<DomainList>) {
-  busy.value = true
-  error.value = ''
-  try {
-    data.value = await task()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Something went wrong.'
-  } finally {
-    busy.value = false
-  }
-}
-const change = (body: Record<string, string>) => run(() => api<DomainList>('/domains', { method: 'POST', body }))
-async function add() {
-  await change({ change: 'add', hostname: hostname.value })
-  if (!error.value) hostname.value = ''
-}
 const remove = (d: Domain) => confirm(`Remove ${d.hostname}?`) && change({ change: 'remove', id: d.id })
 const fail = (d: Domain) => {
   const reason = prompt(`Why did ${d.hostname} fail?`, 'DNS records not found')
   if (reason !== null) change({ change: 'fail', id: d.id, reason })
 }
-onMounted(() => run(() => api<DomainList>('/domains')))
+onMounted(load)
 </script>
 
 <template>
