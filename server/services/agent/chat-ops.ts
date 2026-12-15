@@ -3,8 +3,10 @@
 // so MCP/REST can call the same handler. Invoke always resolves to the canonical Operation.
 // Page mutators share applyPageOps with the agent gateway (same InternalOp shape, including component defaults).
 import { and, eq, isNull, like } from 'drizzle-orm'
+import { eachBlock } from '../../../shared/blocks/walk'
 import { ratioFromSize } from '../../../shared/crop'
 import { newId } from '../../../shared/ids'
+import { findBlock } from '../../../shared/ops-columns'
 import { blockAiSummary } from '../../../shared/ai/block-guide'
 import type { Op } from '../../../shared/ops'
 import { aiMessages, embeds, media, pages, templates } from '../../db/schema'
@@ -75,7 +77,7 @@ function applyBound(ctx: ServiceCtx, principal: Principal, ops: Op[]) {
   const pageId = boundPageId(principal)
   const page = requirePage(ctx, pageId)
   const result = applyPageOps(ctx, chatActor(principal), pageId, page.draftRevision, ops)
-  return { revision: result.revision, opIds: result.opIds, blocks: result.doc.blocks.map((b) => ({ id: b.id, type: b.type })) }
+  return { revision: result.revision, opIds: result.opIds, blocks: [...eachBlock(result.doc.blocks)].map((visit) => ({ id: visit.block.id, type: visit.block.type })) }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -254,7 +256,7 @@ function recordNeedsYou(ctx: ServiceCtx, actor: ActingAs, session: AiSession, id
 
 function slotOnPage(ctx: ServiceCtx, pageId: string, blockId: string, slot?: string): { ratio: string; slot: string } {
   const { doc } = getPage(ctx, pageId)
-  const block = doc.blocks.find((b) => b.id === blockId)
+  const block = findBlock(doc, blockId)?.block
   if (!block) throw new AppError('validation_failed', "That section isn't on this page.", [{ path: 'blockId', message: 'Not on this page.' }])
   const slots = ctx.registry.get(block.type)?.imageSlots ?? {}
   const key = slot ?? Object.keys(slots)[0]

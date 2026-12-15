@@ -1,0 +1,1 @@
+- **The agent reads and diffs Columns sections with each child once.** The block is not available yet.

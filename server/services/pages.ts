@@ -1,6 +1,7 @@
 // Pages: drafts edited through operations, autosave snapshots, conflicts, undo, history.
 // See docs/13-data-model.md (versions, autosave, concurrent edits) and docs/14-api.md#pages.
 import { and, asc, desc, eq, gt, isNotNull, isNull, like, ne, or, sql } from 'drizzle-orm'
+import { eachBlock } from '../../shared/blocks/walk'
 import { newId } from '../../shared/ids'
 import { applyOps, OpError, slugSchema, touchesConflict, type InternalOp, type PageMeta } from '../../shared/ops'
 import { emptyPageDoc, migratePageDoc, validatePageDoc, type PageDoc } from '../../shared/page'
@@ -367,7 +368,7 @@ export function restoreVersion(ctx: ServiceCtx, actor: ActingAs, pageId: string,
     const revision = page.draftRevision + 1
     ctx.db
       .insert(draftOps)
-      .values({ id: newId('op', ctx.now().getTime()), siteId: ctx.siteId, targetType: 'page', targetId: pageId, revision, actorKey: actorKey(actor), userId: actor.id, aiSessionId: actor.aiSessionId ?? null, op: { op: 'restore_version', versionId }, inverse: { op: 'restore_version', versionId: head.id }, touches: ['meta.title', ...valid.doc.blocks.map((b) => `block:${b.id}.*`), ...migratePageDoc(head.doc, ctx.registry).blocks.map((b) => `block:${b.id}.*`)], undoOf: null, createdAt: iso(ctx) })
+      .values({ id: newId('op', ctx.now().getTime()), siteId: ctx.siteId, targetType: 'page', targetId: pageId, revision, actorKey: actorKey(actor), userId: actor.id, aiSessionId: actor.aiSessionId ?? null, op: { op: 'restore_version', versionId }, inverse: { op: 'restore_version', versionId: head.id }, touches: ['meta.title', ...[...eachBlock(valid.doc.blocks)].map((visit) => `block:${visit.block.id}.*`), ...[...eachBlock(migratePageDoc(head.doc, ctx.registry).blocks)].map((visit) => `block:${visit.block.id}.*`)], undoOf: null, createdAt: iso(ctx) })
       .run()
     ctx.db.update(pages).set({ draftVersionId: id, draftRevision: revision, title: valid.doc.title, workflowState: state, updatedAt: iso(ctx) }).where(eq(pages.id, pageId)).run()
     audit(ctx, actor, 'page.restored', { type: 'page', id: pageId }, { fromVersion: versionId, newVersion: id })
