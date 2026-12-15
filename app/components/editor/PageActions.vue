@@ -2,7 +2,6 @@
 // Take offline and Delete for one page. Both ask first (a plain confirm, no approval). Delete moves the page to the
 // bin, where it can be restored (/pages/bin). The API decides whether a page may be deleted (offline, not a system
 // page, nothing inside it, nothing linking to it) and says why in plain words.
-import { api, ApiError, waitForJob } from '../../utils/api'
 import { pageActions, type PageActionFacts } from '../../utils/page-actions'
 
 const props = defineProps<{ pageId: string; title: string; page: PageActionFacts }>()
@@ -10,41 +9,11 @@ const emit = defineEmits<{ changed: [] }>()
 
 const { user } = useSession()
 const actions = computed(() => pageActions(user.value, props.page))
-const confirming = ref<'offline' | 'delete' | null>(null)
-const busy = ref(false)
-const error = ref('')
-
-async function takeOffline() {
-  busy.value = true
-  error.value = ''
-  try {
-    const { jobId } = await api<{ jobId: string }>(`/pages/${props.pageId}/unpublish`, { method: 'POST', body: {} })
-    const job = await waitForJob(jobId, 60_000)
-    if (job.state === 'failed') throw new ApiError(500, 'failed', job.lastError ?? 'The page could not be taken offline.')
-    confirming.value = null
-    emit('changed')
-  } catch (err) {
-    confirming.value = null
-    error.value = err instanceof ApiError ? err.message : 'The page could not be taken offline.'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function deletePage() {
-  busy.value = true
-  error.value = ''
-  try {
-    await api(`/pages/${props.pageId}`, { method: 'DELETE' })
-    confirming.value = null
-    await navigateTo('/pages')
-  } catch (err) {
-    confirming.value = null
-    error.value = err instanceof ApiError ? err.message : 'The page could not be deleted.'
-  } finally {
-    busy.value = false
-  }
-}
+const { confirming, busy, error, takeOffline, deletePage } = usePageActions(
+  () => props.pageId,
+  () => emit('changed'),
+  navigateTo,
+)
 </script>
 
 <template>
