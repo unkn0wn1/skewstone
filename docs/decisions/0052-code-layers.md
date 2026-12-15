@@ -22,6 +22,8 @@ Components and pages call `api()` (`app/utils/api.ts`) directly. No component us
 
 There was no ESLint, Prettier, Husky or lint-staged. Nitro auto-import was on. No server util was used bare. `defineEventHandler`, `defineNitroPlugin` and `useStorage` were bare in 15 files.
 
+`editSitePart()` in `server/services/site-parts.ts` still calls `can()` for kit, script and test callers that bypass `invoke()`. That goes when those callers move onto `invoke()` (0042 plan PRs 19 and 20).
+
 ## Target
 
 Imports go one way: client, then a composable, then `api()` over HTTP, then transport, then `invoke`, then policy and the operation, then a domain service, then a repo, then the database. Shared code may be imported by anything and imports nothing from `server/` or `app/`.
