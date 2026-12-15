@@ -358,11 +358,8 @@
     }
   },
   "app/pages/templates/index.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 1
     }
   },
   "app/utils/area-visibility.ts": {
