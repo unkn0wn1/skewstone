@@ -507,19 +507,10 @@ export const OPERATIONS: Operation[] = [
     undo: DRAFT_UNDO,
     method: 'POST',
     path: '/site-parts/{site_part_id}/ops',
-    input: mcpSnakeSchema(z.object({
-      sitePartId: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
-      baseRevision: z.number().int().min(0).meta({ description: 'The revision from get_site_part_doc. A save is refused if someone else changed it since.' }),
-      ops: z.array(z.object({
-        op: z.literal('replace').meta({ description: 'Replace the whole draft. This is the only op.' }),
-        doc: z.record(z.string(), z.unknown()).meta({ description: 'The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on).' }),
-      }).strict()).length(1).meta({ description: 'Exactly one replace of the whole draft.' }),
-      reason: S.reason,
-    }).strict()),
+    input: definedOperation('edit_site_part')!.input,
     allowGui: true,
-    guiInput: GuiInfraI.editSitePart,
-    runGui: GuiInfra.editSitePart,
-    run: (ctx, agent, input) => GuiInfra.editSitePart(ctx, agentPrincipal(agent, 'rest'), input),
+    runGui: (ctx, principal, input) => definedOperation('edit_site_part')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('edit_site_part')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Replace a site part draft with a whole document.',
       what: 'Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.',

@@ -581,7 +581,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/site-parts/{site_part_id}/ops
 | `site_part_id` | string (max 80 chars) | yes | The site part id from list_site_parts. |
 | `base_revision` | integer (0..9007199254740991) | yes | The revision from get_site_part_doc. A save is refused if someone else changed it since. |
 | `ops` | array | yes | Exactly one replace of the whole draft. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+| `reason` | string (max 500 chars) | no | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 

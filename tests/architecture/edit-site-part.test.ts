@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { and, eq } from 'drizzle-orm'
 import { auditEvents } from '../../server/db/schema'
-import { agentPrincipal, guiPrincipal, invoke } from '../../server/services/agent/operations'
+import { OPERATION_BY_NAME, agentPrincipal, guiPrincipal, inputJsonSchema, invoke } from '../../server/services/agent/operations'
+import { loadTools } from '../../server/services/agent/mcp'
+import { buildOpenApi } from '../../server/services/agent/openapi'
 import { AppError } from '../../server/services/errors'
 import { editSitePart } from '../../server/services/ops/site-parts/edit_site_part'
 import { authorise } from '../../server/services/policy/authorise'
@@ -153,5 +155,24 @@ describe('edit_site_part', () => {
       reason: REASON,
     })) as Saved
     expect(audits(w).at(-1)?.details).toMatchObject({ revision: noted.revision, reason: REASON })
+  })
+
+  it('advertises the operation schema on MCP and REST', async () => {
+    const listed = OPERATION_BY_NAME.get('edit_site_part')!
+    expect(listed.input).toBe(editSitePart.input)
+    expect(listed.guiInput).toBeUndefined()
+    const schema = inputJsonSchema(listed)
+    expect(loadTools({ names: ['edit_site_part'] }).tools[0]?.inputSchema).toEqual(schema)
+    const w = await world()
+    const described = invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'describe_op', { name: 'edit_site_part' }) as { inputSchema: unknown }
+    expect(described.inputSchema).toEqual(schema)
+    const spec = buildOpenApi() as { paths: Record<string, Record<string, unknown>> }
+    const post = spec.paths['/site-parts/{site_part_id}/ops']?.post as Record<string, unknown>
+    const requestBody = post.requestBody as { content: Record<string, { schema: { properties?: Record<string, unknown>; required?: string[] } }> }
+    const body = requestBody.content['application/json']!.schema
+    const properties = { ...(schema.properties as Record<string, unknown>) }
+    delete properties.site_part_id
+    expect(body.properties).toEqual(properties)
+    expect(body.required).toEqual((schema.required as string[]).filter((name) => name !== 'site_part_id'))
   })
 })
