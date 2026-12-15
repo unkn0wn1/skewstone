@@ -96,14 +96,6 @@
       "count": 5
     }
   },
-  "app/components/sites/NewSiteForm.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/composables/useAssistant.ts": {
     "complexity": {
       "count": 1
