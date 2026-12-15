@@ -46,7 +46,7 @@ Nitro does not auto-import `server/utils`. Helpers such as `defineEventHandler` 
 
 The handler, the operation, the repo, the composable and the page are the five files. Policy is `server/services/policy/authorise.ts`. None of them has a boundary suppression. The composable is over the 80-line function cap, and that one row is in `eslint-suppressions.json`.
 
-The schema is one snake_case object. A token and the builder send `base_revision`, `ops`, and `reason` when they have one. Autosave sends no reason, and the audit row leaves the reason out. The legacy registry entry points at that schema. MCP and REST advertise it.
+The schema is one snake_case object. A token and the builder send `base_revision`, `ops` and `reason`. Reason is required. The editor fills it from the action, for example "Saved header in the site-part editor". An autosave says "Autosaved". The legacy registry entry points at that schema. MCP and REST advertise it.
 
 `editSitePart()` in `server/services/site-parts.ts` still checks `can()` for callers that do not go through `invoke()` (kits, scripts, tests). The operation does not. New code calls `invoke()`.
 

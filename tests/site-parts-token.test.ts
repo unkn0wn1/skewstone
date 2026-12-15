@@ -71,6 +71,7 @@ describe('site parts on MCP use the same gate as the builder', () => {
       site_part_id: w.menuId,
       base_revision: tokenEdit.revision,
       ops: [{ op: 'replace', doc: sessionNext }],
+      reason: REASON,
     })) as { revision: number; doc: MenuDoc }
     expect(sessionEdit.revision).toBe(tokenEdit.revision + 1)
     expect(sessionEdit.doc.items[0]!.label).toBe('Home session')
@@ -104,6 +105,7 @@ describe('site parts on MCP use the same gate as the builder', () => {
       site_part_id: w.menuId,
       base_revision: 0,
       ops: [{ op: 'replace', doc }],
+      reason: REASON,
     }))
     expect(tokenEdit.code).toBe('forbidden')
     expect(tokenEdit.message).toBe(sessionEdit.message)

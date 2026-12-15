@@ -44,10 +44,14 @@ function audits(w: World) {
   return w.ctx.db.select().from(auditEvents).where(and(eq(auditEvents.action, 'site_part.edited'), eq(auditEvents.targetId, w.menuId))).all()
 }
 
+function saveBody(sitePartId: string, revision: number, doc: unknown) {
+  return { site_part_id: sitePartId, base_revision: revision, ops: [{ op: 'replace', doc }], reason: REASON }
+}
+
 describe('edit_site_part', () => {
   it('refuses a publisher before lookup, and lets an editor save', async () => {
     const w = await world()
-    const missing = { site_part_id: 'sp_missing', base_revision: 0, ops: [{ op: 'replace', doc: withLabel('Home') }] }
+    const missing = saveBody('sp_missing', 0, withLabel('Home'))
     const refused = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', missing))
     expect(refused.code).toBe('forbidden')
     const lookedUp = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', missing))
@@ -55,11 +59,7 @@ describe('edit_site_part', () => {
 
     const current = menu(w)
     const next = withLabel('Home editor')
-    const saved = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
-      site_part_id: w.menuId,
-      base_revision: current.revision,
-      ops: [{ op: 'replace', doc: next }],
-    })) as Saved
+    const saved = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', saveBody(w.menuId, current.revision, next))) as Saved
     expect(saved.site_content_notice).toBeUndefined()
     expect(saved.revision).toBe(current.revision + 1)
     expect(saved.doc.items[0]!.label).toBe('Home editor')
@@ -70,12 +70,7 @@ describe('edit_site_part', () => {
       const w = await world()
       const current = menu(w)
       const next = withLabel('Home shared')
-      const body = {
-        site_part_id: w.menuId,
-        base_revision: current.revision,
-        ops: [{ op: 'replace', doc: next }],
-        ...(via === 'gui' ? {} : { reason: REASON }),
-      }
+      const body = saveBody(w.menuId, current.revision, next)
       const principal = via === 'gui' ? guiPrincipal(w.editor) : agentPrincipal(w.agent, via)
       const saved = (await invoke(w.ctx, principal, 'edit_site_part', body)) as Saved
       return { saved, stored: menu(w).doc }
@@ -95,7 +90,7 @@ describe('edit_site_part', () => {
   it('undo restores the previous draft', async () => {
     const w = await world()
     const before = menu(w)
-    const body = { site_part_id: w.menuId, base_revision: before.revision, ops: [{ op: 'replace', doc: withLabel('Home briefly') }] }
+    const body = saveBody(w.menuId, before.revision, withLabel('Home briefly'))
     await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', body)
     expect((menu(w).doc as MenuDoc).items[0]!.label).toBe('Home briefly')
     const principal = guiPrincipal(w.editor)
@@ -111,7 +106,7 @@ describe('edit_site_part', () => {
     const current = menu(w)
     const beforeAudits = audits(w).length
     const next = withLabel('Home rolled back')
-    const body = { site_part_id: w.menuId, base_revision: current.revision, ops: [{ op: 'replace', doc: next }] }
+    const body = saveBody(w.menuId, current.revision, next)
     expect(() => {
       w.ctx.db.transaction(() => {
         invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', body)
@@ -124,37 +119,29 @@ describe('edit_site_part', () => {
     const saved = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', body)) as Saved
     const rows = audits(w)
     expect(rows).toHaveLength(beforeAudits + 1)
-    expect(rows.at(-1)?.details).toMatchObject({ revision: saved.revision })
-    expect(rows.at(-1)?.details).not.toHaveProperty('reason')
+    expect(rows.at(-1)?.details).toMatchObject({ revision: saved.revision, reason: REASON })
 
-    const bad = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
-      site_part_id: w.menuId,
-      base_revision: saved.revision,
-      ops: [{ op: 'replace', doc: { schemaVersion: 1 } }],
-    }))
+    const bad = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', saveBody(w.menuId, saved.revision, { schemaVersion: 1 })))
     expect(bad.code).toBe('validation_failed')
     expect(audits(w)).toHaveLength(beforeAudits + 1)
     expect(menu(w).revision).toBe(saved.revision)
   })
 
-  it('records a reason only when the caller sent one', async () => {
+  it('refuses a call that omits reason', async () => {
     const w = await world()
     const current = menu(w)
-    const plain = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', {
-      site_part_id: w.menuId,
-      base_revision: current.revision,
-      ops: [{ op: 'replace', doc: withLabel('Home plain') }],
-    })) as Saved
-    expect(audits(w).at(-1)?.details).toMatchObject({ revision: plain.revision })
-    expect(audits(w).at(-1)?.details).not.toHaveProperty('reason')
-
-    const noted = (await invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'edit_site_part', {
-      site_part_id: w.menuId,
-      base_revision: plain.revision,
-      ops: [{ op: 'replace', doc: withLabel('Home noted') }],
-      reason: REASON,
-    })) as Saved
-    expect(audits(w).at(-1)?.details).toMatchObject({ revision: noted.revision, reason: REASON })
+    const before = audits(w).length
+    const without = { site_part_id: w.menuId, base_revision: current.revision, ops: [{ op: 'replace', doc: withLabel('Home') }] }
+    const gui = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', without))
+    const mcp = await failure(() => invoke(w.ctx, agentPrincipal(w.agent, 'mcp'), 'edit_site_part', without))
+    expect(gui.code).toBe('validation_failed')
+    expect(gui.status).toBe(400)
+    expect(gui.message).toMatch(/^The input to edit_site_part is not valid: reason: /)
+    expect(gui.fields).toEqual([{ path: 'reason', message: expect.any(String) }])
+    expect(mcp.code).toBe(gui.code)
+    expect(mcp.message).toBe(gui.message)
+    expect(menu(w).revision).toBe(current.revision)
+    expect(audits(w)).toHaveLength(before)
   })
 
   it('advertises the operation schema on MCP and REST', async () => {
@@ -173,6 +160,8 @@ describe('edit_site_part', () => {
     const properties = { ...(schema.properties as Record<string, unknown>) }
     delete properties.site_part_id
     expect(body.properties).toEqual(properties)
+    expect(schema.required).toEqual(expect.arrayContaining(['site_part_id', 'base_revision', 'ops', 'reason']))
     expect(body.required).toEqual((schema.required as string[]).filter((name) => name !== 'site_part_id'))
+    expect(body.required).toContain('reason')
   })
 })

@@ -1,1 +1,1 @@
-- **Site part save.** The builder and a token send one body for `edit_site_part`: `base_revision`, `ops`, and `reason` only when there is one. Autosave sends no reason, and the audit row leaves it out.
+- **Site part save.** The builder and a token send one body for `edit_site_part`: `base_revision`, `ops` and `reason`. Reason is required. The editor fills it from the action, for example "Saved header in the site-part editor".

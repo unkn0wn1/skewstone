@@ -13,7 +13,7 @@ export const editSitePartInput = z.object({
   site_part_id: z.string().trim().min(1).max(80).meta({ description: 'The site part id from list_site_parts.', examples: ['sp_01K'] }),
   base_revision: z.number().int().min(0).meta({ description: 'The revision from get_site_part_doc. A save is refused if someone else changed it since.' }),
   ops: z.array(replaceOp).length(1).meta({ description: 'Exactly one replace of the whole draft.' }),
-  reason: reason.optional(),
+  reason,
 }).strict()
 
 export type EditSitePartInput = z.infer<typeof editSitePartInput>
@@ -31,7 +31,7 @@ export const editSitePart = defineOperation<EditSitePartInput>()({
       input.site_part_id,
       input.base_revision,
       input.ops[0]!.doc,
-      input.reason ? { reason: input.reason } : {},
+      { reason: input.reason },
     ),
   undo: (ctx: ServiceCtx, principal: Principal, input: EditSitePartInput) => undoSitePartDraft(ctx, principal.actor, input.site_part_id),
 })

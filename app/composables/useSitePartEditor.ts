@@ -2,7 +2,7 @@ import { api, ApiError } from '../utils/api'
 import { canPublish as stateAllowsSubmit } from '#shared/workflow'
 import type { BannerDoc, SitePartDoc } from '#shared/site-parts'
 import type { FieldIssue } from '#shared/issues'
-import type { PageOption, SitePartDetail, SitePartListItem } from '../utils/site-parts'
+import { sitePartSaveReason, type PageOption, type SitePartDetail, type SitePartListItem } from '../utils/site-parts'
 import { cloneDraft } from '#shared/clone'
 import { usePublishWatch } from './usePublishWatch'
 
@@ -52,11 +52,11 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     saveStatus.value = 'saving'
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
-      void flush()
+      void flush(true)
     }, 600)
   }
 
-  async function flush() {
+  async function flush(autosave = false) {
     if (timer) {
       clearTimeout(timer)
       timer = null
@@ -71,7 +71,7 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
         const sending = cloneDraft(doc.value)
         const result = await api<{ revision: number; doc: SitePartDoc; warnings: FieldIssue[]; reviewWithdrawn?: boolean }>(`/site-parts/${toValue(id)}/ops`, {
           method: 'POST',
-          body: { base_revision: base, ops: [{ op: 'replace', doc: sending }] },
+          body: { base_revision: base, ops: [{ op: 'replace', doc: sending }], reason: sitePartSaveReason(part.value?.kind ?? 'part', part.value?.label, autosave) },
         })
         revision.value = result.revision
         warnings.value = result.warnings ?? []

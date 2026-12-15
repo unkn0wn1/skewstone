@@ -45,6 +45,13 @@ export const KIND_LABELS: Record<SitePartKind, string> = {
   banner: 'Banner',
 }
 
+export function sitePartSaveReason(kind: string, name: string | undefined, autosave: boolean): string {
+  const word = kind.trim().toLowerCase() || 'part'
+  const trimmed = name?.trim()
+  const named = trimmed && trimmed.toLowerCase() !== word ? ` "${trimmed}"` : ''
+  return `${autosave ? 'Autosaved' : 'Saved'} ${word}${named} in the site-part editor`
+}
+
 export const SOCIAL_LABELS: Record<string, string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',

@@ -520,7 +520,7 @@ export const OPERATIONS: Operation[] = [
       effect: 'Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.',
       returns: '`revision`, `doc`, `warnings`, `reviewWithdrawn`.',
       errors: { conflict: 'Someone else saved since base_revision.', forbidden: 'You may not edit site parts.', validation_failed: 'The document is not valid for this kind of part.' },
-      example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder calls the same op and omits reason. Send the document with the keys get_site_part_doc returned.' },
+      example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder sends the same body and fills reason from the action. Send the document with the keys get_site_part_doc returned.' },
     },
   }),
   op({
