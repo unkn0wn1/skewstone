@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import { penceToPounds, poundsToPence } from '#shared/ai-pricing'
-import { CURATED_XAI_MODELS, DEFAULT_XAI_MODEL, LEGACY_DEFAULT_MODELS, PROVIDER_DEFAULT_MODELS } from '#shared/ai-models'
-import type { SiteSettings } from '#shared/settings'
+import { PROVIDER_DEFAULT_MODELS } from '#shared/ai-models'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
@@ -14,303 +11,51 @@ const PROVIDERS = [
   { value: 'custom', name: 'Custom (OpenAI-compatible)' },
 ] as const
 
-const SWAPPABLE_MODELS = new Set<string>([...Object.values(PROVIDER_DEFAULT_MODELS), ...LEGACY_DEFAULT_MODELS, ...CURATED_XAI_MODELS])
-
-interface SettingsPayload {
-  settings: SiteSettings
-  secretsSet: Record<string, boolean>
-  xaiOauth: { enabled: boolean; connected: boolean; account: string | null }
-}
-
-const loading = ref(true)
-const saving = ref(false)
-const testing = ref(false)
-const error = ref('')
-const saved = ref('')
-const testResult = ref('')
-const testError = ref('')
-const keySet = ref(false)
-const keyValue = ref('')
-
-const enabled = ref(false)
-const provider = ref<SiteSettings['ai']['provider']>('xai')
-const baseUrl = ref('')
-const model = ref(DEFAULT_XAI_MODEL)
-const modelIds = ref<string[]>([...CURATED_XAI_MODELS])
-const modelSource = ref<'live' | 'curated'>('curated')
-const smallModel = ref('')
-const monthlyPounds = ref('20')
-const sessionPounds = ref('2')
-const requestPounds = ref('0.50')
-const monthUsedPounds = ref<number | null>(null)
-
-const xaiOauthEnabled = ref(false)
-const xaiOauthConnected = ref(false)
-const xaiOauthAccount = ref<string | null>(null)
-const xaiConnecting = ref(false)
-const xaiDisconnecting = ref(false)
-const xaiPendingId = ref('')
-const xaiUserCode = ref('')
-const xaiVerificationUri = ref('')
-const xaiVerificationUriComplete = ref<string | null>(null)
-const xaiExpiresAt = ref(0)
-const xaiPollError = ref('')
-let pollTimer: ReturnType<typeof setTimeout> | null = null
-
-const modelOptions = computed(() => {
-  const ids = [...modelIds.value]
-  if (model.value && !ids.includes(model.value)) ids.push(model.value)
-  return ids.map((id) => ({ value: id, name: id }))
-})
-
-async function loadModels() {
-  if (provider.value !== 'xai') return
-  try {
-    const data = await api<{ source: 'live' | 'curated'; models: { id: string }[] }>('/settings/ai/models')
-    modelSource.value = data.source
-    const ids = data.models.map((item) => item.id)
-    if (model.value && !ids.includes(model.value)) ids.push(model.value)
-    modelIds.value = ids
-  } catch {
-    modelSource.value = 'curated'
-    const ids: string[] = [...CURATED_XAI_MODELS]
-    if (model.value && !ids.includes(model.value)) ids.push(model.value)
-    modelIds.value = ids
-  }
-}
-
-function poundsField(value: string, label: string): number {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n < 0) throw new Error(`${label} must be a number in pounds, like 20 or 0.50.`)
-  const pence = poundsToPence(n)
-  if (pence > 1_000_000) throw new Error(`${label} can be at most £10,000.`)
-  return pence
-}
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await api<SettingsPayload>('/settings')
-    const ai = data.settings.ai
-    enabled.value = ai.enabled
-    provider.value = ai.provider
-    baseUrl.value = ai.baseUrl ?? ''
-    model.value = ai.model
-    smallModel.value = ai.smallModel ?? ''
-    monthlyPounds.value = String(penceToPounds(ai.monthlyCapPence))
-    sessionPounds.value = String(penceToPounds(ai.sessionCapPence))
-    requestPounds.value = String(penceToPounds(ai.requestCapPence))
-    keySet.value = !!data.secretsSet.ai_api_key
-    keyValue.value = ''
-    xaiOauthEnabled.value = !!data.xaiOauth?.enabled
-    xaiOauthConnected.value = !!data.xaiOauth?.connected
-    xaiOauthAccount.value = data.xaiOauth?.account ?? null
-    await loadModels()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load settings.'
-  }
-  try {
-    const status = await api<{ caps: { monthUsedPence: number } }>('/ai/status')
-    monthUsedPounds.value = penceToPounds(status.caps.monthUsedPence)
-  } catch {
-    monthUsedPounds.value = null
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(load)
-
-function onProviderChange(value: string) {
-  const next = value as SiteSettings['ai']['provider']
-  if (!model.value.trim() || SWAPPABLE_MODELS.has(model.value)) {
-    model.value = PROVIDER_DEFAULT_MODELS[next] ?? model.value
-  }
-  provider.value = next
-  if (next === 'xai') void loadModels()
-}
-
-async function save() {
-  error.value = ''
-  saved.value = ''
-  testResult.value = ''
-  testError.value = ''
-  let monthlyCapPence: number
-  let sessionCapPence: number
-  let requestCapPence: number
-  try {
-    monthlyCapPence = poundsField(monthlyPounds.value, 'The monthly cap')
-    sessionCapPence = poundsField(sessionPounds.value, 'The session cap')
-    requestCapPence = poundsField(requestPounds.value, 'The request cap')
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Check the caps and try again.'
-    return
-  }
-  if (provider.value === 'custom' && !baseUrl.value.trim()) {
-    error.value = 'A custom provider needs a base URL, like http://localhost:11434/v1.'
-    return
-  }
-  if (!model.value.trim()) {
-    error.value = 'Choose a model.'
-    return
-  }
-  saving.value = true
-  try {
-    if (keyValue.value.trim()) {
-      await api('/settings/secrets/ai_api_key', { method: 'PUT', body: { value: keyValue.value.trim() } })
-      keySet.value = true
-      keyValue.value = ''
-    }
-    await api('/settings', {
-      method: 'PATCH',
-      body: {
-        ai: {
-          enabled: enabled.value,
-          provider: provider.value,
-          baseUrl: baseUrl.value.trim() || null,
-          model: model.value.trim(),
-          smallModel: smallModel.value.trim() || null,
-          monthlyCapPence,
-          sessionCapPence,
-          requestCapPence,
-        },
-      },
-    })
-    saved.value = 'Saved.'
-    if (provider.value === 'xai') await loadModels()
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save those settings.'
-  } finally {
-    saving.value = false
-  }
-}
-
-async function testConnection() {
-  testResult.value = ''
-  testError.value = ''
-  error.value = ''
-  await save()
-  if (error.value) return
-  testing.value = true
-  try {
-    const result = await api<{ ok: true; model: string; reply: string }>('/settings/ai/test', { method: 'POST', body: {} })
-    testResult.value = `Connected. ${result.model} replied: “${result.reply}”.`
-  } catch (err) {
-    testError.value = err instanceof ApiError ? err.message : "The assistant isn't available right now. Everything else works as normal."
-  } finally {
-    testing.value = false
-  }
-}
-
-function clearPoll() {
-  if (pollTimer) {
-    clearTimeout(pollTimer)
-    pollTimer = null
-  }
-}
-
-function resetDeviceFlow() {
-  clearPoll()
-  xaiConnecting.value = false
-  xaiPendingId.value = ''
-  xaiUserCode.value = ''
-  xaiVerificationUri.value = ''
-  xaiVerificationUriComplete.value = null
-  xaiExpiresAt.value = 0
-}
-
-async function startXaiSignIn() {
-  xaiPollError.value = ''
-  error.value = ''
-  saved.value = ''
-  try {
-    const data = await api<{
-      pendingId: string
-      userCode: string
-      verificationUri: string
-      verificationUriComplete: string | null
-      expiresIn: number
-      interval: number
-    }>('/settings/ai/xai/start', { method: 'POST', body: {} })
-    xaiPendingId.value = data.pendingId
-    xaiUserCode.value = data.userCode
-    xaiVerificationUri.value = data.verificationUri
-    xaiVerificationUriComplete.value = data.verificationUriComplete
-    xaiExpiresAt.value = Date.now() + data.expiresIn * 1000
-    xaiConnecting.value = true
-    schedulePoll(data.interval)
-  } catch (err) {
-    xaiPollError.value = err instanceof ApiError ? err.message : 'Could not start sign-in with xAI.'
-  }
-}
-
-function schedulePoll(interval: number) {
-  clearPoll()
-  pollTimer = setTimeout(() => void pollXaiSignIn(), Math.max(1, interval) * 1000)
-}
-
-async function pollXaiSignIn() {
-  if (!xaiPendingId.value) return
-  try {
-    const data = await api<{
-      status: 'pending' | 'connected' | 'expired' | 'denied' | 'error'
-      interval?: number
-      account?: string | null
-      message?: string
-    }>('/settings/ai/xai/poll', { method: 'POST', body: { pendingId: xaiPendingId.value } })
-    if (data.status === 'pending') {
-      schedulePoll(data.interval ?? 5)
-      return
-    }
-    if (data.status === 'connected') {
-      resetDeviceFlow()
-      xaiOauthConnected.value = true
-      xaiOauthAccount.value = data.account ?? null
-      if (provider.value !== 'xai') provider.value = 'xai'
-      saved.value = data.account ? `Signed in with xAI as ${data.account}.` : 'Signed in with xAI.'
-      return
-    }
-    resetDeviceFlow()
-    xaiPollError.value = data.message || 'Sign-in with xAI did not finish.'
-  } catch (err) {
-    resetDeviceFlow()
-    xaiPollError.value = err instanceof ApiError ? err.message : 'Could not finish sign-in with xAI.'
-  }
-}
-
-async function cancelXaiSignIn() {
-  const pendingId = xaiPendingId.value
-  resetDeviceFlow()
-  xaiPollError.value = ''
-  if (!pendingId) return
-  try {
-    await api('/settings/ai/xai/cancel', { method: 'POST', body: { pendingId } })
-  } catch {
-    // Already cancelled locally.
-  }
-}
+const {
+  loading,
+  saving,
+  testing,
+  error,
+  saved,
+  testResult,
+  testError,
+  keySet,
+  keyValue,
+  enabled,
+  provider,
+  baseUrl,
+  model,
+  modelOptions,
+  modelSource,
+  smallModel,
+  monthlyPounds,
+  sessionPounds,
+  requestPounds,
+  monthUsedPounds,
+  xaiOauthEnabled,
+  xaiOauthConnected,
+  xaiOauthAccount,
+  xaiConnecting,
+  xaiDisconnecting,
+  xaiUserCode,
+  xaiVerificationUri,
+  xaiVerificationUriComplete,
+  xaiPollError,
+  load,
+  save,
+  testConnection,
+  onProviderChange,
+  startXaiSignIn,
+  cancelXaiSignIn,
+  disconnectXai: runDisconnectXai,
+} = useAiSettings()
 
 async function disconnectXai() {
   if (!confirm('Disconnect xAI? The assistant will need an API key, or a new sign-in, before it can run.')) return
-  xaiDisconnecting.value = true
-  xaiPollError.value = ''
-  error.value = ''
-  try {
-    await api('/settings/ai/xai/disconnect', { method: 'POST', body: {} })
-    xaiOauthConnected.value = false
-    xaiOauthAccount.value = null
-    saved.value = 'Disconnected from xAI.'
-  } catch (err) {
-    xaiPollError.value = err instanceof ApiError ? err.message : 'Could not disconnect xAI.'
-  } finally {
-    xaiDisconnecting.value = false
-  }
+  await runDisconnectXai()
 }
 
-onBeforeUnmount(() => {
-  clearPoll()
-})
+onMounted(load)
 </script>
 
 <template>
