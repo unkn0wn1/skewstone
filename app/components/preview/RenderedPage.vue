@@ -3,7 +3,6 @@
 // preview. Two frames take turns so an update never flickers: the next HTML loads in the hidden one, then they swap.
 // The frame is as tall as the page and scaled to fit, so the outer box scrolls and keeps its place between updates.
 import type { PageDoc } from '#shared/page'
-import { api, ApiError } from '../../utils/api'
 import { canvasScale } from '../../utils/format'
 import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
@@ -46,7 +45,7 @@ const frameEls = [frameA, frameB]
 const front = ref(0)
 const heights = reactive([800, 800])
 const available = ref(1280)
-const error = ref('')
+const { error, render: postPreview } = useRenderedPage()
 const ready = ref(false)
 const width = computed(() => DEVICE_WIDTHS[props.device])
 const scale = computed(() => canvasScale(Math.max(available.value - props.gutter, 160), width.value))
@@ -117,15 +116,13 @@ async function render() {
   try {
     const body = props.payload ? toRaw(props.payload) : { doc: toRaw(props.doc), pageId: props.pageId, path: props.path }
     const snapshot = cssSnapshot()
-    const { html, ...meta } = await api<{ html: string } & Record<string, unknown>>(props.endpoint, { method: 'POST', body })
-    error.value = ''
-    emit('meta', meta)
+    const drawn = await postPreview(props.endpoint, body)
+    if (!drawn) return
+    emit('meta', drawn.meta)
     const hidden = 1 - front.value
     frameCss[hidden] = snapshot
     const frame = frameEls[hidden]!.value
-    if (frame) frame.srcdoc = html
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'The preview could not be updated.'
+    if (frame) frame.srcdoc = drawn.html
   } finally {
     inFlight = false
     if (again) {
