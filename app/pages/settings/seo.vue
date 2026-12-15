@@ -1,127 +1,40 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import type { SettingsPayload } from '../../utils/settings'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 import MediaPickerModal from '../../components/media/MediaPickerModal.vue'
-import type { MediaItem } from '../../utils/media'
-import { defaultRobotsTxt, sanitizeRobotsTxt } from '#shared/robots'
 
 definePageMeta({ layout: 'builder' })
 
-interface RedirectItem {
-  id: string
-  fromPath: string
-  toPath: string
-  statusCode: number
-  source: string
-}
-
-const loading = ref(true)
-const saving = ref(false)
-const error = ref('')
-const saved = ref('')
-const allowIndexing = ref(true)
-const robotsTxt = ref('')
-const robotsError = ref('')
-const defaultSocialImage = ref<string | null>(null)
-const showPicker = ref(false)
-const redirects = ref<RedirectItem[]>([])
-const fromPath = ref('')
-const toPath = ref('')
-const statusCode = ref<'301' | '302'>('301')
-const adding = ref(false)
+const {
+  loading,
+  saving,
+  error,
+  saved,
+  allowIndexing,
+  robotsTxt,
+  robotsError,
+  defaultSocialImage,
+  showPicker,
+  redirects,
+  fromPath,
+  toPath,
+  statusCode,
+  adding,
+  load,
+  saveSeo,
+  addRedirect,
+  removeRedirect,
+  onPickImage,
+} = useSeoSettings()
 
 const statusOptions = [
   { name: 'Permanent (301)', value: '301' },
   { name: 'Temporary (302)', value: '302' },
 ]
 
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await api<SettingsPayload>('/settings')
-    allowIndexing.value = data.settings.seo.allowIndexing
-    defaultSocialImage.value = data.settings.seo.defaultSocialImage
-    robotsTxt.value = data.settings.seo.robotsTxt ?? defaultRobotsTxt(data.primaryDomain ? `https://${data.primaryDomain}` : null)
-    robotsError.value = ''
-    const list = await api<{ items: RedirectItem[] }>('/redirects')
-    redirects.value = list.items
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not load settings.'
-  } finally {
-    loading.value = false
-  }
-}
-
-function robotsForSave(): { ok: true; text: string | null } | { ok: false } {
-  const raw = robotsTxt.value
-  const fallback = defaultRobotsTxt()
-  if (!raw.trim() || raw.trim() === fallback.trim()) return { ok: true, text: null }
-  const clean = sanitizeRobotsTxt(raw)
-  if (!clean.ok) {
-    robotsError.value = clean.message
-    return { ok: false }
-  }
-  robotsError.value = ''
-  return { ok: true, text: clean.text }
-}
-
-async function saveSeo() {
-  saving.value = true
-  error.value = ''
-  saved.value = ''
-  robotsError.value = ''
-  try {
-    const custom = robotsForSave()
-    if (!custom.ok) return
-    const data = await api<SettingsPayload>('/settings', { method: 'PATCH', body: { seo: { allowIndexing: allowIndexing.value, defaultSocialImage: defaultSocialImage.value, robotsTxt: custom.text } } })
-    saved.value = data.rebuilding ? 'Saved. Updating the live site now.' : 'Saved.'
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not save settings.'
-  } finally {
-    saving.value = false
-  }
-}
-
-async function addRedirect() {
-  if (!fromPath.value.trim() || !toPath.value.trim()) return
-  adding.value = true
-  error.value = ''
-  try {
-    await api('/redirects', { method: 'POST', body: { fromPath: fromPath.value.trim(), toPath: toPath.value.trim(), statusCode: Number(statusCode.value) } })
-    fromPath.value = ''
-    toPath.value = ''
-    statusCode.value = '301'
-    const list = await api<{ items: RedirectItem[] }>('/redirects')
-    redirects.value = list.items
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not add that redirect.'
-  } finally {
-    adding.value = false
-  }
-}
-
-async function removeRedirect(id: string) {
-  if (!confirm('Delete this redirect?')) return
-  error.value = ''
-  try {
-    await api(`/redirects/${id}`, { method: 'DELETE' })
-    redirects.value = redirects.value.filter((item) => item.id !== id)
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : 'Could not delete that redirect.'
-  }
-}
-
 const sourceLabel: Record<string, string> = {
   manual: 'Added here',
   slug_change: 'Address change',
   unpublish: 'Page taken offline',
-}
-
-function onPickImage(item: MediaItem) {
-  defaultSocialImage.value = item.id
-  showPicker.value = false
 }
 
 onMounted(load)

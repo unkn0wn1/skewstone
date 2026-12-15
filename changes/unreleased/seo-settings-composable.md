@@ -1,0 +1,1 @@
+- **SEO settings.** The SEO and redirects screen loads and saves through a composable.
