@@ -10,7 +10,7 @@ The order of work is the [PR plan](../reviews/2026-12-architecture-review.md#pr-
 
 ## 1. One source of truth
 
-**Today.** `invoke()` at `server/services/agent/operations.ts:2222` parses and dispatches. It does not call `can()` or `authorise()` on any path. The GUI branch (`:2226`) uses `runGui` and `guiInput`. The chat branch (`:2236`) uses `runChat` and `chatInput`. The token branch (`:2250`) checks a read-only token, deny rules and rate limits, then calls `run`. Rights are checked inside services and handlers. `update_user` is the exception that #289 closed: `updateUser` in `server/services/users.ts:89-90` refuses a caller who lacks `users.manage`, whichever door reached it. That check is in the service, not in `invoke()`. There is no `server/services/policy/`.
+**Today.** `invoke()` at `server/services/agent/operations.ts:2220` parses and dispatches. The legacy path does not call `can()` or `authorise()`. The GUI branch (`:2234`) uses `runGui` and `guiInput`. The chat branch (`:2243`) uses `runChat` and `chatInput`. The token branch (`:2253`) checks a read-only token, deny rules and rate limits, then calls `run`. `edit_site_part` is the exception: `invoke()` delegates it to `server/services/ops/`, which calls `authorise()` ([0052](0052-code-layers.md)). Rights are checked inside services and handlers. `update_user` is the exception that #289 closed: `updateUser` in `server/services/users.ts:89-90` refuses a caller who lacks `users.manage`, whichever door reached it. That check is in the service, not in `invoke()`. There is no `server/services/policy/`.
 
 **Target.** All business logic and authorisation live in the service layer behind `invoke(op, input, principal)`. Nothing else decides rules. `invoke()` over one operation registry is the only entry point. It validates the input against the operation's one schema, calls `authorise()`, executes, and writes undo or audit in the same transaction. Nothing else may reach a service that writes. Plan PR 4 makes `invoke()` call `authorise()`. Plan PR 7 puts the write, the undo record and the audit row in one transaction.
 
@@ -26,7 +26,7 @@ The core is three things: operations, the policy module and the domain services.
 
 A principal carries an identity id (null only for the system principal), the site, the stored role (kept for an operator too), the operator flag, narrowing, a channel (`gui`, `chat`, `rest`, `mcp` or `system`), an optional token id and name (never the secret), and an optional assistant session id. Narrowing is a token (read or draft, deny rules, an optional site list) or chat focus (one target). A write is level `draft`, `decide` or `manage`. An operation may name aliases, a deny action, a per-channel redact (the alert address, shown as origin or omitted), and a publish budget that counts against a token's publish limits. Audit `changes` hold only names listed in the operation's audit fields.
 
-Code lands as `server/services/ops/` (define, invoke, the registry, one file per area), `server/services/policy/`, `server/services/people/`, `server/services/tokens/`, `server/services/mail/`, `server/services/audit/`, domain services that call no `can()`, and `server/adapters/{rest,mcp,chat}/`. `app/` and `scripts/` are clients. `server/services/agent/` moves as each area is rewritten. There is no rename-only pull request.
+Code lands as `server/services/ops/` (define, invoke, the registry, one file per operation), `server/services/policy/`, `server/services/people/`, `server/services/tokens/`, `server/services/mail/`, `server/services/audit/`, domain services that call no `can()`, `server/repos/` for queries, and `server/adapters/{rest,mcp,chat}/`. `app/` and `scripts/` are clients. `server/services/agent/` moves as each area is rewritten. There is no rename-only pull request. [0052](0052-code-layers.md) amends the layout in this paragraph: one file per operation rather than one file per area, and the repos layer.
 
 ## 2. Every client uses that one path
 
@@ -52,22 +52,22 @@ Jobs run effects an operation queued, as the system principal. They are not a wa
 - The only other HTTP endpoints are transport the registry cannot carry: sign-in and its steps, binary file streaming, OAuth callbacks, the assistant's event stream, and health. The MCP endpoint is MCP, not a second API.
 - Routers are merged. A REST handler or an MCP tool may decode, call `invoke()` and encode. It may not declare a schema for business fields, call `can()`, read a role or the operator flag, touch the database, or pick defaults.
 
-**Tests, once the target is built.** A missing check fails CI. The counts of today's offenders may only go down. `tests/api-v1-thin-adapters.test.ts` folds into the boundaries test. No new lint tool: the tests read the source. Plan PR 3 is the role matrix. Plan PR 5 is the boundary ratchets.
+**Tests, once the target is built.** A missing check fails CI. The counts of today's offenders may only go down. [0052](0052-code-layers.md) amends the next sentence: ESLint holds the boundary rules, and `eslint-suppressions.json` may only shrink. `tests/api-v1-thin-adapters.test.ts` keeps the check ESLint cannot make, that a handler calls `invoke()`, plus the transport allowlist. Plan PR 3 is the role matrix. Plan PR 5 is what remains of the boundary ratchets after 0052.
 
 | Rule | Test |
 | --- | --- |
 | `invoke()` calls `authorise()` for every operation. A principal without the right is `forbidden` before any lookup or write, on every door | `tests/architecture/role-matrix.test.ts` |
 | The same allow or deny for a publisher, an editor, an admin and an operator, as a person and as a token, on every door, agreeing with `capabilities()` where the right does not depend on the target | the same file |
 | One input schema, one `execute` (or `prepare` and `commit`), a declared right; writes declare undo and audit; a surface limit names an ADR; each documented example parses | `tests/architecture/registry.test.ts` |
-| Only `server/services/policy/**` imports `can`, `canOnSite` or `ACTIONS`, or reads the operator flag or the stored role in a condition | `tests/architecture/boundaries.test.ts` |
-| The only route files under `server/api/**` and `server/routes/**` are the generated REST router, the MCP endpoint and the transport list | the same file |
-| Adapters only decode, call `invoke()` and encode. They, the middleware, `server/adapters/**` and `app/**` do not import `server/db/**`, `drizzle-orm` or the domain services, and do not call `.prepare(` | the same file |
-| No write path bypasses `invoke()`, kit apply and the CLI included. `scripts/**` imports nothing from the server except the bootstrap tools and the file-level allowlist | the same file |
-| Only `server/services/audit/**` inserts into `audit_events` | the same file |
+| Only `server/services/policy/**` calls `can`, `canOnSite`, `atLeast` or `effectiveRole`, compares roles, or reads the operator flag. `ACTIONS` in `shared/roles.ts` stays data | `boundaries/element-types`, `no-restricted-syntax` ([0052](0052-code-layers.md)) |
+| The only route files under `server/api/**` and `server/routes/**` are the generated REST router, the MCP endpoint and the transport list | plan PR 8, then the same ESLint rules |
+| Adapters only decode, call `invoke()` and encode. They, the middleware, `server/adapters/**` and `app/**` do not import `server/db/**`, `drizzle-orm` or the domain services, and do not call `.prepare(` | the same ESLint rules. `tests/api-v1-thin-adapters.test.ts` still requires `invoke()` |
+| No write path bypasses `invoke()`, kit apply and the CLI included. `scripts/**` imports nothing from the server except the bootstrap tools and the file-level allowlist | plan PRs 19 and 20. Script imports of the server are in the 0052 suppression baseline until then |
+| Only `server/services/audit/**` inserts into `audit_events` | plan PR 7 |
 
 ## 4. `authorise()` on every operation
 
-**Today.** `invoke()` authorises nothing. `can()` is called from services and handlers. The only `can()` call in `operations.ts` outside that scattering is at line 1864, which is not inside `invoke()`. `update_user` is fixed in the service (#289), as above.
+**Today.** The legacy path of `invoke()` authorises nothing. `can()` is called from services and handlers. `edit_site_part` goes through `authorise()` ([0052](0052-code-layers.md)). The only `can()` call in `operations.ts` outside that scattering is at line 1867, which is not inside `invoke()`. `update_user` is fixed in the service (#289), as above.
 
 **Target.** `invoke()` calls `authorise()` for every operation, for every principal. The role-matrix test fails CI when a check is missing. Plan PR 4.
 
@@ -77,7 +77,7 @@ There is no AI-only rulebook. A person, the builder assistant and an agent token
 
 An assistant session is bound to one target and to that task's tools. `checkToolCall` in `shared/ai-tasks.ts:68` refuses a tool outside the task list and a target other than the one the session was opened for. The comment at `shared/ai-tasks.ts:38-43` says that binding is focus, not a permission. The app starts `page_edit` only. `template`, `brand_design`, `new_page` and `alt_text` are task types with no screen; they are dropped (section 8).
 
-Content edits are drafts until publish ([0018](0018-agent-gateway.md): drafts by default). Publish is allowed by the role, for a person and for a token the same way. Page OT (`apply_page_ops`, `undo_page_op`, `list_page_ops`) stays GUI-only (`GUI_ONLY_OPERATIONS` at `operations.ts:1987`, [0033](0033-page-ot-stays-gui-only.md)). The assistant and a token edit a page through the block operations.
+Content edits are drafts until publish ([0018](0018-agent-gateway.md): drafts by default). Publish is allowed by the role, for a person and for a token the same way. Page OT (`apply_page_ops`, `undo_page_op`, `list_page_ops`) stays GUI-only (`GUI_ONLY_OPERATIONS` at `operations.ts:1990`, [0033](0033-page-ot-stays-gui-only.md)). The assistant and a token edit a page through the block operations.
 
 A token acts as its owner and can only be narrowed. Expiry defaults to 90 days unless "never" was chosen at mint time. The rule is [0043](0043-access-roles-and-tokens.md). Deny rules, rate limits and auto-pause are narrowing, and they apply to every channel that carries them.
 

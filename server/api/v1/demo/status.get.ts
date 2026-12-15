@@ -1,4 +1,4 @@
-import { setResponseHeader } from 'h3'
+import { defineEventHandler, setResponseHeader } from 'h3'
 import { demoMode } from '../../../services/demo-mode'
 import { currentSandbox } from '../../../services/demo-sandbox'
 

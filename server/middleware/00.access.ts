@@ -1,6 +1,6 @@
 // Check the Cloudflare Access token on every request when Access is configured (ADR 0007).
 // Health checks are exempt so the container's own health probe works.
-import { getRequestHeader, setResponseHeader, setResponseStatus } from 'h3'
+import { defineEventHandler, getRequestHeader, setResponseHeader, setResponseStatus } from 'h3'
 import { accessConfigFromEnv, createAccessVerifier } from '../services/access'
 
 const config = accessConfigFromEnv(process.env)

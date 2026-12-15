@@ -1,5 +1,5 @@
 // Refuses demo mutations before api-auth, so a missing CSRF Origin still returns the demo 403.
-import { setResponseHeader, setResponseStatus } from 'h3'
+import { defineEventHandler, setResponseHeader, setResponseStatus } from 'h3'
 import { demoMutationRefusal } from '../services/demo-locks'
 import { demoMode } from '../services/demo-mode'
 

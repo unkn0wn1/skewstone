@@ -1,5 +1,5 @@
-// CI guard: routes outside the permanent HTTP allowlist must be thin adapters
-// (invoke only — no can()/requireCan(), no domain service imports).
+// Routes outside the permanent HTTP allowlist must call invoke().
+// Import direction and can() are ESLint rules (ADR 0052). ESLint cannot require a call to be present.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -37,9 +37,6 @@ function walk(dir: string): string[] {
   return out
 }
 
-const SERVICE_IMPORT = /from\s+['"][^'"]*\/services\/(?!agent\/operations(?:['"]|$))[^'"]*['"]/
-const CAN_CALL = /\b(?:can|requireCan)\s*\(/
-
 describe('api/v1 thin adapters', () => {
   it('ALLOWLIST.md exists and documents the permanent HTTP surface', () => {
     const md = readFileSync(join(ROOT, 'ALLOWLIST.md'), 'utf8')
@@ -48,19 +45,13 @@ describe('api/v1 thin adapters', () => {
     expect(md).toContain('ai/sessions/**')
   })
 
-  it('non-allowlisted routes do not import domain services or call can()/requireCan()', () => {
+  it('non-allowlisted routes call invoke()', () => {
     const offenders: string[] = []
     for (const file of walk(ROOT)) {
       const rel = relative(ROOT, file).replaceAll('\\', '/')
       if (isAllowlisted(rel)) continue
       const src = readFileSync(file, 'utf8')
-      if (SERVICE_IMPORT.test(src) || CAN_CALL.test(src)) {
-        offenders.push(rel)
-      }
-      // Must go through invoke for builder mutations/reads.
-      if (!src.includes('invoke(') && rel !== 'ALLOWLIST.md') {
-        offenders.push(`${rel} (missing invoke)`)
-      }
+      if (!src.includes('invoke(')) offenders.push(rel)
     }
     expect(offenders, offenders.join('\n')).toEqual([])
   })

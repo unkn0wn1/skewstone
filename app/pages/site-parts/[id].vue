@@ -1,10 +1,8 @@
 <script setup lang="ts">
 // The site-part editor (docs/19-admin-redesign.md): the real page in the middle, drawn by the publish renderer with
 // the draft swapped in, and the fields in a panel on the right. The header screen also edits the top strip.
-import { api, ApiError } from '../../utils/api'
-import { can } from '#shared/roles'
 import type { BannerDoc, FooterDoc, HeaderDoc, MenuDoc, SitePartDoc } from '#shared/site-parts'
-import { KIND_LABELS, type PageOption, type SitePartListItem } from '../../utils/site-parts'
+import { KIND_LABELS } from '../../utils/site-parts'
 import type { Device } from '../../utils/page-editor'
 import MenuEditor from '../../components/site-parts/MenuEditor.vue'
 import HeaderEditor from '../../components/site-parts/HeaderEditor.vue'
@@ -15,29 +13,19 @@ import RenderedPage from '../../components/preview/RenderedPage.vue'
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
-const { user } = useSession()
-const id = computed(() => String(route.params.id))
-const editor = useSitePartEditor(id)
-const stripId = ref('')
-const strip = useSitePartEditor(stripId)
-const loading = ref(true)
-const loadError = ref('')
-const pages = ref<PageOption[]>([])
-const parts = ref<SitePartListItem[]>([])
+const { editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit, addStrip } = useSitePartScreen()
 const device = ref<Device>(import.meta.client && window.innerWidth < 768 ? 'mobile' : 'desktop')
 const previewPageId = ref('')
 const mobileView = ref<'edit' | 'preview'>('edit')
 const showSubmit = ref(false)
 const submitNote = ref('')
 const submitWhich = ref<string[]>([])
-const addingStrip = ref(false)
 const menuUse = ref<string | null>(null)
 const focusItem = ref<number | null>(null)
 const preview = ref<InstanceType<typeof RenderedPage> | null>(null)
 let scrolledToFooter = false
 
 const kind = computed(() => editor.part.value?.kind ?? null)
-const canEdit = computed(() => !!user.value && can(user.value, 'sitePart.edit'))
 const livePages = computed(() => pages.value.filter((p) => p.state === 'published' || p.state === 'in_review' || p.state === 'approved'))
 
 const payload = computed(() => {
@@ -66,57 +54,16 @@ const submittable = computed(() => {
 const anyError = computed(() => editor.error.value || strip.error.value)
 const publishNotice = computed(() => editor.publishNotice.value || (stripId.value ? strip.publishNotice.value : ''))
 
-async function load() {
-  loading.value = true
-  loadError.value = ''
-  scrolledToFooter = false
-  try {
-    const [pageData, partData] = await Promise.all([api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'), api<{ items: SitePartListItem[] }>('/site-parts')])
-    pages.value = pageData.items
-    parts.value = partData.items
-    const me = partData.items.find((p) => p.id === id.value)
-    const header = partData.items.find((p) => p.kind === 'header')
-    // The top strip is edited on the header screen.
-    if (me?.kind === 'banner' && header) {
-      await navigateTo(`/site-parts/${header.id}?focus=strip`, { replace: true })
-      return
-    }
-    await editor.load()
-    const banner = partData.items.find((p) => p.kind === 'banner')
-    if (editor.part.value?.kind === 'header' && banner) {
-      stripId.value = banner.id
-      await strip.load()
-    } else stripId.value = ''
-  } catch (err) {
-    loadError.value = err instanceof ApiError ? err.message : 'Could not open this site part.'
-  } finally {
-    loading.value = false
-  }
-  if (route.query.focus === 'strip') nextTick(() => document.querySelector('[data-section="strip"]')?.scrollIntoView({ block: 'start' }))
-}
-
-watch(id, load, { immediate: true })
+watch(loading, (isLoading, wasLoading) => {
+  if (isLoading) scrolledToFooter = false
+  if (wasLoading && !isLoading && route.query.focus === 'strip') nextTick(() => document.querySelector('[data-section="strip"]')?.scrollIntoView({ block: 'start' }))
+})
 
 function onDoc(next: SitePartDoc) {
   if (canEdit.value) editor.patch(next)
 }
 function onStrip(next: BannerDoc) {
   if (canEdit.value) strip.patch(next)
-}
-
-async function addStrip() {
-  addingStrip.value = true
-  try {
-    const made = await api<{ id: string }>('/site-parts', { method: 'POST', body: { kind: 'banner', label: 'Top strip' } })
-    parts.value = (await api<{ items: SitePartListItem[] }>('/site-parts')).items
-    stripId.value = made.id
-    await strip.load()
-    if (strip.doc.value) strip.patch({ ...(strip.doc.value as BannerDoc), enabled: true, message: '' })
-  } catch (err) {
-    editor.error.value = err instanceof ApiError ? err.message : 'Could not add a top strip.'
-  } finally {
-    addingStrip.value = false
-  }
 }
 
 // Menu: open the panel of the item being edited, so mega panels can be checked.

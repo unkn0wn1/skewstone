@@ -2,6 +2,7 @@
 // across middleware, so this replaces the h3 handler after startup. Normal installs skip it.
 // A plain visit does not mint a sandbox. Only a Turnstile-verified demo login does.
 import { getCookie, getRequestHeader, readBody, send, sendRedirect, setCookie, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
+import { defineNitroPlugin, useStorage } from 'nitropack/runtime'
 import type { MigrationFile } from '../db/migrate'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
 import { AppError } from '../services/errors'

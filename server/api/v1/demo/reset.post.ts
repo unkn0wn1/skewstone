@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
-import { getCookie, setCookie, setResponseHeader, setResponseStatus } from 'h3'
+import { defineEventHandler, getCookie, setCookie, setResponseHeader, setResponseStatus } from 'h3'
 import { DEMO_EMAIL } from '../../../../shared/demo'
 import { createSession } from '../../../services/auth'
 import { demoMode } from '../../../services/demo-mode'

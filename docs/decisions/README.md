@@ -20,6 +20,7 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0050](0050-liquid-glass.md) | Liquid glass | Proposed |
 | [0051](0051-stack-and-dependencies.md) | Stack and dependencies | Proposed |
 | [0040](0040-delivery-pipeline.md) | Delivery pipeline | Proposed |
+| [0052](0052-code-layers.md) | Code layers and the boundary checks | Proposed |
 
 ## History
 

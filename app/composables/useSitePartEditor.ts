@@ -1,8 +1,8 @@
 import { api, ApiError } from '../utils/api'
 import { canPublish as stateAllowsSubmit } from '#shared/workflow'
-import type { SitePartDoc } from '#shared/site-parts'
+import type { BannerDoc, SitePartDoc } from '#shared/site-parts'
 import type { FieldIssue } from '#shared/issues'
-import type { SitePartDetail } from '../utils/site-parts'
+import type { PageOption, SitePartDetail, SitePartListItem } from '../utils/site-parts'
 import { cloneDraft } from '#shared/clone'
 import { usePublishWatch } from './usePublishWatch'
 
@@ -155,5 +155,66 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     void flush()
   })
 
-  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, load, flush, patch, keepMine, useTheirs, submit }
+  const canEdit = computed(() => detail.value?.affordances?.edit_site_part === true)
+
+  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, canEdit, load, flush, patch, keepMine, useTheirs, submit }
+}
+
+/** The site-part screen: the draft being edited, the header's top strip, and the page list the fields link to. */
+export function useSitePartScreen() {
+  const route = useRoute()
+  const id = computed(() => String(route.params.id))
+  const editor = useSitePartEditor(id)
+  const stripId = ref('')
+  const strip = useSitePartEditor(stripId)
+  const loading = ref(true)
+  const loadError = ref('')
+  const pages = ref<PageOption[]>([])
+  const parts = ref<SitePartListItem[]>([])
+  const addingStrip = ref(false)
+
+  async function load() {
+    loading.value = true
+    loadError.value = ''
+    try {
+      const [pageData, partData] = await Promise.all([api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'), api<{ items: SitePartListItem[] }>('/site-parts')])
+      pages.value = pageData.items
+      parts.value = partData.items
+      const me = partData.items.find((part) => part.id === id.value)
+      const header = partData.items.find((part) => part.kind === 'header')
+      if (me?.kind === 'banner' && header) {
+        await navigateTo(`/site-parts/${header.id}?focus=strip`, { replace: true })
+        return
+      }
+      await editor.load()
+      const banner = partData.items.find((part) => part.kind === 'banner')
+      if (editor.part.value?.kind === 'header' && banner) {
+        stripId.value = banner.id
+        await strip.load()
+      } else stripId.value = ''
+    } catch (err) {
+      loadError.value = err instanceof ApiError ? err.message : 'Could not open this site part.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function addStrip() {
+    addingStrip.value = true
+    try {
+      const made = await api<{ id: string }>('/site-parts', { method: 'POST', body: { kind: 'banner', label: 'Top strip' } })
+      parts.value = (await api<{ items: SitePartListItem[] }>('/site-parts')).items
+      stripId.value = made.id
+      await strip.load()
+      if (strip.doc.value) strip.patch({ ...(strip.doc.value as BannerDoc), enabled: true, message: '' })
+    } catch (err) {
+      editor.error.value = err instanceof ApiError ? err.message : 'Could not add a top strip.'
+    } finally {
+      addingStrip.value = false
+    }
+  }
+
+  watch(id, () => void load(), { immediate: true })
+
+  return { id, editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit: editor.canEdit, addStrip, load }
 }

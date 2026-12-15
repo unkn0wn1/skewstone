@@ -41,6 +41,9 @@ import { mcpSnakeSchema } from '../../../shared/mcp-snake'
 import { BRIEF_QUESTION_IDS, MAX_BRIEF_PROMPT, plannedSectionSchema } from '../../../shared/page-brief'
 import { REVIEW_STATES } from '../../../shared/workflow'
 import { answerPageBrief, buildPageBrief, getPageBrief, startPageBrief } from '../page-brief'
+import { definedOperation } from '../ops/registry'
+import { invokeDefined } from '../ops/invoke'
+import { zodToApp } from '../ops/parse'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
 import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { createPreviewLinkUndo } from './undo-preview-links'
@@ -2184,11 +2187,6 @@ export interface CallResult {
   result: unknown
 }
 
-function zodToApp(error: z.ZodError, name: string): AppError {
-  const fields = error.issues.map((i) => ({ path: i.path.join('.') || '(input)', message: i.code === 'unrecognized_keys' ? `${i.message}. Check the field names in the ${name} input schema.` : i.message }))
-  return new AppError('validation_failed', `The input to ${name} is not valid: ${fields.map((f) => `${f.path}: ${f.message}`).join('; ')}`, fields)
-}
-
 const BLOCKED_CALL = ['rule_denied', 'forbidden'] as const
 
 function noteBlocked(ctx: ServiceCtx, agent: SignedInAgent, name: string, error: unknown): void {
@@ -2220,6 +2218,15 @@ function finishInvoke(name: string, result: unknown): unknown {
  * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
+  const defined = definedOperation(name)
+  if (defined) {
+    const legacy = OPERATION_BY_NAME.get(name)
+    return invokeDefined(ctx, principal, defined, raw, {
+      legacy,
+      decorate: (result) => finishInvoke(name, result),
+      onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
+    })
+  }
   const o = OPERATION_BY_NAME.get(name)
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
   // Non-token adapters: chat (session) and GUI (cookie session).

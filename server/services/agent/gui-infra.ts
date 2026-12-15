@@ -20,6 +20,7 @@ import { createSiteAs, listSitesFor } from '../multisite/site-admin'
 import { installPluginArchive } from '../plugins/install'
 import { publishSitePart } from '../publish-now'
 import { inputId, publishOwnedChangeOr } from './changes'
+import { capabilities } from '../policy/capabilities'
 import {
   addSitePart,
   editSitePart,
@@ -123,7 +124,7 @@ export const GuiInfra = {
     addSitePart(ctx, principal.actor, input),
   getSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string }) => {
     need(principal, 'page.read', 'read site parts')
-    return getSitePart(ctx, inputId(input, ['sitePartId', 'site_part_id']))
+    return { ...getSitePart(ctx, inputId(input, ['sitePartId', 'site_part_id'])), affordances: capabilities(ctx, principal) }
   },
   editSitePart: (ctx: ServiceCtx, principal: Principal, input: { site_part_id?: string; sitePartId?: string; baseRevision?: number; base_revision?: number; ops: { doc: unknown }[] }) =>
     editSitePart(ctx, principal.actor, inputId(input, ['sitePartId', 'site_part_id']), input.baseRevision ?? input.base_revision ?? 0, input.ops[0]!.doc),

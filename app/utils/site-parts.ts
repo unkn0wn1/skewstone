@@ -28,6 +28,7 @@ export interface SitePartDetail {
   revision: number
   review: { id: string } | null
   checks: { blocking: FieldIssue[]; warnings: FieldIssue[] }
+  affordances?: { edit_site_part: boolean }
 }
 
 export interface PageOption {

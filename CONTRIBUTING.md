@@ -4,7 +4,7 @@ Skewstone is MIT licensed. Inbound equals outbound: contributions are MIT as wel
 
 The repository is `unkn0wn1/skewstone`. The npm package name and some environment variables still say `sitebuilder`.
 
-CI runs typecheck, unit tests, API tests and the e2e suite on every pull request, and `main` only takes changes that pass. Releases are described in [docs/releasing.md](docs/releasing.md). Issues labelled `good first issue` are a good place to start.
+CI runs lint, typecheck, unit tests, API tests and the e2e suite on every pull request, and `main` only takes changes that pass. Releases are described in [docs/releasing.md](docs/releasing.md). Issues labelled `good first issue` are a good place to start. The layer rules are [ADR 0052](docs/decisions/0052-code-layers.md) and [AGENTS.md](AGENTS.md).
 
 ## Setup
 
@@ -23,12 +23,15 @@ npm run dev        # http://localhost:3000
 Run these before a pull request:
 
 ```bash
+npm run lint
 npm run typecheck
 npm test
 npm run test:api
 SITEBUILDER_AGENT_GATEWAY=1 npx playwright test
 npm --prefix docs-site run build
 ```
+
+Git hooks run the same lint, typecheck and unit tests. pre-commit lints the staged files. pre-push runs `npm run typecheck` and `npm test`. Do not pass `--no-verify`. Fix the code. `eslint-suppressions.json` may only shrink.
 
 `npm test` includes `tests/sections-golden.test.ts`. Those fixtures must stay byte-identical. Do not regenerate them to hide a renderer change. A new block sets `tier: 'core'`. `starter` is only for a block whose sample belongs on the all-blocks golden.
 

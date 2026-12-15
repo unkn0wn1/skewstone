@@ -1,5 +1,6 @@
 // Open the database and run migrations on start-up. Migrations ship as Nitro server assets.
 import { mkdirSync } from 'node:fs'
+import { defineNitroPlugin, useStorage } from 'nitropack/runtime'
 import { dirname } from 'node:path'
 import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
