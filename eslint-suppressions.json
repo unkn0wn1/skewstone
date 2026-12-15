@@ -15,16 +15,10 @@
     }
   },
   "app/components/editor/SectionFields.vue": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "complexity": {
       "count": 2
     },
     "max-lines": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
       "count": 1
     }
   },

@@ -4,9 +4,8 @@ import { imageSlotFor, isMissingPlugin, visibleFieldsForBlock, visibleListItemFi
 import { richTextFromParagraphs, type RichTextDoc } from '#shared/richtext'
 import RichTextField from './RichTextField.vue'
 import { parseRatio } from '#shared/crop'
-import { api } from '../../utils/api'
 import { mediaPublicPath } from '#shared/media-files'
-import { mediaFileUrl, mediaVersion, type MediaDetails, type MediaItem } from '../../utils/media'
+import { mediaFileUrl, mediaVersion, type MediaItem } from '../../utils/media'
 import MediaPickerModal from '../media/MediaPickerModal.vue'
 import CropDialog from '../media/CropDialog.vue'
 import { SAMPLE_MEDIA_ID } from '#shared/blocks/library'
@@ -240,23 +239,7 @@ function removeItem(field: FieldSpec, index: number) {
 const pickerFor = ref<string | null>(null)
 const filePickerFor = ref<string | null>(null)
 const cropFor = ref<{ path: string; mediaId: string; ratio: string; title: string } | null>(null)
-const previews = ref<Record<string, { alt: string; src: string | null; width: number; height: number }>>({})
-
-async function loadPreview(id: string) {
-  if (!id || previews.value[id] || id === SAMPLE_MEDIA_ID) return
-  try {
-    const data = await api<MediaDetails>(`/media/${id}`)
-    const name = data.preview ?? data.renditions.find((n) => n.endsWith('.webp'))
-    previews.value[id] = {
-      alt: data.media.alt ?? '',
-      src: name ? mediaFileUrl(id, name) : data.media.placeholder,
-      width: data.media.width ?? 0,
-      height: data.media.height ?? 0,
-    }
-  } catch {
-    previews.value[id] = { alt: '', src: null, width: 0, height: 0 }
-  }
-}
+const { previews, loadPreview } = useSectionFieldsMedia()
 
 function collectMediaIds(value: unknown, acc: string[]) {
   if (Array.isArray(value)) {
