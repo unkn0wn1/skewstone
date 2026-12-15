@@ -1,76 +1,28 @@
 <script setup lang="ts">
-import { api, ApiError } from '../../utils/api'
-import type { MediaItem } from '../../utils/media'
 import MediaGrid from '../../components/media/MediaGrid.vue'
 import MediaItemPanel from '../../components/media/MediaItemPanel.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const selectedId = ref<string | null>(null)
-const grid = ref<{ load: () => Promise<void>; items: () => MediaItem[] } | null>(null)
-const aiAvailable = ref(false)
-const batching = ref(false)
-const batchError = ref('')
-const batchItems = ref<{ mediaId: string; filename: string; suggestion: string | null; message?: string }[]>([])
-const acceptingId = ref<string | null>(null)
+const {
+  selectedId,
+  grid,
+  aiAvailable,
+  batching,
+  batchError,
+  batchItems,
+  acceptingId,
+  missingAltCount,
+  onSelect,
+  onBinned,
+  onUpdated,
+  batchSuggest,
+  acceptBatch,
+  editBatch,
+  loadAi,
+} = useMediaLibrary()
 
-function onSelect(item: MediaItem) {
-  selectedId.value = item.id
-}
-
-function onBinned() {
-  selectedId.value = null
-  void grid.value?.load()
-}
-
-function onUpdated() {
-  void grid.value?.load()
-}
-
-const missingAltCount = computed(() =>
-  (grid.value?.items() ?? []).filter((item) => (item.kind === 'image' || item.kind === 'svg') && !item.decorative && !item.alt?.trim()).length,
-)
-
-onMounted(async () => {
-  try {
-    const data = await api<{ available: boolean }>('/ai/status')
-    aiAvailable.value = data.available
-  } catch {
-    aiAvailable.value = false
-  }
-})
-
-async function batchSuggest() {
-  batching.value = true
-  batchError.value = ''
-  try {
-    const data = await api<{ items: { mediaId: string; filename: string; suggestion: string | null; message?: string }[] }>('/media/suggest-alt', { method: 'POST', body: {} })
-    batchItems.value = data.items
-    if (!data.items.length) batchError.value = 'Every image already has alt text, or is marked decorative.'
-  } catch (err) {
-    batchError.value = err instanceof ApiError ? err.message : 'Could not suggest alt text.'
-  } finally {
-    batching.value = false
-  }
-}
-
-async function acceptBatch(item: { mediaId: string; suggestion: string | null }) {
-  if (!item.suggestion) return
-  acceptingId.value = item.mediaId
-  try {
-    await api(`/media/${item.mediaId}`, { method: 'PATCH', body: { alt: item.suggestion, decorative: false } })
-    batchItems.value = batchItems.value.filter((row) => row.mediaId !== item.mediaId)
-    await grid.value?.load()
-  } catch (err) {
-    batchError.value = err instanceof ApiError ? err.message : 'Could not save that alt text.'
-  } finally {
-    acceptingId.value = null
-  }
-}
-
-function editBatch(item: { mediaId: string; suggestion: string | null }) {
-  selectedId.value = item.mediaId
-}
+onMounted(loadAi)
 </script>
 
 <template>
