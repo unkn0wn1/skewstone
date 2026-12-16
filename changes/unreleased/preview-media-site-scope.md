@@ -1,0 +1,1 @@
+- **Draft previews show photos on every site.** On a multisite install, builder previews point photos at the site's own `/api/v1/s/<slug>/preview/media/` route, and that route reads the site's media folder. Before, every preview asked site #1's folder, so photos on other sites were broken.
