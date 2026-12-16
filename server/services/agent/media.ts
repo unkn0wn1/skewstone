@@ -29,9 +29,6 @@ import { actorFor } from '../multisite/principal'
 /** Most imports one token may have waiting or running at once. */
 export const MAX_PENDING_IMPORTS = 50
 
-/** Decoded bytes one upload_media call may carry (all files together). Base64 of a 50 MB video would be far larger, so a bigger video is uploaded in the library. */
-export const UPLOAD_CALL_MAX_BYTES = 20 * 1024 * 1024
-
 const allowHttpEnv = () => process.env.SITEBUILDER_AGENT_MEDIA_ALLOW_HTTP === '1'
 
 interface ImportPayload {
@@ -193,8 +190,6 @@ export async function uploadMediaFor(
     if (!BASE64.test(clean) || clean.length % 4 === 1) throw new AppError('validation_failed', `File ${index + 1} (${file.filename}) is not valid base64. Send the raw bytes base64 encoded, without a data: prefix. Nothing was uploaded.`, [{ path: `files.${index}.data_base64`, message: 'Not base64.' }])
     return Buffer.from(clean, 'base64')
   })
-  const total = decoded.reduce((sum, data) => sum + data.length, 0)
-  if (tokenId !== null && total > UPLOAD_CALL_MAX_BYTES) throw new AppError('validation_failed', `These files come to ${(total / 1024 / 1024).toFixed(1)} MB. One call can carry ${UPLOAD_CALL_MAX_BYTES / 1024 / 1024} MB: split them over more calls, or use import_media for files online. Nothing was uploaded.`, [{ path: 'files', message: 'Too big for one call.' }])
   const results = []
   for (const [index, file] of input.files.entries()) {
     try {

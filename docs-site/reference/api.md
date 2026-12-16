@@ -53,7 +53,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** o
 | `GET` | `/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | `GET` | `/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
 | `POST` | `/media/imports` | Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). |
-| `POST` | `/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded. |
+| `POST` | `/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. |
 | `POST` | `/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
 | `GET` | `/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | `POST` | `/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |

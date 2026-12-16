@@ -22,4 +22,8 @@ Renditions are made **at upload time** by a `media_renditions` job using sharp: 
 - PDF, Word, Excel, PowerPoint, OpenDocument, csv and txt, and an uploaded WOFF2, are stored as the file itself (kind `document` or `font`) in `originals/` and `renditions/`. They are not sharp renditions. `choices.maxDocumentMb` defaults to 25 and cannot be set above 100. The type is sniffed from the bytes (a PDF must start with `%PDF`, a WOFF2 with `wOF2`, Office from zip entry names with no inflate).
 - Public nginx serves those documents with `Content-Disposition: attachment` and an explicit MIME type. Fonts are served as `font/woff2` without that header so site CSS can use them.
 - Changing these choices does not rebuild the public site.
-- An agent `upload_media` call still carries at most 20 MB decoded, because the bytes are base64. A larger video is uploaded in the library.
+- Superseded on 16 December 2026. An agent call was capped at 20 MB decoded because the bytes are base64, and the library skipped that cap. The amendment below removes it.
+
+## Amendment, 16 December 2026: upload size follows the kind
+
+- The library and a token share one set of limits, and those limits depend on the kind. A photo is 25 MB. A video is `choices.maxVideoMb` (default 50, at most 500). A document or font is `choices.maxDocumentMb` (default 25, at most 100). One call may still carry up to 20 files. Each file is judged on its own.

@@ -2,7 +2,7 @@
 
 **Type:** how-to. The block is `VideoHero` (one clip). For several clips use `Hero` in a video carousel mode.
 
-Skewstone does not transcode video. Prepare the files first; uploads take mp4 or webm. The library limit is the setting **Largest video upload** (default 50 MB, at most 500 MB). The builder also stops a request over 500 MB. An agent `upload_media` call still carries at most 20 MB decoded; upload a larger clip in the library.
+Skewstone does not transcode video. Prepare the files first; uploads take mp4 or webm. The library limit is the setting **Largest video upload** (default 50 MB, at most 500 MB). The builder also stops a request over 500 MB. An agent `upload_media` call uses that same video limit. A photo is 25 MB. A document or font uses **Largest document or font upload** (default 25 MB).
 
 ## 1. Prepare the files
 

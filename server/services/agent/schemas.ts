@@ -660,7 +660,7 @@ export const uploadMediaInput = z
       )
       .min(1)
       .max(20)
-      .meta({ description: '1 to 20 files, under 20 MB together.' }),
+      .meta({ description: '1 to 20 files. Each file is limited by its kind: a photo 25 MB, a video the site video limit (default 50 MB), a document or font the site document limit (default 25 MB).' }),
     reason,
   })
   .strict()

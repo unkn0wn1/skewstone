@@ -54,7 +54,7 @@ onMounted(() => {
       </div>
       <div class="mb-6">
         <FwbInput v-model="maxDocumentMb" label="Largest document or font upload (MB)" type="number" />
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt and WOFF2. Default {{ DOCUMENT_MB_DEFAULT }}. The most you can set is {{ DOCUMENT_MB_CEILING }}. The builder also stops any upload over {{ VIDEO_MB_CEILING }} MB, and an agent upload stays at 20 MB per call.</p>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt and WOFF2. Default {{ DOCUMENT_MB_DEFAULT }}. The most you can set is {{ DOCUMENT_MB_CEILING }}. The library and an agent use this limit. The builder also stops any upload over {{ VIDEO_MB_CEILING }} MB.</p>
       </div>
       <FwbButton type="submit" :disabled="saving">{{ saving ? 'Saving…' : 'Save' }}</FwbButton>
     </form>

@@ -53,7 +53,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **163** tools
 | `list_media` | content | read | `GET /agent/v1/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | `get_media` | content | read | `GET /agent/v1/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
 | `import_media` | content | draft | `POST /agent/v1/media/imports` | Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). |
-| `upload_media` | content | draft | `POST /agent/v1/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded. |
+| `upload_media` | content | draft | `POST /agent/v1/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. |
 | `set_media_focal_point` | content | draft | `POST /agent/v1/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
 | `get_media_import` | content | read | `GET /agent/v1/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | `set_alt_text` | content | draft | `POST /agent/v1/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |

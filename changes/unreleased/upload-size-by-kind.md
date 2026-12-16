@@ -1,0 +1,1 @@
+- **Upload size.** The library and a token use the same upload limits, and the limit depends on the kind. A photo is 25 MB. A video uses the site video limit (default 50 MB). A document or font uses the site document limit (default 25 MB). The old 20 MB cap on a token call is gone.

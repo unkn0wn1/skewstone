@@ -86,7 +86,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_media`](#list_media) | content | read | `GET /agent/v1/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | [`get_media`](#get_media) | content | read | `GET /agent/v1/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
 | [`import_media`](#import_media) | content | draft | `POST /agent/v1/media/imports` | Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). |
-| [`upload_media`](#upload_media) | content | draft | `POST /agent/v1/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded. |
+| [`upload_media`](#upload_media) | content | draft | `POST /agent/v1/media/uploads` | Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. |
 | [`set_media_focal_point`](#set_media_focal_point) | content | draft | `POST /agent/v1/media/{media_id}/focal-point` | Set the point of a photo to keep in view when it is cropped to fit. |
 | [`get_media_import`](#get_media_import) | content | read | `GET /agent/v1/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | [`set_alt_text`](#set_alt_text) | content | draft | `POST /agent/v1/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |
@@ -1494,7 +1494,7 @@ Example: {"url":"https://example.org/photos/rescued-dog.jpg","alt":"A brown stre
 
 ## upload_media
 
-**Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded.**
+**Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library.**
 
 Group: content. Kind: draft. REST: `POST /agent/v1/media/uploads`.
 
@@ -1502,20 +1502,20 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/uploads`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `files` | array | yes | 1 to 20 files, under 20 MB together. |
+| `files` | array | yes | 1 to 20 files. Each file is limited by its kind: a photo 25 MB, a video the site video limit (default 50 MB), a document or font the site document limit (default 25 MB). |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded. Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A larger video is uploaded in the library: this call stays at 20 MB decoded because the bytes are base64. A file already there comes back as that one. A bad file fails on its own.
+Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. A photo is at most 25 MB. A video is at most the site video limit (default 50 MB, at most 500 MB). A document or font is at most the site document limit (default 25 MB, at most 100 MB). The library and a token use these same limits. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A file already there comes back as that one. A bad file fails on its own.
 Use when: The person gave you photo, video, document or font files, not web addresses.
-Not when: The photo is at a public address: import_media. It is already in the library: list_media. The video is larger than 20 MB: upload it in the library.
+Not when: The photo is at a public address: import_media. It is already in the library: list_media. The file is over its kind limit: send a smaller file, or raise the site video or document limit.
 First: Make sure the person has the right to use the files. Alt text for a photo can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Documents, video and fonts do not need alt text.
 Effect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `uploaded`, `failed`, `results[]` (each `filename`, `status` done or failed, `duplicate`, `media` as in list_media, or `error`) and `next_steps`.
-Errors: validation_failed: Bad base64, or over 20 MB decoded in all. Nothing was uploaded.
+Errors: validation_failed: Bad base64. Nothing was uploaded. A file over its kind limit fails on its own.
 Example: {"files":[{"filename":"team.jpg","data_base64":"/9j/4AAQ...","alt":"Three volunteers packing food.","focal":{"x":50,"y":35}}],"reason":"Photos for the About page."}
 ```
 
