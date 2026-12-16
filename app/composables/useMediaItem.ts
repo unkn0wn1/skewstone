@@ -32,9 +32,10 @@ export function useMediaCrop(
     saving.value = true
     error.value = ''
     try {
+      const chosen = ratio()
       const result = await api<{ cropId: string }>(`/media/${mediaId()}/crops`, {
         method: 'POST',
-        body: { ratio: ratio(), rect: rect() },
+        body: { ratio: chosen, rect: rect(), reason: `Approved the ${chosen} crop in the media library` },
       })
       onApproved(result.cropId)
     } catch (err) {

@@ -59,6 +59,10 @@ export function undoRecordedFocal(ctx: ServiceCtx, actor: ActingAs, mediaId: str
   return undoRecorded(ctx, actor, 'set_media_focal_point', mediaId, reason)
 }
 
+export function undoRecordedCrop(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+  return undoRecorded(ctx, actor, 'approve_media_crop', mediaId, reason)
+}
+
 /** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */
 export const mediaMetaUndo: OperationUndo = {
   kind: 'snapshot',

@@ -6,8 +6,6 @@ import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } fro
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
 import {
-  approveCrop,
-  cropInputSchema,
   getMedia,
   listMedia,
   uploadMedia,
@@ -67,12 +65,6 @@ export const GuiInfraI = {
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   uploadMedia: z.object({ filename: z.string().min(1).max(260), data: buffer }).strict(),
-  approveCrop: z
-    .object({
-      media_id: z.string().trim().min(1).max(80),
-      ...cropInputSchema.shape,
-    })
-    .strict(),
   suggestAlt: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   suggestAltBatch: z
     .object({
@@ -132,10 +124,6 @@ export const GuiInfra = {
   uploadMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.uploadMedia>) => {
     need(principal, 'media.upload', 'upload media')
     return uploadMedia(ctx, principal.actor, { filename: input.filename, data: input.data, mediaDir: mediaDir(ctx) })
-  },
-  approveCrop: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.approveCrop>) => {
-    const { media_id, ...crop } = input
-    return approveCrop(ctx, principal.actor, media_id, crop)
   },
   suggestAlt: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.suggestAlt>) =>
     suggestAltForMedia(ctx, principal.actor, input.media_id, { mediaDir: mediaDir(ctx) }),

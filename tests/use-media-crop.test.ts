@@ -165,7 +165,7 @@ describe('useMediaCrop', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/media/med_1/crops', {
       method: 'POST',
-      body: { ratio: '16:9', rect: rect() },
+      body: { ratio: '16:9', rect: rect(), reason: 'Approved the 16:9 crop in the media library' },
     })
 
     resolveSave({ cropId: 'crp_new' })
@@ -186,7 +186,7 @@ describe('useMediaCrop', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/media/med_1/crops', {
       method: 'POST',
-      body: { ratio: '16:9', rect: rect() },
+      body: { ratio: '16:9', rect: rect(), reason: 'Approved the 16:9 crop in the media library' },
     })
     expect(screen.error.value).toBe('That crop is outside the photo.')
     expect(screen.saving.value).toBe(false)
@@ -223,7 +223,7 @@ describe('useMediaCrop', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/media/med_9/crops', {
       method: 'POST',
-      body: { ratio: '4:3', rect: next },
+      body: { ratio: '4:3', rect: next, reason: 'Approved the 4:3 crop in the media library' },
     })
     expect(onApproved).toHaveBeenCalledTimes(1)
     expect(onApproved).toHaveBeenCalledWith('crp_9')

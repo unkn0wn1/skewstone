@@ -1,5 +1,7 @@
 import { expect, test, type Page } from 'playwright/test'
 import sharp from 'sharp'
+import { defaultCropRect } from '../../shared/crop'
+import { openOwnedEditor } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -171,6 +173,72 @@ test('clicking a photo sets the focal point, shows the marker, and undo restores
   const after = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
   expect((after.media as { focalX: number | null }).focalX).toBeNull()
   expect((after.media as { focalY: number | null }).focalY).toBeNull()
+  const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)
+  expect(undone.change.status).toBe('undone')
+})
+
+test('approving a crop in the editor sends ratio, rect and reason, and undo restores the prior state', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  await signIn(page)
+
+  const origin = new URL(page.url()).origin
+  const name = `panel-crop-${Date.now()}`
+  const stamp = Date.now()
+  const raw = Buffer.alloc(640 * 400 * 3, 30)
+  raw[0] = stamp & 255
+  raw[1] = (stamp >> 8) & 255
+  raw[2] = (stamp >> 16) & 255
+  raw[stamp % 400] = (stamp >> 4) & 255
+  const png = await sharp(raw, { raw: { width: 640, height: 400, channels: 3 } }).png().toBuffer()
+  const upload = await page.request.fetch('/api/v1/media', {
+    method: 'POST',
+    headers: { Origin: origin },
+    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+  })
+  const uploadText = await upload.text()
+  expect(upload.ok(), uploadText).toBeTruthy()
+  const mediaId = (JSON.parse(uploadText) as { media: { id: string } }).media.id
+  await expect.poll(async () => {
+    const got = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
+    const media = got.media as { status: string; width: number | null; height: number | null }
+    return media.status === 'ready' && !!media.width && !!media.height
+  }, { timeout: 20_000 }).toBe(true)
+  const ready = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
+  const photo = ready.media as { width: number; height: number; focalX: number | null; focalY: number | null }
+  const ratio = '16:9'
+  const rect = defaultCropRect({ width: photo.width, height: photo.height, focalX: photo.focalX, focalY: photo.focalY }, ratio)
+  const beforeChanges = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  const beforeIds = new Set((beforeChanges.changes as { id: string }[]).map((item) => item.id))
+
+  await openOwnedEditor(page, info, {
+    label: 'Crop',
+    blocks: [{ type: 'Hero', props: { heading: 'Crop this photo', image: { media: mediaId, alt: 'A field in a unique colour' } } }],
+  })
+  await page.getByRole('button', { name: 'Outline', exact: true }).click()
+  await page.getByRole('button', { name: /Hero/ }).click()
+  await page.getByRole('button', { name: 'Crop', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: /Crop for Photo/ })).toBeVisible({ timeout: 20_000 })
+  await expect(dialog.getByRole('button', { name: 'Resize crop' })).toBeVisible()
+
+  const posted = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes(`/api/v1/media/${mediaId}/crops`))
+  await dialog.getByRole('button', { name: 'Use this crop' }).click()
+  const response = await posted
+  const responseText = await response.text()
+  expect(response.ok(), responseText).toBeTruthy()
+  const sent = response.request().postDataJSON() as Record<string, unknown>
+  expect(sent).toEqual({ ratio, rect, reason: `Approved the ${ratio} crop in the media library` })
+
+  const mid = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
+  expect(mid.crops).toEqual([expect.objectContaining({ ratio, breakpoint: 'all', ...rect })])
+
+  const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  const change = (changes.changes as { id: string; title: string }[]).find((item) => item.title === 'approve_media_crop' && !beforeIds.has(item.id))
+  expect(change, JSON.stringify(changes.changes)).toBeTruthy()
+  await apiJson(page, 'POST', `/api/v1/agent/changes/${change!.id}/undo`, { reason: 'E2E undoing the crop.' })
+
+  const after = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
+  expect(after.crops).toEqual([])
   const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)
   expect(undone.change.status).toBe('undone')
 })

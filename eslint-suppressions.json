@@ -650,7 +650,7 @@
   },
   "server/services/agent/operations.ts": {
     "boundaries/element-types": {
-      "count": 38
+      "count": 37
     },
     "complexity": {
       "count": 1
