@@ -44,3 +44,7 @@ D3 is withdrawn. Preview-link tools are ordinary registry ops authorized by role
   person it was sent to from passing on what they saw.
 - Embedded forms and videos are placeholders in a preview, and analytics never load, so a preview can't take a real
   donation or tell a third party about the draft.
+
+## Amendment, 16 December 2026
+
+"The builder sits behind Cloudflare Access" describes the install this was designed on. Access is optional ([ADR 0007](0007-single-site-install.md)). A preview host needs no Access policy either way.

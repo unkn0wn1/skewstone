@@ -11,7 +11,7 @@ deploy/install.sh --dir /srv/sitebuilder
 
 This creates the data, media and site folders and writes `/srv/sitebuilder/.env` with a new secret key (keep a
 copy of the key somewhere safe; it is not in backups). Fill in the builder origin, the public and builder
-hostnames, and the Cloudflare Access audience in `.env`. Details: [16-operations.md, Install](../16-operations.md#install).
+hostnames, and, if you use Access, its audience in `.env`. Details: [16-operations.md, Install](../16-operations.md#install).
 
 ## 2. Build and start
 
@@ -31,8 +31,8 @@ adds an example page with a sample donation form (off by default).
 
 ## 4. Put Cloudflare in front
 
-Point `example.org` and `builder.example.org` at the server (a tunnel or proxied DNS). Put Cloudflare Access in
-front of the builder host ([ADR 0007](../decisions/0007-single-site-install.md)). The public site is static files
+Point `example.org` and `builder.example.org` at the server (a tunnel or proxied DNS). Cloudflare Access in
+front of the builder host is optional ([ADR 0007](../decisions/0007-single-site-install.md)). The public site is static files
 from nginx; Cloudflare caches them ([08-hosting.md](../08-hosting.md)).
 
 ## 5. Run the setup wizard and publish

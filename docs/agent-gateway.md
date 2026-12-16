@@ -31,9 +31,11 @@ The gateway never uses cookies and never accepts a browser login. Only a bearer 
 
 ### Cloudflare Access
 
-The builder host is behind Cloudflare Access ([ADR 0007](decisions/0007-single-site-install.md)). Access cannot sign in an AI connector, so the agent path needs its own way in. Pick one.
+Cloudflare Access is optional ([ADR 0007](decisions/0007-single-site-install.md)). The builder's own sign-in and the bearer token protect it either way. If you do not use Access, skip this section.
 
-**A. A bypass for one path (simplest).**
+If the builder is behind Access, Access cannot sign in an AI connector, so the agent path needs its own way in. Pick one.
+
+**A. A bypass for one path (simplest).** This needs an Access application on the whole builder host first.
 
 1. In Cloudflare Zero Trust, Access, Applications, add a *self-hosted* application for your builder hostname with the path `agent` (for example `builder.example.org/agent`).
 2. Give it one policy: action **Bypass**, include **Everyone**.

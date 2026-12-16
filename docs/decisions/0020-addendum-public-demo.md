@@ -20,3 +20,7 @@ Built on 2026-11-24, sandbox first:
 ## Consequences
 
 Marketing, docs, and the plugins host are not in demo mode. Every other production builder still requires Cloudflare Access, as amended in [ADR 0007](0007-single-site-install.md).
+
+## Amendment, 16 December 2026
+
+"Every other production builder still requires Cloudflare Access" above was superseded by the 7 December 2026 amendment to [ADR 0007](0007-single-site-install.md). Access is optional on every install.

@@ -176,7 +176,7 @@ Custom HTML, a head snippet and extra tracking scripts are available when an adm
 
 - Cookie consent: a built-in banner (default `consent: banner`) when GA4, Tag Manager, or a non-necessary extra script is set; Consent Mode defaults to denied; Cookiebot is optional and brings its own banner; `tagsBeforeConsent` loads Google tags before Accept; `consent: none` leaves Consent Mode out.
 - Redirects: nginx map in v1.
-- Sign in: Cloudflare Access in front plus the builder's own email and password. Magic links later.
+- Sign in: the builder's own email and password, with optional two-factor. Cloudflare Access in front is optional. Magic links later.
 - Contact forms: embeds in v1; a native form is not planned.
 
 ## Open questions

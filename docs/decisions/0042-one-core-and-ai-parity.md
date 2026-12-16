@@ -189,3 +189,18 @@ Spencer settled the wire format (snake_case for every caller), the router merge 
 - The risk is a handler that allowed more than its declared right starts refusing when the gate lands (plan PR 4). The role matrix lists every such case first. Merging the routers moves where bearer calls arrive (section 8). Content is the largest change (plan PR 16).
 - Who may do what is [0043](0043-access-roles-and-tokens.md). Undo and audit are [0044](0044-undo-and-audit.md). Mail is [0045](0045-mail.md).
 - Callers of `/agent/v1` and of the twin names move during the alias period (section 8).
+
+## Amendment, 16 December 2026: the app's own auth is the boundary; `/agent` stays
+
+This amends section 8, item 2, and section 3 where it says there is one REST API and the routers merge.
+
+- **Decision.** The app's own auth is the security boundary. Cloudflare Access is an optional extra layer that an operator may put in front. It is never a dependency.
+- **Why.** Skewstone is a product other people install, and most of them will not run Access. The app must stand on its own, with nothing in front of it.
+- **Two doors, one router.** One generated router is mounted at both prefixes, and the auth rule is decided by the path:
+  - Plan PR 8's row says the old paths stay as aliases. Read that as: the generated router answers at `/agent/*`, and the hand-written agent REST door goes.
+  - The token door stays at `/agent/*` permanently: `/agent/v1`, `/agent/mcp` and `/agent/s/<slug>/...`. It accepts bearer tokens only and ignores cookies.
+  - `/api/v1/*` accepts the session cookie only, with the CSRF check, and refuses a bearer token with 401.
+  - `server/middleware/00.access.ts` judges the original path, before any rewrite.
+- **`/agent` is permanent.** Section 8, item 2 said `/agent/v1` stays as an alias for one release and plan PR 21 removes it. Withdrawn: `/agent/v1` is the token door, not an alias. Plan PR 21 still retires the last builder routes and the retired tool names.
+- **Access, where an operator uses it.** The documented pattern does not change: an Allow application on the whole builder host, plus a Bypass application on `<builder host>/agent` only. Plan PR 8 needs no Cloudflare change, and nothing in it may widen that bypass.
+- The tests plan PR 8 must ship are in the [PR plan](../reviews/2026-12-architecture-review.md#pr-plan), row 8.

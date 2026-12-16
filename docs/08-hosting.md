@@ -84,7 +84,7 @@ With multisite on ([16-operations.md](16-operations.md#multisite)), the same bui
 - Purge by cache tag (available on all plans since April 2025).
 - Docker Compose with an install script ([ADR 0007](decisions/0007-single-site-install.md)).
 - Builder on the same server, separate container.
-- Cloudflare Access in front of the builder is required in production.
+- Cloudflare Access in front of the builder is optional. The builder's own sign-in is the security boundary ([ADR 0007](decisions/0007-single-site-install.md)).
 
 ## Open questions
 
