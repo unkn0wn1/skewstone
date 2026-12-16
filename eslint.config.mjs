@@ -175,6 +175,21 @@ export default [
     rules: { 'no-restricted-imports': ['error', drizzleBan] },
   },
   {
+    files: ['app/**'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          ...drizzleBan.paths,
+          { name: '#shared/roles', importNames: ['can', 'canOnSite', 'atLeast', 'effectiveRole', 'actorOf'], allowTypeImports: true, message: 'The browser reads the capability list the server sends. Use useCapabilities().' },
+        ],
+        patterns: [
+          ...drizzleBan.patterns,
+          { group: ['**/shared/roles', '**/shared/roles.ts'], importNames: ['can', 'canOnSite', 'atLeast', 'effectiveRole', 'actorOf'], allowTypeImports: true, message: 'The browser reads the capability list the server sends. Use useCapabilities().' },
+        ],
+      }],
+    },
+  },
+  {
     files: ['server/**', 'shared/**'],
     ignores: ['server/repos/**', 'server/db/**', 'shared/blocks/fields.ts'],
     rules: { 'no-restricted-imports': ['error', { paths: drizzleBan.paths, patterns: [...drizzleBan.patterns, ...appBan.patterns] }] },
