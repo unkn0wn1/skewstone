@@ -2,7 +2,6 @@
 import type { Device, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
-import { can } from '#shared/roles'
 import { canPublish as stateAllowsPublish } from '#shared/workflow'
 import { blockIndexFromPath, describeIssues, issuesUnder } from '#shared/field-issues'
 import { eachBlock } from '#shared/blocks/walk'
@@ -14,9 +13,9 @@ import RenderedPage from '../preview/RenderedPage.vue'
 const props = defineProps<{ editor: PageEditor; sampleContent?: FieldIssue[] }>()
 const emit = defineEmits<{ submitted: [] }>()
 
-const { user } = useSession()
-const canCss = computed(() => !!user.value && can(user.value, 'page.edit'))
-const canPublish = computed(() => !!user.value && can(user.value, 'page.edit') && stateAllowsPublish(props.editor.state))
+const capabilities = useCapabilities()
+const canCss = computed(() => capabilities.can('page.edit'))
+const canPublish = computed(() => capabilities.can('page.edit') && stateAllowsPublish(props.editor.state))
 
 function onCssSave(css: string) {
   const id = props.editor.selectedId
