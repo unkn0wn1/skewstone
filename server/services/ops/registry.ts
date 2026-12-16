@@ -1,11 +1,12 @@
 // Migrated operations. The legacy table still lists every name. invoke() runs these first.
 import { approveMediaCrop } from './media/approve_media_crop'
+import { deleteMedia } from './media/delete_media'
 import { setAltText } from './media/set_alt_text'
 import { setMediaFocalPoint } from './media/set_media_focal_point'
 import { editSitePart } from './site-parts/edit_site_part'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, setAltText, setMediaFocalPoint, approveMediaCrop]
+export const definedOperations = [editSitePart, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

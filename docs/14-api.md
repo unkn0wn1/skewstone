@@ -116,7 +116,7 @@ Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-part
 | `GET /media/:id/files/:name` | Editor+ | One rendition, for previews in the builder |
 | `PATCH /media/:id` | Editor+ | Alt text, decorative flag, focal point |
 | `POST /media/:id/crops` | Editor+ | Approve a crop: `{ ratio, rect, reason }` |
-| `DELETE /media/:id` | Editor+ | Bin. Refused while in use on a live page |
+| `DELETE /media/:id` | Editor+ | Bin: `{ reason }`. Refused while in use on a live page |
 | `GET /embeds` | Publisher+ | Registered forms and embeds, plus `allowedProviders`, `embedHosts` and `embedAnyHost` |
 | `POST /embeds` | Editor+ | Register one. When `allowedEmbedProviders` is set, the provider must be on it. A generic iframe host must be in `choices.embedHosts` unless `choices.embedAnyHost` is on |
 | `DELETE /embeds/:id` | Editor+ | Archive. Already published pages keep it until the next publish |

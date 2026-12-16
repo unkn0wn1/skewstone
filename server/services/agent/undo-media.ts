@@ -63,6 +63,10 @@ export function undoRecordedCrop(ctx: ServiceCtx, actor: ActingAs, mediaId: stri
   return undoRecorded(ctx, actor, 'approve_media_crop', mediaId, reason)
 }
 
+export function undoRecordedDelete(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+  return undoRecorded(ctx, actor, 'delete_media', mediaId, reason)
+}
+
 /** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */
 export const mediaMetaUndo: OperationUndo = {
   kind: 'snapshot',

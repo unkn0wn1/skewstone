@@ -44,7 +44,7 @@ import { definedOperation } from '../ops/registry'
 import { invokeDefined } from '../ops/invoke'
 import { zodToApp } from '../ops/parse'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
-import { approveMediaCropUndo, deleteMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
+import { approveMediaCropUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { createPreviewLinkUndo } from './undo-preview-links'
 import { publishPageUndo, publishSitePartUndo } from './undo-publish'
 
@@ -1935,7 +1935,16 @@ gui('list_redirects', GuiSite.listRedirects as Operation['runGui'], GuiSiteI.lis
 gui('create_redirect', GuiSite.createRedirect as Operation['runGui'], GuiSiteI.createRedirect)
 gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.deleteRedirect)
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
-gui('delete_media', GuiSite.deleteMedia as Operation['runGui'], GuiSiteI.deleteMedia)
+// The admin table cannot import the registry. This entry stays a manage op; its run is the defined one.
+{
+  const legacy = ADMIN_OPERATIONS.find((item) => item.name === 'delete_media')
+  const defined = definedOperation('delete_media')
+  if (!legacy || !defined) throw new Error('delete_media is not registered')
+  legacy.input = defined.input
+  legacy.allowGui = true
+  legacy.run = ((ctx, agent, input) => defined.execute(ctx, agentPrincipal(agent, 'rest'), input)) as Operation['run']
+  legacy.runGui = ((ctx, principal, input) => defined.execute(ctx, principal, input)) as Operation['runGui']
+}
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
 gui('restore_page_from_bin', GuiContent.restorePageFromBin as Operation['runGui'], GuiContentI.restorePageFromBin)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
@@ -2201,6 +2210,12 @@ function finishInvoke(name: string, result: unknown): unknown {
   return withNotice(name, result)
 }
 
+/** A migrated manage op skips the legacy door, which is where a token call used to record agent.tool. Draft ops stay quiet. */
+function decorateDefined(ctx: ServiceCtx, principal: Principal, name: string, legacy: Operation | undefined, input: unknown, result: unknown): unknown {
+  if (legacy?.level === 'manage') recordManageCall(ctx, requireAgentToken(ctx, principal), name, input, result)
+  return finishInvoke(name, result)
+}
+
 /**
  * Middle-tier entry: Zod validate → access / rate limits / deny rules → handler → audit envelope.
  * Adapters (MCP, agent REST, chat, GUI) must call this and nothing else for gateway ops.
@@ -2217,7 +2232,7 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
     const legacy = OPERATION_BY_NAME.get(name)
     return invokeDefined(ctx, principal, defined, raw, {
       legacy,
-      decorate: (result) => finishInvoke(name, result),
+      decorate: (result, input) => decorateDefined(ctx, principal, name, legacy, input, result),
       onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
       aroundExecute: snapshotAround(ctx, principal, legacy),
     })

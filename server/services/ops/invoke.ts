@@ -19,7 +19,7 @@ export type LegacyDoor = {
 
 type Hooks = {
   legacy: LegacyDoor | undefined
-  decorate: (result: unknown) => unknown
+  decorate: (result: unknown, input: unknown) => unknown
   onBlocked: (agent: SignedInAgent, error: unknown) => void
   /** After authorise, before execute. The front door records a legacy snapshot undo here. */
   aroundExecute?: (input: unknown, run: () => unknown) => unknown
@@ -70,7 +70,7 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
     })
     if (result instanceof Promise) {
       return result.then(
-        (value) => hooks.decorate(value),
+        (value) => hooks.decorate(value, input),
         (error: unknown) => {
           if (error instanceof AppError && BLOCKED.includes(error.code as (typeof BLOCKED)[number])) recordViolation(ctx, agent.token)
           hooks.onBlocked(agent, error)
@@ -78,7 +78,7 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
         },
       )
     }
-    return hooks.decorate(result)
+    return hooks.decorate(result, input)
   } catch (error) {
     hooks.onBlocked(agent, error)
     throw error

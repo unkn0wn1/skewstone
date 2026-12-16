@@ -163,7 +163,7 @@ test('clicking a photo sets the focal point, shows the marker, and undo restores
 
   await page.reload()
   await page.getByRole('button', { name: `${name}.png` }).click()
-  await expect(page.locator('aside span.rounded-full')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('aside span.pointer-events-none.rounded-full')).toBeVisible({ timeout: 20_000 })
 
   const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
   const change = (changes.changes as { id: string; title: string }[]).find((item) => item.title === 'set_media_focal_point')

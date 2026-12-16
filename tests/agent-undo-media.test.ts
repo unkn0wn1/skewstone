@@ -72,7 +72,7 @@ describe('media undo (ADR 0029)', () => {
     if (row0.deletedAt) {
       w.ctx.db.update(media).set({ deletedAt: null }).where(eq(media.id, videoId)).run()
     }
-    invoke(w.ctx, guiPrincipal(w.admin), 'delete_media', { media_id: videoId })
+    invoke(w.ctx, guiPrincipal(w.admin), 'delete_media', { media_id: videoId, reason: REASON })
     const bin = invoke(w.ctx, guiPrincipal(w.admin), 'list_media', { deleted: true }) as { items: { id: string }[] }
     expect(bin.items.some((i) => i.id === videoId)).toBe(true)
     const row = lastSnapshot(w.ctx, 'delete_media')
