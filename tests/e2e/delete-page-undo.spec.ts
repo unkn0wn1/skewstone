@@ -33,7 +33,7 @@ test('undoing a live page delete puts that version live again', async ({ page })
   })
   const pageId = (created.page as { id: string }).id
   await apiJson(page, 'POST', `/api/v1/pages/${pageId}/ops`, {
-    baseRevision: 0,
+    base_revision: 0, reason: 'Autosaved in the page editor',
     ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Live then deleted then live.' } } }],
   })
   const published = await apiJson(page, 'POST', `/api/v1/pages/${pageId}/publish`, {})

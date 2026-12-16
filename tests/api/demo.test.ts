@@ -263,7 +263,7 @@ describe('demo mode over HTTP', () => {
       const list = await jar.req('GET', '/api/v1/pages', undefined, { origin: null, forwardedFor: ip })
       const home = list.body.items.find((item: { path: string }) => item.path === '/')
       const page = await jar.req('GET', `/api/v1/pages/${home.id}`, undefined, { origin: null, forwardedFor: ip })
-      const edited = await jar.req('POST', `/api/v1/pages/${home.id}/ops`, { baseRevision: page.body.revision, ops: [{ op: 'set_meta', title }] }, { forwardedFor: ip })
+      const edited = await jar.req('POST', `/api/v1/pages/${home.id}/ops`, { base_revision: page.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title }] }, { forwardedFor: ip })
       expect(edited.status, edited.text || JSON.stringify(edited.body)).toBe(200)
     }
     await retitle(a, 'Visitor A pantry', ipA)
@@ -329,7 +329,7 @@ describe('demo mode over HTTP', () => {
       const page = await v.jar.req('GET', `/api/v1/pages/${give.id}`, undefined, opts)
       const types = (page.body.doc.blocks as { type: string }[]).map((block) => block.type)
       expect(types).toEqual(expect.arrayContaining(['gift-tiers/Tiers', 'match-thermometer/Thermometer']))
-      const edited = await v.jar.req('POST', `/api/v1/pages/${give.id}/ops`, { baseRevision: page.body.revision, ops: [{ op: 'set_meta', title: v.title }] }, { forwardedFor: v.ip })
+      const edited = await v.jar.req('POST', `/api/v1/pages/${give.id}/ops`, { base_revision: page.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title: v.title }] }, { forwardedFor: v.ip })
       expect(edited.status, JSON.stringify(edited.body)).toBe(200)
       const published = await v.jar.req('POST', `/api/v1/pages/${give.id}/publish`, {}, { forwardedFor: v.ip })
       expect(published.status, JSON.stringify(published.body)).toBe(200)

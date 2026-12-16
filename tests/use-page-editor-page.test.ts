@@ -384,7 +384,7 @@ describe('usePageEditorPage', () => {
     expect(apiMock).toHaveBeenCalledTimes(3)
     expect(apiMock).toHaveBeenLastCalledWith('/pages/page_1/ops', {
       method: 'POST',
-      body: { baseRevision: 4, ops: [{ op: 'set_meta', title: 'Winter appeal' }] },
+      body: { base_revision: 4, ops: [{ op: 'set_meta', title: 'Winter appeal' }], reason: 'Autosaved in the page editor' },
     })
     expect(editor.revision).toBe(8)
     expect(editor.path).toBe('/winter')
