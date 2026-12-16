@@ -10,8 +10,8 @@ const props = withDefaults(
 )
 
 const route = useRoute()
-const { user } = useSession()
-const sections = computed(() => (user.value ? visibleAreas(user.value) : []))
+const capabilities = useCapabilities()
+const sections = computed(() => visibleAreas(capabilities))
 const active = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
 </script>
 

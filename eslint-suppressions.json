@@ -1,9 +1,4 @@
 {
-  "app/components/builder/AppShell.vue": {
-    "no-restricted-syntax": {
-      "count": 12
-    }
-  },
   "app/components/editor/SectionFields.vue": {
     "complexity": {
       "count": 2
@@ -51,11 +46,6 @@
   "app/pages/settings/users.vue": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "app/utils/area-visibility.ts": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "app/utils/page-editor.ts": {

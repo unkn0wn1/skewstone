@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // The builder shell (docs/19-admin-redesign.md): a fixed sidebar on large screens, a sheet on phones, and an icon rail
 // for the full-width editors.
-import { can } from '#shared/roles'
 import { currentSiteSlug, stripSite } from '../../utils/site-scope'
 import { SETTINGS_AREAS } from '../../utils/settings-areas'
 import type { IconName } from '../ui/Icon.vue'
@@ -10,6 +9,7 @@ const props = defineProps<{ editor?: boolean }>()
 
 const route = useRoute()
 const { user, site, sites, logout } = useSession()
+const capabilities = useCapabilities()
 // Multisite stage 6: switch site with a full load, so every cached list belongs to the site being shown.
 const currentSlug = computed(() => currentSiteSlug(route.path))
 const currentSiteId = computed(() => sites.value.find((s) => (currentSlug.value ? s.slug === currentSlug.value : s.legacy))?.id ?? '')
@@ -20,14 +20,8 @@ function switchSite(event: Event) {
 const { status: demoStatus, load: loadDemo } = useDemoStatus()
 // Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
 const { pendingCount, backupBanner, resetError, resetting, loadPendingCount, loadBackupBanner, confirmReset } = useAppShell(
-  () => {
-    const actor = user.value
-    return !!actor && can(actor, 'review.read')
-  },
-  () => {
-    const actor = user.value
-    return !!actor && can(actor, 'backups.manage')
-  },
+  () => capabilities.can('review.read'),
+  () => capabilities.can('backups.manage'),
   () => window.location.reload(),
 )
 const sheetOpen = ref(false)
@@ -52,26 +46,24 @@ watch(
 
 type NavItem = { to: string; label: string; icon: IconName; show: boolean }
 const groups = computed(() => {
-  const actor = user.value
-  if (!actor) return []
   const all: { label: string; items: NavItem[] }[] = [
     {
       label: 'Content',
       items: [
-        { to: '/pages', label: 'Pages', icon: 'pages', show: can(actor, 'page.read') },
-        { to: '/site-parts', label: 'Site parts', icon: 'parts', show: can(actor, 'sitePart.edit') },
-        { to: '/media', label: 'Media', icon: 'media', show: can(actor, 'media.upload') },
-        { to: '/forms', label: 'Forms and embeds', icon: 'forms', show: can(actor, 'embed.manage') },
+        { to: '/pages', label: 'Pages', icon: 'pages', show: capabilities.can('page.read') },
+        { to: '/site-parts', label: 'Site parts', icon: 'parts', show: capabilities.can('sitePart.edit') },
+        { to: '/media', label: 'Media', icon: 'media', show: capabilities.can('media.upload') },
+        { to: '/forms', label: 'Forms and embeds', icon: 'forms', show: capabilities.can('embed.manage') },
       ],
     },
-    { label: 'Review', items: [{ to: '/approvals', label: 'Publish history', icon: 'approvals', show: can(actor, 'review.read') }] },
+    { label: 'Review', items: [{ to: '/approvals', label: 'Publish history', icon: 'approvals', show: capabilities.can('review.read') }] },
     {
       label: 'Design and setup',
       items: [
-        { to: '/brand', label: 'Brand and Design', icon: 'brand', show: can(actor, 'brand.edit') },
-        { to: '/sections', label: 'Sections', icon: 'list', show: can(actor, 'template.edit') },
-        { to: '/templates', label: 'Page types', icon: 'templates', show: can(actor, 'template.edit') },
-        { to: '/settings', label: 'Settings', icon: 'settings', show: SETTINGS_AREAS.some((area) => can(actor, area.need)) || actor.isOperator },
+        { to: '/brand', label: 'Brand and Design', icon: 'brand', show: capabilities.can('brand.edit') },
+        { to: '/sections', label: 'Sections', icon: 'list', show: capabilities.can('template.edit') },
+        { to: '/templates', label: 'Page types', icon: 'templates', show: capabilities.can('template.edit') },
+        { to: '/settings', label: 'Settings', icon: 'settings', show: capabilities.canAny(SETTINGS_AREAS.map((a) => a.need)) },
       ],
     },
   ]
