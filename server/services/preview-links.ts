@@ -3,7 +3,7 @@
 // - The draft versions are pinned (the draft head is sealed), so later edits never leak through an old link.
 // - Every view re-checks: feature on, not revoked or expired, creator still active with the same right, and the
 //   subject still a draft (published, discarded or undone ends the link).
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import type { PreviewLinkSubject } from '../../shared/preview-links'
@@ -17,6 +17,8 @@ import { changeTargets, refreshChange, requireChange } from './agent/changes'
 import { requirePage } from './pages'
 import { requireSitePart } from './site-parts'
 import { actorFor } from './multisite/principal'
+import { hashPreviewSecret, indexPreviewLink } from './preview-link-sites'
+export { hashPreviewSecret }
 
 export const PREVIEW_LINK_DEFAULT_DAYS = 7
 export const PREVIEW_LINK_MAX_DAYS = 30
@@ -48,9 +50,6 @@ export function previewOrigin(): string | null {
   }
 }
 
-export function hashPreviewSecret(secret: string): string {
-  return createHash('sha256').update(secret).digest('hex')
-}
 
 function canShareSubject(actor: Pick<ActingAs, 'role' | 'isOperator'>, type: PreviewLinkSubject): boolean {
   // Agent change previews stay admin-only (design D5); a page draft goes to whoever can edit the page.
@@ -112,6 +111,7 @@ export function createPreviewLink(ctx: ServiceCtx, actor: ActingAs, input: Creat
       .insert(previewLinks)
       .values({ id, siteId: ctx.siteId, secretHash: hashPreviewSecret(secret), prefix: secret.slice(0, 8), subjectType: input.subject.type, subjectId: input.subject.id, pinned, label, createdBy: actor.id, createdAt: now.toISOString(), expiresAt })
       .run()
+    indexPreviewLink(ctx, id, hashPreviewSecret(secret))
     audit(ctx, actor, 'preview_link.created', { type: input.subject.type === 'change' ? 'agent_change' : 'page', id: input.subject.id }, { linkId: id, prefix: secret.slice(0, 8), expiresAt, label, pages: pinned.length })
     const row = ctx.db.select().from(previewLinks).where(eq(previewLinks.id, id)).get()!
     return { link: linkView(ctx, row), url: `${origin}/s/${secret}` }
@@ -259,3 +259,5 @@ export function revokeAllPreviewLinks(ctx: ServiceCtx, actor: ActingAs): { revok
   audit(ctx, actor, 'preview_link.revoked_all', { type: 'site', id: ctx.siteId }, { count: result.changes })
   return { revoked: result.changes }
 }
+
+
