@@ -164,4 +164,10 @@ describe('edit_site_part', () => {
     expect(body.required).toEqual((schema.required as string[]).filter((name) => name !== 'site_part_id'))
     expect(body.required).toContain('reason')
   })
+
+  it('reads a site part without affordances', async () => {
+    const w = await world()
+    const doc = await invoke(w.ctx, guiPrincipal(w.editor), 'get_site_part_doc', { site_part_id: w.menuId })
+    expect(doc).not.toHaveProperty('affordances')
+  })
 })

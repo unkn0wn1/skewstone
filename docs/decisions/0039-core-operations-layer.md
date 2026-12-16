@@ -145,8 +145,8 @@ export declare function defineOperation<I extends z.ZodType, O>(op: Operation<I,
 export declare function resolvePrincipal(install: Database, identityId: string, siteId: string, channel: Channel, narrowing?: readonly Narrowing[]): Principal | null
 export type Decision = { ok: true } | { ok: false; error: AppError }   // forbidden, rule_denied, agent_paused, rate_limited or invalid_state
 export declare function authorise(ctx: ServiceCtx, principal: Principal, op: Operation, input?: unknown): Decision
-/** The operations this principal may call, before target rules. Feeds list_ops, tools/list, /auth/me and get_site. */
-export declare function capabilities(principal: Principal): ReadonlySet<string>
+/** The actions this principal holds, from can() only. The browser gets this list. list_ops and tools/list keep the operations whose declared action is in it. */
+export declare function capabilities(principal: Principal): readonly string[]
 
 // server/services/ops/invoke.ts
 export interface CallMeta { reason?: string; requestId?: string; idempotencyKey?: string }
@@ -169,7 +169,7 @@ Today's token-only steps (read-only tokens, rate limits, deny rules, auto-pause 
 
 ### 3. The principal and the policy module
 
-This is ADR 0035's module, with no second one. `resolvePrincipal` merges the two `Principal` types and `ActingAs`, and keeps the stored role beside the operator flag. `authorise` is the one decision, in ADR 0035's order. `capabilities` replaces `canCallOperation`, `canCallAsActor` and the hand-kept `operationRight` table, so listing and calling use the same declared `right`. `ACTIONS` in `shared/roles.ts` stays as data.
+This is ADR 0035's module, with no second one. `resolvePrincipal` merges the two `Principal` types and `ActingAs`, and keeps the stored role beside the operator flag. `authorise` is the one decision, in ADR 0035's order. `capabilities` returns the actions the person holds: one derivation from `can()`, no second table. The browser gets that list. The operation set for `list_ops` and `tools/list` is derived from the same actions through each op's declared action, which replaces `canCallOperation`, `canCallAsActor` and the hand-kept `operationRight` table. Item rules are `affordances`. The GUI's routes enforce actions today, and not every right the GUI needs is an operation. `ACTIONS` in `shared/roles.ts` stays as data.
 
 ### 4. The call context
 
@@ -182,7 +182,7 @@ ADR 0038's channel names the credential, and the audit row derives it from the c
 | Adapter | How it reaches `invoke()` | Principal | It may | It may not |
 | --- | --- | --- | --- | --- |
 | The REST API (the one HTTP router) | one generic handler: an endpoint per operation, from the operation's `method` and `path` | from a bearer token, or from the session cookie with the CSRF origin check; never both on one request | decode JSON or a multipart body and URL parameters into the input; encode the result or the error | declare a schema for business fields; call `can()`; read a role or the operator flag; touch the database; pick defaults |
-| MCP (`/agent/mcp`) | in process, with tools generated from the registry | `resolvePrincipal(…, 'mcp', [token])` | frame JSON-RPC; build `tools/list` and `list_ops` from `capabilities()`; add the untrusted-content notice | the same, and make an HTTP request to the builder |
+| MCP (`/agent/mcp`) | in process, with tools generated from the registry | `resolvePrincipal(…, 'mcp', [token])` | frame JSON-RPC; build `tools/list` and `list_ops` from the operations whose declared action is in `capabilities()`; add the untrusted-content notice | the same, and make an HTTP request to the builder |
 | The builder assistant | in process | `resolvePrincipal(…, 'chat', [chat_focus])` | resolve aliases from the operations; fill the bound target's id from the session | the same |
 | Bootstrap tools (install, seed, demo golden) | in process, with the `system` principal | `system` | build a database before the builder runs | write through a service directly |
 | Jobs | – | `system` | run effects an operation queued, such as the publish job, as services | offer a way into an operation that skips `invoke()` |

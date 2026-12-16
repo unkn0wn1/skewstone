@@ -7,7 +7,8 @@ const product = ['app/**/*.{ts,vue}', 'server/**/*.ts', 'shared/**/*.ts', 'scrip
 
 const callRules = [
   {
-    selector: 'CallExpression[callee.name=/^(can|canOnSite|requireCan|atLeast|effectiveRole)$/], CallExpression[callee.property.name=/^(can|canOnSite|requireCan|atLeast|effectiveRole)$/]',
+    // can(actor, action) is the role table. A one-argument .can() is useCapabilities(), the list the server sent.
+    selector: 'CallExpression[callee.name=/^(can|canOnSite|requireCan|atLeast|effectiveRole)$/], CallExpression[callee.property.name=/^(canOnSite|requireCan|atLeast|effectiveRole)$/], CallExpression[callee.property.name="can"][arguments.length!=1]',
     message: 'Permission checks belong in server/services/policy.',
   },
   {

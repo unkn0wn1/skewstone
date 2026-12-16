@@ -1,4 +1,5 @@
 import { describe, expect, inject, it } from 'vitest'
+import { ACTION_NAMES } from '../../shared/roles'
 import { Client } from './client'
 import { lastEmail, tokenFrom } from './server'
 
@@ -29,6 +30,25 @@ describe('auth over HTTP', () => {
     expect((await c.get('/auth/me')).body.user.role).toBe('editor')
     await c.post('/auth/logout')
     expect((await c.get('/auth/me')).status).toBe(401)
+  })
+
+  it('sends the actions the person holds on this site', async () => {
+    const editor = new Client(baseUrl)
+    await editor.login(users.editor, users.password)
+    const editorCaps = (await editor.get('/auth/me')).body.capabilities as string[]
+    expect(editorCaps).toContain('page.edit')
+    expect(editorCaps).not.toContain('users.manage')
+
+    const admin = new Client(baseUrl)
+    await admin.login(users.admin2, users.password)
+    const adminCaps = (await admin.get('/auth/me')).body.capabilities as string[]
+    expect(adminCaps).toContain('users.manage')
+    expect(adminCaps).toContain('backups.manage')
+    expect(adminCaps).not.toContain('system.read')
+
+    const operator = new Client(baseUrl)
+    await operator.login(users.admin, users.password)
+    expect((await operator.get('/auth/me')).body.capabilities).toEqual([...ACTION_NAMES])
   })
 
   it('validates input with field errors', async () => {

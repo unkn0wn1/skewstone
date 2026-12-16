@@ -26,13 +26,3 @@ export function authorise<I>(principal: Principal, op: DefinedOperation<I>, inpu
   if (!can(principal.actor, op.right.action)) throw forbidden(refusal(op.right.action))
   for (const rule of op.right.target ?? []) applyTarget(principal, rule)
 }
-
-export function allows(principal: Principal, op: DefinedOperation<unknown>): boolean {
-  try {
-    authorise(principal, op, undefined)
-    return true
-  } catch (error) {
-    if (error instanceof AppError && error.code === 'forbidden') return false
-    throw error
-  }
-}

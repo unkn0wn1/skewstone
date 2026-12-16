@@ -19,7 +19,7 @@ On `main` (`5f1e6e5`):
 
 ## Decision
 
-1. **Core decides; GUI, REST, MCP and chat are thin clients.** They authenticate, parse, call `invoke()` and render. They make no permission decision, read no operator flag and look up no memberships. The browser only shows controls from a `capabilities` list the server sends (in `/auth/me` and `get_site`).
+1. **Core decides; GUI, REST, MCP and chat are thin clients.** They authenticate, parse, call `invoke()` and render. They make no permission decision, read no operator flag and look up no memberships. The browser gets the list of actions the person holds (one derivation from `can()`, no second table), sent in `/auth/me`. The operation set for `list_ops` and `tools/list` is derived from the same actions through each op's declared action. Item rules are `affordances`. The GUI's routes enforce actions today, and not every right the GUI needs is an operation.
 2. **One policy module, `server/services/policy/`.** It is the only code that reads `isOperator`, a membership role or a token's narrowing.
    - `resolvePrincipal(install, identityId, siteId, via, narrowing?)` builds the one `Principal` (today's `principalOnSite` plus token fields).
    - The `Principal` keeps **both** the stored membership role and the effective actor. Today `principalOnSite` returns an `Actor` whose role `actorOf` has already replaced with `admin` for an operator, so the stored role is lost. The two existing `Principal` types (`shared/roles.ts`, `server/services/agent/principal.ts`) merge into this one.

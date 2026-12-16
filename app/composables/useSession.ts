@@ -1,5 +1,6 @@
 import { api, ApiError } from '../utils/api'
 import { setDefaultSiteSlug } from '../utils/site-scope'
+import type { Capabilities } from '#shared/capabilities'
 import type { Role } from '#shared/roles'
 
 export interface SessionUser {
@@ -28,6 +29,7 @@ export function useSession() {
   const user = useState<SessionUser | null>('session-user', () => null)
   const site = useState<SessionSite | null>('session-site', () => null)
   const sites = useState<SessionSiteChoice[]>('session-sites', () => [])
+  const capabilities = useState<Capabilities>('session-capabilities', () => [])
   const loaded = useState('session-loaded', () => false)
   const landing = useState<string | null>('session-landing', () => null)
   // Set by the server when the person is signed in but on no site yet.
@@ -42,10 +44,11 @@ export function useSession() {
 
   async function load() {
     try {
-      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null; noSitesMessage?: string | null }>('/auth/me')
+      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null; noSitesMessage?: string | null; capabilities: Capabilities }>('/auth/me')
       user.value = data.user
       site.value = data.site
       sites.value = data.sites ?? []
+      capabilities.value = data.capabilities
       landing.value = data.landing ?? null
       noSitesMessage.value = data.noSitesMessage ?? null
       setDefaultSiteSlug(sites.value.find((s) => s.legacy)?.slug ?? null)
@@ -53,6 +56,7 @@ export function useSession() {
       if (!(error instanceof ApiError && error.status === 401)) throw error
       user.value = null
       site.value = null
+      capabilities.value = []
       noSitesMessage.value = null
     } finally {
       loaded.value = true
@@ -88,8 +92,9 @@ export function useSession() {
     await api('/auth/logout', { method: 'POST', body: {} })
     setDefaultSiteSlug(null)
     user.value = null
+    capabilities.value = []
     await navigateTo('/login')
   }
 
-  return { user, site, sites, loaded, load, login, loginTotp, logout, homePath, noSitesMessage }
+  return { user, site, sites, capabilities, loaded, load, login, loginTotp, logout, homePath, noSitesMessage }
 }
