@@ -154,3 +154,27 @@ export const AUDIT_LABELS: Record<string, string> = {
   'review.approved_by_rule': 'Approved by a rule (old setting)',
   'review.approved_admin_undo': 'Undo approved by an admin (old setting)',
 }
+
+const DAY_MS = 86_400_000
+/** Days a new token lasts when the days box is left empty (TOKEN_DEFAULT_EXPIRY_DAYS on the server, ADR 0036). */
+const DEFAULT_EXPIRY_DAYS = 90
+
+const dayText = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const inDays = (days: number, now: Date) =>
+  `This key expires in ${days} ${days === 1 ? 'day' : 'days'} (${dayText(new Date(now.getTime() + days * DAY_MS))}).`
+const stored = (expiresAt: string | null) => (expiresAt ? `This key expires on ${dayText(new Date(expiresAt))}.` : 'This key never expires.')
+
+/** What the token form's expiry choice will save, as one sentence. Mirrors expiryFields() and the server's 90-day default. */
+export function expirySentence(
+  choice: { editing: boolean; keepExpiry: boolean; never: boolean; days: string | number },
+  currentExpiresAt: string | null,
+  now: Date = new Date(),
+): string {
+  if (choice.editing && choice.keepExpiry) return stored(currentExpiresAt)
+  if (choice.never) return 'This key never expires.'
+  const days = String(choice.days).trim()
+  if (days === '') return choice.editing ? stored(currentExpiresAt) : inDays(DEFAULT_EXPIRY_DAYS, now)
+  const n = Number(days)
+  if (!Number.isInteger(n) || n < 1) return ''
+  return inDays(n, now)
+}

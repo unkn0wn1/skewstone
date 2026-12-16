@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AgentTokenItem } from '../../../utils/agents'
+import { expirySentence, type AgentTokenItem } from '../../../utils/agents'
 
 const props = defineProps<{ token?: AgentTokenItem }>()
 const emit = defineEmits<{ saved: [message: string, secret?: string]; cancel: [] }>()
@@ -9,6 +9,10 @@ const { name, access, days, never, keepExpiry, ips, busy, error, save } = useAge
   () => props.token,
   (message, secret) => emit('saved', message, secret),
 )
+const expiry = computed(() => expirySentence(
+  { editing: editing.value, keepExpiry: keepExpiry.value, never: never.value, days: days.value },
+  props.token?.expiresAt ?? null,
+))
 const currentExpiry = computed(() => (props.token?.expiresAt ? new Date(props.token.expiresAt).toLocaleString() : 'does not expire'))
 </script>
 
@@ -17,12 +21,16 @@ const currentExpiry = computed(() => (props.token?.expiresAt ? new Date(props.to
     <h3 class="m-0 text-base font-semibold text-gray-900 dark:text-gray-100">{{ editing ? `Edit "${token!.name}"` : 'Make a token' }}</h3>
     <FwbAlert v-if="error" type="danger">{{ error }}</FwbAlert>
     <FwbInput v-model="name" label="Name" placeholder="Claude Code, privacy policy" required />
-    <fieldset class="min-w-0 border-0 p-0">
+    <fieldset class="min-w-0 space-y-1 border-0 p-0">
       <legend class="mb-1 text-sm font-medium text-gray-900 dark:text-gray-100">Access</legend>
-      <label class="mr-4 inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="access" type="radio" value="draft" /> Read and make drafts</label>
-      <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="access" type="radio" value="read" /> Read only</label>
+      <label class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="access" type="radio" value="read" /> Read only</label>
+      <div>
+        <label class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="access" type="radio" value="draft" /> Full access</label>
+        <p class="m-0 ml-6 text-sm text-gray-500 dark:text-gray-400">Everything your role can do, including publish.</p>
+      </div>
     </fieldset>
-    <p class="m-0 text-sm text-gray-600 dark:text-gray-400">The token acts as you. It can edit and publish exactly what your role can in the builder, nothing more and nothing less. A page goes live only at a public address the person has confirmed.</p>
+    <p v-if="expiry" class="m-0 text-sm text-gray-800 dark:text-gray-200" data-testid="token-expiry-sentence">{{ expiry }}</p>
+    <p class="m-0 text-sm text-gray-600 dark:text-gray-400"><a href="https://docs.skewstone.com/guide/connect-ai.html#token-access" target="_blank" rel="noopener" class="underline">What each access level lets a token do</a></p>
     <div class="grid gap-3 sm:grid-cols-2">
       <div>
         <label v-if="editing" class="mb-2 flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200"><input v-model="keepExpiry" type="checkbox" /> Keep the current expiry ({{ currentExpiry }})</label>
