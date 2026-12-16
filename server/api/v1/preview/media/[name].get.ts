@@ -4,18 +4,18 @@ import { getRequestHeader, sendStream, setResponseHeader, setResponseStatus } fr
 import { notFound } from '../../../../services/errors'
 import { mediaPaths } from '../../../../services/media'
 import { defineApi, param, requireCan } from '../../../../utils/api'
-import { mediaDir } from '../../../../utils/state'
+import { mediaDirOf } from '../../../../services/multisite/site-paths'
 import { servedFileType } from '../../../../../shared/media-files'
 import { SVG_CSP } from '../../../../../shared/svg-sanitize'
 
 // A rendition file by its published name (/media/<name> on the public site), for builder previews.
-export default defineApi((event) => {
+export default defineApi((event, ctx) => {
   requireCan(event, 'page.read')
   const name = param(event, 'name')
   if (!/^med_[0-9A-Za-z]{26}(?:-[0-9A-Za-z]+)*\.([a-z0-9]+)$/.test(name)) throw notFound('That file')
   const served = servedFileType(name)
   if (!served) throw notFound('That file')
-  const file = join(mediaPaths(mediaDir()).renditions, name)
+  const file = join(mediaPaths(mediaDirOf(ctx)).renditions, name)
   if (!existsSync(file)) throw notFound('That file')
   const st = statSync(file)
   const etag = `"${name}-${st.size}-${Math.floor(st.mtimeMs)}"`

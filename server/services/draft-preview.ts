@@ -11,11 +11,23 @@ import type { ServiceCtx } from './context'
 import { AppError, notFound } from './errors'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { checkComponentCss, checkComponentDefaults, readComponentCss, readComponentDefaults } from './components'
+import { useMultisite } from './multisite/state'
 import { loadPageDoc, loadSiteRenderContext, renderPageHtml } from './render'
 import { requireSitePart } from './site-parts'
 
 export const PREVIEW_MEDIA_PREFIX = '/api/v1/preview/media/'
 export const PREVIEW_ASSET_PREFIX = '/api/v1/preview/assets/'
+
+/**
+ * Where a preview's photos come from. On a multisite install every site, site #1 included, is addressed by its slug
+ * (/api/v1/s/<slug>/…), so the photo route reads that site's media folder. A single-site install keeps the plain path.
+ */
+export function previewMediaPrefix(ctx: ServiceCtx): string {
+  const ms = useMultisite()
+  if (!ms) return PREVIEW_MEDIA_PREFIX
+  const row = ms.install.prepare('SELECT slug FROM sites WHERE id = ?').get(ctx.siteId) as { slug: string } | undefined
+  return row && /^[a-z0-9-]{1,48}$/.test(row.slug) ? `/api/v1/s/${row.slug}/preview/media/` : PREVIEW_MEDIA_PREFIX
+}
 export const PREVIEW_ASSETS = ['embed.js', 'header.js', 'hero.js', 'thermometer.js'] as const
 
 const PREVIEW_ASSET_FILES: Record<(typeof PREVIEW_ASSETS)[number], string> = {
@@ -53,7 +65,7 @@ export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { 
   site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
   const rendered = await renderPreviewPage({ doc, pageId, versionId: 'ver_preview', path, site })
-  return { html: previewHtml(rendered.html, rendered.csp) }
+  return { html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)) }
 }
 
 /**
@@ -79,7 +91,7 @@ export async function renderComponentPreview(ctx: ServiceCtx, input: { type: str
   site.componentCss = componentCss
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
   const rendered = await renderPreviewPage({ doc, pageId: 'pg_preview', versionId: 'ver_preview', path: '/preview', site })
-  return { html: previewHtml(rendered.html, rendered.csp) }
+  return { html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)) }
 }
 
 /** Where a menu shows on the site, so its preview can say so (and show an unused menu in the header). */
@@ -131,14 +143,14 @@ export async function renderSitePartPreview(ctx: ServiceCtx, input: { parts: { p
     if (menuUse === 'unused' && site.header) site.header = { ...site.header, doc: { ...site.header.doc, menuKey: key } }
   }
   const rendered = await renderPreviewPage({ doc, pageId, versionId: 'ver_preview', path, site })
-  return { html: previewHtml(rendered.html, rendered.csp), page: chosen ? { id: chosen, path } : null, menuUse }
+  return { html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)), page: chosen ? { id: chosen, path } : null, menuUse }
 }
 
 /** Point photos and scripts at builder routes and tighten the CSP for use inside the builder. */
-export function previewHtml(html: string, csp: string): string {
+export function previewHtml(html: string, csp: string, mediaPrefix = PREVIEW_MEDIA_PREFIX): string {
   const policy = previewCsp(csp)
   return html
-    .replace(/(["'(\s,])\/media\//g, `$1${PREVIEW_MEDIA_PREFIX}`)
+    .replace(/(["'(\s,])\/media\//g, `$1${mediaPrefix}`)
     .replace(/src="\/(embed|header|hero|thermometer)\.js"/g, (_m, name: string) => `src="${PREVIEW_ASSET_PREFIX}${name}.js"`)
     .replace(/<script src="\/analytics\.js"[^>]*><\/script>/g, '')
     .replace(/<script src="\/plugins\/[a-z][a-z0-9-]{1,31}\/[^"]+\.js" defer><\/script>/g, '')
