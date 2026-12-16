@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { statusLabel } from '#shared/workflow'
-import { can } from '#shared/roles'
 import { timeAgo } from '../../utils/format'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
-const canEdit = computed(() => user.value && can(user.value, 'template.edit'))
+const capabilities = useCapabilities()
+const canEdit = computed(() => capabilities.can('template.edit'))
 const { items, loading, error, creating, newLabel, newKey, load, create } = useTemplatesList()
 const showNew = ref(false)
 const keyTouched = ref(false)

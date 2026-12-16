@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Section types (Spencer, 3 Dec 2026 16:29): types on the left, live preview in the middle, CSS and defaults on the
 // right. CSS goes live for every section of the type on save; defaults only fill sections added later.
-import { can } from '#shared/roles'
 import TypeList from '../../components/sections/TypeList.vue'
 import PreviewPane from '../../components/sections/PreviewPane.vue'
 import StyleForm from '../../components/sections/StyleForm.vue'
@@ -9,8 +8,8 @@ import StyleForm from '../../components/sections/StyleForm.vue'
 definePageMeta({ layout: 'builder' })
 
 // Liquid Glass per type (ADR 0027): on/off and a tint. Only admins may change it.
-const { user } = useSession()
-const canGlass = computed(() => !!user.value && can(user.value, 'glass.manage'))
+const capabilities = useCapabilities()
+const canGlass = computed(() => capabilities.can('glass.manage'))
 const {
   items,
   loading,

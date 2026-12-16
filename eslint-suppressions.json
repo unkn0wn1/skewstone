@@ -51,9 +51,6 @@
   "app/pages/brand/index.vue": {
     "max-lines": {
       "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "app/pages/login.vue": {
@@ -81,11 +78,6 @@
       "count": 2
     }
   },
-  "app/pages/sections/index.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/pages/settings/agents/index.vue": {
     "boundaries/element-types": {
       "count": 1
@@ -102,21 +94,6 @@
     }
   },
   "app/pages/settings/users.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/pages/site-parts/index.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/pages/templates/[id].vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/pages/templates/index.vue": {
     "no-restricted-syntax": {
       "count": 1
     }
