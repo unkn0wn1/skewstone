@@ -9,6 +9,7 @@ import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import { checkpoint, createPage, getPage, getVersion, listPages, requirePage } from '../pages'
+import { pageAffordances } from '../policy/affordances'
 import { publishPage } from '../publish-now'
 import {
   PREVIEW_LINK_DEFAULT_DAYS,
@@ -150,7 +151,8 @@ export const GuiContent = {
   },
   getPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.getPage>) => {
     need(principal, 'page.read', 'read pages')
-    return getPage(ctx, input.page_id)
+    const found = getPage(ctx, input.page_id)
+    return { ...found, affordances: pageAffordances(principal.actor, found.page) }
   },
   createPage: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiContentI.createPage>) => {
     const done = runInChangeAs(ctx, sessionAuthor(principal), { title: `Create page: ${input.title}`, reason: BUILDER_CHANGE_REASON }, (h) => {

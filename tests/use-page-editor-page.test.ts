@@ -45,7 +45,11 @@ const noteBlock: PluginCatalogBlock = {
   fields: [],
 }
 
-function payload(over: { page?: Partial<PageEditorPagePayload['page']>; doc?: PageDoc; revision?: number; rules?: TemplateRules | null; sampleContent?: FieldIssue[] } = {}): PageEditorPagePayload {
+const fromServer = { takeOffline: false, delete: true, deleteHint: null }
+const afterQuiet = { takeOffline: true, delete: false, deleteHint: 'Take it offline first.' }
+const stale = { takeOffline: false, delete: false, deleteHint: 'Keep this.' }
+
+function payload(over: { page?: Partial<PageEditorPagePayload['page']>; doc?: PageDoc; revision?: number; rules?: TemplateRules | null; sampleContent?: FieldIssue[]; affordances?: PageEditorPagePayload['affordances'] } = {}): PageEditorPagePayload {
   return {
     page: {
       id: 'page_1',
@@ -64,6 +68,7 @@ function payload(over: { page?: Partial<PageEditorPagePayload['page']>; doc?: Pa
     revision: over.revision ?? 4,
     template: { key: 'page', label: 'Page', rules: 'rules' in over ? (over.rules ?? null) : rules },
     sampleContent: over.sampleContent ?? [sample],
+    affordances: over.affordances ?? fromServer,
   }
 }
 
@@ -98,7 +103,7 @@ describe('usePageEditorPage', () => {
     expect(screen.editor.value).toBeNull()
     expect(screen.error.value).toBe('')
     expect(screen.catalogWarning.value).toBe('')
-    expect(screen.facts.value).toBeNull()
+    expect(screen.affordances.value).toBeNull()
     expect(screen.sampleContent.value).toEqual([])
 
     screen.error.value = 'Earlier problem.'
@@ -108,7 +113,7 @@ describe('usePageEditorPage', () => {
     expect(apiMock).toHaveBeenCalledTimes(2)
     expect(apiMock).toHaveBeenNthCalledWith(1, '/pages/page_1')
     expect(apiMock).toHaveBeenNthCalledWith(2, '/plugins/catalog')
-    expect(screen.facts.value).toEqual({ workflowState: 'draft', publishedVersionId: 'ver_live', isSystem: false })
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.sampleContent.value).toEqual([sample])
     expect(screen.loading.value).toBe(false)
     expect(screen.error.value).toBe('')
@@ -156,7 +161,7 @@ describe('usePageEditorPage', () => {
     expect(screen.editor.value?.rules).toBeNull()
     expect(screen.editor.value?.doc).toEqual(updated)
     expect(screen.sampleContent.value).toEqual([])
-    expect(screen.facts.value).toEqual({ workflowState: 'draft', publishedVersionId: 'ver_live', isSystem: false })
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.loading.value).toBe(false)
     expect(screen.error.value).toBe('')
     first?.dispose()
@@ -172,7 +177,7 @@ describe('usePageEditorPage', () => {
     const screen = screenOf()
     screen.error.value = 'Earlier problem.'
     screen.catalogWarning.value = 'Plugin sections could not be loaded.'
-    screen.facts.value = { workflowState: 'published', publishedVersionId: 'ver_old', isSystem: true }
+    screen.affordances.value = stale
     screen.sampleContent.value = [sample]
 
     const pending = screen.load()
@@ -181,7 +186,7 @@ describe('usePageEditorPage', () => {
     expect(screen.error.value).toBe('')
     expect(screen.catalogWarning.value).toBe('Plugin sections could not be loaded.')
     expect(screen.editor.value).toBeNull()
-    expect(screen.facts.value).toEqual({ workflowState: 'published', publishedVersionId: 'ver_old', isSystem: true })
+    expect(screen.affordances.value).toEqual(stale)
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/pages/page_1')
 
@@ -198,7 +203,7 @@ describe('usePageEditorPage', () => {
     expect(screen.loading.value).toBe(false)
     expect(screen.error.value).toBe('')
     expect(screen.catalogWarning.value).toBe('')
-    expect(screen.facts.value).toEqual({ workflowState: 'draft', publishedVersionId: 'ver_live', isSystem: false })
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.sampleContent.value).toEqual([sample])
     expect(screen.editor.value?.pageId).toBe('page_1')
     screen.editor.value?.dispose()
@@ -213,7 +218,7 @@ describe('usePageEditorPage', () => {
     expect(screen.catalogWarning.value).toBe('Plugin sections could not be loaded.')
     expect(screen.error.value).toBe('')
     expect(screen.editor.value?.title).toBe('Home')
-    expect(screen.facts.value).toEqual({ workflowState: 'draft', publishedVersionId: 'ver_live', isSystem: false })
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.loading.value).toBe(false)
     expect(blockCatalog().some((block) => block.plugin)).toBe(false)
     expect(newSectionProps('Quote', { text: 'Sample' })).toEqual({ text: 'Sample' })
@@ -243,8 +248,7 @@ describe('usePageEditorPage', () => {
     apiMock.mockResolvedValueOnce(payload()).mockResolvedValueOnce(catalog())
     const screen = screenOf()
     await screen.load()
-    const facts = { workflowState: 'draft' as const, publishedVersionId: 'ver_live', isSystem: false }
-    expect(screen.facts.value).toEqual(facts)
+    expect(screen.affordances.value).toEqual(fromServer)
     screen.catalogWarning.value = 'Plugin sections could not be loaded.'
     const dispose = vi.spyOn(screen.editor.value!, 'dispose')
 
@@ -255,7 +259,7 @@ describe('usePageEditorPage', () => {
     expect(dispose).toHaveBeenCalledTimes(1)
     expect(screen.error.value).toBe('That page is gone.')
     expect(screen.editor.value).toBeNull()
-    expect(screen.facts.value).toEqual(facts)
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.sampleContent.value).toEqual([sample])
     expect(screen.catalogWarning.value).toBe('Plugin sections could not be loaded.')
     expect(screen.loading.value).toBe(false)
@@ -264,7 +268,7 @@ describe('usePageEditorPage', () => {
     await screen.load()
     expect(screen.error.value).toBe("That page couldn't be opened.")
     expect(screen.editor.value).toBeNull()
-    expect(screen.facts.value).toEqual(facts)
+    expect(screen.affordances.value).toEqual(fromServer)
     expect(screen.sampleContent.value).toEqual([sample])
     expect(screen.catalogWarning.value).toBe('Plugin sections could not be loaded.')
     expect(screen.loading.value).toBe(false)
@@ -289,6 +293,7 @@ describe('usePageEditorPage', () => {
       page: { title: 'Updated', path: '/updated', slug: 'updated', parentId: 'page_parent', workflowState: 'published', draftVersionId: 'ver_live', isSystem: true },
       doc: updated,
       revision: 9,
+      affordances: afterQuiet,
     })
     Reflect.deleteProperty(quietBody, 'sampleContent')
     let resolvePage: (value: typeof quietBody) => void = () => {}
@@ -319,7 +324,7 @@ describe('usePageEditorPage', () => {
     expect(editor.undoStack).toEqual([])
     expect(editor.redoStack).toEqual([])
     expect(editor.pending).toEqual([])
-    expect(screen.facts.value).toEqual({ workflowState: 'published', publishedVersionId: 'ver_live', isSystem: true })
+    expect(screen.affordances.value).toEqual(afterQuiet)
     expect(screen.sampleContent.value).toEqual([])
     expect(screen.error.value).toBe('')
     expect(screen.catalogWarning.value).toBe('Plugin sections could not be loaded.')
@@ -330,7 +335,7 @@ describe('usePageEditorPage', () => {
     expect(screen.error.value).toBe('The draft could not be read.')
     expect(screen.editor.value).toBe(editor)
     expect(screen.loading.value).toBe(false)
-    expect(screen.facts.value).toEqual({ workflowState: 'published', publishedVersionId: 'ver_live', isSystem: true })
+    expect(screen.affordances.value).toEqual(afterQuiet)
     expect(editor.title).toBe('Updated')
     expect(editor.undoStack).toEqual([])
     expect(apiMock).toHaveBeenCalledTimes(4)

@@ -7,7 +7,7 @@ import type { TemplateRules } from '#shared/templates'
 import type { FieldIssue } from '#shared/issues'
 import type { PageMeta } from '#shared/ops'
 import type { PluginCatalogBlock } from '#shared/blocks/fields'
-import type { PageActionFacts } from '../utils/page-actions'
+import type { PageAffordances } from '#shared/capabilities'
 import { setComponentDefaults, setPluginCatalog } from '../utils/block-fields'
 
 export interface PageEditorPagePayload {
@@ -27,6 +27,7 @@ export interface PageEditorPagePayload {
   revision: number
   template: { key: string; label: string; rules: TemplateRules | null }
   sampleContent: FieldIssue[]
+  affordances: PageAffordances
 }
 
 const editorApi = {
@@ -57,12 +58,12 @@ interface Screen {
   error: Ref<string>
   catalogWarning: Ref<string>
   loading: Ref<boolean>
-  facts: Ref<PageActionFacts | null>
+  affordances: Ref<PageAffordances | null>
   sampleContent: Ref<FieldIssue[]>
 }
 
 async function loadPage(screen: Screen, opts?: { quiet?: boolean }) {
-  const { editor, error, catalogWarning, loading, facts, sampleContent } = screen
+  const { editor, error, catalogWarning, loading, affordances, sampleContent } = screen
   const quiet = opts?.quiet === true && editor.value != null
   if (!quiet) {
     loading.value = true
@@ -80,7 +81,7 @@ async function loadPage(screen: Screen, opts?: { quiet?: boolean }) {
         catalogWarning.value = ''
       } else catalogWarning.value = 'Plugin sections could not be loaded.'
     }
-    facts.value = { workflowState: data.page.workflowState, publishedVersionId: data.page.publishedVersionId, isSystem: Boolean(data.page.isSystem) }
+    affordances.value = data.affordances
     sampleContent.value = data.sampleContent ?? []
     if (quiet && editor.value) {
       const snap = snapshotOf(data)
@@ -108,8 +109,8 @@ export function usePageEditorPage(id: () => string) {
   const error = ref('')
   const catalogWarning = ref('')
   const loading = ref(true)
-  const facts = ref<PageActionFacts | null>(null)
+  const affordances = ref<PageAffordances | null>(null)
   const sampleContent = ref<FieldIssue[]>([])
-  const screen: Screen = { id, editor, error, catalogWarning, loading, facts, sampleContent }
-  return { editor, error, catalogWarning, loading, facts, sampleContent, load: (opts?: { quiet?: boolean }) => loadPage(screen, opts) }
+  const screen: Screen = { id, editor, error, catalogWarning, loading, affordances, sampleContent }
+  return { editor, error, catalogWarning, loading, affordances, sampleContent, load: (opts?: { quiet?: boolean }) => loadPage(screen, opts) }
 }

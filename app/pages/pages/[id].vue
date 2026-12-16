@@ -5,17 +5,16 @@ const route = useRoute()
 const capabilities = useCapabilities()
 // Preview links (G12): whoever can edit the page. The API checks again.
 const canShare = computed(() => capabilities.can('preview.share'))
-const { editor, error, catalogWarning, loading, facts, sampleContent, load } = usePageEditorPage(() => String(route.params.id))
+const { editor, error, catalogWarning, loading, affordances, sampleContent, load } = usePageEditorPage(() => String(route.params.id))
+// Publishing sets the editor to approved before the next read. Hide the controls until that read.
+const actions = computed(() => {
+  const current = affordances.value
+  if (!current) return null
+  if (editor.value?.state !== 'approved') return current
+  return { takeOffline: false, delete: false, deleteHint: null }
+})
 
 watch(() => route.params.id, () => { void load() }, { immediate: true })
-// The publish watch updates the editor's state before the quiet reload. Hide Take offline while that state is Publishing.
-watch(
-  () => editor.value?.state,
-  (state) => {
-    if (!state || !facts.value || facts.value.workflowState === state) return
-    facts.value = { ...facts.value, workflowState: state }
-  },
-)
 
 onBeforeUnmount(() => {
   editor.value?.dispose()
@@ -31,8 +30,8 @@ onBeforeUnmount(() => {
       <FwbAlert v-if="catalogWarning" type="danger" class="m-6">{{ catalogWarning }}</FwbAlert>
       <EditorWorkspace :editor="editor" :sample-content="sampleContent" @submitted="load({ quiet: true })">
         <template #actions>
-          <PreviewShareLinks v-if="facts && canShare" subject-type="page" :subject-id="editor.pageId" :title="editor.title" />
-          <EditorPageActions v-if="facts" :page-id="editor.pageId" :title="editor.title" :page="facts" @changed="load()" />
+          <PreviewShareLinks v-if="actions && canShare" subject-type="page" :subject-id="editor.pageId" :title="editor.title" />
+          <EditorPageActions v-if="actions" :page-id="editor.pageId" :title="editor.title" :affordances="actions" @changed="load()" />
         </template>
       </EditorWorkspace>
     </template>
