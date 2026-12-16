@@ -71,6 +71,10 @@ const OPERATOR_ACTIONS = {
   'system.read': { admin: false },
   'backups.manage': { admin: true },
   'secrets.write': { admin: true },
+  'site.create': { admin: false },
+  'domain.confirm': { admin: false },
+  'plugin.approve': { admin: false },
+  'operator.manage': { admin: false },
 } as const
 
 export type Action = keyof typeof ACTIONS | keyof typeof OPERATOR_ACTIONS

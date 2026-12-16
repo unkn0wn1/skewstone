@@ -21,7 +21,7 @@ export interface UserPatch {
 
 /** Only an operator may hand out operator rights. An AI session or an agent token acting for an operator is that operator (no AI-specific gate). */
 function canGrantOperator(actor: ActingAs): boolean {
-  return actor.isOperator
+  return can(actor, 'operator.manage')
 }
 
 function checkOperatorOnly(role: Role, isOperator: boolean) {
