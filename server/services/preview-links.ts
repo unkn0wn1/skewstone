@@ -18,6 +18,7 @@ import { requirePage } from './pages'
 import { requireSitePart } from './site-parts'
 import { actorFor } from './multisite/principal'
 import { hashPreviewSecret, indexPreviewLink } from './preview-link-sites'
+
 export { hashPreviewSecret }
 
 export const PREVIEW_LINK_DEFAULT_DAYS = 7
@@ -259,5 +260,3 @@ export function revokeAllPreviewLinks(ctx: ServiceCtx, actor: ActingAs): { revok
   audit(ctx, actor, 'preview_link.revoked_all', { type: 'site', id: ctx.siteId }, { count: result.changes })
   return { revoked: result.changes }
 }
-
-

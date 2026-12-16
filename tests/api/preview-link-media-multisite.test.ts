@@ -34,7 +34,7 @@ async function linkWithPhoto(site: string, media: string) {
   const made0 = await m.op.post(`${site}/pages`, { title: `Photo draft ${Math.random().toString(36).slice(2, 8)}`, template: 'standard' })
   const page = made0.body.page
   const para = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Photo.' }] }] }
-  const ops = await m.op.post(`${site}/pages/${page.id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'TextAndImage', props: { heading: 'Photo', content: para, image: { media, alt: 'A colour' } } } }] })
+  const ops = await m.op.post(`${site}/gui/pages/ops`, { page_id: page.id, base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'TextAndImage', props: { heading: 'Photo', content: para, image: { media, alt: 'A colour' } } } }] })
   if (ops.status !== 200) throw new Error('ops: ' + ops.status + ' ' + JSON.stringify(ops.body))
   const made = await m.op.post(`${site}/preview-links`, { subject_type: 'page', subject_id: page.id, days: 7 })
   if (made.status !== 200 || !made.body.link) throw new Error('link: ' + made.status + ' ' + JSON.stringify(made.body))
