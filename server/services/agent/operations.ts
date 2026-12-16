@@ -31,7 +31,6 @@ import { GuiContent, GuiContentI } from './gui-content'
 import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
-import { importKitMedia } from '../kits/import'
 import { getSiteKit, listSiteKits } from '../kits/read'
 import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
@@ -247,11 +246,10 @@ export const OPERATIONS: Operation[] = [
     undo: uploadMediaUndo,
     method: 'POST',
     path: '/kits/import',
-    input: S.importKitMediaInput,
+    input: definedOperation('import_kit_media')!.input,
     allowGui: true,
-    guiInput: z.object({ key: S.importKitMediaInput.shape.key, media: S.importKitMediaInput.shape.media }).strict(),
-    run: (ctx, agent, input) => importKitMedia(ctx, agent.actor, input, agent.token.id),
-    runGui: (ctx, principal, input) => importKitMedia(ctx, principal.actor, { ...input, reason: 'Imported from a site kit.' }),
+    runGui: (ctx, principal, input) => definedOperation('import_kit_media')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('import_kit_media')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Copy kit pictures into the media library.',
       what: 'Reads the named pictures from the kit on the server and stores them with upload_media. Sets alt and focal from the kit. Returns media_ids. The same site, kit and key returns the existing id and does not add a copy.',

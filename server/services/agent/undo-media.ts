@@ -67,6 +67,25 @@ export function undoRecordedDelete(ctx: ServiceCtx, actor: ActingAs, mediaId: st
   return undoRecorded(ctx, actor, 'delete_media', mediaId, reason)
 }
 
+function sameMediaKeys(left: readonly string[] | undefined, right: readonly string[]): boolean {
+  return !!left && left.length === right.length && left.every((key, index) => key === right[index])
+}
+
+export function undoRecordedKitImport(ctx: ServiceCtx, actor: ActingAs, key: string, mediaKeys: readonly string[], reason: string) {
+  const row = ctx.db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, 'import_kit_media')))
+    .all()
+    .filter((item) => {
+      const input = (item.snapshot as { input?: { key?: string; media?: string[] } } | null)?.input
+      return input?.key === key && sameMediaKeys(input.media, mediaKeys)
+    })
+    .at(-1)
+  if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+  return undoSnapshotChange(ctx, row, { reason, actor })
+}
+
 /** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */
 export const mediaMetaUndo: OperationUndo = {
   kind: 'snapshot',
