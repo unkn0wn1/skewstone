@@ -16,6 +16,8 @@ import type { ServiceCtx } from './context'
 import { previewAssetBody, previewCsp } from './draft-preview'
 import { HOSTED_FONT_DATA } from './fonts-data'
 import { mediaPaths } from './media'
+import { mediaDirOf } from './multisite/site-paths'
+import { previewLinkCtx } from './preview-link-sites'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { recordPreviewView, resolvePreviewLink, type PreviewLinkRow } from './preview-links'
 import { readComponentCss } from './components'
@@ -320,4 +322,10 @@ async function linkUsesMedia(ctx: ServiceCtx, share: ShareContext, entry: CacheE
   const pins = pagePins(share.link)
   for (const key of pins.length ? pins.map((p) => p.id) : [HOME]) if ((await pageFor(ctx, share, entry, key)).media.has(name)) return true
   return false
+}
+
+/** The preview host's entry: find the link's site, then serve the request from that site and its media folder. */
+export async function servePreviewHostRequest(fallback: ServiceCtx, req: Omit<ShareRequest, 'mediaRoot'>): Promise<ShareResponse> {
+  const ctx = previewLinkCtx(fallback, req.rest)
+  return servePreviewRequest(ctx, { ...req, mediaRoot: mediaDirOf(ctx) })
 }

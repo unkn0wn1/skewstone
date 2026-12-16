@@ -191,4 +191,18 @@ SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+90 days')
 WHERE expires_at IS NULL;
 `,
   },
+  {
+    // Preview links on the preview host: which site a link secret belongs to, by the SHA-256 the site file stores.
+    // Written when a link is made; existing links are copied in on the first preview-host request or link creation (backfillPreviewLinkSites).
+    name: '0005_preview_link_sites.sql',
+    sql: `
+CREATE TABLE preview_link_sites (
+  secret_hash text PRIMARY KEY NOT NULL,
+  site_id text NOT NULL REFERENCES sites(id),
+  link_id text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX preview_link_sites_site ON preview_link_sites (site_id);
+`,
+  },
 ]
