@@ -633,9 +633,6 @@
     "boundaries/element-types": {
       "count": 1
     },
-    "complexity": {
-      "count": 1
-    },
     "no-restricted-imports": {
       "count": 2
     },

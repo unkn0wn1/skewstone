@@ -43,7 +43,7 @@ import { definedOperation } from '../ops/registry'
 import { invokeDefined } from '../ops/invoke'
 import { zodToApp } from '../ops/parse'
 import { runWithSnapshotUndo, setSnapshotOpResolver, setSnapshotUndoAuthorizer } from './snapshot-changes'
-import { approveMediaCropUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
+import { approveMediaCropUndo, importMediaUndo, mediaMetaUndo, uploadMediaUndo } from './undo-media'
 import { createPreviewLinkUndo } from './undo-preview-links'
 import { publishPageUndo, publishSitePartUndo } from './undo-publish'
 
@@ -1135,21 +1135,21 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'import_media',
     level: 'draft',
-    undo: exemptUndo('Queues a background fetch; bin unwanted results with delete_media once imported.'),
+    undo: importMediaUndo,
     method: 'POST',
     path: '/media/imports',
-    input: S.importMediaInput,
-    run: (ctx, agent, input) => M.importMediaFor(ctx, agent, input),
+    input: definedOperation('import_media')!.input,
+    run: (ctx, agent, input) => definedOperation('import_media')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Import photos into the media library from public addresses, one or up to 25 per call (runs in the background).',
-      what: 'Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it with your alt text and optional focal point. A photo already in the library comes back instead of a copy.',
+      what: 'Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.',
       useWhen: ['The person gave you addresses of photos to use.'],
       dontUseWhen: ['It is already in the library: list_media.', 'Nobody gave you the photo: do not import photos you have no right to use.', 'It is a video.'],
-      before: ['Make sure the person has the right to use the photo.', 'Alt text describing what is visible, or decorative: true.'],
-      effect: 'DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo.',
+      before: ['Make sure the person has the right to use the photo.'],
+      effect: 'DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo. Undo cancels an import that has not finished, bins a photo this call added, and puts back the previous alt text, decorative flag and focal point when this call reused a photo already in the library.',
       returns: '`import_id`, `status` ("queued") and `next_steps`; with `items`, `imports[]` (each `url`, `import_id`) instead of `import_id`. Then call get_media_import.',
-      errors: { validation_failed: 'The address is not public https, has a user name or password in it, or points inside a private network; or alt text is missing. Fix and call again.', rate_limited: 'Fifty imports are already waiting for this token. Wait for them with get_media_import.' },
-      example: { input: { url: 'https://example.org/photos/rescued-dog.jpg', alt: 'A brown street dog with a bandaged leg resting on a blanket.', reason: 'The owner sent this photo for the new Our Animals page.' }, note: 'Import one photo.' },
+      errors: { validation_failed: 'The address is not public https, has a user name or password in it, or points inside a private network. Fix and call again.', rate_limited: 'Fifty imports are already waiting for this token. Wait for them with get_media_import.' },
+      example: { input: { url: 'https://example.org/photos/rescued-dog.jpg', alt: 'A brown street dog with a bandaged leg resting on a blanket.', reason: 'The owner sent this photo for the new Our Animals page.' }, note: 'Import one photo. Alt text can be left out and added later with set_alt_text.' },
     },
   }),
   op({
@@ -1204,12 +1204,12 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => M.getMediaImportFor(ctx, agent, input),
     doc: {
       summary: 'See whether a photo import has finished, and get its media_id.',
-      what: 'Returns the state of an import you started: "queued", "running", "retrying", "done" (with the photo, its media_id and use_in_props) or "failed" (with the reason in plain words). You can only see your own imports.',
+      what: 'Returns the state of an import you started: "queued", "running", "retrying", "done" (with the photo, its media_id and use_in_props), "cancelled" (nothing was stored) or "failed" (with the reason in plain words). You can only see your own imports.',
       useWhen: ['After import_media, every few seconds until it is done or failed.'],
       dontUseWhen: ['To find photos already in the library: use list_media.'],
       before: ['import_media, for the import_id.'],
       effect: READ_EFFECT,
-      returns: '`status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.',
+      returns: '`status`, and when done `media` (as in list_media) and `duplicate`; when failed or cancelled `error`.',
       example: { input: { import_id: 'job_01K' }, note: 'Check an import.' },
     },
   }),

@@ -15,12 +15,12 @@ import { installOf } from '../install-db'
 import { decideTokenExpiry } from './token-expiry'
 import { tokenById } from './token-store'
 import { audit } from '../audit'
-import type { ActingAs, ServiceCtx } from '../context'
+import { inTx, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 import { enqueueJob, getJob, type JobHandler } from '../jobs'
 import { can } from '../../../shared/roles'
 import { mediaPublicPath } from '../../../shared/media-files'
-import { getMedia, listMedia, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
+import { getMedia, listMedia, MEDIA_MAX_BYTES, MediaWriteAborted, updateMedia, uploadMedia, type MediaRow } from '../media'
 import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
 import type { SignedInAgent } from './tokens'
 import { actorFor } from '../multisite/principal'
@@ -31,6 +31,9 @@ export const MAX_PENDING_IMPORTS = 50
 
 const allowHttpEnv = () => process.env.SITEBUILDER_AGENT_MEDIA_ALLOW_HTTP === '1'
 
+/** Shown by get_media_import when undo stops an import before a photo is stored. */
+export const IMPORT_CANCELLED = 'The import was cancelled. The photo was not added to the library.'
+
 interface ImportPayload {
   tokenId: string
   url: string
@@ -38,6 +41,24 @@ interface ImportPayload {
   decorative: boolean
   filename: string | null
   focal?: FocalPercent | null
+  /** Set by undo while the job is still running, so the handler does not write. */
+  cancelled?: boolean
+}
+
+export interface ImportPrior {
+  alt: string | null
+  decorative: boolean
+  focalX: number | null
+  focalY: number | null
+}
+
+export interface ImportJobResult {
+  mediaId?: string
+  duplicate?: boolean
+  prior?: ImportPrior
+  failed?: string
+  skipped?: string
+  cancelled?: boolean
 }
 
 export interface FocalPercent {
@@ -118,22 +139,21 @@ interface ImportItem {
   focal?: FocalPercent
 }
 
-export function importMediaFor(ctx: ServiceCtx, agent: SignedInAgent, input: Partial<ImportItem> & { items?: ImportItem[]; reason: string }) {
+export function importMediaFor(ctx: ServiceCtx, actor: ActingAs, tokenId: string | null, input: Partial<ImportItem> & { items?: ImportItem[]; reason: string }) {
+  if (!tokenId) throw new AppError('internal', 'import_media requires a token.')
   const many = input.items
   const items: ImportItem[] = many ?? [{ url: input.url!, alt: input.alt, decorative: input.decorative, filename: input.filename, focal: input.focal }]
   // Check every item before queueing any, so a bad one queues nothing.
-  const checked = items.map((item, index) => {
-    const where = many ? `items.${index}.` : ''
+  const checked = items.map((item) => {
     const url = checkPublicUrl(item.url, { allowHttp: allowHttpEnv(), example: 'https://example.org/photos/dog.jpg' })
-    if (!item.decorative && !item.alt) throw new AppError('validation_failed', `${many ? `Photo ${index + 1}: g` : 'G'}ive alt text (what the photo shows, for people who cannot see it), or set decorative: true if it adds nothing.`, [{ path: `${where}alt`, message: 'Required unless decorative.' }])
     return { ...item, url }
   })
-  const pending = pendingImports(ctx, agent.token.id)
+  const pending = pendingImports(ctx, tokenId)
   if (pending + checked.length > MAX_PENDING_IMPORTS) throw new AppError('rate_limited', `This token can have ${MAX_PENDING_IMPORTS} imports waiting and already has ${pending}. Wait for them with get_media_import, then try again.`)
   const queued = checked.map((item) => {
-    const payload: ImportPayload = { tokenId: agent.token.id, url: item.url, alt: item.decorative ? null : (item.alt ?? null), decorative: !!item.decorative, filename: item.filename ?? null, focal: item.focal ?? null }
-    const jobId = enqueueJob(ctx, 'agent_media_import', payload as unknown as Record<string, unknown>, { maxAttempts: 2, createdBy: agent.actor.id })
-    audit(ctx, agent.actor, 'agent.media.import_queued', { type: 'job', id: jobId }, { tokenId: agent.token.id, host: new URL(item.url).host, reason: input.reason })
+    const payload: ImportPayload = { tokenId, url: item.url, alt: item.decorative ? null : (item.alt ?? null), decorative: !!item.decorative, filename: item.filename ?? null, focal: item.focal ?? null }
+    const jobId = enqueueJob(ctx, 'agent_media_import', payload as unknown as Record<string, unknown>, { maxAttempts: 2, createdBy: actor.id })
+    audit(ctx, actor, 'agent.media.import_queued', { type: 'job', id: jobId }, { tokenId, host: new URL(item.url).host, reason: input.reason })
     return { url: item.url, import_id: jobId }
   })
   if (many) return { imports: queued, status: 'queued', next_steps: ['Call get_media_import for each import_id in a few seconds. When one says "done" it gives the media_id to use.'] }
@@ -145,18 +165,23 @@ export function importMediaFor(ctx: ServiceCtx, agent: SignedInAgent, input: Par
   }
 }
 
-export function getMediaImportFor(ctx: ServiceCtx, agent: SignedInAgent, input: { import_id: string }) {
-  const job = getJob(ctx, input.import_id)
-  const payload = job?.payload as unknown as ImportPayload | undefined
-  if (!job || job.kind !== 'agent_media_import' || payload?.tokenId !== agent.token.id) throw notFound('That import')
-  const result = (job.result ?? {}) as { mediaId?: string; duplicate?: boolean; failed?: string; skipped?: string }
+function importView(ctx: ServiceCtx, job: NonNullable<ReturnType<typeof getJob>>, payload: ImportPayload) {
+  const result = (job.result ?? {}) as ImportJobResult
   const base = { import_id: job.id, url: payload.url }
+  if ((payload.cancelled || result.cancelled) && !result.mediaId) return { ...base, status: 'cancelled', error: IMPORT_CANCELLED, next_steps: ['Nothing was imported.'] }
   if (job.state === 'queued' || job.state === 'running') return { ...base, status: job.attempts > 0 ? 'retrying' : job.state, last_error: job.lastError, next_steps: ['Wait a few seconds and call get_media_import again.'] }
   if (job.state === 'failed') return { ...base, status: 'failed', error: job.lastError ?? 'The import failed.', next_steps: ['Tell the person the photo could not be fetched and why. They can upload it in the builder instead.'] }
   if (result.failed || result.skipped) return { ...base, status: 'failed', error: result.failed ?? result.skipped, next_steps: ['Tell the person the photo could not be imported and why. Do not retry the same address.'] }
   const row = ctx.db.select().from(media).where(eq(media.id, result.mediaId ?? '')).get()
   if (!row || row.deletedAt) return { ...base, status: 'failed', error: 'The photo was imported but has since been removed from the library.' }
   return { ...base, status: 'done', duplicate: !!result.duplicate, media: mediaView(row), next_steps: ['Use media.use_in_props in a section (add_component or edit_component). The photo is not live until a published page uses it.'] }
+}
+
+export function getMediaImportFor(ctx: ServiceCtx, agent: SignedInAgent, input: { import_id: string }) {
+  const job = getJob(ctx, input.import_id)
+  const payload = job?.payload as unknown as ImportPayload | undefined
+  if (!job || job.kind !== 'agent_media_import' || payload?.tokenId !== agent.token.id) throw notFound('That import')
+  return importView(ctx, job, payload)
 }
 
 export function writeAltText(ctx: ServiceCtx, actor: ActingAs, tokenId: string | null, input: { media_id: string; alt?: string; decorative?: boolean; reason: string }) {
@@ -240,50 +265,133 @@ function importFolder(ctx: Pick<ServiceCtx, 'paths'>, given: string | (() => str
   return mediaDirOf(ctx)
 }
 
+function priorOf(row: Pick<MediaRow, 'alt' | 'decorative' | 'focalX' | 'focalY'>): ImportPrior {
+  return { alt: row.alt, decorative: row.decorative, focalX: row.focalX, focalY: row.focalY }
+}
+
+/**
+ * Alt or decorative is applied only when the call sent one. A reused photo that already has alt text or is
+ * decorative keeps it, as before. Focal is applied only when sent.
+ */
+function applyImportMeta(ctx: ServiceCtx, actor: ActingAs, row: Pick<MediaRow, 'id' | 'width' | 'height' | 'alt' | 'decorative'>, duplicate: boolean, p: ImportPayload) {
+  const maySetAlt = !duplicate || (!row.alt && !row.decorative)
+  if (maySetAlt && p.decorative) updateMedia(ctx, actor, row.id, { decorative: true, alt: null })
+  else if (maySetAlt && p.alt) updateMedia(ctx, actor, row.id, { alt: p.alt })
+  if (p.focal) updateMedia(ctx, actor, row.id, focalPixels(row, p.focal))
+}
+
+/** Record the row's alt, decorative and focal, then change them. The record is written first. */
+function stampImport(ctx: ServiceCtx, jobId: string, row: MediaRow, duplicate: boolean, p: ImportPayload, actor: ActingAs): ImportJobResult {
+  const result: ImportJobResult = { mediaId: row.id, duplicate, prior: priorOf(row) }
+  ctx.db.update(jobs).set({ result: result as Record<string, unknown> }).where(eq(jobs.id, jobId)).run()
+  applyImportMeta(ctx, actor, row, duplicate, p)
+  return result
+}
+
+function importWasCancelled(ctx: ServiceCtx, jobId: string): boolean {
+  const fresh = getJob(ctx, jobId)
+  return !fresh || (fresh.payload as unknown as ImportPayload).cancelled === true
+}
+
+function photoKind(kind: string): boolean {
+  return kind === 'image' || kind === 'svg'
+}
+
+type ImportWho = { actor: ActingAs; tokenId: string }
+
+function importOwner(ctx: ServiceCtx, tokenId: string): ImportWho | { skipped: string } {
+  const tok = tokenById(installOf(ctx), tokenId)
+  if (!tok || tok.status !== 'active' || decideTokenExpiry(ctx.now(), tok.expiresAt).expired) return { skipped: 'The token is no longer active, so the import was cancelled.' }
+  const owner = ctx.db.select().from(users).where(eq(users.id, tok.ownerUserId)).get()
+  if (!owner || owner.status !== 'active') return { skipped: 'The token owner is no longer active, so the import was cancelled.' }
+  const ownerActor = actorFor(ctx, owner.id)
+  if (!ownerActor) return { skipped: 'The token owner no longer has access to this site, so the import was cancelled.' }
+  return { actor: { ...ownerActor, agent: { tokenId: tok.id, tokenName: tok.name } }, tokenId: tok.id }
+}
+
+function responseFailure(res: Response): string | null {
+  if (res.status === 404 || res.status === 403 || res.status === 401 || res.status === 410) return `The address answered ${res.status}. Check it opens in a browser without signing in.`
+  if (!res.ok) return ''
+  const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+  if (type && !type.startsWith('image/') && type !== 'application/octet-stream') return `That address is not a photo (it is ${type}). Give the address of the image file itself, not the page it is on.`
+  return null
+}
+
+async function fetchImport(p: ImportPayload, deps: MediaImportDeps): Promise<{ failed: string } | { data: Buffer; finalUrl: string }> {
+  const allowPrivate = deps.allowPrivate ?? allowHttpEnv()
+  let fetched: Awaited<ReturnType<typeof followSafely>>
+  try {
+    fetched = await followSafely(p.url, { fetch: deps.fetch ?? fetch, resolve: deps.resolve ?? defaultResolver, allowPrivate, headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/svg+xml;q=0.8', 'user-agent': 'sitebuilder-media-import/1' } })
+  } catch (e) {
+    // A blocked or invalid destination will not get better by retrying. Network errors are retried by the queue.
+    if (e instanceof BlockedDestination || e instanceof AppError) return { failed: e.message }
+    throw e
+  }
+  const failure = responseFailure(fetched.res)
+  if (failure === '') throw new Error(`The address answered ${fetched.res.status}.`)
+  if (failure) return { failed: failure }
+  try {
+    return { data: await readCapped(fetched.res, MEDIA_MAX_BYTES), finalUrl: fetched.finalUrl }
+  } catch (e) {
+    return { failed: (e as Error).message }
+  }
+}
+
+async function saveImport(ctx: ServiceCtx, jobId: string, p: ImportPayload, who: ImportWho, body: { data: Buffer; finalUrl: string }, mediaDir?: string | (() => string)): Promise<ImportJobResult> {
+  const dir = importFolder(ctx, mediaDir)
+  let stamped: ImportJobResult | null = null
+  const up = await uploadMedia(ctx, who.actor, {
+    filename: filenameFrom(body.finalUrl, p.filename),
+    data: body.data,
+    mediaDir: dir,
+    hooks: {
+      // Re-read in the same transaction as the insert, so a cancel that landed during the fetch wins.
+      beforeWrite: () => {
+        if (importWasCancelled(ctx, jobId)) throw new MediaWriteAborted()
+      },
+      afterWrite: (row) => {
+        if (!photoKind(row.kind)) return
+        stamped = stampImport(ctx, jobId, row, false, p, who.actor)
+      },
+    },
+  })
+  if (up.media.kind === 'video') return { failed: 'That address is a video. Only photos can be imported by address.' }
+  if (up.media.kind === 'document' || up.media.kind === 'font') return { failed: 'That address is not a photo. Only photos can be imported by address.' }
+  const stored = up.duplicate ? stampDuplicate(ctx, jobId, up.media, p, who.actor) : stamped ?? { mediaId: up.media.id, duplicate: false, prior: priorOf(up.media) }
+  if (stored.cancelled) return stored
+  audit(ctx, who.actor, 'agent.media.imported', { type: 'media', id: stored.mediaId ?? up.media.id }, { tokenId: who.tokenId, host: new URL(body.finalUrl).host, duplicate: up.duplicate })
+  return stored
+}
+
+function stampDuplicate(ctx: ServiceCtx, jobId: string, row: MediaRow, p: ImportPayload, actor: ActingAs): ImportJobResult {
+  return inTx(ctx, () => {
+    if (importWasCancelled(ctx, jobId)) return { cancelled: true }
+    return stampImport(ctx, jobId, row, true, p, actor)
+  })
+}
+
+function asImportFailure(error: unknown): ImportJobResult | null {
+  if (error instanceof MediaWriteAborted) return { cancelled: true }
+  if (error instanceof AppError) return { failed: error.message }
+  return null
+}
+
 export function createMediaImportHandler(mediaDir?: string | (() => string), deps: MediaImportDeps = {}): JobHandler {
   return {
     async run(ctx, job) {
+      const done = (value: object): Record<string, unknown> => value as Record<string, unknown>
+      if (importWasCancelled(ctx, job.id)) return done({ cancelled: true })
       const p = job.payload as unknown as ImportPayload
-      const tok = tokenById(installOf(ctx), p.tokenId)
-      if (!tok || tok.status !== 'active' || decideTokenExpiry(ctx.now(), tok.expiresAt).expired) return { skipped: 'The token is no longer active, so the import was cancelled.' }
-      const owner = ctx.db.select().from(users).where(eq(users.id, tok.ownerUserId)).get()
-      if (!owner || owner.status !== 'active') return { skipped: 'The token owner is no longer active, so the import was cancelled.' }
-      const ownerActor = actorFor(ctx, owner.id)
-      if (!ownerActor) return { skipped: 'The token owner no longer has access to this site, so the import was cancelled.' }
-      const actor: ActingAs = { ...ownerActor, agent: { tokenId: tok.id, tokenName: tok.name } }
-      const allowPrivate = deps.allowPrivate ?? allowHttpEnv()
-      let fetched: Awaited<ReturnType<typeof followSafely>>
+      const who = importOwner(ctx, p.tokenId)
+      if ('skipped' in who) return done(who)
       try {
-        fetched = await followSafely(p.url, { fetch: deps.fetch ?? fetch, resolve: deps.resolve ?? defaultResolver, allowPrivate, headers: { accept: 'image/avif,image/webp,image/png,image/jpeg,image/svg+xml;q=0.8', 'user-agent': 'sitebuilder-media-import/1' } })
-      } catch (e) {
-        // A blocked or invalid destination will not get better by retrying. Network errors are retried by the queue.
-        if (e instanceof BlockedDestination || e instanceof AppError) return { failed: e.message }
-        throw e
-      }
-      const { res, finalUrl } = fetched
-      if (res.status === 404 || res.status === 403 || res.status === 401 || res.status === 410) return { failed: `The address answered ${res.status}. Check it opens in a browser without signing in.` }
-      if (!res.ok) throw new Error(`The address answered ${res.status}.`)
-      const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-      if (type && !type.startsWith('image/') && type !== 'application/octet-stream') return { failed: `That address is not a photo (it is ${type}). Give the address of the image file itself, not the page it is on.` }
-      let data: Buffer
-      try {
-        data = await readCapped(res, MEDIA_MAX_BYTES)
-      } catch (e) {
-        return { failed: (e as Error).message }
-      }
-      try {
-        const dir = importFolder(ctx, mediaDir)
-        const up = await uploadMedia(ctx, actor, { filename: filenameFrom(finalUrl, p.filename), data, mediaDir: dir })
-        if (up.media.kind === 'video') return { failed: 'That address is a video. Only photos can be imported by address.' }
-        if (up.media.kind === 'document' || up.media.kind === 'font') return { failed: 'That address is not a photo. Only photos can be imported by address.' }
-        const needsAlt = !up.duplicate || (!up.media.alt && !up.media.decorative)
-        if (needsAlt) updateMedia(ctx, actor, up.media.id, p.decorative ? { decorative: true, alt: null } : { alt: p.alt })
-        if (p.focal) updateMedia(ctx, actor, up.media.id, focalPixels(up.media, p.focal))
-        audit(ctx, actor, 'agent.media.imported', { type: 'media', id: up.media.id }, { tokenId: tok.id, host: new URL(finalUrl).host, duplicate: up.duplicate })
-        return { mediaId: up.media.id, duplicate: up.duplicate }
-      } catch (e) {
-        if (e instanceof AppError) return { failed: e.message }
-        throw e
+        const body = await fetchImport(p, deps)
+        if ('failed' in body) return done(body)
+        return done(await saveImport(ctx, job.id, p, who, body, mediaDir))
+      } catch (error) {
+        const failed = asImportFailure(error)
+        if (failed) return done(failed)
+        throw error
       }
     },
   }

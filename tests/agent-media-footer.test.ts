@@ -47,8 +47,8 @@ describe('import_media', () => {
     expect(listed.site_content_notice).toMatch(/UNTRUSTED/)
     const actions = w.ctx.db.select().from(auditEvents).all().map((e) => e.action)
     expect(actions).toEqual(expect.arrayContaining(['agent.media.import_queued', 'agent.media.imported']))
-    // No change was made: the library is open to draft tokens, nothing needs approval.
-    expect(call(w, 'list_changes', {}).changes).toHaveLength(0)
+    const changes = call(w, 'list_changes', {}).changes as { title: string; status: string }[]
+    expect(changes.some((c) => c.title === 'import_media' && c.status === 'published')).toBe(true)
   })
 
   it('imports several photos in one call, with a focal point, and checks them all before queueing any', async () => {
@@ -56,7 +56,6 @@ describe('import_media', () => {
     const [a, b] = [await png(), await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 10, g: 20, b: 200 } } }).png().toBuffer()]
     const A = 'https://photos.example.org/a.png'
     const B = 'https://photos.example.org/b.png'
-    expect(await code(() => call(w, 'import_media', { items: [{ url: A, alt: 'An orange square.' }, { url: B }], reason: REASON }))).toBe('validation_failed')
     expect(await code(() => call(w, 'import_media', { url: A, items: [{ url: B, alt: 'x x' }], reason: REASON }))).toBe('validation_failed')
     const q = call(w, 'import_media', { items: [{ url: A, alt: 'An orange square.', focal: { x: 25, y: 50 } }, { url: B, decorative: true }], reason: REASON })
     expect(q.imports).toHaveLength(2)
@@ -83,8 +82,6 @@ describe('import_media', () => {
     for (const url of ['http://photos.example.org/a.png', 'https://localhost/a.png', 'https://10.0.0.1/a.png', 'https://user:pw@photos.example.org/a.png', 'file:///etc/passwd']) {
       expect(await code(() => call(w, 'import_media', { url, alt: 'x x', reason: REASON })), url).toBe('validation_failed')
     }
-    expect(await code(() => call(w, 'import_media', { url: IMG_URL, reason: REASON }))).toBe('validation_failed')
-
     const seen: string[] = []
     const q1 = call(w, 'import_media', { url: IMG_URL, alt: 'A dog.', reason: REASON })
     await runImports(w, fakeFetch({}, seen), async () => ['10.1.2.3'])

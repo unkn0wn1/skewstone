@@ -5446,7 +5446,7 @@
       "post": {
         "operationId": "import_media",
         "summary": "Import photos into the media library from public addresses, one or up to 25 per call (runs in the background).",
-        "description": "Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it with your alt text and optional focal point. A photo already in the library comes back instead of a copy.\nUse when: The person gave you addresses of photos to use.\nNot when: It is already in the library: list_media. Nobody gave you the photo: do not import photos you have no right to use. It is a video.\nFirst: Make sure the person has the right to use the photo. Alt text describing what is visible, or decorative: true.\nEffect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `import_id`, `status` (\"queued\") and `next_steps`; with `items`, `imports[]` (each `url`, `import_id`) instead of `import_id`. Then call get_media_import.\nErrors: validation_failed: The address is not public https, has a user name or password in it, or points inside a private network; or alt text is missing. Fix and call again. rate_limited: Fifty imports are already waiting for this token. Wait for them with get_media_import.\nExample: {\"url\":\"https://example.org/photos/rescued-dog.jpg\",\"alt\":\"A brown street dog with a bandaged leg resting on a blanket.\",\"reason\":\"The owner sent this photo for the new Our Animals page.\"}",
+        "description": "Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.\nUse when: The person gave you addresses of photos to use.\nNot when: It is already in the library: list_media. Nobody gave you the photo: do not import photos you have no right to use. It is a video.\nFirst: Make sure the person has the right to use the photo.\nEffect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo. Undo cancels an import that has not finished, bins a photo this call added, and puts back the previous alt text, decorative flag and focal point when this call reused a photo already in the library.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `import_id`, `status` (\"queued\") and `next_steps`; with `items`, `imports[]` (each `url`, `import_id`) instead of `import_id`. Then call get_media_import.\nErrors: validation_failed: The address is not public https, has a user name or password in it, or points inside a private network. Fix and call again. rate_limited: Fifty imports are already waiting for this token. Wait for them with get_media_import.\nExample: {\"url\":\"https://example.org/photos/rescued-dog.jpg\",\"alt\":\"A brown street dog with a bandaged leg resting on a blanket.\",\"reason\":\"The owner sent this photo for the new Our Animals page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5517,7 +5517,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 250,
-                    "description": "What the photo shows, for people who cannot see it, in one plain sentence (up to 250 characters). Describe only what is visible. Required unless decorative is true.",
+                    "description": "What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.",
                     "examples": [
                       "A brown street dog with a bandaged leg resting on a blanket."
                     ]
@@ -5562,7 +5562,7 @@
                     ]
                   },
                   "items": {
-                    "description": "Up to 25 photos, each { url, alt or decorative, filename?, focal? }. Instead of url.",
+                    "description": "Up to 25 photos, each { url, alt?, decorative?, filename?, focal? }. Instead of url. Alt text can be sent now or added later with set_alt_text.",
                     "minItems": 1,
                     "maxItems": 25,
                     "type": "array",
@@ -5578,7 +5578,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 250,
-                          "description": "What the photo shows. Required unless decorative."
+                          "description": "What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it."
                         },
                         "decorative": {
                           "type": "boolean"
@@ -5969,7 +5969,7 @@
       "get": {
         "operationId": "get_media_import",
         "summary": "See whether a photo import has finished, and get its media_id.",
-        "description": "See whether a photo import has finished, and get its media_id. Returns the state of an import you started: \"queued\", \"running\", \"retrying\", \"done\" (with the photo, its media_id and use_in_props) or \"failed\" (with the reason in plain words). You can only see your own imports.\nUse when: After import_media, every few seconds until it is done or failed.\nNot when: To find photos already in the library: use list_media.\nFirst: import_media, for the import_id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.\nExample: {\"import_id\":\"job_01K\"}",
+        "description": "See whether a photo import has finished, and get its media_id. Returns the state of an import you started: \"queued\", \"running\", \"retrying\", \"done\" (with the photo, its media_id and use_in_props), \"cancelled\" (nothing was stored) or \"failed\" (with the reason in plain words). You can only see your own imports.\nUse when: After import_media, every few seconds until it is done or failed.\nNot when: To find photos already in the library: use list_media.\nFirst: import_media, for the import_id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `status`, and when done `media` (as in list_media) and `duplicate`; when failed or cancelled `error`.\nExample: {\"import_id\":\"job_01K\"}",
         "tags": [
           "Read"
         ],
@@ -5980,7 +5980,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.",
+            "description": "`status`, and when done `media` (as in list_media) and `duplicate`; when failed or cancelled `error`.",
             "content": {
               "application/json": {
                 "schema": {
