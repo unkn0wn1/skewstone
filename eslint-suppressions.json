@@ -58,11 +58,6 @@
       "count": 2
     }
   },
-  "app/utils/page-actions.ts": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
   "app/utils/page-editor.ts": {
     "max-lines": {
       "count": 1

@@ -2,6 +2,13 @@ import type { Action } from './roles'
 
 export type Capabilities = readonly Action[]
 
+export interface PageAffordances {
+  takeOffline: boolean
+  delete: boolean
+  /** Set when Delete is shown and not available yet. */
+  deleteHint: string | null
+}
+
 export function holds(caps: Capabilities, action: Action): boolean {
   return caps.includes(action)
 }

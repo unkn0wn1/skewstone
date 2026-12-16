@@ -2,13 +2,11 @@
 // Take offline and Delete for one page. Both ask first (a plain confirm, no approval). Delete moves the page to the
 // bin, where it can be restored (/pages/bin). The API decides whether a page may be deleted (offline, not a system
 // page, nothing inside it, nothing linking to it) and says why in plain words.
-import { pageActions, type PageActionFacts } from '../../utils/page-actions'
+import type { PageAffordances } from '#shared/capabilities'
 
-const props = defineProps<{ pageId: string; title: string; page: PageActionFacts }>()
+const props = defineProps<{ pageId: string; title: string; affordances: PageAffordances }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const { user } = useSession()
-const actions = computed(() => pageActions(user.value, props.page))
 const { confirming, busy, error, takeOffline, deletePage } = usePageActions(
   () => props.pageId,
   () => emit('changed'),
@@ -17,9 +15,9 @@ const { confirming, busy, error, takeOffline, deletePage } = usePageActions(
 </script>
 
 <template>
-  <div v-if="actions.takeOffline || actions.delete || actions.deleteHint" class="inline-flex items-center gap-2">
-    <FwbButton v-if="actions.takeOffline" size="sm" color="light" data-testid="page-take-offline" @click="confirming = 'offline'">Take offline</FwbButton>
-    <FwbButton v-if="actions.delete || actions.deleteHint" size="sm" color="light" :disabled="!actions.delete" :title="actions.deleteHint ?? undefined" data-testid="page-delete" @click="confirming = 'delete'">Delete</FwbButton>
+  <div v-if="affordances.takeOffline || affordances.delete || affordances.deleteHint" class="inline-flex items-center gap-2">
+    <FwbButton v-if="affordances.takeOffline" size="sm" color="light" data-testid="page-take-offline" @click="confirming = 'offline'">Take offline</FwbButton>
+    <FwbButton v-if="affordances.delete || affordances.deleteHint" size="sm" color="light" :disabled="!affordances.delete" :title="affordances.deleteHint ?? undefined" data-testid="page-delete" @click="confirming = 'delete'">Delete</FwbButton>
     <span v-if="error" class="max-w-xs text-sm text-red-700 dark:text-red-300" role="alert" data-testid="page-action-error">{{ error }}</span>
 
     <BuilderSimpleModal v-if="confirming === 'offline'" title="Take this page offline?" @close="confirming = null">
