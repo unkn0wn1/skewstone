@@ -1,8 +1,55 @@
-// What the page editor may offer. The same checks binPage and unpublishPage enforce, plus the
-// screen rule that a live page shows Delete disabled until it is offline.
-import { can, type Actor } from '../../../shared/roles'
-import type { PageAffordances } from '../../../shared/capabilities'
+import type { PageAffordances, UserAffordances } from '../../../shared/capabilities'
+import { atLeast, can, effectiveRole, ROLES, type Actor, type Role } from '../../../shared/roles'
 import type { WorkflowState } from '../../../shared/workflow'
+
+export interface UserAffordanceRow {
+  id: string
+  role: Role
+  isOperator: boolean
+  status: string
+  totpEnabled: boolean
+}
+
+type ActorLike = Pick<Actor, 'id' | 'role' | 'isOperator'>
+
+function managesUsers(actor: ActorLike): boolean {
+  return can(actor, 'users.manage')
+}
+
+function mayChangeRole(actor: ActorLike, row: UserAffordanceRow): boolean {
+  if (!managesUsers(actor) || actor.id === row.id || row.isOperator) return false
+  return ROLES.some((role) => role !== row.role && atLeast(effectiveRole(actor), role))
+}
+
+// principalOnSite is null once the identity is not active, and reset_user_totp then skips the ceiling.
+function ceilingBlocksReset(actor: ActorLike, row: UserAffordanceRow): boolean {
+  if (row.status !== 'active') return false
+  if (row.isOperator && !actor.isOperator) return true
+  return !actor.isOperator && !atLeast(effectiveRole(actor), row.role)
+}
+
+function mayResetTotp(actor: ActorLike, row: UserAffordanceRow): boolean {
+  return managesUsers(actor) && actor.id !== row.id && row.totpEnabled && !ceilingBlocksReset(actor, row)
+}
+
+// updateUser refuses deactivating the last identity that is still an active operator.
+function mayDeactivate(actor: ActorLike, row: UserAffordanceRow, activeOperators: number): boolean {
+  if (!managesUsers(actor) || actor.id === row.id || row.status !== 'active') return false
+  return !(row.isOperator && activeOperators < 2)
+}
+
+export function userAffordances(actor: ActorLike, row: UserAffordanceRow & { activeOperators: number }): UserAffordances {
+  return {
+    changeRole: mayChangeRole(actor, row),
+    resetTotp: mayResetTotp(actor, row),
+    deactivate: mayDeactivate(actor, row, row.activeOperators),
+  }
+}
+
+/** activeOperators: active operators across the install, the count updateUser's last-operator guard uses. */
+export function withUserAffordances<T extends UserAffordanceRow>(actor: ActorLike, items: readonly T[], activeOperators: number): Array<T & { affordances: UserAffordances }> {
+  return items.map((item) => ({ ...item, affordances: userAffordances(actor, { ...item, activeOperators }) }))
+}
 
 export interface PageAffordancePage {
   workflowState: WorkflowState

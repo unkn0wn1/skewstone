@@ -9,6 +9,7 @@ import { getSettings, updateSettings } from '../settings'
 import { getSiteVoice, saveSiteVoice } from '../site-voice'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
+import { withUserAffordances } from '../policy/affordances'
 import { writeSecret, listUsers, inviteAndNotify } from '../site-admin'
 import { updateUser } from '../users'
 import { sendTestEmail } from '../email'
@@ -184,7 +185,10 @@ export const GuiAdmin = {
     return { ok: true as const }
   },
   disconnectXai: (ctx: ServiceCtx, principal: Principal) => disconnectXaiOauth(ctx, principal.actor),
-  listUsers: (ctx: ServiceCtx, principal: Principal) => listUsers(ctx, principal.actor),
+  listUsers: (ctx: ServiceCtx, principal: Principal) => {
+    const listed = listUsers(ctx, principal.actor)
+    return { items: withUserAffordances(principal.actor, listed.items, (installOf(ctx).prepare("SELECT COUNT(*) AS n FROM identities WHERE platform_operator = 1 AND status = 'active'").get() as { n: number }).n) }
+  },
   inviteUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.inviteUser>) =>
     inviteAndNotify(ctx, principal.actor, input),
   updateUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateUser>) => {

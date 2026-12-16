@@ -7,7 +7,6 @@ import AiAccess from '../../components/users/AiAccess.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const { user: me } = useSession()
 const capabilities = useCapabilities()
 const {
   loading, error, saved, items, inviting, inviteName, inviteEmail, inviteRole, inviteLink,
@@ -101,7 +100,7 @@ const aiFor = ref<UserItem | null>(null)
               class="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm"
               :aria-label="`Role for ${item.name}`"
               :value="item.role"
-              :disabled="item.id === me?.id || item.isOperator"
+              :disabled="!item.affordances.changeRole"
               @change="changeRole(item, ($event.target as HTMLSelectElement).value)"
             >
               <option v-if="item.role === 'none'" value="none">No site role (operator)</option>
@@ -124,10 +123,10 @@ const aiFor = ref<UserItem | null>(null)
           </FwbTableCell>
           <FwbTableCell>{{ item.lastLoginAt ? timeAgo(item.lastLoginAt) : 'Never' }}</FwbTableCell>
           <FwbTableCell>
-            <FwbButton v-if="item.totpEnabled && item.id !== me?.id" color="light" size="sm" class="mr-2" @click="resetTotp(item)">Reset two-factor</FwbButton>
+            <FwbButton v-if="item.affordances.resetTotp" color="light" size="sm" class="mr-2" @click="resetTotp(item)">Reset two-factor</FwbButton>
             <FwbButton color="light" size="sm" class="mr-2" data-testid="ai-access-open" @click="aiFor = aiFor?.id === item.id ? null : item">AI access</FwbButton>
             <FwbButton
-              v-if="item.status === 'active' && item.id !== me?.id"
+              v-if="item.affordances.deactivate"
               color="light"
               size="sm"
               @click="setStatus(item, 'deactivated')"

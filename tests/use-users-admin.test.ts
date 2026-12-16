@@ -19,6 +19,7 @@ function user(over: Partial<UserItem> = {}): UserItem {
     isOperator: false,
     status: 'active',
     lastLoginAt: null,
+    affordances: { changeRole: true, resetTotp: false, deactivate: true },
     ...over,
   }
 }
@@ -401,21 +402,26 @@ describe('useUsersAdmin', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/users/usr_1', { method: 'PATCH', body: { status: 'deactivated' } })
 
+    const deactivated = { ...person, status: 'deactivated' as const }
+    apiMock.mockResolvedValueOnce({ items: [deactivated] })
     resolvePatch({})
     await pending
-    expect(person.status).toBe('deactivated')
-    expect(screen.items.value).toEqual([person])
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/users')
+    expect(screen.items.value).toEqual([deactivated])
+    expect(screen.loading.value).toBe(false)
     expect(screen.saved.value).toBe('Ada is deactivated.')
     expect(screen.error.value).toBe('')
-    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(apiMock).toHaveBeenCalledTimes(2)
 
     apiMock.mockResolvedValueOnce({})
+    apiMock.mockResolvedValueOnce({ items: [person] })
     await screen.setStatus(person, 'active')
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/users/usr_1', { method: 'PATCH', body: { status: 'active' } })
-    expect(person.status).toBe('active')
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/users/usr_1', { method: 'PATCH', body: { status: 'active' } })
+    expect(apiMock).toHaveBeenNthCalledWith(4, '/users')
+    expect(screen.items.value).toEqual([person])
     expect(screen.saved.value).toBe('Ada can sign in again.')
     expect(screen.error.value).toBe('')
-    expect(apiMock).toHaveBeenCalledTimes(2)
+    expect(apiMock).toHaveBeenCalledTimes(4)
   })
 
   it('shows the server message when a status change fails, and a plain line for anything else', async () => {
