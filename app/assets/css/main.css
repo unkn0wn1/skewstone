@@ -175,3 +175,26 @@ html.dark .sb-status-published-changes {
 @media (width >= 64rem) {
   .sb-page { padding: 2.5rem 2.5rem 4rem; }
 }
+
+@layer theme {
+  /* Dark mode checkboxes. Flowbite paints every box white and a checked box currentColor, which in dark mode is the
+     near-white text colour, with a white tick. Flowbite sets the checked colours with !important inside a cascade layer, and
+     a layered !important beats an unlayered one, so these sit in the earliest layer, theme, where !important wins. */
+  html.dark input[type='checkbox'] {
+    background-color: var(--color-builder-wash) !important;
+    border-color: var(--color-builder-muted) !important;
+  }
+  html.dark input[type='checkbox']:checked,
+  html.dark input[type='checkbox']:indeterminate {
+    background-color: #2563eb !important;
+    border-color: #60a5fa !important;
+  }
+  html.dark input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--color-builder-accent) !important;
+    outline-offset: 2px;
+  }
+  html.dark input[type='checkbox']:disabled {
+    opacity: 0.45 !important; /* preflight sets input opacity: 1 in the base layer */
+    border-style: dashed !important;
+  }
+}
