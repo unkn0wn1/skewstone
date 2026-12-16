@@ -16,3 +16,9 @@ export function holds(caps: Capabilities, action: Action): boolean {
 export function holdsAny(caps: Capabilities, actions: readonly Action[]): boolean {
   return actions.some((action) => holds(caps, action))
 }
+
+export interface UserAffordances {
+  changeRole: boolean
+  resetTotp: boolean
+  deactivate: boolean
+}

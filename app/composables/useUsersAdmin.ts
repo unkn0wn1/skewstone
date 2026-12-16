@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
+import type { UserAffordances } from '#shared/capabilities'
 import type { Role } from '#shared/roles'
 
 export interface UserItem {
@@ -11,6 +12,7 @@ export interface UserItem {
   status: 'active' | 'deactivated'
   lastLoginAt: string | null
   totpEnabled?: boolean
+  affordances: UserAffordances
 }
 
 function fail(err: unknown, fallback: string): string {
@@ -36,8 +38,8 @@ export function useUsersAdmin() {
   const inviteRole = ref<Role>('editor')
   const inviteLink = ref('')
 
-  async function load() {
-    loading.value = true
+  async function load(quiet = false) {
+    if (!quiet) loading.value = true
     error.value = ''
     try {
       items.value = (await api<{ items: UserItem[] }>('/users')).items
@@ -90,13 +92,14 @@ export function useUsersAdmin() {
 
   const setStatus = (item: UserItem, status: 'active' | 'deactivated') => act(async () => {
     await api(`/users/${item.id}`, { method: 'PATCH', body: { status } })
-    item.status = status
+    await load(true)
     saved.value = status === 'deactivated' ? `${item.name} is deactivated.` : `${item.name} can sign in again.`
   }, 'Could not update that account.')
 
   const resetTotp = (item: UserItem) => act(async () => {
     await api(`/users/${item.id}/totp/reset`, { method: 'POST', body: {} })
     item.totpEnabled = false
+    item.affordances = { ...item.affordances, resetTotp: false }
     saved.value = `Two-factor sign-in is off for ${item.name}.`
   }, 'Could not reset two-factor sign-in.')
 
