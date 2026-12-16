@@ -4,11 +4,6 @@
       "count": 12
     }
   },
-  "app/components/editor/EditorWorkspace.vue": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/components/editor/InspectorPanel.vue": {
     "no-restricted-syntax": {
       "count": 1
