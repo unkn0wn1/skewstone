@@ -176,7 +176,7 @@ describe('media over HTTP', () => {
     expect(bad.body.results[0].status).toBe('failed')
     expect(bad.body.results[0].error).toMatch(/JPEG|image|supported/i)
 
-    expect((await editor.patch(`/media/${mediaId}`, { alt: 'A greener field', reason: 'Saved alt text in the media library' })).body.media.alt).toBe('A greener field')
+    expect((await editor.post(`/media/${mediaId}/alt`, { alt: 'A greener field', reason: 'Saved alt text in the media library' })).body.media.alt).toBe('A greener field')
   })
 })
 

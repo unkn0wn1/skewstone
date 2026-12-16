@@ -28,7 +28,7 @@ test('take a live page offline, delete it to the bin, and restore it', async ({ 
   const slug = `bin-me-${stamp}`
   const created = await api(page, 'POST', '/pages', { title, template: 'standard', slug })
   const id = String(created.page.id)
-  await api(page, 'POST', `/pages/${id}/ops`, { base_revision: created.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Hello', attribution: 'A volunteer' } } }] })
+  await api(page, 'POST', '/gui/pages/ops', { page_id: id, base_revision: created.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Hello', attribution: 'A volunteer' } } }] })
   const published = await api(page, 'POST', `/pages/${id}/publish`, {})
   await expect.poll(async () => String((await api(page, 'GET', `/jobs/${published.jobId}`)).state), { timeout: 60_000 }).toBe('done')
 

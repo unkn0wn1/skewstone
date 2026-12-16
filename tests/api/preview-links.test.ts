@@ -21,7 +21,7 @@ const asPreviewHost = (path: string, init: RequestInit = {}) => fetch(`${server.
 describe('preview links over HTTP', () => {
   it('are off until an admin turns them on, then share a pinned draft and end on request', async () => {
     const page = (await admin.post('/pages', { title: 'Embargoed appeal', template: 'standard' })).body.page
-    await admin.post(`/pages/${page.id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Not public until Monday.') } } }] })
+    await admin.post('/gui/pages/ops', { page_id: page.id, base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Not public until Monday.') } } }] })
 
     const off = await admin.post('/preview-links', { subject_type: 'page', subject_id: page.id })
     expect(off.status).toBe(409)
@@ -62,7 +62,7 @@ describe('preview links over HTTP', () => {
 
   it('an admin can end every link at once', async () => {
     const page = (await admin.post('/pages', { title: 'Another draft', template: 'standard' })).body.page
-    await admin.post(`/pages/${page.id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Draft words.') } } }] })
+    await admin.post('/gui/pages/ops', { page_id: page.id, base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Draft words.') } } }] })
     const a = (await admin.post('/preview-links', { subject_type: 'page', subject_id: page.id })).body.url as string
     const all = await admin.post('/preview-links/revoke-all', {})
     expect(all.body.revoked).toBeGreaterThanOrEqual(1)

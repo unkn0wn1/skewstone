@@ -14,6 +14,7 @@ let publisher: Client
 let editor: Client
 let secret = ''
 let pageId = ''
+let sitePartId = ''
 
 function sessionCookie(client: Client): string {
   return (client as unknown as { cookie: string }).cookie
@@ -61,6 +62,9 @@ beforeAll(async () => {
   const created = await publisher.post('/pages', { title: 'Router page', template: 'standard' })
   if (created.status !== 200) throw new Error(`page: ${created.status} ${JSON.stringify(created.body)}`)
   pageId = created.body.page.id as string
+  const parts = await editor.get('/site-parts')
+  if (parts.status !== 200) throw new Error(`site parts: ${parts.status} ${JSON.stringify(parts.body)}`)
+  sitePartId = (parts.body.items as { id: string }[])[0]!.id
 }, 120_000)
 
 afterAll(async () => {
@@ -204,6 +208,14 @@ describe('roles through the generated routes', () => {
     },
     { name: 'set_alt_text', run: (client) => client.post('/media/med_missing/alt', { alt: 'A brown dog.', reason: 'Set the alt text.' }) },
     { name: 'delete_media', run: (client) => client.post('/manage/media/delete', { media_id: 'med_missing', reason: 'Bin the unused photo.' }) },
+    {
+      name: 'edit_site_part',
+      run: (client) => client.post(`/site-parts/${sitePartId}/ops`, {
+        base_revision: 0,
+        ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }],
+        reason: 'Saved the menu in the site-part editor',
+      }),
+    },
   ]
 
   it('agrees with can() for each right the served ops declare', async () => {

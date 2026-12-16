@@ -39,7 +39,7 @@ beforeAll(async () => {
   expect((await admin.patch('/settings', { previewLinks: { enabled: false } })).status).toBe(200)
   const created = await admin.post('/pages', { title: 'Partners', template: 'standard' })
   pageId = created.body.page.id
-  const e = await admin.post(`/pages/${pageId}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'set_seo', description: 'Our partners' }, { op: 'add_block', block: { type: 'RichText', props: { content: para('our partner') } } }] })
+  const e = await admin.post('/gui/pages/ops', { page_id: pageId, base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'set_seo', description: 'Our partners' }, { op: 'add_block', block: { type: 'RichText', props: { content: para('our partner') } } }] })
   expect(e.status).toBe(200)
   const sub = await admin.post(`/pages/${pageId}/publish`, {})
   const ok = sub
@@ -160,7 +160,7 @@ describe('removing a section that has custom CSS', () => {
     const created = await admin.post('/pages', { title: 'Styled note', template: 'standard' })
     const id = created.body.page.id as string
     const sheet = 'a { color: #123456 }'
-    const added = await admin.post(`/pages/${id}/ops`, {
+    const added = await admin.post('/gui/pages/ops', { page_id: id,
       base_revision: 0, reason: 'Autosaved in the page editor',
       ops: [
         { op: 'set_seo', description: 'A styled note' },
@@ -170,7 +170,7 @@ describe('removing a section that has custom CSS', () => {
     })
     expect(added.status).toBe(200)
     const quoteId = added.body.doc.blocks.find((b: { type: string }) => b.type === 'Quote').id as string
-    const styled = await admin.post(`/pages/${id}/ops`, { base_revision: added.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_block_css', blockId: quoteId, css: sheet }] })
+    const styled = await admin.post('/gui/pages/ops', { page_id: id, base_revision: added.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_block_css', blockId: quoteId, css: sheet }] })
     expect(styled.status).toBe(200)
     const sub = await admin.post(`/pages/${id}/publish`, {})
     const ok = sub

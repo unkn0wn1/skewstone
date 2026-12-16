@@ -5,7 +5,7 @@
 ## Conventions
 
 - Base path **`/api/v1`**. JSON in and out, UTF-8. On a multisite install ([16-operations.md](16-operations.md#multisite)) every route except sign-in, sign-out, invite, password and the site list is also under **`/api/v1/s/<slug>/`** for another site (for example `/api/v1/s/harbour/pages`); `/api/v1` alone is the first site. A site the person is not a member of answers 404. The agent gateway picks its site the same way: `/agent/s/<slug>/mcp` and `/agent/s/<slug>/v1/…`, the first site included (the un-prefixed `/agent/…` answers 410 with the address to use). One AI token works on every site its person can open, with their role there, unless it is limited to some sites (`siteIds`); see [ADR 0031](decisions/0031-person-scoped-tokens.md).
-- **Auth:** a session cookie (`sb_session`, `HttpOnly`, `Secure`, `SameSite=Strict`). No tokens in local storage.
+- **Auth:** a session cookie (`sb_session`, `HttpOnly`, `Secure`, `SameSite=Strict`). No tokens in local storage. An `Authorization: Bearer` header on `/api/v1` is refused; API tokens use the `/agent` door. `GET /openapi.json` (signed in) is the operation list for this door.
 - **CSRF:** cookies are `SameSite=Strict`, and every request that changes something must have an `Origin` header matching the builder's own origin.
 - **Validation:** Zod on the op's input inside `invoke` (routes do not re-implement domain checks).
 - **Permissions:** `can()` inside `invoke` for every principal. The GUI hiding a button is never the protection. **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate publish permission, so whoever may edit a thing may publish it, and a human, the assistant and an agent token are all checked by the same core with the user's own rights. Custom CSS on a section follows `page.edit` (whoever can edit the section can write its CSS). Site-wide CSS is a field of the brand and follows `brand.edit` (Editor and up).
@@ -77,9 +77,9 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `GET /pages` | Editor+ | List with `search`, `state`, `template`, `parentId` |
 | `POST /pages` | Editor+ | Create a page: `{ title, template, parentId?, slug? }`. Returns the page with an empty draft built from the template's starting sections |
 | `GET /pages/:id` | Editor+ | Page row, current draft document, `draftRevision`, live version id, current review |
-| `POST /pages/:id/ops` | Editor+ | Apply operations: `{ base_revision, ops: [...], reason }`. Returns `{ revision, doc, opIds }`, or `409 conflict` |
-| `GET /pages/:id/ops` | Editor+ | Operation log since a revision: `?since=` (for catching up after a conflict) |
-| `POST /pages/:id/undo` | Editor+ | Undo one operation: `{ op_id, reason }`. Undoing an undo puts the change back |
+| `POST /gui/pages/ops` | Editor+ | Apply operations: `{ page_id, base_revision, ops, reason }`. Returns `{ revision, doc, opIds }`, or `409 conflict` |
+| `GET /gui/pages/ops` | Editor+ | Operation log since a revision: `?page_id=&since=` (for catching up after a conflict) |
+| `POST /gui/pages/undo` | Editor+ | Undo one operation: `{ page_id, op_id, reason }`. Undoing an undo puts the change back |
 | `POST /pages/:id/checkpoint` | Editor+ | Seal the current draft as a named version: `{ summary }` |
 | `GET /pages/:id/versions` | Editor+ | Version history (sealed versions and the latest autosave) |
 | `GET /pages/:id/versions/:versionId` | Editor+ | One version's document (migrated forward) |
@@ -114,9 +114,10 @@ Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-part
 | `POST /media` | Editor+ | Upload one file (multipart): `file`, `reason`, and optional `alt`, `decorative`, `focal` (`focal` is JSON `{x, y}` percent). Returns `uploaded`, `failed`, `results` and `next_steps`. A photo is `processing` until renditions finish |
 | `GET /media/:id` | Editor+ | Details, renditions, crops, where it is used |
 | `GET /media/:id/files/:name` | Editor+ | One rendition, for previews in the builder |
-| `PATCH /media/:id` | Editor+ | Alt text, decorative flag, focal point |
-| `POST /media/:id/crops` | Editor+ | Approve a crop: `{ ratio, rect, reason }` |
-| `DELETE /media/:id` | Editor+ | Bin: `{ reason }`. Refused while in use on a live page |
+| `POST /media/:id/alt` | Editor+ | Alt text: `{ alt?, decorative?, reason }` |
+| `POST /media/:id/focal-point` | Editor+ | Focal point, in percent: `{ focal, reason }` |
+| `POST /media/:id/crop` | Editor+ | Approve a crop: `{ ratio, rect, reason }` |
+| `POST /manage/media/delete` | Editor+ | Bin: `{ media_id, reason }`. Refused while in use on a live page |
 | `GET /embeds` | Publisher+ | Registered forms and embeds, plus `allowedProviders`, `embedHosts` and `embedAnyHost` |
 | `POST /embeds` | Editor+ | Register one. When `allowedEmbedProviders` is set, the provider must be on it. A generic iframe host must be in `choices.embedHosts` unless `choices.embedAnyHost` is on |
 | `DELETE /embeds/:id` | Editor+ | Archive. Already published pages keep it until the next publish |

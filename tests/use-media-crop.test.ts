@@ -163,7 +163,7 @@ describe('useMediaCrop', () => {
     expect(screen.details.value).toEqual(field)
     expect(onApproved).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1/crops', {
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/crop', {
       method: 'POST',
       body: { ratio: '16:9', rect: rect(), reason: 'Approved the 16:9 crop in the media library' },
     })
@@ -184,7 +184,7 @@ describe('useMediaCrop', () => {
     apiMock.mockRejectedValueOnce(new ApiError(422, 'invalid', 'That crop is outside the photo.'))
     await screen.approve()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1/crops', {
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/crop', {
       method: 'POST',
       body: { ratio: '16:9', rect: rect(), reason: 'Approved the 16:9 crop in the media library' },
     })
@@ -221,7 +221,7 @@ describe('useMediaCrop', () => {
     apiMock.mockResolvedValueOnce({ cropId: 'crp_9' })
     await screen.approve()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9/crops', {
+    expect(apiMock).toHaveBeenCalledWith('/media/med_9/crop', {
       method: 'POST',
       body: { ratio: '4:3', rect: next, reason: 'Approved the 4:3 crop in the media library' },
     })

@@ -246,7 +246,7 @@ describe('useMediaItemPanel', () => {
     expect(onUpdated).not.toHaveBeenCalled()
     expect(onBinned).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/alt', { method: 'POST', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
 
     resolveSave({ media: { alt: 'Shore line' } })
     await pending
@@ -261,7 +261,7 @@ describe('useMediaItemPanel', () => {
     screen.alt.value = '   '
     apiMock.mockResolvedValueOnce({ media: { alt: null } })
     await screen.saveAlt()
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1', { method: 'PATCH', body: { decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1/alt', { method: 'POST', body: { decorative: false, reason: 'Saved alt text in the media library' } })
     expect(screen.details.value?.media.alt).toBeNull()
     expect(screen.details.value?.media.filename).toBe('med_1.jpg')
 
@@ -269,14 +269,14 @@ describe('useMediaItemPanel', () => {
     screen.decorative.value = true
     apiMock.mockResolvedValueOnce({ media: { alt: null, decorative: true } })
     await screen.saveAlt()
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/media/med_1', { method: 'PATCH', body: { decorative: true, reason: 'Marked as decorative in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/media/med_1/alt', { method: 'POST', body: { decorative: true, reason: 'Marked as decorative in the media library' } })
     expect(screen.details.value?.media.decorative).toBe(true)
     expect(onUpdated).toHaveBeenCalledTimes(3)
 
     const focused = photo('med_1', { focalX: 197, focalY: 73 })
     apiMock.mockResolvedValueOnce({ media: { media_id: 'med_1', focal: { x: 12.3, y: 8.1 } } }).mockResolvedValueOnce(focused)
     await screen.saveFocal(12.34, 8.06)
-    expect(apiMock).toHaveBeenNthCalledWith(4, '/media/med_1', { method: 'PATCH', body: { focal: { x: 12.3, y: 8.1 }, reason: 'Set the focal point in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(4, '/media/med_1/focal-point', { method: 'POST', body: { focal: { x: 12.3, y: 8.1 }, reason: 'Set the focal point in the media library' } })
     expect(apiMock).toHaveBeenNthCalledWith(5, '/media/med_1')
     expect(screen.details.value).toEqual(focused)
     expect(screen.details.value?.media.focalX).toBe(197)
@@ -298,7 +298,7 @@ describe('useMediaItemPanel', () => {
       .mockResolvedValueOnce({ media: { media_id: 'med_1', alt: 'Shore line', decorative: false, status: 'ready' } })
       .mockResolvedValueOnce(saved)
     await screen.saveAlt()
-    expect(apiMock).toHaveBeenNthCalledWith(1, '/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/media/med_1/alt', { method: 'POST', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
     expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1')
     expect(screen.details.value).toEqual(saved)
     expect(screen.details.value?.media.alt).toBe('Shore line')
@@ -335,7 +335,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockRejectedValueOnce(new ApiError(422, 'invalid', 'Alt text is too long.'))
     await screen.saveAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/alt', { method: 'POST', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
     expect(screen.error.value).toBe('Alt text is too long.')
     expect(screen.saving.value).toBe(false)
     expect(screen.details.value).toEqual(field)
@@ -370,7 +370,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockResolvedValueOnce({ media: { alt: 'Harbour' } })
     await screen.saveAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'PATCH', body: { alt: 'Harbour', decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_9/alt', { method: 'POST', body: { alt: 'Harbour', decorative: false, reason: 'Saved alt text in the media library' } })
     expect(onUpdated).toHaveBeenCalledTimes(1)
     expect(screen.saving.value).toBe(false)
     expect(screen.error.value).toBe('')
@@ -522,7 +522,7 @@ describe('useMediaItemPanel', () => {
     expect(onBinned).not.toHaveBeenCalled()
     expect(onUpdated).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/manage/media/delete', { method: 'POST', body: { media_id: 'med_1', reason: 'Moved the photo to the bin in the media library' } })
 
     resolveBin({})
     await pending
@@ -551,7 +551,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockRejectedValueOnce(new ApiError(409, 'in_use', 'That photo is still in use.'))
     await screen.bin()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/manage/media/delete', { method: 'POST', body: { media_id: 'med_1', reason: 'Moved the photo to the bin in the media library' } })
     expect(screen.error.value).toBe('That photo is still in use.')
     expect(screen.details.value).toEqual(field)
     expect(onBinned).not.toHaveBeenCalled()
@@ -580,7 +580,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockResolvedValueOnce({})
     await screen.bin()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
+    expect(apiMock).toHaveBeenCalledWith('/manage/media/delete', { method: 'POST', body: { media_id: 'med_9', reason: 'Moved the photo to the bin in the media library' } })
     expect(onBinned).toHaveBeenCalledTimes(1)
     expect(onBinned).toHaveBeenCalledWith('med_9')
     expect(screen.error.value).toBe('')

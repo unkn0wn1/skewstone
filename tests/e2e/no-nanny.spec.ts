@@ -26,7 +26,7 @@ test('a publish stopped by a check can be published anyway with a reason', async
   const stamp = `${Date.now().toString(36)}${test.info().parallelIndex}`
   const created = await api(page, 'POST', '/pages', { title: `Anyway ${stamp}`, template: 'standard', slug: `anyway-${stamp}` })
   const id = String(created.page.id)
-  await api(page, 'POST', `/pages/${id}/ops`, { base_revision: created.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Lorem ipsum dolor', attribution: 'A volunteer' } } }] })
+  await api(page, 'POST', '/gui/pages/ops', { page_id: id, base_revision: created.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Lorem ipsum dolor', attribution: 'A volunteer' } } }] })
 
   await page.goto(`/pages/${id}`)
   await page.getByTestId('publish-page').click()
