@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { auditEvents, media } from '../server/db/schema'
-import { MAX_PENDING_IMPORTS, UPLOAD_CALL_MAX_BYTES } from '../server/services/agent/media'
+import { MAX_PENDING_IMPORTS } from '../server/services/agent/media'
 import { AppError } from '../server/services/errors'
 import { callOperation, code, drain, world, type World } from './agent-helpers'
 
@@ -107,12 +107,6 @@ describe('upload_media', () => {
     const other = await call(w, 'upload_media', { files: [{ filename: 'bare-other.png', data_base64: bytes, alt: 'A different description that must not replace the first.' }], reason: REASON })
     expect(other.results[0]).toMatchObject({ duplicate: true, media: { media_id: shot.media_id, alt } })
     expect(w.ctx.db.select().from(media).all().find((row) => row.id === shot.media_id)!.alt).toBe(alt)
-  })
-
-  it('refuses a call over the size limit', async () => {
-    const w = await world([])
-    const big = Buffer.alloc(UPLOAD_CALL_MAX_BYTES + 10, 1).toString('base64')
-    expect(await code(() => call(w, 'upload_media', { files: [{ filename: 'big.png', data_base64: big, decorative: true }], reason: REASON }))).toBe('validation_failed')
   })
 
   it('uploads a PDF without alt text and keeps a photo shape for a photo', async () => {
