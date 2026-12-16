@@ -549,8 +549,8 @@ describe('useBrandEditor', () => {
       .mockResolvedValueOnce(refresh())
     await screen.useKit()
     expect(apiMock).toHaveBeenNthCalledWith(1, '/kits/get', { method: 'POST', body: { key: 'haven', part: 'look' } })
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(0, 20) } })
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(20) } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(0, 20), reason: 'Imported pictures from a site kit' } })
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(20), reason: 'Imported pictures from a site kit' } })
     expect(apiMock).toHaveBeenNthCalledWith(4, '/kits/get', { method: 'POST', body: { key: 'haven', part: 'look', media_ids: mediaIds } })
     expect(apiMock).toHaveBeenNthCalledWith(5, '/media/med_kit')
     expect(apiMock).toHaveBeenNthCalledWith(6, '/brand/ops', expect.objectContaining({ method: 'POST' }))
@@ -572,7 +572,7 @@ describe('useBrandEditor', () => {
       .mockResolvedValueOnce({ media_ids: { 'a.jpg': 'med_a' } })
       .mockResolvedValueOnce({ ready: false, uploads: [], edit_brand: { set: { theme: 'showcase' } }, component_styles: [] })
     await screen.useKit()
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: ['a.jpg'] } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: ['a.jpg'], reason: 'Imported pictures from a site kit' } })
     expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/get', {
       method: 'POST',
       body: { key: 'haven', part: 'look', media_ids: { 'a.jpg': 'med_a' } },

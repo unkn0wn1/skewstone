@@ -466,8 +466,8 @@ describe('usePagesList', () => {
 
     expect(apiMock).toHaveBeenCalledTimes(7)
     expect(apiMock).toHaveBeenNthCalledWith(1, '/kits/get', { method: 'POST', body: { key: 'haven', part: 'pages', page_key: 'about' } })
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(0, 20) } })
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(20) } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(0, 20), reason: 'Imported pictures from a site kit' } })
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(20), reason: 'Imported pictures from a site kit' } })
     expect(apiMock).toHaveBeenNthCalledWith(4, '/embeds', { method: 'POST', body: { provider: 'vimeo', name: 'Film', config: { videoId: '76979871' } } })
     expect(apiMock).toHaveBeenNthCalledWith(5, '/embeds', { method: 'POST', body: { provider: 'iframe', name: 'Map', config: { url: 'https://example.com/map' } } })
     expect(apiMock).toHaveBeenNthCalledWith(6, '/kits/get', {
@@ -539,7 +539,7 @@ describe('usePagesList', () => {
       .mockRejectedValueOnce(new Error('offline'))
     await screen.createFromKit()
     expect(apiMock).toHaveBeenNthCalledWith(1, '/kits/get', { method: 'POST', body: { key: 'haven', part: 'pages', page_key: 'about' } })
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: ['a.jpg'] } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/kits/import', { method: 'POST', body: { key: 'haven', media: ['a.jpg'], reason: 'Imported pictures from a site kit' } })
     expect(apiMock).toHaveBeenCalledTimes(2)
     expect(screen.error.value).toBe('Could not create that page.')
     expect(screen.showNew.value).toBe(true)
