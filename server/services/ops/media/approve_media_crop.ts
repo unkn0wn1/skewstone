@@ -10,6 +10,7 @@ export type ApproveMediaCropInput = z.infer<typeof approveMediaCropInput>
 
 export const approveMediaCrop = defineOperation<ApproveMediaCropInput>()({
   name: 'approve_media_crop',
+  effect: 'write',
   input: approveMediaCropInput,
   right: { kind: 'ladder', action: 'media.upload' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

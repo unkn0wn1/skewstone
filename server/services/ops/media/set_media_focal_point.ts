@@ -10,6 +10,7 @@ export type SetMediaFocalPointInput = z.infer<typeof setMediaFocalPointInput>
 
 export const setMediaFocalPoint = defineOperation<SetMediaFocalPointInput>()({
   name: 'set_media_focal_point',
+  effect: 'write',
   input: setMediaFocalPointInput,
   right: { kind: 'ladder', action: 'media.upload' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

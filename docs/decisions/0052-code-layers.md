@@ -63,3 +63,11 @@ Lowest risk first. Each one is a single change. The 0042 plan numbers are the pl
 7. 0042 plan PR 5 for whatever boundary debt these rules do not already cover, once the suppression counts are the only debt.
 8. 0042 plan PR 8: the generated REST router deletes the per-operation handlers.
 9. 0042 plan PRs 19 and 20 last: kit apply, jobs, install and seed, which skip `invoke()` today.
+
+## Amendment, 16 December 2026: a read is an operation kind
+
+Spencer, 16 December 2026. A read is an operation kind, not a reversibility value.
+
+`DefinedOperation` is a union on `effect`. `effect: 'write'` keeps the three reversibility variants: undo (draft or snapshot, with an undo function), soft delete, or none with a reason. `effect: 'read'` has no `reversibility` and no `undo`. Declaring either fails typecheck. A missing field still fails typecheck.
+
+`invokeDefined` lets a read-only token call a read and counts that call as a read. A write is unchanged. The front door's snapshot wrapper never wraps a read. A read in this registry has legacy level `read`. A write does not.

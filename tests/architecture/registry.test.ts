@@ -1,14 +1,59 @@
 // Every operation on the new registry declares the fields ADR 0052 requires.
 // Plan PR 4 (ADR 0042) adds tests/architecture/role-matrix.test.ts beside this file.
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import type { DefinedOperation } from '../../server/services/ops/define'
+import { z } from 'zod'
+import { agentCalls, changes } from '../../server/db/schema'
+import { AppError } from '../../server/services/errors'
+import { OPERATION_BY_NAME, agentPrincipal, invoke } from '../../server/services/agent/operations'
+import { defineOperation, type DefinedOperation } from '../../server/services/ops/define'
+import { invokeDefined } from '../../server/services/ops/invoke'
 import { definedOperations } from '../../server/services/ops/registry'
+import { addToken, world } from '../agent-helpers'
+import { siteContentFingerprint } from './site-content'
 
 const SITE_DATA = new Set(['page', 'block', 'site_part', 'media', 'brand', 'menu', 'settings', 'domain', 'site', 'navigation'])
 const EXEMPTION = /user-level|credential|derived/i
+const READ_ONLY = 'This token is read-only. Ask the site owner for a token that can make drafts.'
+
+const input = z.object({}).strict()
+
+// Declaring reversibility or undo on a read must fail typecheck. These are not called.
+function readDeclaresNothing(): void {
+  defineOperation<Record<string, never>>()({
+    name: 'read_declares_reversibility',
+    effect: 'read',
+    input,
+    right: { kind: 'public' },
+    audit: { action: 'x', targetType: 'x' },
+    execute: () => undefined,
+    // @ts-expect-error a read declares no reversibility
+    reversibility: { kind: 'none', reason: 'user-level' },
+  })
+  defineOperation<Record<string, never>>()({
+    name: 'read_declares_undo',
+    effect: 'read',
+    input,
+    right: { kind: 'public' },
+    audit: { action: 'x', targetType: 'x' },
+    execute: () => undefined,
+    // @ts-expect-error a read declares no undo
+    undo: () => undefined,
+  })
+  // @ts-expect-error effect is required
+  defineOperation<Record<string, never>>()({
+    name: 'missing_effect',
+    input,
+    right: { kind: 'public' },
+    audit: { action: 'x', targetType: 'x' },
+    execute: () => undefined,
+    reversibility: { kind: 'none', reason: 'user-level' },
+  })
+}
+void readDeclaresNothing
 
 describe('defined operations', () => {
-  it('declares name, input, right, reversibility and audit, and site data can be reversed', () => {
+  it('declares name, input, right, effect and audit, and a write of site data can be reversed', () => {
     const ops = definedOperations as readonly DefinedOperation<unknown>[]
     expect(ops.length).toBeGreaterThan(0)
     for (const op of ops) {
@@ -18,16 +63,70 @@ describe('defined operations', () => {
       expect(op.audit.action).toBeTruthy()
       expect(op.audit.targetType).toBeTruthy()
       expect(typeof op.execute).toBe('function')
-      const reversibility = op.reversibility
-      if (reversibility.kind === 'undo') {
+      if (op.effect === 'read') {
+        expect(op.reversibility, op.name).toBeUndefined()
+        expect(op.undo, op.name).toBeUndefined()
+        continue
+      }
+      if (op.reversibility.kind === 'undo') {
         if (!('undo' in op)) throw new Error(`${op.name} declares an undo and has no undo function`)
         expect(typeof op.undo).toBe('function')
       }
-      if (reversibility.kind === 'soft_delete') expect(reversibility.graceDays).toBe(30)
-      if (reversibility.kind === 'none') {
-        expect(reversibility.reason).toMatch(EXEMPTION)
+      if (op.reversibility.kind === 'soft_delete') expect(op.reversibility.graceDays).toBe(30)
+      if (op.reversibility.kind === 'none') {
+        expect(op.reversibility.reason).toMatch(EXEMPTION)
         expect(SITE_DATA.has(op.audit.targetType), `${op.name} is site data and must be reversible`).toBe(false)
       }
     }
+  })
+
+  it('matches the legacy level: a read is level read, and a write is not', () => {
+    const ops = definedOperations as readonly DefinedOperation<unknown>[]
+    for (const op of ops) {
+      const legacy = OPERATION_BY_NAME.get(op.name)
+      expect(legacy, op.name).toBeTruthy()
+      if (op.effect === 'read') expect(legacy!.level, op.name).toBe('read')
+      else expect(legacy!.level, op.name).not.toBe('read')
+    }
+  })
+
+  it('lets a read-only token call a read, counts it as a read, and records no snapshot', async () => {
+    const w = await world()
+    const ro = addToken(w, { name: 'Reader', access: 'read' })
+    const probe = defineOperation<Record<string, never>>()({
+      name: 'registry_read_probe',
+      effect: 'read',
+      input,
+      right: { kind: 'public' },
+      audit: { action: 'registry.read_probe', targetType: 'probe' },
+      execute: () => ({ ok: true }),
+    })
+    const before = siteContentFingerprint(w.ctx)
+    const snapshotsBefore = w.ctx.db.select().from(changes).all().filter((row) => row.kind === 'snapshot').length
+    let wrapped = false
+    const result = invokeDefined(w.ctx, agentPrincipal(ro.agent, 'rest'), probe, {}, {
+      legacy: undefined,
+      decorate: (value) => value,
+      onBlocked: () => undefined,
+      aroundExecute: () => {
+        wrapped = true
+        return { wrapped: true }
+      },
+    })
+    expect(result).toEqual({ ok: true })
+    expect(wrapped).toBe(false)
+    expect(siteContentFingerprint(w.ctx)).toEqual(before)
+    expect(w.ctx.db.select().from(changes).all().filter((row) => row.kind === 'snapshot')).toHaveLength(snapshotsBefore)
+    const calls = w.ctx.db.select().from(agentCalls).where(eq(agentCalls.tokenId, ro.agent.token.id)).all()
+    expect(calls.map((row) => row.kind)).toEqual(['read'])
+
+    try {
+      invoke(w.ctx, agentPrincipal(ro.agent, 'rest'), 'set_alt_text', { media_id: 'med_x', alt: 'A field.', reason: 'Should be refused.' })
+      expect.unreachable()
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError)
+      expect((error as AppError).message).toBe(READ_ONLY)
+    }
+    expect(w.ctx.db.select().from(agentCalls).where(eq(agentCalls.tokenId, ro.agent.token.id)).all().map((row) => row.kind)).toEqual(['read'])
   })
 })

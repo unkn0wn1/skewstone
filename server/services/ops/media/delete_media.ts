@@ -12,6 +12,7 @@ const NOTE = 'The photo is in the bin. Undo this change to restore it; list_medi
 
 export const deleteMedia = defineOperation<DeleteMediaInput>()({
   name: 'delete_media',
+  effect: 'write',
   input: deleteMediaInput,
   right: { kind: 'ladder', action: 'media.delete' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

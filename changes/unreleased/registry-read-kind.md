@@ -1,0 +1,1 @@
+- **Registry read kind.** A defined operation's `effect` is `write` or `read`. A read has no reversibility and no undo. A read-only token may call a read, and the call is counted as a read. No operation moved in this change.
