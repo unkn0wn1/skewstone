@@ -10,7 +10,7 @@ A published site is files. nginx serves them. The public site keeps working when
 
 A publish renders the pages that changed, with Vue's server renderer, and hard-links the rest into a new release directory. The release becomes current by switching a symlink. `server/services/publish.ts` and `server/services/release.ts` do this. There is no Vite compile step: `server/services/render.ts` and `server/theme/default.ts` say the bundle is hand-written. Do not add one.
 
-Image renditions are made at upload, not on read. Widths are 320, 640, 960, 1280, 1920 and 2560, in AVIF and WebP (`RENDITION_WIDTHS` and `RENDITION_FORMATS` in `server/services/media.ts`). Documents and fonts are stored as uploaded. A token upload needs alt text or an explicit decorative flag. The builder may upload with alt still empty.
+Image renditions are made at upload, not on read. Widths are 320, 640, 960, 1280, 1920 and 2560, in AVIF and WebP (`RENDITION_WIDTHS` and `RENDITION_FORMATS` in `server/services/media.ts`). Documents and fonts are stored as uploaded. Alt text is not required at upload. A page that uses a photo with no alt text, and that is not marked decorative, cannot publish.
 
 No Varnish. Cloudflare is recommended, not required. Caddy is the path without it.
 
@@ -18,7 +18,7 @@ There is no approver queue. Whoever may edit a thing may publish it. That rule l
 
 ## Today and target
 
-**Today.** Changed pages, hard-links and the symlink are in `server/services/publish.ts` and `server/services/release.ts`. The bundle is hand-written (`server/services/render.ts`). Renditions are made at upload (`server/services/media.ts`). `tests/skewstone-nginx.test.ts` covers the nginx config. A token upload requires alt text or a decorative flag. The builder may upload with alt still empty.
+**Today.** Changed pages, hard-links and the symlink are in `server/services/publish.ts` and `server/services/release.ts`. The bundle is hand-written (`server/services/render.ts`). Renditions are made at upload (`server/services/media.ts`). `tests/skewstone-nginx.test.ts` covers the nginx config. Alt text is not required at upload. A page that uses a photo with no alt text, and that is not marked decorative, cannot publish.
 
 **Target.** The same publishing rules. There is no Vite compile step to add. Alt text is required where an image is used, not at upload ([0042](0042-one-core-and-ai-parity.md) section 8, item 1).
 
