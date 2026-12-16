@@ -1162,14 +1162,14 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => M.uploadMediaFor(ctx, agent, mediaDir(ctx), input),
     doc: {
       summary: 'Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded.',
-      what: 'Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. Alt text is required for photos only. A larger video is uploaded in the library: this call stays at 20 MB decoded because the bytes are base64. A file already there comes back as that one. A bad file fails on its own.',
+      what: 'Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A larger video is uploaded in the library: this call stays at 20 MB decoded because the bytes are base64. A file already there comes back as that one. A bad file fails on its own.',
       useWhen: ['The person gave you photo, video, document or font files, not web addresses.'],
       dontUseWhen: ['The photo is at a public address: import_media.', 'It is already in the library: list_media.', 'The video is larger than 20 MB: upload it in the library.'],
-      before: ['Make sure the person has the right to use the files.', 'Alt text for each photo, or decorative: true. Documents, video and fonts do not need alt text.'],
+      before: ['Make sure the person has the right to use the files.', 'Alt text for a photo can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Documents, video and fonts do not need alt text.'],
       effect: 'DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file.',
       returns: '`uploaded`, `failed`, `results[]` (each `filename`, `status` done or failed, `duplicate`, `media` as in list_media, or `error`) and `next_steps`.',
-      errors: { validation_failed: 'Missing alt text on a photo, bad base64, or over 20 MB decoded in all. Nothing was uploaded.' },
-      example: { input: { files: [{ filename: 'team.jpg', data_base64: '/9j/4AAQ...', alt: 'Three volunteers packing food.', focal: { x: 50, y: 35 } }], reason: 'Photos for the About page.' }, note: 'One photo with a focal point.' },
+      errors: { validation_failed: 'Bad base64, or over 20 MB decoded in all. Nothing was uploaded.' },
+      example: { input: { files: [{ filename: 'team.jpg', data_base64: '/9j/4AAQ...', alt: 'Three volunteers packing food.', focal: { x: 50, y: 35 } }], reason: 'Photos for the About page.' }, note: 'One photo with a focal point. Alt text can be left out and added later with set_alt_text.' },
     },
   }),
   op({

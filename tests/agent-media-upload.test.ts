@@ -6,10 +6,21 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { auditEvents, media } from '../server/db/schema'
 import { MAX_PENDING_IMPORTS, UPLOAD_CALL_MAX_BYTES } from '../server/services/agent/media'
-import { code, world, type World, callOperation } from './agent-helpers'
+import { AppError } from '../server/services/errors'
+import { callOperation, code, drain, world, type World } from './agent-helpers'
 
 const REASON = 'The owner sent these photos for the site.'
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
+
+async function refusal(fn: () => unknown): Promise<AppError> {
+  try {
+    await fn()
+  } catch (error) {
+    if (error instanceof AppError) return error
+    throw error
+  }
+  throw new Error('expected a refusal')
+}
 const png = (r: number, width = 200, height = 100) => sharp({ create: { width, height, channels: 3, background: { r, g: 120, b: 40 } } }).png().toBuffer()
 
 let previousDir: string | undefined
@@ -40,13 +51,62 @@ describe('upload_media', () => {
     expect(listed.some((c) => c.title === 'upload_media' && c.status === 'published')).toBe(true)
   })
 
-  it('needs alt text or decorative, and valid base64, and uploads nothing otherwise', async () => {
+  it('refuses bad base64 and uploads nothing', async () => {
     const w = await world([])
     const before = w.ctx.db.select().from(media).all().length
     const good = { filename: 'a.png', data_base64: (await png(10)).toString('base64'), alt: 'A plain orange square.' }
-    expect(await code(() => call(w, 'upload_media', { files: [good, { filename: 'b.png', data_base64: good.data_base64 }], reason: REASON }))).toBe('validation_failed')
     expect(await code(() => call(w, 'upload_media', { files: [{ ...good, data_base64: 'not base64!!' }], reason: REASON }))).toBe('validation_failed')
     expect(w.ctx.db.select().from(media).all()).toHaveLength(before)
+  })
+
+  it('uploads a photo with no alt, blocks publish until that alt is on the page, and a repeat upload keeps the alt', async () => {
+    const w = await world([])
+    const bytes = (await png(33)).toString('base64')
+    const up = await call(w, 'upload_media', { files: [{ filename: 'bare.png', data_base64: bytes }], reason: REASON })
+    expect(up).toMatchObject({ uploaded: 1, failed: 0 })
+    const shot = up.results[0].media
+    expect(shot).toMatchObject({ filename: 'bare.png', alt: null, decorative: false, kind: 'image' })
+    expect(shot.use_in_props).toEqual({ media: shot.media_id, alt: '' })
+    const stored = w.ctx.db.select().from(media).all().find((row) => row.id === shot.media_id)!
+    expect(stored.alt).toBeNull()
+    expect(stored.decorative).toBe(false)
+
+    const created = call(w, 'create_page', {
+      title: 'Bare photo',
+      page_type: 'standard',
+      slug: 'bare-photo',
+      sections: [{ type: 'Image', props: { image: shot.use_in_props } }],
+      reason: REASON,
+    })
+    const pageId = created.result.page_id as string
+    const refused = await refusal(() => call(w, 'publish_page', { page_id: pageId, reason: 'Publish the page that uses the photo.' }))
+    expect(refused.code).toBe('validation_failed')
+    expect(refused.fields?.map((field) => field.message).join(' ')).toMatch(/alt text/)
+
+    const alt = 'An orange square on a plain ground.'
+    const set = call(w, 'set_alt_text', { media_id: shot.media_id, alt, reason: 'The owner described the photo.' })
+    expect(set.media).toMatchObject({ alt, decorative: false, use_in_props: { media: shot.media_id, alt } })
+    const page = call(w, 'get_page', { page_id: pageId })
+    const blockId = page.sections.find((section: { type: string }) => section.type === 'Image').block_id
+    call(w, 'edit_component', {
+      page_id: pageId,
+      block_id: blockId,
+      props: { image: set.media.use_in_props },
+      change_id: created.change.id,
+      reason: 'Put the alt text on the photo.',
+    })
+    const published = call(w, 'publish_page', { page_id: pageId, reason: 'The photo now has alt text.' })
+    expect(published.jobId).toBeTruthy()
+    await drain(w)
+    expect(call(w, 'get_page', { page_id: pageId }).page.is_live).toBe(true)
+
+    const again = await call(w, 'upload_media', { files: [{ filename: 'bare-again.png', data_base64: bytes }], reason: REASON })
+    expect(again.results[0]).toMatchObject({ status: 'done', duplicate: true, media: { media_id: shot.media_id, alt } })
+    expect(w.ctx.db.select().from(media).all().find((row) => row.id === shot.media_id)!.alt).toBe(alt)
+
+    const other = await call(w, 'upload_media', { files: [{ filename: 'bare-other.png', data_base64: bytes, alt: 'A different description that must not replace the first.' }], reason: REASON })
+    expect(other.results[0]).toMatchObject({ duplicate: true, media: { media_id: shot.media_id, alt } })
+    expect(w.ctx.db.select().from(media).all().find((row) => row.id === shot.media_id)!.alt).toBe(alt)
   })
 
   it('refuses a call over the size limit', async () => {

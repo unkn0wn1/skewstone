@@ -611,6 +611,7 @@ export const setMenuItemTileInput = z
 
 /** Alt text inside a list of files: the full guidance is on the single-photo field. */
 const itemAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Required unless decorative.' })
+const uploadAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.' })
 const itemDecorative = z.boolean().optional()
 const focalPoint = z
   .object({
@@ -651,7 +652,7 @@ export const uploadMediaInput = z
           .object({
             filename: z.string().trim().min(1).max(120).meta({ description: 'File name with extension.', examples: ['volunteers.jpg'] }),
             data_base64: z.string().min(1).meta({ description: 'The file, base64 (no data: prefix). A photo (JPEG, PNG, WebP, AVIF, SVG), a prepared video (mp4, webm), a document (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) or a WOFF2 font.' }),
-            alt: itemAlt.optional(),
+            alt: uploadAlt.optional(),
             decorative: itemDecorative,
             focal: focalPoint.optional(),
           })

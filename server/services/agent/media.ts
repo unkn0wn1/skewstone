@@ -20,7 +20,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { enqueueJob, getJob, type JobHandler } from '../jobs'
 import { can } from '../../../shared/roles'
 import { mediaPublicPath } from '../../../shared/media-files'
-import { getMedia, listMedia, looksLikeDocument, looksLikeVideo, looksLikeWoff2, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
+import { getMedia, listMedia, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
 import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
 import type { SignedInAgent } from './tokens'
 import { actorFor } from '../multisite/principal'
@@ -186,12 +186,6 @@ export async function uploadMediaFor(
   })
   const total = decoded.reduce((sum, data) => sum + data.length, 0)
   if (total > UPLOAD_CALL_MAX_BYTES) throw new AppError('validation_failed', `These files come to ${(total / 1024 / 1024).toFixed(1)} MB. One call can carry ${UPLOAD_CALL_MAX_BYTES / 1024 / 1024} MB: split them over more calls, or use import_media for files online. Nothing was uploaded.`, [{ path: 'files', message: 'Too big for one call.' }])
-  // Sniff before requiring alt, so a document, video or font is not rejected as a photo.
-  for (const [index, file] of input.files.entries()) {
-    const data = decoded[index]!
-    const stored = !!looksLikeVideo(data) || looksLikeWoff2(data) || !!looksLikeDocument(data, file.filename)
-    if (!stored && !file.decorative && !file.alt) throw new AppError('validation_failed', `File ${index + 1} (${file.filename}) needs alt text (what the photo shows), or decorative: true. Nothing was uploaded.`, [{ path: `files.${index}.alt`, message: 'Required unless decorative.' }])
-  }
   const results = []
   for (const [index, file] of input.files.entries()) {
     try {
@@ -212,7 +206,7 @@ export async function uploadMediaFor(
     uploaded: results.filter((r) => r.status === 'done').length,
     failed: results.filter((r) => r.status === 'failed').length,
     results,
-    next_steps: ['Use each media.use_in_props in a section (add_component or edit_component). A photo is not live until a published page uses it. Renditions are made in the background; the page can use the photo straight away.'],
+    next_steps: ['Use each media.use_in_props in a section (add_component or edit_component). Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A photo is not live until a published page uses it. Renditions are made in the background; the page can use the photo straight away.'],
   }
 }
 
