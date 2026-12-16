@@ -1481,7 +1481,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/imports`.
 ### Description sent to the AI
 
 ```text
-Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. Alt text or decorative: true on that call updates the existing photo; leaving both out leaves it as it is.
+Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.
 Use when: The person gave you addresses of photos to use.
 Not when: It is already in the library: list_media. Nobody gave you the photo: do not import photos you have no right to use. It is a video.
 First: Make sure the person has the right to use the photo.

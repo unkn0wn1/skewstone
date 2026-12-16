@@ -269,10 +269,14 @@ function priorOf(row: Pick<MediaRow, 'alt' | 'decorative' | 'focalX' | 'focalY'>
   return { alt: row.alt, decorative: row.decorative, focalX: row.focalX, focalY: row.focalY }
 }
 
-/** Alt or decorative is applied only when the call sent one. Focal is applied only when sent. */
-function applyImportMeta(ctx: ServiceCtx, actor: ActingAs, row: Pick<MediaRow, 'id' | 'width' | 'height'>, p: ImportPayload) {
-  if (p.decorative) updateMedia(ctx, actor, row.id, { decorative: true, alt: null })
-  else if (p.alt) updateMedia(ctx, actor, row.id, { alt: p.alt })
+/**
+ * Alt or decorative is applied only when the call sent one. A reused photo that already has alt text or is
+ * decorative keeps it, as before. Focal is applied only when sent.
+ */
+function applyImportMeta(ctx: ServiceCtx, actor: ActingAs, row: Pick<MediaRow, 'id' | 'width' | 'height' | 'alt' | 'decorative'>, duplicate: boolean, p: ImportPayload) {
+  const maySetAlt = !duplicate || (!row.alt && !row.decorative)
+  if (maySetAlt && p.decorative) updateMedia(ctx, actor, row.id, { decorative: true, alt: null })
+  else if (maySetAlt && p.alt) updateMedia(ctx, actor, row.id, { alt: p.alt })
   if (p.focal) updateMedia(ctx, actor, row.id, focalPixels(row, p.focal))
 }
 
@@ -280,7 +284,7 @@ function applyImportMeta(ctx: ServiceCtx, actor: ActingAs, row: Pick<MediaRow, '
 function stampImport(ctx: ServiceCtx, jobId: string, row: MediaRow, duplicate: boolean, p: ImportPayload, actor: ActingAs): ImportJobResult {
   const result: ImportJobResult = { mediaId: row.id, duplicate, prior: priorOf(row) }
   ctx.db.update(jobs).set({ result: result as Record<string, unknown> }).where(eq(jobs.id, jobId)).run()
-  applyImportMeta(ctx, actor, row, p)
+  applyImportMeta(ctx, actor, row, duplicate, p)
   return result
 }
 

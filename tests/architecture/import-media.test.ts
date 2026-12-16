@@ -136,7 +136,7 @@ describe('import_media', () => {
     const second = call(w, 'import_media', { url: IMG, alt: 'A different description of the same dog.', focal: { x: 80, y: 20 }, reason: 'Replace the description.' })
     await runImports(w, fetchImpl)
     const replaced = call(w, 'get_media_import', { import_id: second.import_id })
-    expect(replaced).toMatchObject({ status: 'done', duplicate: true, media: { alt: 'A different description of the same dog.', focal: { x: 80, y: 20 } } })
+    expect(replaced).toMatchObject({ status: 'done', duplicate: true, media: { alt: ALT, focal: { x: 80, y: 20 } } })
     const job = w.ctx.db.select().from(jobs).where(eq(jobs.id, second.import_id)).get()
     expect(job?.result).toMatchObject({ duplicate: true, prior: { alt: ALT, decorative: false } })
 

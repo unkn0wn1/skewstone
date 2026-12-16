@@ -74,7 +74,7 @@ describe('import_media', () => {
     const again = call(w, 'import_media', { url: IMG_URL, alt: 'Another description.', reason: REASON })
     await runImports(w, f)
     const r = call(w, 'get_media_import', { import_id: again.import_id })
-    expect(r).toMatchObject({ status: 'done', duplicate: true, media: { alt: 'Another description.' } })
+    expect(r).toMatchObject({ status: 'done', duplicate: true, media: { alt: 'A dog.' } })
   })
 
   it('refuses unsafe addresses up front and private destinations at fetch time, and checks every redirect', async () => {
