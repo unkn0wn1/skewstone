@@ -178,3 +178,7 @@ Spencer, 7 Dec 2026: "Fine for the token to appear in the AI's chat", and "if th
 This supersedes the sentences above that left a named `?tools=` list as connect-time registration.
 
 No client config uses one. Checked: [how-to/connect-mcp.md](../how-to/connect-mcp.md) (Claude Code, Cursor, ChatGPT, claude.ai, Grok), [tutorials/first-page-with-mcp.md](../tutorials/first-page-with-mcp.md), the client examples in [agent-gateway.md](../agent-gateway.md), and [docs-site/guide/connect-ai.md](../../docs-site/guide/connect-ai.md). Each address is `/agent/mcp` with no query. The groups `content`, `site_admin`, `design`, `plugins` and `site_ops` stay as labels on `list_ops` (`group`) and the tool reference. They are not a connection option. Any `?tools=` value, including `all`, a former group name, and an unknown name, is `400 validation_failed`. The message is the old `?tools=all` refusal, widened: omit the query, then `list_ops`, `describe_op`, and `call_tool`. An empty query is the core `tools/list`. Before this, an unknown name was ignored and the connection still listed the content group.
+
+## Amendment, 16 December 2026: Cloudflare Access is optional
+
+"The builder host sits behind it" above assumes Access. Access is optional. The `/agent/` paths are guarded by the bearer token, the token's rules, the rate limits and the audit log whether or not Access is in front, and they stay the permanent token door ([ADR 0042](0042-one-core-and-ai-parity.md), amendment 16 December 2026). The Bypass steps apply only when the operator uses Access.

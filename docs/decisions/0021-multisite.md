@@ -366,3 +366,7 @@ What I suggest, so step-1 does not make multisite harder:
 - ADR 0007's "one site per install" no longer holds, and neither does "the operator cannot edit or publish content". The operator is no longer a flag on a site user; it is a platform "god mode" role with full access, including content, on every site. The Compose install and Cloudflare Access decisions stand.
 - The public demo keeps working throughout; in phase 6 it becomes a use of the same mechanism instead of a parallel one.
 - Docs to update when the phases land (listed in the scoping doc): `02-architecture`, `04-gui`, `08-hosting`, `13-data-model`, `15-security`, `16-operations`, `open-questions`, the agent gateway docs, and the generated agent docs.
+
+## Amendment, 16 December 2026: Cloudflare Access is optional
+
+Where this record says the builder is behind Cloudflare Access, or counts Access applications, read it as "if the operator uses Access". Access is optional, and the builder's own sign-in is the security boundary ([ADR 0007](0007-single-site-install.md), amendment 16 December 2026). One builder hostname still means one login cookie and one CSRF origin.

@@ -271,3 +271,7 @@ Spencer's decision settled the wire format (REST's snake_case for every caller),
 3. **Assistant tasks.** Build the Page types and Brand panels ADR 0012 promises, or drop the four task types nothing opens and amend ADR 0012?
 4. **Missing screens.** Build Memory, notifications and forgot password in the GUI, or remove the routes and correct the chat text?
 5. **Idempotency keys.** Add them for create, mint, invite and publish (plan PR 22), or not at all?
+
+## Amendment, 16 December 2026
+
+Open question 2, and the risk note about the Cloudflare Access bypass, are settled by [ADR 0042](0042-one-core-and-ai-parity.md), amendment 16 December 2026: the token door stays at `/agent/*`, `/api/v1` is cookie-only, and Access is optional.

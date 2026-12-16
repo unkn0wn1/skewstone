@@ -66,3 +66,9 @@ Built on 2 December 2026 with the Kate-branch merge: migration `0010_role_ladder
 - Compose gains an optional `caddy` service (`--profile https`) for automatic HTTPS on any VPS, and `deploy/quickstart.sh` sets up builder, nginx and Caddy without Node on the host. Cloudflare stays recommended for the public site (cache and purge by tag when the zone is configured).
 - Why: "Must use Cloudflare Access" ruled out most people trying Skewstone on their own server. Owners can make that call themselves.
 
+
+## Amendment, 16 December 2026: Access is an optional extra layer, never a dependency
+
+- The app's own auth (password sign-in, optional two-factor, the session cookie with its CSRF check, and bearer tokens on `/agent/`) is the security boundary. Cloudflare Access, when an operator puts it in front, is an extra layer on top. The builder must be safe with nothing in front of it, because most installs will not run Access.
+- The `/agent/` paths are the permanent token door ([ADR 0042](0042-one-core-and-ai-parity.md), amendment 16 December 2026). They accept bearer tokens only and ignore cookies. `/api/v1` accepts the session cookie only.
+- An operator who uses Access keeps the pattern in the 20 November amendment: Allow on the whole builder host, plus a Bypass on `<builder host>/agent` only.

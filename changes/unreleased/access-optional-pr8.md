@@ -1,0 +1,1 @@
+- **Docs: Cloudflare Access is optional.** The ADRs, the agent gateway guide and the hosting docs now say the builder's own sign-in is the security boundary and Access is an optional extra layer. ADR 0042 records that `/agent` stays the permanent token door and `/api/v1` is cookie-only, so plan PR 8 needs no Cloudflare change.
