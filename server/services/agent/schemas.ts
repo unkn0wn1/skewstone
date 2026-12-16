@@ -701,6 +701,13 @@ export const approveMediaCropInput = z
   })
   .strict()
 
+export const deleteMediaInput = z
+  .object({
+    media_id: id('The media id from list_media.', 'med_01K...'),
+    reason,
+  })
+  .strict()
+
 export const suggestMediaAltInput = z
   .object({
     media_id: id('The media_id from list_media, upload_media or get_media_import.', 'med_01K'),

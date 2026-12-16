@@ -23,7 +23,7 @@ import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
 import { SITE_VOICE_MAX_CHARS } from '../../../shared/site-voice'
 import { SOUL_CHAR_LIMIT, SOUL_RAW_MAX } from '../../../shared/soul'
-import { reason } from './schemas'
+import { deleteMediaInput, reason } from './schemas'
 import { getSiteVoice, saveSiteVoice } from '../site-voice'
 import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
@@ -46,7 +46,6 @@ import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
 import { revokeAllPreviewLinks } from '../preview-links'
 import { adminUndoChange, listAgentAudit, presetsView } from './admin'
 import { createEmbed, listEmbeds } from '../site'
-import { binMedia } from '../media'
 import { binPage, listVersions, restoreVersion } from '../pages'
 import { listReleases, rollbackSite, unpublishPage } from '../publish'
 import { addSitePart } from '../site-parts'
@@ -220,7 +219,6 @@ const I = {
     config: z.record(z.string().max(40), z.string().max(4000)).meta({ description: 'formId, videoId, url or eventId.' }),
     reason,
   }).strict(),
-  mediaRef: ident('The media id from list_media.', 'med_01K...'),
   pageVersion: ident('The version id from list_page_versions.', 'ver_01K...'),
   createSitePart: z.object({ kind: z.enum(['menu', 'banner']), label: z.string().trim().min(1).max(60), reason }).strict(),
   audit: z.object({ ...paging, target_type: z.string().max(40).optional(), target_id: z.string().max(64).optional(), actor_id: z.string().max(64).optional() }).strict(),
@@ -1065,9 +1063,11 @@ export const ADMIN_OPERATIONS: Operation[] = [
     effect: 'Saves a DRAFT. Not live until published.', returns: 'The result.', example: { path: '/about', version_id: 'ver_01K...', reason: 'The owner preferred the old wording.' },
   }),
   m({
-    name: 'delete_media', action: 'manage_media', path: '/manage/media/delete', input: z.object({ media_id: I.mediaRef, reason }).strict(),
+    name: 'delete_media', action: 'manage_media', path: '/manage/media/delete', input: deleteMediaInput,
     undo: deleteMediaUndo,
-    run: (ctx, agent, input) => { binMedia(ctx, actorOf(agent), input.media_id); return { ok: true, media_id: input.media_id, note: 'The photo is in the bin. Undo this change to restore it; list_media with deleted: true shows the bin.' } },
+    run: () => {
+      throw new AppError('internal', 'delete_media runs through its defined operation.')
+    },
     summary: 'Move a photo to the media bin.', what: 'Bins the photo; the library no longer offers it. Undo with undo_change. List the bin with list_media deleted: true.', use: 'The person asked to delete a photo.', not: 'You only want to fix its alt text (set_alt_text).',
     effect: 'LIVE. The photo leaves the library at once.', returns: '`{ ok: true, media_id }`.', hint: HINT_DESTRUCTIVE, example: { media_id: 'med_01K...', reason: 'The owner asked to delete it.' },
   }),

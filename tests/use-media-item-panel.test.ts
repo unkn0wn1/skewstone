@@ -522,7 +522,7 @@ describe('useMediaItemPanel', () => {
     expect(onBinned).not.toHaveBeenCalled()
     expect(onUpdated).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE' })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
 
     resolveBin({})
     await pending
@@ -551,7 +551,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockRejectedValueOnce(new ApiError(409, 'in_use', 'That photo is still in use.'))
     await screen.bin()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE' })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
     expect(screen.error.value).toBe('That photo is still in use.')
     expect(screen.details.value).toEqual(field)
     expect(onBinned).not.toHaveBeenCalled()
@@ -580,7 +580,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockResolvedValueOnce({})
     await screen.bin()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'DELETE' })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
     expect(onBinned).toHaveBeenCalledTimes(1)
     expect(onBinned).toHaveBeenCalledWith('med_9')
     expect(screen.error.value).toBe('')

@@ -145,7 +145,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     if (!details.value) return
     error.value = ''
     try {
-      await api(`/media/${itemId()}`, { method: 'DELETE' })
+      await api(`/media/${itemId()}`, { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
       onBinned(itemId())
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not bin that photo.'

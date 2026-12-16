@@ -1,0 +1,1 @@
+- **Media bin.** The media library and a token send one body for `delete_media`, including `reason`. The library fills the reason: "Moved the photo to the bin in the media library".
