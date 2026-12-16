@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildOpenApi } from '../server/services/agent/openapi'
 import { GATEWAY_DOC_PATH, OPENAPI_PATH, TOOLS_DOC_PATH, renderOpenApi, renderToolsDoc, withToolCount } from '../server/services/agent/docs-gen'
 import { OPERATIONS } from '../server/services/agent/operations'
-import { matchRoute } from '../server/utils/agent'
+import { matchRoute } from '../server/utils/rest-router'
 
 describe('generated reference docs', () => {
   it('are up to date (run npm run agent-docs)', () => {
@@ -29,12 +29,12 @@ describe('generated reference docs', () => {
     for (const o of OPERATIONS) {
       const names = [...o.path.matchAll(/\{(\w+)\}/g)].map((x) => x[1]!)
       const concrete = o.path.replace(/\{(\w+)\}/g, (_m, n: string) => `${n}_abc`)
-      const m = matchRoute(o.method, concrete)
-      expect(m && m !== 'wrong-method' && m.op.name, o.name).toBe(o.name)
+      const m = matchRoute('agent', o.method, concrete)
+      expect(m && m !== 'wrong-method' && m.name, o.name).toBe(o.name)
       for (const n of names) expect(m && m !== 'wrong-method' && m.params[n], `${o.name} ${n}`).toBe(`${n}_abc`)
-      expect(matchRoute(o.method === 'GET' ? 'POST' : 'GET', concrete)).toBe('wrong-method')
+      expect(matchRoute('agent', o.method === 'GET' ? 'POST' : 'GET', concrete)).toBe('wrong-method')
     }
-    expect(matchRoute('GET', '/nothing')).toBeNull()
+    expect(matchRoute('agent', 'GET', '/nothing')).toBeNull()
   })
 })
 

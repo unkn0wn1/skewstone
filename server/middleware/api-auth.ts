@@ -2,7 +2,7 @@
 // See docs/14-api.md#conventions and docs/15-security.md#the-builder.
 // Multisite stage 6: the session lives in install.db and the actor is the person's role on the request's site; a
 // request routed to a site (`/api/v1/s/<slug>`) by someone who may not act there gets a 404, as if it did not exist.
-import { defineEventHandler, getCookie, getRequestHeader, getRequestURL, setResponseStatus } from 'h3'
+import { defineEventHandler, getCookie, getRequestHeader, getRequestURL, setResponseStatus, type H3Event } from 'h3'
 import { getSessionUser } from '../services/auth'
 import { currentSandbox } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
@@ -15,9 +15,20 @@ import { SESSION_COOKIE } from '../utils/api'
 import { useServiceCtx } from '../utils/state'
 
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
+const API_TOKEN_MESSAGE = 'API tokens use the /agent door, not /api/v1.'
+
+function bearerOnApi(event: H3Event) {
+  const path = event.path.split('?')[0] ?? ''
+  if (path === '/api/v1/health') return
+  if (!/^Bearer\b/i.test(getRequestHeader(event, 'authorization') ?? '')) return
+  setResponseStatus(event, 401)
+  return new AppError('unauthenticated', API_TOKEN_MESSAGE).toBody()
+}
 
 export default defineEventHandler((event) => {
   if (!event.path.startsWith('/api/v1/')) return
+  const bearer = bearerOnApi(event)
+  if (bearer) return bearer
   if (!SAFE.has(event.method)) {
     const expected = process.env.SITEBUILDER_ORIGIN ?? getRequestURL(event, { xForwardedHost: true, xForwardedProto: true }).origin
     if (getRequestHeader(event, 'origin') !== expected) {

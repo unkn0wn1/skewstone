@@ -1,6 +1,7 @@
-// OpenAPI 3.1 for the REST side of the gateway, generated from the same operation table the MCP server uses.
-import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, toolDescription, type Operation } from './operations'
+// OpenAPI 3.1 generated from the same route list the REST router accepts.
+import { ERROR_CATALOG, OPERATION_BY_NAME, inputJsonSchema, toolDescription, type Operation } from './operations'
 import { SERVER_VERSION } from './mcp'
+import { acceptedRoutes, type RestDoor } from './rest-routes'
 
 type Schema = { properties?: Record<string, Record<string, unknown>>; required?: string[]; [k: string]: unknown }
 
@@ -11,7 +12,7 @@ function pathParams(path: string): string[] {
   return [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)
 }
 
-function operationObject(o: Operation) {
+function operationObject(o: Operation, door: RestDoor) {
   const schema = inputJsonSchema(o) as Schema
   const inPath = pathParams(o.path)
   const props = { ...(schema.properties ?? {}) }
@@ -23,7 +24,7 @@ function operationObject(o: Operation) {
     summary: o.doc.summary,
     description: toolDescription(o),
     tags: [o.level === 'read' ? 'Read' : o.level === 'draft' ? 'Edit (drafts)' : o.level === 'manage' ? 'Manage the site' : 'Decide'],
-    security: [{ bearer: [] }],
+    ...(door === 'agent' ? { security: [{ bearer: [] }] } : {}),
     responses: {
       '200': { description: o.doc.returns, content: { 'application/json': { schema: { type: 'object', additionalProperties: true } } } },
       ...Object.fromEntries([...STATUS_DESCRIPTIONS.keys()].map((status) => [String(status), { $ref: `#/components/responses/Error${status}` }])),
@@ -41,29 +42,23 @@ function operationObject(o: Operation) {
   }
 }
 
-export function buildOpenApi(): Record<string, unknown> {
-  const paths: Record<string, Record<string, unknown>> = {}
-  for (const o of OPERATIONS) (paths[o.path] ??= {})[o.method.toLowerCase()] = operationObject(o)
+const TAGS = [
+  { name: 'Read', description: 'Never changes anything.' },
+  { name: 'Edit (drafts)', description: 'Saves a draft inside a change. Never changes the live site.' },
+  { name: 'Decide', description: 'Sends, publishes, discards or undoes a change.' },
+]
+
+const AGENT_INFO = {
+  title: 'Skewstone agent API',
+  version: SERVER_VERSION,
+  description:
+    'Read and change a Skewstone site with a scoped token. Page and site-part edits are drafts until publish_change. A write tool\'s Effect line says DRAFT or LIVE. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP. Start with GET /site. Docs: docs/agent-gateway.md.',
+}
+
+function errorSchema() {
   return {
-    openapi: '3.1.0',
-    info: {
-      title: 'Skewstone agent API',
-      version: SERVER_VERSION,
-      description:
-        'Read and change a Skewstone site with a scoped token. Page and site-part edits are drafts until publish_change. A write tool\'s Effect line says DRAFT or LIVE. The token acts as its owner, with exactly the access of its owner; there is no approval step. The same tools are available over MCP. Start with GET /site. Docs: docs/agent-gateway.md.',
-    },
-    servers: [{ url: '/agent/v1' }],
-    security: [{ bearer: [] }],
-    tags: [
-      { name: 'Read', description: 'Never changes anything.' },
-      { name: 'Edit (drafts)', description: 'Saves a draft inside a change. Never changes the live site.' },
-      { name: 'Decide', description: 'Sends, publishes, discards or undoes a change.' },
-    ],
-    paths,
-    components: {
-      responses: Object.fromEntries([...STATUS_DESCRIPTIONS].map(([status, description]) => [`Error${status}`, { description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }])),
-      securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'A token starting sbt_, made by an admin. Sent as "Authorization: Bearer sbt_...".' } },
-      schemas: {
+    responses: Object.fromEntries([...STATUS_DESCRIPTIONS].map(([status, description]) => [`Error${status}`, { description, content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }])),
+    schemas: {
         Error: {
           type: 'object',
           required: ['error'],
@@ -82,6 +77,35 @@ export function buildOpenApi(): Record<string, unknown> {
           },
         },
       },
+  }
+}
+
+export function buildOpenApi(door: RestDoor = 'agent'): Record<string, unknown> {
+  const paths: Record<string, Record<string, unknown>> = {}
+  for (const route of acceptedRoutes(door)) {
+    const op = OPERATION_BY_NAME.get(route.name)
+    if (!op) continue
+    ;(paths[route.path] ??= {})[route.method.toLowerCase()] = operationObject(op, door)
+  }
+  const agent = door === 'agent'
+  const errors = errorSchema()
+  return {
+    openapi: '3.1.0',
+    info: agent
+      ? AGENT_INFO
+      : {
+          title: 'Skewstone API',
+          version: SERVER_VERSION,
+          description: 'Builder session door for the operations a signed-in person may call. API tokens use the /agent door, not this prefix.',
+        },
+    servers: [{ url: agent ? '/agent/v1' : '/api/v1' }],
+    ...(agent ? { security: [{ bearer: [] }] } : {}),
+    tags: TAGS,
+    paths,
+    components: {
+      responses: errors.responses,
+      ...(agent ? { securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'A token starting sbt_, made by an admin. Sent as "Authorization: Bearer sbt_...".' } } } : {}),
+      schemas: errors.schemas,
     },
   }
 }

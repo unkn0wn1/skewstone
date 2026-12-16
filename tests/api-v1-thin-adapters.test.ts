@@ -12,7 +12,7 @@ const ALLOWLIST_FILES = new Set([
   'ai/status.get.ts',
   'media/index.post.ts',
   'plugins/index.post.ts',
-  '[...path].ts',
+  '[...].ts',
   'ALLOWLIST.md',
 ])
 

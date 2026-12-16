@@ -177,7 +177,7 @@
       "count": 7
     }
   },
-  "server/api/v1/[...path].ts": {
+  "server/api/v1/[...].ts": {
     "boundaries/element-types": {
       "count": 1
     }
@@ -446,7 +446,7 @@
   },
   "server/routes/agent/v1/[...slug].ts": {
     "boundaries/element-types": {
-      "count": 5
+      "count": 2
     }
   },
   "server/routes/fonts/[file].get.ts": {
@@ -532,11 +532,6 @@
     },
     "no-restricted-syntax": {
       "count": 2
-    }
-  },
-  "server/services/agent/docs-gen.ts": {
-    "boundaries/element-types": {
-      "count": 1
     }
   },
   "server/services/agent/gateway.ts": {
@@ -632,14 +627,9 @@
       "count": 1
     }
   },
-  "server/services/agent/openapi.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    }
-  },
   "server/services/agent/operations.ts": {
     "boundaries/element-types": {
-      "count": 33
+      "count": 31
     },
     "complexity": {
       "count": 1
@@ -1538,7 +1528,7 @@
   },
   "server/utils/agent.ts": {
     "boundaries/element-types": {
-      "count": 5
+      "count": 4
     }
   },
   "server/utils/api.ts": {
