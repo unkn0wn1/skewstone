@@ -57,7 +57,7 @@ export function changeSiteDomain(ctx: ServiceCtx, actor: ActingAs, change: Chang
   requireAdmin(actor)
   const ms = multisite()
   requireEditable(ms, ctx)
-  if ((change === 'confirm' || change === 'fail') && !actor.isOperator) throw forbidden('Only a platform operator can put an address live or mark it failed.')
+  if ((change === 'confirm' || change === 'fail') && !can(actor, 'domain.confirm')) throw forbidden('Only a platform operator can put an address live or mark it failed.')
   let row: DomainRow | null = null
   if (change === 'add') row = addCustomDomain(ms.install, ctx.siteId, input.hostname ?? '', { rootDomain: ms.rootDomain })
   else if (change === 'confirm') row = confirmDomain(ms.install, ctx.siteId, input.id ?? '')

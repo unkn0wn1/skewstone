@@ -4,7 +4,7 @@
 // install.db's auth_tokens, as site #1's are in its own file. Site #1 keeps its own invite path, mirrored as before.
 import { randomBytes } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { NO_CONTENT_ROLE, type Role } from '../../../shared/roles'
+import { can, NO_CONTENT_ROLE, type Role } from '../../../shared/roles'
 import { newId } from '../../../shared/ids'
 import { audit } from '../audit'
 import { hashPassword, LINK_GONE, passwordSchema, sha256 } from '../auth'
@@ -27,7 +27,7 @@ interface IdentityRow { id: string; email: string; name: string; status: 'invite
 
 export function inviteToSite(install: Database.Database, pool: SitePool, ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }): SiteInviteResult {
   if (input.isOperator || input.role === NO_CONTENT_ROLE) {
-    if (!actor.isOperator) throw forbidden('Only an operator can make someone an operator.')
+    if (!can(actor, 'operator.manage')) throw forbidden('Only an operator can make someone an operator.')
     throw new AppError('validation_failed', 'Make operators on site #1. Here, pick a site role.', [{ path: 'role', message: 'Pick a site role.' }])
   }
   const role = input.role as Exclude<Role, 'none'>

@@ -436,7 +436,7 @@ export function removePluginData(ctx: ServiceCtx, actor: ActingAs, id: string, c
 }
 
 async function approveInstalled(ctx: ServiceCtx, actor: ActingAs, id: string) {
-  if (!actor.isOperator) throw forbidden()
+  if (!can(actor, 'plugin.approve')) throw forbidden()
   const row = requirePlugin(ctx, id)
   if (row.status !== 'pending_owner') throw new AppError('invalid_state', 'This plugin is not waiting for an owner.')
   return turnOn(ctx, actor, row, 'plugin.approved')
