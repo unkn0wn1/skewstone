@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { can } from '#shared/roles'
-
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
-const canEdit = computed(() => !!user.value && can(user.value, 'page.edit'))
-const canSaveTemplate = computed(() => !!user.value && can(user.value, 'template.edit'))
+const capabilities = useCapabilities()
+const canEdit = computed(() => capabilities.can('page.edit'))
+const canSaveTemplate = computed(() => capabilities.can('template.edit'))
 const route = useRoute()
 const {
   status, loading, busy, error, warning, prompt, answer, selectedChip, brief, saveAsTemplate, building, included, step,

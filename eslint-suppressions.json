@@ -58,26 +58,6 @@
       "count": 1
     }
   },
-  "app/pages/pages/[id].vue": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/pages/pages/bin.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/pages/pages/index.vue": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/pages/pages/new-assistant.vue": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/pages/settings/agents/index.vue": {
     "boundaries/element-types": {
       "count": 1

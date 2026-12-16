@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // Deleted pages. Restore undoes the delete_page change (ADR 0029), same as undo_change.
 import { timeAgo } from '../../utils/format'
-import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
+const capabilities = useCapabilities()
 const { items, loading, error, notice, restoring, load, restore } = usePagesBin()
-const allowed = computed(() => Boolean(user.value && can(user.value, 'page.restoreFromBin')))
+const allowed = computed(() => capabilities.can('page.restoreFromBin'))
 
 onMounted(load)
 </script>

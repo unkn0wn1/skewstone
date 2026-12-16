@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { can } from '#shared/roles'
-
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
-const { user } = useSession()
+const capabilities = useCapabilities()
 // Preview links (G12): whoever can edit the page. The API checks again.
-const canShare = computed(() => !!user.value && can({ role: user.value.role, isOperator: user.value.isOperator ?? false }, 'preview.share'))
+const canShare = computed(() => capabilities.can('preview.share'))
 const { editor, error, catalogWarning, loading, facts, sampleContent, load } = usePageEditorPage(() => String(route.params.id))
 
 watch(() => route.params.id, () => { void load() }, { immediate: true })
