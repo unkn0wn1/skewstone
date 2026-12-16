@@ -28,7 +28,8 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
   }),
   purge_cache: createPurgeCacheHandler(),
   agent_webhook: createWebhookHandler(),
-  agent_media_import: createMediaImportHandler(media()),
+  // The import reads the folder from the job's context, the same resolver an upload uses.
+  agent_media_import: createMediaImportHandler(),
   media_renditions: createMediaRenditionsHandler(media()),
   run_checks: skipped('Rendered-page checks'),
   render_preview: skipped('Preview rendering'),
