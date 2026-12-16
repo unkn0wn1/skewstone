@@ -584,11 +584,6 @@
       "count": 1
     }
   },
-  "server/services/agent/gui-ops.ts": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "server/services/agent/gui-plugins.ts": {
     "no-restricted-syntax": {
       "count": 1

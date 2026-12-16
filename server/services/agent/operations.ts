@@ -2037,13 +2037,13 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     level: 'read',
     method: 'GET',
     path: '/gui/pages/ops',
-    input: Gui.listPageOpsInput,
+    input: definedOperation('list_page_ops')!.input,
     surfaces: ['gui'],
     allowGui: true,
     run: () => {
       throw new AppError('internal', 'list_page_ops is GUI-only.')
     },
-    runGui: Gui.guiListPageOps,
+    runGui: (ctx, principal, input) => definedOperation('list_page_ops')!.execute(ctx, principal, input),
     doc: {
       summary: 'List page draft ops since a revision.',
       what: 'Returns draft op rows after `since` for the builder history rail.',
