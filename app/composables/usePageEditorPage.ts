@@ -33,7 +33,7 @@ export interface PageEditorPagePayload {
 const editorApi = {
   applyOps: (pageId: string, baseRevision: number, ops: Parameters<PageEditor['queue']>[0]) =>
     api<OpsResult>(`/pages/${pageId}/ops`, { method: 'POST', body: { base_revision: baseRevision, ops, reason: 'Autosaved in the page editor' } }),
-  undo: (pageId: string, opId: string) => api<OpsResult>(`/pages/${pageId}/undo`, { method: 'POST', body: { opId } }),
+  undo: (pageId: string, opId: string) => api<OpsResult>(`/pages/${pageId}/undo`, { method: 'POST', body: { op_id: opId, reason: 'Undone in the page editor' } }),
 }
 
 function snapshotOf(data: PageEditorPagePayload): EditorSnapshot {

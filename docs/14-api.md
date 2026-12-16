@@ -77,9 +77,9 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `GET /pages` | Editor+ | List with `search`, `state`, `template`, `parentId` |
 | `POST /pages` | Editor+ | Create a page: `{ title, template, parentId?, slug? }`. Returns the page with an empty draft built from the template's starting sections |
 | `GET /pages/:id` | Editor+ | Page row, current draft document, `draftRevision`, live version id, current review |
-| `POST /pages/:id/ops` | Editor+ | Apply operations: `{ baseRevision, ops: [...] }`. Returns `{ revision, doc, opIds }`, or `409 conflict` |
+| `POST /pages/:id/ops` | Editor+ | Apply operations: `{ base_revision, ops: [...], reason }`. Returns `{ revision, doc, opIds }`, or `409 conflict` |
 | `GET /pages/:id/ops` | Editor+ | Operation log since a revision: `?since=` (for catching up after a conflict) |
-| `POST /pages/:id/undo` | Editor+ | Undo one operation: `{ opId }` |
+| `POST /pages/:id/undo` | Editor+ | Undo one operation: `{ op_id, reason }`. Undoing an undo puts the change back |
 | `POST /pages/:id/checkpoint` | Editor+ | Seal the current draft as a named version: `{ summary }` |
 | `GET /pages/:id/versions` | Editor+ | Version history (sealed versions and the latest autosave) |
 | `GET /pages/:id/versions/:versionId` | Editor+ | One version's document (migrated forward) |

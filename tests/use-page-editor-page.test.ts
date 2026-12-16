@@ -396,7 +396,7 @@ describe('usePageEditorPage', () => {
     apiMock.mockResolvedValueOnce({ revision: 7, doc, meta: { slug: 'home', parentId: null, path: '/home' }, opIds: [] })
     await editor.undo()
     expect(apiMock).toHaveBeenCalledTimes(4)
-    expect(apiMock).toHaveBeenLastCalledWith('/pages/page_1/undo', { method: 'POST', body: { opId: 'op_1' } })
+    expect(apiMock).toHaveBeenLastCalledWith('/pages/page_1/undo', { method: 'POST', body: { op_id: 'op_1', reason: 'Undone in the page editor' } })
     expect(editor.revision).toBe(7)
     expect(editor.title).toBe('Home')
     expect(editor.path).toBe('/home')

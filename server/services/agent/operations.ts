@@ -20,7 +20,6 @@ import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-v
 import { tokenRules } from './tokens'
 import { agentPrincipal, chatPrincipal, guiPrincipal, requireAgentToken, type Principal } from './principal'
 import * as Chat from './chat-ops'
-import * as Gui from './gui-ops'
 import { enableGuiOnAdmin, GuiAdmin, GuiI } from './gui-admin'
 import { GuiBrand, GuiBrandI } from './gui-brand'
 import { GuiPluginI, GuiPlugins } from './gui-plugins'
@@ -2014,22 +2013,22 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/pages/undo',
-    input: Gui.undoPageOpInput,
+    input: definedOperation('undo_page_op')!.input,
     surfaces: ['gui'],
     allowGui: true,
     run: () => {
       throw new AppError('internal', 'undo_page_op is GUI-only.')
     },
-    runGui: Gui.guiUndoPageOp,
+    runGui: (ctx, principal, input) => definedOperation('undo_page_op')!.execute(ctx, principal, input),
     doc: {
       summary: 'Undo one page draft operation by id.',
-      what: 'Applies the stored inverse of that op, with the same conflict rules as before.',
+      what: 'Applies the stored inverse of that op. Undoing an undo puts the change back. The same conflict check applies either way.',
       useWhen: ['The person clicks Undo in the builder.'],
       dontUseWhen: ['You are an agent token: use discard_change / undo_change.'],
-      before: ['An opId from apply_page_ops.'],
+      before: ['An op_id from a page draft op on this page.'],
       effect: 'DRAFT only. ' + GUI_ONLY_EFFECT,
       returns: '`revision`, `doc`, `meta`, `opIds`.',
-      example: { input: { page_id: 'pg_01K…', opId: 'op_01K…' }, note: 'Undo the last save.' },
+      example: { input: { page_id: 'pg_01K…', op_id: 'op_01K…', reason: 'Undone in the page editor' }, note: 'Undo the last save. Undoing that undo puts it back.' },
     },
   }),
   op({

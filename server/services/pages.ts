@@ -297,7 +297,7 @@ export function applyPageOps(ctx: ServiceCtx, actor: ActingAs, pageId: string, b
   })
 }
 
-/** Undo one operation by applying its inverse. Refused if someone else has touched the same thing since. */
+/** Undo one operation by applying its inverse. Undoing an undo puts that change back. Refused if someone else has touched the same thing since. */
 export function undoOp(ctx: ServiceCtx, actor: ActingAs, pageId: string, opId: string): OpsResult {
   return inTx(ctx, () => {
     const page = requirePage(ctx, pageId)
@@ -305,7 +305,6 @@ export function undoOp(ctx: ServiceCtx, actor: ActingAs, pageId: string, opId: s
     if (!op) throw notFound('That change')
     if (op.userId !== actor.id) throw forbidden('You can only undo your own changes, or changes the assistant made for you.')
     if (op.undoneAt) throw new AppError('invalid_state', 'That change has already been undone.')
-    if (op.undoOf) throw new AppError('invalid_state', "An undo can't be undone. Make the change again instead.")
     if (op.op.op === 'restore_version') throw new AppError('invalid_state', 'To go back, restore the earlier version from History.')
     const later = ctx.db
       .select({ touches: draftOps.touches, actorKey: draftOps.actorKey })
@@ -319,12 +318,21 @@ export function undoOp(ctx: ServiceCtx, actor: ActingAs, pageId: string, opId: s
     const conflicts = touchesConflict(undoTouches, others.flatMap((l) => l.touches))
     if (conflicts.length) throw new AppError('conflict', "Someone else has changed this since, so it can't be undone automatically.", undefined, { conflicts })
     const result = applyPageOps(ctx, actor, pageId, page.draftRevision, [op.inverse as InternalOp], { undoOf: op.id })
-    ctx.db.update(draftOps).set({ undoneAt: iso(ctx) }).where(eq(draftOps.id, op.id)).run()
+    const now = iso(ctx)
+    ctx.db.update(draftOps).set({ undoneAt: now }).where(eq(draftOps.id, op.id)).run()
+    // undoneAt means the row's effect is not in the draft. Undoing a row flips it and every row it undoes, up the chain.
+    let target: string | null = op.undoOf
+    let inDraft = true
+    while (target) {
+      ctx.db.update(draftOps).set({ undoneAt: inDraft ? null : now }).where(eq(draftOps.id, target)).run()
+      target = ctx.db.select({ undoOf: draftOps.undoOf }).from(draftOps).where(eq(draftOps.id, target)).get()?.undoOf ?? null
+      inDraft = !inDraft
+    }
     return result
   })
 }
 
-/** This actor's newest draft op that undoOp will accept. Undos and restores are not undoable. */
+/** This actor's newest content op still in the draft. Skips undo rows, restores, and rows already undone. */
 function latestUndoablePageOp(ctx: ServiceCtx, actor: ActingAs, pageId: string) {
   const rows = ctx.db
     .select()
@@ -349,6 +357,23 @@ export function undoPageOpsDraft(ctx: ServiceCtx, actor: ActingAs, pageId: strin
     }
     if (!last) throw new AppError('invalid_state', 'There is nothing to undo.')
     return last
+  })
+}
+
+/**
+ * Reverse one undo_page_op call: undo this actor's newest still-active undo of `opId`.
+ * The same undoOp path, so a redo is an undo and the conflict check is unchanged.
+ */
+export function undoPageOpDraft(ctx: ServiceCtx, actor: ActingAs, pageId: string, opId: string): OpsResult {
+  return inTx(ctx, () => {
+    const row = ctx.db
+      .select({ id: draftOps.id })
+      .from(draftOps)
+      .where(and(eq(draftOps.siteId, ctx.siteId), eq(draftOps.targetType, 'page'), eq(draftOps.targetId, pageId), eq(draftOps.userId, actor.id), eq(draftOps.undoOf, opId), isNull(draftOps.undoneAt)))
+      .orderBy(desc(draftOps.revision))
+      .get()
+    if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+    return undoOp(ctx, actor, pageId, row.id)
   })
 }
 
