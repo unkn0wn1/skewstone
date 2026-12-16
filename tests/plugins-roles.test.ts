@@ -160,7 +160,7 @@ describe('the GUI uses the same table', () => {
     expect(page).toContain('data-testid="plugin-css"')
     expect(page).toMatch(/v-if="actions\.install"/)
     const shell = readFileSync(new URL('../app/components/builder/AppShell.vue', import.meta.url), 'utf8')
-    expect(shell).toContain('SETTINGS_AREAS.some(')
+    expect(shell).toContain('capabilities.canAny(SETTINGS_AREAS.map(')
     // Multipart archive install parses the form, then invokes install_plugin_archive (can() in GuiInfra).
     expect(readFileSync(new URL('../server/api/v1/plugins/index.post.ts', import.meta.url), 'utf8')).toContain("'install_plugin_archive'")
     // Thin adapters: rights are enforced in GuiPlugins / ADMIN ops / GuiInfra, not route-level requireCan.

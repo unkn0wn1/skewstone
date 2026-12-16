@@ -35,7 +35,7 @@ describe('where the screen lives', () => {
     const design = shell.slice(shell.indexOf("label: 'Design and setup'"), shell.indexOf('return all'))
     expect(shell.match(/to: '\/sections'/g)).toEqual(["to: '/sections'"])
     expect(content).not.toContain('/sections')
-    expect(design).toMatch(/\{ to: '\/sections', label: 'Sections', icon: 'list', show: can\(actor, 'template\.edit'\) \}/)
+    expect(design).toMatch(/\{ to: '\/sections', label: 'Sections', icon: 'list', show: capabilities\.can\('template\.edit'\) \}/)
     expect(design.indexOf("to: '/brand'")).toBeLessThan(design.indexOf("to: '/sections'"))
     expect(design.indexOf("to: '/sections'")).toBeLessThan(design.indexOf("to: '/templates'"))
     expect(read('app/utils/settings-areas.ts')).not.toContain('/settings/components')

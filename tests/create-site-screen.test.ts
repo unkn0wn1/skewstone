@@ -1,17 +1,19 @@
 // Create-site screen: operator-only Settings area, slug suggestion matching the server.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { areaVisible } from '../app/utils/area-visibility'
+import { holds } from '../shared/capabilities'
 import { suggestSlug } from '../app/utils/site-slug'
+import { guiPrincipal } from '../server/services/agent/principal'
+import { capabilities } from '../server/services/policy/capabilities'
 import { siteSlug } from '../server/services/multisite/phase1'
 
 describe('create-site screen', () => {
   it('shows Sites to platform operators only', () => {
-    const sites = { need: 'system.read' as const, operatorOnly: true }
-    expect(areaVisible(sites, { role: 'admin', isOperator: false })).toBe(false)
-    expect(areaVisible({ need: 'users.manage' }, { role: 'admin', isOperator: false })).toBe(true)
-    expect(areaVisible(sites, { role: 'none', isOperator: true })).toBe(true)
-    expect(readFileSync('app/utils/settings-areas.ts', 'utf8')).toMatch(/to: '\/settings\/sites'.*operatorOnly: true/)
+    const admin = capabilities(guiPrincipal({ id: 'admin', role: 'admin', isOperator: false }))
+    const operator = capabilities(guiPrincipal({ id: 'op', role: 'none', isOperator: true }))
+    expect(holds(admin, 'system.read')).toBe(false)
+    expect(holds(admin, 'users.manage')).toBe(true)
+    expect(holds(operator, 'system.read')).toBe(true)
   })
   it('suggests the same address name the server would', () => {
     for (const n of ['Harbour Food Bank', 'Café — Ünïcode!', '  --x--  ']) expect(suggestSlug(n)).toBe(siteSlug(n).replace(/^site$/, ''))

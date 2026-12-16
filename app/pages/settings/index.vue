@@ -3,8 +3,8 @@ import { visibleAreas } from '../../utils/settings-areas'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
-const sections = computed(() => (user.value ? visibleAreas(user.value) : []))
+const capabilities = useCapabilities()
+const sections = computed(() => visibleAreas(capabilities))
 </script>
 
 <template>

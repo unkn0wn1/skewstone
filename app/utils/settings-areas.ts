@@ -1,6 +1,5 @@
 // The settings areas, shared by the Settings grid and the navigation on each area's page.
 import type { Action } from '#shared/roles'
-import { areaVisible } from './area-visibility'
 import type { IconName } from '../components/ui/Icon.vue'
 
 export interface SettingsArea {
@@ -9,8 +8,6 @@ export interface SettingsArea {
   note: string
   need: Action
   icon: IconName
-  /** Platform operators only (install-wide, not a site role). */
-  operatorOnly?: boolean
 }
 
 export const SETTINGS_AREAS: SettingsArea[] = [
@@ -30,11 +27,10 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { to: '/settings/publishing', label: 'Publishing', note: 'Recent releases, activity, and emergency rollback.', need: 'release.read', icon: 'external' },
   { to: '/settings/backups', label: 'Backups', note: 'Backup folder, encryption, recent runs and a button to back up now.', need: 'backups.manage', icon: 'copy' },
   { to: '/settings/domains', label: 'Domains', note: 'This site\'s web addresses, and the DNS records for a new one.', need: 'settings.manage', icon: 'globe' },
-  { to: '/settings/sites', label: 'Sites', note: 'Create a new site on this builder. Platform operators only.', need: 'system.read', icon: 'globe', operatorOnly: true },
+  { to: '/settings/sites', label: 'Sites', note: 'Create a new site on this builder. Platform operators only.', need: 'system.read', icon: 'globe' },
   { to: '/settings/system', label: 'System', note: 'Version, disk, queue and recent job failures.', need: 'system.read', icon: 'desktop' },
 ]
 
-/** The areas this person may open: their site role for most, platform operator for install-wide ones. */
-export function visibleAreas(actor: Parameters<typeof areaVisible>[1]): SettingsArea[] {
-  return SETTINGS_AREAS.filter((a) => areaVisible(a, actor))
+export function visibleAreas(capabilities: { can(action: Action): boolean }): SettingsArea[] {
+  return SETTINGS_AREAS.filter((area) => capabilities.can(area.need))
 }
