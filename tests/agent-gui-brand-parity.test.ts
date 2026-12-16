@@ -53,12 +53,11 @@ describe('GUI ↔ MCP can() parity (brand / page types)', () => {
     const pubTok = createAgentToken(s.ctx, s.publisher, { name: 'Pub edit', access: 'draft', rules: [] })
     const pubAgent = authenticateAgent(s.ctx, pubTok.secret, null)
 
-    const brand = invoke(s.ctx, guiPrincipal(s.editor), 'get_brand', {}) as { revision: number; doc: Record<string, unknown> }
     expect(
       await codeOf(() =>
         invoke(s.ctx, guiPrincipal(s.publisher), 'edit_brand', {
-          baseRevision: brand.revision,
-          ops: [{ op: 'replace', doc: brand.doc }],
+          set: { customCss: 'a { color: red; }' },
+          reason: 'The owner asked to tweak brand CSS.',
         }),
       ),
     ).toBe('forbidden')
@@ -72,8 +71,8 @@ describe('GUI ↔ MCP can() parity (brand / page types)', () => {
     expect(
       await codeOf(() =>
         invoke(s.ctx, guiPrincipal(s.editor), 'edit_brand', {
-          baseRevision: brand.revision,
-          ops: [{ op: 'replace', doc: { ...brand.doc, customCss: 'a { color: blue; }' } }],
+          set: { customCss: 'a { color: blue; }' },
+          reason: 'The owner asked to tweak brand CSS.',
         }),
       ),
     ).toBe('ok')

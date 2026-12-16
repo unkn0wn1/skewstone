@@ -5,9 +5,11 @@ import type { DefinedOperation, TargetRule } from '../ops/define'
 import { AppError, forbidden } from '../errors'
 
 export const SITE_PART_EDIT_REFUSAL = "You can't change the header, footer and menus."
+export const BRAND_EDIT_REFUSAL = "You can't change the brand and design."
 
 function refusal(action: Action): string {
   if (action === 'sitePart.edit') return SITE_PART_EDIT_REFUSAL
+  if (action === 'brand.edit') return BRAND_EDIT_REFUSAL
   return "You don't have permission to do that."
 }
 

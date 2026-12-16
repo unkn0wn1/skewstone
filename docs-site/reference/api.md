@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **164** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -116,6 +116,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** o
 | `POST` | `/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
 | `GET` | `/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
 | `POST` | `/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
+| `POST` | `/manage/brand/replace` | Replace the brand draft with a whole document. |
 | `POST` | `/manage/brand/publish` | Publish the brand draft, putting the new look live. |
 | `GET` | `/manage/brand/versions` | List earlier saved versions of the brand. |
 | `GET` | `/manage/page-types/get` | Read a page type's rules: which sections it allows, requires and orders. |

@@ -1,7 +1,8 @@
 // Brand pack: one per site, draft and published versions, submitted like pages. Admins only.
-import { and, desc, eq, gt, ne } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, ne } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import { can } from '../../shared/roles'
+import { BRAND_EDIT_REFUSAL } from './policy/authorise'
 import { brandContrastChecks, defaultBrandDoc, migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
 import { canPublish, restingState } from '../../shared/workflow'
 import { brandPacks, draftOps, reviews, versions } from '../db/schema'
@@ -14,7 +15,7 @@ import { getVersionRow, insertVersion, saveDraftSnapshot } from './versions'
 export type BrandRow = typeof brandPacks.$inferSelect
 
 function requireActorCanEdit(actor: ActingAs) {
-  if (!can(actor, 'brand.edit')) throw forbidden('You can\'t change the brand and design.')
+  if (!can(actor, 'brand.edit')) throw forbidden(BRAND_EDIT_REFUSAL)
 }
 
 export function readBrandDoc(ctx: ServiceCtx, pack: BrandRow, versionId: string | null = pack.draftVersionId): BrandDoc {
@@ -68,8 +69,13 @@ function withdrawPending(ctx: ServiceCtx, pack: BrandRow, actor: ActingAs) {
   return restingState({ publishedVersionId: pack.publishedVersionId, wasUnpublished: pack.wasUnpublished })
 }
 
+/** Direct callers (kits, scripts, tests) keep the role check. invoke() authorises first and calls writeBrandDraft. */
 export function editBrand(ctx: ServiceCtx, actor: ActingAs, baseRevision: number, doc: unknown) {
   requireActorCanEdit(actor)
+  return writeBrandDraft(ctx, actor, baseRevision, doc)
+}
+
+export function writeBrandDraft(ctx: ServiceCtx, actor: ActingAs, baseRevision: number, doc: unknown, opts: { undoOf?: string; auditAction?: string; reason?: string } = {}) {
   return inTx(ctx, () => {
     const pack = getOrCreateBrand(ctx)
     if (pack.workflowState === 'approved') throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
@@ -94,14 +100,33 @@ export function editBrand(ctx: ServiceCtx, actor: ActingAs, baseRevision: number
     const revision = pack.draftRevision + 1
     ctx.db
       .insert(draftOps)
-      .values({ id: newId('op', ctx.now().getTime()), siteId: ctx.siteId, targetType: 'brand', targetId: pack.id, revision, actorKey: key, userId: actor.id, aiSessionId: null, op: { op: 'replace', doc: valid.doc }, inverse: { op: 'replace', doc: current }, touches: ['brand'], undoOf: null, createdAt: iso(ctx) })
+      .values({ id: newId('op', ctx.now().getTime()), siteId: ctx.siteId, targetType: 'brand', targetId: pack.id, revision, actorKey: key, userId: actor.id, aiSessionId: null, op: { op: 'replace', doc: valid.doc }, inverse: { op: 'replace', doc: current }, touches: ['brand'], undoOf: opts.undoOf ?? null, createdAt: iso(ctx) })
       .run()
     const state = pack.workflowState === 'in_review' ? withdrawPending(ctx, pack, actor) : pack.workflowState
     ctx.db.update(brandPacks).set({ draftVersionId: headId, draftRevision: revision, workflowState: state, updatedAt: iso(ctx) }).where(eq(brandPacks.id, pack.id)).run()
     const details: Record<string, unknown> = { revision }
     if ((valid.doc.customCss ?? '') !== (current.customCss ?? '')) details.customCss = true
-    audit(ctx, actor, 'brand.edited', { type: 'brand', id: pack.id }, details)
+    if (opts.reason) details.reason = opts.reason
+    audit(ctx, actor, opts.auditAction ?? 'brand.edited', { type: 'brand', id: pack.id }, details)
     return { revision, doc: valid.doc, warnings: checks.warnings, reviewWithdrawn: state !== pack.workflowState }
+  })
+}
+
+/** Put back the previous draft. The same undo for edit_brand and replace_brand. */
+export function undoBrandDraft(ctx: ServiceCtx, actor: ActingAs) {
+  return inTx(ctx, () => {
+    const pack = getOrCreateBrand(ctx)
+    const op = ctx.db
+      .select()
+      .from(draftOps)
+      .where(and(eq(draftOps.siteId, ctx.siteId), eq(draftOps.targetType, 'brand'), eq(draftOps.targetId, pack.id), isNull(draftOps.undoneAt), isNull(draftOps.undoOf)))
+      .orderBy(desc(draftOps.revision))
+      .get()
+    if (!op) throw new AppError('invalid_state', 'There is nothing to undo.')
+    const inverse = op.inverse as { doc?: unknown }
+    const result = writeBrandDraft(ctx, actor, pack.draftRevision, inverse.doc, { undoOf: op.id, auditAction: 'brand.undo' })
+    ctx.db.update(draftOps).set({ undoneAt: iso(ctx) }).where(eq(draftOps.id, op.id)).run()
+    return result
   })
 }
 

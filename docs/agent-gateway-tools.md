@@ -149,6 +149,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`set_agents_paused`](#set_agents_paused) | site_admin | manage | `POST /agent/v1/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
 | [`get_brand`](#get_brand) | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
 | [`edit_brand`](#edit_brand) | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
+| [`replace_brand`](#replace_brand) | design | manage | `POST /agent/v1/manage/brand/replace` | Replace the brand draft with a whole document. |
 | [`publish_brand`](#publish_brand) | design | manage | `POST /agent/v1/manage/brand/publish` | Publish the brand draft, putting the new look live. |
 | [`list_brand_versions`](#list_brand_versions) | design | read | `GET /agent/v1/manage/brand/versions` | List earlier saved versions of the brand. |
 | [`get_page_type`](#get_page_type) | design | read | `GET /agent/v1/manage/page-types/get` | Read a page type's rules: which sections it allows, requires and orders. |
@@ -3116,6 +3117,34 @@ Effect: Saves a DRAFT brand. Nothing on the live site changes until publish_bran
 Who: Draft tokens. Rule action: "manage_brand".
 Returns: `revision`, `doc`, `warnings`, `next_steps`.
 Example: {"set":{"customCss":".site-footer { padding-block: 3rem; }"},"reason":"The owner asked for more space in the footer."}
+```
+
+## replace_brand
+
+**Replace the brand draft with a whole document.**
+
+Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/replace`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `base_revision` | integer (0..9007199254740991) | yes | The revision from get_brand. A save is refused when that copy is ahead of the server, or when someone else changed the draft since. |
+| `doc` | object | yes | The full brand document, with the same camelCase keys get_brand returned (schemaVersion, tokens, and so on). |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Replace the brand draft with a whole document. Saves the full draft from get_brand, with your changes, when base_revision still matches. The builder sends this. edit_brand merges a few fields instead. Nothing is live until publish_brand.
+Use when: You have the whole brand document and the revision it was read at.
+Not when: You are setting or clearing a few fields (edit_brand), or you want it live now (publish_brand after the draft is saved).
+First: get_brand, for the revision and the current document.
+Effect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.
+Who: Draft tokens. Rule action: "manage_brand".
+Returns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.
+Errors: conflict: base_revision is ahead of the server, or someone else saved since. error.current is the draft now. forbidden: You may not edit the brand. validation_failed: The body is not { base_revision, doc, reason }, or the document is not a valid brand.
+Example: {"base_revision":1,"doc":{"schemaVersion":1},"reason":"The owner asked to replace the brand draft."}
 ```
 
 ## publish_brand

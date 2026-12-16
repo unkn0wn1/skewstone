@@ -36,11 +36,7 @@ describe('showcase look', () => {
     const gui = setup()
     const agentSite = setup()
 
-    const brand = invoke(gui.ctx, guiPrincipal(gui.editor), 'get_brand', {}) as { revision: number; doc: Record<string, unknown> }
-    invoke(gui.ctx, guiPrincipal(gui.editor), 'edit_brand', {
-      baseRevision: brand.revision,
-      ops: [{ op: 'replace', doc: { ...brand.doc, ...look.edit_brand.set } }],
-    })
+    invoke(gui.ctx, guiPrincipal(gui.editor), 'edit_brand', { set: look.edit_brand.set, reason: REASON })
     for (const style of look.component_styles) {
       invoke(gui.ctx, guiPrincipal(gui.editor), 'set_component_style', { type: style.type, defaults: style.defaults })
     }

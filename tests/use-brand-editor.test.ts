@@ -281,9 +281,9 @@ describe('useBrandEditor', () => {
     expect(apiMock).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(apiMock).toHaveBeenCalledTimes(2)
-    expect(apiMock).toHaveBeenNthCalledWith(1, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 4, ops: [{ op: 'replace', doc: cloneDraft(second) }] },
+      body: { base_revision: 4, doc: cloneDraft(second), reason: 'Autosaved the brand in Brand and Design' },
     })
     expect(apiMock).toHaveBeenNthCalledWith(2, '/brand')
     expect(screen.saveStatus.value).toBe('saved')
@@ -298,9 +298,9 @@ describe('useBrandEditor', () => {
     screen.scheduleSave()
     await vi.advanceTimersByTimeAsync(600)
     expect(apiMock).toHaveBeenLastCalledWith('/brand')
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 9, ops: [{ op: 'replace', doc: cloneDraft(again) }] },
+      body: { base_revision: 9, doc: cloneDraft(again), reason: 'Autosaved the brand in Brand and Design' },
     })
     expect(screen.saveStatus.value).toBe('saved')
   })
@@ -314,9 +314,9 @@ describe('useBrandEditor', () => {
     screen.scheduleSave()
     await vi.advanceTimersByTimeAsync(600)
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/brand/ops', {
+    expect(apiMock).toHaveBeenCalledWith('/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 4, ops: [{ op: 'replace', doc: cloneDraft(next) }] },
+      body: { base_revision: 4, doc: cloneDraft(next), reason: 'Autosaved the brand in Brand and Design' },
     })
     expect(screen.error.value).toBe('Use a hex colour.')
     expect(screen.saveStatus.value).toBe('error')
@@ -356,9 +356,9 @@ describe('useBrandEditor', () => {
     screen.scheduleSave()
     await vi.advanceTimersByTimeAsync(600)
     expect(screen.withdrawnNotice.value).toBe(withdrawn)
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 8, ops: [{ op: 'replace', doc: cloneDraft(again) }] },
+      body: { base_revision: 8, doc: cloneDraft(again), reason: 'Autosaved the brand in Brand and Design' },
     })
 
     apiMock.mockResolvedValueOnce({ revision: 12, warnings: kept }).mockRejectedValueOnce(new Error('pack down'))
@@ -496,13 +496,14 @@ describe('useBrandEditor', () => {
     await screen.useKit()
     const sent = apiMock.mock.calls[0]
     expect(sent?.[0]).toBe('/kits/get')
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/brand/ops', expect.objectContaining({ method: 'POST' }))
-    const body = apiMock.mock.calls[1]?.[1] as { body: { baseRevision: number; ops: { doc: BrandDoc & { customCss?: string } }[] } }
-    expect(body.body.baseRevision).toBe(4)
-    expect(body.body.ops[0]?.doc.theme).toBe('showcase')
-    expect(body.body.ops[0]?.doc.logoMediaId).toBeNull()
-    expect(body.body.ops[0]?.doc.customCss).toBeUndefined()
-    expect(body.body.ops[0]?.doc.tokens).toEqual(started.tokens)
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/manage/brand/replace', expect.objectContaining({ method: 'POST' }))
+    const body = apiMock.mock.calls[1]?.[1] as { body: { base_revision: number; doc: BrandDoc & { customCss?: string }; reason: string } }
+    expect(body.body.base_revision).toBe(4)
+    expect(body.body.doc.theme).toBe('showcase')
+    expect(body.body.doc.logoMediaId).toBeNull()
+    expect(body.body.doc.customCss).toBeUndefined()
+    expect(body.body.doc.tokens).toEqual(started.tokens)
+    expect(body.body.reason).toBe('Applied a site kit in Brand and Design')
     expect(screen.doc.value.theme).toBe('showcase')
     expect(screen.logoPreview.value).toBe('previous-logo')
     expect(screen.kitUndo.value).toEqual(started)
@@ -515,9 +516,9 @@ describe('useBrandEditor', () => {
 
     apiMock.mockResolvedValueOnce({ revision: 6, warnings: [] }).mockResolvedValueOnce(refresh())
     await screen.undoKitLook()
-    expect(apiMock).toHaveBeenNthCalledWith(4, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(4, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 5, ops: [{ op: 'replace', doc: started }] },
+      body: { base_revision: 5, doc: started, reason: 'Undid a site kit in Brand and Design' },
     })
     expect(screen.doc.value).toEqual(started)
     expect(screen.logoPreview.value).toBe('previous-logo')
@@ -553,7 +554,7 @@ describe('useBrandEditor', () => {
     expect(apiMock).toHaveBeenNthCalledWith(3, '/kits/import', { method: 'POST', body: { key: 'haven', media: keys.slice(20), reason: 'Imported pictures from a site kit' } })
     expect(apiMock).toHaveBeenNthCalledWith(4, '/kits/get', { method: 'POST', body: { key: 'haven', part: 'look', media_ids: mediaIds } })
     expect(apiMock).toHaveBeenNthCalledWith(5, '/media/med_kit')
-    expect(apiMock).toHaveBeenNthCalledWith(6, '/brand/ops', expect.objectContaining({ method: 'POST' }))
+    expect(apiMock).toHaveBeenNthCalledWith(6, '/manage/brand/replace', expect.objectContaining({ method: 'POST' }))
     expect(screen.doc.value.theme).toBe('showcase')
     expect(screen.doc.value.logoMediaId).toBe('med_kit')
     expect(screen.logoPreview.value).toBe(mediaFileUrl('med_kit', 'kit.svg'))
@@ -644,9 +645,9 @@ describe('useBrandEditor', () => {
 
     apiMock.mockResolvedValueOnce({ revision: 6, warnings: [] }).mockResolvedValueOnce(refresh())
     await screen.undoKitLook()
-    expect(apiMock).toHaveBeenNthCalledWith(5, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(5, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 5, ops: [{ op: 'replace', doc: started }] },
+      body: { base_revision: 5, doc: started, reason: 'Undid a site kit in Brand and Design' },
     })
     expect(screen.doc.value).toEqual(started)
     expect(screen.kitUndo.value).toBeNull()
@@ -765,9 +766,9 @@ describe('useBrandEditor', () => {
       .mockResolvedValueOnce(settled)
       .mockResolvedValueOnce(settled)
     await screen.onSubmit()
-    expect(apiMock).toHaveBeenNthCalledWith(4, '/brand/ops', {
+    expect(apiMock).toHaveBeenNthCalledWith(4, '/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 4, ops: [{ op: 'replace', doc: cloneDraft(next) }] },
+      body: { base_revision: 4, doc: cloneDraft(next), reason: 'Autosaved the brand in Brand and Design' },
     })
     expect(apiMock).toHaveBeenNthCalledWith(6, '/brand/publish', { method: 'POST', body: { note: 'Ship it' } })
     expect(screen.saveStatus.value).toBe('saved')
@@ -786,9 +787,9 @@ describe('useBrandEditor', () => {
     apiMock.mockRejectedValueOnce(new ApiError(422, 'invalid', 'Fix the colours.'))
     await screen.onSubmit()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/brand/ops', {
+    expect(apiMock).toHaveBeenCalledWith('/manage/brand/replace', {
       method: 'POST',
-      body: { baseRevision: 4, ops: [{ op: 'replace', doc: cloneDraft(next) }] },
+      body: { base_revision: 4, doc: cloneDraft(next), reason: 'Autosaved the brand in Brand and Design' },
     })
     expect(screen.error.value).toBe('Fix the colours.')
     expect(screen.submitting.value).toBe(false)
@@ -864,6 +865,6 @@ describe('useBrandEditor', () => {
     expect(screen.loading.value).toBe(false)
     expect(screen.pack.value?.workflowState).toBe('approved')
     expect(apiMock.mock.calls.filter((call) => call[0] === '/brand')).toHaveLength(76)
-    expect(apiMock.mock.calls.some((call) => call[0] === '/brand/ops')).toBe(false)
+    expect(apiMock.mock.calls.some((call) => call[0] === '/manage/brand/replace')).toBe(false)
   })
 })

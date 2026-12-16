@@ -1,11 +1,10 @@
-// GUI adapters for brand + page types (ADMIN + GUI_ONLY). Builder OT uses replace-doc;
-// agent edit_brand / update_page_type use set/unset. Rights via principal.actor only.
+// GUI adapters for brand reads, publish, and page types. Brand writes are edit_brand and replace_brand.
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import { templateRulesSchema } from '../../../shared/templates'
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
-import { editBrand, getBrand, listBrandVersions } from '../brand'
+import { getBrand, listBrandVersions } from '../brand'
 import { publishBrand, publishTemplate } from '../publish-now'
 import {
   createTemplateDraft,
@@ -24,13 +23,6 @@ function need(principal: Principal, action: Parameters<typeof can>[1], what: str
 
 export const GuiBrandI = {
   getBrand: none,
-  /** Builder brand save: one replace op with the full doc. */
-  applyBrandOps: z
-    .object({
-      baseRevision: z.number().int().min(0),
-      ops: z.array(z.object({ op: z.literal('replace'), doc: z.record(z.string(), z.unknown()) }).strict()).length(1),
-    })
-    .strict(),
   publishBrand: z.object({ note: z.string().trim().max(1000).optional() }).strict(),
   listBrandVersions: none,
   listTemplates: none,
@@ -59,8 +51,6 @@ export const GuiBrand = {
     need(principal, 'page.read', 'read the brand')
     return getBrand(ctx)
   },
-  applyBrandOps: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiBrandI.applyBrandOps>) =>
-    editBrand(ctx, principal.actor, input.baseRevision, input.ops[0]!.doc),
   publishBrand: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiBrandI.publishBrand>) =>
     publishBrand(ctx, principal.actor, input),
   listBrandVersions: (ctx: ServiceCtx, principal: Principal) => {

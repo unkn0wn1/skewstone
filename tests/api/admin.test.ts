@@ -212,9 +212,10 @@ describe('brand pack over HTTP', () => {
     const current = await editor.get('/brand')
     expect(current.status).toBe(200)
     expect(current.body.doc.menuStyle).toBe('simple')
-    expect((await publisher.post('/brand/ops', { baseRevision: current.body.revision, ops: [{ op: 'replace', doc: current.body.doc }] })).status).toBe(403)
+    const reason = 'Saved the brand in Brand and Design'
+    expect((await publisher.post('/manage/brand/replace', { base_revision: current.body.revision, doc: current.body.doc, reason })).status).toBe(403)
     const doc = { ...current.body.doc, menuStyle: 'hamburger', tokens: { ...current.body.doc.tokens, accent: '#113399' } }
-    const saved = await editor.post('/brand/ops', { baseRevision: current.body.revision, ops: [{ op: 'replace', doc }] })
+    const saved = await editor.post('/manage/brand/replace', { base_revision: current.body.revision, doc, reason })
     expect(saved.status).toBe(200)
     expect(saved.body.doc.menuStyle).toBe('hamburger')
     const sub = await editor.post('/brand/submit', { note: 'New look' })

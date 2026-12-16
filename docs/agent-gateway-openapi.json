@@ -12195,6 +12195,113 @@
         }
       }
     },
+    "/manage/brand/replace": {
+      "post": {
+        "operationId": "replace_brand",
+        "summary": "Replace the brand draft with a whole document.",
+        "description": "Replace the brand draft with a whole document. Saves the full draft from get_brand, with your changes, when base_revision still matches. The builder sends this. edit_brand merges a few fields instead. Nothing is live until publish_brand.\nUse when: You have the whole brand document and the revision it was read at.\nNot when: You are setting or clearing a few fields (edit_brand), or you want it live now (publish_brand after the draft is saved).\nFirst: get_brand, for the revision and the current document.\nEffect: Saves a DRAFT brand. Nothing on the live site changes until publish_brand.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: base_revision is ahead of the server, or someone else saved since. error.current is the draft now. forbidden: You may not edit the brand. validation_failed: The body is not { base_revision, doc, reason }, or the document is not a valid brand.\nExample: {\"base_revision\":1,\"doc\":{\"schemaVersion\":1},\"reason\":\"The owner asked to replace the brand draft.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`revision`, `doc`, `warnings`, `reviewWithdrawn`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "base_revision": 1,
+          "doc": {
+            "schemaVersion": 1
+          },
+          "reason": "The owner asked to replace the brand draft."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base_revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The revision from get_brand. A save is refused when that copy is ahead of the server, or when someone else changed the draft since."
+                  },
+                  "doc": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "The full brand document, with the same camelCase keys get_brand returned (schemaVersion, tokens, and so on)."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "base_revision",
+                  "doc",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "base_revision": 1,
+                "doc": {
+                  "schemaVersion": 1
+                },
+                "reason": "The owner asked to replace the brand draft."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/brand/publish": {
       "post": {
         "operationId": "publish_brand",
