@@ -2220,7 +2220,8 @@ function decorateDefined(ctx: ServiceCtx, principal: Principal, name: string, le
  * Adapters (MCP, agent REST, chat, GUI) must call this and nothing else for gateway ops.
  * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
-function snapshotAround(ctx: ServiceCtx, principal: Principal, legacy: Operation | undefined) {
+function snapshotAround(ctx: ServiceCtx, principal: Principal, defined: NonNullable<ReturnType<typeof definedOperation>>, legacy: Operation | undefined) {
+  if (defined.effect === 'read') return undefined
   if (legacy?.undo?.kind !== 'snapshot') return undefined
   return (input: unknown, run: () => unknown) => runWithSnapshotUndo(ctx, principal, legacy, input, run)
 }
@@ -2233,7 +2234,7 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
       legacy,
       decorate: (result, input) => decorateDefined(ctx, principal, name, legacy, input, result),
       onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
-      aroundExecute: snapshotAround(ctx, principal, legacy),
+      aroundExecute: snapshotAround(ctx, principal, defined, legacy),
     })
   }
   const o = OPERATION_BY_NAME.get(name)

@@ -1,4 +1,4 @@
-// The shape of one operation. Every field is required, so a missing one fails typecheck.
+// The shape of one operation. effect is the kind. Every field is required, so a missing one fails typecheck.
 import type { z } from 'zod'
 import type { Action, Role } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
@@ -30,13 +30,23 @@ type Fields<I> = {
   execute: (ctx: ServiceCtx, principal: Principal, input: I) => unknown
 }
 
-export type DefinedOperation<I = unknown> =
+/** A read has no reversibility and no undo. `?: never` makes declaring either a type error. */
+export type ReadOperation<I = unknown> = Fields<I> & { effect: 'read'; reversibility?: never; undo?: never }
+
+/**
+ * A write names how it is reversed. Written as a union so `reversibility.kind` narrows `undo`.
+ * That is the same shape as Fields & { effect: 'write' } & (the three variants).
+ */
+export type WriteOperation<I = unknown> =
   | (Fields<I> & {
+      effect: 'write'
       reversibility: { kind: 'undo'; undo: 'draft' | 'snapshot' }
       undo: (ctx: ServiceCtx, principal: Principal, input: I) => unknown
     })
-  | (Fields<I> & { reversibility: { kind: 'soft_delete'; graceDays: 30 } })
-  | (Fields<I> & { reversibility: { kind: 'none'; reason: string } })
+  | (Fields<I> & { effect: 'write'; reversibility: { kind: 'soft_delete'; graceDays: 30 } })
+  | (Fields<I> & { effect: 'write'; reversibility: { kind: 'none'; reason: string } })
+
+export type DefinedOperation<I = unknown> = ReadOperation<I> | WriteOperation<I>
 
 /** Pin the input type, then check the object. A missing field fails typecheck and the undo stays on the value. */
 export function defineOperation<I>() {

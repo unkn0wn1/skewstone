@@ -21,7 +21,7 @@ type Hooks = {
   legacy: LegacyDoor | undefined
   decorate: (result: unknown, input: unknown) => unknown
   onBlocked: (agent: SignedInAgent, error: unknown) => void
-  /** After authorise, before execute. The front door records a legacy snapshot undo here. */
+  /** After authorise, before execute. The front door records a legacy snapshot undo here. Never called for a read. */
   aroundExecute?: (input: unknown, run: () => unknown) => unknown
 }
 
@@ -42,6 +42,8 @@ function denyRule(label: string, action: string, name: string, ruleId: string): 
 function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks) {
   authorise(principal, op, input)
   const go = () => op.execute(ctx, principal, input)
+  // The front door's snapshot wrapper must never wrap a read, even if a caller passed one.
+  if (op.effect === 'read') return go()
   return hooks.aroundExecute ? hooks.aroundExecute(input, go) : go()
 }
 
@@ -58,10 +60,10 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
     throw new AppError('not_found', `There is no tool called "${op.name}".`)
   }
   const agent = requireAgentToken(ctx, principal)
-  if (agent.token.access !== 'draft') throw readOnly()
+  if (op.effect !== 'read' && agent.token.access !== 'draft') throw readOnly()
   try {
     const result = violationGuard(ctx, agent.token, () => {
-      takeCall(ctx, agent.token, 'write')
+      takeCall(ctx, agent.token, op.effect === 'read' ? 'read' : 'write')
       if (door?.action && isManageAction(door.action)) {
         const rule = manageDenial(tokenRules(agent.token), door.action)
         if (rule) throw denyRule(rule.label, door.action, op.name, rule.id)

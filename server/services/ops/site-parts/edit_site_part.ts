@@ -20,6 +20,7 @@ export type EditSitePartInput = z.infer<typeof editSitePartInput>
 
 export const editSitePart = defineOperation<EditSitePartInput>()({
   name: 'edit_site_part',
+  effect: 'write',
   input: editSitePartInput,
   right: { kind: 'ladder', action: 'sitePart.edit' },
   reversibility: { kind: 'undo', undo: 'draft' },
