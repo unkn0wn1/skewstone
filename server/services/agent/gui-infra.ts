@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
 import type { ServiceCtx } from '../context'
-import { AppError, forbidden } from '../errors'
+import { forbidden } from '../errors'
 import {
   approveCrop,
   cropInputSchema,
@@ -69,13 +69,6 @@ export const GuiInfraI = {
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   uploadMedia: z.object({ filename: z.string().min(1).max(260), data: buffer }).strict(),
-  setAltText: z
-    .object({
-      media_id: z.string().trim().min(1).max(80),
-      alt: mediaPatchSchema.shape.alt,
-      decorative: mediaPatchSchema.shape.decorative,
-    })
-    .strict(),
   setFocalPoint: z
     .object({
       media_id: z.string().trim().min(1).max(80),
@@ -148,11 +141,6 @@ export const GuiInfra = {
   uploadMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.uploadMedia>) => {
     need(principal, 'media.upload', 'upload media')
     return uploadMedia(ctx, principal.actor, { filename: input.filename, data: input.data, mediaDir: mediaDir(ctx) })
-  },
-  setAltText: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.setAltText>) => {
-    if (!input.decorative && !input.alt) throw new AppError('validation_failed', 'Give alt text, or set decorative: true.', [{ path: 'alt', message: 'Required unless decorative.' }])
-    const row = updateMedia(ctx, principal.actor, input.media_id, input.decorative ? { decorative: true, alt: null } : { decorative: false, alt: input.alt! })
-    return { media: row }
   },
   setFocalPoint: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.setFocalPoint>) => {
     const patch: { focalX?: number | null; focalY?: number | null } = {}

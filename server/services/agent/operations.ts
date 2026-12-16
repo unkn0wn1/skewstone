@@ -1221,11 +1221,10 @@ export const OPERATIONS: Operation[] = [
     undo: mediaMetaUndo,
     method: 'POST',
     path: '/media/{media_id}/alt',
-    input: S.setAltTextInput,
+    input: definedOperation('set_alt_text')!.input,
     allowGui: true,
-    guiInput: GuiInfraI.setAltText,
-    runGui: GuiInfra.setAltText,
-    run: (ctx, agent, input) => M.setAltTextFor(ctx, agent, input),
+    runGui: (ctx, principal, input) => definedOperation('set_alt_text')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('set_alt_text')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Set the alt text of a photo in the library (or mark it decorative).',
       what: 'Changes the alt text stored on the photo. Alt text is shared: every page that uses the photo uses it. A photo without alt text (and not decorative) blocks publishing.',
@@ -2208,6 +2207,11 @@ function finishInvoke(name: string, result: unknown): unknown {
  * Adapters (MCP, agent REST, chat, GUI) must call this and nothing else for gateway ops.
  * Authorization uses principal.actor only; tokenId buckets rate limits and deny rules.
  */
+function snapshotAround(ctx: ServiceCtx, principal: Principal, legacy: Operation | undefined) {
+  if (legacy?.undo?.kind !== 'snapshot') return undefined
+  return (input: unknown, run: () => unknown) => runWithSnapshotUndo(ctx, principal, legacy, input, run)
+}
+
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
   const defined = definedOperation(name)
   if (defined) {
@@ -2216,6 +2220,7 @@ export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw:
       legacy,
       decorate: (result) => finishInvoke(name, result),
       onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
+      aroundExecute: snapshotAround(ctx, principal, legacy),
     })
   }
   const o = OPERATION_BY_NAME.get(name)

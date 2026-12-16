@@ -246,7 +246,7 @@ describe('useMediaItemPanel', () => {
     expect(onUpdated).not.toHaveBeenCalled()
     expect(onBinned).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
 
     resolveSave({ media: { alt: 'Shore line' } })
     await pending
@@ -261,7 +261,7 @@ describe('useMediaItemPanel', () => {
     screen.alt.value = '   '
     apiMock.mockResolvedValueOnce({ media: { alt: null } })
     await screen.saveAlt()
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1', { method: 'PATCH', body: { alt: null, decorative: false } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1', { method: 'PATCH', body: { decorative: false, reason: 'Saved alt text in the media library' } })
     expect(screen.details.value?.media.alt).toBeNull()
     expect(screen.details.value?.media.filename).toBe('med_1.jpg')
 
@@ -269,7 +269,7 @@ describe('useMediaItemPanel', () => {
     screen.decorative.value = true
     apiMock.mockResolvedValueOnce({ media: { alt: null, decorative: true } })
     await screen.saveAlt()
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/media/med_1', { method: 'PATCH', body: { alt: null, decorative: true } })
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/media/med_1', { method: 'PATCH', body: { decorative: true, reason: 'Marked as decorative in the media library' } })
     expect(screen.details.value?.media.decorative).toBe(true)
     expect(onUpdated).toHaveBeenCalledTimes(3)
 
@@ -283,6 +283,29 @@ describe('useMediaItemPanel', () => {
     expect(screen.error.value).toBe('')
     expect(onUpdated).toHaveBeenCalledTimes(4)
     expect(onBinned).not.toHaveBeenCalled()
+  })
+
+  it('reloads the photo when the save returns the shared media view', async () => {
+    const { screen, onUpdated } = screenOf()
+    screen.details.value = field
+    screen.alt.value = '  Shore line  '
+    screen.decorative.value = false
+    const saved = photo('med_1', { alt: 'Shore line' })
+    apiMock
+      .mockResolvedValueOnce({ media: { media_id: 'med_1', alt: 'Shore line', decorative: false, status: 'ready' } })
+      .mockResolvedValueOnce(saved)
+    await screen.saveAlt()
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_1')
+    expect(screen.details.value).toEqual(saved)
+    expect(screen.details.value?.media.alt).toBe('Shore line')
+    expect(screen.details.value?.media.id).toBe('med_1')
+    expect(screen.details.value?.media.focalX).toBe(800)
+    expect(screen.details.value?.media.placeholder).toBeNull()
+    expect(screen.details.value?.media.status).toBe('ready')
+    expect(screen.alt.value).toBe('  Shore line  ')
+    expect(screen.decorative.value).toBe(false)
+    expect(onUpdated).toHaveBeenCalledWith(saved.media)
   })
 
   it('does not patch without a photo', async () => {
@@ -309,7 +332,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockRejectedValueOnce(new ApiError(422, 'invalid', 'Alt text is too long.'))
     await screen.saveAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'Shore line', decorative: false, reason: 'Saved alt text in the media library' } })
     expect(screen.error.value).toBe('Alt text is too long.')
     expect(screen.saving.value).toBe(false)
     expect(screen.details.value).toEqual(field)
@@ -344,7 +367,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockResolvedValueOnce({ media: { alt: 'Harbour' } })
     await screen.saveAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'PATCH', body: { alt: 'Harbour', decorative: false } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_9', { method: 'PATCH', body: { alt: 'Harbour', decorative: false, reason: 'Saved alt text in the media library' } })
     expect(onUpdated).toHaveBeenCalledTimes(1)
     expect(screen.saving.value).toBe(false)
     expect(screen.error.value).toBe('')

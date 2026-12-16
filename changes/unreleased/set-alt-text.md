@@ -1,0 +1,1 @@
+- **Media alt text.** The media library and a token send one body for `set_alt_text`, including `reason`. The library fills the reason from the action, for example "Saved alt text in the media library".

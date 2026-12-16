@@ -2,9 +2,10 @@
 // Delete bins the row; undo_change restores it (no separate restore op).
 import { and, eq } from 'drizzle-orm'
 import { newId } from '../../../shared/ids'
-import { media, mediaCrops } from '../../db/schema'
+import { changes, media, mediaCrops } from '../../db/schema'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, notFound } from '../errors'
+import { undoSnapshotChange } from './snapshot-changes'
 import { binMedia, restoreMediaFromBin, updateMedia, type MediaRow } from '../media'
 import type { OperationUndo } from './undo'
 
@@ -35,6 +36,19 @@ function restoreMeta(ctx: ServiceCtx, snap: unknown, actor: ActingAs) {
     focalX: s.focalX,
     focalY: s.focalY,
   })
+}
+
+/** Restore the latest published set_alt_text snapshot for this photo. undo_change uses the same restore. */
+export function undoRecordedAlt(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+  const row = ctx.db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, 'set_alt_text')))
+    .all()
+    .filter((item) => (item.snapshot as { input?: { media_id?: string } } | null)?.input?.media_id === mediaId)
+    .at(-1)
+  if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+  return undoSnapshotChange(ctx, row, { reason, actor })
 }
 
 /** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */

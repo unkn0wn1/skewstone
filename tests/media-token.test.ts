@@ -59,7 +59,7 @@ describe('media inspector on MCP uses the same gate as the builder', () => {
     expect(tokenRead.message).toBe('You may not read media.')
 
     const tokenAlt = await failure(() => call(w, 'set_alt_text', { media_id: IMG.media, alt: 'A dog in the street.', reason: REASON }, noneAgent))
-    const sessionAlt = await failure(() => invoke(w.ctx, guiPrincipal(session), 'set_alt_text', { media_id: IMG.media, alt: 'A dog in the street.', decorative: false }))
+    const sessionAlt = await failure(() => invoke(w.ctx, guiPrincipal(session), 'set_alt_text', { media_id: IMG.media, alt: 'A dog in the street.', decorative: false, reason: REASON }))
     expect(tokenAlt.code).toBe('forbidden')
     expect(tokenAlt.message).toBe(sessionAlt.message)
     expect(w.ctx.db.select().from(media).where(eq(media.id, IMG.media)).get()!.alt).not.toBe('A dog in the street.')
@@ -71,7 +71,7 @@ describe('media inspector on MCP uses the same gate as the builder', () => {
     const token = stripNotice(call(w, 'set_alt_text', { media_id: IMG.media, alt: 'A dog after treatment.', reason: REASON }, publisher.agent)) as { media: { alt: string } }
     expect(token.media.alt).toBe('A dog after treatment.')
     expect(w.ctx.db.select().from(media).where(eq(media.id, IMG.media)).get()!.alt).toBe('A dog after treatment.')
-    const session = invoke(w.ctx, guiPrincipal(w.publisher), 'set_alt_text', { media_id: IMG.media, alt: 'Volunteers with the dog.', decorative: false }) as { media: { alt: string } }
+    const session = invoke(w.ctx, guiPrincipal(w.publisher), 'set_alt_text', { media_id: IMG.media, alt: 'Volunteers with the dog.', decorative: false, reason: REASON }) as { media: { alt: string } }
     expect(session.media.alt).toBe('Volunteers with the dog.')
     expect(w.ctx.db.select().from(media).where(eq(media.id, IMG.media)).get()!.alt).toBe('Volunteers with the dog.')
   })

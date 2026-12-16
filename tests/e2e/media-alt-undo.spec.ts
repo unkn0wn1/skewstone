@@ -44,7 +44,7 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
   const before = uploaded.media.alt
 
   const nextAlt = `E2E undo alt ${Date.now()}`
-  await apiJson(page, 'PATCH', `/api/v1/media/${mediaId}`, { alt: nextAlt })
+  await apiJson(page, 'PATCH', `/api/v1/media/${mediaId}`, { alt: nextAlt, reason: 'Saved alt text in the media library' })
   const mid = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
   expect((mid.media as { alt: string }).alt).toBe(nextAlt)
 
@@ -61,4 +61,44 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
 
   const undone = await apiJson(page, 'GET', `/api/v1/agent/changes/${change!.id}/preview`)
   expect(undone.change.status).toBe('undone')
+})
+
+test('saving alt text in the media panel sends the shared body and survives a reload', async ({ page }) => {
+  test.setTimeout(90_000)
+  await signIn(page)
+
+  const origin = new URL(page.url()).origin
+  const name = `panel-alt-${Date.now()}`
+  const png = await sharp({ create: { width: 320, height: 200, channels: 3, background: { r: Date.now() % 250, g: 90, b: 160 } } }).png().toBuffer()
+  const upload = await page.request.fetch('/api/v1/media', {
+    method: 'POST',
+    headers: { Origin: origin },
+    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+  })
+  expect(upload.ok(), await upload.text()).toBeTruthy()
+  const mediaId = (JSON.parse(await upload.text()) as { media: { id: string } }).media.id
+
+  await page.goto('/media')
+  await page.getByRole('button', { name: `${name}.png` }).click()
+  const field = page.getByLabel('Alt text')
+  await expect(field).toBeVisible({ timeout: 20_000 })
+
+  const nextAlt = `Panel alt ${Date.now()}`
+  const patch = page.waitForRequest((req) => req.method() === 'PATCH' && req.url().includes(`/api/v1/media/${mediaId}`))
+  await field.fill(nextAlt)
+  await field.blur()
+  const body = (await patch).postDataJSON() as Record<string, unknown>
+  expect(body).toEqual({ alt: nextAlt, decorative: false, reason: 'Saved alt text in the media library' })
+
+  await expect.poll(async () => {
+    const got = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
+    return (got.media as { alt: string | null }).alt
+  }).toBe(nextAlt)
+
+  await page.reload()
+  await page.getByRole('button', { name: nextAlt }).click()
+  await expect(page.getByLabel('Alt text')).toHaveValue(nextAlt, { timeout: 20_000 })
+
+  const changes = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
+  expect((changes.changes as { title: string }[]).some((c) => c.title === 'set_alt_text')).toBe(true)
 })
