@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { timeAgo } from '../../utils/format'
-import { can } from '#shared/roles'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
+const capabilities = useCapabilities()
 const {
   items, total, search, state, error, loading, creating, showNew, newTitle, newTemplate, templates,
   kitMode, kits, kitKey, kitPages, kitPageKey, kitNote,
   load, loadTemplates, openKitPages, loadKitPages, createFromKit, createPage,
 } = usePagesList(navigateTo)
-const canEdit = computed(() => user.value && can(user.value, 'page.edit'))
-const canRestore = computed(() => user.value && can(user.value, 'page.restoreFromBin'))
+const canEdit = computed(() => capabilities.can('page.edit'))
+const canRestore = computed(() => capabilities.can('page.restoreFromBin'))
 const kitParent = computed(() => {
   const path = kitPages.value.find((page) => page.key === kitPageKey.value)?.path ?? ''
   const parts = path.split('/').filter(Boolean)
