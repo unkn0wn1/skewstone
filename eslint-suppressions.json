@@ -4,11 +4,6 @@
       "count": 12
     }
   },
-  "app/components/editor/InspectorPanel.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/components/editor/SectionFields.vue": {
     "complexity": {
       "count": 2
