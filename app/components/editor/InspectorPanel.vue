@@ -3,7 +3,6 @@ import { timeAgo } from '../../utils/format'
 import type { InspectorTab, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
-import { can } from '#shared/roles'
 import { eachBlock } from '#shared/blocks/walk'
 import CssEditor from '../css/CssEditor.vue'
 import ColumnsInspector from './ColumnsInspector.vue'
@@ -11,8 +10,8 @@ import RenderedPage from '../preview/RenderedPage.vue'
 
 const props = withDefaults(defineProps<{ editor: PageEditor; issues?: FieldIssue[] }>(), { issues: () => [] })
 
-const { user } = useSession()
-const canCss = computed(() => !!user.value && can(user.value, 'page.edit'))
+const capabilities = useCapabilities()
+const canCss = computed(() => capabilities.can('page.edit'))
 
 function onCssSave(css: string) {
   const id = props.editor.selected?.id
