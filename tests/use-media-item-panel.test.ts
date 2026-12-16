@@ -436,7 +436,7 @@ describe('useMediaItemPanel', () => {
     expect(onUpdated).not.toHaveBeenCalled()
     expect(onBinned).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text in the media library' } })
 
     resolveSuggest({ suggestion: 'A green field by the water' })
     await pending
@@ -474,7 +474,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockRejectedValueOnce(new ApiError(503, 'unavailable', 'The assistant is down.'))
     await screen.suggestAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text in the media library' } })
     expect(screen.error.value).toBe('The assistant is down.')
     expect(screen.suggestion.value).toBeNull()
     expect(screen.suggestMessage.value).toBe('')
@@ -499,7 +499,7 @@ describe('useMediaItemPanel', () => {
     apiMock.mockResolvedValueOnce({ suggestion: 'A mark' })
     await screen.suggestAlt()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_9/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_9/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text in the media library' } })
     expect(screen.suggestion.value).toBe('A mark')
     expect(screen.suggestMessage.value).toBe('')
     expect(screen.suggesting.value).toBe(false)

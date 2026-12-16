@@ -6315,9 +6315,9 @@
       "post": {
         "operationId": "suggest_media_alt",
         "summary": "Ask the configured assistant for alt text for one photo. Nothing is saved.",
-        "description": "Ask the configured assistant for alt text for one photo. Nothing is saved. Sends the photo to the site's small model and returns a suggestion, or null when the model is unsure. The library alt text is unchanged. Save a suggestion you trust with set_alt_text.\nUse when: A photo has no alt text and you can check the suggestion against the picture or the person's description.\nNot when: The assistant is off. You already know the alt text: use set_alt_text. The photo is marked decorative.\nFirst: list_media, for the media_id.\nEffect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.\nExample: {\"media_id\":\"med_01K\",\"reason\":\"The photo has no alt text.\"}",
+        "description": "Ask the configured assistant for alt text for one photo. Nothing is saved. Sends the photo to the site's small model and returns a suggestion, or null when the model is unsure. The library alt text is unchanged. Save a suggestion you trust with set_alt_text.\nUse when: A photo has no alt text and you can check the suggestion against the picture or the person's description.\nNot when: The assistant is off. You already know the alt text: use set_alt_text. The photo is marked decorative.\nFirst: list_media, for the media_id.\nEffect: Read-only tokens may call it. This calls the configured model and can cost money. It stores no site content.\nWho: Read-only tokens too.\nReturns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.\nExample: {\"media_id\":\"med_01K\",\"reason\":\"The photo has no alt text.\"}",
         "tags": [
-          "Edit (drafts)"
+          "Read"
         ],
         "security": [
           {
@@ -6411,9 +6411,9 @@
       "post": {
         "operationId": "suggest_media_alt_batch",
         "summary": "Ask the configured assistant for alt text for several photos. Nothing is saved.",
-        "description": "Ask the configured assistant for alt text for several photos. Nothing is saved. Suggests alt text for the ids you pass, or for ready images that still need it. Each suggestion is separate. The library is unchanged until you call set_alt_text for the ones that are right.\nUse when: Several library photos have no alt text and a person will check the suggestions.\nNot when: The assistant is off. You only need one photo: use suggest_media_alt.\nFirst: list_media, if you want to choose the ids.\nEffect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.\nWho: Draft tokens. No rule needed; a photo goes live only on a published page.\nReturns: `items` (one suggestion each) and `remaining` (how many were not included).\nExample: {\"ids\":[\"med_01K\"],\"limit\":5,\"reason\":\"Fill missing alt text for the library.\"}",
+        "description": "Ask the configured assistant for alt text for several photos. Nothing is saved. Suggests alt text for the ids you pass, or for ready images that still need it. Each suggestion is separate. The library is unchanged until you call set_alt_text for the ones that are right.\nUse when: Several library photos have no alt text and a person will check the suggestions.\nNot when: The assistant is off. You only need one photo: use suggest_media_alt.\nFirst: list_media, if you want to choose the ids.\nEffect: Read-only tokens may call it. This calls the configured model once per photo and can cost money. It stores no site content.\nWho: Read-only tokens too.\nReturns: `items` (one suggestion each) and `remaining` (how many were not included).\nExample: {\"ids\":[\"med_01K\"],\"limit\":5,\"reason\":\"Fill missing alt text for the library.\"}",
         "tags": [
-          "Edit (drafts)"
+          "Read"
         ],
         "security": [
           {

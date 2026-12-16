@@ -575,9 +575,6 @@
     }
   },
   "server/services/agent/gui-infra.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -647,7 +644,7 @@
   },
   "server/services/agent/operations.ts": {
     "boundaries/element-types": {
-      "count": 36
+      "count": 34
     },
     "complexity": {
       "count": 1

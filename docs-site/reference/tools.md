@@ -58,8 +58,8 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **163** tools
 | `get_media_import` | content | read | `GET /agent/v1/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | `set_alt_text` | content | draft | `POST /agent/v1/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |
 | `approve_media_crop` | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
-| `suggest_media_alt` | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
-| `suggest_media_alt_batch` | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| `suggest_media_alt` | content | read | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
+| `suggest_media_alt_batch` | content | read | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
 | `start_page_brief` | content | draft | `POST /agent/v1/page-briefs` | Start a new-page interview. |
 | `get_page_brief` | content | read | `GET /agent/v1/page-briefs/{brief_id}` | Read a page brief you started. |
 | `answer_page_brief` | content | draft | `POST /agent/v1/page-briefs/{brief_id}/answers` | Answer one page-brief question. |
@@ -105,7 +105,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **163** tools
 | `disconnect_google_mail` | site_admin | manage | `POST /agent/v1/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | `disconnect_xai_login` | site_admin | manage | `POST /agent/v1/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | `list_users` | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
-| `invite_user` | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
+| `invite_user` | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
 | `update_user` | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
 | `reset_user_totp` | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `list_tokens` | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |

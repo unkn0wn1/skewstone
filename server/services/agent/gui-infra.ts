@@ -2,7 +2,6 @@
 // Multipart parse stays in the route. Binary view/files stay HTTP.
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
-import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
 import { getMedia, listMedia } from '../media'
@@ -18,7 +17,6 @@ import {
   listSitePartVersions,
   listSiteParts,
 } from '../site-parts'
-import { mediaDir } from '../../utils/state'
 import type { Principal } from './principal'
 
 const none = z.object({}).strict()
@@ -60,13 +58,6 @@ export const GuiInfraI = {
     })
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
-  suggestAlt: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
-  suggestAltBatch: z
-    .object({
-      ids: z.array(z.string().min(1).max(64)).max(ALT_TEXT_BATCH_LIMIT).optional(),
-      limit: z.number().int().min(1).max(ALT_TEXT_BATCH_LIMIT).optional(),
-    })
-    .strict(),
   installPluginArchive: z
     .object({
       archive: buffer,
@@ -116,10 +107,6 @@ export const GuiInfra = {
     need(principal, 'page.read', 'read media')
     return getMedia(ctx, inputId(input, ['mediaId', 'media_id']))
   },
-  suggestAlt: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.suggestAlt>) =>
-    suggestAltForMedia(ctx, principal.actor, input.media_id, { mediaDir: mediaDir(ctx) }),
-  suggestAltBatch: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.suggestAltBatch>) =>
-    suggestAltForMediaBatch(ctx, principal.actor, { mediaDir: mediaDir(ctx), ids: input.ids, limit: input.limit }),
   installPluginArchive: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.installPluginArchive>) => {
     need(principal, 'plugin.install', 'install plugins')
     return installPluginArchive(ctx, principal.actor, input.archive, input.signature ?? null, {

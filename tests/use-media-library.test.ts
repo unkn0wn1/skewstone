@@ -116,7 +116,7 @@ describe('useMediaLibrary', () => {
     resolveSuggest({ items: [sky, blank] })
     await pending
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text for several photos in the media library' } })
     expect(screen.batchItems.value).toEqual([sky, blank])
     expect(screen.batchError.value).toBe('')
     expect(screen.batching.value).toBe(false)
@@ -128,7 +128,7 @@ describe('useMediaLibrary', () => {
     const screen = useMediaLibrary()
     screen.batchItems.value = [field]
     await screen.batchSuggest()
-    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text for several photos in the media library' } })
     expect(screen.batchItems.value).toEqual([])
     expect(screen.batchError.value).toBe('Every image already has alt text, or is marked decorative.')
     expect(screen.batching.value).toBe(false)
@@ -145,7 +145,7 @@ describe('useMediaLibrary', () => {
     expect(screen.batching.value).toBe(false)
     expect(screen.aiAvailable.value).toBe(true)
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: {} })
+    expect(apiMock).toHaveBeenCalledWith('/media/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text for several photos in the media library' } })
 
     apiMock.mockRejectedValueOnce(new Error('offline'))
     await screen.batchSuggest()

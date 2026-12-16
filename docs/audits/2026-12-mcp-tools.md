@@ -121,8 +121,8 @@ Held back, not parity gaps:
 | `get_media_import` | content | read | `—` | — | no | — |
 | `set_alt_text` | content | draft | `—` | snapshot | no | — |
 | `approve_media_crop` | content | draft | `—` | snapshot | no | — |
-| `suggest_media_alt` | content | draft | `—` | exempt | no | — |
-| `suggest_media_alt_batch` | content | draft | `—` | exempt | no | — |
+| `suggest_media_alt` | content | read | `—` | — | no | — |
+| `suggest_media_alt_batch` | content | read | `—` | — | no | — |
 | `start_page_brief` | content | draft | `create_page` | exempt | no | — |
 | `get_page_brief` | content | read | `—` | — | no | — |
 | `answer_page_brief` | content | draft | `create_page` | exempt | no | — |

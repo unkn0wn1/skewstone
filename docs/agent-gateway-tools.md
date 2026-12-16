@@ -91,8 +91,8 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`get_media_import`](#get_media_import) | content | read | `GET /agent/v1/media/imports/{import_id}` | See whether a photo import has finished, and get its media_id. |
 | [`set_alt_text`](#set_alt_text) | content | draft | `POST /agent/v1/media/{media_id}/alt` | Set the alt text of a photo in the library (or mark it decorative). |
 | [`approve_media_crop`](#approve_media_crop) | content | draft | `POST /agent/v1/media/{media_id}/crop` | Store a crop rectangle on a photo (a ratio and an optional breakpoint). |
-| [`suggest_media_alt`](#suggest_media_alt) | content | draft | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
-| [`suggest_media_alt_batch`](#suggest_media_alt_batch) | content | draft | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
+| [`suggest_media_alt`](#suggest_media_alt) | content | read | `POST /agent/v1/media/{media_id}/suggest-alt` | Ask the configured assistant for alt text for one photo. Nothing is saved. |
+| [`suggest_media_alt_batch`](#suggest_media_alt_batch) | content | read | `POST /agent/v1/media/suggest-alt` | Ask the configured assistant for alt text for several photos. Nothing is saved. |
 | [`start_page_brief`](#start_page_brief) | content | draft | `POST /agent/v1/page-briefs` | Start a new-page interview. |
 | [`get_page_brief`](#get_page_brief) | content | read | `GET /agent/v1/page-briefs/{brief_id}` | Read a page brief you started. |
 | [`answer_page_brief`](#answer_page_brief) | content | draft | `POST /agent/v1/page-briefs/{brief_id}/answers` | Answer one page-brief question. |
@@ -1632,7 +1632,7 @@ Example: {"media_id":"med_01K","ratio":"16:9","breakpoint":"all","rect":{"x":0,"
 
 **Ask the configured assistant for alt text for one photo. Nothing is saved.**
 
-Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/suggest-alt`.
+Group: content. Kind: read. REST: `POST /agent/v1/media/{media_id}/suggest-alt`.
 
 ### Inputs
 
@@ -1648,8 +1648,8 @@ Ask the configured assistant for alt text for one photo. Nothing is saved. Sends
 Use when: A photo has no alt text and you can check the suggestion against the picture or the person's description.
 Not when: The assistant is off. You already know the alt text: use set_alt_text. The photo is marked decorative.
 First: list_media, for the media_id.
-Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model (it can cost money) and stores nothing. Undo does not apply.
-Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Effect: Read-only tokens may call it. This calls the configured model and can cost money. It stores no site content.
+Who: Read-only tokens too.
 Returns: `mediaId`, `filename`, `suggestion` (or null) and sometimes `message`.
 Example: {"media_id":"med_01K","reason":"The photo has no alt text."}
 ```
@@ -1658,7 +1658,7 @@ Example: {"media_id":"med_01K","reason":"The photo has no alt text."}
 
 **Ask the configured assistant for alt text for several photos. Nothing is saved.**
 
-Group: content. Kind: draft. REST: `POST /agent/v1/media/suggest-alt`.
+Group: content. Kind: read. REST: `POST /agent/v1/media/suggest-alt`.
 
 ### Inputs
 
@@ -1675,8 +1675,8 @@ Ask the configured assistant for alt text for several photos. Nothing is saved. 
 Use when: Several library photos have no alt text and a person will check the suggestions.
 Not when: The assistant is off. You only need one photo: use suggest_media_alt.
 First: list_media, if you want to choose the ids.
-Effect: Needs a token with DRAFT access. No rule or approval is needed. This calls the configured model once per photo (it can cost money) and stores nothing. Undo does not apply.
-Who: Draft tokens. No rule needed; a photo goes live only on a published page.
+Effect: Read-only tokens may call it. This calls the configured model once per photo and can cost money. It stores no site content.
+Who: Read-only tokens too.
 Returns: `items` (one suggestion each) and `remaining` (how many were not included).
 Example: {"ids":["med_01K"],"limit":5,"reason":"Fill missing alt text for the library."}
 ```
