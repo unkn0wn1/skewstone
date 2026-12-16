@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { can } from '#shared/roles'
 import { type BrandDoc, type BrandTokens } from '#shared/brand'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONTS, type HostedFontKey } from '#shared/fonts'
 import { DEFAULT_BRAND_SHAPE, logoPillColour, themeCssFromTokens, type BrandShape } from '#shared/theme-css'
@@ -13,8 +12,8 @@ import CssEditor from '../../components/css/CssEditor.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
-const canEdit = computed(() => !!user.value && can(user.value, 'brand.edit'))
+const capabilities = useCapabilities()
+const canEdit = computed(() => capabilities.can('brand.edit'))
 const {
   pack,
   doc,

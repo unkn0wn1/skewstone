@@ -2,15 +2,14 @@
 // Site parts as the visitor meets them (docs/19-admin-redesign.md): the top of every page (top strip and header), the
 // menus, and the bottom of every page (footer). Each card says what is in it now.
 import { timeAgo } from '../../utils/format'
-import { can } from '#shared/roles'
 import { HEADER_STYLE_LABELS, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '#shared/site-parts'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
+const capabilities = useCapabilities()
 const { items, docs, error, loading, newMenuLabel, creating, load, createMenu } = useSiteParts(navigateTo)
 const showNewMenu = ref(false)
-const canEdit = computed(() => !!user.value && can(user.value, 'sitePart.edit'))
+const canEdit = computed(() => capabilities.can('sitePart.edit'))
 onMounted(load)
 
 const header = computed(() => items.value.find((p) => p.kind === 'header') ?? null)

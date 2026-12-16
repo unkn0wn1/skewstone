@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { canSubmit, statusLabel } from '#shared/workflow'
-import { can } from '#shared/roles'
 import { blockCatalog, blockLabel, type CatalogItem } from '../../utils/block-fields'
 
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
-const { user } = useSession()
-const canEdit = computed(() => user.value && can(user.value, 'template.edit'))
+const capabilities = useCapabilities()
+const canEdit = computed(() => capabilities.can('template.edit'))
 const {
   loading,
   error,
