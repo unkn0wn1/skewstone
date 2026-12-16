@@ -382,9 +382,9 @@ describe('usePageEditorPage', () => {
     apiMock.mockResolvedValueOnce({ revision: 8, doc: saved, meta: { slug: 'winter', parentId: 'page_parent', path: '/winter' }, opIds: ['op_1'] })
     await vi.advanceTimersByTimeAsync(1000)
     expect(apiMock).toHaveBeenCalledTimes(3)
-    expect(apiMock).toHaveBeenLastCalledWith('/pages/page_1/ops', {
+    expect(apiMock).toHaveBeenLastCalledWith('/gui/pages/ops', {
       method: 'POST',
-      body: { base_revision: 4, ops: [{ op: 'set_meta', title: 'Winter appeal' }], reason: 'Autosaved in the page editor' },
+      body: { page_id: 'page_1', base_revision: 4, ops: [{ op: 'set_meta', title: 'Winter appeal' }], reason: 'Autosaved in the page editor' },
     })
     expect(editor.revision).toBe(8)
     expect(editor.path).toBe('/winter')
@@ -396,7 +396,7 @@ describe('usePageEditorPage', () => {
     apiMock.mockResolvedValueOnce({ revision: 7, doc, meta: { slug: 'home', parentId: null, path: '/home' }, opIds: [] })
     await editor.undo()
     expect(apiMock).toHaveBeenCalledTimes(4)
-    expect(apiMock).toHaveBeenLastCalledWith('/pages/page_1/undo', { method: 'POST', body: { op_id: 'op_1', reason: 'Undone in the page editor' } })
+    expect(apiMock).toHaveBeenLastCalledWith('/gui/pages/undo', { method: 'POST', body: { page_id: 'page_1', op_id: 'op_1', reason: 'Undone in the page editor' } })
     expect(editor.revision).toBe(7)
     expect(editor.title).toBe('Home')
     expect(editor.path).toBe('/home')

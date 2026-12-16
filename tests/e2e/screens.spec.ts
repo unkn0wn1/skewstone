@@ -141,7 +141,7 @@ test('settings, media library and inspector crop', async ({ page }) => {
     const created = await session('POST', '/api/v1/pages', { title, template: 'standard', slug: `css-review-${stamp}` })
     const pageId = String((created.page as { id?: string } | undefined)?.id ?? '')
     expect(pageId, 'created page id').toBeTruthy()
-    const added = await session('POST', `/api/v1/pages/${pageId}/ops`, {
+    const added = await session('POST', '/api/v1/gui/pages/ops', { page_id: pageId,
       base_revision: created.revision, reason: 'Autosaved in the page editor',
       ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'They gave him a second chance.', attribution: 'A volunteer' } } }],
     })

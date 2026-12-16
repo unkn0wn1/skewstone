@@ -12,7 +12,7 @@ const SECTION_CSS = '& { outline: 3px solid #b5471d; }'
 function sectionCssSaved(page: Page) {
   return page.waitForResponse((res) => {
     if (!res.ok() || res.request().method() !== 'POST') return false
-    if (!/\/api\/v1\/pages\/[^/]+\/ops$/.test(new URL(res.url()).pathname)) return false
+    if (new URL(res.url()).pathname !== '/api/v1/gui/pages/ops') return false
     const body = res.request().postData() ?? ''
     return body.includes('set_block_css') && body.includes(SECTION_CSS)
   })

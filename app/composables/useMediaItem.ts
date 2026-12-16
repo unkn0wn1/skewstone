@@ -33,7 +33,7 @@ export function useMediaCrop(
     error.value = ''
     try {
       const chosen = ratio()
-      const result = await api<{ cropId: string }>(`/media/${mediaId()}/crops`, {
+      const result = await api<{ cropId: string }>(`/media/${mediaId()}/crop`, {
         method: 'POST',
         body: { ratio: chosen, rect: rect(), reason: `Approved the ${chosen} crop in the media library` },
       })
@@ -106,12 +106,12 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     aiAvailable.value = await readAiAvailable()
   }
 
-  async function patch(body: Record<string, unknown>) {
+  async function save(path: string, body: Record<string, unknown>) {
     if (!details.value) return
     saving.value = true
     error.value = ''
     try {
-      const data = await api<{ media: Partial<MediaItem> & { media_id?: string } }>(`/media/${itemId()}`, { method: 'PATCH', body })
+      const data = await api<{ media: Partial<MediaItem> & { media_id?: string } }>(path, { method: 'POST', body })
       await applySavedMedia(itemId(), data.media, details)
       onUpdated(details.value.media)
     } catch (err) {
@@ -121,8 +121,8 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     }
   }
 
-  const saveAlt = () => patch(altPatch(decorative.value, alt.value))
-  const saveFocal = (x: number, y: number) => patch(focalPatch(x, y))
+  const saveAlt = () => save(`/media/${itemId()}/alt`, altPatch(decorative.value, alt.value))
+  const saveFocal = (x: number, y: number) => save(`/media/${itemId()}/focal-point`, focalPatch(x, y))
 
   async function suggestAlt() {
     if (!canSuggest.value) return
@@ -145,7 +145,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     if (!details.value) return
     error.value = ''
     try {
-      await api(`/media/${itemId()}`, { method: 'DELETE', body: { reason: 'Moved the photo to the bin in the media library' } })
+      await api('/manage/media/delete', { method: 'POST', body: { media_id: itemId(), reason: 'Moved the photo to the bin in the media library' } })
       onBinned(itemId())
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not bin that photo.'

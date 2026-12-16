@@ -70,11 +70,11 @@ test('binning a photo from the media panel sends a reason and undo puts it back'
     confirmMessage = `${dialog.type()}: ${dialog.message()}`
     return dialog.accept()
   })
-  const deleted = page.waitForRequest((req) => req.method() === 'DELETE' && req.url().includes(`/api/v1/media/${mediaId}`))
+  const deleted = page.waitForRequest((req) => req.method() === 'POST' && req.url().includes('/api/v1/manage/media/delete'))
   await bin.click()
   expect(confirmMessage).toBe('confirm: Move this photo to the bin?')
   const sent = (await deleted).postDataJSON() as Record<string, unknown>
-  expect(sent).toEqual({ reason: 'Moved the photo to the bin in the media library' })
+  expect(sent).toEqual({ media_id: mediaId, reason: 'Moved the photo to the bin in the media library' })
 
   await expect(page.getByRole('button', { name: `${name}.png` })).toHaveCount(0)
   const library = await apiJson(page, 'GET', `/api/v1/media?search=${encodeURIComponent(name)}`)

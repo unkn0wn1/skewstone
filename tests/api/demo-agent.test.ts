@@ -157,7 +157,7 @@ describe('demo agent door', () => {
       const pages = await v.req('GET', '/api/v1/pages')
       const home = pages.body.items.find((p: { path: string }) => p.path === '/')
       const page = await v.req('GET', `/api/v1/pages/${home.id}`)
-      expect((await v.req('POST', `/api/v1/pages/${home.id}/ops`, { base_revision: page.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title }] })).status).toBe(200)
+      expect((await v.req('POST', '/api/v1/gui/pages/ops', { page_id: home.id, base_revision: page.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title }] })).status).toBe(200)
     }
     await rename(a, 'Pantry of visitor A')
     await rename(b, 'Pantry of visitor B')

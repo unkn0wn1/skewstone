@@ -29,7 +29,7 @@ test('undoing an unpublish brings the page live again', async ({ page }) => {
 
   const created = await apiJson(page, 'POST', '/api/v1/pages', { title: `Unpublish undo ${Date.now()}`, template: 'standard' })
   const pageId = (created.page as { id: string }).id
-  await apiJson(page, 'POST', `/api/v1/pages/${pageId}/ops`, {
+  await apiJson(page, 'POST', '/api/v1/gui/pages/ops', { page_id: pageId,
     base_revision: 0, reason: 'Autosaved in the page editor',
     ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Live then offline then live.' } } }],
   })

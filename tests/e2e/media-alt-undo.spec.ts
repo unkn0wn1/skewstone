@@ -61,7 +61,7 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
   const before = uploaded.alt
 
   const nextAlt = `E2E undo alt ${Date.now()}`
-  await apiJson(page, 'PATCH', `/api/v1/media/${mediaId}`, { alt: nextAlt, reason: 'Saved alt text in the media library' })
+  await apiJson(page, 'POST', `/api/v1/media/${mediaId}/alt`, { alt: nextAlt, reason: 'Saved alt text in the media library' })
   const mid = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
   expect((mid.media as { alt: string }).alt).toBe(nextAlt)
 
@@ -111,7 +111,7 @@ test('saving alt text in the media panel sends the shared body and survives a re
   await expect(field).toBeVisible({ timeout: 20_000 })
 
   const nextAlt = `Panel alt ${Date.now()}`
-  const patch = page.waitForRequest((req) => req.method() === 'PATCH' && req.url().includes(`/api/v1/media/${mediaId}`))
+  const patch = page.waitForRequest((req) => req.method() === 'POST' && req.url().includes(`/api/v1/media/${mediaId}/alt`))
   await field.fill(nextAlt)
   await field.blur()
   const body = (await patch).postDataJSON() as Record<string, unknown>
@@ -164,7 +164,7 @@ test('clicking a photo sets the focal point, shows the marker, and undo restores
   const photo = page.locator('aside img.cursor-crosshair')
   await expect(photo).toBeVisible({ timeout: 20_000 })
 
-  const patch = page.waitForRequest((req) => req.method() === 'PATCH' && req.url().includes(`/api/v1/media/${mediaId}`))
+  const patch = page.waitForRequest((req) => req.method() === 'POST' && req.url().includes(`/api/v1/media/${mediaId}/focal-point`))
   const point = await photo.evaluate((img: HTMLImageElement) => {
     const rect = img.getBoundingClientRect()
     const event = new MouseEvent('click', { bubbles: true, clientX: rect.left + rect.width / 4, clientY: rect.top + rect.height / 2 })
@@ -252,7 +252,7 @@ test('approving a crop in the editor sends ratio, rect and reason, and undo rest
   await expect(dialog.getByRole('heading', { name: /Crop for Photo/ })).toBeVisible({ timeout: 20_000 })
   await expect(dialog.getByRole('button', { name: 'Resize crop' })).toBeVisible()
 
-  const posted = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes(`/api/v1/media/${mediaId}/crops`))
+  const posted = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().includes(`/api/v1/media/${mediaId}/crop`))
   await dialog.getByRole('button', { name: 'Use this crop' }).click()
   const response = await posted
   const responseText = await response.text()
