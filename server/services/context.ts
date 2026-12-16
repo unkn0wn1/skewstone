@@ -8,7 +8,7 @@ export interface ServiceCtx {
   siteId: string
   registry: BlockRegistry
   now: () => Date
-  /** The site's database, media and release paths, when a SiteRuntime built this context. */
+  /** Database, media and release paths. Contexts the server builds set this. Tests and scripts sometimes omit it. */
   paths?: import('./multisite/site-paths').SitePaths
   /** Optional folder for generated preview images (and tests). */
   filesDir?: string

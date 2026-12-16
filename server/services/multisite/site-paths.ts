@@ -5,6 +5,7 @@
 // layout for new sites: <data>/sites/<site-id>/{site.db,media,releases…}. The site id is opaque and checked here so
 // it can never climb out of the data root. Pure: no file is touched.
 import { dirname, join } from 'node:path'
+import type { ServiceCtx } from '../context'
 
 export type StorageRef = 'legacy' | 'v2'
 
@@ -27,6 +28,18 @@ export function legacySitePaths(dbFile: string, env: PathEnv = process.env): Sit
     media: env.SITEBUILDER_MEDIA_DIR ?? join(dataRoot, 'media'),
     root: env.SITEBUILDER_SITE_ROOT ?? dataRoot,
   }
+}
+
+/**
+ * The media folder for a service context: `paths.media`.
+ * Every context the server builds carries paths. A context without them (a test, or a script that
+ * opened a database itself) uses one fallback: `legacySitePaths` of `SITEBUILDER_DB_PATH`, or of
+ * `:memory:` when that is unset (`SITEBUILDER_MEDIA_DIR`, otherwise `.data/media`). Every caller
+ * gets that same folder. This does not read server/utils.
+ */
+export function mediaDirOf(ctx: Pick<ServiceCtx, 'paths'>): string {
+  if (ctx.paths) return ctx.paths.media
+  return legacySitePaths(process.env.SITEBUILDER_DB_PATH ?? ':memory:').media
 }
 
 const SITE_ID = /^site_[A-Za-z0-9]{6,64}$/

@@ -23,8 +23,8 @@ import { mediaPublicPath } from '../../../shared/media-files'
 import { getMedia, listMedia, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
 import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
 import type { SignedInAgent } from './tokens'
-import { currentSandbox } from '../demo-sandbox'
 import { actorFor } from '../multisite/principal'
+import { mediaDirOf } from '../multisite/site-paths'
 
 /** Most imports one token may have waiting or running at once. */
 export const MAX_PENDING_IMPORTS = 50
@@ -170,13 +170,6 @@ export function writeAltText(ctx: ServiceCtx, actor: ActingAs, tokenId: string |
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
-function libraryDir(ctx: ServiceCtx): string {
-  if (ctx.paths?.media) return ctx.paths.media
-  const sandbox = currentSandbox()
-  if (sandbox) return sandbox.mediaPath
-  throw new AppError('internal', 'This site has no media folder.')
-}
-
 /** Upload files sent in the call itself (base64), up to 20 per call. Same path as the builder's upload: type sniffed from the bytes, metadata stripped, renditions queued. */
 export async function uploadMediaFor(
   ctx: ServiceCtx,
@@ -184,7 +177,7 @@ export async function uploadMediaFor(
   tokenId: string | null,
   input: { files: { filename: string; data_base64: string; alt?: string; decorative?: boolean; focal?: FocalPercent }[]; reason: string },
 ) {
-  const mediaDir = libraryDir(ctx)
+  const folder = mediaDirOf(ctx)
   const decoded = input.files.map((file, index) => {
     const clean = file.data_base64.replace(/\s+/g, '')
     if (!BASE64.test(clean) || clean.length % 4 === 1) throw new AppError('validation_failed', `File ${index + 1} (${file.filename}) is not valid base64. Send the raw bytes base64 encoded, without a data: prefix. Nothing was uploaded.`, [{ path: `files.${index}.data_base64`, message: 'Not base64.' }])
@@ -193,7 +186,7 @@ export async function uploadMediaFor(
   const results = []
   for (const [index, file] of input.files.entries()) {
     try {
-      const up = await uploadMedia(ctx, actor, { filename: file.filename, data: decoded[index]!, mediaDir })
+      const up = await uploadMedia(ctx, actor, { filename: file.filename, data: decoded[index]!, mediaDir: folder })
       let row = up.media
       const storedFile = row.kind === 'video' || row.kind === 'document' || row.kind === 'font'
       const needsAlt = !up.duplicate || (!row.alt && !row.decorative)
@@ -240,7 +233,14 @@ function filenameFrom(url: string, given: string | null): string {
   return last.slice(0, 120) || 'imported-photo'
 }
 
-export function createMediaImportHandler(mediaDir: string | (() => string), deps: MediaImportDeps = {}): JobHandler {
+/** A directory the caller passed (tests), or the context's own media folder. */
+function importFolder(ctx: Pick<ServiceCtx, 'paths'>, given: string | (() => string) | undefined): string {
+  if (typeof given === 'function') return given()
+  if (typeof given === 'string') return given
+  return mediaDirOf(ctx)
+}
+
+export function createMediaImportHandler(mediaDir?: string | (() => string), deps: MediaImportDeps = {}): JobHandler {
   return {
     async run(ctx, job) {
       const p = job.payload as unknown as ImportPayload
@@ -272,7 +272,7 @@ export function createMediaImportHandler(mediaDir: string | (() => string), deps
         return { failed: (e as Error).message }
       }
       try {
-        const dir = typeof mediaDir === 'function' ? mediaDir() : mediaDir
+        const dir = importFolder(ctx, mediaDir)
         const up = await uploadMedia(ctx, actor, { filename: filenameFrom(finalUrl, p.filename), data, mediaDir: dir })
         if (up.media.kind === 'video') return { failed: 'That address is a video. Only photos can be imported by address.' }
         if (up.media.kind === 'document' || up.media.kind === 'font') return { failed: 'That address is not a photo. Only photos can be imported by address.' }

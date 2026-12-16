@@ -81,7 +81,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
       settings: { seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } },
     },
   )
-  const ctx: ServiceCtx = { db: handle.db, siteId, registry, now }
+  const ctx: ServiceCtx = { db: handle.db, siteId, registry, now, paths: { db: dbPath, media: mediaDir, root: siteRoot } }
   const { user } = createUser(ctx, { email: DEMO_EMAIL, name: 'Demo team', role: 'admin', isOperator: true, password: DEMO_PASSWORD })
 
   syncInstallFromSite(handle.sqlite, install, { now, skipSessions: true })

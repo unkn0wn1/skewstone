@@ -1,0 +1,1 @@
+- **Media folder.** The library and a token upload into the site's own media folder. On the demo, that folder is the visitor's sandbox. A background import uses the same folder.

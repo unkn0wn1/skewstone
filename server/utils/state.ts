@@ -7,7 +7,7 @@ import type { ServiceCtx } from '../services/context'
 import { demoMode } from '../services/demo-mode'
 import { currentSandbox } from '../services/demo-sandbox'
 import { AppError } from '../services/errors'
-import { legacySitePaths } from '../services/multisite/site-paths'
+import { legacySitePaths, mediaDirOf } from '../services/multisite/site-paths'
 import { runtimeFromHandle, type SiteRuntime } from '../services/site-runtime'
 
 let handle: DbHandle | null = null
@@ -48,9 +48,9 @@ export function dbPath(): string {
 }
 
 /** Where uploaded images and renditions live. Default: a "media" folder next to the database. */
-export function mediaDir(ctx?: { paths?: { media: string } }): string {
-  // A request for another site (multisite stage 6) carries that site's paths on its service context.
-  if (ctx?.paths) return ctx.paths.media
+export function mediaDir(ctx?: Pick<ServiceCtx, 'paths'>): string {
+  // A context that carries paths (another site, or the demo sandbox) uses the domain resolver.
+  if (ctx?.paths) return mediaDirOf(ctx)
   const sandbox = currentSandbox()
   if (sandbox) return sandbox.mediaPath
   if (demoMode()) throw new AppError('not_set_up', 'Demo mode has no process-wide media directory.')
@@ -91,6 +91,14 @@ export function useServiceCtx(event?: H3Event): ServiceCtx {
   const fromEvent = event?.context.site as SiteRuntime | undefined
   if (fromEvent) return fromEvent.ctx()
   const sandbox = currentSandbox()
-  if (sandbox) return { db: sandbox.handle.db, siteId: sandbox.siteId, registry: getBlockRegistry(), now: () => new Date() }
+  if (sandbox) {
+    return {
+      db: sandbox.handle.db,
+      siteId: sandbox.siteId,
+      registry: getBlockRegistry(),
+      now: () => new Date(),
+      paths: { db: sandbox.dbPath, media: sandbox.mediaPath, root: sandbox.sitePath },
+    }
+  }
   return requireDefaultRuntime().ctx()
 }
