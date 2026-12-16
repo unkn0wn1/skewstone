@@ -1471,24 +1471,24 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/imports`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `url` | string (max 2048 chars) | no | The public https:// address of the image FILE itself (ends in .jpg, .png, .webp, .avif or similar), not the page it appears on. JPEG, PNG, WebP, AVIF or SVG, up to 25 MB. |
-| `alt` | string (max 250 chars) | no | What the photo shows, for people who cannot see it, in one plain sentence (up to 250 characters). Describe only what is visible. Required unless decorative is true. |
+| `alt` | string (max 250 chars) | no | What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. |
 | `decorative` | boolean | no | True if the photo adds nothing for someone who cannot see it (a pattern, a texture). Then no alt text is needed. |
 | `filename` | string (max 120 chars) | no | A file name to show in the library. Default: the last part of the address. |
 | `focal` | object | no | Point to keep in view when the photo is cropped to fit (the subject), in percent from the top-left. |
-| `items` | array | no | Up to 25 photos, each { url, alt or decorative, filename?, focal? }. Instead of url. |
+| `items` | array | no | Up to 25 photos, each { url, alt?, decorative?, filename?, focal? }. Instead of url. Alt text can be sent now or added later with set_alt_text. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it with your alt text and optional focal point. A photo already in the library comes back instead of a copy.
+Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. Alt text or decorative: true on that call updates the existing photo; leaving both out leaves it as it is.
 Use when: The person gave you addresses of photos to use.
 Not when: It is already in the library: list_media. Nobody gave you the photo: do not import photos you have no right to use. It is a video.
-First: Make sure the person has the right to use the photo. Alt text describing what is visible, or decorative: true.
-Effect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo.
+First: Make sure the person has the right to use the photo.
+Effect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the photo. Undo cancels an import that has not finished, bins a photo this call added, and puts back the previous alt text, decorative flag and focal point when this call reused a photo already in the library.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `import_id`, `status` ("queued") and `next_steps`; with `items`, `imports[]` (each `url`, `import_id`) instead of `import_id`. Then call get_media_import.
-Errors: validation_failed: The address is not public https, has a user name or password in it, or points inside a private network; or alt text is missing. Fix and call again. rate_limited: Fifty imports are already waiting for this token. Wait for them with get_media_import.
+Errors: validation_failed: The address is not public https, has a user name or password in it, or points inside a private network. Fix and call again. rate_limited: Fifty imports are already waiting for this token. Wait for them with get_media_import.
 Example: {"url":"https://example.org/photos/rescued-dog.jpg","alt":"A brown street dog with a bandaged leg resting on a blanket.","reason":"The owner sent this photo for the new Our Animals page."}
 ```
 
@@ -1561,13 +1561,13 @@ Group: content. Kind: read. REST: `GET /agent/v1/media/imports/{import_id}`.
 ### Description sent to the AI
 
 ```text
-See whether a photo import has finished, and get its media_id. Returns the state of an import you started: "queued", "running", "retrying", "done" (with the photo, its media_id and use_in_props) or "failed" (with the reason in plain words). You can only see your own imports.
+See whether a photo import has finished, and get its media_id. Returns the state of an import you started: "queued", "running", "retrying", "done" (with the photo, its media_id and use_in_props), "cancelled" (nothing was stored) or "failed" (with the reason in plain words). You can only see your own imports.
 Use when: After import_media, every few seconds until it is done or failed.
 Not when: To find photos already in the library: use list_media.
 First: import_media, for the import_id.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `status`, and when done `media` (as in list_media) and `duplicate`; when failed `error`.
+Returns: `status`, and when done `media` (as in list_media) and `duplicate`; when failed or cancelled `error`.
 Example: {"import_id":"job_01K"}
 ```
 
@@ -4621,7 +4621,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 2b. LOOK. Read design on the get_site reply, and read sitebuilder://guide/design. If the site still has the default look, propose one in the plan you are about to write: colours, fonts and shape. For each page, choose a Hero layout that fits (cover for a campaign or the home page, split for a service or an about page, text for a short inner page). Do not open every page with a photo hero. Do not use the same section with the same layout twice in a row.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. If you do not know a value, ask the person. Do not guess.
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
-5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media (with alt text describing what is visible), then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
+5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media, then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Alt text can be sent on import_media or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
 5b. FOOTER: if the person gives new contact details, social links, a charity number, a tagline, a layout ("simple" or "columns") or wants a dark or light footer, use set_footer with the SAME change_id. Copy their words exactly. links_menu_key and legal_menu_key must be menus that already exist. null or "" clears one.
 5b2. HEADER: if the person asks for a Donate or Give button, the small utility link, a see-through header, a different header style, a dark or light header, or a heart on the button, use set_header with the SAME change_id. Copy their words. button adds or replaces the button (null removes it); null utility removes the small link; icon "heart" or null only changes the heart.
 5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.

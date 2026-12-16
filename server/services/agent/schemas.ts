@@ -610,7 +610,8 @@ export const setMenuItemTileInput = z
   .refine((v) => v.featured !== undefined || v.image !== undefined, { message: 'Give featured or image.' })
 
 /** Alt text inside a list of files: the full guidance is on the single-photo field. */
-const itemAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Required unless decorative.' })
+const itemAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.' })
+const importAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.', examples: ['A brown street dog with a bandaged leg resting on a blanket.'] })
 const uploadAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.' })
 const itemDecorative = z.boolean().optional()
 const focalPoint = z
@@ -627,7 +628,7 @@ const importFilename = z.string().trim().min(1).max(120).optional().meta({ descr
 export const importMediaInput = z
   .object({
     url: importUrl.optional(),
-    alt: altText.optional(),
+    alt: importAlt.optional(),
     decorative,
     filename: importFilename,
     focal: focalPoint.optional(),
@@ -636,7 +637,7 @@ export const importMediaInput = z
       .min(1)
       .max(25)
       .optional()
-      .meta({ description: 'Up to 25 photos, each { url, alt or decorative, filename?, focal? }. Instead of url.' }),
+      .meta({ description: 'Up to 25 photos, each { url, alt?, decorative?, filename?, focal? }. Instead of url. Alt text can be sent now or added later with set_alt_text.' }),
     reason,
   })
   .strict()

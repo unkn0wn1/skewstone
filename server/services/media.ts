@@ -1,7 +1,7 @@
 // Media library: upload, renditions at upload time with sharp, alt text, crops, usage, bin.
 // See docs/05-image-pipeline.md and ADR 0013.
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { and, desc, eq, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm'
 import sharp, { type Metadata } from 'sharp'
@@ -34,6 +34,58 @@ const FORMATS: Record<string, { ext: string; mime: string }> = {
 }
 
 export type MediaRow = typeof media.$inferSelect
+
+/** Runs inside the transaction that inserts a new library row. */
+export type MediaWriteHooks = {
+  /** Before the insert, in the same synchronous stretch. Throw MediaWriteAborted to leave no row. */
+  beforeWrite?: () => void
+  /** After the insert, still inside that transaction. */
+  afterWrite?: (row: MediaRow) => void
+}
+
+/** The insert was refused before it committed. The copied file is removed. */
+export class MediaWriteAborted extends Error {
+  constructor() {
+    super('The media write was aborted.')
+    this.name = 'MediaWriteAborted'
+  }
+}
+
+function removeFiles(files: readonly string[]) {
+  for (const file of files) {
+    try {
+      unlinkSync(file)
+    } catch {
+      // The file was already gone.
+    }
+  }
+}
+
+/** Insert one new row. A throw rolls the insert back and removes the files already copied. */
+function commitMediaRow(
+  ctx: ServiceCtx,
+  actor: ActingAs,
+  row: MediaRow,
+  hooks: MediaWriteHooks | undefined,
+  files: readonly string[],
+  auditDetails: Record<string, unknown>,
+  enqueue: () => string | null,
+): { media: MediaRow; duplicate: false; jobId: string | null } {
+  try {
+    const jobId = inTx(ctx, () => {
+      hooks?.beforeWrite?.()
+      ctx.db.insert(media).values(row).run()
+      audit(ctx, actor, 'media.uploaded', { type: 'media', id: row.id }, auditDetails)
+      const queued = enqueue()
+      hooks?.afterWrite?.(row)
+      return queued
+    })
+    return { media: row, duplicate: false, jobId }
+  } catch (error) {
+    removeFiles(files)
+    throw error
+  }
+}
 
 export const mediaPaths = (dir: string) => ({ originals: join(dir, 'originals'), renditions: join(dir, 'renditions') })
 
@@ -214,7 +266,7 @@ function requireMedia(ctx: ServiceCtx, id: string): MediaRow {
   return row
 }
 
-export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { filename: string; data: Buffer; mediaDir: string }) {
+export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { filename: string; data: Buffer; mediaDir: string; hooks?: MediaWriteHooks }) {
   if (!can(actor, 'media.upload')) throw forbidden()
   if (!input.data.length) throw new AppError('validation_failed', 'That file is empty.', [{ path: 'file', message: 'Empty.' }])
   // Sniff before the size check so a document or a video is not judged against the image limit.
@@ -270,7 +322,7 @@ export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { fil
   else if (format === 'png') pipeline = pipeline.png({ compressionLevel: 9 })
   else if (format === 'webp') pipeline = pipeline.webp({ quality: 92 })
   else pipeline = pipeline.avif({ quality: 70 })
-  const { data: master, info } = await pipeline.toBuffer({ resolveWithObject: true })
+  const { data: masterBytes, info } = await pipeline.toBuffer({ resolveWithObject: true })
 
   const id = newId('media', ctx.now().getTime())
   const filename = input.filename.replace(/[^\w.() -]+/g, '_').slice(0, 120) || 'image'
@@ -280,7 +332,7 @@ export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { fil
     kind: 'image',
     filename,
     mime: kind.mime,
-    bytes: master.length,
+    bytes: masterBytes.length,
     width: info.width,
     height: info.height,
     sha256,
@@ -297,17 +349,15 @@ export async function uploadMedia(ctx: ServiceCtx, actor: ActingAs, input: { fil
     kitSource: null,
   }
   mkdirSync(mediaPaths(input.mediaDir).originals, { recursive: true })
-  writeFileSync(masterPath(input.mediaDir, row), master)
-  const jobId = inTx(ctx, () => {
-    ctx.db.insert(media).values(row).run()
-    audit(ctx, actor, 'media.uploaded', { type: 'media', id }, { filename, bytes: row.bytes, width: row.width, height: row.height })
-    return enqueueJob(ctx, 'media_renditions', { mediaId: id }, { createdBy: actor.id })
-  })
-  return { media: row, duplicate: false, jobId }
+  const masterFile = masterPath(input.mediaDir, row)
+  writeFileSync(masterFile, masterBytes)
+  return commitMediaRow(ctx, actor, row, input.hooks, [masterFile], { filename, bytes: row.bytes, width: row.width, height: row.height }, () =>
+    enqueueJob(ctx, 'media_renditions', { mediaId: id }, { createdBy: actor.id }),
+  )
 }
 
 
-async function uploadSanitisedSvg(ctx: ServiceCtx, actor: ActingAs, input: { filename: string; data: Buffer; mediaDir: string }) {
+async function uploadSanitisedSvg(ctx: ServiceCtx, actor: ActingAs, input: { filename: string; data: Buffer; mediaDir: string; hooks?: MediaWriteHooks }) {
   if (input.data.length > SVG_MAX_BYTES) throw new AppError('validation_failed', 'That SVG is too big. Keep it under 1 MB.', [{ path: 'file', message: 'Too big.' }])
   let markup: string
   try {
@@ -369,21 +419,20 @@ async function uploadSanitisedSvg(ctx: ServiceCtx, actor: ActingAs, input: { fil
   const paths = mediaPaths(input.mediaDir)
   mkdirSync(paths.originals, { recursive: true })
   mkdirSync(paths.renditions, { recursive: true })
-  writeFileSync(masterPath(input.mediaDir, row), bytes)
-  writeFileSync(join(paths.renditions, svgPublicName(id)), bytes)
-  const jobId = inTx(ctx, () => {
-    ctx.db.insert(media).values(row).run()
-    audit(ctx, actor, 'media.uploaded', { type: 'media', id }, { filename, bytes: row.bytes, width: row.width, height: row.height, kind: 'svg' })
-    return enqueueJob(ctx, 'media_renditions', { mediaId: id }, { createdBy: actor.id })
-  })
-  return { media: row, duplicate: false, jobId }
+  const masterFile = masterPath(input.mediaDir, row)
+  const renditionFile = join(paths.renditions, svgPublicName(id))
+  writeFileSync(masterFile, bytes)
+  writeFileSync(renditionFile, bytes)
+  return commitMediaRow(ctx, actor, row, input.hooks, [masterFile, renditionFile], { filename, bytes: row.bytes, width: row.width, height: row.height, kind: 'svg' }, () =>
+    enqueueJob(ctx, 'media_renditions', { mediaId: id }, { createdBy: actor.id }),
+  )
 }
 
 /** Video, document and font: copy the bytes to originals and renditions, ready at once, no sharp job. */
 function storeReadyFile(
   ctx: ServiceCtx,
   actor: ActingAs,
-  input: { filename: string; data: Buffer; mediaDir: string },
+  input: { filename: string; data: Buffer; mediaDir: string; hooks?: MediaWriteHooks },
   file: { kind: 'video' | 'document' | 'font'; ext: string; mime: string },
   sha256: string,
 ) {
@@ -415,13 +464,11 @@ function storeReadyFile(
   const paths = mediaPaths(input.mediaDir)
   mkdirSync(paths.originals, { recursive: true })
   mkdirSync(paths.renditions, { recursive: true })
-  writeFileSync(masterPath(input.mediaDir, row), input.data)
-  writeFileSync(join(paths.renditions, `${id}.${file.ext}`), input.data)
-  inTx(ctx, () => {
-    ctx.db.insert(media).values(row).run()
-    audit(ctx, actor, 'media.uploaded', { type: 'media', id }, { filename, bytes: row.bytes, kind: file.kind })
-  })
-  return { media: row, duplicate: false, jobId: null }
+  const masterFile = masterPath(input.mediaDir, row)
+  const renditionFile = join(paths.renditions, `${id}.${file.ext}`)
+  writeFileSync(masterFile, input.data)
+  writeFileSync(renditionFile, input.data)
+  return commitMediaRow(ctx, actor, row, input.hooks, [masterFile, renditionFile], { filename, bytes: row.bytes, kind: file.kind }, () => null)
 }
 
 /** The media_renditions job: AVIF and WebP at the standard widths, plus placeholder and colour, or one crop's set. */

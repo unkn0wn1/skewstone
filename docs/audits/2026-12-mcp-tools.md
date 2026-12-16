@@ -115,7 +115,7 @@ Held back, not parity gaps:
 | `set_footer` | content | draft | `edit_footer` | draft | no | — |
 | `list_media` | content | read | `—` | — | no | — |
 | `get_media` | content | read | `—` | — | no | — |
-| `import_media` | content | draft | `—` | exempt | no | — |
+| `import_media` | content | draft | `—` | snapshot | no | — |
 | `upload_media` | content | draft | `—` | snapshot | no | — |
 | `set_media_focal_point` | content | draft | `—` | snapshot | no | — |
 | `get_media_import` | content | read | `—` | — | no | — |
