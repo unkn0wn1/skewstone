@@ -68,7 +68,7 @@ describe('pages over HTTP', () => {
     const { body } = await editor.post('/pages', { title: 'Our team', template: 'standard' })
     const id = body.page.id
     const e = await editor.post(`/pages/${id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title: 'The team' }] })
-    const undo = await editor.post(`/pages/${id}/undo`, { opId: e.body.opIds[0] })
+    const undo = await editor.post(`/pages/${id}/undo`, { op_id: e.body.opIds[0], reason: 'Undone in the page editor' })
     expect(undo.body.doc.title).toBe('Our team')
     expect((await editor.post(`/pages/${id}/checkpoint`, { summary: 'Before the big rewrite' })).status).toBe(200)
     const versions = await editor.get(`/pages/${id}/versions`)
