@@ -10,7 +10,7 @@ const SITE_CSS = 'a { text-underline-offset: 0.15em; }'
 function brandOpsSaved(page: Page, fragment: string) {
   return page.waitForResponse((res) => {
     if (!res.ok() || res.request().method() !== 'POST') return false
-    if (!new URL(res.url()).pathname.endsWith('/api/v1/brand/ops')) return false
+    if (!new URL(res.url()).pathname.endsWith('/api/v1/manage/brand/replace')) return false
     return (res.request().postData() ?? '').includes(fragment)
   })
 }
@@ -127,9 +127,10 @@ test('undoing a published brand change restores the prior live look', async ({ p
 
   async function publishCss(css: string) {
     const brand = await apiJson(page, 'GET', '/api/v1/brand')
-    await apiJson(page, 'POST', '/api/v1/brand/ops', {
-      baseRevision: brand.revision,
-      ops: [{ op: 'replace', doc: { ...brand.doc, customCss: css } }],
+    await apiJson(page, 'POST', '/api/v1/manage/brand/replace', {
+      base_revision: brand.revision,
+      doc: { ...brand.doc, customCss: css },
+      reason: 'Saved the brand in Brand and Design',
     })
     await apiJson(page, 'POST', '/api/v1/brand/publish', {})
   }

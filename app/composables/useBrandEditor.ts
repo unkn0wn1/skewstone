@@ -86,6 +86,9 @@ interface State {
   dirty: boolean
 }
 
+const REPLACE_BRAND = '/manage/brand/replace'
+const AUTOSAVE_REASON = 'Autosaved the brand in Brand and Design'
+
 function brandSnapshot(value: BrandDoc) {
   return JSON.stringify(cloneDraft(value))
 }
@@ -153,7 +156,7 @@ function scheduleBrandSave(state: State) {
   state.timer = setTimeout(() => { void flushBrand(state) }, 600)
 }
 
-async function flushBrand(state: State) {
+async function flushBrand(state: State, reason = AUTOSAVE_REASON) {
   if (state.timer) {
     clearTimeout(state.timer)
     state.timer = null
@@ -169,9 +172,9 @@ async function flushBrand(state: State) {
   state.saveStatus.value = 'saving'
   state.error.value = ''
   try {
-    const result = await api<BrandSave>('/brand/ops', {
+    const result = await api<BrandSave>(REPLACE_BRAND, {
       method: 'POST',
-      body: { baseRevision: state.revision.value, ops: [{ op: 'replace', doc: cloneDraft(state.doc.value) }] },
+      body: { base_revision: state.revision.value, doc: cloneDraft(state.doc.value), reason },
     })
     state.revision.value = result.revision
     state.warnings.value = result.warnings ?? []
@@ -229,7 +232,7 @@ async function applyBrandKit(state: State) {
     const logoId = typeof next.logoMediaId === 'string' ? next.logoMediaId : null
     logoPreview.value = logoId ? await previewBrandMedia(logoId) : previousLogo
     state.dirty = true
-    await flushBrand(state)
+    await flushBrand(state, 'Applied a site kit in Brand and Design')
     if (saveStatus.value === 'error') {
       doc.value = previous
       logoPreview.value = previousLogo
@@ -260,7 +263,7 @@ async function undoBrandKit(state: State) {
   state.doc.value = back
   state.logoPreview.value = backLogo
   state.dirty = true
-  await flushBrand(state)
+  await flushBrand(state, 'Undid a site kit in Brand and Design')
   if (state.saveStatus.value === 'error') {
     state.doc.value = current
     state.logoPreview.value = currentLogo

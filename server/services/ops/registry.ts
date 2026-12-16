@@ -11,10 +11,12 @@ import { uploadMedia } from './media/upload_media'
 import { applyPageOps } from './pages/apply_page_ops'
 import { listPageOps } from './pages/list_page_ops'
 import { undoPageOp } from './pages/undo_page_op'
+import { editBrand } from './brand/edit_brand'
+import { replaceBrand } from './brand/replace_brand'
 import { editSitePart } from './site-parts/edit_site_part'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

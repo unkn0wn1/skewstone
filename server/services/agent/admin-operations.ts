@@ -32,7 +32,7 @@ import { updateUser } from '../users'
 import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, TOKEN_DEFAULT_EXPIRY_DAYS, updateAgentToken } from './tokens'
 import { regenerateAgentToken } from './user-tokens'
 import { setWebhook, webhookView } from './webhook'
-import { editBrand, getBrand, listBrandVersions } from '../brand'
+import { getBrand, listBrandVersions } from '../brand'
 import { publishBrand, publishTemplate } from '../publish-now'
 import { createTemplateDraft, editTemplate, getTemplate, listTemplates } from '../templates'
 import { approvePlugin, disablePlugin, enablePlugin, listPlugins, rejectPluginProposal, removePluginData, savePluginCss, savePluginSettings, uninstallPlugin } from '../plugins/lifecycle'
@@ -186,13 +186,6 @@ const I = {
   rotateToken: z.object({ token_id: ident('The token id from list_tokens.', 'agt_01K...'), reason }).strict(),
   setAgentsPaused: z.object({ paused: z.boolean().meta({ description: 'true stops every token at once (this one too, after this call). false resumes.' }), reason }).strict(),
   getBrand: none,
-  editBrand: z
-    .object({
-      set: z.record(z.string(), z.unknown()).optional().meta({ description: 'Brand fields to set, merged over the current draft at the top level (for example { "customCss": "..." }, { "tokens": {...} } or { "shape": { "corners": "round" } }). Read get_brand first. shape replaces the whole object: a field you leave out uses today\'s value.' }),
-      unset: z.array(z.string().max(40)).max(20).optional().meta({ description: 'Top-level brand fields to remove (for example "customCss" to clear site-wide CSS, or "shape" to restore today\'s radii, shadow, spacing and type).' }),
-      reason,
-    })
-    .strict(),
   publishBrand: z.object({ note, reason }).strict(),
   pageTypeRef: { id: z.string().trim().max(80).optional().meta({ description: 'The page type id from list_page_types.' }), key: z.string().trim().max(40).optional().meta({ description: 'Or its key, like "campaign".' }) },
   listPlugins: none,
@@ -777,20 +770,37 @@ export const ADMIN_OPERATIONS: Operation[] = [
     returns: '`revision`, `doc`, `checks`, `state`, `has_unpublished_changes`.', example: {},
   }),
   m({
-    name: 'edit_brand', action: 'manage_brand', path: '/manage/brand/edit', input: I.editBrand,
+    name: 'edit_brand', action: 'manage_brand', path: '/manage/brand/edit', input: z.object({}).strict(),
     undo: DRAFT_UNDO,
-    run: (ctx, agent, input) => {
-      need(agent, 'brand.edit', 'change the brand')
-      const cur = getBrand(ctx)
-      const doc = merge(cur.doc as unknown as Record<string, unknown>, input.set, input.unset)
-      const out = editBrand(ctx, actorOf(agent), cur.revision, doc)
-      return { revision: out.revision, doc: out.doc, warnings: out.warnings, next_steps: 'This is a DRAFT. Call publish_brand to put it live.' }
+    run: () => {
+      throw new AppError('internal', 'edit_brand runs through its defined operation.')
     },
     summary: 'Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS.',
     what: 'Merges `set` over the draft brand at the top level and removes `unset` keys, then validates it the same way the builder does. Site-wide CSS is `customCss` and needs the same right as editing the brand (`brand.edit`). `theme` picks a built-in design layer (`default` or `showcase`, the look of showcase.skewstone.com); customCss loads after it. `shape` sets corners (soft, none, subtle, round), controls (pill, rounded, square), shadow (soft, none, lifted), density (regular, compact, airy), scale (regular, calm, bold, display), headings (heavy, regular, light, caps) and images (plain, framed). The first of each is today\'s look. Leave `shape` out to keep it. `unset` of `shape` removes it. The showcase sheet does not set radii, type, spacing or shadow. `fonts.hosted` is at most 3 of source-serif-4, inter, atkinson-hyperlegible, fraunces, manrope, space-grotesk. Nothing is live until publish_brand.',
     use: 'The person asked to change colours, shape, fonts, the look or site-wide CSS.', not: 'You want it live straight away (follow with publish_brand).',
     effect: 'Saves a DRAFT brand. Nothing on the live site changes until publish_brand.', returns: '`revision`, `doc`, `warnings`, `next_steps`.',
     example: { set: { customCss: '.site-footer { padding-block: 3rem; }' }, reason: 'The owner asked for more space in the footer.' },
+  }),
+  m({
+    name: 'replace_brand', action: 'manage_brand', path: '/manage/brand/replace', input: z.object({}).strict(),
+    undo: DRAFT_UNDO,
+    run: () => {
+      throw new AppError('internal', 'replace_brand runs through its defined operation.')
+    },
+    summary: 'Replace the brand draft with a whole document.',
+    what: 'Saves the full draft from get_brand, with your changes, when base_revision still matches. The builder sends this. edit_brand merges a few fields instead. Nothing is live until publish_brand.',
+    use: 'You have the whole brand document and the revision it was read at.',
+    not: 'You are setting or clearing a few fields (edit_brand), or you want it live now (publish_brand after the draft is saved).',
+    before: 'get_brand, for the revision and the current document.',
+    effect: 'Saves a DRAFT brand. Nothing on the live site changes until publish_brand.',
+    returns: '`revision`, `doc`, `warnings`, `reviewWithdrawn`.',
+    example: { base_revision: 1, doc: { schemaVersion: 1 }, reason: 'The owner asked to replace the brand draft.' },
+    exampleNote: 'Send the whole document get_brand returned. The example shows the shape, not a complete brand.',
+    errors: {
+      conflict: 'base_revision is ahead of the server, or someone else saved since. error.current is the draft now.',
+      forbidden: 'You may not edit the brand.',
+      validation_failed: 'The body is not { base_revision, doc, reason }, or the document is not a valid brand.',
+    },
   }),
   m({
     name: 'publish_brand', action: 'manage_brand', path: '/manage/brand/publish', input: I.publishBrand,

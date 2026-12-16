@@ -1906,7 +1906,6 @@ gui('set_agents_paused', GuiAdmin.setAgentsPaused as Operation['runGui'], GuiI.s
 
 // Brand + page types (PR7b): ADMIN ops with builder replace-doc / camelCase inputs.
 gui('get_brand', GuiBrand.getBrand as Operation['runGui'], GuiBrandI.getBrand)
-gui('edit_brand', GuiBrand.applyBrandOps as Operation['runGui'], GuiBrandI.applyBrandOps)
 gui('publish_brand', GuiBrand.publishBrand as Operation['runGui'], GuiBrandI.publishBrand)
 gui('list_brand_versions', GuiBrand.listBrandVersions as Operation['runGui'], GuiBrandI.listBrandVersions)
 gui('get_page_type', GuiBrand.getTemplate as Operation['runGui'], GuiBrandI.getTemplate)
@@ -1934,16 +1933,19 @@ gui('list_redirects', GuiSite.listRedirects as Operation['runGui'], GuiSiteI.lis
 gui('create_redirect', GuiSite.createRedirect as Operation['runGui'], GuiSiteI.createRedirect)
 gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.deleteRedirect)
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
-// The admin table cannot import the registry. This entry stays a manage op; its run is the defined one.
-{
-  const legacy = ADMIN_OPERATIONS.find((item) => item.name === 'delete_media')
-  const defined = definedOperation('delete_media')
-  if (!legacy || !defined) throw new Error('delete_media is not registered')
+// The admin table cannot import the registry. These entries stay manage ops; their run is the defined one.
+function bindDefinedAdmin(name: string): void {
+  const legacy = ADMIN_OPERATIONS.find((item) => item.name === name)
+  const defined = definedOperation(name)
+  if (!legacy || !defined) throw new Error(`${name} is not registered`)
   legacy.input = defined.input
   legacy.allowGui = true
   legacy.run = ((ctx, agent, input) => defined.execute(ctx, agentPrincipal(agent, 'rest'), input)) as Operation['run']
   legacy.runGui = ((ctx, principal, input) => defined.execute(ctx, principal, input)) as Operation['runGui']
 }
+bindDefinedAdmin('delete_media')
+bindDefinedAdmin('edit_brand')
+bindDefinedAdmin('replace_brand')
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
 gui('restore_page_from_bin', GuiContent.restorePageFromBin as Operation['runGui'], GuiContentI.restorePageFromBin)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)

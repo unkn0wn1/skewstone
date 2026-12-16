@@ -75,20 +75,18 @@ describe('settings and brand snapshot undo', () => {
 
   it('GUI: edit+publish brand then admin undo restores published pointer', async () => {
     const w = await world()
-    const brand0 = getBrand(w.ctx)
     invoke(w.ctx, guiPrincipal(w.admin), 'edit_brand', {
-      baseRevision: brand0.revision,
-      ops: [{ op: 'replace', doc: { ...brand0.doc, customCss: '.gui-undo-base { opacity: 0.9; }' } }],
+      set: { customCss: '.gui-undo-base { opacity: 0.9; }' },
+      reason: REASON,
     })
     invoke(w.ctx, guiPrincipal(w.admin), 'publish_brand', {})
     await drain(w)
     const beforePub = getBrand(w.ctx).pack.publishedVersionId
     expect(beforePub).toBeTruthy()
 
-    const brand = getBrand(w.ctx)
     invoke(w.ctx, guiPrincipal(w.admin), 'edit_brand', {
-      baseRevision: brand.revision,
-      ops: [{ op: 'replace', doc: { ...brand.doc, customCss: '.gui-undo-brand { margin: 1rem; }' } }],
+      set: { customCss: '.gui-undo-brand { margin: 1rem; }' },
+      reason: REASON,
     })
     invoke(w.ctx, guiPrincipal(w.admin), 'publish_brand', {})
     await drain(w)

@@ -61,6 +61,7 @@ function guiBypasses(): string[] {
 // Draft writes that are the record until a later publish snapshot. A new name here is a classification.
 const DRAFT_PIPELINE = new Set([
   'edit_brand',
+  'replace_brand',
   'define_page_type',
   'update_page_type',
   'restore_page_version',
