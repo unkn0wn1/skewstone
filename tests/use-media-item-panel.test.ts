@@ -273,15 +273,18 @@ describe('useMediaItemPanel', () => {
     expect(screen.details.value?.media.decorative).toBe(true)
     expect(onUpdated).toHaveBeenCalledTimes(3)
 
-    apiMock.mockResolvedValueOnce({ media: { focalX: 12, focalY: 8 } })
-    await screen.patch({ focalX: 12, focalY: 8 })
-    expect(apiMock).toHaveBeenNthCalledWith(4, '/media/med_1', { method: 'PATCH', body: { focalX: 12, focalY: 8 } })
-    expect(screen.details.value?.media.focalX).toBe(12)
-    expect(screen.details.value?.media.focalY).toBe(8)
-    expect(screen.details.value?.media.filename).toBe('med_1.jpg')
+    const focused = photo('med_1', { focalX: 197, focalY: 73 })
+    apiMock.mockResolvedValueOnce({ media: { media_id: 'med_1', focal: { x: 12.3, y: 8.1 } } }).mockResolvedValueOnce(focused)
+    await screen.saveFocal(12.34, 8.06)
+    expect(apiMock).toHaveBeenNthCalledWith(4, '/media/med_1', { method: 'PATCH', body: { focal: { x: 12.3, y: 8.1 }, reason: 'Set the focal point in the media library' } })
+    expect(apiMock).toHaveBeenNthCalledWith(5, '/media/med_1')
+    expect(screen.details.value).toEqual(focused)
+    expect(screen.details.value?.media.focalX).toBe(197)
+    expect(screen.details.value?.media.focalY).toBe(73)
     expect(screen.saving.value).toBe(false)
     expect(screen.error.value).toBe('')
     expect(onUpdated).toHaveBeenCalledTimes(4)
+    expect(onUpdated).toHaveBeenLastCalledWith(focused.media)
     expect(onBinned).not.toHaveBeenCalled()
   })
 
@@ -314,7 +317,7 @@ describe('useMediaItemPanel', () => {
     screen.alt.value = 'Shore line'
     screen.decorative.value = true
     await screen.saveAlt()
-    await screen.patch({ focalX: 1, focalY: 2 })
+    await screen.saveFocal(1, 2)
     expect(apiMock).not.toHaveBeenCalled()
     expect(onUpdated).not.toHaveBeenCalled()
     expect(screen.saving.value).toBe(false)

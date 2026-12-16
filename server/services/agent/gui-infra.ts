@@ -10,8 +10,6 @@ import {
   cropInputSchema,
   getMedia,
   listMedia,
-  mediaPatchSchema,
-  updateMedia,
   uploadMedia,
 } from '../media'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
@@ -69,13 +67,6 @@ export const GuiInfraI = {
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   uploadMedia: z.object({ filename: z.string().min(1).max(260), data: buffer }).strict(),
-  setFocalPoint: z
-    .object({
-      media_id: z.string().trim().min(1).max(80),
-      focalX: mediaPatchSchema.shape.focalX,
-      focalY: mediaPatchSchema.shape.focalY,
-    })
-    .strict(),
   approveCrop: z
     .object({
       media_id: z.string().trim().min(1).max(80),
@@ -141,12 +132,6 @@ export const GuiInfra = {
   uploadMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.uploadMedia>) => {
     need(principal, 'media.upload', 'upload media')
     return uploadMedia(ctx, principal.actor, { filename: input.filename, data: input.data, mediaDir: mediaDir(ctx) })
-  },
-  setFocalPoint: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.setFocalPoint>) => {
-    const patch: { focalX?: number | null; focalY?: number | null } = {}
-    if (input.focalX !== undefined) patch.focalX = input.focalX
-    if (input.focalY !== undefined) patch.focalY = input.focalY
-    return { media: updateMedia(ctx, principal.actor, input.media_id, patch) }
   },
   approveCrop: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.approveCrop>) => {
     const { media_id, ...crop } = input

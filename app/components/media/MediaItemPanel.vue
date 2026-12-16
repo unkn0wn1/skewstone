@@ -11,7 +11,7 @@ const canBin = computed(() => capabilities.can('media.delete'))
 
 const {
   details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest,
-  load, loadAiStatus, patch, saveAlt, suggestAlt, bin: remove,
+  load, loadAiStatus, saveAlt, saveFocal, suggestAlt, bin: remove,
 } = useMediaItemPanel(
   () => props.itemId,
   (item) => emit('updated', item),
@@ -42,13 +42,12 @@ function editSuggestion() {
 }
 
 function onFocal(event: MouseEvent) {
-  const media = details.value?.media
-  if (!media?.width || !media.height) return
   const target = event.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
-  const x = Math.round(((event.clientX - rect.left) / rect.width) * media.width)
-  const y = Math.round(((event.clientY - rect.top) / rect.height) * media.height)
-  void patch({ focalX: Math.max(0, Math.min(media.width, x)), focalY: Math.max(0, Math.min(media.height, y)) })
+  if (rect.width <= 0 || rect.height <= 0) return
+  const x = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100))
+  const y = Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100))
+  void saveFocal(x, y)
 }
 
 async function bin() {
