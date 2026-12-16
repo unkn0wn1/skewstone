@@ -6,7 +6,7 @@ import SettingsNav from '../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
+const capabilities = useCapabilities()
 const { data, hostname, error, busy, load, change, add } = useDomains()
 const STATUS: Record<string, string> = { active: 'Live', pending: 'Waiting for DNS', verifying: 'Checking', failed: 'Failed' }
 
@@ -37,8 +37,8 @@ onMounted(load)
             <span v-if="d.kind === 'builtin'" class="text-xs text-gray-500">Built-in address</span>
             <span class="ml-auto flex gap-2" v-if="data.editable">
               <FwbButton v-if="d.status === 'active' && d.role !== 'primary'" size="xs" color="light" :disabled="busy" @click="change({ change: 'primary', id: d.id })">Make primary</FwbButton>
-              <FwbButton v-if="d.status !== 'active' && user?.isOperator" size="xs" :disabled="busy" @click="change({ change: 'confirm', id: d.id })">DNS checked: put live</FwbButton>
-              <FwbButton v-if="d.status !== 'active' && d.status !== 'failed' && user?.isOperator" size="xs" color="light" :disabled="busy" @click="fail(d)">Mark failed</FwbButton>
+              <FwbButton v-if="d.status !== 'active' && capabilities.can('domain.confirm')" size="xs" :disabled="busy" @click="change({ change: 'confirm', id: d.id })">DNS checked: put live</FwbButton>
+              <FwbButton v-if="d.status !== 'active' && d.status !== 'failed' && capabilities.can('domain.confirm')" size="xs" color="light" :disabled="busy" @click="fail(d)">Mark failed</FwbButton>
               <FwbButton v-if="d.kind === 'custom' && !(d.status === 'active' && d.role === 'primary')" size="xs" color="red" :disabled="busy" @click="remove(d)">Remove</FwbButton>
             </span>
           </div>

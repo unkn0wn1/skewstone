@@ -4,7 +4,8 @@ import SettingsNav from '../../components/settings/SettingsNav.vue'
 import NewSiteForm from '../../components/sites/NewSiteForm.vue'
 
 definePageMeta({ layout: 'builder' })
-const { user, sites, load } = useSession()
+const { sites, load } = useSession()
+const capabilities = useCapabilities()
 </script>
 
 <template>
@@ -14,7 +15,7 @@ const { user, sites, load } = useSession()
         <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">Sites</h1>
       </template>
     </SettingsNav>
-    <p v-if="!user?.isOperator" class="text-gray-600 dark:text-gray-400">Only a platform operator can create sites.</p>
+    <p v-if="!capabilities.can('site.create')" class="text-gray-600 dark:text-gray-400">Only a platform operator can create sites.</p>
     <template v-else>
       <h2 class="m-0 mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">New site</h2>
       <p class="mb-4 max-w-2xl text-gray-600 dark:text-gray-400">A new site gets its own pages, media, people and address. You become its first admin and can invite others from its Users screen. Pick a kit, or start empty.</p>
