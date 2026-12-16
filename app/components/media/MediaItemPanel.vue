@@ -2,13 +2,12 @@
 import type { MediaItem } from '../../utils/media'
 import { mediaPublicPath } from '#shared/media-files'
 import { mediaFileUrl } from '../../utils/media'
-import { can } from '#shared/roles'
 
 const props = defineProps<{ itemId: string }>()
 const emit = defineEmits<{ updated: [item: MediaItem]; binned: [id: string] }>()
 
-const { user } = useSession()
-const canBin = computed(() => user.value && can(user.value, 'media.delete'))
+const capabilities = useCapabilities()
+const canBin = computed(() => capabilities.can('media.delete'))
 
 const {
   details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest,

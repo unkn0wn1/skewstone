@@ -12,11 +12,6 @@
       "count": 1
     }
   },
-  "app/components/media/MediaItemPanel.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/components/preview/RenderedPage.vue": {
     "complexity": {
       "count": 1
