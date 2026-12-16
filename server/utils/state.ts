@@ -7,7 +7,7 @@ import type { ServiceCtx } from '../services/context'
 import { demoMode } from '../services/demo-mode'
 import { currentSandbox } from '../services/demo-sandbox'
 import { AppError } from '../services/errors'
-import { legacySitePaths, mediaDirOf } from '../services/multisite/site-paths'
+import { legacySitePaths, mediaDirOf, setOpenedDbFile } from '../services/multisite/site-paths'
 import { runtimeFromHandle, type SiteRuntime } from '../services/site-runtime'
 
 let handle: DbHandle | null = null
@@ -18,6 +18,7 @@ let path = ':memory:'
 export function setDbHandle(h: DbHandle, dbFile: string) {
   handle = h
   path = dbFile
+  setOpenedDbFile(dbFile)
   defaultRuntime = null
 }
 
@@ -49,12 +50,7 @@ export function dbPath(): string {
 
 /** Where uploaded images and renditions live. Default: a "media" folder next to the database. */
 export function mediaDir(ctx?: Pick<ServiceCtx, 'paths'>): string {
-  // A context that carries paths (another site, or the demo sandbox) uses the domain resolver.
-  if (ctx?.paths) return mediaDirOf(ctx)
-  const sandbox = currentSandbox()
-  if (sandbox) return sandbox.mediaPath
-  if (demoMode()) throw new AppError('not_set_up', 'Demo mode has no process-wide media directory.')
-  return (defaultRuntime?.paths ?? legacySitePaths(path)).media
+  return mediaDirOf(ctx)
 }
 
 /** Site root: `releases/` and the `current` symlink live here, next to the database by default. */

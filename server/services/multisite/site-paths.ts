@@ -6,6 +6,9 @@
 // it can never climb out of the data root. Pure: no file is touched.
 import { dirname, join } from 'node:path'
 import type { ServiceCtx } from '../context'
+import { demoMode } from '../demo-mode'
+import { currentSandbox } from '../demo-sandbox'
+import { AppError } from '../errors'
 
 export type StorageRef = 'legacy' | 'v2'
 
@@ -30,16 +33,24 @@ export function legacySitePaths(dbFile: string, env: PathEnv = process.env): Sit
   }
 }
 
+let openedDbFile = ':memory:'
+
+/** The database file the process opened (server/utils/state setDbHandle). Before that, `:memory:`. */
+export function setOpenedDbFile(dbFile: string): void {
+  openedDbFile = dbFile
+}
+
 /**
- * The media folder for a service context: `paths.media`.
- * Every context the server builds carries paths. A context without them (a test, or a script that
- * opened a database itself) uses one fallback: `legacySitePaths` of `SITEBUILDER_DB_PATH`, or of
- * `:memory:` when that is unset (`SITEBUILDER_MEDIA_DIR`, otherwise `.data/media`). Every caller
- * gets that same folder. This does not read server/utils.
+ * The media folder of the site a context belongs to: `paths.media`.
+ * A context without paths falls back the way the process always did: the demo sandbox's folder, else in demo mode
+ * an error, else the legacy folder of the database file the process opened.
  */
-export function mediaDirOf(ctx: Pick<ServiceCtx, 'paths'>): string {
-  if (ctx.paths) return ctx.paths.media
-  return legacySitePaths(process.env.SITEBUILDER_DB_PATH ?? ':memory:').media
+export function mediaDirOf(ctx?: Pick<ServiceCtx, 'paths'>): string {
+  if (ctx?.paths) return ctx.paths.media
+  const sandbox = currentSandbox()
+  if (sandbox) return sandbox.mediaPath
+  if (demoMode()) throw new AppError('not_set_up', 'Demo mode has no process-wide media directory.')
+  return legacySitePaths(openedDbFile).media
 }
 
 const SITE_ID = /^site_[A-Za-z0-9]{6,64}$/

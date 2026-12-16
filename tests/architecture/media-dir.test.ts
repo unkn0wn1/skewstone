@@ -37,23 +37,6 @@ function rmTree(dir: string) {
   rmSync(dir, { recursive: true, force: true })
 }
 
-function withEnv(values: Record<string, string | undefined>, fn: () => void) {
-  const previous = new Map<string, string | undefined>()
-  for (const [key, value] of Object.entries(values)) {
-    previous.set(key, process.env[key])
-    if (value === undefined) delete process.env[key]
-    else process.env[key] = value
-  }
-  try {
-    fn()
-  } finally {
-    for (const [key, value] of previous) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-  }
-}
-
 /** A one-page golden, enough to mint a sandbox. The full charity snapshot is a separate test. */
 function writeTinyGolden(root: string) {
   const golden = join(root, 'golden')
@@ -142,13 +125,9 @@ describe('media folder', () => {
     })
   })
 
-  it('uses the legacy folder when a context has no paths', () => {
-    const dir = scratch()
-    const dbFile = join(dir, 'site.db')
-    withEnv({ SITEBUILDER_DB_PATH: dbFile, SITEBUILDER_MEDIA_DIR: undefined }, () => {
-      const folder = join(dir, 'media')
-      expect(mediaDirOf({})).toBe(folder)
-      expect(mediaDirOf({})).toBe(legacySitePaths(dbFile).media)
-    })
+  it('falls back to the same folder for every caller when a context has no paths', () => {
+    expect(mediaDirOf({})).toBe(mediaDir({}))
+    expect(mediaDirOf()).toBe(mediaDir())
+    expect(mediaDirOf({})).toBe(legacySitePaths(':memory:').media)
   })
 })
