@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import type { ReleaseItem } from '../../composables/usePublishing'
 import { timeAgo } from '../../utils/format'
-import { can } from '#shared/roles'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 import GlassToggle from '../../components/settings/GlassToggle.vue'
 
 definePageMeta({ layout: 'builder' })
 
-const { user } = useSession()
-const canRollback = computed(() => user.value && can(user.value, 'site.rollback'))
-const canAudit = computed(() => user.value && can(user.value, 'audit.read'))
-const canGlass = computed(() => user.value && can(user.value, 'glass.manage'))
+const capabilities = useCapabilities()
+const canRollback = computed(() => capabilities.can('site.rollback'))
+const canAudit = computed(() => capabilities.can('audit.read'))
+const canGlass = computed(() => capabilities.can('glass.manage'))
 const { loading, error, saved, releases, audit, rollbackId, rollbackReason, rolling, load, rollback } = usePublishing(() => !!canAudit.value)
 
 const kindLabel: Record<ReleaseItem['kind'], string> = {

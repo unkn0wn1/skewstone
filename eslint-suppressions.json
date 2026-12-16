@@ -83,16 +83,6 @@
       "count": 1
     }
   },
-  "app/pages/settings/plugins/index.vue": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/pages/settings/publishing.vue": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "app/pages/settings/users.vue": {
     "no-restricted-syntax": {
       "count": 1
@@ -111,11 +101,6 @@
   "app/utils/page-editor.ts": {
     "max-lines": {
       "count": 1
-    }
-  },
-  "app/utils/plugin-actions.ts": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "scripts/agent-docs.ts": {

@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { PluginsRow } from '../../../composables/usePlugins'
 import SettingsNav from '../../../components/settings/SettingsNav.vue'
-import { can } from '#shared/roles'
-import { pluginActions } from '../../../utils/plugin-actions'
 
 definePageMeta({ layout: 'builder' })
 
@@ -15,11 +13,10 @@ const DIRECTIVES: Record<string, string> = {
   head: 'Head',
 }
 
-const { user } = useSession()
-const isOperator = computed(() => user.value?.isOperator === true)
+const capabilities = useCapabilities()
 // Editor and up: settings and CSS. Admin: install, approve, turn on or off, uninstall, remove data.
-const actions = computed(() => (user.value ? pluginActions(user.value) : { configure: false, install: false }))
-const canManageSettings = computed(() => !!user.value && can(user.value, 'settings.manage'))
+const actions = computed(() => ({ configure: capabilities.can('plugin.configure'), install: capabilities.can('plugin.install') }))
+const canManageSettings = computed(() => capabilities.can('settings.manage'))
 
 const {
   loading,
@@ -230,7 +227,7 @@ onMounted(() => {
             <li v-for="issue in cardErrors[plugin.id]" :key="`${issue.path}-${issue.message}`" class="text-sm text-red-700 dark:text-red-400">{{ issue.path }}: {{ issue.message }}</li>
           </ul>
           <div v-if="actions.install" class="mt-4 flex flex-wrap gap-2">
-            <FwbButton v-if="plugin.status === 'pending_owner' && isOperator" type="button" :disabled="busy" @click="run(plugin.id, 'approve')">Confirm</FwbButton>
+            <FwbButton v-if="plugin.status === 'pending_owner' && capabilities.can('plugin.approve')" type="button" :disabled="busy" @click="run(plugin.id, 'approve')">Confirm</FwbButton>
             <FwbButton v-if="plugin.status !== 'disabled'" color="light" type="button" :disabled="busy" @click="run(plugin.id, 'disable')">Disable</FwbButton>
             <FwbButton v-if="plugin.status === 'disabled'" type="button" :disabled="busy" @click="run(plugin.id, 'enable')">Enable</FwbButton>
           </div>

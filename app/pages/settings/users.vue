@@ -8,6 +8,7 @@ import AiAccess from '../../components/users/AiAccess.vue'
 definePageMeta({ layout: 'builder' })
 
 const { user: me } = useSession()
+const capabilities = useCapabilities()
 const {
   loading, error, saved, items, inviting, inviteName, inviteEmail, inviteRole, inviteLink,
   load, invite, changeRole, saveOperator, setStatus: applyStatus, resetTotp: clearTotp,
@@ -107,7 +108,7 @@ const aiFor = ref<UserItem | null>(null)
               <option v-for="role in ROLES" :key="role" :value="role">{{ role[0]!.toUpperCase() + role.slice(1) }}</option>
             </select>
             <p v-if="item.isOperator" class="m-0 mt-1 max-w-xs text-xs text-gray-500 dark:text-gray-400" data-testid="operator-role-note">Ignored. Operators have full access on every site. Clear the operator setting to give a site role.</p>
-            <label v-if="me?.isOperator" class="mt-1 flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300">
+            <label v-if="capabilities.can('operator.manage')" class="mt-1 flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300">
               <input type="checkbox" :checked="item.isOperator" :aria-label="`Operator: ${item.name}`" @change="setOperator(item, ($event.target as HTMLInputElement).checked)">
               Operator
             </label>

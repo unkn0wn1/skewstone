@@ -24,7 +24,6 @@ import { createFileReleaseWriter, readCurrentReleaseId } from '../server/service
 import { createEmbed } from '../server/services/site'
 import { editTemplate, getTemplate, listTemplates } from '../server/services/templates'
 import { setBlockRegistry } from '../server/utils/state'
-import { pluginActions } from '../app/utils/plugin-actions'
 import { addToken, code, world, type World, callOperation } from './agent-helpers'
 
 const roots: string[] = []
@@ -264,9 +263,9 @@ describe('landing-page gate: a unique page, its template and its plugin, built f
     expect(await code(() => savePluginSettings(g.w.ctx, g.w.publisher, 'campaign-kit', { kicker: 'Pat' }))).toBe('forbidden')
     expect(await code(() => savePluginCss(g.w.ctx, g.w.publisher, 'campaign-kit', 'h2 { color: red; }'))).toBe('forbidden')
     expect(await code(() => editTemplate(g.w.ctx, g.w.publisher, listTemplates(g.w.ctx).find((t) => t.key === PAGE_TYPE)!.id, 0, { label: 'x', allowedBlocks: ['RichText'] } as never))).toBe('forbidden')
-    expect(pluginActions(g.w.publisher)).toEqual({ configure: false, install: false })
-    expect(pluginActions(g.w.editor)).toEqual({ configure: true, install: true })
-    expect(pluginActions(g.w.admin)).toEqual({ configure: true, install: true })
+    expect({ configure: can(g.w.publisher, 'plugin.configure'), install: can(g.w.publisher, 'plugin.install') }).toEqual({ configure: false, install: false })
+    expect({ configure: can(g.w.editor, 'plugin.configure'), install: can(g.w.editor, 'plugin.install') }).toEqual({ configure: true, install: true })
+    expect({ configure: can(g.w.admin, 'plugin.configure'), install: can(g.w.admin, 'plugin.install') }).toEqual({ configure: true, install: true })
     // settings-areas.ts imports a .vue type, so it is read as text here.
     expect(readFileSync(new URL('../app/utils/settings-areas.ts', import.meta.url), 'utf8')).toMatch(/to: '\/settings\/plugins'[^}]*need: 'plugin\.configure'/)
     expect(can(g.w.publisher, 'template.edit')).toBe(false)
