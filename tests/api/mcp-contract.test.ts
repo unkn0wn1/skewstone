@@ -149,7 +149,7 @@ beforeAll(async () => {
   pageId = page.body.page.id
   pagePath = page.body.page.path
   const ops = await admin.post(`/pages/${pageId}/ops`, {
-    baseRevision: 0,
+    base_revision: 0, reason: 'Autosaved in the page editor',
     ops: [
       {
         op: 'add_block',
@@ -601,7 +601,7 @@ describe('MCP contract over Streamable HTTP', () => {
     const undoPageId = page.body.page.id as string
     const undoPagePath = page.body.page.path as string
     const ops = await admin.post(`/pages/${undoPageId}/ops`, {
-      baseRevision: 0,
+      base_revision: 0, reason: 'Autosaved in the page editor',
       ops: [
         {
           op: 'add_block',
@@ -1001,7 +1001,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     const page = await op.post('/pages', { title: 'Two sites', template: 'standard' })
     pagePathA = page.body.page.path
     const text = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello from the first site.' }] }] }
-    expect((await op.post(`/pages/${page.body.page.id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: text } } }] })).status).toBe(200)
+    expect((await op.post(`/pages/${page.body.page.id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: text } } }] })).status).toBe(200)
     expect((await op.job((await op.post(`/pages/${page.body.page.id}/publish`, {})).body.jobId)).state).toBe('done')
     // Kate: invited by email as a publisher on the first site, as today.
     expect((await op.post('/users', { email: KATE, name: 'Kate', role: 'publisher' })).status).toBe(200)

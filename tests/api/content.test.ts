@@ -22,21 +22,21 @@ describe('pages over HTTP', () => {
     const id = created.body.page.id as string
     expect(created.body.page.path).toBe('/winter-appeal')
 
-    const e1 = await editor.post(`/pages/${id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Help us keep animals warm.') } } }] })
+    const e1 = await editor.post(`/pages/${id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'RichText', props: { content: para('Help us keep animals warm.') } } }] })
     expect(e1.status).toBe(200)
     const blockId = e1.body.doc.blocks[0].id as string
 
     // Both have seen revision 1. The editor changes the text first; the second admin's change to the same text conflicts.
-    const e2 = await editor.post(`/pages/${id}/ops`, { baseRevision: e1.body.revision, ops: [{ op: 'update_props', blockId, props: { content: para('Help us keep every animal warm.') } }] })
+    const e2 = await editor.post(`/pages/${id}/ops`, { base_revision: e1.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'update_props', blockId, props: { content: para('Help us keep every animal warm.') } }] })
     expect(e2.status).toBe(200)
-    const c = await admin2.post(`/pages/${id}/ops`, { baseRevision: e1.body.revision, ops: [{ op: 'update_props', blockId, props: { content: para('Different words.') } }] })
+    const c = await admin2.post(`/pages/${id}/ops`, { base_revision: e1.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'update_props', blockId, props: { content: para('Different words.') } }] })
     expect(c.status).toBe(409)
     expect(c.body.error.code).toBe('conflict')
     expect(c.body.error.current.revision).toBe(e2.body.revision)
     // A change to something else from the same old revision goes through.
-    expect((await admin2.post(`/pages/${id}/ops`, { baseRevision: e1.body.revision, ops: [{ op: 'set_seo', description: 'Our winter appeal' }] })).status).toBe(200)
+    expect((await admin2.post(`/pages/${id}/ops`, { base_revision: e1.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_seo', description: 'Our winter appeal' }] })).status).toBe(200)
 
-    const bad = await editor.post(`/pages/${id}/ops`, { baseRevision: e2.body.revision, ops: [{ op: 'add_block', block: { type: 'Script', props: {} } }] })
+    const bad = await editor.post(`/pages/${id}/ops`, { base_revision: e2.body.revision, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Script', props: {} } }] })
     expect(bad.status).toBe(400)
 
     // No approvers: whoever may edit the page may publish it, so the editor does.
@@ -67,7 +67,7 @@ describe('pages over HTTP', () => {
   it('undo and history', async () => {
     const { body } = await editor.post('/pages', { title: 'Our team', template: 'standard' })
     const id = body.page.id
-    const e = await editor.post(`/pages/${id}/ops`, { baseRevision: 0, ops: [{ op: 'set_meta', title: 'The team' }] })
+    const e = await editor.post(`/pages/${id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title: 'The team' }] })
     const undo = await editor.post(`/pages/${id}/undo`, { opId: e.body.opIds[0] })
     expect(undo.body.doc.title).toBe('Our team')
     expect((await editor.post(`/pages/${id}/checkpoint`, { summary: 'Before the big rewrite' })).status).toBe(200)
@@ -102,7 +102,7 @@ describe('the ladder over HTTP (Spencer, 2 Dec 2026)', () => {
     const made = await pat.post('/pages', { title: `Pat page ${Date.now()}`, template: 'standard' })
     expect(made.status).toBe(200)
     const id = made.body.page.id
-    const add = await pat.post(`/pages/${id}/ops`, { baseRevision: 0, ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Hello from Pat' } } }] })
+    const add = await pat.post(`/pages/${id}/ops`, { base_revision: 0, reason: 'Autosaved in the page editor', ops: [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Hello from Pat' } } }] })
     expect(add.status).toBe(200)
     const pub = await pat.post(`/pages/${id}/publish`, {})
     expect(pub.status).toBe(200)

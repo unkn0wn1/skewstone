@@ -71,7 +71,7 @@ export async function createOwnedPage(page: Page, info: TestInfo, opts: OwnedPag
   if (blocks.length) {
     const revision = Number(created.revision ?? created.page?.draftRevision ?? 0)
     await builderApi(page, 'POST', `/api/v1/pages/${id}/ops`, {
-      baseRevision: revision,
+      base_revision: revision, reason: 'Autosaved in the page editor',
       ops: blocks.map((block) => ({ op: 'add_block', block })),
     })
   }

@@ -324,6 +324,34 @@ export function undoOp(ctx: ServiceCtx, actor: ActingAs, pageId: string, opId: s
   })
 }
 
+/** This actor's newest draft op that undoOp will accept. Undos and restores are not undoable. */
+function latestUndoablePageOp(ctx: ServiceCtx, actor: ActingAs, pageId: string) {
+  const rows = ctx.db
+    .select()
+    .from(draftOps)
+    .where(and(eq(draftOps.siteId, ctx.siteId), eq(draftOps.targetType, 'page'), eq(draftOps.targetId, pageId), eq(draftOps.userId, actor.id), isNull(draftOps.undoneAt), isNull(draftOps.undoOf)))
+    .orderBy(desc(draftOps.revision))
+    .all()
+  return rows.find((row) => row.op.op !== 'restore_version')
+}
+
+/**
+ * Undo this actor's latest `count` undoable draft ops, newest first.
+ * Each step goes through undoOp, so ownership and conflicts match a single undo.
+ */
+export function undoPageOpsDraft(ctx: ServiceCtx, actor: ActingAs, pageId: string, count: number): OpsResult {
+  return inTx(ctx, () => {
+    let last: OpsResult | undefined
+    for (let n = 0; n < count; n++) {
+      const row = latestUndoablePageOp(ctx, actor, pageId)
+      if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+      last = undoOp(ctx, actor, pageId, row.id)
+    }
+    if (!last) throw new AppError('invalid_state', 'There is nothing to undo.')
+    return last
+  })
+}
+
 export function checkpoint(ctx: ServiceCtx, actor: ActingAs, pageId: string, summary: string) {
   if (!can(actor, 'page.edit')) throw forbidden()
   const versionId = sealDraft(ctx, pageId, actor, 'checkpoint', summary)

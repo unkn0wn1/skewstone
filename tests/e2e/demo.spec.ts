@@ -54,7 +54,7 @@ async function retitle(context: BrowserContext, baseUrl: string, title: string) 
   const revision = ((await page.json()) as { revision: number }).revision
   const edited = await context.request.post(`${baseUrl}/api/v1/pages/${home!.id}/ops`, {
     headers: { Origin: baseUrl },
-    data: { baseRevision: revision, ops: [{ op: 'set_meta', title }] },
+    data: { base_revision: revision, reason: 'Autosaved in the page editor', ops: [{ op: 'set_meta', title }] },
   })
   expect(edited.ok(), await edited.text()).toBeTruthy()
 }

@@ -30,7 +30,7 @@ describe('GUI ↔ MCP edit parity', () => {
 
     const gui = invoke(w.ctx, guiPrincipal(w.editor), 'apply_page_ops', {
       page_id: guiPage.id,
-      baseRevision: 0,
+      base_revision: 0, reason: 'Autosaved in the page editor',
       ops: [{ op: 'add_block', block: { type: 'Quote', props } }],
     }) as { revision: number; opIds: string[]; doc: { blocks: { type: string }[] } }
     expect(gui.revision).toBe(1)

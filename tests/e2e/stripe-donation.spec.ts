@@ -41,7 +41,7 @@ test('a published Stripe donation section links to the placeholder Payment Links
   const created = await api(page, 'POST', '/pages', { title: `Stripe give ${stamp}`, template: 'standard', slug })
   const id = String(created.page.id)
   await api(page, 'POST', `/pages/${id}/ops`, {
-    baseRevision: created.revision,
+    base_revision: created.revision, reason: 'Autosaved in the page editor',
     ops: [{
       op: 'add_block',
       block: {

@@ -33,7 +33,7 @@ describe('contact details on stock page types', () => {
     const visit = createPage(w.ctx, w.editor, { title: 'Visit', template: 'standard', slug: 'visit' }).page
     const gui = invoke(w.ctx, guiPrincipal(w.editor), 'apply_page_ops', {
       page_id: visit.id,
-      baseRevision: 0,
+      base_revision: 0, reason: 'Autosaved in the page editor',
       ops: [{ op: 'add_block', block: { type: 'ContactDetails', props: PROPS } }],
     }) as { doc: { blocks: { type: string; props: Record<string, unknown> }[] } }
     expect(gui.doc.blocks.find((block) => block.type === 'ContactDetails')?.props).toEqual(PROPS)
@@ -56,7 +56,7 @@ describe('contact details on stock page types', () => {
     const leafletVisit = createPage(w.ctx, w.editor, { title: 'Leaflet visit', template: 'leaflet', slug: 'leaflet-visit' }).page
     const onOldGui = invoke(w.ctx, guiPrincipal(w.editor), 'apply_page_ops', {
       page_id: leafletVisit.id,
-      baseRevision: 0,
+      base_revision: 0, reason: 'Autosaved in the page editor',
       ops: [{ op: 'add_block', block: { type: 'ContactDetails', props: PROPS } }],
     }) as { doc: { blocks: { type: string }[] } }
     expect(onOldGui.doc.blocks.some((block) => block.type === 'ContactDetails')).toBe(true)

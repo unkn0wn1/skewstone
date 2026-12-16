@@ -1989,13 +1989,13 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
     action: 'edit_sections',
     method: 'POST',
     path: '/gui/pages/ops',
-    input: Gui.applyPageOpsInput,
+    input: definedOperation('apply_page_ops')!.input,
     surfaces: ['gui'],
     allowGui: true,
     run: () => {
       throw new AppError('internal', 'apply_page_ops is GUI-only.')
     },
-    runGui: Gui.guiApplyPageOps,
+    runGui: (ctx, principal, input) => definedOperation('apply_page_ops')!.execute(ctx, principal, input),
     doc: {
       summary: 'Apply a batch of page draft operations (OT) from the builder.',
       what: 'Applies 1–50 page ops at a base revision. Same OT, conflict and undo semantics as the builder always used.',
@@ -2005,7 +2005,7 @@ export const GUI_ONLY_OPERATIONS: Operation[] = [
       effect: 'DRAFT only. ' + GUI_ONLY_EFFECT,
       returns: '`revision`, `doc`, `meta`, `opIds`, `reviewWithdrawn`.',
       errors: { conflict: 'Someone else changed overlapping fields; `current` holds the server draft.' },
-      example: { input: { page_id: 'pg_01K…', baseRevision: 0, ops: [{ op: 'set_meta', title: 'Winter appeal' }] }, note: 'Builder autosave.' },
+      example: { input: { page_id: 'pg_01K…', base_revision: 0, ops: [{ op: 'set_meta', title: 'Winter appeal' }], reason: 'Autosaved in the page editor' }, note: 'Builder autosave.' },
     },
   }),
   op({
