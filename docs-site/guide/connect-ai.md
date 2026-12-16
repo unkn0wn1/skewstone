@@ -23,6 +23,14 @@ can also revoke it there. The token acts as its person, with their role on the s
 role allows, and it stops if they are deactivated. **Settings, Agents** shows what each token has done, and is where an
 admin sets rules, limits and an expiry, or pauses a token.
 
+## Token access
+
+Each token has one of two access levels.
+
+- **Read only**: the token can read the site. Every write is refused.
+- **Full access**: the token has the same rights as its owner's role on the site, including editing and
+  publishing, unless deny rules narrow it. It can never do more than that role allows.
+
 ## 3. Connect your client
 
 Claude Code:

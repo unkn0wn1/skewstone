@@ -87,13 +87,13 @@ defineExpose({ reload: load })
       </div>
       <TokenForm v-if="mode === 'new'" class="mb-6" :presets="presets" :actions="actions" @saved="formSaved" @cancel="mode = 'list'" />
 
-      <p v-if="!tokens.length && mode === 'list'" class="text-sm text-gray-600 dark:text-gray-400">No tokens yet. Make one to let an AI assistant read this site and make drafts.</p>
+      <p v-if="!tokens.length && mode === 'list'" class="text-sm text-gray-600 dark:text-gray-400">No tokens yet. Make one to let an AI assistant work on this site.</p>
       <ul class="m-0 list-none space-y-3 p-0">
         <li v-for="t in ordered" :key="t.id" class="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4" :data-testid="`token-${t.id}`">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
               <h3 class="m-0 break-words text-base font-semibold text-gray-900 dark:text-gray-100">{{ t.name }}</h3>
-              <p class="m-0 mt-1 text-xs text-gray-500 dark:text-gray-400"><code>{{ t.prefix }}…</code> · {{ t.access === 'draft' ? 'can make drafts' : 'read only' }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.ipAllow?.length"> · only from {{ t.ipAllow.join(', ') }}</template></p>
+              <p class="m-0 mt-1 text-xs text-gray-500 dark:text-gray-400"><code>{{ t.prefix }}…</code> · {{ t.access === 'draft' ? 'full access' : 'read only' }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.ipAllow?.length"> · only from {{ t.ipAllow.join(', ') }}</template></p>
             </div>
             <div class="flex flex-wrap gap-2">
               <span class="rounded px-2 py-0.5 text-xs font-medium" :class="statusClass(t)">{{ statusLabel(t) }}</span>
