@@ -23,6 +23,7 @@ import { mediaPublicPath } from '../../../shared/media-files'
 import { getMedia, listMedia, MEDIA_MAX_BYTES, updateMedia, uploadMedia } from '../media'
 import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
 import type { SignedInAgent } from './tokens'
+import { currentSandbox } from '../demo-sandbox'
 import { actorFor } from '../multisite/principal'
 
 /** Most imports one token may have waiting or running at once. */
@@ -172,30 +173,38 @@ export function writeAltText(ctx: ServiceCtx, actor: ActingAs, tokenId: string |
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
+function libraryDir(ctx: ServiceCtx): string {
+  if (ctx.paths?.media) return ctx.paths.media
+  const sandbox = currentSandbox()
+  if (sandbox) return sandbox.mediaPath
+  throw new AppError('internal', 'This site has no media folder.')
+}
+
 /** Upload files sent in the call itself (base64), up to 20 per call. Same path as the builder's upload: type sniffed from the bytes, metadata stripped, renditions queued. */
 export async function uploadMediaFor(
   ctx: ServiceCtx,
-  agent: SignedInAgent,
-  mediaDir: string,
+  actor: ActingAs,
+  tokenId: string | null,
   input: { files: { filename: string; data_base64: string; alt?: string; decorative?: boolean; focal?: FocalPercent }[]; reason: string },
 ) {
+  const mediaDir = libraryDir(ctx)
   const decoded = input.files.map((file, index) => {
     const clean = file.data_base64.replace(/\s+/g, '')
     if (!BASE64.test(clean) || clean.length % 4 === 1) throw new AppError('validation_failed', `File ${index + 1} (${file.filename}) is not valid base64. Send the raw bytes base64 encoded, without a data: prefix. Nothing was uploaded.`, [{ path: `files.${index}.data_base64`, message: 'Not base64.' }])
     return Buffer.from(clean, 'base64')
   })
   const total = decoded.reduce((sum, data) => sum + data.length, 0)
-  if (total > UPLOAD_CALL_MAX_BYTES) throw new AppError('validation_failed', `These files come to ${(total / 1024 / 1024).toFixed(1)} MB. One call can carry ${UPLOAD_CALL_MAX_BYTES / 1024 / 1024} MB: split them over more calls, or use import_media for files online. Nothing was uploaded.`, [{ path: 'files', message: 'Too big for one call.' }])
+  if (tokenId !== null && total > UPLOAD_CALL_MAX_BYTES) throw new AppError('validation_failed', `These files come to ${(total / 1024 / 1024).toFixed(1)} MB. One call can carry ${UPLOAD_CALL_MAX_BYTES / 1024 / 1024} MB: split them over more calls, or use import_media for files online. Nothing was uploaded.`, [{ path: 'files', message: 'Too big for one call.' }])
   const results = []
   for (const [index, file] of input.files.entries()) {
     try {
-      const up = await uploadMedia(ctx, agent.actor, { filename: file.filename, data: decoded[index]!, mediaDir })
+      const up = await uploadMedia(ctx, actor, { filename: file.filename, data: decoded[index]!, mediaDir })
       let row = up.media
       const storedFile = row.kind === 'video' || row.kind === 'document' || row.kind === 'font'
       const needsAlt = !up.duplicate || (!row.alt && !row.decorative)
-      if (needsAlt && !storedFile) row = updateMedia(ctx, agent.actor, row.id, file.decorative ? { decorative: true, alt: null } : { alt: file.alt ?? null })
-      if (file.focal && !storedFile) row = updateMedia(ctx, agent.actor, row.id, focalPixels(row, file.focal))
-      audit(ctx, agent.actor, 'agent.media.uploaded', { type: 'media', id: row.id }, { tokenId: agent.token.id, duplicate: up.duplicate, bytes: decoded[index]!.length, reason: input.reason })
+      if (needsAlt && !storedFile) row = updateMedia(ctx, actor, row.id, file.decorative ? { decorative: true, alt: null } : { alt: file.alt ?? null })
+      if (file.focal && !storedFile) row = updateMedia(ctx, actor, row.id, focalPixels(row, file.focal))
+      audit(ctx, actor, 'agent.media.uploaded', { type: 'media', id: row.id }, { tokenId, duplicate: up.duplicate, bytes: decoded[index]!.length, reason: input.reason })
       results.push({ filename: file.filename, status: 'done' as const, duplicate: up.duplicate, media: mediaView(row) })
     } catch (e) {
       if (!(e instanceof AppError)) throw e

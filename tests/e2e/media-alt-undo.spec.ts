@@ -14,6 +14,13 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
 }
 
+function uploadedMedia(text: string): { media_id: string; alt: string | null } {
+  const body = JSON.parse(text) as { results: { media: { media_id: string; alt: string | null } }[] }
+  const media = body.results[0]?.media
+  if (!media?.media_id) throw new Error(`upload did not return a media id: ${text}`)
+  return media
+}
+
 async function apiJson(page: Page, method: string, path: string, body?: unknown) {
   const origin = new URL(page.url()).origin
   const res = await page.request.fetch(path, {
@@ -31,19 +38,27 @@ test('undoing a media alt update restores the prior alt', async ({ page }) => {
   await signIn(page)
 
   const origin = new URL(page.url()).origin
-  const png = await sharp({ create: { width: 320, height: 200, channels: 3, background: '#4a8' } }).png().toBuffer()
+  const stamp = Date.now()
+  const raw = Buffer.alloc(320 * 200 * 3, 70)
+  raw[0] = stamp & 255
+  raw[1] = (stamp >> 8) & 255
+  raw[2] = (stamp >> 16) & 255
+  raw[50] = (stamp >> 4) & 255
+  const png = await sharp(raw, { raw: { width: 320, height: 200, channels: 3 } }).png().toBuffer()
+  const name = `undo-alt-${stamp}.png`
   const upload = await page.request.fetch('/api/v1/media', {
     method: 'POST',
     headers: { Origin: origin },
     multipart: {
-      file: { name: `undo-alt-${Date.now()}.png`, mimeType: 'image/png', buffer: png },
+      file: { name, mimeType: 'image/png', buffer: png },
+      reason: `Uploaded ${name} in the media library`,
     },
   })
   const uploadText = await upload.text()
   expect(upload.ok(), `POST /api/v1/media ${upload.status()}: ${uploadText}`).toBeTruthy()
-  const uploaded = JSON.parse(uploadText) as { media: { id: string; alt: string | null } }
-  const mediaId = uploaded.media.id
-  const before = uploaded.media.alt
+  const uploaded = uploadedMedia(uploadText)
+  const mediaId = uploaded.media_id
+  const before = uploaded.alt
 
   const nextAlt = `E2E undo alt ${Date.now()}`
   await apiJson(page, 'PATCH', `/api/v1/media/${mediaId}`, { alt: nextAlt, reason: 'Saved alt text in the media library' })
@@ -71,14 +86,24 @@ test('saving alt text in the media panel sends the shared body and survives a re
 
   const origin = new URL(page.url()).origin
   const name = `panel-alt-${Date.now()}`
-  const png = await sharp({ create: { width: 320, height: 200, channels: 3, background: { r: Date.now() % 250, g: 90, b: 160 } } }).png().toBuffer()
+  const stamp = Date.now()
+  const raw = Buffer.alloc(320 * 200 * 3, 90)
+  raw[0] = stamp & 255
+  raw[1] = (stamp >> 8) & 255
+  raw[2] = (stamp >> 16) & 255
+  raw[80] = (stamp >> 4) & 255
+  const png = await sharp(raw, { raw: { width: 320, height: 200, channels: 3 } }).png().toBuffer()
   const upload = await page.request.fetch('/api/v1/media', {
     method: 'POST',
     headers: { Origin: origin },
-    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+    multipart: {
+      file: { name: `${name}.png`, mimeType: 'image/png', buffer: png },
+      reason: `Uploaded ${name}.png in the media library`,
+    },
   })
-  expect(upload.ok(), await upload.text()).toBeTruthy()
-  const mediaId = (JSON.parse(await upload.text()) as { media: { id: string } }).media.id
+  const uploadText = await upload.text()
+  expect(upload.ok(), uploadText).toBeTruthy()
+  const mediaId = uploadedMedia(uploadText).media_id
 
   await page.goto('/media')
   await page.getByRole('button', { name: `${name}.png` }).click()
@@ -121,11 +146,14 @@ test('clicking a photo sets the focal point, shows the marker, and undo restores
   const upload = await page.request.fetch('/api/v1/media', {
     method: 'POST',
     headers: { Origin: origin },
-    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+    multipart: {
+      file: { name: `${name}.png`, mimeType: 'image/png', buffer: png },
+      reason: `Uploaded ${name}.png in the media library`,
+    },
   })
   const uploadText = await upload.text()
   expect(upload.ok(), uploadText).toBeTruthy()
-  const mediaId = (JSON.parse(uploadText) as { media: { id: string } }).media.id
+  const mediaId = uploadedMedia(uploadText).media_id
   await expect.poll(async () => {
     const got = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
     return (got.media as { status: string }).status
@@ -193,11 +221,14 @@ test('approving a crop in the editor sends ratio, rect and reason, and undo rest
   const upload = await page.request.fetch('/api/v1/media', {
     method: 'POST',
     headers: { Origin: origin },
-    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+    multipart: {
+      file: { name: `${name}.png`, mimeType: 'image/png', buffer: png },
+      reason: `Uploaded ${name}.png in the media library`,
+    },
   })
   const uploadText = await upload.text()
   expect(upload.ok(), uploadText).toBeTruthy()
-  const mediaId = (JSON.parse(uploadText) as { media: { id: string } }).media.id
+  const mediaId = uploadedMedia(uploadText).media_id
   await expect.poll(async () => {
     const got = await apiJson(page, 'GET', `/api/v1/media/${mediaId}`)
     const media = got.media as { status: string; width: number | null; height: number | null }

@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { api, apiUpload, ApiError, waitForJob } from '../utils/api'
+import { api, apiUpload, ApiError } from '../utils/api'
 import { readAiAvailable } from '../utils/ai-status'
 import type { MediaItem } from '../utils/media'
 
@@ -78,6 +78,60 @@ export function useMediaLibrary() {
 }
 
 const FILE_EXT = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'odt', 'csv', 'txt', 'woff2'])
+const READY_TIMEOUT_MS = 20_000
+const READY_POLL_MS = 250
+const SIZES_FAILED = 'Making web-friendly sizes failed.'
+const SIZES_TIMEOUT = 'Making web-friendly sizes is taking longer than expected. Refresh in a moment.'
+
+type TokenMedia = {
+  media_id: string
+  filename: string
+  kind: MediaItem['kind']
+  alt: string | null
+  decorative: boolean
+  width: number | null
+  height: number | null
+  status: MediaItem['status']
+  created_at: string
+}
+
+type UploadResult = {
+  results: Array<
+    | { filename: string; status: 'done'; media: TokenMedia }
+    | { filename: string; status: 'failed'; error: string }
+  >
+}
+
+function mediaFromToken(row: TokenMedia): MediaItem {
+  return {
+    id: row.media_id,
+    kind: row.kind,
+    filename: row.filename,
+    mime: '',
+    bytes: 0,
+    width: row.width,
+    height: row.height,
+    alt: row.alt,
+    decorative: row.decorative,
+    focalX: null,
+    focalY: null,
+    placeholder: null,
+    status: row.status,
+    preview: null,
+    createdAt: row.created_at,
+  }
+}
+
+async function waitUntilReady(id: string): Promise<MediaItem> {
+  const end = Date.now() + READY_TIMEOUT_MS
+  for (;;) {
+    const details = await api<{ media: MediaItem }>(`/media/${id}`)
+    if (details.media.status === 'ready') return details.media
+    if (details.media.status === 'failed') throw new ApiError(500, 'job_failed', SIZES_FAILED)
+    if (Date.now() > end) throw new ApiError(408, 'timeout', SIZES_TIMEOUT)
+    await new Promise((resolve) => setTimeout(resolve, READY_POLL_MS))
+  }
+}
 
 export function useMediaGrid(kind: () => 'image' | 'video' | 'document' | 'font' | undefined, onUploaded: (item: MediaItem) => void) {
   const items = ref<MediaItem[]>([])
@@ -114,7 +168,7 @@ export function useMediaGrid(kind: () => 'image' | 'video' | 'document' | 'font'
     }
   }
 
-  async function uploadFiles(files: FileList | File[]) {
+  async function uploadFiles(files: FileList | File[], extra?: { alt?: string; decorative?: boolean; focal?: { x: number; y: number } }) {
     const list = [...files].filter((f) => takeFile(f))
     if (!list.length) {
       error.value = kind() === 'image' || kind() === 'video' ? 'Use a JPEG, PNG, WebP, AVIF or a prepared video.' : 'Use a photo, a prepared video, a document (PDF, Word, Excel, PowerPoint, OpenDocument, csv or txt) or a WOFF2 font.'
@@ -125,12 +179,13 @@ export function useMediaGrid(kind: () => 'image' | 'video' | 'document' | 'font'
     try {
       let last: MediaItem | null = null
       for (const file of list) {
-        const result = await apiUpload<{ media: MediaItem; jobId: string | null; duplicate?: boolean }>('/media', file)
-        last = result.media
-        if (result.jobId) {
-          const job = await waitForJob(result.jobId)
-          if (job.state === 'failed') throw new ApiError(500, 'job_failed', job.lastError || 'Making web-friendly sizes failed.')
-        }
+        const result = await apiUpload<UploadResult>('/media', file, { reason: `Uploaded ${file.name} in the media library`, ...extra })
+        const hit = result.results.find((item) => item.filename === file.name)
+        if (!hit || hit.status === 'failed') throw new ApiError(400, 'validation_failed', hit?.status === 'failed' && hit.error ? hit.error : 'Could not upload that file.')
+        let row = mediaFromToken(hit.media)
+        if (row.status === 'failed') throw new ApiError(500, 'job_failed', SIZES_FAILED)
+        if (row.status === 'processing') row = await waitUntilReady(row.id)
+        last = row
       }
       await load()
       if (last) onUploaded(items.value.find((i) => i.id === last!.id) ?? last)

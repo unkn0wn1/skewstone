@@ -1,15 +1,11 @@
 // GUI adapters for site-parts, domains/sites, media (non-streaming), and plugin archive install.
-// Multipart parse stays in the route; buffers + metadata enter invoke. Binary view/files stay HTTP.
+// Multipart parse stays in the route. Binary view/files stay HTTP.
 import { z } from 'zod'
 import { can } from '../../../shared/roles'
 import { ALT_TEXT_BATCH_LIMIT, suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
 import type { ServiceCtx } from '../context'
 import { forbidden } from '../errors'
-import {
-  getMedia,
-  listMedia,
-  uploadMedia,
-} from '../media'
+import { getMedia, listMedia } from '../media'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { contentField, kitField } from '../multisite/kit-fields'
 import { createSiteAs, listSitesFor } from '../multisite/site-admin'
@@ -64,7 +60,6 @@ export const GuiInfraI = {
     })
     .strict(),
   getMedia: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
-  uploadMedia: z.object({ filename: z.string().min(1).max(260), data: buffer }).strict(),
   suggestAlt: z.object({ media_id: z.string().trim().min(1).max(80) }).strict(),
   suggestAltBatch: z
     .object({
@@ -120,10 +115,6 @@ export const GuiInfra = {
   getMedia: (ctx: ServiceCtx, principal: Principal, input: { media_id?: string; mediaId?: string }) => {
     need(principal, 'page.read', 'read media')
     return getMedia(ctx, inputId(input, ['mediaId', 'media_id']))
-  },
-  uploadMedia: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.uploadMedia>) => {
-    need(principal, 'media.upload', 'upload media')
-    return uploadMedia(ctx, principal.actor, { filename: input.filename, data: input.data, mediaDir: mediaDir(ctx) })
   },
   suggestAlt: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiInfraI.suggestAlt>) =>
     suggestAltForMedia(ctx, principal.actor, input.media_id, { mediaDir: mediaDir(ctx) }),

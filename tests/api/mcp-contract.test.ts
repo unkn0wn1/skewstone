@@ -353,9 +353,10 @@ describe('MCP contract over Streamable HTTP', () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
     const form = new FormData()
     form.append('file', new Blob([png], { type: 'image/png' }), 'contract.png')
+    form.append('reason', 'Uploaded contract.png in the media library')
     const uploaded = await admin.req('POST', '/media', undefined, { form })
     expect(uploaded.status).toBe(200)
-    const mediaId = uploaded.body.media.id as string
+    const mediaId = uploaded.body.results[0].media.media_id as string
     const session = await admin.get(`/media/${mediaId}`)
     expect(session.status).toBe(200)
 
@@ -891,9 +892,10 @@ describe('MCP contract over Streamable HTTP', () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
     const form = new FormData()
     form.append('file', new Blob([png], { type: 'image/png' }), 'details.png')
+    form.append('reason', 'Uploaded details.png in the media library')
     const uploaded = await admin.req('POST', '/media', undefined, { form })
     expect(uploaded.status).toBe(200)
-    const mediaId = uploaded.body.media.id as string
+    const mediaId = uploaded.body.results[0].media.media_id as string
     const stamp = Date.now()
     const parent = await admin.post('/pages', { title: 'Details parent', template: 'standard', slug: `details-parent-${stamp}` })
     const child = await admin.post('/pages', { title: 'Details child', template: 'standard', slug: `details-child-${stamp}` })
