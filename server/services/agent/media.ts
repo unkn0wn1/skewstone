@@ -216,13 +216,13 @@ export async function uploadMediaFor(
   }
 }
 
-export function setMediaFocalPointFor(ctx: ServiceCtx, agent: SignedInAgent, input: { media_id: string; focal: FocalPercent | null; reason: string }) {
+export function writeFocalPoint(ctx: ServiceCtx, actor: ActingAs, tokenId: string | null, input: { media_id: string; focal: FocalPercent | null; reason: string }) {
   const current = getMedia(ctx, input.media_id).media
   if (current.kind === 'video') throw new AppError('validation_failed', 'A focal point is for photos. This is a video.', [{ path: 'media_id', message: 'Video.' }])
   if (current.kind === 'document' || current.kind === 'font') throw new AppError('validation_failed', 'A focal point is for photos.', [{ path: 'media_id', message: 'Not a photo.' }])
   const before = ctx.db.select({ focalX: media.focalX, focalY: media.focalY }).from(media).where(eq(media.id, input.media_id)).get()
-  const row = updateMedia(ctx, agent.actor, input.media_id, focalPixels(current, input.focal))
-  audit(ctx, agent.actor, 'agent.media.focal_set', { type: 'media', id: row.id }, { tokenId: agent.token.id, before, reason: input.reason })
+  const row = updateMedia(ctx, actor, input.media_id, focalPixels(current, input.focal))
+  audit(ctx, actor, 'agent.media.focal_set', { type: 'media', id: row.id }, { tokenId, before, reason: input.reason })
   return { media: mediaView(row), note: 'The focal point is shared: every page that shows this photo keeps that point in view when the photo is cropped to fit. Live pages pick it up on their next publish.' }
 }
 

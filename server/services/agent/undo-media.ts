@@ -38,17 +38,25 @@ function restoreMeta(ctx: ServiceCtx, snap: unknown, actor: ActingAs) {
   })
 }
 
-/** Restore the latest published set_alt_text snapshot for this photo. undo_change uses the same restore. */
-export function undoRecordedAlt(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+/** Latest published snapshot for this photo and operation. undo_change restores the same row. */
+function undoRecorded(ctx: ServiceCtx, actor: ActingAs, title: string, mediaId: string, reason: string) {
   const row = ctx.db
     .select()
     .from(changes)
-    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, 'set_alt_text')))
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, title)))
     .all()
     .filter((item) => (item.snapshot as { input?: { media_id?: string } } | null)?.input?.media_id === mediaId)
     .at(-1)
   if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
   return undoSnapshotChange(ctx, row, { reason, actor })
+}
+
+export function undoRecordedAlt(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+  return undoRecorded(ctx, actor, 'set_alt_text', mediaId, reason)
+}
+
+export function undoRecordedFocal(ctx: ServiceCtx, actor: ActingAs, mediaId: string, reason: string) {
+  return undoRecorded(ctx, actor, 'set_media_focal_point', mediaId, reason)
 }
 
 /** Alt / decorative / focal metadata patches (set_alt_text, set_media_focal_point). */

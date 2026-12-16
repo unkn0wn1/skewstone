@@ -1,7 +1,7 @@
 // The media inspector is the same read for a token and a session (ADR 0005).
 // list_media does not return crops or which pages use the file. get_media does.
-// Alt and focal saves are set_alt_text and set_media_focal_point. The builder click
-// sends pixels; MCP sends a percent. Both store through updateMedia and snapshot.
+// Alt and focal saves are set_alt_text and set_media_focal_point. A token and the
+// builder send the same body. Both store through updateMedia and snapshot.
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { media } from '../server/db/schema'

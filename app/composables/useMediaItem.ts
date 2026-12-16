@@ -56,6 +56,17 @@ function altPatch(decorative: boolean, alt: string) {
   }
 }
 
+function roundPercent(value: number) {
+  return Math.round(value * 10) / 10
+}
+
+function focalPatch(x: number, y: number) {
+  return {
+    focal: { x: roundPercent(x), y: roundPercent(y) },
+    reason: 'Set the focal point in the media library',
+  }
+}
+
 async function applySavedMedia(id: string, view: Partial<MediaItem> & { media_id?: string }, details: { value: MediaDetails | null }) {
   if (!details.value) return
   if (view.media_id && !view.id) {
@@ -110,6 +121,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
   }
 
   const saveAlt = () => patch(altPatch(decorative.value, alt.value))
+  const saveFocal = (x: number, y: number) => patch(focalPatch(x, y))
 
   async function suggestAlt() {
     if (!canSuggest.value) return
@@ -139,7 +151,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     }
   }
 
-  return { details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest, load, loadAiStatus, patch, saveAlt, suggestAlt, bin }
+  return { details, error, saving, alt, decorative, suggestion, suggestMessage, suggesting, aiAvailable, canSuggest, load, loadAiStatus, saveAlt, saveFocal, suggestAlt, bin }
 }
 
 export interface SectionFieldsPreview {

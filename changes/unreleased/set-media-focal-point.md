@@ -1,0 +1,1 @@
+- **Media focal point.** The media library and a token send one body for `set_media_focal_point`: a focal point in percent, or null, and a reason. The library fills the reason, for example "Set the focal point in the media library".
