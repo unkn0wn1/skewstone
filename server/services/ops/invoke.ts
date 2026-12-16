@@ -21,6 +21,8 @@ type Hooks = {
   legacy: LegacyDoor | undefined
   decorate: (result: unknown) => unknown
   onBlocked: (agent: SignedInAgent, error: unknown) => void
+  /** After authorise, before execute. The front door records a legacy snapshot undo here. */
+  aroundExecute?: (input: unknown, run: () => unknown) => unknown
 }
 
 const BLOCKED = ['rule_denied', 'forbidden'] as const
@@ -37,9 +39,10 @@ function denyRule(label: string, action: string, name: string, ruleId: string): 
   return new AppError('rule_denied', `Rule "${label}" on this token does not allow "${action}" (${name}). Do not look for another way: tell the person.`, undefined, { ruleId, action })
 }
 
-function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown) {
+function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks) {
   authorise(principal, op, input)
-  return op.execute(ctx, principal, input)
+  const go = () => op.execute(ctx, principal, input)
+  return hooks.aroundExecute ? hooks.aroundExecute(input, go) : go()
 }
 
 export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, raw: unknown, hooks: Hooks): unknown {
@@ -49,7 +52,7 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
     if (principal.via !== 'gui' || !door?.allowGui || !door.runGui || (door.surfaces && !onSurface(door, 'gui'))) {
       throw new AppError('internal', principal.via === 'gui' ? `invoke() GUI path does not support "${op.name}".` : 'invoke() requires tokenId until this op supports chat.')
     }
-    return run(ctx, principal, op, input)
+    return run(ctx, principal, op, input, hooks)
   }
   if (door && !onSurface(door, principal.via === 'rest' ? 'rest' : 'mcp')) {
     throw new AppError('not_found', `There is no tool called "${op.name}".`)
@@ -63,7 +66,7 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
         const rule = manageDenial(tokenRules(agent.token), door.action)
         if (rule) throw denyRule(rule.label, door.action, op.name, rule.id)
       }
-      return run(ctx, principal, op, input)
+      return run(ctx, principal, op, input, hooks)
     })
     if (result instanceof Promise) {
       return result.then(

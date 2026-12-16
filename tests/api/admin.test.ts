@@ -153,7 +153,7 @@ describe('media over HTTP', () => {
     fake.append('file', new Blob([Buffer.from('<?php echo 1; ?>')], { type: 'image/png' }), 'shell.png')
     expect((await editor.req('POST', '/media', undefined, { form: fake })).status).toBe(400)
 
-    expect((await editor.patch(`/media/${up.body.media.id}`, { alt: 'A green field' })).body.media.alt).toBe('A green field')
+    expect((await editor.patch(`/media/${up.body.media.id}`, { alt: 'A green field', reason: 'Saved alt text in the media library' })).body.media.alt).toBe('A green field')
   })
 })
 

@@ -185,7 +185,7 @@ describe('useMediaLibrary', () => {
     resolveSave({})
     await pending
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'A green field.', decorative: false } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'A green field.', decorative: false, reason: 'Accepted the suggested alt text in the media library' } })
     expect(screen.batchItems.value).toEqual([sky])
     expect(load).toHaveBeenCalledTimes(1)
     expect(screen.acceptingId.value).toBeNull()
@@ -194,7 +194,7 @@ describe('useMediaLibrary', () => {
     screen.grid.value = null
     apiMock.mockResolvedValueOnce({})
     await screen.acceptBatch(sky)
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_2', { method: 'PATCH', body: { alt: 'Blue sky over a hill.', decorative: false } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_2', { method: 'PATCH', body: { alt: 'Blue sky over a hill.', decorative: false, reason: 'Accepted the suggested alt text in the media library' } })
     expect(screen.batchItems.value).toEqual([])
     expect(screen.acceptingId.value).toBeNull()
     expect(screen.batchError.value).toBe('old')
@@ -211,7 +211,7 @@ describe('useMediaLibrary', () => {
     expect(screen.acceptingId.value).toBeNull()
     expect(load).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'A green field.', decorative: false } })
+    expect(apiMock).toHaveBeenCalledWith('/media/med_1', { method: 'PATCH', body: { alt: 'A green field.', decorative: false, reason: 'Accepted the suggested alt text in the media library' } })
 
     apiMock.mockRejectedValueOnce(new Error('offline'))
     await screen.acceptBatch(sky)
@@ -241,7 +241,7 @@ describe('useMediaLibrary', () => {
     expect(screen.batchItems.value).toEqual([])
     expect(screen.batchError.value).toBe('The library is down.')
     expect(screen.acceptingId.value).toBeNull()
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_2', { method: 'PATCH', body: { alt: 'Blue sky over a hill.', decorative: false } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_2', { method: 'PATCH', body: { alt: 'Blue sky over a hill.', decorative: false, reason: 'Accepted the suggested alt text in the media library' } })
   })
 
   it('counts images and drawings that still need alt text', () => {

@@ -61,7 +61,7 @@ export function useMediaLibrary() {
     if (!item.suggestion) return
     acceptingId.value = item.mediaId
     try {
-      await api(`/media/${item.mediaId}`, { method: 'PATCH', body: { alt: item.suggestion, decorative: false } })
+      await api(`/media/${item.mediaId}`, { method: 'PATCH', body: { alt: item.suggestion, decorative: false, reason: 'Accepted the suggested alt text in the media library' } })
       batchItems.value = batchItems.value.filter((row) => row.mediaId !== item.mediaId)
       await grid.value?.load()
     } catch (err) {

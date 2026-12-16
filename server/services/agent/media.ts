@@ -161,12 +161,12 @@ export function getMediaImportFor(ctx: ServiceCtx, agent: SignedInAgent, input: 
   return { ...base, status: 'done', duplicate: !!result.duplicate, media: mediaView(row), next_steps: ['Use media.use_in_props in a section (add_component or edit_component). The photo is not live until a published page uses it.'] }
 }
 
-export function setAltTextFor(ctx: ServiceCtx, agent: SignedInAgent, input: { media_id: string; alt?: string; decorative?: boolean; reason: string }) {
+export function writeAltText(ctx: ServiceCtx, actor: ActingAs, tokenId: string | null, input: { media_id: string; alt?: string; decorative?: boolean; reason: string }) {
   if (!input.decorative && !input.alt) throw new AppError('validation_failed', 'Give alt text, or set decorative: true.', [{ path: 'alt', message: 'Required unless decorative.' }])
-  getMedia(ctx, input.media_id)
-  const before = ctx.db.select({ alt: media.alt, decorative: media.decorative }).from(media).where(eq(media.id, input.media_id)).get()
-  const row = updateMedia(ctx, agent.actor, input.media_id, input.decorative ? { decorative: true, alt: null } : { decorative: false, alt: input.alt! })
-  audit(ctx, agent.actor, 'agent.media.alt_set', { type: 'media', id: row.id }, { tokenId: agent.token.id, before, reason: input.reason })
+  const current = getMedia(ctx, input.media_id).media
+  const before = { alt: current.alt, decorative: current.decorative }
+  const row = updateMedia(ctx, actor, input.media_id, input.decorative ? { decorative: true, alt: null } : { decorative: false, alt: input.alt! })
+  audit(ctx, actor, 'agent.media.alt_set', { type: 'media', id: row.id }, { tokenId, before, reason: input.reason })
   return { media: mediaView(row), note: 'Alt text is shared: every page that uses this photo now shows the new text, including live pages after their next publish.' }
 }
 

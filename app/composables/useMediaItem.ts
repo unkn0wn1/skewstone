@@ -47,6 +47,24 @@ export function useMediaCrop(
   return { error, saving, details, load, approve }
 }
 
+function altPatch(decorative: boolean, alt: string) {
+  const text = alt.trim()
+  return {
+    ...(decorative || !text ? {} : { alt: text }),
+    decorative,
+    reason: decorative ? 'Marked as decorative in the media library' : 'Saved alt text in the media library',
+  }
+}
+
+async function applySavedMedia(id: string, view: Partial<MediaItem> & { media_id?: string }, details: { value: MediaDetails | null }) {
+  if (!details.value) return
+  if (view.media_id && !view.id) {
+    details.value = await fetchMedia(id)
+    return
+  }
+  details.value.media = { ...details.value.media, ...view }
+}
+
 export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaItem) => void, onBinned: (id: string) => void) {
   const details = ref<MediaDetails | null>(null)
   const error = ref('')
@@ -81,8 +99,8 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     saving.value = true
     error.value = ''
     try {
-      const data = await api<{ media: MediaItem }>(`/media/${itemId()}`, { method: 'PATCH', body })
-      details.value.media = { ...details.value.media, ...data.media }
+      const data = await api<{ media: Partial<MediaItem> & { media_id?: string } }>(`/media/${itemId()}`, { method: 'PATCH', body })
+      await applySavedMedia(itemId(), data.media, details)
       onUpdated(details.value.media)
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not save that.'
@@ -91,7 +109,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     }
   }
 
-  const saveAlt = () => patch({ alt: decorative.value ? null : alt.value.trim() || null, decorative: decorative.value })
+  const saveAlt = () => patch(altPatch(decorative.value, alt.value))
 
   async function suggestAlt() {
     if (!canSuggest.value) return

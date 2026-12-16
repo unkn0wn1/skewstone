@@ -10,12 +10,14 @@ export default defineApi(async (event, ctx) => {
   const principal = guiPrincipal(requireActor(event))
   const alt = 'alt' in body || 'decorative' in body
   const focal = 'focalX' in body || 'focalY' in body
+  const reason = 'reason' in body ? { reason: body.reason } : {}
   let result: unknown
   if (alt) {
     result = await invoke(ctx, principal, 'set_alt_text', {
       media_id,
       ...('alt' in body ? { alt: body.alt } : {}),
       ...('decorative' in body ? { decorative: body.decorative } : {}),
+      ...reason,
     })
   }
   if (focal) {
@@ -25,6 +27,6 @@ export default defineApi(async (event, ctx) => {
       ...('focalY' in body ? { focalY: body.focalY } : {}),
     })
   }
-  if (!alt && !focal) return invoke(ctx, principal, 'set_alt_text', { media_id })
+  if (!alt && !focal) return invoke(ctx, principal, 'set_alt_text', { media_id, ...reason })
   return result
 })
