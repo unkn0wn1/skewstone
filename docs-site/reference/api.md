@@ -105,7 +105,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **163** o
 | `POST` | `/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | `POST` | `/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | `GET` | `/manage/users` | List the people who can sign in, with their role and status. |
-| `POST` | `/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. |
+| `POST` | `/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
 | `POST` | `/manage/users/update` | Change a user's role, operator flag or active status. |
 | `POST` | `/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `GET` | `/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |

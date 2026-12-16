@@ -5,11 +5,13 @@ import { importKitMedia } from './media/import_kit_media'
 import { importMedia } from './media/import_media'
 import { setAltText } from './media/set_alt_text'
 import { setMediaFocalPoint } from './media/set_media_focal_point'
+import { suggestMediaAlt } from './media/suggest_media_alt'
+import { suggestMediaAltBatch } from './media/suggest_media_alt_batch'
 import { uploadMedia } from './media/upload_media'
 import { editSitePart } from './site-parts/edit_site_part'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia]
+export const definedOperations = [editSitePart, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

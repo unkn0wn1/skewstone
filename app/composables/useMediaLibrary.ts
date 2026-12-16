@@ -47,7 +47,7 @@ export function useMediaLibrary() {
     batching.value = true
     batchError.value = ''
     try {
-      const data = await api<{ items: AltSuggestion[] }>('/media/suggest-alt', { method: 'POST', body: {} })
+      const data = await api<{ items: AltSuggestion[] }>('/media/suggest-alt', { method: 'POST', body: { reason: 'Asked for suggested alt text for several photos in the media library' } })
       batchItems.value = data.items
       if (!data.items.length) batchError.value = 'Every image already has alt text, or is marked decorative.'
     } catch (err) {

@@ -131,7 +131,7 @@ export function useMediaItemPanel(itemId: () => string, onUpdated: (item: MediaI
     suggestion.value = null
     error.value = ''
     try {
-      const data = await api<{ suggestion: string | null; message?: string }>(`/media/${itemId()}/suggest-alt`, { method: 'POST', body: {} })
+      const data = await api<{ suggestion: string | null; message?: string }>(`/media/${itemId()}/suggest-alt`, { method: 'POST', body: { reason: 'Asked for suggested alt text in the media library' } })
       suggestion.value = data.suggestion
       suggestMessage.value = data.message ?? (data.suggestion ? '' : 'No suggestion was returned.')
     } catch (err) {

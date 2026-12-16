@@ -91,13 +91,13 @@ describe('media crop and alt suggestions use media.upload for a token and a sess
     expect(await code(() => call(w, 'approve_media_crop', input, noneAgent))).toBe('forbidden')
     expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'approve_media_crop', { media_id: id, ratio: '4:3', rect: input.rect, reason: REASON }))).toBe('forbidden')
     expect(await code(() => call(w, 'suggest_media_alt', { media_id: id, reason: REASON }, noneAgent))).toBe('forbidden')
-    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'suggest_media_alt', { media_id: id }))).toBe('forbidden')
+    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'suggest_media_alt', { media_id: id, reason: REASON }))).toBe('forbidden')
     expect(await code(() => call(w, 'suggest_media_alt_batch', { reason: REASON }, noneAgent))).toBe('forbidden')
-    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'suggest_media_alt_batch', {}))).toBe('forbidden')
+    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'suggest_media_alt_batch', { reason: REASON }))).toBe('forbidden')
     expect(w.ctx.db.select().from(mediaCrops).all()).toHaveLength(0)
   })
 
-  it('a publisher token gets a suggestion and does not save it; the builder omits reason', async () => {
+  it('a publisher token gets a suggestion and does not save it; the builder sends a reason', async () => {
     const w = await world()
     enableAi(w)
     const id = await photo(w, 'field.jpg')
@@ -114,7 +114,7 @@ describe('media crop and alt suggestions use media.upload for a token and a sess
     expect(one).toMatchObject({ mediaId: id, suggestion: 'A green field under a clear sky.' })
     expect(w.ctx.db.select().from(media).where(eq(media.id, id)).get()?.alt).toBeNull()
 
-    const viaGui = await invoke(w.ctx, guiPrincipal(w.publisher), 'suggest_media_alt', { media_id: id })
+    const viaGui = await invoke(w.ctx, guiPrincipal(w.publisher), 'suggest_media_alt', { media_id: id, reason: REASON })
     expect(viaGui).toMatchObject({ mediaId: id, suggestion: 'A green field.' })
 
     const batch = await call(w, 'suggest_media_alt_batch', { ids: [id, other], reason: REASON }, publisher.agent)
