@@ -1,11 +1,10 @@
-// HTTP plumbing for the agent gateway: is it on, who is calling, and which operation does a request mean.
+// HTTP plumbing for the agent gateway: is it on, and who is calling.
 // The gateway never reads cookies and never accepts a browser session (ADR 0018).
-import { getQuery, getRequestHeader, readBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
+import { getRequestHeader, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
 import { clientIp } from './client-ip'
 import type { ServiceCtx } from '../services/context'
 import { AppError } from '../services/errors'
 import { authenticateAgent, type SignedInAgent } from '../services/agent/tokens'
-import { OPERATIONS, agentPrincipal, invoke, onSurface, type Operation } from '../services/agent/operations'
 import { hit } from './rate-limit'
 import { demoAgentConfigured, isDemoAgentRequest } from '../services/demo-agent'
 
@@ -62,55 +61,4 @@ export function errorStatus(event: H3Event, error: AppError) {
   setResponseStatus(event, error.status)
   const retry = (error.extra as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds
   if (retry) setResponseHeader(event, 'retry-after', retry)
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// REST routing
-
-interface Route {
-  op: Operation
-  re: RegExp
-  params: string[]
-}
-
-const ROUTES: Route[] = OPERATIONS.filter((o) => onSurface(o, 'rest')).map((op) => {
-  const params: string[] = []
-  const src = op.path.replace(/\{(\w+)\}/g, (_m, name: string) => {
-    params.push(name)
-    return '([^/]+)'
-  })
-  return { op, re: new RegExp(`^${src}$`), params }
-})
-
-/** More literal text, and fewer parameters, wins. So GET /media/imports is not get_media with id "imports". */
-function specificity(pathTemplate: string): number {
-  const params = (pathTemplate.match(/\{/g) ?? []).length
-  return pathTemplate.replace(/\{[^}]+\}/g, '').length - params * 1000
-}
-
-export function matchRoute(method: string, path: string): { op: Operation; params: Record<string, string> } | 'wrong-method' | null {
-  const hits = ROUTES.flatMap((r) => {
-    const m = r.re.exec(path)
-    return m ? [{ r, m, score: specificity(r.op.path) }] : []
-  })
-  if (hits.length === 0) return null
-  const top = Math.max(...hits.map((h) => h.score))
-  const best = hits.filter((h) => h.score === top)
-  const hit = best.find((h) => h.r.op.method === method)
-  if (!hit) return 'wrong-method'
-  return { op: hit.r.op, params: Object.fromEntries(hit.r.params.map((p, i) => [p, decodeURIComponent(hit.m[i + 1]!)])) }
-}
-
-export async function runRest(event: H3Event, agent: SignedInAgent, ctx: ServiceCtx, op: Operation, params: Record<string, string>) {
-  let input: Record<string, unknown>
-  if (op.method === 'GET') input = { ...getQuery(event) }
-  else {
-    const body = await readBody(event).catch(() => {
-      throw new AppError('validation_failed', 'The body must be JSON.', [{ path: '(body)', message: 'Not valid JSON.' }])
-    })
-    if (body !== undefined && (typeof body !== 'object' || body === null || Array.isArray(body))) throw new AppError('validation_failed', 'The body must be a JSON object.', [{ path: '(body)', message: 'Not an object.' }])
-    input = { ...((body as Record<string, unknown> | undefined) ?? {}) }
-  }
-  Object.assign(input, params)
-  return invoke(ctx, agentPrincipal(agent, 'rest'), op.name, input)
 }

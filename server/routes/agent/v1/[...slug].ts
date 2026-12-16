@@ -1,41 +1,28 @@
 // REST door of the agent gateway: /agent/v1/<operation>. See docs/agent-gateway.md and /agent/v1/openapi.json.
-import { defineEventHandler, getRequestURL, setResponseHeader, setResponseStatus } from 'h3'
-import { randomBytes } from 'node:crypto'
+import { defineEventHandler, getRequestURL, setResponseHeader } from 'h3'
 import { buildOpenApi } from '../../../services/agent/openapi'
-import { structuredError } from '../../../services/agent/error-catalog'
-import { AppError } from '../../../services/errors'
-import { agentGatewayEnabled, agentHeaders, checkOrigin, errorStatus, gatewayOff, matchRoute, runRest, signIn } from '../../../utils/agent'
+import { agentPrincipal } from '../../../services/agent/principal'
+import { agentGatewayEnabled, agentHeaders, checkOrigin, gatewayOff, signIn } from '../../../utils/agent'
+import { doorPath, matchRoute, missingOperation, refuseWrongMethod, restFailure, runRest } from '../../../utils/rest-router'
 import { useServiceCtx } from '../../../utils/state'
-
-const PREFIX = '/agent/v1'
 
 export default defineEventHandler(async (event) => {
   if (!agentGatewayEnabled(event)) return gatewayOff(event)
   agentHeaders(event)
-  const path = getRequestURL(event).pathname.replace(PREFIX, '').replace(/\/+$/, '') || '/'
+  const path = doorPath('agent', getRequestURL(event).pathname)
   try {
     if (path === '/openapi.json' && event.method === 'GET') {
       setResponseHeader(event, 'content-type', 'application/json; charset=utf-8')
-      return buildOpenApi()
+      return buildOpenApi('agent')
     }
     checkOrigin(event)
     const ctx = useServiceCtx(event)
     const agent = signIn(event, ctx)
-    const route = matchRoute(event.method, path)
-    if (route === 'wrong-method') {
-      setResponseHeader(event, 'allow', 'GET, POST')
-      throw new AppError('validation_failed', `${event.method} is not how this address is used. Check the method in /agent/v1/openapi.json.`)
-    }
-    if (!route) throw new AppError('not_found', `There is no operation at ${path}. See /agent/v1/openapi.json.`)
-    return await runRest(event, agent, ctx, route.op, route.params)
+    const route = matchRoute('agent', event.method, path)
+    if (route === 'wrong-method') refuseWrongMethod(event)
+    if (!route) missingOperation(event, path)
+    return await runRest(event, agentPrincipal(agent, 'rest'), ctx, route)
   } catch (error) {
-    if (error instanceof AppError) {
-      errorStatus(event, error)
-      return { error: structuredError(error) }
-    }
-    const ref = randomBytes(4).toString('hex')
-    console.error(JSON.stringify({ level: 'error', ref, path: event.path, error: error instanceof Error ? (error.stack ?? error.message) : String(error) }))
-    setResponseStatus(event, 500)
-    return { error: { code: 'internal', message: `Something went wrong. Reference: ${ref}`, ref } }
+    return restFailure(event, error)
   }
 })
