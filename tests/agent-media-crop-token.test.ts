@@ -50,7 +50,7 @@ describe('media crop and alt suggestions use media.upload for a token and a sess
     }
   })
 
-  it('a publisher token stores a crop and undo removes it; a session does the same without reason; an edit_sections deny does not block it', async () => {
+  it('a publisher token stores a crop and undo removes it; a session does the same; an edit_sections deny does not block it', async () => {
     const w = await world([{ label: 'No section edits', actions: ['edit_sections'], result: 'deny' }])
     const id = await photo(w, 'field.jpg')
     const publisher = addToken(w, { name: 'Publisher media', access: 'draft', ownerUserId: w.publisher.id })
@@ -67,6 +67,7 @@ describe('media crop and alt suggestions use media.upload for a token and a sess
       media_id: id,
       ratio: '4:3',
       rect: { x: 0, y: 0, width: 640, height: 480 },
+      reason: REASON,
     }) as { cropId: string }
     expect(viaGui.cropId).toMatch(/^crp_/)
     expect(cropsFor(w, id)).toHaveLength(1)
@@ -84,11 +85,11 @@ describe('media crop and alt suggestions use media.upload for a token and a sess
     const publisher = addToken(w, { name: 'Publisher media', access: 'draft', ownerUserId: w.publisher.id })
     const noneAgent = { ...publisher.agent, actor: { ...publisher.agent.actor, role: 'none' as const, isOperator: false } }
     const session = { id: w.publisher.id, role: 'none' as const, isOperator: false }
-    // A real photo: snapshot capture looks the image up before the handler, so a missing id is not_found for every role.
+    // A real photo, so a refusal is the role and not a missing file.
     const id = await photo(w, 'field.jpg')
     const input = cropInput(id)
     expect(await code(() => call(w, 'approve_media_crop', input, noneAgent))).toBe('forbidden')
-    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'approve_media_crop', { media_id: id, ratio: '4:3', rect: input.rect }))).toBe('forbidden')
+    expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'approve_media_crop', { media_id: id, ratio: '4:3', rect: input.rect, reason: REASON }))).toBe('forbidden')
     expect(await code(() => call(w, 'suggest_media_alt', { media_id: id, reason: REASON }, noneAgent))).toBe('forbidden')
     expect(await code(() => invoke(w.ctx, guiPrincipal(session), 'suggest_media_alt', { media_id: id }))).toBe('forbidden')
     expect(await code(() => call(w, 'suggest_media_alt_batch', { reason: REASON }, noneAgent))).toBe('forbidden')

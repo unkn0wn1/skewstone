@@ -4,7 +4,6 @@
 import { queueWebhook } from './webhook'
 import * as M from './media'
 import { suggestAltForMedia, suggestAltForMediaBatch } from '../alt-text'
-import { approveCrop } from '../media'
 import { mediaDir } from '../../utils/state'
 import { z } from 'zod'
 import { audit } from '../audit'
@@ -1241,8 +1240,10 @@ export const OPERATIONS: Operation[] = [
     undo: approveMediaCropUndo,
     method: 'POST',
     path: '/media/{media_id}/crop',
-    input: S.approveMediaCropInput,
-    run: (ctx, agent, input) => approveCrop(ctx, agent.actor, input.media_id, { ratio: input.ratio, breakpoint: input.breakpoint, rect: input.rect }),
+    input: definedOperation('approve_media_crop')!.input,
+    allowGui: true,
+    runGui: (ctx, principal, input) => definedOperation('approve_media_crop')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('approve_media_crop')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Store a crop rectangle on a photo (a ratio and an optional breakpoint).',
       what: 'Saves the crop the site uses when a section asks for that ratio. Coordinates are pixels on the stored upright image. Replaces any crop already stored for the same ratio and breakpoint, and queues new renditions.',
@@ -1965,7 +1966,6 @@ gui('admin_undo_change', GuiContent.adminUndoAgentChange as Operation['runGui'],
 gui('add_site_part', GuiInfra.addSitePart as Operation['runGui'], GuiInfraI.addSitePart)
 gui('list_media', GuiInfra.listMedia as Operation['runGui'], GuiInfraI.listMedia)
 gui('upload_media', GuiInfra.uploadMedia as Operation['runGui'], GuiInfraI.uploadMedia)
-gui('approve_media_crop', GuiInfra.approveCrop as Operation['runGui'], GuiInfraI.approveCrop)
 gui('suggest_media_alt', GuiInfra.suggestAlt as Operation['runGui'], GuiInfraI.suggestAlt)
 gui('suggest_media_alt_batch', GuiInfra.suggestAltBatch as Operation['runGui'], GuiInfraI.suggestAltBatch)
 gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listReleases)
