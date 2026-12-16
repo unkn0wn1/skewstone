@@ -16,7 +16,7 @@ Routes outside this list must call `invoke(guiPrincipal(…))` only: no `can()` 
 | `settings/mail/google/callback.get.ts` | Google OAuth browser callback. |
 | `ai/sessions/**` | SSE chat transport; content mutations already go through `invoke(chatPrincipal)` inside `runAiTurn`. |
 | `ai/status.get.ts` | Availability/caps for the assistant UI (read-only status). |
-| `media/index.post.ts` | Multipart parse + size gate only; then `invoke(…, 'upload_media', { filename, data })`. May import `services/errors` and `uploadRequestCap`. |
+| `media/index.post.ts` | Multipart parse + size gate only; then `invoke(…, 'upload_media', { files, reason })`. May import `services/errors` and `uploadRequestCap`. |
 | `plugins/index.post.ts` | Multipart parse + size gate only; then `invoke(…, 'install_plugin_archive', buffers)`. May import `services/errors`. |
 | `[...path].ts` | Catch-all 404 in API error shape (imports `services/errors` only). |
 

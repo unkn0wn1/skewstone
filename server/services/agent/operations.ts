@@ -1158,8 +1158,10 @@ export const OPERATIONS: Operation[] = [
     undo: uploadMediaUndo,
     method: 'POST',
     path: '/media/uploads',
-    input: S.uploadMediaInput,
-    run: (ctx, agent, input) => M.uploadMediaFor(ctx, agent, mediaDir(ctx), input),
+    input: definedOperation('upload_media')!.input,
+    allowGui: true,
+    runGui: (ctx, principal, input) => definedOperation('upload_media')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('upload_media')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Upload photos, video, documents or a WOFF2 (base64). One call carries at most 20 MB decoded.',
       what: 'Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A larger video is uploaded in the library: this call stays at 20 MB decoded because the bytes are base64. A file already there comes back as that one. A bad file fails on its own.',
@@ -1972,7 +1974,6 @@ gui('admin_undo_change', GuiContent.adminUndoAgentChange as Operation['runGui'],
 
 gui('add_site_part', GuiInfra.addSitePart as Operation['runGui'], GuiInfraI.addSitePart)
 gui('list_media', GuiInfra.listMedia as Operation['runGui'], GuiInfraI.listMedia)
-gui('upload_media', GuiInfra.uploadMedia as Operation['runGui'], GuiInfraI.uploadMedia)
 gui('suggest_media_alt', GuiInfra.suggestAlt as Operation['runGui'], GuiInfraI.suggestAlt)
 gui('suggest_media_alt_batch', GuiInfra.suggestAltBatch as Operation['runGui'], GuiInfraI.suggestAltBatch)
 gui('list_releases', GuiMisc.listReleases as Operation['runGui'], GuiMiscI.listReleases)

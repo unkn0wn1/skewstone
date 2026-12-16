@@ -32,9 +32,13 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T
 }
 
-export async function apiUpload<T>(path: string, file: File): Promise<T> {
+export async function apiUpload<T>(path: string, file: File, fields: { reason: string; alt?: string; decorative?: boolean; focal?: { x: number; y: number } }): Promise<T> {
   const form = new FormData()
   form.append('file', file)
+  form.append('reason', fields.reason)
+  if (fields.alt) form.append('alt', fields.alt)
+  if (fields.decorative !== undefined) form.append('decorative', fields.decorative ? 'true' : 'false')
+  if (fields.focal) form.append('focal', JSON.stringify(fields.focal))
   const res = await fetch(`${apiBase(path)}${path}`, {
     method: 'POST',
     credentials: 'include',

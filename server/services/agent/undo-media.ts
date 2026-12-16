@@ -71,6 +71,32 @@ function sameMediaKeys(left: readonly string[] | undefined, right: readonly stri
   return !!left && left.length === right.length && left.every((key, index) => key === right[index])
 }
 
+type UploadFile = { filename: string; data_base64: string; alt?: string; decorative?: boolean; focal?: { x: number; y: number } }
+
+function sameUploadFile(left: UploadFile, right: UploadFile): boolean {
+  return left.filename === right.filename
+    && left.data_base64 === right.data_base64
+    && left.alt === right.alt
+    && left.decorative === right.decorative
+    && left.focal?.x === right.focal?.x
+    && left.focal?.y === right.focal?.y
+}
+
+export function undoRecordedUpload(ctx: ServiceCtx, actor: ActingAs, files: readonly UploadFile[], reason: string) {
+  const row = ctx.db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, 'upload_media')))
+    .all()
+    .filter((item) => {
+      const input = (item.snapshot as { input?: { files?: UploadFile[]; reason?: string } } | null)?.input
+      return input?.reason === reason && !!input.files && input.files.length === files.length && input.files.every((file, index) => sameUploadFile(file, files[index]!))
+    })
+    .at(-1)
+  if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+  return undoSnapshotChange(ctx, row, { reason, actor })
+}
+
 export function undoRecordedKitImport(ctx: ServiceCtx, actor: ActingAs, key: string, mediaKeys: readonly string[], reason: string) {
   const row = ctx.db
     .select()
@@ -152,20 +178,13 @@ type UploadSnap = { createdIds: string[] }
 
 function createdIdsFromUploadResult(result: unknown): string[] {
   if (!result || typeof result !== 'object') return []
-  const r = result as {
-    media?: { id?: string }
-    duplicate?: boolean
-    results?: Array<{ status?: string; duplicate?: boolean; media?: { media_id?: string; id?: string } }>
-  }
-  // GUI upload_media returns `{ media, duplicate }`.
-  if (r.media?.id && !r.duplicate) return [r.media.id]
   // import_kit_media returns the new library rows. A re-import leaves this empty.
   const created = (result as { created_ids?: unknown }).created_ids
   if (Array.isArray(created)) return created.filter((id): id is string => typeof id === 'string' && id.length > 0)
-  // MCP upload_media returns `{ results: [{ status, duplicate, media }] }`.
-  if (!Array.isArray(r.results)) return []
+  const results = (result as { results?: Array<{ status?: string; duplicate?: boolean; media?: { media_id?: string; id?: string } }> }).results
+  if (!Array.isArray(results)) return []
   const ids: string[] = []
-  for (const item of r.results) {
+  for (const item of results) {
     if (item.status !== 'done' || item.duplicate) continue
     const id = item.media?.media_id ?? item.media?.id
     if (id) ids.push(id)

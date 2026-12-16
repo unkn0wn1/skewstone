@@ -135,25 +135,48 @@ describe('settings, secrets, redirects, memory, system', () => {
 describe('media over HTTP', () => {
   it('uploads, makes renditions, serves them to signed-in users, and refuses non-images', async () => {
     const png = await sharp({ create: { width: 800, height: 500, channels: 3, background: '#3a7' } }).png().toBuffer()
+    const missing = new FormData()
+    missing.append('file', new Blob([png], { type: 'image/png' }), 'field.png')
+    const refused = await editor.req('POST', '/media', undefined, { form: missing })
+    expect(refused.status).toBe(400)
+    expect(refused.body.error.code).toBe('validation_failed')
+    expect(refused.body.error.fields).toEqual([expect.objectContaining({ path: 'reason' })])
+
     const form = new FormData()
     form.append('file', new Blob([png], { type: 'image/png' }), 'field.png')
+    form.append('reason', 'Uploaded field.png in the media library')
+    form.append('alt', 'A green field')
+    form.append('focal', JSON.stringify({ x: 25, y: 40 }))
     const up = await editor.req('POST', '/media', undefined, { form })
     expect(up.status).toBe(200)
-    expect((await editor.job(up.body.jobId)).state).toBe('done')
-    const item = await editor.get(`/media/${up.body.media.id}`)
+    const mediaId = up.body.results[0].media.media_id as string
+    const end = Date.now() + 20_000
+    let item = await editor.get(`/media/${mediaId}`)
+    while (item.body.media.status === 'processing' && Date.now() <= end) {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      item = await editor.get(`/media/${mediaId}`)
+    }
     expect(item.body.media.status).toBe('ready')
+    expect(item.body.media.alt).toBe('A green field')
+    expect(item.body.media.focalX).toBe(Math.min(item.body.media.width, Math.round((item.body.media.width * 25) / 100)))
+    expect(item.body.media.focalY).toBe(Math.min(item.body.media.height, Math.round((item.body.media.height * 40) / 100)))
     const name = item.body.renditions.find((n: string) => n.endsWith('-640.webp'))
-    const file = await editor.get(`/media/${up.body.media.id}/files/${name}`)
+    const file = await editor.get(`/media/${mediaId}/files/${name}`)
     expect(file.status).toBe(200)
     expect((await sharp(Buffer.from(file.body as ArrayBuffer)).metadata()).width).toBe(640)
-    expect((await new Client(baseUrl).get(`/media/${up.body.media.id}/files/${name}`)).status).toBe(401)
-    expect((await editor.get(`/media/${up.body.media.id}/files/..%2F..%2Fsitebuilder.db`)).status).toBe(404)
+    expect((await new Client(baseUrl).get(`/media/${mediaId}/files/${name}`)).status).toBe(401)
+    expect((await editor.get(`/media/${mediaId}/files/..%2F..%2Fsitebuilder.db`)).status).toBe(404)
 
     const fake = new FormData()
     fake.append('file', new Blob([Buffer.from('<?php echo 1; ?>')], { type: 'image/png' }), 'shell.png')
-    expect((await editor.req('POST', '/media', undefined, { form: fake })).status).toBe(400)
+    fake.append('reason', 'Uploaded shell.png in the media library')
+    const bad = await editor.req('POST', '/media', undefined, { form: fake })
+    expect(bad.status).toBe(200)
+    expect(bad.body.failed).toBe(1)
+    expect(bad.body.results[0].status).toBe('failed')
+    expect(bad.body.results[0].error).toMatch(/JPEG|image|supported/i)
 
-    expect((await editor.patch(`/media/${up.body.media.id}`, { alt: 'A green field', reason: 'Saved alt text in the media library' })).body.media.alt).toBe('A green field')
+    expect((await editor.patch(`/media/${mediaId}`, { alt: 'A greener field', reason: 'Saved alt text in the media library' })).body.media.alt).toBe('A greener field')
   })
 })
 

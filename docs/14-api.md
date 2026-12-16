@@ -111,7 +111,7 @@ Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-part
 | Method and path | Who | Does |
 | --- | --- | --- |
 | `GET /media` | Editor+ | List and search, optional `kind=image` or `video`. Each item includes a `preview` filename |
-| `POST /media` | Editor+ | Upload (multipart). Returns the media item in `processing` state and a job id |
+| `POST /media` | Editor+ | Upload one file (multipart): `file`, `reason`, and optional `alt`, `decorative`, `focal` (`focal` is JSON `{x, y}` percent). Returns `uploaded`, `failed`, `results` and `next_steps`. A photo is `processing` until renditions finish |
 | `GET /media/:id` | Editor+ | Details, renditions, crops, where it is used |
 | `GET /media/:id/files/:name` | Editor+ | One rendition, for previews in the builder |
 | `PATCH /media/:id` | Editor+ | Alt text, decorative flag, focal point |

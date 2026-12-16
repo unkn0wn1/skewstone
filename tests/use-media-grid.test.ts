@@ -1,16 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, apiUpload, waitForJob } from '../app/utils/api'
+import { ApiError, api, apiUpload } from '../app/utils/api'
 import type { MediaItem } from '../app/utils/media'
 import { useMediaGrid } from '../app/composables/useMediaLibrary'
 
 vi.mock('../app/utils/api', async () => {
   const actual = await vi.importActual<typeof import('../app/utils/api')>('../app/utils/api')
-  return { ...actual, api: vi.fn(), apiUpload: vi.fn(), waitForJob: vi.fn() }
+  return { ...actual, api: vi.fn(), apiUpload: vi.fn() }
 })
 
 const apiMock = vi.mocked(api)
 const apiUploadMock = vi.mocked(apiUpload)
-const waitForJobMock = vi.mocked(waitForJob)
 
 type GridKind = 'image' | 'video' | 'document' | 'font' | undefined
 
@@ -39,6 +38,40 @@ function file(name: string, type = '') {
   return new File(['x'], name, { type })
 }
 
+function reasonFor(name: string) {
+  return { reason: `Uploaded ${name} in the media library` }
+}
+
+function uploaded(over: { media_id: string; filename: string; kind?: MediaItem['kind']; status?: MediaItem['status']; alt?: string | null }) {
+  const kind = over.kind ?? 'image'
+  return {
+    uploaded: 1,
+    failed: 0,
+    results: [{
+      filename: over.filename,
+      status: 'done' as const,
+      duplicate: false,
+      media: {
+        media_id: over.media_id,
+        filename: over.filename,
+        kind,
+        alt: over.alt ?? null,
+        decorative: false,
+        width: 10,
+        height: 10,
+        status: over.status ?? 'ready',
+        created_at: '2026-01-01T00:00:00.000Z',
+        focal: null,
+      },
+    }],
+    next_steps: ['Use the file.'],
+  }
+}
+
+function failedUpload(filename: string, error: string) {
+  return { uploaded: 0, failed: 1, results: [{ filename, status: 'failed' as const, error }], next_steps: [] }
+}
+
 function screenOf(kind: () => GridKind = () => undefined) {
   const onUploaded = vi.fn()
   return { screen: useMediaGrid(kind, onUploaded), onUploaded }
@@ -50,7 +83,7 @@ const fileMessage = 'Use a photo, a prepared video, a document (PDF, Word, Excel
 afterEach(() => {
   apiMock.mockReset()
   apiUploadMock.mockReset()
-  waitForJobMock.mockReset()
+  vi.useRealTimers()
 })
 
 describe('useMediaGrid', () => {
@@ -145,7 +178,6 @@ describe('useMediaGrid', () => {
     expect(image.screen.total.value).toBe(1)
     expect(apiMock).not.toHaveBeenCalled()
     expect(apiUploadMock).not.toHaveBeenCalled()
-    expect(waitForJobMock).not.toHaveBeenCalled()
     expect(image.onUploaded).not.toHaveBeenCalled()
 
     const video = screenOf(() => 'video')
@@ -164,23 +196,20 @@ describe('useMediaGrid', () => {
     expect(apiMock).not.toHaveBeenCalled()
   })
 
-  it('uploads each accepted file, waits for a job when there is one, reloads, and reports the fresh last item', async () => {
+  it('uploads each accepted file, waits until a processing photo is ready, reloads, and reports the fresh last item', async () => {
     const { screen, onUploaded } = screenOf(() => 'image')
     const first = file('a.jpg', 'image/jpeg')
     const skipped = file('notes.pdf', 'application/pdf')
     const second = file('b.webm', 'video/webm')
     const svg = file('c.svg', 'image/svg+xml')
-    const firstUploaded = media({ id: 'med_a', filename: 'a.jpg' })
-    const secondUploaded = media({ id: 'med_b', kind: 'video', filename: 'b.webm', mime: 'video/webm' })
-    const svgUploaded = media({ id: 'med_c', filename: 'c.svg', mime: 'image/svg+xml' })
     const fresh = media({ id: 'med_c', filename: 'c.svg', mime: 'image/svg+xml', alt: 'A line drawing.' })
 
-    let resolveFirst: (value: { media: MediaItem; jobId: string | null }) => void = () => {}
+    let resolveFirst: (value: ReturnType<typeof uploaded>) => void = () => {}
     apiUploadMock.mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
-    apiUploadMock.mockResolvedValueOnce({ media: secondUploaded, jobId: 'job_2', duplicate: true })
-    apiUploadMock.mockResolvedValueOnce({ media: svgUploaded, jobId: null })
-    waitForJobMock.mockResolvedValueOnce({ state: 'done', lastError: 'stale note' })
-    waitForJobMock.mockResolvedValueOnce({ state: 'done', lastError: null })
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_b', filename: 'b.webm', kind: 'video', status: 'ready' }))
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_c', filename: 'c.svg', status: 'ready' }))
+    apiMock.mockResolvedValueOnce({ media: media({ id: 'med_a', status: 'processing' }) })
+    apiMock.mockResolvedValueOnce({ media: media({ id: 'med_a', status: 'ready' }) })
     apiMock.mockResolvedValueOnce({ items: [fresh], total: 12 })
 
     screen.search.value = 'cat & dog'
@@ -191,20 +220,18 @@ describe('useMediaGrid', () => {
     expect(screen.error.value).toBe('')
     expect(screen.loading.value).toBe(false)
     expect(apiUploadMock).toHaveBeenCalledTimes(1)
-    expect(apiUploadMock).toHaveBeenCalledWith('/media', first)
-    expect(waitForJobMock).not.toHaveBeenCalled()
+    expect(apiUploadMock).toHaveBeenCalledWith('/media', first, reasonFor('a.jpg'))
+    expect(apiMock).not.toHaveBeenCalled()
     expect(onUploaded).not.toHaveBeenCalled()
 
-    resolveFirst({ media: firstUploaded, jobId: 'job_1' })
+    resolveFirst(uploaded({ media_id: 'med_a', filename: 'a.jpg', status: 'processing' }))
     await pending
     expect(apiUploadMock).toHaveBeenCalledTimes(3)
-    expect(apiUploadMock).toHaveBeenNthCalledWith(2, '/media', second)
-    expect(apiUploadMock).toHaveBeenNthCalledWith(3, '/media', svg)
-    expect(waitForJobMock).toHaveBeenCalledTimes(2)
-    expect(waitForJobMock).toHaveBeenNthCalledWith(1, 'job_1')
-    expect(waitForJobMock).toHaveBeenNthCalledWith(2, 'job_2')
-    expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/media?search=cat+%26+dog&kind=image&pageSize=50')
+    expect(apiUploadMock).toHaveBeenNthCalledWith(2, '/media', second, reasonFor('b.webm'))
+    expect(apiUploadMock).toHaveBeenNthCalledWith(3, '/media', svg, reasonFor('c.svg'))
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/media/med_a')
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/media/med_a')
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/media?search=cat+%26+dog&kind=image&pageSize=50')
     expect(onUploaded).toHaveBeenCalledTimes(1)
     expect(onUploaded).toHaveBeenCalledWith(fresh)
     expect(screen.items.value).toEqual([fresh])
@@ -227,15 +254,14 @@ describe('useMediaGrid', () => {
       file('h.woff2', 'font/woff2'),
       file('i.png', 'image/png'),
     ]
-    const uploaded = accepted.map((item) => media({ id: item.name, filename: item.name }))
-    uploaded.forEach((item) => apiUploadMock.mockResolvedValueOnce({ media: item, jobId: null }))
+    accepted.forEach((item) => apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: item.name, filename: item.name, status: 'ready' })))
     const fresh = media({ id: 'i.png', filename: 'i.png', alt: 'Fresh' })
     apiMock.mockResolvedValueOnce({ items: [fresh], total: 9 })
 
     await screen.uploadFiles([...accepted, file('run.exe', ''), file('bare', '')])
     expect(apiUploadMock).toHaveBeenCalledTimes(accepted.length)
-    accepted.forEach((item, index) => expect(apiUploadMock).toHaveBeenNthCalledWith(index + 1, '/media', item))
-    expect(waitForJobMock).not.toHaveBeenCalled()
+    accepted.forEach((item, index) => expect(apiUploadMock).toHaveBeenNthCalledWith(index + 1, '/media', item, reasonFor(item.name)))
+    expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/media?pageSize=50')
     expect(onUploaded).toHaveBeenCalledTimes(1)
     expect(onUploaded).toHaveBeenCalledWith(fresh)
@@ -247,59 +273,58 @@ describe('useMediaGrid', () => {
     const documentGrid = screenOf(() => 'document')
     const photo = file('photo.jpg', 'image/jpeg')
     const pdf = file('a.pdf', 'application/pdf')
-    const doc = media({ id: 'med_doc', kind: 'document', filename: 'a.pdf', mime: 'application/pdf' })
-    apiUploadMock.mockResolvedValueOnce({ media: media({ id: 'med_photo', filename: 'photo.jpg' }), jobId: null })
-    apiUploadMock.mockResolvedValueOnce({ media: doc, jobId: null })
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_photo', filename: 'photo.jpg', status: 'ready' }))
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_doc', filename: 'a.pdf', kind: 'document', status: 'ready' }))
     apiMock.mockResolvedValueOnce({ items: [], total: 0 })
     await documentGrid.screen.uploadFiles([photo, pdf])
-    expect(apiUploadMock).toHaveBeenNthCalledWith(accepted.length + 1, '/media', photo)
-    expect(apiUploadMock).toHaveBeenNthCalledWith(accepted.length + 2, '/media', pdf)
-    expect(documentGrid.onUploaded).toHaveBeenCalledWith(doc)
+    expect(apiUploadMock).toHaveBeenNthCalledWith(accepted.length + 1, '/media', photo, reasonFor('photo.jpg'))
+    expect(apiUploadMock).toHaveBeenNthCalledWith(accepted.length + 2, '/media', pdf, reasonFor('a.pdf'))
+    expect(documentGrid.onUploaded).toHaveBeenCalledWith(expect.objectContaining({ id: 'med_doc', filename: 'a.pdf', kind: 'document' }))
     expect(apiMock).toHaveBeenLastCalledWith('/media?kind=document&pageSize=50')
   })
 
   it('reports the uploaded file when the reload omits it, including when that reload fails', async () => {
     const { screen, onUploaded } = screenOf(() => 'video')
     const existing = media({ id: 'med_old', kind: 'video', filename: 'old.mp4', mime: 'video/mp4' })
-    const uploaded = media({ id: 'med_new', kind: 'video', filename: 'new.mp4', mime: 'video/mp4' })
     screen.items.value = [existing]
     screen.total.value = 1
     screen.loading.value = false
-    apiUploadMock.mockResolvedValueOnce({ media: uploaded, jobId: null })
+    const clip = file('new.mp4', 'video/mp4')
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_new', filename: 'new.mp4', kind: 'video', status: 'ready' }))
     apiMock.mockResolvedValueOnce({ items: [existing], total: 1 })
-    await screen.uploadFiles([file('new.mp4', 'video/mp4')])
+    await screen.uploadFiles([clip])
+    expect(apiUploadMock).toHaveBeenCalledWith('/media', clip, reasonFor('new.mp4'))
     expect(apiMock).toHaveBeenCalledWith('/media?kind=video&pageSize=50')
     expect(onUploaded).toHaveBeenCalledTimes(1)
-    expect(onUploaded).toHaveBeenCalledWith(uploaded)
+    expect(onUploaded).toHaveBeenCalledWith(expect.objectContaining({ id: 'med_new', filename: 'new.mp4', kind: 'video' }))
     expect(screen.items.value).toEqual([existing])
     expect(screen.total.value).toBe(1)
     expect(screen.error.value).toBe('')
     expect(screen.uploading.value).toBe(false)
 
-    const again = media({ id: 'med_again', kind: 'video', filename: 'again.mp4', mime: 'video/mp4' })
-    apiUploadMock.mockResolvedValueOnce({ media: again, jobId: null })
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_again', filename: 'again.mp4', kind: 'video', status: 'ready' }))
     apiMock.mockRejectedValueOnce(new ApiError(500, 'internal', 'Library is down.'))
     await screen.uploadFiles([file('again.mp4', 'video/mp4')])
     expect(screen.error.value).toBe('Library is down.')
     expect(screen.items.value).toEqual([existing])
     expect(screen.total.value).toBe(1)
     expect(onUploaded).toHaveBeenCalledTimes(2)
-    expect(onUploaded).toHaveBeenLastCalledWith(again)
+    expect(onUploaded).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'med_again', filename: 'again.mp4' }))
     expect(screen.loading.value).toBe(false)
     expect(screen.uploading.value).toBe(false)
 
-    apiUploadMock.mockResolvedValueOnce({ media: again, jobId: null })
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_again', filename: 'again.mp4', kind: 'video', status: 'ready' }))
     apiMock.mockRejectedValueOnce(new Error('offline'))
     await screen.uploadFiles([file('again.mp4', 'video/mp4')])
     expect(screen.error.value).toBe('Could not load the media library.')
     expect(screen.items.value).toEqual([existing])
     expect(onUploaded).toHaveBeenCalledTimes(3)
-    expect(onUploaded).toHaveBeenLastCalledWith(again)
+    expect(onUploaded).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'med_again', filename: 'again.mp4' }))
     expect(screen.uploading.value).toBe(false)
     expect(screen.loading.value).toBe(false)
   })
 
-  it('stops after a failed job and does not reload or report a file', async () => {
+  it('stops after a failed file or failed processing and does not reload or report a file', async () => {
     const { screen, onUploaded } = screenOf(() => 'image')
     const kept = media({ id: 'kept' })
     screen.items.value = [kept]
@@ -309,18 +334,13 @@ describe('useMediaGrid', () => {
     const second = file('b.png', 'image/png')
     const third = file('c.webp', 'image/webp')
     apiUploadMock
-      .mockResolvedValueOnce({ media: media({ id: 'med_a' }), jobId: 'job_ok' })
-      .mockResolvedValueOnce({ media: media({ id: 'med_b' }), jobId: 'job_bad' })
-    waitForJobMock
-      .mockResolvedValueOnce({ state: 'done', lastError: null })
-      .mockResolvedValueOnce({ state: 'failed', lastError: 'The video could not be prepared.' })
+      .mockResolvedValueOnce(uploaded({ media_id: 'med_a', filename: 'a.jpg', status: 'ready' }))
+      .mockResolvedValueOnce(failedUpload('b.png', 'The video could not be prepared.'))
 
     await screen.uploadFiles([first, second, third])
     expect(apiUploadMock).toHaveBeenCalledTimes(2)
-    expect(apiUploadMock).toHaveBeenNthCalledWith(1, '/media', first)
-    expect(apiUploadMock).toHaveBeenNthCalledWith(2, '/media', second)
-    expect(waitForJobMock).toHaveBeenNthCalledWith(1, 'job_ok')
-    expect(waitForJobMock).toHaveBeenNthCalledWith(2, 'job_bad')
+    expect(apiUploadMock).toHaveBeenNthCalledWith(1, '/media', first, reasonFor('a.jpg'))
+    expect(apiUploadMock).toHaveBeenNthCalledWith(2, '/media', second, reasonFor('b.png'))
     expect(apiMock).not.toHaveBeenCalled()
     expect(onUploaded).not.toHaveBeenCalled()
     expect(screen.error.value).toBe('The video could not be prepared.')
@@ -329,18 +349,13 @@ describe('useMediaGrid', () => {
     expect(screen.uploading.value).toBe(false)
     expect(screen.loading.value).toBe(false)
 
-    apiUploadMock.mockResolvedValueOnce({ media: media({ id: 'med_a' }), jobId: 'job_null' })
-    waitForJobMock.mockResolvedValueOnce({ state: 'failed', lastError: null })
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_a', filename: 'a.jpg', status: 'processing' }))
+    apiMock.mockResolvedValueOnce({ media: media({ id: 'med_a', status: 'failed' }) })
     await screen.uploadFiles([first])
-    expect(waitForJobMock).toHaveBeenLastCalledWith('job_null')
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(apiMock).toHaveBeenCalledWith('/media/med_a')
     expect(screen.error.value).toBe('Making web-friendly sizes failed.')
-    expect(apiMock).not.toHaveBeenCalled()
     expect(onUploaded).not.toHaveBeenCalled()
-
-    apiUploadMock.mockResolvedValueOnce({ media: media({ id: 'med_a' }), jobId: 'job_blank' })
-    waitForJobMock.mockResolvedValueOnce({ state: 'failed', lastError: '' })
-    await screen.uploadFiles([first])
-    expect(screen.error.value).toBe('Making web-friendly sizes failed.')
     expect(screen.uploading.value).toBe(false)
     expect(screen.items.value).toEqual([kept])
   })
@@ -361,11 +376,10 @@ describe('useMediaGrid', () => {
     expect(screen.uploading.value).toBe(true)
     expect(screen.error.value).toBe('')
     expect(apiUploadMock).toHaveBeenCalledTimes(1)
-    expect(apiUploadMock).toHaveBeenCalledWith('/media', jpeg)
+    expect(apiUploadMock).toHaveBeenCalledWith('/media', jpeg, reasonFor('photo.jpg'))
     rejectUpload(new ApiError(413, 'too_large', 'That file is too large.'))
     await pending
     expect(apiUploadMock).toHaveBeenCalledTimes(1)
-    expect(waitForJobMock).not.toHaveBeenCalled()
     expect(apiMock).not.toHaveBeenCalled()
     expect(onUploaded).not.toHaveBeenCalled()
     expect(screen.error.value).toBe('That file is too large.')
@@ -381,18 +395,21 @@ describe('useMediaGrid', () => {
     expect(screen.uploading.value).toBe(false)
     expect(onUploaded).not.toHaveBeenCalled()
 
-    apiUploadMock.mockResolvedValueOnce({ media: media({ id: 'med_job' }), jobId: 'job_9' })
-    waitForJobMock.mockRejectedValueOnce(new ApiError(408, 'timeout', 'Making web-friendly sizes is taking longer than expected. Refresh in a moment.'))
-    await screen.uploadFiles([jpeg])
-    expect(waitForJobMock).toHaveBeenCalledWith('job_9')
-    expect(apiMock).not.toHaveBeenCalled()
+    vi.useFakeTimers()
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_job', filename: 'photo.jpg', status: 'processing' }))
+    apiMock.mockResolvedValue({ media: media({ id: 'med_job', status: 'processing' }) })
+    const waiting = screen.uploadFiles([jpeg])
+    await vi.advanceTimersByTimeAsync(21_000)
+    await waiting
+    expect(apiMock).toHaveBeenCalledWith('/media/med_job')
     expect(onUploaded).not.toHaveBeenCalled()
     expect(screen.error.value).toBe('Making web-friendly sizes is taking longer than expected. Refresh in a moment.')
     expect(screen.uploading.value).toBe(false)
     expect(screen.items.value).toEqual([kept])
+    vi.useRealTimers()
 
-    apiUploadMock.mockResolvedValueOnce({ media: media({ id: 'med_job' }), jobId: 'job_9' })
-    waitForJobMock.mockRejectedValueOnce(new Error('offline'))
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_job', filename: 'photo.jpg', status: 'processing' }))
+    apiMock.mockRejectedValueOnce(new Error('offline'))
     await screen.uploadFiles([jpeg])
     expect(screen.error.value).toBe('Could not upload that file.')
     expect(screen.items.value).toEqual([kept])
@@ -400,6 +417,19 @@ describe('useMediaGrid', () => {
     expect(screen.uploading.value).toBe(false)
     expect(screen.loading.value).toBe(false)
     expect(onUploaded).not.toHaveBeenCalled()
-    expect(apiMock).not.toHaveBeenCalled()
+  })
+
+  it('sends optional alt, decorative and focal with the reason', async () => {
+    const { screen } = screenOf(() => 'image')
+    const photo = file('hill.jpg', 'image/jpeg')
+    apiUploadMock.mockResolvedValueOnce(uploaded({ media_id: 'med_hill', filename: 'hill.jpg', status: 'ready', alt: 'A green hill.' }))
+    apiMock.mockResolvedValueOnce({ items: [], total: 0 })
+    await screen.uploadFiles([photo], { alt: 'A green hill.', decorative: false, focal: { x: 10, y: 20 } })
+    expect(apiUploadMock).toHaveBeenCalledWith('/media', photo, {
+      reason: 'Uploaded hill.jpg in the media library',
+      alt: 'A green hill.',
+      decorative: false,
+      focal: { x: 10, y: 20 },
+    })
   })
 })

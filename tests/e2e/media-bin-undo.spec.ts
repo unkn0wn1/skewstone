@@ -12,6 +12,13 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
 }
 
+function uploadedId(text: string): string {
+  const body = JSON.parse(text) as { results: { media: { media_id: string } }[] }
+  const id = body.results[0]?.media.media_id
+  if (!id) throw new Error(`upload did not return a media id: ${text}`)
+  return id
+}
+
 async function apiJson(page: Page, method: string, path: string, body?: unknown) {
   const origin = new URL(page.url()).origin
   const res = await page.request.fetch(path, {
@@ -42,11 +49,14 @@ test('binning a photo from the media panel sends a reason and undo puts it back'
   const upload = await page.request.fetch('/api/v1/media', {
     method: 'POST',
     headers: { Origin: origin },
-    multipart: { file: { name: `${name}.png`, mimeType: 'image/png', buffer: png } },
+    multipart: {
+      file: { name: `${name}.png`, mimeType: 'image/png', buffer: png },
+      reason: `Uploaded ${name}.png in the media library`,
+    },
   })
   const uploadText = await upload.text()
   expect(upload.ok(), uploadText).toBeTruthy()
-  const mediaId = (JSON.parse(uploadText) as { media: { id: string } }).media.id
+  const mediaId = uploadedId(uploadText)
   const beforeChanges = await apiJson(page, 'GET', '/api/v1/agent/changes?status=published&limit=50')
   const beforeIds = new Set((beforeChanges.changes as { id: string }[]).map((item) => item.id))
 
