@@ -118,3 +118,7 @@ Ops in this set declare `{ kind: 'exempt', reason }`. Ones that already revoke a
 ### How a later setting joins this list
 
 Other settings, such as mail setup and domains, can join the not-undoable list later, one at a time. Each joins by an amendment to this record that adds that one setting to the list above and says why. A setting stays undoable until an amendment names it. Sending mail and starting domain verification stay exempt for the external-side-effect reasons already in Exemptions; that is not the same as putting mail setup or domains on this list.
+
+## Update, 17 December 2026
+
+Discarding an open change that created a page and pages inside it puts menus and other edits back first, then removes the inner pages before the pages that contain them. Undoing a published change takes those pages offline in the same order. A page that still has a page inside it that this change did not create is still refused.

@@ -4,7 +4,7 @@ import { assertHasAddress } from './address'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { eachBlock } from '../../shared/blocks/walk'
 import { runChecks } from '../../shared/checks'
-import { missingMediaIssues } from './media'
+import { libraryAltFor, missingMediaIssues } from './media'
 import { diffPages, type PageDiff } from '../../shared/diff'
 import { newId } from '../../shared/ids'
 import { validatePageDoc, type PageDoc } from '../../shared/page'
@@ -108,7 +108,7 @@ export function summariseDiff(diff: PageDiff, type: (t: string) => string): stri
 export function checksFor(ctx: ServiceCtx, template: string, doc: PageDoc) {
   const rules = getTemplateRules(ctx, template)
   const valid = validatePageDoc(doc, ctx.registry, enforcedTemplateRules(ctx, rules), { enforceRequired: false })
-  const checks = runChecks(doc, ctx.registry, rules, siteCheckLevels(ctx))
+  const checks = runChecks(doc, ctx.registry, rules, siteCheckLevels(ctx), libraryAltFor(ctx, doc))
   checks.blocking.push(...missingMediaIssues(ctx, doc))
   if (!siteSettings(ctx).choices.customCode) {
     for (const visit of eachBlock(doc.blocks)) {

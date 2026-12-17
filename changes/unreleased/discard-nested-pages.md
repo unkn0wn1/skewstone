@@ -1,0 +1,1 @@
+- **Nested pages can be discarded.** Discarding or undoing a change that created a page and pages inside it removes or takes offline the inner pages first, after menus that pointed at them are put back. A page that still contains a page from outside the change is still refused.

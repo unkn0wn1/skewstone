@@ -1591,11 +1591,6 @@
       "count": 1
     }
   },
-  "shared/checks.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "shared/css/prefix.ts": {
     "complexity": {
       "count": 1

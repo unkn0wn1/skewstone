@@ -1,5 +1,7 @@
 // Phase 5: build several pages (and menu entries) in one change.
 import { describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { media } from '../server/db/schema'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { PUBLISH_ALL, code, drain, world, type World, callOperation } from './agent-helpers'
 import { IMG } from './helpers'
@@ -102,7 +104,7 @@ describe('undoing a build', () => {
   it('an agent undoes its own build: the menu goes back and its new pages go offline', async () => {
     const { w, changeId } = await built(true)
     const u = await call(w, 'undo_change', { change_id: changeId, reason: 'Owner changed their mind' })
-    expect(u.result.pages_taken_offline).toEqual(['About us', 'Our team'])
+    expect(u.result.pages_taken_offline).toEqual(['Our team', 'About us'])
     await drain(w)
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(false)
     expect(call(w, 'get_page', { path: '/about-us/our-team' }).page.is_live).toBe(false)
@@ -121,7 +123,7 @@ describe('undoing a build', () => {
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(true)
 
     const u = await adminUndoChange(w.ctx, w.admin, changeId, 'Not wanted after all')
-    expect(u.pagesTakenOffline).toEqual(['About us', 'Our team'])
+    expect(u.pagesTakenOffline).toEqual(['Our team', 'About us'])
     await drain(w)
     expect(listAllChanges(w.ctx, w.admin, { limit: 10 }).find((c) => c.id === changeId)!.status).toBe('undone')
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(false)
@@ -189,6 +191,7 @@ describe('publishing a whole change', () => {
     const w = await world()
     const r = call(w, 'create_pages', { pages: ABOUT, reason: REASON })
     const about = call(w, 'get_page', { path: '/about-us' }).page
+    w.ctx.db.update(media).set({ alt: null }).where(eq(media.id, IMG.media)).run()
     applyPageOps(w.ctx, w.admin, about.page_id, getPage(w.ctx, about.page_id).revision, [
       { op: 'add_block', block: { type: 'Hero', props: { heading: 'No alt text', image: { media: IMG.media } } } },
     ])
@@ -196,5 +199,78 @@ describe('publishing a whole change', () => {
     expect(call(w, 'get_change', { change_id: r.change.id }).change.status).toBe('open')
     expect(call(w, 'get_page', { path: '/about-us' }).page.is_live).toBe(false)
     expect(call(w, 'get_page', { path: '/about-us/our-team' }).page.is_live).toBe(false)
+  })
+})
+
+describe('discarding and undoing nested pages', () => {
+  const tree = [
+    { ref: 'a', title: 'Parent', page_type: 'standard', sections: [text('The parent.')] },
+    { ref: 'b', title: 'Child', page_type: 'standard', parent_ref: 'a', sections: [text('The child.')] },
+    { title: 'Grandchild', page_type: 'standard', parent_ref: 'b', sections: [text('The grandchild.')] },
+  ]
+
+  async function missing(w: World, path: string) {
+    expect(await code(() => call(w, 'get_page', { path }))).toBe('not_found')
+  }
+
+  it('discards a parent and its child, and three levels of nesting', async () => {
+    const w = await world()
+    const pair = call(w, 'create_pages', { pages: tree.slice(0, 2), reason: REASON })
+    call(w, 'discard_change', { change_id: pair.change.id, reason: REASON })
+    for (const page of pair.result.pages_created) await missing(w, page.path)
+
+    const deep = call(w, 'create_pages', { pages: tree, reason: REASON })
+    call(w, 'discard_change', { change_id: deep.change.id, reason: REASON })
+    for (const page of deep.result.pages_created) await missing(w, page.path)
+  })
+
+  it('discards a build whose menu linked to the new pages', async () => {
+    const w = await world()
+    const r = call(w, 'create_pages', { pages: ABOUT, reason: REASON })
+    call(w, 'discard_change', { change_id: r.change.id, reason: REASON })
+    expect(JSON.stringify(call(w, 'get_site_part', { kind: 'menu' }))).not.toContain('Our team')
+    await missing(w, '/about-us')
+    await missing(w, '/about-us/our-team')
+  })
+
+  it('removes the inner page first when the parent was created afterwards', async () => {
+    const w = await world()
+    const child = call(w, 'create_page', { title: 'Child', page_type: 'standard', reason: REASON })
+    const parent = call(w, 'create_page', { title: 'Parent', page_type: 'standard', change_id: child.change.id, reason: REASON })
+    const moved = call(w, 'set_page_details', { page_id: child.result.page_id, parent_id: parent.result.page_id, change_id: child.change.id, reason: REASON })
+    call(w, 'discard_change', { change_id: child.change.id, reason: REASON })
+    await missing(w, moved.result.path)
+    await missing(w, parent.result.path)
+  })
+
+  it('leaves a parent in place when a later change put a page inside it', async () => {
+    const w = await world()
+    const first = call(w, 'create_pages', { pages: tree.slice(0, 2), reason: REASON })
+    const child = first.result.pages_created[1]
+    const extra = call(w, 'create_page', { title: 'Grandchild', page_type: 'standard', reason: REASON })
+    call(w, 'set_page_details', { page_id: extra.result.page_id, parent_id: child.page_id, change_id: extra.change.id, reason: REASON })
+    expect(await code(() => call(w, 'discard_change', { change_id: first.change.id, reason: REASON }))).toBe('invalid_state')
+    expect(call(w, 'get_page', { page_id: child.page_id }).page.title).toBe('Child')
+    expect(call(w, 'get_change', { change_id: first.change.id }).change.status).toBe('open')
+  })
+
+  it('undoes a published parent and child, and three levels, inner pages first', async () => {
+    const pairWorld = await world()
+    const pair = call(pairWorld, 'create_pages', { pages: tree.slice(0, 2), reason: REASON })
+    call(pairWorld, 'publish_change', { change_id: pair.change.id, reason: REASON })
+    await drain(pairWorld)
+    const pairUndo = await call(pairWorld, 'undo_change', { change_id: pair.change.id, reason: REASON })
+    expect(pairUndo.result.pages_taken_offline).toEqual(['Child', 'Parent'])
+    await drain(pairWorld)
+    for (const page of pair.result.pages_created) expect(call(pairWorld, 'get_page', { path: page.path }).page.is_live).toBe(false)
+
+    const deepWorld = await world()
+    const deep = call(deepWorld, 'create_pages', { pages: tree, reason: REASON })
+    call(deepWorld, 'publish_change', { change_id: deep.change.id, reason: REASON })
+    await drain(deepWorld)
+    const deepUndo = await call(deepWorld, 'undo_change', { change_id: deep.change.id, reason: REASON })
+    expect(deepUndo.result.pages_taken_offline).toEqual(['Grandchild', 'Child', 'Parent'])
+    await drain(deepWorld)
+    for (const page of deep.result.pages_created) expect(call(deepWorld, 'get_page', { path: page.path }).page.is_live).toBe(false)
   })
 })

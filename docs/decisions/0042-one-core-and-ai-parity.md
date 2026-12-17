@@ -204,3 +204,7 @@ This amends section 8, item 2, and section 3 where it says there is one REST API
 - **`/agent` is permanent.** Section 8, item 2 said `/agent/v1` stays as an alias for one release and plan PR 21 removes it. Withdrawn: `/agent/v1` is the token door, not an alias. Plan PR 21 still retires the last builder routes and the retired tool names.
 - **Access, where an operator uses it.** The documented pattern does not change: an Allow application on the whole builder host, plus a Bypass application on `<builder host>/agent` only. Plan PR 8 needs no Cloudflare change, and nothing in it may widen that bypass.
 - The tests plan PR 8 must ship are in the [PR plan](../reviews/2026-12-architecture-review.md#pr-plan), row 8.
+
+## Update, 17 December 2026: alt text on a use
+
+Section 8, item 1 still holds: alt text is not required at upload, and a use with no description cannot publish. A use with no alt of its own takes the library photo's alt text and decorative flag when the page is checked and when it is rendered. A use that sets its own alt text keeps it. The focal point is not stored on the use. It stays on the photo, and every use keeps that point in view.

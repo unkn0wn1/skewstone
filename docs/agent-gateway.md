@@ -121,7 +121,7 @@ A token's rules can only **narrow** it. There are no publish rules, no review ou
 | `edit_header` | `set_header` | The small header link, whether the header is see-through over the hero, and the heart on the existing Donate button. Not that button's words or target, and not colours or the logo. |
 | `undo_change` | `undo_change` | Undo a change the token made. |
 
-`list_media`, `import_media`, `get_media_import` and `set_alt_text` need no rule: the media library is open to any token with draft access (decided 21 Nov 2026). A photo is only live once a published page uses it. Imports run in the background: `import_media` returns an `import_id`, and `get_media_import` says when it is done.
+`list_media`, `import_media`, `get_media_import` and `set_alt_text` need no rule: the media library is open to any token with draft access (decided 21 Nov 2026). A photo is only live once a published page uses it. Imports run in the background: `import_media` returns an `import_id`, and `get_media_import` says when it is done. A section image can be `{ "media": "med_…" }` when that library photo already has alt text or is decorative. The publish check and the renderer use that library text. A use that sets its own alt keeps it. A photo with neither still blocks publishing. The focal point stays on the photo.
 
 **How a call is decided**, in this order (`shared/agent/rules.ts`):
 
@@ -264,12 +264,12 @@ Kept on purpose:
 | `publishing` | `publish_change` was called; the publish jobs are running. |
 | `published` | Live. |
 | `failed` | Publishing failed. A person can retry from the builder. |
-| `discarded` | Thrown away before it was published. Drafts are put back. |
+| `discarded` | Thrown away before it was published. Drafts are put back. Pages the change created are removed, inner pages before the pages that contain them. |
 | `undone` | An undo of it went live. |
 
 Every edit returns the whole change: the diff per page or site part, before and after text, `if_you_publish` (what would happen right now and why), `problems_to_fix`, and `next_steps`, so the AI never has to guess the next call.
 
-An agent will not edit a page that is **being published** (wait a moment and retry). Publishing a page publishes its whole current draft, including someone else's unpublished edits, exactly as the Publish button does. An agent can undo its **own** change that created pages: everything else is put back, then those pages go offline (they stay as drafts). It cannot take offline pages other people or other tokens made, or pages someone has published since. The undo goes live straight away unless a deny rule covers `undo_change`; then it is refused, and an admin can still undo it from Settings > Agents > Changes.
+An agent will not edit a page that is **being published** (wait a moment and retry). Publishing a page publishes its whole current draft, including someone else's unpublished edits, exactly as the Publish button does. An agent can undo its **own** change that created pages: everything else is put back, then those pages go offline, inner pages first (they stay as drafts). It cannot take offline pages other people or other tokens made, or pages someone has published since. The undo goes live straight away unless a deny rule covers `undo_change`; then it is refused, and an admin can still undo it from Settings > Agents > Changes.
 
 ## Audit, notifications and undo
 

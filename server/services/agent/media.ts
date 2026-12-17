@@ -117,7 +117,7 @@ export function listMediaFor(
     deleted: !!input.deleted,
     note: input.deleted
       ? 'These items are in the media bin. Undo the delete_media change to bring one back.'
-      : 'To put a photo in a section, use its use_in_props value for the image field (for example Hero.image). A photo without alt text blocks publishing: set it with set_alt_text first.',
+      : 'To put a photo in a section, use { media } when it already has alt text or is decorative. Otherwise set_alt_text first, or copy use_in_props. A photo with neither blocks publishing.',
   }
 }
 
@@ -174,7 +174,7 @@ function importView(ctx: ServiceCtx, job: NonNullable<ReturnType<typeof getJob>>
   if (result.failed || result.skipped) return { ...base, status: 'failed', error: result.failed ?? result.skipped, next_steps: ['Tell the person the photo could not be imported and why. Do not retry the same address.'] }
   const row = ctx.db.select().from(media).where(eq(media.id, result.mediaId ?? '')).get()
   if (!row || row.deletedAt) return { ...base, status: 'failed', error: 'The photo was imported but has since been removed from the library.' }
-  return { ...base, status: 'done', duplicate: !!result.duplicate, media: mediaView(row), next_steps: ['Use media.use_in_props in a section (add_component or edit_component). The photo is not live until a published page uses it.'] }
+  return { ...base, status: 'done', duplicate: !!result.duplicate, media: mediaView(row), next_steps: ['Use { media } in a section when the photo already has alt text or is decorative. Otherwise copy media.use_in_props, or set_alt_text first. The photo is not live until a published page uses it.'] }
 }
 
 export function getMediaImportFor(ctx: ServiceCtx, agent: SignedInAgent, input: { import_id: string }) {
@@ -228,7 +228,7 @@ export async function uploadMediaFor(
     uploaded: results.filter((r) => r.status === 'done').length,
     failed: results.filter((r) => r.status === 'failed').length,
     results,
-    next_steps: ['Use each media.use_in_props in a section (add_component or edit_component). Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A photo is not live until a published page uses it. Renditions are made in the background; the page can use the photo straight away.'],
+    next_steps: ['Use { media } in a section when the photo already has alt text or is decorative. Otherwise copy media.use_in_props, or set_alt_text first. A photo with neither blocks publishing. A photo is not live until a published page uses it. Renditions are made in the background; the page can use the photo straight away.'],
   }
 }
 

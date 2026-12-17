@@ -30,6 +30,7 @@ import { embedIsSample, resolveEmbed } from '../../shared/embeds'
 import { virtuousPrefill } from '../../shared/donate-prefill'
 import { clientReferenceForPath, stripeDonationHref } from '../../shared/stripe-links'
 import type { ImageRef } from '../../shared/blocks/define'
+import { imageAltOf } from '../../shared/image-ref'
 import type { StoredBlock } from '../../shared/blocks/registry'
 import { migratePageDoc, type PageDoc } from '../../shared/page'
 import { containsBlockquote, isSafeHref, type RichTextDoc, type TextNode } from '../../shared/richtext'
@@ -538,20 +539,26 @@ function joinClass(...parts: Array<string | undefined>): string | undefined {
   return value || undefined
 }
 
+function placementAlt(image: ImageRef, entry: MediaCatalogEntry | undefined, fallback?: string): string {
+  const spoken = imageAltOf(image, entry)
+  if (spoken.decorative) return ''
+  return spoken.alt || fallback || ''
+}
+
 export function pictureVNode(
   image: ImageRef | undefined,
   site: SiteRenderContext,
   bag: Collector,
-  opts: { slot?: { width: number; height: number }; eager?: boolean; class?: string; imgClass?: string; sizes: string },
+  opts: { slot?: { width: number; height: number }; eager?: boolean; class?: string; imgClass?: string; sizes: string; altFallback?: string },
 ): VNode | null {
   if (!image) return null
   const entry = site.media[image.media]
-  if (!entry && site.preview) return h('img', { class: joinClass(opts.class, opts.imgClass), src: previewPlaceholder(image.media), alt: image.alt ?? '', width: opts.slot?.width, height: opts.slot?.height, 'data-sample-photo': '' })
+  if (!entry && site.preview) return h('img', { class: joinClass(opts.class, opts.imgClass), src: previewPlaceholder(image.media), alt: placementAlt(image, undefined, opts.altFallback), width: opts.slot?.width, height: opts.slot?.height, 'data-sample-photo': '' })
   if (!entry && site.mediaComplete) return null
   if (entry?.kind === 'document' || entry?.kind === 'font') return null
   bag.media.add(image.media)
   if (entry?.kind === 'svg' || entry?.mime === 'image/svg+xml') {
-    const alt = image.decorative || entry?.decorative ? '' : (image.alt ?? entry?.alt ?? '')
+    const alt = placementAlt(image, entry, opts.altFallback)
     const width = opts.slot?.width ?? entry?.width ?? undefined
     const height = opts.slot?.height ?? entry?.height ?? undefined
     return h('img', {
@@ -572,7 +579,7 @@ export function pictureVNode(
   const avif = widths.map((w) => `/media/${base}-${w}.avif ${w}w`).join(', ')
   const webp = widths.map((w) => `/media/${base}-${w}.webp ${w}w`).join(', ')
   const fallbackW = widths.includes(1280) ? 1280 : widths[widths.length - 1]!
-  const alt = image.decorative || entry?.decorative ? '' : (image.alt ?? entry?.alt ?? '')
+  const alt = placementAlt(image, entry, opts.altFallback)
   const width = opts.slot?.width ?? entry?.width ?? fallbackW
   const height = opts.slot?.height ?? entry?.height ?? undefined
   // An approved crop already frames the photo. Otherwise a focal point positions it inside its frame.
@@ -1913,13 +1920,6 @@ function testimonialsNeedPrimitives(props: Record<string, unknown>): boolean {
   return items.some((item) => !!item && typeof item === 'object' && !!(item as QuoteItem).photo)
 }
 
-function portraitOf(photo: ImageRef | undefined, name: string): ImageRef | undefined {
-  if (!photo) return undefined
-  if (photo.decorative) return photo
-  if (typeof photo.alt === 'string' && photo.alt.trim()) return photo
-  return { ...photo, alt: `Portrait of ${name}` }
-}
-
 function renderTestimonials(blockId: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
   const layout = testimonialLayout(p)
   const items = (p.items as QuoteItem[] | undefined) ?? []
@@ -1931,7 +1931,7 @@ function renderTestimonials(blockId: string, p: Record<string, unknown>, site: S
   const quotes = items.map((item) => {
     const name = String(item.name ?? '')
     const role = typeof item.role === 'string' ? item.role.trim() : ''
-    const photo = pictureVNode(portraitOf(item.photo, name), site, bag, { slot: PORTRAIT_SLOT, sizes: '4.5rem', imgClass: 'sk-avatar' })
+    const photo = pictureVNode(item.photo, site, bag, { slot: PORTRAIT_SLOT, sizes: '4.5rem', imgClass: 'sk-avatar', altFallback: `Portrait of ${name}` })
     return h('li', { class: 'card' }, [
       h('figure', [
         ...(photo ? [photo] : []),
@@ -2164,7 +2164,7 @@ function tileImage(image: ImageRef, label: string, site: SiteRenderContext, bag:
   if (!entry && site.preview) {
     return h('img', {
       src: previewPlaceholder(image.media),
-      alt: image.alt ?? '',
+      alt: placementAlt(image, undefined, label),
       width: 640,
       height: 420,
       loading: 'lazy',
@@ -2175,7 +2175,7 @@ function tileImage(image: ImageRef, label: string, site: SiteRenderContext, bag:
   if (!entry && site.mediaComplete) return null
   if (entry?.kind === 'video' || entry?.kind === 'document' || entry?.kind === 'font') return null
   bag.media.add(image.media)
-  const alt = image.decorative || entry?.decorative ? '' : (image.alt?.trim() || entry?.alt?.trim() || label)
+  const alt = placementAlt(image, entry, label)
   const width = entry?.width ?? 640
   const height = entry?.height ?? 420
   if (entry?.kind === 'svg' || entry?.mime === 'image/svg+xml') {

@@ -668,6 +668,30 @@ export function restoreMediaFromBin(ctx: ServiceCtx, actor: ActingAs, id: string
   return { id: row.id, ok: true as const }
 }
 
+function collectMediaIds(value: unknown, ids: Set<string>) {
+  if (Array.isArray(value)) {
+    for (const item of value) collectMediaIds(item, ids)
+    return
+  }
+  if (!value || typeof value !== 'object') return
+  const id = (value as { media?: unknown }).media
+  if (typeof id === 'string' && id.startsWith('med_')) ids.add(id)
+  for (const child of Object.values(value as Record<string, unknown>)) collectMediaIds(child, ids)
+}
+
+/** Alt text and decorative flag for every photo a page document names, keyed by media id. */
+export function libraryAltFor(ctx: ServiceCtx, doc: { blocks: unknown }): Map<string, { alt: string | null; decorative: boolean }> {
+  const ids = new Set<string>()
+  collectMediaIds(doc.blocks, ids)
+  if (!ids.size) return new Map()
+  const rows = ctx.db
+    .select({ id: media.id, alt: media.alt, decorative: media.decorative })
+    .from(media)
+    .where(and(eq(media.siteId, ctx.siteId), inArray(media.id, [...ids])))
+    .all()
+  return new Map(rows.map((row) => [row.id, { alt: row.alt, decorative: row.decorative }]))
+}
+
 /**
  * Photos and videos a page points at that are not usable in the media library: never uploaded (a sample id),
  * in the bin, or failed. Published, they would be broken images, so submitting is refused.
