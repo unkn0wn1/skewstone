@@ -256,7 +256,7 @@ describe('columns render', () => {
     expect(colTags(rendered.html)).toEqual([{ col: '2', align: 'top' }, { col: '1', align: 'top' }])
     expect(rendered.html.indexOf('Read first')).toBeLessThan(rendered.html.indexOf('Read second'))
 
-    const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+    const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
     try {
       const context = await browser.newContext()
       const page = await context.newPage()
