@@ -519,7 +519,7 @@ Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.
 
 The table is generated from each section's schema. The marked value is the default. When to use a value, and any extra rule, is list_components with detail "full" and types [...] (list_blocks is the same tool): fields_guidance, use_when, avoid_when and props_schema. Installed plugins are in that call, not in this table.
 
-Do not repeat the same section with the same layout. Do not open every page with a photo hero.
+Do not repeat the same section with the same layout. Do not open every page with a photo hero. apply_kit_look copies a kit's brand, header, footer and new-section layouts onto drafts. It does not change existing pages.
 
 ${designLayoutCatalogue()}
 

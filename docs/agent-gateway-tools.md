@@ -45,6 +45,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_site_kits`](#list_site_kits) | content | read | `GET /agent/v1/site-kits` | List the site kits: a short look for each. |
 | [`get_site_kit`](#get_site_kit) | content | read | `POST /agent/v1/site-kits/get` | Read one kit as payloads for the existing write ops. |
 | [`import_kit_media`](#import_kit_media) | content | draft | `POST /agent/v1/kits/import` | Copy kit pictures into the media library. |
+| [`apply_kit_look`](#apply_kit_look) | content | draft | `POST /agent/v1/kits/look` | Copy a kit’s brand, header, footer and new-section layouts onto the current site. |
 | [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | [`run_checks`](#run_checks) | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
@@ -306,6 +307,33 @@ Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `media_ids` (`@key` to a media id) and `created_ids` (new rows only; empty when every picture was already imported).
 Errors: not_found: No kit with that key. validation_failed: A picture key is not in the kit, or the same key is listed twice. Nothing was imported. forbidden: You may not upload media.
 Example: {"key":"riverside","media":["logo"],"reason":"The owner asked to use the Riverside logo."}
+```
+
+## apply_kit_look
+
+**Copy a kit’s brand, header, footer and new-section layouts onto the current site.**
+
+Group: content. Kind: draft. REST: `POST /agent/v1/kits/look`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `kit` | string (max 40 chars) | yes | A kit key from list_site_kits. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Copy a kit’s brand, header, footer and new-section layouts onto the current site. Writes the kit’s colours, fonts, shape and menu style as a brand draft, and the header and footer as one open change. Sets the kit’s layout defaults for new sections. Does not import photos, does not copy site CSS unless the kit has some, and does not change existing pages.
+Use when: The person has chosen a kit and wants that look on a site that already has pages.
+Not when: You want the kit’s pages as well: get_site_kit part pages, then create_pages. You want the kit’s photos: import_kit_media. The site is empty and should be created from the kit: create the site from that kit instead.
+First: list_site_kits, so the key is one the person chose. The site already has a header, a footer, and the menu the kit’s header uses.
+Effect: DRAFT for the brand, header and footer. Layout defaults for new sections apply at once. Nothing is published. Existing pages are not edited.
+Who: Draft tokens. Rule action: "edit_header".
+Returns: The open change for the header and footer. The brand draft is separate: get_brand, then publish_brand when the person agrees.
+Errors: not_found: No kit with that key. forbidden: You may not change the brand, the header or section defaults.
+Example: {"kit":"atelier","reason":"The owner asked to use the Atelier look."}
 ```
 
 ## list_ops
@@ -975,7 +1003,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/block-css`.
 | `page_id` | string (max 80 chars) | no | The page id from list_pages or get_page, for example pg_01K.... Give this or `path`. |
 | `path` | string (max 300 chars) | no | The page address on the site, for example "/privacy". Give this or `page_id`. |
 | `block_id` | string (max 40 chars) | yes | The section: its `block_id` from get_page. |
-| `css` | string (max 8192 chars) | yes | The custom CSS for this section. Blank removes it. It is checked on save and, once published, scoped to this section. Site-wide CSS is the brand's customCss (edit_brand). |
+| `css` | string (max 32768 chars) | yes | The custom CSS for this section. Blank removes it. It is checked on save and, once published, scoped to this section. Site-wide CSS is the brand's customCss (edit_brand). |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 

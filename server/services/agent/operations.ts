@@ -29,6 +29,7 @@ import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { getSiteKit, listSiteKits } from '../kits/read'
+import { applyKitLook } from '../kits/apply-look'
 import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
@@ -257,6 +258,29 @@ export const OPERATIONS: Operation[] = [
       returns: '`media_ids` (`@key` to a media id) and `created_ids` (new rows only; empty when every picture was already imported).',
       errors: { not_found: 'No kit with that key.', validation_failed: 'A picture key is not in the kit, or the same key is listed twice. Nothing was imported.', forbidden: 'You may not upload media.' },
       example: { input: { key: 'riverside', media: ['logo'], reason: 'The owner asked to use the Riverside logo.' }, note: 'One kit picture, stored in the library.' },
+    },
+  }),
+  op({
+    name: 'apply_kit_look',
+    level: 'draft',
+    action: 'edit_header',
+    method: 'POST',
+    path: '/kits/look',
+    input: z.object({
+      kit: z.string().trim().min(1).max(40).meta({ description: 'A kit key from list_site_kits.', examples: ['atelier'] }),
+      reason: S.reason,
+    }).strict(),
+    run: (ctx, agent, input) => applyKitLook(ctx, agent, input),
+    doc: {
+      summary: 'Copy a kit’s brand, header, footer and new-section layouts onto the current site.',
+      what: 'Writes the kit’s colours, fonts, shape and menu style as a brand draft, and the header and footer as one open change. Sets the kit’s layout defaults for new sections. Does not import photos, does not copy site CSS unless the kit has some, and does not change existing pages.',
+      useWhen: ['The person has chosen a kit and wants that look on a site that already has pages.'],
+      dontUseWhen: ['You want the kit’s pages as well: get_site_kit part pages, then create_pages.', 'You want the kit’s photos: import_kit_media.', 'The site is empty and should be created from the kit: create the site from that kit instead.'],
+      before: ['list_site_kits, so the key is one the person chose.', 'The site already has a header, a footer, and the menu the kit’s header uses.'],
+      effect: 'DRAFT for the brand, header and footer. Layout defaults for new sections apply at once. Nothing is published. Existing pages are not edited.',
+      returns: 'The open change for the header and footer. The brand draft is separate: get_brand, then publish_brand when the person agrees.',
+      errors: { not_found: 'No kit with that key.', forbidden: 'You may not change the brand, the header or section defaults.' },
+      example: { input: { kit: 'atelier', reason: 'The owner asked to use the Atelier look.' }, note: 'The look only. The pages stay.' },
     },
   }),
   op({

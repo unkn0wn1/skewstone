@@ -380,6 +380,101 @@
         }
       }
     },
+    "/kits/look": {
+      "post": {
+        "operationId": "apply_kit_look",
+        "summary": "Copy a kit’s brand, header, footer and new-section layouts onto the current site.",
+        "description": "Copy a kit’s brand, header, footer and new-section layouts onto the current site. Writes the kit’s colours, fonts, shape and menu style as a brand draft, and the header and footer as one open change. Sets the kit’s layout defaults for new sections. Does not import photos, does not copy site CSS unless the kit has some, and does not change existing pages.\nUse when: The person has chosen a kit and wants that look on a site that already has pages.\nNot when: You want the kit’s pages as well: get_site_kit part pages, then create_pages. You want the kit’s photos: import_kit_media. The site is empty and should be created from the kit: create the site from that kit instead.\nFirst: list_site_kits, so the key is one the person chose. The site already has a header, a footer, and the menu the kit’s header uses.\nEffect: DRAFT for the brand, header and footer. Layout defaults for new sections apply at once. Nothing is published. Existing pages are not edited.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The open change for the header and footer. The brand draft is separate: get_brand, then publish_brand when the person agrees.\nErrors: not_found: No kit with that key. forbidden: You may not change the brand, the header or section defaults.\nExample: {\"kit\":\"atelier\",\"reason\":\"The owner asked to use the Atelier look.\"}",
+        "tags": [
+          "Edit (drafts)"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The open change for the header and footer. The brand draft is separate: get_brand, then publish_brand when the person agrees.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "kit": "atelier",
+          "reason": "The owner asked to use the Atelier look."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "A kit key from list_site_kits.",
+                    "examples": [
+                      "atelier"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "kit",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "kit": "atelier",
+                "reason": "The owner asked to use the Atelier look."
+              }
+            }
+          }
+        }
+      }
+    },
     "/ops": {
       "get": {
         "operationId": "list_ops",
@@ -2922,7 +3017,7 @@
                   },
                   "css": {
                     "type": "string",
-                    "maxLength": 8192,
+                    "maxLength": 32768,
                     "description": "The custom CSS for this section. Blank removes it. It is checked on save and, once published, scoped to this section. Site-wide CSS is the brand's customCss (edit_brand).",
                     "examples": [
                       "a { text-underline-offset: 0.15em; }"

@@ -284,7 +284,7 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     // Today's size.
-    expect(guide.length).toBe(6_623)
+    expect(guide.length).toBe(6_752)
     const catalogue = designLayoutCatalogue()
     expect(guide).toContain(catalogue)
     expect(guide).toContain('list_components')
