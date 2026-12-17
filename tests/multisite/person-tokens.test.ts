@@ -124,6 +124,17 @@ describe('a site list only narrows', () => {
     expect(createAgentToken(A, spencer, { name: 'Kate on A', ownerUserId: f.people.publisher.id }).token.siteIds).toEqual([ids.A])
   })
 
+  it('a token for an operator follows that person, unless a list is named', async () => {
+    f.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(f.people.admin.id)
+    const followed = createAgentToken(A, host, { name: 'Ops', ownerUserId: f.people.admin.id })
+    expect(followed.token.siteIds).toBeNull()
+    expect(authenticateAgent(B, followed.secret, null).actor.isOperator).toBe(true)
+    expect(authenticateAgent(C, followed.secret, null).actor.isOperator).toBe(true)
+    const named = createAgentToken(A, host, { name: 'Ops here', ownerUserId: f.people.admin.id, siteIds: [ids.A] })
+    expect(named.token.siteIds).toEqual([ids.A])
+    expect(() => authenticateAgent(B, named.secret, null)).toThrow(/limited to other sites/)
+  })
+
   it('a token minting a token stays inside its own sites', async () => {
     const parent = createAgentToken(B, kate.onB, { name: 'Harbour only', siteIds: [ids.B] })
     const agent = authenticateAgent(B, parent.secret, null)
