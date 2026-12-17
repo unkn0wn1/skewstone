@@ -13,7 +13,7 @@ import { can } from '../../../shared/roles'
 import { currentSandbox } from '../demo-sandbox'
 import { installOf } from '../install-db'
 import { decideTokenExpiry } from './token-expiry'
-import { createAgentToken, requireAgentToken, requireCallerCovers, requireCanActAs, requireOverReach, requireTokenAdmin, tokenReach, tokenSummary, TOKEN_PREFIX } from './tokens'
+import { createAgentToken, ownerIsOperator, requireAgentToken, requireCallerCovers, requireCanActAs, requireOverReach, requireTokenAdmin, tokenReach, tokenSummary, TOKEN_PREFIX } from './tokens'
 import { setToken, tokenById, tokensOnSite } from './token-store'
 
 function requireUserTokensAccess(ctx: ServiceCtx, actor: ActingAs, userId: string) {
@@ -54,10 +54,11 @@ export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: strin
   }
   if (currentSandbox()) throw new AppError('invalid_state', 'Demo tokens cannot be regenerated. Make a new one.')
   // Whoever rotates sees the new secret. For someone else's token: act as the owner on every site it reaches, and an
-  // unlimited token is pinned to those sites, so the secret never covers a site the owner joins later.
+  // unlimited token is pinned to those sites, so the secret never covers a site the owner joins later. An operator's
+  // token is not pinned: it follows that person, and only another operator can rotate it (requireCanActAs).
   const install = installOf(ctx)
   const reach = tokenReach(install, token)
-  const pin = token.ownerUserId !== actor.id && token.siteIds === null ? reach : undefined
+  const pin = token.ownerUserId !== actor.id && token.siteIds === null && !ownerIsOperator(install, token.ownerUserId) ? reach : undefined
   if (token.ownerUserId !== actor.id) requireOverReach(ctx, actor, token.ownerUserId, reach, true)
   requireCallerCovers(ctx, actor, pin ?? token.siteIds)
   const secret = `${TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
