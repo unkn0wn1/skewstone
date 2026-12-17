@@ -327,7 +327,8 @@ const COMPONENT_GUIDE = `# How the site is built
 - LINKS appear in four kinds: in rich text (words that link), in button props (a label and an href), in menu items, header, footer and banner (a link to a page on the site by id, or to an address), and social links in the footer. find_links finds all of them; remove_link and replace_link change all of them.
 - A DRAFT is the working copy. LIVE is what visitors see. Editing makes a draft; only publishing changes live, and publishing happens as the person whose token you hold.
 - Donation forms (DonationEmbed, Embed) and the props that bind a section to a form or data source (embed, source, campaignId, badgeHtml) are ordinary sections and props for you, with your owner's access. Good practice (not enforced): they carry real money, so say what you will change and let the person confirm first.
-- A page someone else is editing has unpublished work on it; publishing sends that live too, so check with the person first.`
+- A page someone else is editing has unpublished work on it; publishing sends that live too, so check with the person first.
+- Poster (poster/Poster) is a plugin section for one large line, one image and up to three facts. Example: heading "The night market", one image, layout "stack", one fact { "label": "When", "value": "Fridays" }.`
 
 const MARKDOWN_GUIDE = `# Markdown accepted by insert_rich_text
 - Paragraphs: separate with a blank line.
@@ -520,6 +521,8 @@ Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.
 The table is generated from each section's schema. The marked value is the default. When to use a value, and any extra rule, is list_components with detail "full" and types [...] (list_blocks is the same tool): fields_guidance, use_when, avoid_when and props_schema. Installed plugins are in that call, not in this table.
 
 Do not repeat the same section with the same layout. Do not open every page with a photo hero. apply_kit_look copies a kit's brand, header, footer and new-section layouts onto drafts. It does not change existing pages.
+
+Use a core layout first (list_components). Use a plugin section only when none of those layouts draw the structure. Do not use a plugin for the header, the menu, or the footer. Do not write site CSS to fake a structure the HTML does not have.
 
 ${designLayoutCatalogue()}
 
