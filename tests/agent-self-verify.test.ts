@@ -3,15 +3,27 @@ import { mkdtempSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
 import { chatPrincipal, invoke, OPERATIONS } from '../server/services/agent/operations'
 import { startAiSession, runTool } from '../server/services/ai'
+import { setPreviewCamera } from '../server/services/preview-camera'
 import { world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
 
 describe('self-verify operations', () => {
+  let shotHtml = ''
+  beforeEach(() => {
+    shotHtml = ''
+    setPreviewCamera(async (html, width) => {
+      shotHtml = html
+      const raw = Buffer.alloc(width * 8 * 3)
+      for (let i = 0; i < raw.length; i++) raw[i] = (i * 17) % 251
+      return sharp(raw, { raw: { width, height: 8, channels: 3 } }).png().toBuffer()
+    })
+  })
+  afterEach(() => setPreviewCamera(null))
   it('registers run_checks and preview_screenshot as content read ops', () => {
     for (const name of ['run_checks', 'preview_screenshot']) {
       const o = OPERATIONS.find((x) => x.name === name)!
@@ -51,7 +63,9 @@ describe('self-verify operations', () => {
     }))) as any
     expect(shot.result.isError).toBe(false)
     const preview = shot.result.structuredContent
-    expect(preview.kind).toBe('schematic')
+    expect(preview.kind).toBe('render')
+    expect(shotHtml).toContain('Our events')
+    expect(shotHtml).not.toContain('schematic preview')
     expect(preview.change_id).toBe(changeId)
     expect(preview.images).toHaveLength(1)
     expect(preview.images[0].mime).toBe('image/webp')
@@ -82,7 +96,7 @@ describe('self-verify operations', () => {
     expect(shot.ok).toBe(true)
     if (!shot.ok) return
     const result = shot.result as { kind: string; images: { width: number; path: string }[] }
-    expect(result.kind).toBe('schematic')
+    expect(result.kind).toBe('render')
     expect(result.images.map((i) => i.width)).toEqual([390])
     expect(existsSync(join(dir, result.images[0]!.path))).toBe(true)
   })

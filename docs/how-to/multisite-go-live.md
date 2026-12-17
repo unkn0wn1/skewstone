@@ -23,11 +23,7 @@ Rollback: remove `SITEBUILDER_MULTISITE` and restart. The first site works as be
 unreachable.
 
 ## 2. nginx (the compose nginx of the install)
-1. In `deploy/nginx.conf.template`, builder server block, replace `location ^~ /s/ { return 404; }` with a proxy to the
-   builder, exactly as `location /` does. Builder pages for other sites are at `/s/<slug>/…`. Leave the preview host's
-   `/s/` block alone (preview links use that prefix, on the preview host only). The builder host must keep overwriting
-   `x-skewstone-surface` (it does today). The shipped template still answers 404 on `/s/`, so an install that turns
-   multisite on has to make this change itself. The internal install does it with a small idempotent patch that its deploy script runs after copying the template.
+1. The builder server block already proxies `/s/<slug>/` like `location /`, and serves a 43-character `/s/<secret>` without cookies. Leave both of those, and leave the preview host's `/s/` block alone. The builder host must keep overwriting `x-skewstone-surface` on ordinary pages (it does today).
 2. Create `<data>/edge` and generate the edge config once. After that the builder keeps it in step with install.db
    (at start, every 10 seconds and straight after a site is created; off with `SITEBUILDER_EDGE_SYNC=0`), and the nginx
    entrypoint reloads after `nginx -t` passes. To run it by hand:

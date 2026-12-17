@@ -1,0 +1,1 @@
+- **Draft screenshots are photographs of the page.** `preview_screenshot` returns a WebP of the HTML the publisher already draws, not a labelled wireframe.

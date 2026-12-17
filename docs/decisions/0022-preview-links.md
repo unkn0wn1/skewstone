@@ -1,6 +1,6 @@
 # 0022: Preview links: read-only draft links for people without a builder sign-in
 
-- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!"). **Amended** 12 Dec 2026: D3 superseded by [0030](0030-preview-links-role-parity.md).
+- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!"). **Amended** 12 Dec 2026: D3 superseded by [0030](0030-preview-links-role-parity.md). **Amended** 17 Dec 2026: D1's separate hostname is to be replaced; the code still serves the old host.
 - **Date:** 2026-12-03
 - **Touches:** [0007](0007-single-site-install.md) (Cloudflare Access in front of the builder), [0018](0018-agent-gateway.md) (tokens), [0030](0030-preview-links-role-parity.md), [15-security.md](../15-security.md#preview-links).
 
@@ -48,3 +48,9 @@ D3 is withdrawn. Preview-link tools are ordinary registry ops authorized by role
 ## Amendment, 16 December 2026
 
 "The builder sits behind Cloudflare Access" describes the install this was designed on. Access is optional ([ADR 0007](0007-single-site-install.md)). A preview host needs no Access policy either way.
+
+## Amendment, 17 December 2026: the link belongs on the builder URL
+
+D1 (a separate hostname) was the rule. Spencer, 17 December 2026: a preview link should use the builder's own URL. The secret in `/s/<secret>` is enough obfuscation. A second host, and a Tailscale name left in `SITEBUILDER_PREVIEW_ORIGIN` after the builder moved to a public address, is fallout, not the design to keep.
+
+Not a second hostname. The nginx template serves a 43-character `/s/<secret>` on the builder host, and drops `Cookie`, `Authorization` and `Cf-Access-Jwt-Assertion` on that path, and hides `Set-Cookie`. A site slug is shorter, so `/s/<slug>/` stays a normal builder page. `SITEBUILDER_PREVIEW_ORIGIN`, when set, still decides the address written into a new link. Unset, the link uses `SITEBUILDER_ORIGIN`.

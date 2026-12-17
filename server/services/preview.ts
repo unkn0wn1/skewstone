@@ -1,7 +1,5 @@
-// Schematic preview images for the preview_screenshot AI tool.
-// This is not the publish renderer (ADR 0004, milestone 2). It draws a labelled
-// wireframe of the draft so the tool has a real image to return before Chromium
-// and the compiled render bundle exist. See docs/12-ai-harness.md#tools.
+// Schematic preview images are gone. This photographs the HTML renderPageHtml already returns.
+// See ADR 0018, 17 December 2026.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { and, eq } from 'drizzle-orm'
@@ -11,7 +9,9 @@ import { eachBlock } from '../../shared/blocks/walk'
 import type { PageDoc } from '../../shared/page'
 import { templates } from '../db/schema'
 import type { ServiceCtx } from './context'
+import { renderDraftPreview } from './draft-preview'
 import { AppError } from './errors'
+import { shootPreview } from './preview-camera'
 import { getPage } from './pages'
 import { getTemplateRules } from './templates'
 
@@ -32,7 +32,7 @@ export interface PreviewImage {
 }
 
 export interface PreviewResult {
-  kind: 'schematic'
+  kind: 'render'
   note: string
   images: PreviewImage[]
 }
@@ -74,12 +74,13 @@ export async function renderSessionPreview(
   opts: { filesDir?: string } = {},
 ): Promise<PreviewResult> {
   const widths = parsePreviewWidths(args)
-  const { title, lines } = previewCopy(ctx, session)
+  const html = await previewHtml(ctx, session)
   const outDir = opts.filesDir
   if (outDir) mkdirSync(outDir, { recursive: true })
   const images: PreviewImage[] = []
   for (const width of widths) {
-    const buf = await sharp(wireframeSvg(width, title, lines, session.taskType)).webp({ quality: 80, effort: 3 }).toBuffer()
+    const png = await shootPreview(html, width)
+    const buf = await sharp(png).webp({ quality: 80, effort: 3 }).toBuffer()
     const meta = await sharp(buf).metadata()
     const image: PreviewImage = { width, height: meta.height ?? Math.round(width * 0.75), mime: 'image/webp', bytes: buf.length }
     if (outDir) {
@@ -90,10 +91,23 @@ export async function renderSessionPreview(
     images.push(image)
   }
   return {
-    kind: 'schematic',
-    note: 'Schematic wireframe, not the published page. The real renderer is not built yet.',
+    kind: 'render',
+    note: session.targetType === 'page'
+      ? 'Photograph of the draft, from the publish renderer. Not the published page.'
+      : 'Photograph of this target. It is not a page, so the picture is the summary, not a laid-out page.',
     images,
   }
+}
+
+async function previewHtml(ctx: ServiceCtx, session: PreviewSession): Promise<string> {
+  if (session.targetType === 'page') {
+    const { page, doc } = getPage(ctx, session.targetId)
+    const rendered = await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path })
+    return rendered.html
+  }
+  const { title, lines } = previewCopy(ctx, session)
+  const body = lines.map((line) => `<p>${escapeXml(line)}</p>`).join('')
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title></head><body><h1>${escapeXml(title)}</h1>${body}</body></html>`
 }
 
 function previewCopy(ctx: ServiceCtx, session: PreviewSession): { title: string; lines: string[] } {
@@ -136,29 +150,4 @@ function firstString(props: Record<string, unknown>, keys: string[]): string | u
 
 function escapeXml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
-function wireframeSvg(width: number, title: string, lines: string[], taskType: string): Buffer {
-  const pad = Math.round(width * 0.06)
-  const inner = width - pad * 2
-  const titleSize = width < 500 ? 22 : 32
-  const bodySize = width < 500 ? 14 : 16
-  const row = bodySize + 22
-  const header = pad + titleSize + 28
-  const height = Math.max(Math.round(width * 0.6), header + lines.length * row + pad + 36)
-  const blocks = lines
-    .map((line, i) => {
-      const y = header + i * row
-      return `<rect x="${pad}" y="${y - bodySize}" width="${inner}" height="${row - 8}" rx="6" fill="#f4f0ea" stroke="#c4b8a5"/>
-  <text x="${pad + 12}" y="${y + 4}" font-size="${bodySize}" font-family="system-ui, sans-serif" fill="#1f1b16">${escapeXml(line)}</text>`
-    })
-    .join('\n  ')
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect width="${width}" height="${height}" fill="#fffaf3"/>
-  <text x="${pad}" y="${pad + titleSize}" font-size="${titleSize}" font-weight="600" font-family="system-ui, sans-serif" fill="#1f1b16">${escapeXml(title.slice(0, 80))}</text>
-  <text x="${pad}" y="${pad + titleSize + 18}" font-size="11" font-family="system-ui, sans-serif" fill="#7a6f64">${escapeXml(taskType)} · schematic preview</text>
-  ${blocks}
-</svg>`
-  return Buffer.from(svg)
 }

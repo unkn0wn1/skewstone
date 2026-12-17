@@ -1,5 +1,6 @@
-// Preview links, public side (G12). Only answered on the preview host: nginx sends X-Skewstone-Surface: preview there,
-// drops cookies, and overwrites the header on the builder host, which also refuses /s/ outright.
+// Preview links, public side (G12). A 43-character /s/<secret> is answered on the builder host
+// and on the preview host. nginx drops cookies and authorization and sends X-Skewstone-Surface: preview.
+// Any other /s/ path on the builder is not this route.
 import { defineEventHandler, getQuery, getRequestHeader, getRouterParam, setResponseHeader, setResponseStatus } from 'h3'
 import { ENDED, servePreviewHostRequest } from '../../services/preview-share'
 import { clientIp } from '../../utils/client-ip'

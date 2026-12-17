@@ -169,7 +169,20 @@ function applySeeThroughHeader(doc: Document) {
   doc.documentElement.style.setProperty('--sb-header-h', `${Math.round(over.getBoundingClientRect().height)}px`)
 }
 
-/** Optional block sheets, scoped to this frame. The class stays on when a sheet is needed. */
+/**
+ * Optional block sheets, scoped to this frame. The class stays on when a sheet is needed.
+ * The scope is :where(.sb-canvas), so it does not outweigh a section rule. The sheet is
+ * inserted before the page stylesheet, which already holds section CSS last, so that rule
+ * still wins. Appending it used to hide light type on a warm band.
+ */
+function pageStyle(doc: Document): HTMLStyleElement | null {
+  for (const el of doc.head.querySelectorAll('style')) {
+    if ([...el.attributes].some((attr) => attr.name.startsWith('data-sb-'))) continue
+    return el
+  }
+  return null
+}
+
 function injectScopedSheet(doc: Document, attr: string, on: boolean, css: string) {
   const existing = doc.querySelector(`style[${attr}]`)
   if (!on) {
@@ -179,7 +192,11 @@ function injectScopedSheet(doc: Document, attr: string, on: boolean, css: string
   const style = (existing as HTMLStyleElement | null) ?? doc.createElement('style')
   style.setAttribute(attr, '')
   style.textContent = css
-  if (!style.parentNode) doc.head.appendChild(style)
+  if (!style.parentNode) {
+    const before = pageStyle(doc)
+    if (before) doc.head.insertBefore(style, before)
+    else doc.head.appendChild(style)
+  }
 }
 
 function applyCanvasBlockCss(doc: Document) {

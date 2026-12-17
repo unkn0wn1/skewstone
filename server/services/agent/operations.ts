@@ -358,14 +358,14 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => previewScreenshotFromPrincipal(ctx, agentPrincipal(agent, 'mcp'), input, agent),
     runChat: (ctx, principal, input) => previewScreenshotFromPrincipal(ctx, principal, input),
     doc: {
-      summary: 'Render a schematic preview image of a draft (desktop/mobile or chosen widths).',
-      what: 'Returns WebP wireframe image(s) of the draft page (or page type / brand in chat). Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page; the real Chromium renderer is not used yet.',
+      summary: 'Photograph a draft page (desktop, mobile, or chosen widths).',
+      what: 'Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.',
       useWhen: ['After you change a draft, to spot empty sections, overflow or awkward order before publish.'],
       dontUseWhen: ['You want check findings: use run_checks.', 'You want a human live preview link: use preview_change\'s draft_preview_url.'],
       before: ['An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).'],
       effect: READ_EFFECT,
-      returns: '`kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.',
-      example: { input: { change_id: 'chg_01K', device: 'desktop' }, note: 'One desktop wireframe of the change\'s first page.' },
+      returns: '`kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.',
+      example: { input: { change_id: 'chg_01K', device: 'desktop' }, note: 'One desktop photograph of the change\'s first page.' },
     },
   }),
   op({

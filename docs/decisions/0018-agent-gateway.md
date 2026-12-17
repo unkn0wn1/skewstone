@@ -182,3 +182,7 @@ No client config uses one. Checked: [how-to/connect-mcp.md](../how-to/connect-mc
 ## Amendment, 16 December 2026: Cloudflare Access is optional
 
 "The builder host sits behind it" above assumes Access. Access is optional. The `/agent/` paths are guarded by the bearer token, the token's rules, the rate limits and the audit log whether or not Access is in front, and they stay the permanent token door ([ADR 0042](0042-one-core-and-ai-parity.md), amendment 16 December 2026). The Bypass steps apply only when the operator uses Access.
+
+## Amendment, 17 December 2026: photograph the existing page, do not build another renderer
+
+The 11 December line "schematic previews remain until the real renderer lands" is out of date. The publish renderer has drawn the editor canvas and preview links since 21 November 2026 (`renderPageHtml` in `server/services/render.ts`). `preview_screenshot` photographs that HTML with Playwright and returns a WebP. It does not draw a second page. The editor canvas scopes its extra sheets with `:where(.sb-canvas)` and inserts them before the page stylesheet, so section CSS still wins ([11-theming.md](../11-theming.md)).
