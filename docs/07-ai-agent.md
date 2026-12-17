@@ -47,7 +47,7 @@ The agent can only act through these. Each call is validated against the block s
 | `list_embeds` | Registered donation forms and embeds |
 | `set_seo` | Set the page title, description and social image |
 | `crop_media` | Propose a crop for an image slot (user approves) |
-| `preview_screenshot` | Photograph the draft, including its photos and fonts (self-check). A brand task shows the home page in the unpublished brand. |
+| `preview_screenshot` | Photograph the draft, including its photos and fonts (self-check). With a change id it includes that change's draft header, footer, menus and its other pages. A brand task shows the home page in the unpublished brand. |
 | `run_checks` | Speed, accessibility and SEO checks on the draft |
 | `publish` | Publish this session's target, as the person you act for, with their own rights and the same checks as the Publish button |
 

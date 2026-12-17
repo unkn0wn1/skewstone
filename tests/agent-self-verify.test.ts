@@ -8,7 +8,11 @@ import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
 import { chatPrincipal, invoke, OPERATIONS } from '../server/services/agent/operations'
 import { startAiSession, runTool } from '../server/services/ai'
 import { setPreviewCamera } from '../server/services/preview-camera'
-import { world } from './agent-helpers'
+import { publishSitePart } from '../server/services/publish-now'
+import { createSitePart, editSitePart } from '../server/services/site-parts'
+import { defaultSitePartDoc, type FooterDoc } from '../shared/site-parts'
+import { richTextFromParagraphs } from '../shared/richtext'
+import { callOperation, drain, world } from './agent-helpers'
 
 const rpc = (method: string, params?: Record<string, unknown>): RpcRequest => ({ jsonrpc: '2.0', id: 1, method, params })
 
@@ -103,5 +107,49 @@ describe('self-verify operations', () => {
     expect(result.kind).toBe('render')
     expect(result.images.map((i) => i.width)).toEqual([390])
     expect(existsSync(join(dir, result.images[0]!.path))).toBe(true)
+  })
+
+  it('photographs a change with its draft footer and its other new pages', async () => {
+    const w = await world()
+    const footerId = createSitePart(w.ctx, 'footer', 'footer', 'Footer')
+    const published = defaultSitePartDoc('footer') as FooterDoc
+    published.text = richTextFromParagraphs(['The live footer stays'])
+    editSitePart(w.ctx, w.admin, footerId, 0, published)
+    publishSitePart(w.ctx, w.admin, footerId)
+    await drain(w)
+
+    const call = (name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
+    const text = (s: string) => ({ type: 'RichText', props: { content: richTextFromParagraphs([s]) } })
+    const built = call('create_pages', {
+      reason: 'The owner asked for a visit page and an adopt page.',
+      pages: [
+        { title: 'Visit us', page_type: 'standard', slug: 'visit', menu: { label: 'Visit' }, sections: [text('Come and see the dogs.')] },
+        { title: 'Adopt', page_type: 'standard', slug: 'adopt', menu: { label: 'Adopt' }, sections: [text('Find a dog.')] },
+      ],
+    })
+    const changeId = built.change.id as string
+    call('set_footer', { change_id: changeId, text_markdown: 'The draft footer is ready', reason: 'The owner asked for new footer words.' })
+
+    const shot = (await handleRpc(w.ctx, w.agent, rpc('tools/call', {
+      name: 'preview_screenshot',
+      arguments: { change_id: changeId, path: '/visit', device: 'desktop' },
+    }))) as any
+    expect(shot.result.isError).toBe(false)
+    const changeHtml = shotHtml
+    expect(changeHtml).toContain('Come and see the dogs.')
+    expect(changeHtml).toContain('The draft footer is ready')
+    expect(changeHtml).not.toContain('The live footer stays')
+    expect(changeHtml).toContain('href="/adopt"')
+    expect(changeHtml).toContain('>Adopt<')
+
+    const plain = (await handleRpc(w.ctx, w.agent, rpc('tools/call', {
+      name: 'preview_screenshot',
+      arguments: { path: '/visit', device: 'desktop' },
+    }))) as any
+    expect(plain.result.isError).toBe(false)
+    expect(shotHtml).toContain('Come and see the dogs.')
+    expect(shotHtml).toContain('The live footer stays')
+    expect(shotHtml).not.toContain('The draft footer is ready')
+    expect(shotHtml).not.toContain('href="/adopt"')
   })
 })

@@ -60,12 +60,24 @@ async function renderPreviewPage(input: Parameters<typeof renderPageHtml>[0]) {
   }
 }
 
-export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc } = {}) {
+/** Draft pages and site parts from one change, laid over the last release so the preview matches a publish of that change. */
+export interface ChangePreviewOverlay {
+  pages: Record<string, { versionId: string; path: string }>
+  siteParts: Record<string, string>
+}
+
+export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc; overlay?: ChangePreviewOverlay } = {}) {
   const doc: PageDoc = migratePageDoc(raw, ctx.registry)
   const manifest = structuredClone(currentRelease(ctx)?.manifest ?? EMPTY_MANIFEST)
+  // A change is published together. Its other page drafts count as live, and its draft header, footer, banner and menus replace the published ones.
+  if (opts.overlay) {
+    for (const [id, entry] of Object.entries(opts.overlay.pages)) manifest.pages[id] = { versionId: entry.versionId, path: entry.path }
+    for (const [id, versionId] of Object.entries(opts.overlay.siteParts)) manifest.siteParts[id] = versionId
+  }
   const path = opts.path || '/preview'
   const pageId = opts.pageId || 'pg_preview'
   // The page itself counts as live here, so links to it and "you are here" in menus work as they will.
+  // The document drawn is the draft passed in, the same as a preview that is not part of a change.
   manifest.pages[pageId] = { versionId: 'ver_preview', path }
   const site = loadSiteRenderContext(ctx, manifest)
   // A page draft keeps the published brand (the release). A brand photograph passes the unpublished brand.
