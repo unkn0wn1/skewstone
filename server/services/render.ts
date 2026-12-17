@@ -249,6 +249,7 @@ export function publicUrl(origin: string | null, path: string): string {
 }
 
 function applyTitlePattern(pattern: string, page: string, site: string): string {
+  if (page.trim() === site.trim()) return site
   return pattern.replaceAll('{page}', page).replaceAll('{site}', site)
 }
 
