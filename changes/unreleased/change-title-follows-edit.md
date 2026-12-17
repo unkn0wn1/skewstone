@@ -1,0 +1,1 @@
+- **A change takes the title of the latest edit.** Continuing an open change no longer leaves the title it was born with.

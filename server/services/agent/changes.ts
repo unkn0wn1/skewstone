@@ -327,6 +327,12 @@ export function runInChangeAs<T>(ctx: ServiceCtx, author: ChangeAuthor, input: {
     const result = fn(handle)
     if (!handle.targetList.length) throw new AppError('no_matches', 'Nothing was changed.')
     handle.save()
+    // A later edit on the same open change replaces the title it was born with. Otherwise "Create page: Visiting"
+    // stays after the Hero, the text and the search title (Spencer, 17 Dec 2026).
+    if (input.changeId) {
+      const title = input.title.slice(0, 120)
+      if (title && title !== handle.row.title) handle.row = handle.updateRow({ title })
+    }
     audit(ctx, author.actor, 'agent.change.edited', { type: 'agent_change', id: row.id }, { targets: handle.targetList.map((t) => ({ type: t.type, id: t.id, actions: t.actions })) })
     return { change: handle.row, result }
   })
