@@ -1,0 +1,1 @@
+- **An operator's token follows that person.** Issuing one no longer pins it to the site you happen to be standing on. A named site list still narrows it. A token for anyone else still defaults to this site.

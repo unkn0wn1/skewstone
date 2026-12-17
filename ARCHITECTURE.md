@@ -97,7 +97,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0043](docs/decisions/0043-access-roles-and-tokens.md).
 
-**Today.** The role of the person is the allow rule, implemented as `can()` scattered through services. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen, and may only be narrowed. Preview links are read-only, on a separate host, pinned, off by default, and follow the same role checks. `authorise()` decides `edit_site_part` (ADR 0052). The other operations are not on it yet. There is no promotion pause.
+**Today.** The role of the person is the allow rule, implemented as `can()` scattered through services. A token is that person, lives in `install.db`, expires in 90 days unless "never" was chosen, and may only be narrowed. Preview links are read-only, at `/s/<secret>` on the builder host, pinned, off by default, and follow the same role checks. `authorise()` decides `edit_site_part` (ADR 0052). The other operations are not on it yet. There is no promotion pause.
 
 **Target.** `authorise()` inside `invoke()` is the one decision (0042, plan PR 4). The pause when an owner becomes an operator is the ADR 0036 step after plan PR 10.
 

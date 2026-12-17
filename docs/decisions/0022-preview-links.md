@@ -1,6 +1,6 @@
 # 0022: Preview links: read-only draft links for people without a builder sign-in
 
-- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!"). **Amended** 12 Dec 2026: D3 superseded by [0030](0030-preview-links-role-parity.md). **Amended** 17 Dec 2026: D1's separate hostname is to be replaced; the code still serves the old host.
+- **Status:** Accepted (Spencer, 3 Dec 2026: "I will go with all of your recommendations!"). **Amended** 12 Dec 2026: D3 superseded by [0030](0030-preview-links-role-parity.md). **Amended** 17 Dec 2026: D1 withdrawn. A 43-character `/s/<secret>` is served on the builder host.
 - **Date:** 2026-12-03
 - **Touches:** [0007](0007-single-site-install.md) (Cloudflare Access in front of the builder), [0018](0018-agent-gateway.md) (tokens), [0030](0030-preview-links-role-parity.md), [15-security.md](../15-security.md#preview-links).
 
@@ -11,12 +11,10 @@ or a partner charity could only see a draft if they got an account or a screensh
 
 ## Decision
 
-A builder user can make a **preview link**: `https://<preview host>/s/<link>`. It is read only and shows the draft as
+A builder user can make a **preview link**: `https://<builder host>/s/<secret>`. It is read only and shows the draft as
 the publish renderer will draw it.
 
-- **D1: a separate hostname.** Links are served from their own host with no Access in front. nginx passes only `/s/`
-  there, strips cookies and credentials, and marks the request. The page never shares an origin with the builder, so
-  it can never use a builder cookie or call the admin API. The builder host refuses `/s/`.
+- **D1: a separate hostname.** ~~Links are served from their own host with no Access in front. The builder host refuses `/s/`.~~ **Withdrawn 17 December 2026.** A 43-character `/s/<secret>` is served on the builder host. That request drops `Cookie`, `Authorization` and `Cf-Access-Jwt-Assertion`, and hides `Set-Cookie`. A shorter `/s/<slug>/` is a normal builder page.
 - **D2: pinned.** Making a link seals the draft head, and the link stores those version ids. Later edits never show
   through an old link. The banner says when a newer draft exists.
 - **D3: people only.** ~~Agent tokens and the assistant cannot make, list or end links.~~ **Superseded by [0030](0030-preview-links-role-parity.md):** any principal with the role may create, list and revoke through the same ops.
@@ -27,7 +25,7 @@ the publish renderer will draw it.
 - **D5: who can share.** Whoever can edit the page (publisher and up). Agent changes: admins only, as their previews
   already were.
 - **Off by default.** An admin turns it on in Settings, Security. `SITEBUILDER_PREVIEW_LINKS=0` switches it off
-  whatever the setting says. Links also need `SITEBUILDER_PREVIEW_ORIGIN` and `PREVIEW_HOST`.
+  whatever the setting says. A new link uses `SITEBUILDER_ORIGIN` unless `SITEBUILDER_PREVIEW_ORIGIN` is set.
 
 Only the SHA-256 of the 32-byte secret is stored; the link is shown once. Views are counted and the first is audited.
 No visitor addresses are stored.
@@ -38,8 +36,7 @@ D3 is withdrawn. Preview-link tools are ordinary registry ops authorized by role
 
 ## Consequences
 
-- Production needs a DNS name (or tunnel route) for the preview host with **no** Cloudflare Access policy. That is an
-  operator step, separate from the code.
+- The builder host serves the link. A second DNS name is not required. `PREVIEW_HOST` only names the old preview server block, which can stay unused.
 - Anyone who has a link can copy what it shows. The design limits how far and how long a link works; it cannot stop the
   person it was sent to from passing on what they saw.
 - Embedded forms and videos are placeholders in a preview, and analytics never load, so a preview can't take a real

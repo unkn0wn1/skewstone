@@ -177,7 +177,7 @@ If the person later wants the page offline or gone, use unpublish_page or delete
 5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.
 6. create_pages with ALL the pages in order (parents before children, linking children with parent_ref). Give each page menu: { label } if it belongs in the menu. Maximum 12 pages per call. For a bigger site, build in several changes by area. It is all or nothing: if it fails, nothing was created; read the message, which names the page, fix it and send the whole list again.
 7. To adjust a page you just made, use the edit tools with the SAME change_id, so it stays one change. Do not start a second change for the same build.
-8. preview_change. Give the person the preview link (change.draft_preview_url) and tell them: the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
+8. preview_change. It shows what will differ. change.draft_preview_url opens that change in the builder and needs their sign-in. It is not a preview link. To share the draft with no sign-in, create_preview_link. Tell them the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
 If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.`,
@@ -392,12 +392,12 @@ THE LOOP
 2. Schemas: list_ops names what you may call. describe_op opens one. load_tools opens at most 8, only the names this task will call. Then call_tool, or the tool by name if your client listed it. Do not load a whole group.
 3. Find: search_content (words), find_links (links, including buttons, menus, header and footer), list_pages / get_page (pages), get_site_part (header, footer, menu, banner). When an edit is "everywhere", pass expected_matches as the count you found.
 4. Edit: edit_text, remove_link, replace_link, insert_rich_text, edit_component, set_block_css, add_component, remove_component, move_component, set_page_details, create_page, create_pages, remove_menu_item, add_menu_item, rename_menu_item, set_menu_item_tile, set_banner, set_header, set_footer. These make DRAFTS and return a change. set_block_css needs the same right as editing the section. Site-wide CSS is edit_brand. Everything else a person can do is in the Manage-the-site tools (describe_op for that tool). Optional before publish: run_checks (findings) and preview_screenshot (a photograph of the draft) with that change_id.
-5. preview_change: what will differ, and whether a deny rule refuses it (goes_live or refused). Give the person change.draft_preview_url or change.draft_preview_path when the reply has one.
+5. preview_change: what will differ, and whether a deny rule refuses it (goes_live or refused). change.draft_preview_url opens the change in the builder and needs their sign-in. It is not a preview link.
 6. Decide: publish_change (live now, as the person you act for), or discard_change. To share a draft with someone who has no builder login, create_preview_link after preview_links_status shows it is on. A page needs preview.share (publisher and above). An agent change needs settings.manage (an admin).
 7. Confirm: get_change. Tell the person what happened, which pages, and the change id. undo_change if wrong.
 
 EDIT REPLIES
-An edit tool returns change in brief (id, status, preview link, one summary line per page or part), if_you_publish (would it go live now, and why), problems_to_fix (only when there are some), result (what this call did) and next_steps. get_change and preview_change return the full change with text_changes and section_changes.
+An edit tool returns change in brief (id, status, the signed-in change screen, one summary line per page or part), if_you_publish (would it go live now, and why), problems_to_fix (only when there are some), result (what this call did) and next_steps. get_change and preview_change return the full change with text_changes and section_changes.
 "Who" says which tokens may call the tool. "Rule action" is the action a deny rule can refuse. describe_op.undo is draft (this loop), snapshot (a live write), or exempt (it cannot be undone).
 
 GROUND RULES

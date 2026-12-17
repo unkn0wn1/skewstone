@@ -127,8 +127,25 @@ function toolError(error: AppError) {
   return { content: [{ type: 'text', text: errorText(error) }], structuredContent: { error: body }, isError: true as const }
 }
 
+/** MCP image block. A client that can see pictures shows it; the text reply stays for one that cannot. */
+function imageBlock(image: { mime?: unknown; data?: unknown }) {
+  if (image.mime !== 'image/webp' || typeof image.data !== 'string' || !image.data) return null
+  return { type: 'image' as const, data: image.data, mimeType: 'image/webp' }
+}
+
 function toolBody(result: unknown) {
-  return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }], structuredContent: result, isError: false as const }
+  const list = result && typeof result === 'object' && Array.isArray((result as { images?: unknown }).images)
+    ? (result as { images: unknown[] }).images
+    : []
+  const images = list.flatMap((item) => {
+    const block = imageBlock(item && typeof item === 'object' ? item as { mime?: unknown; data?: unknown } : {})
+    return block ? [block] : []
+  })
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }, ...images],
+    structuredContent: result,
+    isError: false as const,
+  }
 }
 
 function toolResult(ctx: ServiceCtx, agent: SignedInAgent, params: Record<string, unknown>) {

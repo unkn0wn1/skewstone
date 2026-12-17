@@ -19,4 +19,4 @@ Undo (ADR 0029): `create_preview_link` is snapshot (undo revokes the link); `rev
 
 - MCP and `/agent/v1` expose the same tools the builder already called through `invoke`.
 - A token cannot share more than its owner's role; a publisher token still cannot share an agent change.
-- ADR 0022 D1 (separate host), D2 (pinned), D4 (expiry) and D5 (who can share by role) stand.
+- ADR 0022 D1 (separate host) was withdrawn on 17 December 2026. D2 (pinned), D4 (expiry) and D5 (who can share by role) stand.

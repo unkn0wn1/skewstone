@@ -103,7 +103,7 @@ export function createPreviewLink(ctx: ServiceCtx, actor: ActingAs, input: Creat
   if (!canShareSubject(actor, input.subject.type)) throw forbidden(input.subject.type === 'change' ? 'Only admins can share an agent change.' : "You can't share this page.")
   if (!previewLinksEnabled(ctx)) throw new AppError('invalid_state', 'Preview links are switched off. An admin can turn them on in Settings.')
   const origin = previewOrigin()
-  if (!origin) throw new AppError('not_set_up', 'Preview links need a preview address (SITEBUILDER_PREVIEW_ORIGIN) set on the server.')
+  if (!origin) throw new AppError('not_set_up', 'Preview links need a builder address (SITEBUILDER_ORIGIN) set on the server.')
   const days = input.days ?? PREVIEW_LINK_DEFAULT_DAYS
   if (!Number.isInteger(days) || days < 1 || days > PREVIEW_LINK_MAX_DAYS) {
     throw new AppError('validation_failed', `A link can last from 1 to ${PREVIEW_LINK_MAX_DAYS} days.`, [{ path: 'days', message: 'Out of range.' }])

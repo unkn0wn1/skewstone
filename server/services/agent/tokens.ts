@@ -223,16 +223,21 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
   const install = installOf(ctx)
   const ownerUserId = input.ownerUserId ?? actor.id
   const caller = callingToken(ctx, actor)
-  // The maker of a token for someone else sees its secret, so it is limited to sites where the maker may act as them
-  // (this one unless named). A token minting a token stays inside its own sites.
-  let siteIds = input.siteIds !== undefined ? input.siteIds : ownerUserId !== actor.id ? [ctx.siteId] : (caller?.siteIds ?? null)
+  const owner = ownerUserId !== actor.id ? identityOf(install, ownerUserId) : undefined
+  const ownerIsOperator = owner?.platform_operator === 1
+  // A token for someone else is limited to this site: the maker sees the secret. An operator's token follows that
+  // person instead. The builder has no install-wide screen, so the site you are standing on is not a choice, and
+  // only an operator can mint for an operator. A named list still narrows. A token minting a token stays inside its own sites.
+  let siteIds = input.siteIds !== undefined ? input.siteIds : ownerUserId !== actor.id && !ownerIsOperator ? [ctx.siteId] : (caller?.siteIds ?? null)
   if (ownerUserId !== actor.id) {
-    const owner = identityOf(install, ownerUserId)
     if (!owner || owner.status !== 'active') throw new AppError('validation_failed', 'The token owner must be an active person.', [{ path: 'ownerUserId', message: 'Not an active person.' }])
-    if (!siteIds) throw new AppError('validation_failed', 'A token made for someone else is limited to named sites. Leave the sites out for this site only.', [{ path: 'siteIds', message: 'Name the sites.' }])
+    if (!siteIds && !ownerIsOperator) throw new AppError('validation_failed', 'A token made for someone else is limited to named sites. Leave the sites out for this site only.', [{ path: 'siteIds', message: 'Name the sites.' }])
   }
   if (siteIds) siteIds = checkSiteList(install, ownerUserId, siteIds)
-  if (ownerUserId !== actor.id) requireOverReach(ctx, actor, ownerUserId, siteIds!, true)
+  if (ownerUserId !== actor.id) {
+    if (siteIds) requireOverReach(ctx, actor, ownerUserId, siteIds, true)
+    else requireCanActAs(ctx, actor, { id: ownerUserId })
+  }
   requireCallerCovers(ctx, actor, siteIds)
   // A minted token is never wider than the one that made it: same or narrower access, the caller's deny rules and
   // address list carried over, and it expires no later than the caller does.

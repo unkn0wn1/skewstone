@@ -35,6 +35,7 @@ import { unpublishPage } from '../publish'
 import { checksFor, summariseDiff } from '../reviews'
 import { publishPage, publishSitePart } from '../publish-now'
 import { editSitePart, readSitePartDoc, requireSitePart, sitePartChecks } from '../site-parts'
+import { changeScreenPath } from './change-screen'
 import { assertCanPublish, recordViolation, takeCall } from './limits'
 import { queueWebhook } from './webhook'
 import type { Principal } from './principal'
@@ -327,6 +328,12 @@ export function runInChangeAs<T>(ctx: ServiceCtx, author: ChangeAuthor, input: {
     const result = fn(handle)
     if (!handle.targetList.length) throw new AppError('no_matches', 'Nothing was changed.')
     handle.save()
+    // A later edit on the same open change replaces the title it was born with. Otherwise "Create page: Visiting"
+    // stays after the Hero, the text and the search title (Spencer, 17 Dec 2026).
+    if (input.changeId) {
+      const title = input.title.slice(0, 120)
+      if (title && title !== handle.row.title) handle.row = handle.updateRow({ title })
+    }
     audit(ctx, author.actor, 'agent.change.edited', { type: 'agent_change', id: row.id }, { targets: handle.targetList.map((t) => ({ type: t.type, id: t.id, actions: t.actions })) })
     return { change: handle.row, result }
   })
@@ -524,11 +531,11 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
     })
     const token = author.token
     if (token) {
-      notify(ctx, [row.ownerUserId, ...usersWithRoles(ctx, ['admin'])], 'agent_change', `Agent "${token.name}" published: ${row.title}. Change id ${row.id}.`, { type: 'agent_change', id: row.id }, emailBody(row, ev, `Agent "${token.name}" published a change${opts.adminActor ? ' (undo by an admin)' : ''}. To take it back, ask the agent to run undo_change on ${row.id}, or open Settings > Agents > Changes in the builder and press Undo (${(process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')}/settings/agents/changes/${row.id})`))
+      notify(ctx, [row.ownerUserId, ...usersWithRoles(ctx, ['admin'])], 'agent_change', `Agent "${token.name}" published: ${row.title}. Change id ${row.id}.`, { type: 'agent_change', id: row.id }, emailBody(row, ev, `Agent "${token.name}" published a change${opts.adminActor ? ' (undo by an admin)' : ''}. To take it back, ask the agent to run undo_change on ${row.id}, or open Settings > Agents > Changes in the builder and press Undo (${(process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')}${changeScreenPath(ctx, row.id)})`))
       queueWebhook(ctx, 'published', () => ({
         text: `Agent "${token.name}" published: ${row.title}${opts.adminActor ? ' (undo by an admin)' : ''}. Change ${row.id}.`,
         token: { id: token.id, name: token.name },
-        change: { id: row.id, title: row.title, status: 'publishing', preview_path: `/settings/agents/changes/${row.id}` },
+        change: { id: row.id, title: row.title, status: 'publishing', preview_path: changeScreenPath(ctx, row.id) },
         details: { rules: ev.decision.ruleIds, pages: ev.targets.length },
       }))
     }

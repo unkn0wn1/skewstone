@@ -407,11 +407,11 @@ Group: content. Kind: read. REST: `GET /agent/v1/preview-screenshot`.
 ```text
 Photograph a draft page (desktop, mobile, or chosen widths). Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.
 Use when: After you change a draft, to spot empty sections, overflow or awkward order before publish.
-Not when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.
+Not when: You want check findings: use run_checks. You want a link someone can open with no sign-in: use create_preview_link. draft_preview_url is the signed-in change screen.
 First: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
+Returns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, data as base64 WebP, optional path). The MCP reply also carries each picture as an image, so you can see the page. With change_id: also `change_id`.
 Example: {"change_id":"chg_01K","device":"desktop"}
 ```
 
@@ -2096,7 +2096,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Whether preview links are on. Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.
+Whether preview links are on. Feature flag, server kill switch, and whether a link address is set (SITEBUILDER_ORIGIN, or SITEBUILDER_PREVIEW_ORIGIN when that is set).
 Use when: Before create_preview_link.
 Not when: You already know sharing is on.
 Effect: Nothing changes. Safe to call at any time.
@@ -4656,7 +4656,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.
 6. create_pages with ALL the pages in order (parents before children, linking children with parent_ref). Give each page menu: { label } if it belongs in the menu. Maximum 12 pages per call. For a bigger site, build in several changes by area. It is all or nothing: if it fails, nothing was created; read the message, which names the page, fix it and send the whole list again.
 7. To adjust a page you just made, use the edit tools with the SAME change_id, so it stays one change. Do not start a second change for the same build.
-8. preview_change. Give the person the preview link (change.draft_preview_url) and tell them: the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
+8. preview_change. It shows what will differ. change.draft_preview_url opens that change in the builder and needs their sign-in. It is not a preview link. To share the draft with no sign-in, create_preview_link. Tell them the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
 If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.

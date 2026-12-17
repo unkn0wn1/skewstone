@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { auditEvents } from '../../server/db/schema'
+import { changeScreenPath } from '../../server/services/agent/change-screen'
 import { listOpsFor } from '../../server/services/agent/discovery'
 import { guiPrincipal, invoke, OPERATIONS } from '../../server/services/agent/operations'
 import { authenticateAgent, createAgentToken } from '../../server/services/agent/tokens'
@@ -100,6 +101,11 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
     const agent = authenticateAgent(A, secret, null)
     expect(listOpsFor(agent, OPERATIONS).ops.map((o) => o.name)).not.toContain('create_site')
     expect(await code(() => callOperation(A, agent, 'create_site', { name: 'Lighthouse', reason: REASON }))).toBe('rule_denied')
+  })
+
+  it('the change screen names the site, except on site #1', () => {
+    expect(changeScreenPath(A, 'chg_1')).toBe('/settings/agents/changes/chg_1')
+    expect(changeScreenPath(B, 'chg_1')).toBe('/s/harbour/settings/agents/changes/chg_1')
   })
 })
 
