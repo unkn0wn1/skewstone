@@ -135,7 +135,7 @@ through an agent token. The same two operations back Brand and Design and the ne
 not return pages or file bytes. A `get_site_kit` reply, look or pages, stays under 20 KB. The page bodies are most of
 that. The pictures are not in it.
 
-`get_site_kit` takes `key` and `part`. `look` returns payloads for `edit_brand`, `set_header`, `set_footer` and
+`get_site_kit` takes `key` and `part`. `part` is required on every call, including the one that fills in `media_ids`, and it must be exactly `look` or `pages`. Leaving it out fails validation. `look` returns payloads for `edit_brand`, `set_header`, `set_footer` and
 `set_component_style` (one entry per type that has defaults). `pages` returns `create_pages` batches, plus `create_embed`
 entries the pages still need. `page_key` limits that to one page. The reply does not include the picture files.
 

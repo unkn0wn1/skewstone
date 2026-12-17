@@ -227,7 +227,7 @@ export const OPERATIONS: Operation[] = [
     runGui: (ctx, principal, input) => getSiteKit(ctx, principal.actor, input),
     doc: {
       summary: 'Read one kit as payloads for the existing write ops.',
-      what: 'part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.',
+      what: 'part is required on every call and must be exactly "look" or "pages". Omitting it fails validation. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.',
       useWhen: ['The person has chosen a kit from list_site_kits.', 'import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.'],
       dontUseWhen: ['You have not listed the kits yet.', 'You want one new page with no kit: create_page.', 'You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.'],
       before: ['list_site_kits for the key.', 'import_kit_media with the uploads keys, then call again with media_ids.', 'create_embed for each embeds entry, then call again with embed_ids.'],

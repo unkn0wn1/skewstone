@@ -55,7 +55,7 @@ A theme is a Nuxt layer that provides tokens and can override block renderers. C
 
 ## Public default theme
 
-The public look is one style sheet in `shared/theme-css.ts`. Brand colours are the ten inputs below. `themeCssFromTokens` replaces the whole `:root` block, so derived values follow the brand. Rules use `var()` and `color-mix`. Filled buttons (`.btn`, `.cta-btn`) use `--accent` with `--accent-ink` text, and the hover fill is `--accent-strong`. `--decor` and `--highlight` are decoration: the quote rule, the selected-tier shadow, focus rings, the footer gold line, and the warm donate and call-to-action bands. They are not fills behind light text. `--accent-ink` is the text colour on `--accent`, `--urgent` and `--celebrate`. The Donate button does not pulse, and the theme sheets contain no `@keyframes`.
+The public look is one style sheet in `shared/theme-css.ts`. Brand colours are the ten inputs below. `themeCssFromTokens` replaces the whole `:root` block, so derived values follow the brand. Rules use `var()` and `color-mix`. Filled buttons (`.btn`, `.cta-btn`) use `--accent` with `--accent-ink` text, and the hover fill is `--accent-strong`. `--decor` and `--highlight` are decoration: the quote rule, the selected-tier shadow, focus rings, the footer gold line, and the warm donate and call-to-action bands. They are not fills behind light text. `--accent-ink` is the text colour on `--accent`, `--urgent` and `--celebrate`. The Donate button does not pulse, and the theme sheets contain no `@keyframes`. Author CSS may use `@keyframes`, `animation` and `transition`. Put that motion inside `@media (prefers-reduced-motion: no-preference)`, keep the focus outline, and do not hide content until an animation or a script runs.
 
 ### Brand inputs
 
@@ -74,7 +74,21 @@ The public look is one style sheet in `shared/theme-css.ts`. Brand colours are t
 
 ### Hosted fonts
 
-The brand pack's `fonts.hosted` turns on self-hosted families from a short curated list (`shared/fonts.ts`): `source-serif-4` (serif), `inter` and `atkinson-hyperlegible` (sans). All three may be on. More than two is a warning (the first page is slower), not a block. Each is the Latin subset in regular and bold, WOFF2, under the SIL Open Font License (files and licences in `assets/fonts`). The theme CSS gets `@font-face` rules with `font-display: swap` pointing at `/fonts/<file>`, every release that uses them gets the files in `/fonts/`, and the builder serves the same files for previews. Nothing loads from a third party, so `font-src 'self'` is enough. Name the family in `fonts.body` or `fonts.heading` (each font's `stack` is a ready value with fallbacks), for example `{ "heading": "\"Source Serif 4\", Georgia, serif", "hosted": ["source-serif-4"] }`. Without `hosted`, nothing changes. Site-wide custom CSS may also load an uploaded WOFF2 with `@font-face` when every `src` is `/media/med_<id>.woff2`. Section CSS cannot.
+The brand pack's `fonts.hosted` turns on self-hosted families from `shared/fonts.ts`: `source-serif-4` and `fraunces` (serif), `inter`, `atkinson-hyperlegible`, `manrope` and `space-grotesk` (sans). A site may load any three. More than two is a warning (the first page is slower), not a block. A fourth is refused. Each is the Latin subset in regular and bold, WOFF2, under the SIL Open Font License (files and licences in `assets/fonts`). The theme CSS gets `@font-face` rules with `font-display: swap` pointing at `/fonts/<file>`, every release that uses them gets the files in `/fonts/`, and the builder serves the same files for previews. Nothing loads from a third party, so `font-src 'self'` is enough. Name the family in `fonts.body` or `fonts.heading` (each font's `stack` is a ready value with fallbacks), for example `{ "heading": "\"Source Serif 4\", Georgia, serif", "hosted": ["source-serif-4"] }`. Without `hosted`, nothing changes.
+
+A face that is not on that list is an uploaded WOFF2. `upload_media` stores the file (the same limit as a document). The organisation is responsible for the licence. Site-wide `customCss` then loads it, and only there:
+
+```css
+@font-face {
+  font-family: "Name";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/media/med_<id>.woff2);
+}
+```
+
+Every `src` `url()` must match `/media/med_<id>.woff2`, where `<id>` is 26 characters from `0-9` and `A-Z` (`FONT_MEDIA_URL` in `shared/media-files.ts`). A remote address, a `/fonts/` path, a data URL or any other media file is rejected. Section, plugin and type CSS cannot use `@font-face`. Use `font-display: swap` so text stays visible while the file loads. Name the family in `fonts.body` or `fonts.heading`.
 
 ### Derived properties
 

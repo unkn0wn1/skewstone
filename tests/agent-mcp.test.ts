@@ -12,7 +12,7 @@ import { authenticateAgent, createAgentToken } from '../server/services/agent/to
 import { ERROR_CATALOG, OPERATIONS, inputJsonSchema, onSurface, operationAnnotations, toolDescription } from '../server/services/agent/operations'
 import { defaultBrandDoc } from '../shared/brand'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT } from '../shared/fonts'
-import { SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../shared/css/limits'
+import { SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../shared/css/limits'
 import { brandPacks } from '../server/db/schema'
 import { SIGNUP, callOperation, world } from './agent-helpers'
 
@@ -284,7 +284,7 @@ describe('process is hinted to the AI, never enforced', () => {
     expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     // Today's size.
-    expect(guide.length).toBe(6_996)
+    expect(guide.length).toBe(7_698)
     expect(guide).toContain('Do not use a plugin for the header')
     const catalogue = designLayoutCatalogue()
     expect(guide).toContain(catalogue)
@@ -305,8 +305,11 @@ describe('process is hinted to the AI, never enforced', () => {
     }
     for (const key of HOSTED_FONT_KEYS) expect(guide, key).toContain(key)
     expect(guide).toContain(String(HOSTED_FONT_LIMIT))
-    expect(guide).toContain(String(SITE_CSS_MAX_BYTES))
-    expect(guide).toContain(String(STYLE_MAX_BYTES))
+    expect(guide).toContain(SITE_CSS_MAX_BYTES.toLocaleString('en-GB'))
+    expect(guide).toContain(STYLE_MAX_BYTES.toLocaleString('en-GB'))
+    expect(guide).toContain(SECTION_CSS_MAX_BYTES.toLocaleString('en-GB'))
+    expect(guide).toContain('prefers-reduced-motion: no-preference')
+    expect(guide).toContain('/media/med_<id>.woff2')
     expect(guide).not.toMatch(/list_site_kits|get_site_kit/)
     const look = RECIPES.find((r) => r.id === 'build-a-site')!
     expect(look.steps).toContain('LOOK.')
