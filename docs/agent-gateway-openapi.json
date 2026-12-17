@@ -631,8 +631,8 @@
     "/preview-screenshot": {
       "get": {
         "operationId": "preview_screenshot",
-        "summary": "Render a schematic preview image of a draft (desktop/mobile or chosen widths).",
-        "description": "Render a schematic preview image of a draft (desktop/mobile or chosen widths). Returns WebP wireframe image(s) of the draft page (or page type / brand in chat). Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page; the real Chromium renderer is not used yet.\nUse when: After you change a draft, to spot empty sections, overflow or awkward order before publish.\nNot when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.\nFirst: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.\nExample: {\"change_id\":\"chg_01K\",\"device\":\"desktop\"}",
+        "summary": "Photograph a draft page (desktop, mobile, or chosen widths).",
+        "description": "Photograph a draft page (desktop, mobile, or chosen widths). Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.\nUse when: After you change a draft, to spot empty sections, overflow or awkward order before publish.\nNot when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.\nFirst: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.\nExample: {\"change_id\":\"chg_01K\",\"device\":\"desktop\"}",
         "tags": [
           "Read"
         ],
@@ -643,7 +643,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.",
+            "description": "`kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.",
             "content": {
               "application/json": {
                 "schema": {

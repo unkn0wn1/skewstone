@@ -3,12 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { aiMessages, templates } from '../server/db/schema'
 import { AppError } from '../server/services/errors'
 import { runTool, startAiSession } from '../server/services/ai'
 import { approveCrop, uploadMedia } from '../server/services/media'
 import { createPage, getPage } from '../server/services/pages'
+import { setPreviewCamera } from '../server/services/preview-camera'
 import { setup, IMG } from './helpers'
 
 async function photo(width: number, height: number) {
@@ -138,7 +139,19 @@ describe('request_upload and crop_media', () => {
 })
 
 describe('preview_screenshot', () => {
-  it('returns schematic webp images at desktop and mobile widths, without a model', async () => {
+  let shotHtml = ''
+  beforeEach(() => {
+    shotHtml = ''
+    setPreviewCamera(async (html, width) => {
+      shotHtml = html
+      const raw = Buffer.alloc(width * 8 * 3)
+      for (let i = 0; i < raw.length; i++) raw[i] = (i * 17) % 251
+      return sharp(raw, { raw: { width, height: 8, channels: 3 } }).png().toBuffer()
+    })
+  })
+  afterEach(() => setPreviewCamera(null))
+
+  it('photographs the rendered draft at desktop and mobile widths, without a model', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sb-preview-'))
     const s = setup()
     const ctx = { ...s.ctx, filesDir: dir }
@@ -150,7 +163,10 @@ describe('preview_screenshot', () => {
     expect(res.ok).toBe(true)
     if (!res.ok) return
     const result = res.result as { kind: string; images: { width: number; height: number; mime: string; bytes: number; path: string }[] }
-    expect(result.kind).toBe('schematic')
+    expect(result.kind).toBe('render')
+    expect(shotHtml).toContain('Winter appeal')
+    expect(shotHtml).toContain('Keep them warm')
+    expect(shotHtml).not.toContain('schematic preview')
     expect(result.images.map((i) => i.width)).toEqual([1280, 390])
     for (const image of result.images) {
       expect(image.mime).toBe('image/webp')
@@ -174,6 +190,7 @@ describe('preview_screenshot', () => {
     if (!res.ok) return
     const result = res.result as { images: { width: number }[] }
     expect(result.images.map((i) => i.width)).toEqual([768])
+    expect(shotHtml).toContain('Key:')
     expect(await runTool(ctx, s.admin, session.id, 'create_draft', { title: 'Nope' })).toMatchObject({ ok: false })
     await expect(runTool(ctx, s.editor, session.id, 'preview_screenshot', {})).rejects.toThrow(/wasn't found/)
   })

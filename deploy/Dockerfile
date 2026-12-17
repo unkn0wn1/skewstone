@@ -20,6 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
   && mkdir -p /var/lib/sitebuilder \
   && chown node:node /var/lib/sitebuilder
 COPY --from=deps /app/node_modules ./node_modules
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx playwright install --with-deps chromium \
+  && chmod -R a+rX /ms-playwright
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/package.json ./
 COPY --from=build /app/scripts ./scripts

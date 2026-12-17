@@ -2,8 +2,10 @@
 import { BUTTON_ROW_CSS, CARD_LAYOUT_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, LOGO_CLOUD_CSS, PICKER_CSS, PRICING_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THEME_CSS, THERMOMETER_CSS, TIMELINE_CSS } from '#shared/theme-css'
 
 export const CANVAS_SCOPE = 'sb-canvas'
+// :where() adds no specificity. A section rule of the same weight still wins when it comes later.
+export const CANVAS_SCOPE_SELECTOR = `:where(.${CANVAS_SCOPE})`
 
-export function scopeThemeCss(css: string = THEME_CSS, scope = `.${CANVAS_SCOPE}`): string {
+export function scopeThemeCss(css: string = THEME_CSS, scope = CANVAS_SCOPE_SELECTOR): string {
   const out: string[] = []
   for (const line of css.split('\n')) {
     const trimmed = line.trim()

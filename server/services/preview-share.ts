@@ -1,5 +1,5 @@
 // The public side of preview links (G12 step B; docs/15-security.md#preview-links).
-// Served only on the separate preview host, which nginx limits to /s/ and which never sees a builder cookie.
+// A 43-character /s/<secret> is answered on the builder host and on the preview host. nginx never sends a builder cookie.
 //   /s/<secret>              the shared draft page (?page=<id> for another page in the same link)
 //   /s/<secret>/m/<file>     a photo, only if this link's pages use it
 //   /s/<secret>/a/<name>.js  the header, hero and thermometer scripts (our own, static)

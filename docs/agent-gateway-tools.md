@@ -48,7 +48,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_ops`](#list_ops) | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | [`describe_op`](#describe_op) | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | [`run_checks`](#run_checks) | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |
-| [`preview_screenshot`](#preview_screenshot) | content | read | `GET /agent/v1/preview-screenshot` | Render a schematic preview image of a draft (desktop/mobile or chosen widths). |
+| [`preview_screenshot`](#preview_screenshot) | content | read | `GET /agent/v1/preview-screenshot` | Photograph a draft page (desktop, mobile, or chosen widths). |
 | [`list_pages`](#list_pages) | content | read | `GET /agent/v1/pages` | List the pages of the site, with their address, type and state. |
 | [`get_page`](#get_page) | content | read | `GET /agent/v1/page` | Read one page: every section with its id, text, rich text as markdown and links. |
 | [`get_site_part`](#get_site_part) | content | read | `GET /agent/v1/site-part` | Read the header, footer, a menu, or the banner. |
@@ -387,7 +387,7 @@ Example: {"change_id":"chg_01K"}
 
 ## preview_screenshot
 
-**Render a schematic preview image of a draft (desktop/mobile or chosen widths).**
+**Photograph a draft page (desktop, mobile, or chosen widths).**
 
 Group: content. Kind: read. REST: `GET /agent/v1/preview-screenshot`.
 
@@ -405,13 +405,13 @@ Group: content. Kind: read. REST: `GET /agent/v1/preview-screenshot`.
 ### Description sent to the AI
 
 ```text
-Render a schematic preview image of a draft (desktop/mobile or chosen widths). Returns WebP wireframe image(s) of the draft page (or page type / brand in chat). Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page; the real Chromium renderer is not used yet.
+Photograph a draft page (desktop, mobile, or chosen widths). Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.
 Use when: After you change a draft, to spot empty sections, overflow or awkward order before publish.
 Not when: You want check findings: use run_checks. You want a human live preview link: use preview_change's draft_preview_url.
 First: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `kind` (schematic), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
+Returns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
 Example: {"change_id":"chg_01K","device":"desktop"}
 ```
 

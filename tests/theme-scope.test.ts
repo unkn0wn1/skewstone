@@ -24,8 +24,8 @@ describe('theme canvas scope', () => {
     const shaped = themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, { ...DEFAULT_BRAND_SHAPE, headings: 'caps', images: 'framed' })
     expect(shaped).not.toContain('@keyframes')
     expect(unscopedRuleLines(scopeThemeCss(shaped))).toEqual([])
-    expect(scopeThemeCss(shaped)).toContain('.sb-canvas h1')
-    expect(scopeThemeCss(shaped)).toContain('.sb-canvas .split img')
+    expect(scopeThemeCss(shaped)).toContain(':where(.sb-canvas) h1')
+    expect(scopeThemeCss(shaped)).toContain(':where(.sb-canvas) .split img')
   })
 
   it('scopes the carousel sheet, with no keyframes', () => {
@@ -43,7 +43,7 @@ describe('theme canvas scope', () => {
     const scoped = scopedThermometerCss()
     expect(scoped).toBe(scopeThemeCss(THERMOMETER_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .th')
+    expect(scoped).toContain(':where(.sb-canvas) .th')
   })
 
   it('scopes the gift picker sheet, with no keyframes', () => {
@@ -51,7 +51,7 @@ describe('theme canvas scope', () => {
     const scoped = scopedPickerCss()
     expect(scoped).toBe(scopeThemeCss(PICKER_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .ga')
+    expect(scoped).toContain(':where(.sb-canvas) .ga')
   })
 
   it('scopes the donate preview and section rhythm sheets, with no keyframes', () => {
@@ -63,9 +63,9 @@ describe('theme canvas scope', () => {
     expect(rhythm).toBe(scopeThemeCss(RHYTHM_CSS))
     expect(unscopedRuleLines(donate)).toEqual([])
     expect(unscopedRuleLines(rhythm)).toEqual([])
-    expect(donate).toContain('.sb-canvas .donate-preview')
-    expect(rhythm).toContain('.sb-canvas .bg-card')
-    expect(rhythm).toContain('.sb-canvas .bg-warm')
+    expect(donate).toContain(':where(.sb-canvas) .donate-preview')
+    expect(rhythm).toContain(':where(.sb-canvas) .bg-card')
+    expect(rhythm).toContain(':where(.sb-canvas) .bg-warm')
   })
 
   it('scopes the logo cloud sheet, with no keyframes', () => {
@@ -73,7 +73,7 @@ describe('theme canvas scope', () => {
     const scoped = scopedLogoCloudCss()
     expect(scoped).toBe(scopeThemeCss(LOGO_CLOUD_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .logo-cloud a')
+    expect(scoped).toContain(':where(.sb-canvas) .logo-cloud a')
   })
 
   it('scopes the button group sheet, with no keyframes', () => {
@@ -81,7 +81,7 @@ describe('theme canvas scope', () => {
     const scoped = scopedButtonRowCss()
     expect(scoped).toBe(scopeThemeCss(BUTTON_ROW_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .btn-row')
+    expect(scoped).toContain(':where(.sb-canvas) .btn-row')
   })
 
   it('scopes the contact details sheet, with no keyframes', () => {
@@ -89,8 +89,8 @@ describe('theme canvas scope', () => {
     const scoped = scopedContactCss()
     expect(scoped).toBe(scopeThemeCss(CONTACT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .contact address')
-    expect(scoped).toContain('.sb-canvas table.hours td')
+    expect(scoped).toContain(':where(.sb-canvas) .contact address')
+    expect(scoped).toContain(':where(.sb-canvas) table.hours td')
   })
 
   it('scopes the primitive sheet, with no keyframes', () => {
@@ -98,8 +98,8 @@ describe('theme canvas scope', () => {
     const scoped = scopedPrimitivesCss()
     expect(scoped).toBe(scopeThemeCss(SK_PRIMITIVES_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .sk-c2')
-    expect(scoped).toContain('.sb-canvas .btn-link')
+    expect(scoped).toContain(':where(.sb-canvas) .sk-c2')
+    expect(scoped).toContain(':where(.sb-canvas) .btn-link')
   })
 
   it('scopes the dark section sheet, with no keyframes', () => {
@@ -109,8 +109,8 @@ describe('theme canvas scope', () => {
     const scoped = scopedDarkSectionCss(css)
     expect(scoped).toBe(scopeThemeCss(css))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .bg-dark')
-    expect(scoped).toContain('.sb-canvas :where(.bg-dark) a')
+    expect(scoped).toContain(':where(.sb-canvas) .bg-dark')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.bg-dark) a')
     const custom = darkSectionCss({ ...DEFAULT_THEME_TOKENS, ink: '#112233', paper: '#fefefe' })
     expect(unscopedRuleLines(scopeThemeCss(custom))).toEqual([])
     expect(custom).toContain('--paper:#112233')
@@ -122,8 +122,8 @@ describe('theme canvas scope', () => {
     const scoped = scopedCardLayoutCss()
     expect(scoped).toBe(scopeThemeCss(CARD_LAYOUT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas :where(.cards-plain)')
-    expect(scoped).toContain('.sb-canvas .card-label')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.cards-plain)')
+    expect(scoped).toContain(':where(.sb-canvas) .card-label')
   })
 
   it('scopes the text and image sheet, with no keyframes', () => {
@@ -132,10 +132,10 @@ describe('theme canvas scope', () => {
     const scoped = scopedTextImageStyleCss()
     expect(scoped).toBe(scopeThemeCss(TEXT_IMAGE_STYLE_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .split-open')
-    expect(scoped).toContain('.sb-canvas .split-bleed')
-    expect(scoped).toContain('.sb-canvas .split-overlap')
-    expect(scoped).toContain('.sb-canvas :where(.split-open) .split picture')
+    expect(scoped).toContain(':where(.sb-canvas) .split-open')
+    expect(scoped).toContain(':where(.sb-canvas) .split-bleed')
+    expect(scoped).toContain(':where(.sb-canvas) .split-overlap')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.split-open) .split picture')
   })
 
   it('scopes the pricing sheet, with no keyframes', () => {
@@ -144,9 +144,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedPricingCss()
     expect(scoped).toBe(scopeThemeCss(PRICING_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .price')
-    expect(scoped).toContain('.sb-canvas :where(.price-list) h3::after')
-    expect(scoped).toContain('.sb-canvas .price-four')
+    expect(scoped).toContain(':where(.sb-canvas) .price')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.price-list) h3::after')
+    expect(scoped).toContain(':where(.sb-canvas) .price-four')
   })
 
   it('scopes the numbers layout sheet, with no keyframes', () => {
@@ -154,9 +154,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedStatsLayoutCss()
     expect(scoped).toBe(scopeThemeCss(STATS_LAYOUT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .stats-open')
-    expect(scoped).toContain('.sb-canvas .stats-band')
-    expect(scoped).toContain('.sb-canvas :where(.stats-open) div.stats-rule')
+    expect(scoped).toContain(':where(.sb-canvas) .stats-open')
+    expect(scoped).toContain(':where(.sb-canvas) .stats-band')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.stats-open) div.stats-rule')
   })
 
   it('scopes the timeline sheet, with no keyframes', () => {
@@ -165,9 +165,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedTimelineCss()
     expect(scoped).toBe(scopeThemeCss(TIMELINE_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .timeline')
-    expect(scoped).toContain('.sb-canvas .timeline-mark')
-    expect(scoped).toContain('.sb-canvas :where(.timeline-line) :where(.timeline) > li')
+    expect(scoped).toContain(':where(.sb-canvas) .timeline')
+    expect(scoped).toContain(':where(.sb-canvas) .timeline-mark')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.timeline-line) :where(.timeline) > li')
   })
 
   it('scopes the questions-and-answers columns sheet, with no keyframes', () => {
@@ -176,9 +176,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedFaqColumnsCss()
     expect(scoped).toBe(scopeThemeCss(FAQ_COLUMNS_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .faq-columns')
-    expect(scoped).toContain('.sb-canvas :where(.faq-columns) dt')
-    expect(scoped).toContain('.sb-canvas :where(.faq-columns) dd')
+    expect(scoped).toContain(':where(.sb-canvas) .faq-columns')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.faq-columns) dt')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.faq-columns) dd')
   })
 
   it('scopes the call to action layout sheet, with no keyframes', () => {
@@ -187,10 +187,10 @@ describe('theme canvas scope', () => {
     const scoped = scopedCtaLayoutCss()
     expect(scoped).toBe(scopeThemeCss(CTA_LAYOUT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .cta-open')
-    expect(scoped).toContain('.sb-canvas .cta-panel')
-    expect(scoped).toContain('.sb-canvas :where(.cta-open) .btn')
-    expect(scoped).toContain('.sb-canvas :where(.cta-panel) h2')
+    expect(scoped).toContain(':where(.sb-canvas) .cta-open')
+    expect(scoped).toContain(':where(.sb-canvas) .cta-panel')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.cta-open) .btn')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.cta-panel) h2')
   })
 
   it('scopes the hero layout sheet, with no keyframes', () => {
@@ -198,8 +198,8 @@ describe('theme canvas scope', () => {
     const scoped = scopedHeroLayoutCss()
     expect(scoped).toBe(scopeThemeCss(HERO_LAYOUT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .hero-split')
-    expect(scoped).toContain('.sb-canvas :where(.hero-text)')
+    expect(scoped).toContain(':where(.sb-canvas) .hero-split')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.hero-text)')
   })
 
   it('scopes the team sheet, with no keyframes', () => {
@@ -207,9 +207,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedTeamCss()
     expect(scoped).toBe(scopeThemeCss(TEAM_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .team')
-    expect(scoped).toContain('.sb-canvas :where(.team-list)')
-    expect(scoped).toContain('.sb-canvas .team-names')
+    expect(scoped).toContain(':where(.sb-canvas) .team')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.team-list)')
+    expect(scoped).toContain(':where(.sb-canvas) .team-names')
   })
 
   it('scopes the divider and spacer sheet, with no keyframes', () => {
@@ -217,9 +217,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedSpaceCss()
     expect(scoped).toBe(scopeThemeCss(SPACE_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .divider hr')
-    expect(scoped).toContain('.sb-canvas .sp-l')
-    expect(scoped).toContain('.sb-canvas .spacer')
+    expect(scoped).toContain(':where(.sb-canvas) .divider hr')
+    expect(scoped).toContain(':where(.sb-canvas) .sp-l')
+    expect(scoped).toContain(':where(.sb-canvas) .spacer')
   })
 
   it('scopes the testimonials sheet, with no keyframes', () => {
@@ -227,9 +227,9 @@ describe('theme canvas scope', () => {
     const scoped = scopedTestimonialsCss()
     expect(scoped).toBe(scopeThemeCss(TESTIMONIALS_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .quotes')
-    expect(scoped).toContain('.sb-canvas .quotes-feature')
-    expect(scoped).toContain('.sb-canvas .quotes-strip')
+    expect(scoped).toContain(':where(.sb-canvas) .quotes')
+    expect(scoped).toContain(':where(.sb-canvas) .quotes-feature')
+    expect(scoped).toContain(':where(.sb-canvas) .quotes-strip')
   })
 
   it('scopes the gallery layout sheet, with no keyframes', () => {
@@ -237,10 +237,10 @@ describe('theme canvas scope', () => {
     const scoped = scopedGalleryLayoutCss()
     expect(scoped).toBe(scopeThemeCss(GALLERY_LAYOUT_CSS))
     expect(unscopedRuleLines(scoped)).toEqual([])
-    expect(scoped).toContain('.sb-canvas .gallery-open')
-    expect(scoped).toContain('.sb-canvas .gallery-mosaic')
-    expect(scoped).toContain('.sb-canvas :where(.gallery-open)')
-    expect(scoped).toContain('.sb-canvas .gallery-columns picture')
-    expect(scoped).toContain('.sb-canvas .gallery-columns img')
+    expect(scoped).toContain(':where(.sb-canvas) .gallery-open')
+    expect(scoped).toContain(':where(.sb-canvas) .gallery-mosaic')
+    expect(scoped).toContain(':where(.sb-canvas) :where(.gallery-open)')
+    expect(scoped).toContain(':where(.sb-canvas) .gallery-columns picture')
+    expect(scoped).toContain(':where(.sb-canvas) .gallery-columns img')
   })
 })

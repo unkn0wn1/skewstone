@@ -1,0 +1,1 @@
+- **Section CSS wins in the editor canvas.** The canvas scopes its extra sheets with `:where(.sb-canvas)` and inserts them before the page stylesheet, so a section's own background is no longer covered by the warm or card fill.

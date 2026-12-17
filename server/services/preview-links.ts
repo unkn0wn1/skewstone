@@ -39,9 +39,17 @@ export function previewLinksStatus(ctx: ServiceCtx): { enabled: boolean; serverO
   return { enabled: previewLinksEnabled(ctx), serverOff: process.env.SITEBUILDER_PREVIEW_LINKS === '0', configured: !!previewOrigin() }
 }
 
-/** Where links point, e.g. https://preview.example.org. A separate host from the builder (design D1). */
+/**
+ * Where a new link points. SITEBUILDER_PREVIEW_ORIGIN wins when it is set.
+ * Otherwise the builder's own origin (SITEBUILDER_ORIGIN), because /s/<secret>
+ * is served on that host. Null only when neither is a usable address.
+ */
 export function previewOrigin(): string | null {
-  const raw = (process.env.SITEBUILDER_PREVIEW_ORIGIN ?? '').trim().replace(/\/+$/, '')
+  return originFrom('SITEBUILDER_PREVIEW_ORIGIN') ?? originFrom('SITEBUILDER_ORIGIN')
+}
+
+function originFrom(name: string): string | null {
+  const raw = (process.env[name] ?? '').trim().replace(/\/+$/, '')
   if (!raw) return null
   try {
     const url = new URL(raw)
