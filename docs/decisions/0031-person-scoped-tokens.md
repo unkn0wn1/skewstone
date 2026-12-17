@@ -99,6 +99,14 @@ Every path that opens a site file links it to its `install.db` (`linkInstall`). 
 - The gate 7 test in ADR 0025 changes meaning. A token for A is still refused at B when the person has no membership on B, or when the token is pinned. A person on both sites can use one token on both.
 - Breaking for clients: `list_tokens` on a multisite install can show tokens made on other sites, and a person's new token reaches all their sites unless narrowed.
 
+## Update 17 December 2026: the site list is visible, and creating a site does not widen a token
+
+`get_site`'s `you.site_scope`, and `sitebuilder://you` (the same JSON), says `{ all_sites: true }` when the token follows its owner, or `{ all_sites: false, sites: [{ id, slug, name }] }` when `siteIds` is set. `list_sites` is still the owner's switcher list, not a cut of it. Each entry adds `this_token_can_use`. The builder's own list is unchanged.
+
+`create_site` does not add the new site to the token that created it. The result's `note` and `next_steps` say whether this token can use it. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it. The 403 for a site outside the list says the same. An unscoped token can use the new site at once.
+
+Settings → Agents shows each token's reach ("All your sites", or the site names) and says, before minting, which sites the new token will reach. The same screen can narrow that list, and can widen your own token to every site you can open, through the existing `update_token` / `updateAgentToken` path. It does not send `siteIds: null` for a token you do not own, so someone else's token keeps a named list on this screen.
+
 ## Delivery
 
 1. Remove the last token-only gate (done in #180).

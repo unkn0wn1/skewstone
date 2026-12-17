@@ -5,6 +5,7 @@ import { AppError } from '../server/services/errors'
 import { applyPageOps, createPage, getPage, readDoc, requirePage, restoreVersion } from '../server/services/pages'
 import { authenticateAgent } from '../server/services/agent/tokens'
 import { createSitePart, editSitePart, requireSitePart } from '../server/services/site-parts'
+import { defaultSitePartDoc } from '../shared/site-parts'
 import { richTextToMarkdown } from '../shared/agent/content'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { IMG } from './helpers'
@@ -21,7 +22,7 @@ describe('reading', () => {
     const w = await world()
     const r = call(w, 'get_site', {})
     expect(r.site.name).toBe('Test charity')
-    expect(r.you).toMatchObject({ token_name: 'Claude at 3am', access: 'draft', acting_for_user_id: w.admin.id })
+    expect(r.you).toMatchObject({ token_name: 'Claude at 3am', access: 'draft', acting_for_user_id: w.admin.id, site_scope: { all_sites: true } })
     expect(r.you.always_allow).toBeUndefined()
     expect(r.you.can_publish_by_yourself).toBeUndefined()
     expect(r.start_here).toContain('sitebuilder://guide/overview')
@@ -205,6 +206,33 @@ describe('sections, details, pages, menus and banner', () => {
     const rm = call(w, 'remove_component', { path: '/events', block_id: quote.id, change_id: add.change.id, reason: REASON })
     expect(rm.result.sections_now.map((s: any) => s.type)).toEqual(['Hero', 'RichText'])
     expect(await code(() => call(w, 'add_component', { path: '/events', type: 'NoSuchType', props: {}, reason: REASON }))).toBe('validation_failed')
+  })
+
+  it('keeps a one-page title, and names the scope once a change covers more than one page or part', async () => {
+    const w = await world()
+    const first = call(w, 'set_page_details', { path: '/events', seo_description: 'Winter events.', reason: REASON })
+    expect(first.change.title).toBe('Change details of Events')
+    const again = call(w, 'set_page_details', { path: '/events', seo_description: 'Events this winter.', change_id: first.change.id, reason: REASON })
+    expect(again.change.title).toBe('Change details of Events')
+    const titles = ['Contact', 'About', 'Visit', 'Give']
+    let changeId = first.change.id
+    for (const title of titles) {
+      const page = createPage(w.ctx, w.editor, { title, template: 'standard', slug: title.toLowerCase() }).page
+      changeId = call(w, 'set_page_details', { page_id: page.id, seo_description: `${title} for search.`, change_id: changeId, reason: REASON }).change.id
+    }
+    expect(call(w, 'get_change', { change_id: changeId }).change.title).toBe('Change details of 5 pages')
+    const headerId = createSitePart(w.ctx, 'header', 'header', 'Header')
+    editSitePart(w.ctx, w.admin, headerId, 0, { ...(defaultSitePartDoc('header') as object), cta: null } as never)
+    publishSitePart(w.ctx, w.admin, headerId)
+    const footerId = createSitePart(w.ctx, 'footer', 'footer', 'Footer')
+    publishSitePart(w.ctx, w.admin, footerId)
+    await drain(w)
+    const header = call(w, 'set_header', { over_hero: true, change_id: changeId, reason: REASON })
+    expect(header.change.title).toBe('Change 5 pages and 1 site part')
+    const parts = call(w, 'set_header', { over_hero: false, reason: REASON })
+    expect(parts.change.title).toMatch(/^Change the header/)
+    const footer = call(w, 'set_footer', { appearance: 'dark', change_id: parts.change.id, reason: REASON })
+    expect(footer.change.title).toBe('Change 2 site parts')
   })
 
   it('changes title, search description and address', async () => {

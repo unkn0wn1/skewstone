@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { AppError } from '../server/services/errors'
+import { assertCanPublish, takeCall } from '../server/services/agent/limits'
 import { eq } from 'drizzle-orm'
 import { agentCalls, agentTokens, auditEvents, media, reviews } from '../server/db/schema'
 import { ERROR_CATALOG } from '../server/services/agent/operations'
@@ -231,6 +233,68 @@ describe('limits', () => {
     expect(e).toBe('rate_limited')
     w.clock.advance(61_000)
     call(w, 'set_banner', { message: 'three', reason: REASON }, t.agent)
+  })
+
+  it('waits until the oldest counted call leaves the window', async () => {
+    const w = await world()
+    const token = addToken(w, { name: 'Slow', access: 'draft', limits: { readPerMinute: 1, writePerMinute: 2, publishPerHour: 1, publishPerDay: 30 } }).agent.token
+    takeCall(w.ctx, token, 'write')
+    w.clock.advance(20_000)
+    takeCall(w.ctx, token, 'write')
+    w.clock.advance(15_000)
+    try {
+      takeCall(w.ctx, token, 'write')
+      expect.unreachable()
+    } catch (e) {
+      expect(e).toBeInstanceOf(AppError)
+      const err = e as AppError
+      expect(err.code).toBe('rate_limited')
+      expect(err.extra).toMatchObject({ retryAfterSeconds: 25 })
+      expect(err.message).toContain('Wait 25 seconds')
+    }
+    w.clock.advance(25_000 + 1)
+    takeCall(w.ctx, token, 'write')
+
+    takeCall(w.ctx, token, 'read')
+    w.clock.advance(59_900)
+    try {
+      takeCall(w.ctx, token, 'read')
+      expect.unreachable()
+    } catch (e) {
+      expect((e as AppError).extra).toMatchObject({ retryAfterSeconds: 1 })
+      expect((e as AppError).message).toContain('Wait 1 second')
+    }
+  })
+
+  it('waits out the publish window that is full, without counting a refused publish', async () => {
+    const w = await world()
+    const hourly = addToken(w, { name: 'Hourly', access: 'draft', limits: { publishPerHour: 1, publishPerDay: 30 } }).agent.token
+    takeCall(w.ctx, hourly, 'publish')
+    w.clock.advance(11 * 60_000)
+    try {
+      assertCanPublish(w.ctx, hourly)
+      expect.unreachable()
+    } catch (e) {
+      expect(e).toBeInstanceOf(AppError)
+      const err = e as AppError
+      expect(err.extra).toMatchObject({ retryAfterSeconds: 2940 })
+      expect(err.message).toContain('Wait 2940 seconds')
+      expect(err.message).toContain('1 publishes an hour')
+    }
+    expect(() => takeCall(w.ctx, hourly, 'publish')).toThrow(/Wait 2940 seconds/)
+    expect(w.ctx.db.select().from(agentCalls).all().filter((c) => c.tokenId === hourly.id && c.kind === 'publish')).toHaveLength(1)
+
+    const daily = addToken(w, { name: 'Daily', access: 'draft', limits: { publishPerHour: 600, publishPerDay: 1 } }).agent.token
+    takeCall(w.ctx, daily, 'publish')
+    w.clock.advance(2 * 3600_000)
+    try {
+      assertCanPublish(w.ctx, daily)
+      expect.unreachable()
+    } catch (e) {
+      expect((e as AppError).extra).toMatchObject({ retryAfterSeconds: 22 * 3600 })
+      expect((e as AppError).message).toContain(`Wait ${22 * 3600} seconds`)
+      expect((e as AppError).message).toContain('1 publishes a day')
+    }
   })
 
   it('limits publishes per hour', async () => {

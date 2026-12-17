@@ -20,7 +20,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { readSettings } from '../../../shared/settings'
 import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
-import { installOf } from '../install-db'
+import { installOf, maybeInstallOf } from '../install-db'
 import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
 
@@ -306,7 +306,10 @@ export function requireAgentToken(ctx: ServiceCtx, id: string): AgentTokenRow {
 
 export function listAgentTokens(ctx: ServiceCtx, actor: ActingAs) {
   requireManager(actor)
-  return tokensOnSite(installOf(ctx), ctx.siteId).map((t) => tokenSummary(t, ctx.now()))
+  return tokensOnSite(installOf(ctx), ctx.siteId).map((t) => {
+    const scope = tokenSiteScope(ctx, t)
+    return { ...tokenSummary(t, ctx.now()), sites: scope.all_sites ? null : scope.sites }
+  })
 }
 
 export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, raw: TokenPatch) {
@@ -436,6 +439,31 @@ export function ipAllowed(ip: string | null, list: string[] | null | undefined):
   })
 }
 
+export type TokenSiteScope =
+  | { all_sites: true }
+  | { all_sites: false; sites: { id: string; slug: string; name: string }[] }
+
+/** What the owner does when this token cannot use a site. A token never edits its own site list. */
+export const TOKEN_SITE_SCOPE_FIX = 'The owner can add this site to the token in Settings → Agents, or mint a token for it.'
+
+/** What `you.site_scope` tells an agent: every site the owner can open, or this token's list with names. */
+export function tokenSiteScope(ctx: ServiceCtx, token: Pick<AgentTokenRow, 'siteIds'>): TokenSiteScope {
+  if (token.siteIds === null) return { all_sites: true }
+  const install = maybeInstallOf(ctx)
+  const names = new Map<string, { slug: string; name: string }>()
+  if (install && token.siteIds.length) {
+    const rows = install.prepare(`SELECT id, slug, name FROM sites WHERE id IN (${token.siteIds.map(() => '?').join(',')})`).all(...token.siteIds) as { id: string; slug: string; name: string }[]
+    for (const row of rows) names.set(row.id, { slug: row.slug, name: row.name })
+  }
+  return {
+    all_sites: false,
+    sites: token.siteIds.map((id) => {
+      const row = names.get(id)
+      return { id, slug: row?.slug ?? '', name: row?.name ?? '' }
+    }),
+  }
+}
+
 export interface SignedInAgent {
   token: AgentTokenRow
   actor: ActingAs
@@ -454,7 +482,7 @@ export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: st
   // Revoked and expired are the same refusal: one message, one 401. decideTokenExpiry is the expiry half.
   if (token.status === 'revoked' || decideTokenExpiry(ctx.now(), token.expiresAt).expired) throw new AppError('unauthenticated', INVALID)
   if (!ipAllowed(ip, token.ipAllow)) throw new AppError('forbidden', 'This token cannot be used from this address.')
-  if (!usableOn(token, ctx.siteId)) throw new AppError('forbidden', 'This token is limited to other sites. Use it on one of them, or ask for this site to be added.')
+  if (!usableOn(token, ctx.siteId)) throw new AppError('forbidden', `This token is limited to other sites. It cannot work here. ${TOKEN_SITE_SCOPE_FIX}`)
   if (agentsPaused(ctx)) throw new AppError('agent_paused', 'An admin has paused all agent access to this site.')
   if (token.status === 'paused') throw new AppError('agent_paused', token.pausedReason ?? 'This token is paused. Ask the site owner to resume it.')
   const owner = identityOf(install, token.ownerUserId)

@@ -34,7 +34,7 @@
       "get": {
         "operationId": "get_site",
         "summary": "Start here: the site, and what this token may do (its owner's access).",
-        "description": "Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.\nUse when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.\nNot when: You already called it in this conversation and nothing has changed.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.\nExample: {}",
+        "description": "Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, which sites this token may use (you.site_scope: all of the owner's sites, or the list with id, slug and name), a good-practice reminder, design (the draft look), and what each action name means.\nUse when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.\nNot when: You already called it in this conversation and nothing has changed.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `site`, `you` (access, the person you act for, deny rules, rate limits, site_scope), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`. `you.site_scope` is `{ all_sites: true }` or `{ all_sites: false, sites: [{ id, slug, name }] }`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -45,7 +45,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.",
+            "description": "`site`, `you` (access, the person you act for, deny rules, rate limits, site_scope), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`. `you.site_scope` is `{ all_sites: true }` or `{ all_sites: false, sites: [{ id, slug, name }] }`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9134,8 +9134,8 @@
     "/manage/sites": {
       "get": {
         "operationId": "list_sites",
-        "summary": "List the sites your owner can open, with their role on each.",
-        "description": "List the sites your owner can open, with their role on each. The builder's site switcher list: every site for an operator. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp.\nUse when: The person asks which sites they have, or about another site.\nNot when: This site's addresses (list_domains).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `sites` (id, slug, name, role, legacy).\nExample: {}",
+        "summary": "List the sites your owner can open, with their role on each and whether this token can use it.",
+        "description": "List the sites your owner can open, with their role on each and whether this token can use it. The builder's site switcher list: every site for an operator, including sites this token is not allowed to use. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp. this_token_can_use is false when the token's site list leaves that site out. The builder's own list has no such flag.\nUse when: The person asks which sites they have, or about another site. Before connecting to another site, to see whether this token can use it.\nNot when: This site's addresses (list_domains). Which sites this token may use, as a short list: get_site you.site_scope.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `sites` (id, slug, name, role, legacy, this_token_can_use).\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -9146,7 +9146,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`sites` (id, slug, name, role, legacy).",
+            "description": "`sites` (id, slug, name, role, legacy, this_token_can_use).",
             "content": {
               "application/json": {
                 "schema": {
@@ -9189,7 +9189,7 @@
       "post": {
         "operationId": "create_site",
         "summary": "Operator only: create a new site, empty or from a kit.",
-        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
+        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -9200,7 +9200,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.",
+            "description": "`siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11297,7 +11297,7 @@
       "get": {
         "operationId": "list_tokens",
         "summary": "List the agent tokens: name, access, rules, status. Never the secrets.",
-        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).\nExample: {}",
+        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -11308,7 +11308,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).",
+            "description": "`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17406,7 +17406,7 @@
               },
               "retryAfterSeconds": {
                 "type": "integer",
-                "description": "For rate_limited: how long to wait."
+                "description": "For rate_limited: seconds until the oldest counted call leaves the window, at least 1. The message names the same number."
               }
             },
             "additionalProperties": true

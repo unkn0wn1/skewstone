@@ -1172,7 +1172,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
     const b = await connectAt(kateSecret, 'harbour')
     try {
       const listed = (await b.client.callTool({ name: 'list_sites', arguments: {} })).structuredContent as { sites: unknown[] }
-      expect(listed.sites).toEqual(kateSites)
+      expect(listed.sites).toEqual(kateSites.map((site) => ({ ...(site as Record<string, unknown>), this_token_can_use: true })))
     } finally {
       await b.close()
     }

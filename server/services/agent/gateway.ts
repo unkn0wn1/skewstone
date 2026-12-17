@@ -64,7 +64,7 @@ import {
   type ChangeRow,
 } from './changes'
 import { changeScreenPath } from './change-screen'
-import { DEFAULT_LIMITS, effectiveLimits, tokenRules, type SignedInAgent } from './tokens'
+import { DEFAULT_LIMITS, effectiveLimits, tokenRules, tokenSiteScope, type SignedInAgent } from './tokens'
 
 type In<S extends z.ZodType> = z.infer<S>
 import type * as S from './schemas'
@@ -314,6 +314,7 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
       owner_is_operator: agent.actor.isOperator,
       ...updateAreas(agent),
       expires_at: token.expiresAt,
+      site_scope: tokenSiteScope(ctx, token),
       rules: rules.map((r) => ({ id: r.id, label: r.label, result: r.result, actions: r.actions, targets: r.targets })),
       rate_limits: effectiveLimits(token),
     },

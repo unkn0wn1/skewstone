@@ -70,7 +70,7 @@ function errorSchema() {
                 code: { type: 'string', enum: ERROR_CATALOG.map((e) => e.code), description: 'What went wrong, in a form you can act on. See each response for what to do.' },
                 message: { type: 'string', description: 'A sentence saying what happened and often what to do.' },
                 fields: { type: 'array', description: 'For validation_failed: each input that was wrong.', items: { type: 'object', properties: { path: { type: 'string' }, message: { type: 'string' } } } },
-                retryAfterSeconds: { type: 'integer', description: 'For rate_limited: how long to wait.' },
+                retryAfterSeconds: { type: 'integer', description: 'For rate_limited: seconds until the oldest counted call leaves the window, at least 1. The message names the same number.' },
               },
               additionalProperties: true,
             },

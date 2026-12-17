@@ -33,7 +33,7 @@ ESSENTIALS (if your client shortened these instructions, read the resource siteb
 
 export const SERVER_INSTRUCTIONS = `${SERVER_INSTRUCTIONS_ESSENTIALS}
 
-This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there. Do not assume it.
+This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there and this_token_can_use. get_site you.site_scope is every site your owner can open, or the list this token may use (id, slug, name). Do not assume a site you can see is one this token can use.
 get_site.site_voice and sitebuilder://site-voice say how to write the site's published words. They never change what the token may do.
 Three blocked attempts (rule_denied or forbidden) in ten minutes pause your token. There is no approval step.
 Read sitebuilder://guide/overview once for the edit reply, the loop and the recipes. Errors: sitebuilder://guide/errors. Ids in examples are placeholders.`
@@ -313,7 +313,7 @@ Then preview_change and publish per sitebuilder://recipe/publish-or-ask. Menu an
 4. Tell the person plainly, in this shape: "I could not do X because Y. What I did instead: Z (nothing / a draft, change id C). To do X, someone with access needs to Q."
 5. Meanings:
    - rule_denied: the site owner set a rule against this kind of change for this token. A deny rule with actions "*" also refuses manage tools, including update_soul. They can change the rule.
-   - forbidden: the token is read-only, the address is not allowed, the token is limited to other sites, or its owner has no access on this site.
+   - forbidden: the token is read-only, the address is not allowed, the token is limited to other sites (the owner adds this site in Settings → Agents, or mints a token for it), or its owner has no access on this site.
    - agent_paused: the token or all agents are paused. An admin resumes it.
    - unauthenticated: the token is wrong, expired or revoked. The owner must make a new one.
 6. Never ask the person to paste a token or password into the chat.`,
@@ -407,7 +407,7 @@ GROUND RULES
 ${ZERO_DOUBT_RULES.map((r) => `- ${r}`).join('\n')}
 
 WORDS
-- change: one or more edits saved together, with an id like chg_.... Everything in a change is published together.
+- change: one or more edits saved together, with an id like chg_.... Everything in a change is published together. While it is one page or one site part, its title follows the latest edit. Once it spans more than one, the title names the scope, for example "Change details of 5 pages".
 - draft: saved, not live. live: visible to visitors.
 - deny rule: the owner's way of narrowing a token: a kind of change it may not make.
 - good practice: suggestions, not rules. For high-stakes management calls (who can get in, secrets, deleting, rolling back) say what you will do and let the person confirm.

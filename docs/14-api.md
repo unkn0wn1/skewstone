@@ -36,7 +36,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | 404 | `not_found` | No such thing on this site |
 | 409 | `conflict` | Someone else changed the same thing since `baseRevision` (body includes `current` and `conflicts`) |
 | 409 | `invalid_state` | For example publishing while a publish is already in flight |
-| 429 | `rate_limited` | Too many attempts (sign-in, the two-factor code, AI messages) |
+| 429 | `rate_limited` | Too many attempts (sign-in, the two-factor code, AI messages). An agent token also sends `retryAfterSeconds`: seconds until the oldest counted call leaves the window (a minute, an hour or a day), rounded up, at least 1. The message names the same number |
 | 500 | `internal` | Something broke. A reference id is included and logged |
 
 ## Endpoints (v1)
@@ -69,6 +69,8 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `DELETE /agent/tokens/:id` | Admin, or the token's person | Revoke a token. The person can always revoke their own; an admin needs management rights on every site it reaches |
 | `GET /sites` | Signed in | The sites the person can switch to (all of them for a platform operator); empty without multisite. The same op as MCP `list_sites` |
 | `POST /sites` | Platform operator | Create a site: `{ name, slug?, kit?, content? }`. `kit` is `riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`. `riverside` and `lumenvale` are the public-demo keys. `content` defaults to true; false applies the look only (brand, site parts and per-type defaults) and leaves out menus that would point at a page. The creator becomes its first admin. This is also the Settings, Sites screen and MCP `create_site` for an operator's token. An unknown kit is `validation_failed` and the message lists the keys. Answers `not_set_up` unless multisite is on |
+
+On MCP, `list_sites` adds `this_token_can_use` to each site, and `get_site` puts the token's reach on `you.site_scope` (every site the owner can open, or the list with id, slug and name). The builder's own list has neither. MCP `create_site` adds `this_token_can_use`, `note` and `next_steps`: creating a site does not add it to a limited token, and the note says the owner can add it in Settings → Agents or mint a token for it. The builder's own answer has none of those.
 
 ### Pages
 
