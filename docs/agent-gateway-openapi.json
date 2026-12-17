@@ -11297,7 +11297,7 @@
       "get": {
         "operationId": "list_tokens",
         "summary": "List the agent tokens: name, access, rules, status. Never the secrets.",
-        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site.\nExample: {}",
+        "description": "List the agent tokens: name, access, rules, status. Never the secrets. Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.\nUse when: Before changing or revoking a token.\nNot when: You want your own permissions (get_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, ownerIsOperator, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `ownerIsOperator` is whether that person is an operator.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -11308,7 +11308,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site.",
+            "description": "`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, ownerIsOperator, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `ownerIsOperator` is whether that person is an operator.",
             "content": {
               "application/json": {
                 "schema": {

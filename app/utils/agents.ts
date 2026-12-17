@@ -27,6 +27,8 @@ export interface AgentTokenItem {
   /** null: every site the owner can open, including ones they can open later. A list is only those sites. */
   siteIds?: string[] | null
   ownerUserId?: string
+  /** Whether the token's owner is an operator. Another operator may clear this token's site list. */
+  ownerIsOperator?: boolean
   /** Names for siteIds. null when the token is not pinned. */
   sites?: { id: string; slug: string; name: string }[] | null
 }

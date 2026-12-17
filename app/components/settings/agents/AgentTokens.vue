@@ -86,7 +86,7 @@ defineExpose({ reload: load })
         <h2 class="m-0 text-lg font-semibold text-gray-900 dark:text-gray-100">Tokens</h2>
         <FwbButton v-if="mode === 'list'" @click="mode = 'new'; editingId = ''">Make a token</FwbButton>
       </div>
-      <TokenForm v-if="mode === 'new'" class="mb-6" :sites="sites" :viewer-id="user?.id ?? null" :presets="presets" :actions="actions" @saved="formSaved" @cancel="mode = 'list'" />
+      <TokenForm v-if="mode === 'new'" class="mb-6" :sites="sites" :viewer-id="user?.id ?? null" :viewer-is-operator="user?.isOperator === true" :presets="presets" :actions="actions" @saved="formSaved" @cancel="mode = 'list'" />
 
       <p v-if="!tokens.length && mode === 'list'" class="text-sm text-gray-600 dark:text-gray-400">No tokens yet. Make one to let an AI assistant work on this site.</p>
       <ul class="m-0 list-none space-y-3 p-0">
@@ -112,7 +112,7 @@ defineExpose({ reload: load })
             <FwbButton v-else size="sm" color="light" @click="setStatus(t, 'active')">Resume</FwbButton>
             <FwbButton size="sm" color="red" outline @click="revoke(t)">Revoke</FwbButton>
           </div>
-          <TokenForm v-if="editingId === t.id" class="mt-4" :token="t" :sites="sites" :viewer-id="user?.id ?? null" :presets="presets" :actions="actions" @saved="formSaved" @cancel="editingId = ''" />
+          <TokenForm v-if="editingId === t.id" class="mt-4" :token="t" :sites="sites" :viewer-id="user?.id ?? null" :viewer-is-operator="user?.isOperator === true" :presets="presets" :actions="actions" @saved="formSaved" @cancel="editingId = ''" />
         </li>
       </ul>
     </template>

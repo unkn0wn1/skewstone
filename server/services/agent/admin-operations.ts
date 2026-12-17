@@ -720,7 +720,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'List the agent tokens: name, access, rules, status. Never the secrets.',
     what: 'Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.',
     use: 'Before changing or revoking a token.', not: 'You want your own permissions (get_site).',
-    returns: '`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site.', example: {},
+    returns: '`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, ownerIsOperator, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `ownerIsOperator` is whether that person is an operator.', example: {},
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,

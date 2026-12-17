@@ -29,7 +29,7 @@ function token(over: Partial<AgentTokenItem> = {}): AgentTokenItem {
   }
 }
 
-function formOf(current: () => AgentTokenItem | undefined = () => undefined, scope?: () => { forSelf: boolean }) {
+function formOf(current: () => AgentTokenItem | undefined = () => undefined, scope?: () => { allowAllSites: boolean }) {
   const saved = vi.fn()
   const form = useAgentTokenForm(current, saved, scope)
   return { form, saved }
@@ -339,7 +339,7 @@ describe('useAgentTokenForm', () => {
       body: { name: 'One site', access: 'draft', ipAllow: null, expiresInDays: 90, siteIds: ['site_riverside', 'site_harbour'] },
     })
 
-    const pinned = formOf(() => token({ siteIds: ['site_riverside'], ownerUserId: 'usr_me' }), () => ({ forSelf: true }))
+    const pinned = formOf(() => token({ siteIds: ['site_riverside'], ownerUserId: 'usr_me' }), () => ({ allowAllSites: true }))
     expect(pinned.form.allSites.value).toBe(false)
     expect(pinned.form.siteIds.value).toEqual(['site_riverside'])
     pinned.form.allSites.value = true
@@ -350,7 +350,7 @@ describe('useAgentTokenForm', () => {
       body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: null },
     })
 
-    const theirs = formOf(() => token({ siteIds: null, ownerUserId: 'usr_other' }), () => ({ forSelf: false }))
+    const theirs = formOf(() => token({ siteIds: null, ownerUserId: 'usr_other' }), () => ({ allowAllSites: false }))
     expect(theirs.form.allSites.value).toBe(true)
     apiMock.mockResolvedValueOnce({})
     await theirs.form.save()
@@ -365,6 +365,15 @@ describe('useAgentTokenForm', () => {
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
       body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: ['site_harbour'] },
+    })
+
+    const operatorOwned = formOf(() => token({ siteIds: ['site_riverside'], ownerUserId: 'usr_ops', ownerIsOperator: true }), () => ({ allowAllSites: true }))
+    operatorOwned.form.allSites.value = true
+    apiMock.mockResolvedValueOnce({})
+    await operatorOwned.form.save()
+    expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
+      method: 'PATCH',
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: null },
     })
   })
 

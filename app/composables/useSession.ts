@@ -8,6 +8,7 @@ export interface SessionUser {
   name: string
   email: string
   role: Role
+  isOperator?: boolean
 }
 
 export interface SessionSite {

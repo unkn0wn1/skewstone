@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { expirySentence, tokenReachSentence, type AgentTokenItem } from '../../../utils/agents'
 
-const props = defineProps<{ token?: AgentTokenItem; sites?: { id: string; name: string }[]; viewerId?: string | null }>()
+const props = defineProps<{ token?: AgentTokenItem; sites?: { id: string; name: string }[]; viewerId?: string | null; viewerIsOperator?: boolean }>()
 const emit = defineEmits<{ saved: [message: string, secret?: string]; cancel: [] }>()
 
 const editing = computed(() => !!props.token)
 const forSelf = computed(() => !props.token?.ownerUserId || props.token.ownerUserId === props.viewerId)
+// updateAgentToken allows siteIds null for your own token, or for an operator's token when you can act as them.
+const allowAllSites = computed(() => forSelf.value || (props.viewerIsOperator === true && props.token?.ownerIsOperator === true))
 const { name, access, days, never, keepExpiry, ips, allSites, siteIds, busy, error, save } = useAgentTokenForm(
   () => props.token,
   (message, secret) => emit('saved', message, secret),
-  () => ({ forSelf: forSelf.value }),
+  () => ({ allowAllSites: allowAllSites.value }),
 )
 const expiry = computed(() => expirySentence(
   { editing: editing.value, keepExpiry: keepExpiry.value, never: never.value, days: days.value },
@@ -24,7 +26,7 @@ const choices = computed(() => {
 })
 const siteNames = computed(() => siteIds.value.map((id) => choices.value.find((site) => site.id === id)?.name ?? id))
 const siteSentence = computed(() => tokenReachSentence({ allSites: allSites.value, siteNames: siteNames.value, own: forSelf.value }))
-const lockAllSites = computed(() => editing.value && !forSelf.value)
+const lockAllSites = computed(() => editing.value && !allowAllSites.value)
 
 function pickSome() {
   if (!siteIds.value.length) siteIds.value = choices.value.map((site) => site.id)

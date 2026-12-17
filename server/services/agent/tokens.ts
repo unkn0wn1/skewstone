@@ -306,9 +306,10 @@ export function requireAgentToken(ctx: ServiceCtx, id: string): AgentTokenRow {
 
 export function listAgentTokens(ctx: ServiceCtx, actor: ActingAs) {
   requireManager(actor)
-  return tokensOnSite(installOf(ctx), ctx.siteId).map((t) => {
+  const install = installOf(ctx)
+  return tokensOnSite(install, ctx.siteId).map((t) => {
     const scope = tokenSiteScope(ctx, t)
-    return { ...tokenSummary(t, ctx.now()), sites: scope.all_sites ? null : scope.sites }
+    return { ...tokenSummary(t, ctx.now()), sites: scope.all_sites ? null : scope.sites, ownerIsOperator: ownerIsOperator(install, t.ownerUserId) }
   })
 }
 

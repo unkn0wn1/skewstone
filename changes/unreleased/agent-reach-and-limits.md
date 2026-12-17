@@ -1,4 +1,4 @@
 - **The rate-limit wait is the time left in the window.** `retryAfterSeconds` is how long until the oldest counted call drops out, and the message names that number.
 - **A token's site list is visible.** `get_site` `you.site_scope` and each `list_sites` entry say whether this token can use the site. Creating a site does not add it to a limited token; the result says the owner can add it in Settings, Agents, or mint a token for it.
 - **A change that covers more than one page or site part is titled by that scope.** One page or one site part still takes the title of the latest edit.
-- **Settings, Agents shows which sites a token works on.** The form says so before you mint it. You can narrow the list, or widen your own token to all your sites. Someone else's token keeps a named list on this screen.
+- **Settings, Agents shows which sites a token works on.** The form says so before you mint it. You can narrow the list, or widen your own token to all your sites. An operator can clear the list on another operator's token. Any other token keeps a named list on this screen.

@@ -5,7 +5,7 @@ import type { ActionInfo, AgentTokenItem, RulePreset } from '../utils/agents'
 export function useAgentTokenForm(
   token: () => AgentTokenItem | undefined,
   saved: (message: string, secret?: string) => void,
-  scope: () => { forSelf: boolean } = () => ({ forSelf: true }),
+  scope: () => { allowAllSites: boolean } = () => ({ allowAllSites: true }),
 ) {
   const initial = token()
   const name = ref(initial?.name ?? '')
@@ -28,10 +28,10 @@ export function useAgentTokenForm(
 
   function siteFields(current: AgentTokenItem | undefined): Record<string, unknown> | 'empty' {
     if (allSites.value) {
-      // Your own token may follow you (siteIds null). Someone else's token keeps a named list:
-      // this form does not send null for it. An operator clearing another operator's list is a
-      // separate server rule and is not offered here.
-      if (current && !scope().forSelf) return {}
+      // siteIds null follows the owner, including sites they can open later. Your own token may.
+      // Someone else's token may only when the server allows it: the owner is an operator and you
+      // can act as them. Otherwise leave the stored list alone.
+      if (current && !scope().allowAllSites) return {}
       return { siteIds: null }
     }
     if (!siteIds.value.length) return 'empty'
