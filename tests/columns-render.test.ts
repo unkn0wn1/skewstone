@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { chromium } from 'playwright'
@@ -244,7 +245,7 @@ describe('columns render', () => {
     expect(issues.map((issue) => issue.path)).toContain('blocks.0.props.columns.0.blocks.0.props.image')
   })
 
-  it('passes axe and the reading order is the stack', async () => {
+  it.skipIf(!existsSync('/opt/google/chrome/chrome'))('passes axe and the reading order is the stack', async () => {
     const rendered = await render([columns({
       ratio: '1:1',
       stack: [1, 0],

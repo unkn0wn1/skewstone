@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-3QI1eYMdLe32PrQcMpnL9leRHHIK9G1uXNhOaHUC9So='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-ytWLIG9OPz/aV+Xt8J82ZnsjbjY0xvrn/FeoMuwTzkg='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -295,6 +295,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 :where(.hero-open).hero-full{min-height:100vh;min-height:100svh}
 @media (min-width:700px){
   .hero-split{grid-template-columns:1fr 1fr;min-height:min(70vh,36rem)}
+  :where(.hero-split) .hero-copy{max-width:none;padding-inline:max(var(--space),calc((100vw - var(--max)) / 2)) clamp(2rem,4vw,4rem)}
   :where(.hero-split) picture{height:100%;min-height:100%}
   :where(.hero-split) img{height:100%;aspect-ratio:auto}
 }

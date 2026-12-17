@@ -785,6 +785,7 @@ export type HeroLayout = (typeof HERO_LAYOUTS)[number]
 
 /** Split (text beside the photo) and text (no photo) heroes, including their tone bands.
  *  Appended only when a page uses one, so a cover hero stays byte-identical.
+ *  On a wide screen the split copy starts at the page column, as a bleed TextAndImage does.
  *  Selectors stay at (0, 1, 1) or below. A descendant wraps the layout class in :where().
  *  No comma inside :where(), so the canvas scoper can prefix each selector. */
 export const HERO_LAYOUT_CSS = `
@@ -816,6 +817,7 @@ export const HERO_LAYOUT_CSS = `
 :where(.hero-open).hero-full{min-height:100vh;min-height:100svh}
 @media (min-width:700px){
   .hero-split{grid-template-columns:1fr 1fr;min-height:min(70vh,36rem)}
+  :where(.hero-split) .hero-copy{max-width:none;padding-inline:max(var(--space),calc((100vw - var(--max)) / 2)) clamp(2rem,4vw,4rem)}
   :where(.hero-split) picture{height:100%;min-height:100%}
   :where(.hero-split) img{height:100%;aspect-ratio:auto}
 }

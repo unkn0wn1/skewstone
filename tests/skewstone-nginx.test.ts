@@ -11,6 +11,8 @@ import { PERMISSIONS_POLICY } from '../server/services/multisite/edge'
 const DEMO_COOKIE = '0123456789abcdef0123456789abcdef'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
+const HAS_DOCKER = !spawnSync('docker', ['version'], { encoding: 'utf8' }).error
+
 function docker(args: string[]): string {
   const result = spawnSync('docker', args, { encoding: 'utf8' })
   if (result.error) throw result.error
@@ -165,7 +167,7 @@ describe('skewstone nginx', () => {
   // The sb_demo map is a regex. nginx stores that match in $1, so a positional
   // capture in the same try_files is empty and this request 404s. A cookie-less
   // request still returns the golden file, which is why curl and CI never saw it.
-  it('serves a media rendition when the request has a valid sb_demo cookie', async () => {
+  it.skipIf(!HAS_DOCKER)('serves a media rendition when the request has a valid sb_demo cookie', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sb-demo-nginx-'))
     const name = `sb-demo-nginx-${randomBytes(4).toString('hex')}`
     const golden = join(dir, 'demo', 'golden', 'media', 'renditions')
