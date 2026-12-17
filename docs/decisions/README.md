@@ -47,7 +47,7 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0020](0020-plugins.md) | Declarative plugins an admin installs, with no public marketplace | Accepted |
 | [0020 addendum](0020-addendum-public-demo.md) | Public demo: one sandbox per visitor, reset of the caller only | Accepted |
 | [0021](0021-multisite.md) | Multisite is core: a database file per site, one login with a role per site, plugins unique to each site, domains per site (per-site tokens superseded by 0031; policy and accounts by 0035; token lifecycle by 0036; mail by 0037) | Accepted (amended) |
-| [0022](0022-preview-links.md) | Preview links: read-only draft links on a separate host, pinned, off by default (D3 people-only superseded by 0030) | Accepted (amended) |
+| [0022](0022-preview-links.md) | Preview links: read-only draft links at `/s/<secret>` on the builder host, pinned, off by default (D1 separate host withdrawn 17 Dec 2026; D3 superseded by 0030) | Accepted (amended) |
 | [0023](0023-demo-agent-door.md) | A private agent door on the public demo: tailnet only, sandbox-scoped, capped tokens | Accepted |
 | [0024](0024-skewstone-com-own-install.md) | skewstone.com runs as its own install on the same host until multisite can host a second site | Accepted |
 | [0025](0025-multisite-delivery-plan.md) | Multisite delivery plan: eight stages, smallest first; skewstone.com moves in at stage 7 | Accepted |

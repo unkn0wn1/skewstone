@@ -3,20 +3,16 @@
 **Type:** how-to. Decision and threat model: [ADR 0022](../decisions/0022-preview-links.md).
 
 A preview link lets someone without a builder login see a draft exactly as it will publish. It is read only, pinned
-to the draft as it was when you made the link, and ends after 7 days by default (30 at most).
+to the draft as it was when you made the link, and ends after 7 days by default (30 at most). The address is
+`https://<builder host>/s/<secret>`. The secret is 43 characters. A shorter `/s/<slug>/` is a builder page, not a link.
 
 ## Turn the feature on (admin, once)
 
-1. On the server, set both of these in `.env` and restart:
-
-   ```
-   PREVIEW_HOST=preview.example.org
-   SITEBUILDER_PREVIEW_ORIGIN=https://preview.example.org
-   ```
-
-   The preview host is its own hostname, with no Cloudflare Access in front. nginx passes only `/s/` there and
-   strips cookies. Never reuse the builder hostname.
-2. In the builder: **Settings, Security, Preview links**: on.
+1. The builder origin (`SITEBUILDER_ORIGIN`) is the address written into a new link. Set `SITEBUILDER_PREVIEW_ORIGIN`
+   only when the link should use a different origin. Leave it unset to use the builder.
+2. nginx on the builder host already serves a 43-character `/s/<secret>` and drops cookies and the authorization header
+   on that path. Do not send every `/s/` request there: site pages live under `/s/<slug>/`.
+3. In the builder: **Settings, Security, Preview links**: on.
 
 `SITEBUILDER_PREVIEW_LINKS=0` switches the feature off whatever the setting says (the kill switch).
 

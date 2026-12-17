@@ -14,7 +14,7 @@ Expiry defaults to 90 days. "Never" is a choice made at mint time, not the defau
 
 `authorise()` is the one rights decision in the target. It is not a function yet. Rights today are `can()` scattered through services and handlers.
 
-A preview link is a read-only draft link on a separate host, pinned to a draft, off unless the site turns it on. Create, list and revoke follow the same role checks for a person and for a token. Principal kind is not a reason to refuse.
+A preview link is a read-only draft link at `/s/<secret>` on the builder host, pinned to a draft, off unless the site turns it on. Create, list and revoke follow the same role checks for a person and for a token. Principal kind is not a reason to refuse.
 
 The provider of a later sign-in (OIDC or SAML) does not grant a role. Nothing in that direction is decided beyond that sentence. The notes file beside 0035 is not a decision.
 

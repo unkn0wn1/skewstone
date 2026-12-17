@@ -139,7 +139,7 @@ Read-only draft links for people without a sign-in ([ADR 0022](decisions/0022-pr
 | --- | --- | --- |
 | `GET /preview-links/status` | Signed in (publisher+) | `{ enabled, serverOff, configured }` |
 | `GET /preview-links?subject_type=page\|change&subject_id=` | Page: publisher and up. Change: admin | The links made for that page or change, with state, views and who made them. Never the link itself |
-| `POST /preview-links` | Page: publisher and up. Change: admin | `{ subject_type, subject_id, days?: 1-30 (7), label? }`. Returns `{ link, url }`; `url` is shown only here. Needs the feature on and `SITEBUILDER_PREVIEW_ORIGIN` |
+| `POST /preview-links` | Page: publisher and up. Change: admin | `{ subject_type, subject_id, days?: 1-30 (7), label? }`. Returns `{ link, url }`; `url` is shown only here. Needs the feature on and a builder origin (`SITEBUILDER_ORIGIN`, or `SITEBUILDER_PREVIEW_ORIGIN` when that is set) |
 | `DELETE /preview-links/:id` | The maker, or an admin | End one link now |
 | `POST /preview-links/revoke-all` | Admin | End every link: `{ revoked }` |
 

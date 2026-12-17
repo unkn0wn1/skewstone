@@ -7922,7 +7922,7 @@
       "get": {
         "operationId": "preview_links_status",
         "summary": "Whether preview links are on.",
-        "description": "Whether preview links are on. Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.\nUse when: Before create_preview_link.\nNot when: You already know sharing is on.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `enabled`, `serverOff`, `configured`.\nExample: {}",
+        "description": "Whether preview links are on. Feature flag, server kill switch, and whether a link address is set (SITEBUILDER_ORIGIN, or SITEBUILDER_PREVIEW_ORIGIN when that is set).\nUse when: Before create_preview_link.\nNot when: You already know sharing is on.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `enabled`, `serverOff`, `configured`.\nExample: {}",
         "tags": [
           "Read"
         ],

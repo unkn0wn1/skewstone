@@ -80,8 +80,8 @@ Read-only links to a draft for people without a builder sign-in ([ADR 0022](deci
 public side), and the preview server block in `deploy/nginx.conf.template`.
 
 - **Off by default.** Settings, Security, "Allow preview links" (admins). `SITEBUILDER_PREVIEW_LINKS=0` turns it off
-  whatever the setting says. It also needs `SITEBUILDER_PREVIEW_ORIGIN` (the address links use) and `PREVIEW_HOST`
-  (the nginx server name). The preview host must have **no** Cloudflare Access policy.
+  whatever the setting says. A new link uses `SITEBUILDER_ORIGIN`. Set `SITEBUILDER_PREVIEW_ORIGIN` only to send links
+  to a different origin. `PREVIEW_HOST` names the old preview server block and can stay unused.
 - **Who:** whoever can edit the page (`preview.share`, publisher and up); agent changes, admins only. A session, token
   or assistant with that role uses the same ops ([ADR 0030](decisions/0030-preview-links-role-parity.md)).
 - **The secret:** 32 random bytes, base64url, shown once. Only its SHA-256 and an 8-character prefix are stored.

@@ -1672,7 +1672,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx) => GuiContent.previewLinksStatus(ctx),
     doc: {
       summary: 'Whether preview links are on.',
-      what: 'Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.',
+      what: 'Feature flag, server kill switch, and whether a link address is set (SITEBUILDER_ORIGIN, or SITEBUILDER_PREVIEW_ORIGIN when that is set).',
       useWhen: ['Before create_preview_link.'],
       dontUseWhen: ['You already know sharing is on.'],
       before: [],

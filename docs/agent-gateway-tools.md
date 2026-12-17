@@ -2096,7 +2096,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Whether preview links are on. Feature flag, server kill switch, and whether SITEBUILDER_PREVIEW_ORIGIN is set.
+Whether preview links are on. Feature flag, server kill switch, and whether a link address is set (SITEBUILDER_ORIGIN, or SITEBUILDER_PREVIEW_ORIGIN when that is set).
 Use when: Before create_preview_link.
 Not when: You already know sharing is on.
 Effect: Nothing changes. Safe to call at any time.
