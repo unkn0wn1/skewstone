@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Result } from 'axe-core'
 import { chromium } from 'playwright'
@@ -244,7 +245,7 @@ describe('columns render', () => {
     expect(issues.map((issue) => issue.path)).toContain('blocks.0.props.columns.0.blocks.0.props.image')
   })
 
-  it('passes axe and the reading order is the stack', async () => {
+  it.skipIf(!existsSync('/opt/google/chrome/chrome'))('passes axe and the reading order is the stack', async () => {
     const rendered = await render([columns({
       ratio: '1:1',
       stack: [1, 0],
@@ -256,7 +257,7 @@ describe('columns render', () => {
     expect(colTags(rendered.html)).toEqual([{ col: '2', align: 'top' }, { col: '1', align: 'top' }])
     expect(rendered.html.indexOf('Read first')).toBeLessThan(rendered.html.indexOf('Read second'))
 
-    const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+    const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
     try {
       const context = await browser.newContext()
       const page = await context.newPage()
