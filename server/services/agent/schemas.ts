@@ -120,7 +120,16 @@ export const runChecksInput = z
   .strict()
 export const previewScreenshotInput = z
   .object({
-    change_id: changeId,
+    change_id: z
+      .string()
+      .trim()
+      .max(80)
+      .optional()
+      .meta({
+        description:
+          'The open change whose draft to photograph. The picture includes that change\'s draft header, footer, menus and its other pages, as they would look after the change is published. Leave out to photograph one page against the published site.',
+        examples: ['chg_01K'],
+      }),
     page_id: pageRef.page_id,
     path: pageRef.path,
     device: z

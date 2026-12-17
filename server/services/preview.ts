@@ -8,7 +8,7 @@ import { emptyPageDoc } from '../../shared/page'
 import { pages, templates } from '../db/schema'
 import type { ServiceCtx } from './context'
 import { getOrCreateBrand, readBrandDoc } from './brand'
-import { previewMediaPrefix, renderDraftPreview } from './draft-preview'
+import { previewMediaPrefix, renderDraftPreview, type ChangePreviewOverlay } from './draft-preview'
 import { AppError } from './errors'
 import { shootPreview, type PreviewCameraScope } from './preview-camera'
 import { mediaDirOf } from './multisite/site-paths'
@@ -73,10 +73,10 @@ export async function renderSessionPreview(
   ctx: ServiceCtx,
   session: PreviewSession,
   args: Record<string, unknown>,
-  opts: { filesDir?: string } = {},
+  opts: { filesDir?: string; overlay?: ChangePreviewOverlay } = {},
 ): Promise<PreviewResult> {
   const widths = parsePreviewWidths(args)
-  const html = await previewHtml(ctx, session)
+  const html = await previewHtml(ctx, session, opts.overlay)
   const scope = cameraScope(ctx)
   const outDir = opts.filesDir
   if (outDir) mkdirSync(outDir, { recursive: true })
@@ -110,10 +110,10 @@ function previewNote(targetType: PreviewSession['targetType']): string {
   return 'Photograph of this target. It is not a page, so the picture is the summary, not a laid-out page.'
 }
 
-async function previewHtml(ctx: ServiceCtx, session: PreviewSession): Promise<string> {
+async function previewHtml(ctx: ServiceCtx, session: PreviewSession, overlay?: ChangePreviewOverlay): Promise<string> {
   if (session.targetType === 'page') {
     const { page, doc } = getPage(ctx, session.targetId)
-    const rendered = await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path })
+    const rendered = await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, overlay })
     return rendered.html
   }
   if (session.targetType === 'brand') return brandPreviewHtml(ctx)

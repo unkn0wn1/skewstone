@@ -4,8 +4,10 @@ import { can, type Action } from '../../../shared/roles'
 import { aiSessions } from '../../db/schema'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
+import type { ChangePreviewOverlay } from '../draft-preview'
 import { getPage, requirePage } from '../pages'
 import { renderSessionPreview, type PreviewResult } from '../preview'
+import { requireSitePart } from '../site-parts'
 import { checksFor } from '../reviews'
 import { changeTargets, requireOwnChange, type ChangeRow } from './changes'
 import { resolvePage } from './gateway'
@@ -109,11 +111,26 @@ export function runChecksForChange(ctx: ServiceCtx, agent: SignedInAgent, change
   }
 }
 
+/** Current draft of every page and site part in the change, so the photograph matches a publish of that change. */
+function overlayForChange(ctx: ServiceCtx, row: ChangeRow): ChangePreviewOverlay {
+  const overlay: ChangePreviewOverlay = { pages: {}, siteParts: {} }
+  for (const target of changeTargets(row)) {
+    if (target.type === 'page') {
+      const page = requirePage(ctx, target.id)
+      if (page.draftVersionId) overlay.pages[page.id] = { versionId: page.draftVersionId, path: page.path }
+    } else {
+      const part = requireSitePart(ctx, target.id)
+      if (part.draftVersionId) overlay.siteParts[part.id] = part.draftVersionId
+    }
+  }
+  return overlay
+}
+
 export async function previewScreenshotForTarget(
   ctx: ServiceCtx,
   target: SelfVerifyTarget,
   args: Record<string, unknown>,
-  opts: { filesDir?: string; previewId?: string } = {},
+  opts: { filesDir?: string; previewId?: string; overlay?: ChangePreviewOverlay } = {},
 ): Promise<PreviewResult> {
   const session = {
     id: opts.previewId ?? (target.kind === 'page' ? target.pageId : target.kind === 'template' ? target.templateId : target.brandId),
@@ -123,7 +140,7 @@ export async function previewScreenshotForTarget(
   }
   // Touch page so missing ids fail early with not_found.
   if (target.kind === 'page') requirePage(ctx, target.pageId)
-  return renderSessionPreview(ctx, session, args, { filesDir: opts.filesDir ?? ctx.filesDir })
+  return renderSessionPreview(ctx, session, args, { filesDir: opts.filesDir ?? ctx.filesDir, overlay: opts.overlay })
 }
 
 export function runChecksFromPrincipal(ctx: ServiceCtx, principal: Principal, input: { change_id?: string; page_id?: string; path?: string }, agent?: SignedInAgent) {
@@ -147,6 +164,7 @@ export async function previewScreenshotFromPrincipal(
   const result = await previewScreenshotForTarget(ctx, target, previewArgs, {
     filesDir: ctx.filesDir,
     previewId: principal.sessionId ?? principal.tokenId ?? (change?.id ?? undefined),
+    overlay: change ? overlayForChange(ctx, change) : undefined,
   })
   return change ? { change_id: change.id, ...result } : result
 }
