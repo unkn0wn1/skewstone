@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { scopeThemeCss } from '../app/utils/theme-css'
 import { renderPageHtml, type SiteRenderContext } from '../server/services/render'
 import { defaultSitePartDoc, type HeaderDoc, type MenuDoc } from '../shared/site-parts'
 import { defaultBrandDoc } from '../shared/brand'
 import { emptyPageDoc } from '../shared/page'
+import { THEME_CSS } from '../shared/theme-css'
 
 function site(overrides: Partial<SiteRenderContext> = {}): SiteRenderContext {
   const menu: MenuDoc = {
@@ -117,5 +119,14 @@ describe('menu look presets', () => {
     })
     expect(rendered.html).toContain('site-header-centred')
     expect(rendered.html).toContain('>Home</a>')
+  })
+
+  it('pins the menu button to the end of the row when the header has no button', () => {
+    const rule = '.site-header-inner:not(:has(> .cta-btn)) > .nav-hamburger > summary { margin-inline-start:auto;}'
+    expect(THEME_CSS).toContain(rule)
+    expect(scopeThemeCss(THEME_CSS)).toContain(`:where(.sb-canvas) ${rule}`)
+    // The bar button is a direct child, before the phone menu on simple, centred and mega, and after it on hamburger.
+    // A second auto margin would split the free space and pull that button off the edge.
+    expect(THEME_CSS).toContain('.site-header:not(.site-header-hamburger) > .site-header-inner > .cta-btn { margin-left:auto;}')
   })
 })

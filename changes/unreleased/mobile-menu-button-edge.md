@@ -1,0 +1,1 @@
+- **Phone menu at the end of the header.** On a narrow screen, and on a hamburger header at every width, the menu button sits at the end of the row when the header has no button. A header that has a button keeps that button and the menu together at the end. The shell measures 29,943 of 29,962, and the page cap is 400,124.

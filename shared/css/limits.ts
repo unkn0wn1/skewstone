@@ -103,10 +103,14 @@
  *  19-byte spare stays.
  *  HERO_COVER_CSS is 452. It is emitted only when a cover hero has an eyebrow
  *  or a second button. The measured block sheets grow by those 452 bytes, to
- *  28425. The block allowance stays 131072. The page cap stays 400027. */
+ *  28425. The block allowance stays 131072. The page cap was 400027.
+ *  The phone menu rule then added 97 bytes to the theme sheet. It does not fit
+ *  in the 19 bytes left, so the shell cap and the page cap each grew by those
+ *  97 bytes. The shell measures 29943 of 29962. The page cap is 400124. The
+ *  19-byte spare stays. */
 export const SECTION_CSS_MAX_BYTES = 32768
 export const SITE_CSS_MAX_BYTES = 131072
-export const SHELL_CSS_MAX_BYTES = 29865
+export const SHELL_CSS_MAX_BYTES = 29962
 /** Shared primitives (columns, treatments, media ratios, a text link). Exact bytes of SK_PRIMITIVES_CSS. */
 export const PRIMITIVES_CSS_MAX_BYTES = 1203
 /** CardGrid plain, overlay, rows and the label. Exact bytes of CARD_LAYOUT_CSS. */
