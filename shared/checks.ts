@@ -23,6 +23,46 @@ export function looksLikePlaceholder(text: string): boolean {
 }
 const VAGUE_LINK_TEXT = /^(click here|here|read more|more|link)$/i
 
+function coverToneWarning(props: Record<string, unknown>, path: string): FieldIssue | null {
+  if (props.tone !== 'neutral' && props.tone !== 'accent') return null
+  return {
+    path: `${path}.tone`,
+    message: 'A cover hero does not draw the tone. Neutral and accent colour a split or a text hero. The value stays stored.',
+  }
+}
+
+function openHeroUnused(props: Record<string, unknown>): string[] {
+  const unused: string[] = []
+  const mode = props.mode
+  if (mode === 'video' || mode === 'image-carousel' || mode === 'video-carousel') unused.push('mode')
+  if (typeof props.video === 'string' && props.video) unused.push('video')
+  if (props.poster && typeof props.poster === 'object') unused.push('poster')
+  if (Array.isArray(props.slides) && props.slides.length > 0) unused.push('slides')
+  return unused
+}
+
+function joinedFields(names: string[]): string {
+  if (names.length === 1) return names[0]!
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** A cover stores tone and does not draw it. Split and text store mode, video, poster and slides and do not draw them. */
+function heroFieldWarnings(type: string, props: Record<string, unknown>, path: string): FieldIssue[] {
+  if (type !== 'Hero') return []
+  if (props.layout !== 'split' && props.layout !== 'text') {
+    const tone = coverToneWarning(props, path)
+    return tone ? [tone] : []
+  }
+  const unused = openHeroUnused(props)
+  if (!unused.length) return []
+  const list = joinedFields(unused)
+  const plural = unused.length > 1
+  return [{
+    path: `${path}.${unused[0]}`,
+    message: `A ${props.layout} hero does not draw ${list}. Use a cover for ${plural ? 'those' : 'that'}, or clear ${plural ? 'them' : 'it'}. The ${plural ? 'values stay' : 'value stays'} stored.`,
+  }]
+}
+
 function walk(value: unknown, path: string, visit: (value: unknown, path: string) => void) {
   visit(value, path)
   if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}.${i}`, visit))
@@ -114,6 +154,7 @@ export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: Template
       }
     })
 
+    warnings.push(...heroFieldWarnings(block.type, props, base))
     warnings.push(...cssCautionWarnings(block.css ?? '', `${visit.path}.css`))
   }
 

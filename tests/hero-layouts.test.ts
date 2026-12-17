@@ -6,6 +6,7 @@ import { addToken, callOperation, code, world, type World } from './agent-helper
 import { IMG, setup } from './helpers'
 import { Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID } from '../shared/blocks/library'
 import { createDefaultRegistry } from '../shared/blocks/registry'
+import { runChecks } from '../shared/checks'
 import { emptyPageDoc } from '../shared/page'
 import { defaultSitePartDoc, type HeaderDoc, type MenuDoc } from '../shared/site-parts'
 import { HERO_COVER_CSS, HERO_LAYOUT_CSS } from '../shared/theme-css'
@@ -186,6 +187,30 @@ describe('hero layouts', () => {
     expect(carouselInner.match(/<h1>/g)).toHaveLength(1)
     expect(HERO_JS).toContain('p:not(.eyebrow)')
     expect(HERO_JS).toContain('.hero-actions')
+  })
+
+  it('warns when a hero stores a field its layout does not draw', () => {
+    const cover = runChecks(heroDoc({ ...heroSample, tone: 'accent' }), registry, null)
+    expect(cover.warnings).toContainEqual({
+      path: 'blocks.0.props.tone',
+      message: 'A cover hero does not draw the tone. Neutral and accent colour a split or a text hero. The value stays stored.',
+    })
+    const primary = runChecks(heroDoc({ ...heroSample, tone: 'primary' }), registry, null)
+    expect(primary.warnings.some((warning) => warning.path.endsWith('.tone'))).toBe(false)
+
+    const split = runChecks(heroDoc({
+      ...heroSample,
+      layout: 'split',
+      mode: 'video',
+      video: SAMPLE_VIDEO_ID,
+      slides: [{ image: heroSample.image, heading: 'One' }, { image: heroSample.image, heading: 'Two' }],
+    }), registry, null)
+    expect(split.warnings).toContainEqual({
+      path: 'blocks.0.props.mode',
+      message: 'A split hero does not draw mode, video and slides. Use a cover for those, or clear them. The values stay stored.',
+    })
+    const text = runChecks(heroDoc({ heading: 'A statement', layout: 'text' }), registry, null)
+    expect(text.warnings.some((warning) => warning.message.includes('does not draw'))).toBe(false)
   })
 
   it('draws split and text, and preloads only the split photo', async () => {
