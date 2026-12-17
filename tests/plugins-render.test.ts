@@ -415,17 +415,17 @@ describe('plugin install render check', () => {
     })
     expect(missingCss).toEqual({ ok: false, path: 'note.css', message: 'This file is not in the archive.' })
 
-    const huge = `a{color:#112233}${'x'.repeat(9000)}`
+    const huge = `a{color:#112233}${'x'.repeat(33000)}`
     const sized = await testRenderPlugin({
       manifest: cssFile,
       files: archiveFiles('<section>Hello</section>', [{ path: 'note.css', bytes: Buffer.from(huge) }]),
     })
-    expect(sized).toEqual({ ok: false, path: 'note.css', message: 'Line 1, column 1: Custom CSS is limited to 8,192 bytes.' })
+    expect(sized).toEqual({ ok: false, path: 'note.css', message: 'Line 1, column 1: Custom CSS is limited to 32,768 bytes.' })
   })
 
   it('rejects prefixed plugin CSS that exceeds the page reserve', async () => {
-    const rules = Array.from({ length: 200 }, (_, i) => `.m${i}{color:#112233}`).join('')
-    expect(Buffer.byteLength(rules, 'utf8')).toBeLessThanOrEqual(8192)
+    const rules = Array.from({ length: 900 }, (_, i) => `.m${i}{color:#112233}`).join('')
+    expect(Buffer.byteLength(rules, 'utf8')).toBeLessThanOrEqual(32768)
     const capped = await testRenderPlugin({
       manifest: pluginManifest({ blocks: [pluginBlock({ css: 'note.css' })] }),
       files: archiveFiles('<section>Hello</section>', [{ path: 'note.css', bytes: Buffer.from(rules) }]),

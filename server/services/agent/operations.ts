@@ -29,7 +29,6 @@ import { GuiInfra, GuiInfraI } from './gui-infra'
 import { GuiMisc, GuiMiscI } from './gui-misc'
 import { getBrand } from '../brand'
 import { getSiteKit, listSiteKits } from '../kits/read'
-import { applyKitLook } from '../kits/apply-look'
 import { listNotificationsFor } from '../site-admin'
 import { can } from '../../../shared/roles'
 import { DRAFT_UNDO, exemptUndo, todoUndo, type OperationUndo } from './undo'
@@ -266,11 +265,8 @@ export const OPERATIONS: Operation[] = [
     action: 'edit_header',
     method: 'POST',
     path: '/kits/look',
-    input: z.object({
-      kit: z.string().trim().min(1).max(40).meta({ description: 'A kit key from list_site_kits.', examples: ['atelier'] }),
-      reason: S.reason,
-    }).strict(),
-    run: (ctx, agent, input) => applyKitLook(ctx, agent, input),
+    input: definedOperation('apply_kit_look')!.input,
+    run: (ctx, agent, input) => definedOperation('apply_kit_look')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Copy a kit’s brand, header, footer and new-section layouts onto the current site.',
       what: 'Writes the kit’s colours, fonts, shape and menu style as a brand draft, and the header and footer as one open change. Sets the kit’s layout defaults for new sections. Does not import photos, does not copy site CSS unless the kit has some, and does not change existing pages.',
