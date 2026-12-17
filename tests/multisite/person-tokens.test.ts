@@ -166,6 +166,27 @@ describe('someone else\'s token is managed on every site it reaches', () => {
     expect(regenerateAgentToken(B, kate.onB, mine.token.id).token.siteIds).toBeNull()
   })
 
+  it('an operator\'s token still follows that person when someone else rotates it', () => {
+    f.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(f.people.admin.id)
+    const ops = createAgentToken(A, host, { name: 'Ops', ownerUserId: f.people.admin.id })
+    const rotated = regenerateAgentToken(B, host, ops.token.id)
+    expect(rotated.token.siteIds).toBeNull()
+    const later = provisionSite(f.install, pool, f.dir, { name: 'Later', slug: 'later', adminIdentityId: f.people.host.id })
+    const onLater = pool.get({ id: later.siteId, slug: later.slug, storageRef: 'v2', status: 'active' }).ctx()
+    expect(authenticateAgent(onLater, rotated.secret, null).actor.isOperator).toBe(true)
+  })
+
+  it('an operator\'s pinned token can follow that person again, set by another operator only', async () => {
+    f.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(f.people.publisher.id)
+    // A token issued before operator tokens followed their person: pinned to the site it was made on.
+    const pinned = createAgentToken(A, host, { name: 'Kate on A', ownerUserId: f.people.publisher.id, siteIds: [ids.A] })
+    expect(() => authenticateAgent(C, pinned.secret, null)).toThrow(/limited to other sites/)
+    // Spencer manages tokens on A, but cannot act as an operator, so he cannot widen it.
+    expect(await code(() => updateAgentToken(A, spencer, pinned.token.id, { siteIds: null }))).toBe('forbidden')
+    expect(updateAgentToken(A, host, pinned.token.id, { siteIds: null }).siteIds).toBeNull()
+    expect(authenticateAgent(C, pinned.secret, null).actor.isOperator).toBe(true)
+  })
+
   it('update_token records no undo snapshot (token changes are audited, not undone)', () => {
     const own = createAgentToken(B, kate.onB, { name: 'Mine' })
     invoke(B, guiPrincipal(kate.onB), 'update_token', { token_id: own.token.id, siteIds: [ids.B] })

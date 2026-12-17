@@ -165,6 +165,11 @@ function identityOf(install: Database.Database, id: string): IdentityRow | undef
   return install.prepare('SELECT id, email, name, status, platform_operator FROM identities WHERE id = ?').get(id) as IdentityRow | undefined
 }
 
+/** An operator's token follows that person when no list is named (ADR 0031), however it was made, changed or rotated. */
+export function ownerIsOperator(install: Database.Database, ownerId: string): boolean {
+  return identityOf(install, ownerId)?.platform_operator === 1
+}
+
 /** The sites a token can be used on now: its list, or the owner's sites as the builder's site switcher shows them. */
 export function tokenReach(install: Database.Database, token: Pick<AgentTokenRow, 'ownerUserId' | 'siteIds'>): string[] {
   if (token.siteIds) return token.siteIds
@@ -314,10 +319,12 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   const install = installOf(ctx)
   const siteIds = patch.siteIds === undefined || patch.siteIds === null ? patch.siteIds : checkSiteList(install, token.ownerUserId, patch.siteIds)
   if (token.ownerUserId !== actor.id) {
-    if (siteIds === null) throw new AppError('validation_failed', 'A token for someone else stays limited to named sites.', [{ path: 'siteIds', message: 'Name the sites.' }])
+    const follows = ownerIsOperator(install, token.ownerUserId)
+    if (siteIds === null && !follows) throw new AppError('validation_failed', 'A token for someone else stays limited to named sites.', [{ path: 'siteIds', message: 'Name the sites.' }])
     const before = tokenReach(install, token)
     requireOverReach(ctx, actor, token.ownerUserId, before, false)
     if (siteIds) requireOverReach(ctx, actor, token.ownerUserId, siteIds.filter((s) => !before.includes(s)), true)
+    else if (siteIds === null) requireCanActAs(ctx, actor, { id: token.ownerUserId })
   }
   requireCallerCovers(ctx, actor, token.siteIds)
   if (siteIds !== undefined) requireCallerCovers(ctx, actor, siteIds)
