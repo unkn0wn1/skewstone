@@ -80,6 +80,8 @@ export interface PluginManifest {
   scripts: string[]
   blocks: PluginBlock[]
   head: PluginHead[]
+  /** Where the block is drawn. Only a page section. Omitted means section. */
+  slot: 'section'
   settings?: Record<string, unknown>
   migrations?: Record<string, MigrationMap>
 }
@@ -89,7 +91,7 @@ export interface ParsedManifest {
   origins: PluginOrigin[]
 }
 
-const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'migrations']
+const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'migrations', 'slot']
 const SCRIPT_SEGMENT = /^[A-Za-z0-9._~-]+$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -182,6 +184,13 @@ function fileReady(files: ReadonlyMap<string, Buffer> | null, path: string, issu
 }
 
 /** Same-origin script files. Absent means none. A path must stay inside a quoted src attribute. */
+/** A plugin fills a page section. Anything else, including a header, is refused. */
+function readSlot(raw: unknown, issues: FieldIssue[]): 'section' {
+  if (raw === undefined || raw === 'section') return 'section'
+  issues.push({ path: 'slot', message: 'A plugin fills a section.' })
+  return 'section'
+}
+
 function readScripts(raw: unknown, files: ReadonlyMap<string, Buffer> | null, issues: FieldIssue[]): string[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) {
@@ -531,6 +540,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   for (const key of Object.keys(raw)) {
     if (!TOP_KEYS.includes(key)) issues.push({ path: key, message: 'This field is not allowed.' })
   }
+  const slot = readSlot(raw.slot, issues)
   if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) issues.push({ path: 'id', message: 'Use a short name: a letter, then lowercase letters, numbers or hyphens.' })
   if (typeof raw.name !== 'string' || raw.name.trim().length < 1 || raw.name.length > 60) issues.push({ path: 'name', message: 'Keep the name under 60 characters.' })
   if (typeof raw.version !== 'string' || !parseSemver(raw.version)) issues.push({ path: 'version', message: 'Use a version like 1.2.3.' })
@@ -627,6 +637,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
     scripts,
     blocks,
     head,
+    slot,
     ...(isRecord(raw.settings) ? { settings: raw.settings } : {}),
     ...(migrations ? { migrations } : {}),
   }

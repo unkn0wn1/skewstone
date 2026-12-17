@@ -94,6 +94,7 @@ function pluginManifest(over: Partial<PluginManifest> = {}): PluginManifest {
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     scripts: [],
     head: [],
+    slot: 'section',
     blocks: [pluginBlock()],
     ...over,
   }

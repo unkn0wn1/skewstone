@@ -46,6 +46,7 @@ function noteManifest(): PluginManifest {
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     scripts: [],
     head: [],
+    slot: 'section',
     blocks: [{
       type: 'Note',
       v: 1,
