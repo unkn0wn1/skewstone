@@ -253,12 +253,14 @@ export const HERO_JS = `// Advances each hero carousel. Without this file the fi
       var sub = slide.getAttribute('data-subheading');
       var inner = section.querySelector('.hero-inner');
       if (!inner) return;
-      var copy = inner.querySelector('p');
+      var copy = inner.querySelector('p:not(.eyebrow)');
       if (sub) {
         if (!copy) {
           copy = document.createElement('p');
+          var actions = inner.querySelector('.hero-actions');
           var cta = inner.querySelector('a');
-          if (cta) inner.insertBefore(copy, cta);
+          if (actions) inner.insertBefore(copy, actions);
+          else if (cta && cta.parentNode === inner) inner.insertBefore(copy, cta);
           else inner.appendChild(copy);
         }
         copy.hidden = false;

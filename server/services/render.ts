@@ -50,7 +50,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { blocksOnPage, renderColumnsBlock } from './render-columns'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
@@ -630,6 +630,35 @@ function heroOpenButtons(p: Record<string, unknown>, bag: Collector): VNode | nu
   return h('div', { class: 'hero-actions' }, [primary, secondary])
 }
 
+function heroEyebrowNode(value: unknown): VNode | null {
+  return typeof value === 'string' && value ? h('p', { class: 'eyebrow' }, value) : null
+}
+
+/** Heading, supporting line and buttons on a cover. An absent eyebrow is left out, so a cover without one stays the same HTML.
+ *  A lone primary button stays unwrapped. A second button, or a film control, sits in `.hero-actions`. */
+function coverHeroInner(heading: unknown, subheading: unknown, eyebrow: unknown, cta: unknown, secondary: unknown, bag: Collector, extras: VNode[] = []): Array<VNode | null> {
+  const brow = heroEyebrowNode(eyebrow)
+  const primary = linkButton(asLink(cta), bag, 'btn')
+  const second = linkButton(asLink(secondary), bag, 'btn hero-ghost')
+  const actions = second || extras.length
+    ? h('div', { class: 'hero-actions' }, second ? [primary, second, ...extras].filter((node): node is VNode => node != null) : [primary, ...extras])
+    : primary
+  return [
+    ...(brow ? [brow] : []),
+    h('h1', String(heading ?? '')),
+    subheading ? h('p', String(subheading)) : null,
+    actions,
+  ]
+}
+
+/** A cover that draws an eyebrow or a second button. Split and text use the layout sheet instead. */
+function coverHeroCopy(block: StoredBlock): boolean {
+  if (block.type !== 'Hero') return false
+  const p = block.props as Record<string, unknown>
+  if (heroComposition(p) !== 'cover') return false
+  return heroEyebrowNode(p.eyebrow) != null || asLink(p.secondary) != null
+}
+
 /** Text beside a photo, or a text band with no photo. Not the full-bleed cover, so the header is not drawn over it. */
 function renderHeroOpen(p: Record<string, unknown>, site: SiteRenderContext, bag: Collector, firstHero: boolean, composition: 'split' | 'text'): VNode {
   const toneClass = p.tone === 'neutral' ? ' hero-band' : p.tone === 'accent' ? ' hero-accent' : ''
@@ -731,8 +760,8 @@ export function hookGlass(root: unknown, rules: readonly GlassHookRule[], bag: {
     let inside = within
     if (typeof v.type === 'string') {
       cls = typeof v.props?.class === 'string' ? v.props.class.split(/\s+/).filter(Boolean) : []
-      // The film play button is a control over the photo, not a call to action.
-      const rule = cls.includes('btn-film')
+      // The film play button and the cover outline stay drawn on the photo. Glass would fill them.
+      const rule = cls.includes('btn-film') || cls.includes('hero-ghost')
         ? undefined
         : rules.find((r) => (r.cls ? cls.includes(r.cls) : true) && (r.tag ? v.type === r.tag : true) && (r.parent ? parent.includes(r.parent) : true) && (r.within ? within.has(r.within) : true) && (r.cls || r.tag))
       if (rule) {
@@ -887,7 +916,7 @@ function renderVideoHeroSection(
   firstHero: boolean,
   reserve: VNode | null = null,
   sizeClass = '',
-  extras: { blockId?: string; film?: VideoFilm } = {},
+  extras: { blockId?: string; film?: VideoFilm; eyebrow?: unknown; secondary?: unknown } = {},
 ): VNode {
   if (videoId && (site.media[videoId] || !site.mediaComplete)) bag.media.add(videoId)
   const clip = videoId ? site.media[videoId] : undefined
@@ -904,13 +933,7 @@ function renderVideoHeroSection(
           h('source', { src: `/media/${videoId}.${ext}`, type: mime, media: '(min-width: 641px)' }),
         ])
       : null,
-    h('div', { class: 'hero-inner' }, [
-      h('h1', String(heading ?? '')),
-      subheading ? h('p', String(subheading)) : null,
-      filmNodes.length
-        ? h('div', { class: 'hero-actions' }, [linkButton(cta as { label: string; href: string } | undefined, bag), filmNodes[0]!])
-        : linkButton(cta as { label: string; href: string } | undefined, bag),
-    ]),
+    h('div', { class: 'hero-inner' }, coverHeroInner(heading, subheading, extras.eyebrow, cta, extras.secondary, bag, filmNodes[0] ? [filmNodes[0]] : [])),
     ...filmNodes.slice(1),
     playVideo
       ? h('button', { type: 'button', class: 'hero-video-toggle', 'aria-pressed': 'false', 'aria-label': 'Pause the background video', hidden: true }, [
@@ -961,7 +984,7 @@ function renderHeroCarousel(block: StoredBlock, site: SiteRenderContext, bag: Co
   const first = slides[0] ?? {}
   const heading = slideText(first.heading) || String(p.heading ?? '')
   const subheading = slideText(first.subheading) || (p.subheading ? String(p.subheading) : '')
-  return h('section', { class: 'hero hero-carousel', tabindex: '0', 'aria-roledescription': 'carousel', 'aria-label': String(p.heading ?? '') }, [
+  return h('section', { class: 'hero hero-carousel' + heroSizeClass(p), tabindex: '0', 'aria-roledescription': 'carousel', 'aria-label': String(p.heading ?? '') }, [
     h(
       'div',
       { class: 'hero-stage' },
@@ -990,11 +1013,7 @@ function renderHeroCarousel(block: StoredBlock, site: SiteRenderContext, bag: Co
         )
       }),
     ),
-    h('div', { class: 'hero-inner' }, [
-      h('h1', heading),
-      subheading ? h('p', subheading) : null,
-      linkButton(p.cta as { label: string; href: string } | undefined, bag),
-    ]),
+    h('div', { class: 'hero-inner' }, coverHeroInner(heading, subheading, p.eyebrow, p.cta, p.secondary, bag)),
     h('div', { class: 'hero-controls', hidden: true }, [
       h('button', { type: 'button', class: 'hero-prev', 'aria-label': 'Previous slide' }, [
         heroSvg({ d: 'M15 4 7 12l8 8', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
@@ -1120,6 +1139,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
           firstHero,
           reserve,
           heroSizeClass(p),
+          { eyebrow: p.eyebrow, secondary: p.secondary },
         )
       }
       if (heroCarouselActive(block)) {
@@ -1129,11 +1149,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return h('section', { class: (reserve ? 'hero hero-lead' : 'hero') + heroSizeClass(p), 'aria-label': String(p.heading ?? '') }, [
         ...(reserve ? [reserve] : []),
         pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
-        h('div', { class: 'hero-inner' }, [
-          h('h1', String(p.heading ?? '')),
-          p.subheading ? h('p', String(p.subheading)) : null,
-          linkButton(p.cta as { label: string; href: string } | undefined, bag),
-        ]),
+        h('div', { class: 'hero-inner' }, coverHeroInner(p.heading, p.subheading, p.eyebrow, p.cta, p.secondary, bag)),
       ])
     }
     case 'VideoHero':
@@ -2900,6 +2916,7 @@ export async function renderPageHtml(input: {
   const quoteCss = containsBlockquote(doc) || containsBlockquote(site.footer?.doc) ? PROSE_QUOTE_CSS : ''
   const logoCloudCss = onPage.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = onPage.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
+  const heroCoverCss = onPage.some((block) => coverHeroCopy(block as StoredBlock)) ? HERO_COVER_CSS : ''
   const primitivesCss = onPage.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) || (block.type === 'Pricing' && pricingUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
   const cardLayoutCss = onPage.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = onPage.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
@@ -2923,7 +2940,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + pricingCss + columnsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + onPage.map((block) => emitSectionCss(block, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + heroCoverCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + pricingCss + columnsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + onPage.map((block) => emitSectionCss(block, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''
