@@ -10,6 +10,9 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
   const never = ref(false)
   const keepExpiry = ref(true)
   const ips = ref((initial?.ipAllow ?? []).join(', '))
+  // Omitted site ids follow the owner (createAgentToken). A named list does not include sites they join later.
+  const allSites = ref(initial?.siteIds == null)
+  const siteIds = ref<string[]>([...(initial?.siteIds ?? [])])
   const busy = ref(false)
   const error = ref('')
 
@@ -19,6 +22,17 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
     return { expiresInDays: Number(days.value) }
   }
 
+  function siteFields(current: AgentTokenItem | undefined): Record<string, unknown> | 'empty' {
+    if (allSites.value) {
+      // A new token is your own, so it may follow you. An existing token may only when its
+      // affordance says so. Otherwise leave the stored list alone.
+      if (current && current.affordances?.followOwner !== true) return {}
+      return { siteIds: null }
+    }
+    if (!siteIds.value.length) return 'empty'
+    return { siteIds: [...siteIds.value] }
+  }
+
   async function save() {
     busy.value = true
     error.value = ''
@@ -26,13 +40,18 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
       const ipAllow = ips.value.split(/[,\s]+/).filter(Boolean)
       const base = { name: name.value.trim(), access: access.value, ipAllow: ipAllow.length ? ipAllow : null }
       const current = token()
+      const sites = siteFields(current)
+      if (sites === 'empty') {
+        error.value = 'Pick at least one site.'
+        return
+      }
       if (current) {
-        const body: Record<string, unknown> = { ...base }
+        const body: Record<string, unknown> = { ...base, ...sites }
         if (!keepExpiry.value) Object.assign(body, expiryFields())
         await api(`/agent/tokens/${current.id}`, { method: 'PATCH', body })
         saved(`Saved "${base.name}".`)
       } else {
-        const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields() } })
+        const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields(), ...sites } })
         saved(`Made "${base.name}".`, made.secret)
       }
     } catch (err) {
@@ -42,7 +61,7 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
     }
   }
 
-  return { name, access, days, never, keepExpiry, ips, busy, error, save }
+  return { name, access, days, never, keepExpiry, ips, allSites, siteIds, busy, error, save }
 }
 
 export interface AgentTokenList {

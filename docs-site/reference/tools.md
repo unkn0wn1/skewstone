@@ -84,7 +84,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **165** tools
 | `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | `list_domains` | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `change_domain` | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
-| `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
+| `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
 | `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |

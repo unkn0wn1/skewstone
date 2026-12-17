@@ -316,6 +316,9 @@ test('page types and the rest of settings', async ({ page }) => {
   await page.goto('/settings/agents')
   await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Make a token' }).click()
+  await expect(page.getByTestId('token-sites-sentence')).toContainText('all your sites')
+  await page.getByRole('button', { name: 'Cancel' }).click()
 
   const origin = new URL(page.url()).origin
   const stamp = `${Date.now().toString(36)}${test.info().parallelIndex}`
@@ -335,6 +338,10 @@ test('page types and the rest of settings', async ({ page }) => {
   const minted = await call('POST', '/api/v1/agent/tokens', { name: `e2e ${stamp}`, access: 'draft', rules: [] })
   const secret = String(minted.secret ?? '')
   expect(secret.startsWith('sbt_'), JSON.stringify(minted)).toBeTruthy()
+  const tokenId = String((minted.token as { id?: string } | undefined)?.id ?? '')
+  expect(tokenId, JSON.stringify(minted)).toBeTruthy()
+  await page.reload()
+  await expect(page.getByTestId(`token-${tokenId}`)).toContainText('All your sites')
 
   const created = await call(
     'POST',

@@ -200,7 +200,7 @@ export function handleRpc(ctx: ServiceCtx, agent: SignedInAgent, msg: RpcRequest
       return ok(id, produced)
     }
     case 'resources/list':
-      return ok(id, { resources: [{ uri: 'sitebuilder://you', name: 'you', title: 'Your permissions right now', description: 'Live: what this token may do, its rules and rate limits. The same as get_site.', mimeType: 'application/json' }, { uri: 'sitebuilder://site-voice', name: 'site-voice', title: 'Site voice', description: 'How to write this site\'s published words. A content rule, not a permission. Read-only. An owner who may manage settings changes it with update_site_voice (site_admin group).', mimeType: 'text/markdown' }, ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType }))] })
+      return ok(id, { resources: [{ uri: 'sitebuilder://you', name: 'you', title: 'Your permissions right now', description: 'Live: what this token may do, its rules, rate limits and which sites it may use. The same as get_site.', mimeType: 'application/json' }, { uri: 'sitebuilder://site-voice', name: 'site-voice', title: 'Site voice', description: 'How to write this site\'s published words. A content rule, not a permission. Read-only. An owner who may manage settings changes it with update_site_voice (site_admin group).', mimeType: 'text/markdown' }, ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType }))] })
     case 'resources/templates/list':
       return ok(id, { resourceTemplates: [] })
     case 'resources/read': {

@@ -8,7 +8,8 @@ import { auditEvents } from '../../server/db/schema'
 import { changeScreenPath } from '../../server/services/agent/change-screen'
 import { listOpsFor } from '../../server/services/agent/discovery'
 import { guiPrincipal, invoke, OPERATIONS } from '../../server/services/agent/operations'
-import { authenticateAgent, createAgentToken } from '../../server/services/agent/tokens'
+import { tokenById } from '../../server/services/agent/token-store'
+import { authenticateAgent, createAgentToken, tokenSiteScope } from '../../server/services/agent/tokens'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
 import { syncInstallFromSite } from '../../server/services/multisite/phase1'
 import { addMember, provisionSite } from '../../server/services/multisite/sites'
@@ -52,17 +53,29 @@ afterEach(() => {
 
 const slugs = (r: unknown) => (r as { sites: { slug: string; role: string }[] }).sites.map((s) => [s.slug, s.role])
 // Site names are text people wrote, so an agent reply carries the site-content notice next to the list.
-const sitesOf = (r: unknown) => (r as { sites: unknown }).sites
+const sitesOf = (r: unknown) => (r as { sites: { this_token_can_use?: boolean }[] }).sites
+const withoutTokenFlag = (sites: { this_token_can_use?: boolean }[]) => sites.map(({ this_token_can_use: _flag, ...site }) => site)
 
 describe('list_sites and create_site on MCP (ADR 0031)', () => {
   it('list_sites over MCP is exactly the builder switcher list, on every site, whatever the token is limited to', () => {
     const gui = sitesOf(invoke(A, guiPrincipal(kate.onA), 'list_sites', {}))
+    expect(gui.every((site) => !('this_token_can_use' in site))).toBe(true)
     expect(slugs({ sites: gui })).toEqual([[expect.any(String), 'publisher'], ['harbour', 'admin']])
     const { secret } = createAgentToken(A, kate.onA, { name: 'Kate\'s Claude' })
-    expect(sitesOf(callOperation(A, authenticateAgent(A, secret, null), 'list_sites'))).toEqual(gui)
-    expect(sitesOf(callOperation(B, authenticateAgent(B, secret, null), 'list_sites'))).toEqual(gui)
+    const onAnySite = sitesOf(callOperation(A, authenticateAgent(A, secret, null), 'list_sites'))
+    expect(withoutTokenFlag(onAnySite)).toEqual(gui)
+    expect(onAnySite.every((site) => site.this_token_can_use)).toBe(true)
+    expect(withoutTokenFlag(sitesOf(callOperation(B, authenticateAgent(B, secret, null), 'list_sites')))).toEqual(gui)
     const limited = createAgentToken(A, kate.onA, { name: 'Only here', siteIds: [A.siteId] })
-    expect(sitesOf(callOperation(A, authenticateAgent(A, limited.secret, null), 'list_sites'))).toEqual(gui)
+    const limitedSites = sitesOf(callOperation(A, authenticateAgent(A, limited.secret, null), 'list_sites')) as { id: string; slug: string; name: string; this_token_can_use: boolean }[]
+    expect(withoutTokenFlag(limitedSites)).toEqual(gui)
+    expect(limitedSites.filter((site) => site.this_token_can_use).map((site) => site.id)).toEqual([A.siteId])
+    expect(limitedSites.find((site) => site.slug === 'harbour')?.this_token_can_use).toBe(false)
+    const scope = tokenSiteScope(A, authenticateAgent(A, limited.secret, null).token)
+    const here = limitedSites.find((site) => site.id === A.siteId)!
+    expect(scope).toEqual({ all_sites: false, sites: [{ id: A.siteId, slug: here.slug, name: here.name }] })
+    expect((callOperation(A, authenticateAgent(A, limited.secret, null), 'get_site') as { you: { site_scope: unknown } }).you.site_scope).toEqual(scope)
+    expect(tokenSiteScope(A, authenticateAgent(A, secret, null).token)).toEqual({ all_sites: true })
     // A publisher token reads it too: the switcher has no role gate.
     const onA = authenticateAgent(A, secret, null)
     expect(listOpsFor(onA, OPERATIONS).ops.map((o) => o.name)).toContain('list_sites')
@@ -83,8 +96,11 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
     const { secret, token } = createAgentToken(A, host, { name: 'Host' })
     const agent = authenticateAgent(A, secret, null)
     expect(listOpsFor(agent, OPERATIONS).ops.map((o) => o.name)).toContain('create_site')
-    const created = callOperation(A, agent, 'create_site', { name: 'Lighthouse', reason: REASON }) as { siteId: string; slug: string }
+    const created = callOperation(A, agent, 'create_site', { name: 'Lighthouse', reason: REASON }) as { siteId: string; slug: string; this_token_can_use: boolean; note: string; next_steps: string[] }
     expect(created.slug).toBe('lighthouse')
+    expect(created.this_token_can_use).toBe(true)
+    expect(created.note).toContain('can use the new site')
+    expect(created.next_steps.join(' ')).toContain('/agent/s/lighthouse/mcp')
     expect(slugs(invoke(A, guiPrincipal(host), 'list_sites', {})).map(([s]) => s)).toContain('lighthouse')
     expect(f.install.prepare("SELECT role FROM memberships WHERE site_id = ? AND identity_id = ? AND status = 'active'").get(created.siteId, host.id)).toEqual({ role: 'admin' })
     expect(f.install.prepare("SELECT actor_identity_id AS who FROM audit_events WHERE site_id = ? AND action = 'site.created'").get(created.siteId)).toEqual({ who: host.id })
@@ -93,7 +109,24 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
     const L = pool.get({ id: created.siteId, slug: created.slug, storageRef: 'v2', status: 'active' }).ctx()
     expect(authenticateAgent(L, secret, null).actor).toMatchObject({ id: host.id, isOperator: true })
     // The same op from the builder: one implementation.
-    expect((invoke(A, guiPrincipal(host), 'create_site', { name: 'Quay' }) as { slug: string }).slug).toBe('quay')
+    const fromBuilder = invoke(A, guiPrincipal(host), 'create_site', { name: 'Quay' }) as { slug: string }
+    expect(fromBuilder.slug).toBe('quay')
+    expect(fromBuilder).not.toHaveProperty('this_token_can_use')
+  })
+
+  it('a site-scoped operator token creates a site it cannot use, and its site list stays put', () => {
+    const pinned = createAgentToken(A, host, { name: 'Pinned', siteIds: [A.siteId] })
+    const agent = authenticateAgent(A, pinned.secret, null)
+    const created = callOperation(A, agent, 'create_site', { name: 'Beacon', reason: REASON }) as { siteId: string; slug: string; this_token_can_use: boolean; note: string; next_steps: string[] }
+    expect(created.slug).toBe('beacon')
+    expect(created.this_token_can_use).toBe(false)
+    expect(created.note).toContain('cannot work on the new site')
+    expect(created.note).toContain('Settings → Agents')
+    expect(created.next_steps.join(' ')).toContain('Settings → Agents')
+    expect(tokenById(f.install, pinned.token.id)?.siteIds).toEqual([A.siteId])
+    const L = pool.get({ id: created.siteId, slug: created.slug, storageRef: 'v2', status: 'active' }).ctx()
+    expect(() => authenticateAgent(L, pinned.secret, null)).toThrow(/limited to other sites/)
+    expect(() => authenticateAgent(L, pinned.secret, null)).toThrow(/Settings → Agents/)
   })
 
   it('a deny rule on "operator" closes create_site to an operator token', async () => {

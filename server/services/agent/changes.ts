@@ -110,6 +110,24 @@ export function requireChange(ctx: ServiceCtx, id: string): ChangeRow {
   return row
 }
 
+const countPhrase = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/**
+ * One page or one site part keeps the edit's own title. Several become a scope title, so five
+ * search-description edits are "Change details of 5 pages" rather than the last page's name.
+ */
+function changeScopeTitle(targets: ChangeTarget[], proposed: string): string {
+  const pages = targets.filter((t) => t.type === 'page').length
+  const parts = targets.filter((t) => t.type === 'site_part').length
+  if (pages + parts <= 1) return proposed
+  if (parts === 0 && proposed.startsWith('Change details of ')) return `Change details of ${countPhrase(pages, 'page', 'pages')}`
+  if (parts === 0 && proposed.startsWith('Add text to ')) return `Add text to ${countPhrase(pages, 'page', 'pages')}`
+  if (parts === 0 && proposed.startsWith('Create page:')) return `Create ${countPhrase(pages, 'page', 'pages')}`
+  if (parts === 0) return `Change ${countPhrase(pages, 'page', 'pages')}`
+  if (pages === 0) return `Change ${countPhrase(parts, 'site part', 'site parts')}`
+  return `Change ${countPhrase(pages, 'page', 'pages')} and ${countPhrase(parts, 'site part', 'site parts')}`
+}
+
 /** The kit-look call names the open change after the footer write. */
 export function retitleChange(ctx: ServiceCtx, id: string, title: string): void {
   ctx.db.update(changes).set({ title: title.slice(0, 120), updatedAt: iso(ctx) }).where(and(eq(changes.id, id), eq(changes.siteId, ctx.siteId))).run()
@@ -339,10 +357,11 @@ export function runInChangeAs<T>(ctx: ServiceCtx, author: ChangeAuthor, input: {
     const result = fn(handle)
     if (!handle.targetList.length) throw new AppError('no_matches', 'Nothing was changed.')
     handle.save()
-    // A later edit on the same open change replaces the title it was born with. Otherwise "Create page: Visiting"
-    // stays after the Hero, the text and the search title (Spencer, 17 Dec 2026).
+    // A later edit on the same open change replaces the title it was born with, while the change is still one
+    // page or one site part. Otherwise "Create page: Visiting" stays after the Hero, the text and the search
+    // title (Spencer, 17 Dec 2026). Once it spans more than one, the title names the scope instead of the last page.
     if (input.changeId) {
-      const title = input.title.slice(0, 120)
+      const title = changeScopeTitle(handle.targetList, input.title).slice(0, 120)
       if (title && title !== handle.row.title) handle.row = handle.updateRow({ title })
     }
     audit(ctx, author.actor, 'agent.change.edited', { type: 'agent_change', id: row.id }, { targets: handle.targetList.map((t) => ({ type: t.type, id: t.id, actions: t.actions })) })

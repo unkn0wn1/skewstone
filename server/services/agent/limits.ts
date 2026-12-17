@@ -1,5 +1,5 @@
 // Per-token rate limits and the automatic pause. Kept in SQLite so a restart does not reset them. See ADR 0018.
-import { and, count, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, count, eq, gte, lt } from 'drizzle-orm'
 import { agentCalls, users } from '../../db/schema'
 import { audit } from '../audit'
 import { iso, type ServiceCtx } from '../context'
@@ -22,18 +22,39 @@ function since(ctx: ServiceCtx, tokenId: string, kind: CallKind | 'violation', w
   return ctx.db.select({ n: count() }).from(agentCalls).where(and(eq(agentCalls.tokenId, tokenId), eq(agentCalls.kind, kind), gte(agentCalls.at, from))).get()?.n ?? 0
 }
 
+/** Seconds until the oldest counted call leaves the window. At least 1, so a retry is never immediate. */
+function waitSeconds(ctx: ServiceCtx, tokenId: string, kind: CallKind, windowMs: number): number {
+  const from = new Date(ctx.now().getTime() - windowMs).toISOString()
+  const oldest = ctx.db
+    .select({ at: agentCalls.at })
+    .from(agentCalls)
+    .where(and(eq(agentCalls.tokenId, tokenId), eq(agentCalls.kind, kind), gte(agentCalls.at, from)))
+    .orderBy(asc(agentCalls.at))
+    .limit(1)
+    .get()
+  if (!oldest) return 1
+  const ms = new Date(oldest.at).getTime() + windowMs - ctx.now().getTime()
+  if (!Number.isFinite(ms)) return 1
+  return Math.max(1, Math.ceil(ms / 1000))
+}
+
 function rateLimited(what: string, retryAfterSeconds: number): AppError {
-  return new AppError('rate_limited', `This token has used up its ${what}. Wait ${retryAfterSeconds} seconds and try again, or ask the site owner to raise the limit.`, undefined, { retryAfterSeconds })
+  const unit = retryAfterSeconds === 1 ? 'second' : 'seconds'
+  return new AppError('rate_limited', `This token has used up its ${what}. Wait ${retryAfterSeconds} ${unit} and try again, or ask the site owner to raise the limit.`, undefined, { retryAfterSeconds })
+}
+
+function refuseIfOver(ctx: ServiceCtx, tokenId: string, kind: CallKind, windowMs: number, limit: number, what: string): void {
+  if (since(ctx, tokenId, kind, windowMs) >= limit) throw rateLimited(what, waitSeconds(ctx, tokenId, kind, windowMs))
 }
 
 /** Count a call, or throw `rate_limited`. Publishes are checked before they happen and recorded when they do. */
 export function takeCall(ctx: ServiceCtx, token: AgentTokenRow, kind: CallKind): void {
   const limits = effectiveLimits(token)
-  if (kind === 'read' && since(ctx, token.id, 'read', 60_000) >= limits.readPerMinute) throw rateLimited(`${limits.readPerMinute} reads a minute`, 30)
-  if (kind === 'write' && since(ctx, token.id, 'write', 60_000) >= limits.writePerMinute) throw rateLimited(`${limits.writePerMinute} edits a minute`, 30)
+  if (kind === 'read') refuseIfOver(ctx, token.id, 'read', 60_000, limits.readPerMinute, `${limits.readPerMinute} reads a minute`)
+  if (kind === 'write') refuseIfOver(ctx, token.id, 'write', 60_000, limits.writePerMinute, `${limits.writePerMinute} edits a minute`)
   if (kind === 'publish') {
-    if (since(ctx, token.id, 'publish', 3600_000) >= limits.publishPerHour) throw rateLimited(`${limits.publishPerHour} publishes an hour`, 600)
-    if (since(ctx, token.id, 'publish', 24 * 3600_000) >= limits.publishPerDay) throw rateLimited(`${limits.publishPerDay} publishes a day`, 3600)
+    refuseIfOver(ctx, token.id, 'publish', 3600_000, limits.publishPerHour, `${limits.publishPerHour} publishes an hour`)
+    refuseIfOver(ctx, token.id, 'publish', 24 * 3600_000, limits.publishPerDay, `${limits.publishPerDay} publishes a day`)
   }
   ctx.db.insert(agentCalls).values({ tokenId: token.id, kind, at: iso(ctx) }).run()
   if (kind === 'write') ctx.db.delete(agentCalls).where(and(eq(agentCalls.tokenId, token.id), lt(agentCalls.at, new Date(ctx.now().getTime() - KEEP_MS).toISOString()))).run()
@@ -42,8 +63,8 @@ export function takeCall(ctx: ServiceCtx, token: AgentTokenRow, kind: CallKind):
 /** Check a publish would be within limits, without counting it. */
 export function assertCanPublish(ctx: ServiceCtx, token: AgentTokenRow): void {
   const limits = effectiveLimits(token)
-  if (since(ctx, token.id, 'publish', 3600_000) >= limits.publishPerHour) throw rateLimited(`${limits.publishPerHour} publishes an hour`, 600)
-  if (since(ctx, token.id, 'publish', 24 * 3600_000) >= limits.publishPerDay) throw rateLimited(`${limits.publishPerDay} publishes a day`, 3600)
+  refuseIfOver(ctx, token.id, 'publish', 3600_000, limits.publishPerHour, `${limits.publishPerHour} publishes an hour`)
+  refuseIfOver(ctx, token.id, 'publish', 24 * 3600_000, limits.publishPerDay, `${limits.publishPerDay} publishes a day`)
 }
 
 /** Record a blocked attempt (a deny rule, no permission). Pauses the token on the third in ten minutes. */

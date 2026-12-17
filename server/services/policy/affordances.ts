@@ -1,4 +1,4 @@
-import type { PageAffordances, UserAffordances } from '../../../shared/capabilities'
+import type { PageAffordances, TokenAffordances, UserAffordances } from '../../../shared/capabilities'
 import { atLeast, can, effectiveRole, ROLES, type Actor, type Role } from '../../../shared/roles'
 import type { WorkflowState } from '../../../shared/workflow'
 
@@ -68,6 +68,11 @@ function mayBin(actor: Actor, page: PageAffordancePage): boolean {
   if (live && !can(actor, 'page.unpublish')) return false
   const ownNeverPublished = page.createdBy === actor.id && !live && !page.wasUnpublished
   return ownNeverPublished || can(actor, 'page.restoreFromBin')
+}
+
+/** Mirrors updateAgentToken: your own token, or an operator's token when you can act as them. */
+export function tokenAffordances(actor: Pick<Actor, 'id' | 'isOperator'>, token: { ownerUserId: string; ownerIsOperator: boolean }): TokenAffordances {
+  return { followOwner: actor.id === token.ownerUserId || (actor.isOperator && token.ownerIsOperator) }
 }
 
 export function pageAffordances(actor: Actor, page: PageAffordancePage): PageAffordances {

@@ -30,7 +30,8 @@ import { getSoul, saveSoul } from '../soul'
 import { approveSoulProposal, listSoulProposals, rejectSoulProposal } from '../soul-proposals'
 import { writeSecret, listUsers, inviteAndNotify, listAudit, jobStatus, listBackups, startBackup } from '../site-admin'
 import { updateUser } from '../users'
-import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, TOKEN_DEFAULT_EXPIRY_DAYS, updateAgentToken } from './tokens'
+import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, TOKEN_DEFAULT_EXPIRY_DAYS, TOKEN_SITE_SCOPE_FIX, updateAgentToken } from './tokens'
+import { usableOn } from './token-store'
 import { regenerateAgentToken } from './user-tokens'
 import { setWebhook, webhookView } from './webhook'
 import { getBrand, listBrandVersions } from '../brand'
@@ -57,7 +58,7 @@ import { disconnectXaiOauth } from '../xai-oauth'
 import { systemStatus } from '../system'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { contentField, kitField } from '../multisite/kit-fields'
-import { createSiteAs, listSitesFor } from '../multisite/site-admin'
+import { createSiteAs, listSitesFor, type CreatedSite } from '../multisite/site-admin'
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
@@ -272,6 +273,24 @@ function publishLimited<T>(ctx: ServiceCtx, agent: SignedInAgent, send: () => T)
   return out
 }
 
+/** A new site is not added to this token. Say so, and how the owner can grant it. */
+function withNewSiteScope(agent: SignedInAgent, created: CreatedSite) {
+  const canUse = agent.token.siteIds === null
+  const note = canUse
+    ? `This token can use the new site. Connect at /agent/s/${created.slug}/mcp.`
+    : `This token cannot work on the new site. It is limited to other sites. ${TOKEN_SITE_SCOPE_FIX}`
+  const next_steps = canUse
+    ? [`Connect at /agent/s/${created.slug}/mcp. This token can use the new site.`]
+    : [`This token cannot work on the new site. ${TOKEN_SITE_SCOPE_FIX} Do not add the site to this token yourself.`]
+  return { ...created, this_token_can_use: canUse, note, next_steps }
+}
+
+function createSiteForToken(agent: SignedInAgent, input: { name: string; slug?: string; kit?: string; content?: boolean }) {
+  const created = createSiteAs(actorOf(agent), input)
+  if (created instanceof Promise) return created.then((site) => withNewSiteScope(agent, site))
+  return withNewSiteScope(agent, created)
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Table
 
@@ -421,20 +440,22 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   m({
     name: 'list_sites', group: 'site_admin', read: true, path: '/manage/sites', input: none,
-    run: (_ctx, agent) => listSitesFor(actorOf(agent)),
-    summary: 'List the sites your owner can open, with their role on each.',
-    what: 'The builder\'s site switcher list: every site for an operator. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp.',
-    use: 'The person asks which sites they have, or about another site.', not: 'This site\'s addresses (list_domains).',
-    returns: '`sites` (id, slug, name, role, legacy).', example: {},
+    run: (_ctx, agent) => ({
+      sites: listSitesFor(actorOf(agent)).sites.map((site) => ({ ...site, this_token_can_use: usableOn(agent.token, site.id) })),
+    }),
+    summary: 'List the sites your owner can open, with their role on each and whether this token can use it.',
+    what: 'The builder\'s site switcher list: every site for an operator, including sites this token is not allowed to use. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp. this_token_can_use is false when the token\'s site list leaves that site out. The builder\'s own list has no such flag.',
+    use: 'The person asks which sites they have, or about another site. Before connecting to another site, to see whether this token can use it.', not: 'This site\'s addresses (list_domains). Which sites this token may use, as a short list: get_site you.site_scope.',
+    returns: '`sites` (id, slug, name, role, legacy, this_token_can_use).', example: {},
   }),
   m({
     name: 'create_site', action: 'operator', path: '/manage/sites/create', input: I.createSite,
     undo: exemptUndo('Provisions a new site; not reversible via undo_change. Deleting the site is the undo.'),
-    run: (_ctx, agent, input) => createSiteAs(actorOf(agent), input),
+    run: (_ctx, agent, input) => createSiteForToken(agent, input),
     summary: 'Operator only: create a new site, empty or from a kit.',
-    what: 'As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo.',
+    what: 'As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.',
     use: 'An operator asked for a new site, or for one that starts from a kit.', not: 'The owner is not an operator (it refuses). An existing site (there is no kit write for one).',
-    effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.',
+    effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.',
     example: { name: 'Harbour Trust', kit: 'lumenvale', reason: 'The owner asked for a Lumenvale site for the Harbour Trust.' },
     errors: { validation_failed: 'The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.' },
   }),
@@ -699,7 +720,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'List the agent tokens: name, access, rules, status. Never the secrets.',
     what: 'Returns the agent tokens that work on this site, with their owner, access level, deny rules, limits, status and last use. Secrets and hashes are never shown.',
     use: 'Before changing or revoking a token.', not: 'You want your own permissions (get_site).',
-    returns: '`tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).', example: {},
+    returns: '`tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, affordances, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `affordances.followOwner` is whether this caller may set the site list back to every site the owner can open.', example: {},
   }),
   m({
     name: 'update_token', action: 'manage_tokens', path: '/manage/tokens/update', input: I.updateToken,

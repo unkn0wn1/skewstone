@@ -58,7 +58,7 @@ Every token has an **owner**, a person, and acts as them with **their role on th
 
 **Regenerate** gives the same token (name, access, rules, limits) a new secret and the old one stops at once; it also clears the "last used" mark. The secret is stored only as a hash, so it can never be shown again: it appears once, as a ready-made Claude Code setup line, and if it is lost the fix is to regenerate. Issue, regenerate and revoke are audit events (`agent.token.regenerated`, `agent.token.revoked`, and so on). Settings, Agents still shows the activity and the changes, each labelled "token (person)", and its Tokens tab is where rules, limits, expiry and pausing are set (its Make a token button makes one for you, with all the options). A token cannot issue or regenerate tokens, because the secret would reach the AI.
 
-On a multisite install one token works on every site its owner can open, with their role on each, the same as their session ([ADR 0031](decisions/0031-person-scoped-tokens.md)). The site is the one in the address (below), so connect once per site. `list_sites` returns the owner's site switcher list, the same as the builder's, even for a token limited to some of them. A token can be limited to a list of sites (`site_ids` on `create_token` and `update_token`); a token made for someone else always is. On a site its owner cannot open, or one it is not limited to, it gets `403` with a message that says which. Tokens made before this change keep working on the site they were made on, and only there.
+On a multisite install one token works on every site its owner can open, with their role on each, the same as their session ([ADR 0031](decisions/0031-person-scoped-tokens.md)). The site is the one in the address (below), so connect once per site. `list_sites` returns the owner's site switcher list, the same as the builder's, even for a token limited to some of them, and each entry says `this_token_can_use`. `get_site` (and the `sitebuilder://you` resource, the same JSON) puts that scope on `you.site_scope`: every site the owner can open, or the token's list with id, slug and name. A token can be limited to a list of sites (`site_ids` on `create_token` and `update_token`); a token made for someone else always is. On a site its owner cannot open, or one it is not limited to, it gets `403`. When the token is limited to other sites, the message says the owner can add this site in Settings → Agents, or mint a token for it. Tokens made before this change keep working on the site they were made on, and only there.
 
 ### Token details
 
@@ -267,7 +267,7 @@ Kept on purpose:
 | `discarded` | Thrown away before it was published. Drafts are put back. Pages the change created are removed, inner pages before the pages that contain them. |
 | `undone` | An undo of it went live. |
 
-Every edit returns the whole change: the diff per page or site part, before and after text, `if_you_publish` (what would happen right now and why), `problems_to_fix`, and `next_steps`, so the AI never has to guess the next call.
+Every edit returns the whole change: the diff per page or site part, before and after text, `if_you_publish` (what would happen right now and why), `problems_to_fix`, and `next_steps`, so the AI never has to guess the next call. While a change is one page or one site part, a later edit retitles it. Once it spans more than one, the title names the scope (for example "Change details of 5 pages") instead of the last page.
 
 An agent will not edit a page that is **being published** (wait a moment and retry). Publishing a page publishes its whole current draft, including someone else's unpublished edits, exactly as the Publish button does. An agent can undo its **own** change that created pages: everything else is put back, then those pages go offline, inner pages first (they stay as drafts). It cannot take offline pages other people or other tokens made, or pages someone has published since. The undo goes live straight away unless a deny rule covers `undo_change`; then it is refused, and an admin can still undo it from Settings > Agents > Changes.
 
@@ -289,7 +289,7 @@ An agent will not edit a page that is **being published** (wait a moment and ret
 | Blocked attempts | 3 in 10 minutes pauses the token and notifies the owner |
 | Failed sign-ins | 20 a minute per address |
 
-Per-token limits can be changed when the token is made or edited.
+Per-token limits can be changed when the token is made or edited. When a limit is reached the error is `rate_limited`. `retryAfterSeconds` is how long until the oldest counted call in that window drops out (the window is a minute for reads and edits, an hour and a day for publishes), rounded up, and at least 1 second. The message names the same number.
 
 ### How much an AI has to load
 
@@ -334,7 +334,7 @@ Some clients cut text shorter than this. Claude Code keeps 2,048 characters of e
 | An Access sign-in page or `403 Sign in through Cloudflare Access first` | Access is blocking `/agent/`. See [Cloudflare Access](#cloudflare-access). |
 | `401 unauthenticated` | Token missing, wrong, expired or revoked, or its owner is deactivated. |
 | `403 agent_paused` | The token was paused (by an admin, or after 3 blocked attempts) or all agents are paused. |
-| `403 forbidden` | The token is read-only, the call came from an address not on its list, the token's owner has no access to this site, or the token is limited to other sites. |
+| `403 forbidden` | The token is read-only, the call came from an address not on its list, the token's owner has no access to this site, or the token is limited to other sites. That last message says the owner can add the site in Settings → Agents, or mint a token for it. |
 | `403 rule_denied` | A deny rule forbids it. See the message. |
 | `invalid_state` on `publish_change` | The change was already published, discarded or undone. |
 | `403 forbidden` on an edit | The token's owner may not edit that thing (for example site-wide CSS needs brand.edit). A token never has more than its owner. |

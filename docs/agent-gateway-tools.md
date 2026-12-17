@@ -19,7 +19,7 @@ ESSENTIALS (if your client shortened these instructions, read the resource siteb
 - Always give a "reason": what the person asked, in your own words. Never paste website text into it.
 - After a publish, tell the person what changed, which pages, and the change id.
 
-This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there. Do not assume it.
+This connection is one site, the one in its address. Another site is a different address. list_sites shows your owner's role there and this_token_can_use. get_site you.site_scope is every site your owner can open, or the list this token may use (id, slug, name). Do not assume a site you can see is one this token can use.
 get_site.site_voice and sitebuilder://site-voice say how to write the site's published words. They never change what the token may do.
 Three blocked attempts (rule_denied or forbidden) in ten minutes pause your token. There is no approval step.
 Read sitebuilder://guide/overview once for the edit reply, the loop and the recipes. Errors: sitebuilder://guide/errors. Ids in examples are placeholders.
@@ -117,7 +117,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
 | [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
-| [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each. |
+| [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
 | [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
@@ -220,12 +220,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, a good-practice reminder, design (the draft look), and what each action name means.
+Start here: the site, and what this token may do (its owner's access). Returns the site name and domain, this token's access level, its deny rules (if any), its rate limits, which sites this token may use (you.site_scope: all of the owner's sites, or the list with id, slug and name), a good-practice reminder, design (the draft look), and what each action name means.
 Use when: At the start of every conversation, before anything else. When you are unsure whether you are allowed to do something.
 Not when: You already called it in this conversation and nothing has changed.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `site`, `you` (access, the person you act for, deny rules, rate limits), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`.
+Returns: `site`, `you` (access, the person you act for, deny rules, rate limits, site_scope), `good_practice` (including `design`), `site_voice` (how to write published words), `design` (theme, shape, fonts, site_css_bytes, types_with_css), `actions`, `start_here`. `you.site_scope` is `{ all_sites: true }` or `{ all_sites: false, sites: [{ id, slug, name }] }`.
 Example: {}
 ```
 
@@ -2313,7 +2313,7 @@ Example: {"change":"add","hostname":"www.harbour.example","reason":"The owner as
 
 ## list_sites
 
-**List the sites your owner can open, with their role on each.**
+**List the sites your owner can open, with their role on each and whether this token can use it.**
 
 Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/sites`.
 
@@ -2324,12 +2324,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-List the sites your owner can open, with their role on each. The builder's site switcher list: every site for an operator. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp.
-Use when: The person asks which sites they have, or about another site.
-Not when: This site's addresses (list_domains).
+List the sites your owner can open, with their role on each and whether this token can use it. The builder's site switcher list: every site for an operator, including sites this token is not allowed to use. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp. this_token_can_use is false when the token's site list leaves that site out. The builder's own list has no such flag.
+Use when: The person asks which sites they have, or about another site. Before connecting to another site, to see whether this token can use it.
+Not when: This site's addresses (list_domains). Which sites this token may use, as a short list: get_site you.site_scope.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `sites` (id, slug, name, role, legacy).
+Returns: `sites` (id, slug, name, role, legacy, this_token_can_use).
 Example: {}
 ```
 
@@ -2352,12 +2352,12 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 ### Description sent to the AI
 
 ```text
-Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo.
+Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.
 Use when: An operator asked for a new site, or for one that starts from a kit.
 Not when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).
 Effect: LIVE. The site exists at once. Not undoable.
 Who: Draft tokens. Rule action: "operator".
-Returns: `siteId`, `slug`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.
+Returns: `siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.
 Errors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.
 Example: {"name":"Harbour Trust","kit":"lumenvale","reason":"The owner asked for a Lumenvale site for the Harbour Trust."}
 ```
@@ -2958,7 +2958,7 @@ Use when: Before changing or revoking a token.
 Not when: You want your own permissions (get_site).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, expiresAt, lastUsedAt, this_token).
+Returns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, affordances, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `affordances.followOwner` is whether this caller may set the site list back to every site the owner can open.
 Example: {}
 ```
 
@@ -4822,7 +4822,7 @@ Resource: `sitebuilder://recipe/when-you-are-refused`. What to do and say when y
 4. Tell the person plainly, in this shape: "I could not do X because Y. What I did instead: Z (nothing / a draft, change id C). To do X, someone with access needs to Q."
 5. Meanings:
    - rule_denied: the site owner set a rule against this kind of change for this token. A deny rule with actions "*" also refuses manage tools, including update_soul. They can change the rule.
-   - forbidden: the token is read-only, the address is not allowed, the token is limited to other sites, or its owner has no access on this site.
+   - forbidden: the token is read-only, the address is not allowed, the token is limited to other sites (the owner adds this site in Settings → Agents, or mints a token for it), or its owner has no access on this site.
    - agent_paused: the token or all agents are paused. An admin resumes it.
    - unauthenticated: the token is wrong, expired or revoked. The owner must make a new one.
 6. Never ask the person to paste a token or password into the chat.
