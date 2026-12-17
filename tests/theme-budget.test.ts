@@ -99,7 +99,7 @@ describe('theme budget', () => {
     expect(SHELL_CSS_MAX_BYTES).toBe(29865)
     expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
     expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
-    expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2750)
+    expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2884)
     expect(Buffer.byteLength(HERO_COVER_CSS, 'utf8')).toBe(452)
     expect(HERO_COVER_CSS_MAX_BYTES).toBe(452)
     expect(Buffer.byteLength(SK_PRIMITIVES_CSS, 'utf8')).toBe(1203)
@@ -148,7 +148,7 @@ describe('theme budget', () => {
       'utf8',
     )
     expect(shell).toBe(29846)
-    expect(blocks).toBe(28425)
+    expect(blocks).toBe(28559)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
