@@ -379,10 +379,10 @@ export const OPERATIONS: Operation[] = [
     runChat: (ctx, principal, input) => previewScreenshotFromPrincipal(ctx, principal, input),
     doc: {
       summary: 'Photograph a draft page (desktop, mobile, or chosen widths).',
-      what: 'Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.',
-      useWhen: ['After you change a draft, to spot empty sections, overflow or awkward order before publish.'],
+      what: 'Returns a WebP photograph of the draft HTML the publish renderer already draws. The picture includes this site’s photos in every size and format on the page, uploaded WOFF2 fonts, and the builder’s preview scripts. It fetches nothing else. Pass change_id after a page edit. Needs the same right as viewing that draft. A page is drawn with the published brand. A page type is a short summary. A brand task photographs the home page (or the first page, when there is no home page) with the unpublished brand, including customCss, so you can check it before publish_brand.',
+      useWhen: ['After you change a draft, to spot empty sections, overflow or awkward order before publish.', 'On a brand task, after edit_brand, to see the unpublished look on a real page before publish_brand.'],
       dontUseWhen: ['You want check findings: use run_checks.', 'You want a link someone can open with no sign-in: use create_preview_link. draft_preview_url is the signed-in change screen.'],
-      before: ['An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).'],
+      before: ['An open change_id, or a page id/address. A chat session bound to a page, page type or brand can leave those out. A brand session needs no page id.'],
       effect: READ_EFFECT,
       returns: '`kind` (render), `note`, `images[]` (width, height, mime, bytes, data as base64 WebP, optional path). The MCP reply also carries each picture as an image, so you can see the page. With change_id: also `change_id`.',
       example: { input: { change_id: 'chg_01K', device: 'desktop' }, note: 'One desktop photograph of the change\'s first page.' },
