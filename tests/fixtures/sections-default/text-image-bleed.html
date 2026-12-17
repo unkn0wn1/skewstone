@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-w9GUH3NfJzDNTDKss9+Jjn7ANZeGgiKQaCxWjn8BlB0='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-xq6T+CHpu7dS4D6yea/gNq5SukfBtZyONslYFKn+sdE='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -83,6 +83,7 @@ a { color:var(--accent);}
 .nav-hamburger .nav-mega-links a, .nav-hamburger .nav-panel details > ul a { display:flex;align-items:center;min-height:44px;padding:0;color:var(--ink);font-weight:600;font-size:16px;text-decoration:none;}
 .site-header .nav-panel .nav-donate-wide { display:flex;width:calc(100% - 44px);margin:18px 22px 0;border:0;box-shadow:none;}
 .site-header-hamburger .nav-hamburger { display:contents;}
+.site-header-inner:not(:has(> .cta-btn)) > .nav-hamburger > summary { margin-inline-start:auto;}
 .site-title { flex:none;color:inherit;text-decoration:none;font-weight:700;font-size:1.1rem;display:inline-flex;align-items:center;background:var(--surface);padding:.3rem .9rem;border-radius:var(--radius-pill);box-shadow:var(--shadow-card);}
 .site-logo { display:block;width:auto;height:2.5rem;max-height:2.75rem;max-width:14rem;}
 .site-header-dark { background:var(--ink);color:var(--paper);border-bottom-color:color-mix(in srgb, var(--paper) 20%, transparent);}

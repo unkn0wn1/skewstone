@@ -47,8 +47,8 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 
 | Budget | Constant and file | Value | What it measures | Test |
 | --- | --- | --- | --- | --- |
-| Published style block | `STYLE_MAX_BYTES` in `shared/css/limits.ts` | 400,027 | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
-| Shell | `SHELL_CSS_MAX_BYTES` in `shared/css/limits.ts` | 29,865 | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Published style block | `STYLE_MAX_BYTES` in `shared/css/limits.ts` | 400,124 | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Shell | `SHELL_CSS_MAX_BYTES` in `shared/css/limits.ts` | 29,962 | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Site CSS | `SITE_CSS_MAX_BYTES` in `shared/css/limits.ts` | 131,072 | The brand's `customCss` | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One section | `SECTION_CSS_MAX_BYTES` in `shared/css/limits.ts` | 32,768 | CSS stored on one block | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Block allowance | `BLOCK_CSS_MAX_BYTES` in `shared/css/limits.ts` | 131,072 | Every optional block sheet on one page, together | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |

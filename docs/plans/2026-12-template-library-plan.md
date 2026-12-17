@@ -2,7 +2,7 @@
 
 - **Status:** Proposed. Planning only; nothing here is built yet.
 - **Date:** December 2026
-- **Update (2026-12-17):** the author CSS sizes in the tables below are the figures this plan was written against. The live caps are in [11-theming.md](../11-theming.md) and [17-testing-and-budgets.md](../17-testing-and-budgets.md): site CSS 131,072 bytes, one section 32,768, one plugin CSS file 32,768, one section type 16,384, per-type CSS on a page 32,768, and the page style block 400,027.
+- **Update (2026-12-17):** the author CSS sizes in the tables below are the figures this plan was written against. The live caps are in [11-theming.md](../11-theming.md) and [17-testing-and-budgets.md](../17-testing-and-budgets.md): site CSS 131,072 bytes, one section 32,768, one plugin CSS file 32,768, one section type 16,384, per-type CSS on a page 32,768, and the page style block 400,124.
 - **For:** Spencer
 - **Scope:** close the gap between today's sections and plugins and four visually distinct site templates for small organisations and businesses, without breaking the core promises (AI parity, versioned blocks, undo, static HTML, CSS budgets, agent context, accessibility).
 
