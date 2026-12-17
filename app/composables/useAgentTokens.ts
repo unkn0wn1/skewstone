@@ -2,11 +2,7 @@ import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import type { ActionInfo, AgentTokenItem, RulePreset } from '../utils/agents'
 
-export function useAgentTokenForm(
-  token: () => AgentTokenItem | undefined,
-  saved: (message: string, secret?: string) => void,
-  scope: () => { allowAllSites: boolean } = () => ({ allowAllSites: true }),
-) {
+export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved: (message: string, secret?: string) => void) {
   const initial = token()
   const name = ref(initial?.name ?? '')
   const access = ref<'read' | 'draft'>(initial?.access ?? 'draft')
@@ -28,10 +24,9 @@ export function useAgentTokenForm(
 
   function siteFields(current: AgentTokenItem | undefined): Record<string, unknown> | 'empty' {
     if (allSites.value) {
-      // siteIds null follows the owner, including sites they can open later. Your own token may.
-      // Someone else's token may only when the server allows it: the owner is an operator and you
-      // can act as them. Otherwise leave the stored list alone.
-      if (current && !scope().allowAllSites) return {}
+      // A new token is your own, so it may follow you. An existing token may only when its
+      // affordance says so. Otherwise leave the stored list alone.
+      if (current && current.affordances?.followOwner !== true) return {}
       return { siteIds: null }
     }
     if (!siteIds.value.length) return 'empty'

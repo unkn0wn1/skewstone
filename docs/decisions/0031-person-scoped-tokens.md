@@ -105,7 +105,7 @@ Every path that opens a site file links it to its `install.db` (`linkInstall`). 
 
 `create_site` does not add the new site to the token that created it. The result's `note` and `next_steps` say whether this token can use it. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it. The 403 for a site outside the list says the same. An unscoped token can use the new site at once.
 
-Settings → Agents shows each token's reach ("All your sites", or the site names) and says, before minting, which sites the new token will reach. The same screen can narrow that list, and can widen your own token to every site you can open, through the existing `update_token` / `updateAgentToken` path. It sends `siteIds: null` for someone else's token only when that person is an operator and you can act as them. Any other token keeps a named list on this screen.
+Settings → Agents shows each token's reach ("All your sites", or the site names) and says, before minting, which sites the new token will reach. The same screen can narrow that list through the existing `update_token` / `updateAgentToken` path. It offers every site (`siteIds: null`) when the token's `followOwner` affordance says so: your own token, or an operator's token when you can act as them. Any other token keeps a named list on this screen. The list does not say who is an operator.
 
 ## Delivery
 

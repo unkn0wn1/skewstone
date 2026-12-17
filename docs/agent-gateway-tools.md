@@ -2958,7 +2958,7 @@ Use when: Before changing or revoking a token.
 Not when: You want your own permissions (get_site).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, ownerIsOperator, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `ownerIsOperator` is whether that person is an operator.
+Returns: `tokens` (id, name, prefix, access, status, rules, limits, siteIds, sites, affordances, expiresAt, lastUsedAt, this_token). `sites` is null when the token follows its owner, or { id, slug, name } for each named site. `affordances.followOwner` is whether this caller may set the site list back to every site the owner can open.
 Example: {}
 ```
 

@@ -1,4 +1,5 @@
 // Types and small helpers for Settings > Agents (the agent gateway, ADR 0018).
+import type { TokenAffordances } from '#shared/capabilities'
 /** Only deny rules exist now: a rule narrows what a token may do. Old publish and review rules are dropped on read. */
 export type RuleResult = 'deny'
 
@@ -27,8 +28,8 @@ export interface AgentTokenItem {
   /** null: every site the owner can open, including ones they can open later. A list is only those sites. */
   siteIds?: string[] | null
   ownerUserId?: string
-  /** Whether the token's owner is an operator. Another operator may clear this token's site list. */
-  ownerIsOperator?: boolean
+  /** Whether this person may set the site list to every site the owner can open. */
+  affordances?: TokenAffordances
   /** Names for siteIds. null when the token is not pinned. */
   sites?: { id: string; slug: string; name: string }[] | null
 }

@@ -22,3 +22,8 @@ export interface UserAffordances {
   resetTotp: boolean
   deactivate: boolean
 }
+
+/** followOwner: this person may set the token's site list to null (every site its owner can open). */
+export interface TokenAffordances {
+  followOwner: boolean
+}

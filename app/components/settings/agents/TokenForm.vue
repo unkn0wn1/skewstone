@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { expirySentence, tokenReachSentence, type AgentTokenItem } from '../../../utils/agents'
 
-const props = defineProps<{ token?: AgentTokenItem; sites?: { id: string; name: string }[]; viewerId?: string | null; viewerIsOperator?: boolean }>()
+const props = defineProps<{ token?: AgentTokenItem; sites?: { id: string; name: string }[]; viewerId?: string | null }>()
 const emit = defineEmits<{ saved: [message: string, secret?: string]; cancel: [] }>()
 
 const editing = computed(() => !!props.token)
 const forSelf = computed(() => !props.token?.ownerUserId || props.token.ownerUserId === props.viewerId)
-// updateAgentToken allows siteIds null for your own token, or for an operator's token when you can act as them.
-const allowAllSites = computed(() => forSelf.value || (props.viewerIsOperator === true && props.token?.ownerIsOperator === true))
+// A new token is your own. An existing one may follow its owner only when the list says so.
+const followOwner = computed(() => !props.token || props.token.affordances?.followOwner === true)
 const { name, access, days, never, keepExpiry, ips, allSites, siteIds, busy, error, save } = useAgentTokenForm(
   () => props.token,
   (message, secret) => emit('saved', message, secret),
-  () => ({ allowAllSites: allowAllSites.value }),
 )
 const expiry = computed(() => expirySentence(
   { editing: editing.value, keepExpiry: keepExpiry.value, never: never.value, days: days.value },
@@ -26,7 +25,7 @@ const choices = computed(() => {
 })
 const siteNames = computed(() => siteIds.value.map((id) => choices.value.find((site) => site.id === id)?.name ?? id))
 const siteSentence = computed(() => tokenReachSentence({ allSites: allSites.value, siteNames: siteNames.value, own: forSelf.value }))
-const lockAllSites = computed(() => editing.value && !allowAllSites.value)
+const lockAllSites = computed(() => editing.value && !followOwner.value)
 
 function pickSome() {
   if (!siteIds.value.length) siteIds.value = choices.value.map((site) => site.id)

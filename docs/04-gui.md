@@ -453,7 +453,7 @@ nothing more. Changing a person's role, operator flag or status needs `users.man
 Tokens made before this change already had an owner (the person they act as, by default whoever made them), so they
 needed no migration and keep working.
 
-**Settings, Agents** shows which sites each token works on ("All your sites", or the site names) and says so on the form before you mint one. All your sites includes sites you can open later. A named list does not. The form can narrow a token to named sites. It can widen your own token to all your sites, and an operator can clear the list on another operator's token so it follows that person. Any other token keeps a named list on this screen. A limited token's `403` says to add the site here or mint a token for it.
+**Settings, Agents** shows which sites each token works on ("All your sites", or the site names) and says so on the form before you mint one. All your sites includes sites you can open later. A named list does not. The form can narrow a token to named sites. "All your sites" is offered when the token's `followOwner` affordance says so: your own token, and an operator's token when you can act as them. Any other token keeps a named list on this screen. A limited token's `403` says to add the site here or mint a token for it.
 
 ## Several sites
 

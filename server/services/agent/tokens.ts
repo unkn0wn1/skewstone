@@ -21,6 +21,7 @@ import { readSettings } from '../../../shared/settings'
 import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
 import { installOf, maybeInstallOf } from '../install-db'
+import { tokenAffordances } from '../policy/affordances'
 import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
 
@@ -309,7 +310,11 @@ export function listAgentTokens(ctx: ServiceCtx, actor: ActingAs) {
   const install = installOf(ctx)
   return tokensOnSite(install, ctx.siteId).map((t) => {
     const scope = tokenSiteScope(ctx, t)
-    return { ...tokenSummary(t, ctx.now()), sites: scope.all_sites ? null : scope.sites, ownerIsOperator: ownerIsOperator(install, t.ownerUserId) }
+    return {
+      ...tokenSummary(t, ctx.now()),
+      sites: scope.all_sites ? null : scope.sites,
+      affordances: tokenAffordances(actor, { ownerUserId: t.ownerUserId, ownerIsOperator: ownerIsOperator(install, t.ownerUserId) }),
+    }
   })
 }
 
