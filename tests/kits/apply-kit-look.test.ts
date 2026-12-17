@@ -49,4 +49,14 @@ describe('apply_kit_look', () => {
 
     expect(await code(() => callOperation(s.ctx, agent, 'apply_kit_look', { kit: 'nope', reason: REASON }))).toBe('not_found')
   })
+
+  it('writes nothing when the footer is refused', async () => {
+    const s = setup()
+    const made = createAgentToken(s.ctx, s.admin, { name: 'Look', access: 'draft', rules: [{ label: 'Leave the footer', actions: ['edit_footer'], result: 'deny' }] })
+    const agent = authenticateAgent(s.ctx, made.secret, null)
+    const before = (await callOperation(s.ctx, agent, 'get_brand', {})) as { revision: number }
+    expect(await code(() => callOperation(s.ctx, agent, 'apply_kit_look', { kit: 'atelier', reason: REASON }))).toBe('forbidden')
+    const after = (await callOperation(s.ctx, agent, 'get_brand', {})) as { revision: number }
+    expect(after.revision).toBe(before.revision)
+  })
 })

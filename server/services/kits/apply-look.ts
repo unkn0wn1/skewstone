@@ -5,8 +5,9 @@ import { kitLook } from '../../../shared/kits/payload'
 import { can } from '../../../shared/roles'
 import { changes } from '../../db/schema'
 import { agentPrincipal } from '../agent/principal'
+import { contentDenialUnscoped } from '../agent/discovery'
 import { setFooter, setHeader } from '../agent/gateway'
-import type { SignedInAgent } from '../agent/tokens'
+import { tokenRules, type SignedInAgent } from '../agent/tokens'
 import { saveComponentSettings } from '../components'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
@@ -15,6 +16,8 @@ import { editBrand } from '../ops/brand/edit_brand'
 export function applyKitLook(ctx: ServiceCtx, agent: SignedInAgent, input: { kit: string; reason: string }) {
   const kit = SITE_KITS[input.kit as keyof typeof SITE_KITS]
   if (!kit) throw new AppError('not_found', `There is no kit called "${input.kit}". list_site_kits has the keys.`)
+  const rules = tokenRules(agent.token)
+  if (contentDenialUnscoped(rules, 'edit_header') || contentDenialUnscoped(rules, 'edit_footer')) throw forbidden('change the header and footer')
   if (!can(agent.actor, 'brand.edit')) throw forbidden('change the brand')
   if (!can(agent.actor, 'template.edit')) throw forbidden('set defaults for new sections')
 
