@@ -224,7 +224,7 @@ describe('testimonials render', () => {
         expect(c, selector).toBeLessThanOrEqual(1)
       }
     }
-    expect(scopeThemeCss(TESTIMONIALS_CSS)).toContain('.sb-canvas .quotes')
+    expect(scopeThemeCss(TESTIMONIALS_CSS)).toContain(':where(.sb-canvas) .quotes')
   })
 
   it('hooks the card and not the quote inside it', async () => {

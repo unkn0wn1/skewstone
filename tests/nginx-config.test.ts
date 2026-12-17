@@ -166,7 +166,7 @@ describe('nginx config', () => {
   it('passes only /s/ to the builder on the preview host, without credentials, and keeps the secret out of the log', () => {
     const builderBlock = template.slice(template.indexOf('# Builder'), template.indexOf('# Preview links'))
     const preview = template.slice(template.indexOf('# Preview links'))
-    expect(builderBlock).toContain('location ~ ^/s/[A-Za-z0-9_-]{43}(?:/|$) {')
+    expect(builderBlock).toContain('location ~ "^/s/[A-Za-z0-9_-]{43}(?:/|$)" {')
     expect(builderBlock).toContain('proxy_set_header Cookie "";')
     expect(builderBlock).toContain('proxy_set_header Authorization "";')
     expect(builderBlock).toContain('proxy_set_header X-Skewstone-Surface preview;')

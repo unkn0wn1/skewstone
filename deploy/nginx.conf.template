@@ -219,7 +219,7 @@ server {
   # or a browser can keep an old shell that still shows removed fields.
   # A preview-link secret is 43 characters. That path is answered here, without cookies or
   # an authorization header, so the link cannot use a builder session.
-  location ~ ^/s/[A-Za-z0-9_-]{43}(?:/|$) {
+  location ~ "^/s/[A-Za-z0-9_-]{43}(?:/|$)" {
     access_log /dev/stdout preview_redacted;
     if ($request_method !~ ^(GET|HEAD)$) {
       return 405;

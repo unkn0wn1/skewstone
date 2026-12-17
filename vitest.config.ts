@@ -11,5 +11,6 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/api/**', 'tests/e2e/**', 'node_modules/**'],
+    setupFiles: ['tests/preview-camera.setup.ts'],
   },
 })

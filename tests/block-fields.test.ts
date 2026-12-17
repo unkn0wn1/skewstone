@@ -148,10 +148,10 @@ describe('block fields', () => {
 describe('scoped theme CSS', () => {
   it('scopes public theme selectors to the canvas', () => {
     const css = scopeThemeCss(':root { --ink: #000; }\nbody { color: var(--ink); }\n.hero h1 { margin: 0; }\n@media (min-width: 700px) {\n  .split { display: grid; }\n}\n')
-    expect(css).toContain('.sb-canvas { --ink: #000; }')
-    expect(css).toContain('.sb-canvas { color: var(--ink); }')
-    expect(css).toContain('.sb-canvas .hero h1 { margin: 0; }')
-    expect(css).toContain('.sb-canvas .split { display: grid; }')
+    expect(css).toContain(':where(.sb-canvas) { --ink: #000; }')
+    expect(css).toContain(':where(.sb-canvas) { color: var(--ink); }')
+    expect(css).toContain(':where(.sb-canvas) .hero h1 { margin: 0; }')
+    expect(css).toContain(':where(.sb-canvas) .split { display: grid; }')
     expect(css).toContain('@media (min-width: 700px)')
   })
 })
