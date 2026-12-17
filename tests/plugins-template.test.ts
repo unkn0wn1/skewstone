@@ -355,6 +355,12 @@ describe('enum class binding', () => {
       { heading: 'Hello', layout: 'split' },
     ))
     expect(checked.ok).toBe(true)
+    const withPoster = checkPluginFiles(layoutPackage(
+      '<section class="poster layout-{{layout}}">{{heading}}</section>',
+      layoutProps.fields,
+      { heading: 'Hello', layout: 'split' },
+    ))
+    expect(withPoster.ok).toBe(true)
   })
 
   it('rejects a non-enum, a bad option, two bindings, and a bare binding when the package is checked', () => {
@@ -399,7 +405,7 @@ describe('enum class binding', () => {
     expectReject('<section class="{{layout}}">Hi</section>', 'This class or id is not valid.', [layoutChoice])
     expectReject('<section class="{{layout}}-box">Hi</section>', 'This template is not valid.', [layoutChoice])
     expectReject('<section id="pre-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
-    expectReject('<section class="not valid-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section class="not valid- {{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
     expectReject('<section class="javascript:{{layout}}">Hi</section>', 'Only a local reference is allowed here.', [layoutChoice])
     expectReject(
       '<section class="layout-{{layout}}">Hi</section>',

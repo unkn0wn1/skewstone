@@ -888,8 +888,8 @@ describe('custom CSS in rendered HTML', () => {
 
   it('refuses a style sheet over the page style cap', async () => {
     const doc = emptyPageDoc('Big')
-    const rule = `.a{${'color:#112233;'.repeat(500)}}`
-    expect(Buffer.byteLength(rule, 'utf8')).toBeLessThanOrEqual(8192)
+    const rule = `.a{${'color:#112233;'.repeat(1700)}}`
+    expect(Buffer.byteLength(rule, 'utf8')).toBeLessThanOrEqual(32768)
     doc.blocks = Array.from({ length: 20 }, (_, i) => ({
       id: `b_big${String(i).padStart(2, '0')}`,
       type: 'Hero' as const,

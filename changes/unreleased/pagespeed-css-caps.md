@@ -1,0 +1,1 @@
+- **CSS room is the PageSpeed mobile budget.** Site CSS, one section, the block allowance, plugin CSS and per-type CSS are larger. The page cap is their sum, 400,027 bytes. Shell, glass, theme, chrome, focal and shape caps are unchanged.

@@ -525,7 +525,7 @@ function renderTeam(blockId: string, p: Record<string, unknown>, site: SiteRende
     heading ? h('h2', { id: headingId }, heading) : null,
     intro ? h('p', { class: 'lede' }, intro) : null,
     list,
-  ], p)
+  ], p, ` layout-${layout}`)
 }
 
 const FIGURE_SIZES = '(min-width: 1160px) 70rem, calc(100vw - 2.5rem)'
@@ -1169,7 +1169,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
           if (layout === 'mosaic') return pictureVNode(img, site, bag, { slot: { width: 800, height: 800 }, class: 'sk-r1', sizes: index === 0 ? MOSAIC_LEAD_SIZES : GRID_SIZES })
           return pictureVNode(img, site, bag, { slot: { width: 800, height: 800 }, sizes: GRID_SIZES })
         })),
-      ], p)
+      ], p, ` layout-${layout}`)
     }
     case 'Quote':
       return wrapSection(
@@ -1217,7 +1217,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
             ])
           }),
         ),
-      ], p)
+      ], p, ` layout-${layout}`)
     }
     case 'CallToAction': {
       const toneClass = `tone-${String(p.tone ?? 'accent')}`
@@ -1278,7 +1278,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
               h('dd', { class: 'prose' }, renderRichText(item.answer, bag)),
             ])),
           ),
-        ], p)
+        ], p, ' layout-columns')
       }
       return wrapSection([
         p.heading ? h('h2', String(p.heading)) : null,
@@ -1287,7 +1287,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
           { class: 'faq' },
           items.map((item) => h('details', [h('summary', item.question), h('div', { class: 'prose' }, renderRichText(item.answer, bag))])),
         ),
-      ], p)
+      ], p, ' layout-accordion')
     }
     case 'DonationEmbed':
     case 'Embed':
@@ -1468,7 +1468,7 @@ function renderPricing(blockId: string, p: Record<string, unknown>, bag: Collect
       h('div', { class: listClass, role: 'list', ...(headingId ? { 'aria-labelledby': headingId } : {}) }, rows),
     ],
     p,
-    ' price',
+    ' price' + ` layout-${layout}`,
   )
 }
 
@@ -1946,7 +1946,7 @@ function renderTestimonials(blockId: string, p: Record<string, unknown>, site: S
   return wrapSection([
     ...(heading ? [h('h2', { id: headingId }, heading)] : []),
     h('ul', { class: classes.join(' '), ...(headingId ? { 'aria-labelledby': headingId } : {}) }, quotes),
-  ], p)
+  ], p, ` layout-${layout}`)
 }
 
 function renderTrustStrip(p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {

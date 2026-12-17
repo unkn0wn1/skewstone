@@ -2,6 +2,7 @@
 // rollback) and schema-checked default props for new placements only. GUI and agent share one service.
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { CardGrid } from '../shared/blocks/library'
 import { componentCss } from '../shared/css/component'
 import { sanitizeCss } from '../shared/css/sanitize'
 import { componentSettings } from '../server/db/schema'
@@ -103,6 +104,17 @@ describe('section type defaults', () => {
     const cards = saveComponentSettings(s.ctx, s.editor, 'CardGrid', { defaults: { layout: 'overlay', columns: '2' } })
     expect(cards.defaults).toEqual({ layout: 'overlay', columns: '2' })
     expect(() => saveComponentSettings(s.ctx, s.editor, 'CardGrid', { defaults: { layout: 'overlay', cards: [{ title: 'One' }] } })).toThrow(/photo/)
+  })
+
+  it('starts a new card grid in the stored layout when the caller omits layout', () => {
+    const s = setup()
+    saveComponentSettings(s.ctx, s.editor, 'CardGrid', { defaults: { layout: 'overlay' } })
+    const { page } = createPage(s.ctx, s.editor, { title: 'Cards', template: 'standard' })
+    const props = { ...(CardGrid.sample as Record<string, unknown>) }
+    delete props.layout
+    applyPageOps(s.ctx, s.editor, page.id, 0, [{ op: 'add_block', block: { type: 'CardGrid', props: withComponentDefaults(s.ctx, 'CardGrid', props) } }])
+    const saved = getPage(s.ctx, page.id).doc.blocks.at(-1)!
+    expect(saved.props.layout).toBe('overlay')
   })
 
   it('is one agent tool with the same checks', () => {

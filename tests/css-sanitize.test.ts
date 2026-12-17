@@ -86,22 +86,22 @@ describe('CSS sanitiser rejections', () => {
       const emitted = sanitizeCss('& { outline: 3px solid #b5471d; }', { scope: 'section', sectionId: 'b_hero1', mode: 'emit' })
       expect(emitted).toContain('data-sb-css')
       expect(emitted).toMatch(/outline:3px solid #b5471d/i)
-      expect(() => sanitizeCss('a{color:red}'.repeat(800), { scope: 'section', sectionId: 'b_hero1', mode: 'check' })).toThrow(/8,192/)
+      expect(() => sanitizeCss('a{color:red}'.repeat(2800), { scope: 'section', sectionId: 'b_hero1', mode: 'check' })).toThrow(/32,768/)
     } finally {
       globalThis.Buffer = saved
     }
   })
 
-  it('rejects a section over 8,192 bytes and a site sheet over 32,768 bytes', () => {
-    const section = `/* ${MARKER} */` + 'a{color:red}'.repeat(800)
-    expect(Buffer.byteLength(section, 'utf8')).toBeGreaterThan(8192)
-    expect(reject(section).message).toContain('8,192')
-    const site = `/* ${MARKER} */` + 'a{color:red}'.repeat(3000)
-    expect(Buffer.byteLength(site, 'utf8')).toBeGreaterThan(32768)
-    expect(reject(site, 'site').message).toContain('32,768')
-    const mid = `a{${'color:red;'.repeat(900)}}`
-    expect(Buffer.byteLength(mid, 'utf8')).toBeGreaterThan(8192)
-    expect(Buffer.byteLength(mid, 'utf8')).toBeLessThanOrEqual(32768)
+  it('rejects a section over 32,768 bytes and a site sheet over 131,072 bytes', () => {
+    const section = `/* ${MARKER} */` + 'a{color:red}'.repeat(2800)
+    expect(Buffer.byteLength(section, 'utf8')).toBeGreaterThan(32768)
+    expect(reject(section).message).toContain('32,768')
+    const site = `/* ${MARKER} */` + 'a{color:red}'.repeat(11000)
+    expect(Buffer.byteLength(site, 'utf8')).toBeGreaterThan(131072)
+    expect(reject(site, 'site').message).toContain('131,072')
+    const mid = `a{${'color:red;'.repeat(4000)}}`
+    expect(Buffer.byteLength(mid, 'utf8')).toBeGreaterThan(32768)
+    expect(Buffer.byteLength(mid, 'utf8')).toBeLessThanOrEqual(131072)
     expect(sanitizeCss(mid, { scope: 'site', mode: 'check' })).toBe(mid)
   })
 

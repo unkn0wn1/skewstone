@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **164** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **165** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **164** tools
 | `list_site_kits` | content | read | `GET /agent/v1/site-kits` | List the site kits: a short look for each. |
 | `get_site_kit` | content | read | `POST /agent/v1/site-kits/get` | Read one kit as payloads for the existing write ops. |
 | `import_kit_media` | content | draft | `POST /agent/v1/kits/import` | Copy kit pictures into the media library. |
+| `apply_kit_look` | content | draft | `POST /agent/v1/kits/look` | Copy a kit’s brand, header, footer and new-section layouts onto the current site. |
 | `list_ops` | content | read | `GET /agent/v1/ops` | Cheap index: every tool this token may call (name, one-line summary, group). |
 | `describe_op` | content | read | `GET /agent/v1/ops/describe` | Full input schema, description and example for one tool. |
 | `run_checks` | content | read | `GET /agent/v1/checks` | Speed, accessibility and SEO checks on a draft page (or every page in a change). |

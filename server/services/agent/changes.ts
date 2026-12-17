@@ -110,6 +110,17 @@ export function requireChange(ctx: ServiceCtx, id: string): ChangeRow {
   return row
 }
 
+/** The kit-look call names the open change after the footer write. */
+export function retitleChange(ctx: ServiceCtx, id: string, title: string): void {
+  ctx.db.update(changes).set({ title: title.slice(0, 120), updatedAt: iso(ctx) }).where(and(eq(changes.id, id), eq(changes.siteId, ctx.siteId))).run()
+}
+
+/** Drop the open kit-look change, if it is still open. */
+export function discardOpenChangeTitled(ctx: ServiceCtx, agent: SignedInAgent, title: string): void {
+  const row = ctx.db.select().from(changes).where(and(eq(changes.siteId, ctx.siteId), eq(changes.title, title), eq(changes.status, 'open'))).get()
+  if (row) discardChange(ctx, agent, row.id)
+}
+
 function requireOwned(ctx: ServiceCtx, author: ChangeAuthor, id: string): ChangeRow {
   const row = requireChange(ctx, id)
   if (!ownsChange(row, author)) throw notFound('That change')

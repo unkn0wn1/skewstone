@@ -114,7 +114,7 @@ describe('questions and answers layouts', () => {
 
   it('draws every answer in a description list and asks for the shared columns', async () => {
     const columns = await renderPageHtml({ ...SECTION_RENDER, doc: faqDoc({ heading: 'Before you give', layout: 'columns', items, background: 'warm' }), site })
-    expect(columns.html).toContain('class="section bg-warm"')
+    expect(columns.html).toContain('class="section bg-warm layout-columns"')
     expect(columns.html).toContain('<dl class="faq faq-columns sk-c2">')
     expect(columns.html).toContain('<dt>Is my gift tax deductible?</dt>')
     expect(columns.html).toContain('<dd class="prose"><p><span>Yes, in the US.</span></p></dd>')

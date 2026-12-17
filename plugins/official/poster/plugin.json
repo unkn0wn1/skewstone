@@ -1,0 +1,46 @@
+{
+  "id": "poster",
+  "name": "Poster",
+  "version": "1.0.0",
+  "sitebuilder": ">=0.1.0 <0.4.0",
+  "permissions": ["blocks"],
+  "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
+  "blocks": [
+    {
+      "type": "Poster",
+      "v": 1,
+      "label": "Poster",
+      "category": "Media",
+      "props": {
+        "type": "object",
+        "fields": {
+          "heading": { "type": "string", "max": 80, "required": true },
+          "image": { "type": "image", "required": true },
+          "layout": { "type": "enum", "options": ["split", "stack"], "default": "split" },
+          "facts": {
+            "type": "list",
+            "max": 3,
+            "item": {
+              "type": "object",
+              "fields": {
+                "label": { "type": "string", "max": 40, "required": true },
+                "value": { "type": "string", "max": 80, "required": true }
+              }
+            }
+          }
+        }
+      },
+      "template": "poster.html",
+      "css": "poster.css",
+      "example": {
+        "heading": "The night market",
+        "image": { "media": "med_00000000000000000000000001", "alt": "The hall set for the night" },
+        "layout": "stack",
+        "facts": [{ "label": "When", "value": "Fridays" }]
+      },
+      "imageSlots": { "image": { "width": 960, "height": 720 } },
+      "agent": { "writable": true, "describe": "One large line, one image beside it, and up to three short facts." }
+    }
+  ],
+  "head": []
+}

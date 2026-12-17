@@ -80,6 +80,7 @@ function asManifest(row: PluginRow): PluginManifest {
       scripts: [],
       blocks: [],
       head: [],
+      slot: 'section',
     }
   }
   return row.manifestJson as unknown as PluginManifest

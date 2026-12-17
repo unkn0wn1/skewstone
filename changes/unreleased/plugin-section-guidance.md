@@ -1,0 +1,1 @@
+- **Plugin sections.** The design guide tells an agent to use a core layout first, and a plugin section only when none of those layouts draw the structure.

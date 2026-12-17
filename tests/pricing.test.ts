@@ -142,7 +142,7 @@ describe('pricing', () => {
 
     const four = [given, { name: 'Retainer', price: '£49 a month' }, { name: 'Letter', price: '£40 including VAT' }, { name: 'Visit', price: '£75 including VAT' }]
     const wide = await renderPageHtml({ ...SECTION_RENDER, doc: pricingDoc({ heading: 'Fees', layout: 'plans', items: four, background: 'warm' }), site })
-    expect(wide.html).toContain('class="section bg-warm price"')
+    expect(wide.html).toContain('class="section bg-warm price layout-plans"')
     expect(wide.html).toContain('<div class="tiers price-plans price-four"')
     expect(styleOf(wide.html)).not.toContain(SK_PRIMITIVES_CSS.trim())
 

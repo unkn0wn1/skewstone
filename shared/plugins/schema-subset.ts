@@ -110,7 +110,8 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     return null
   }
   const allowed = ALLOWED[type] ?? []
-  const keys = unknownKeys(node, walk.mode === 'settings' ? allowed : allowed.filter((key) => key !== 'default'), path)
+  const permitDefault = walk.mode === 'settings' || type === 'enum'
+  const keys = unknownKeys(node, permitDefault ? allowed : allowed.filter((key) => key !== 'default'), path)
   if (keys.length) {
     walk.issues.push(...keys)
     return null
@@ -192,6 +193,15 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
       values.push(option)
     }
     const tuple = values as [string, ...string[]]
+    if (walk.mode === 'block' && 'default' in node) {
+      const fallback = node.default
+      if (typeof fallback !== 'string' || !values.includes(fallback)) {
+        walk.issues.push({ path: `${path}.default`, message: 'The default does not match this field.' })
+        return null
+      }
+      const schema = z.enum(tuple, { message: 'Choose one of the listed values.' }).default(fallback as (typeof tuple)[number])
+      return { schema, field: { name, type: 'enum', options: values } }
+    }
     const built = rememberDefault(node, path, z.enum(tuple, { message: 'Choose one of the listed values.' }), required, walk, name)
     return built ? { schema: built, field: { name, type: 'enum', options: values } } : null
   }

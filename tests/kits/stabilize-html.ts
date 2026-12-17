@@ -99,6 +99,7 @@ const SHEET_ORDER = [
   'site',
   'plugin-gift-tiers',
   'plugin-match-thermometer',
+  'plugin-poster',
   'plugin-team-grid',
   'plugin-testimonials',
   'glass-gift-tiers',

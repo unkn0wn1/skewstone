@@ -101,8 +101,8 @@
  *  stack, and an empty column is hidden. The allowance grew by 846, then by 30 for
  *  that row rule, to 27992. The twenty-five block sheets measure 27973, so the
  *  19-byte spare stays. */
-export const SECTION_CSS_MAX_BYTES = 8192
-export const SITE_CSS_MAX_BYTES = 32768
+export const SECTION_CSS_MAX_BYTES = 32768
+export const SITE_CSS_MAX_BYTES = 131072
 export const SHELL_CSS_MAX_BYTES = 29865
 /** Shared primitives (columns, treatments, media ratios, a text link). Exact bytes of SK_PRIMITIVES_CSS. */
 export const PRIMITIVES_CSS_MAX_BYTES = 1203
@@ -130,11 +130,11 @@ export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
 export const PRICING_CSS_MAX_BYTES = 1306
 /** Columns grid. Exact bytes of COLUMNS_CSS. */
 export const COLUMNS_CSS_MAX_BYTES = 876
-export const BLOCK_CSS_MAX_BYTES = 27992
-export const PLUGIN_CSS_PAGE_MAX_BYTES = 8192
+export const BLOCK_CSS_MAX_BYTES = 131072
+export const PLUGIN_CSS_PAGE_MAX_BYTES = 32768
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
-export const COMPONENT_CSS_MAX_BYTES = 4096
-export const COMPONENT_CSS_PAGE_MAX_BYTES = 8192
+export const COMPONENT_CSS_MAX_BYTES = 16384
+export const COMPONENT_CSS_PAGE_MAX_BYTES = 32768
 /** Liquid Glass (ADR 0027): the step-aside rules, the plugin step-aside rules and one tint rule per hookable type
  *  (tests/glass.test.ts sums them). Emitted only on glass pages, so a full page with glass on is not rejected. */
 export const GLASS_CSS_PAGE_MAX_BYTES = 2048
