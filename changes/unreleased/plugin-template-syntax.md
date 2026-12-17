@@ -1,0 +1,1 @@
+- **Plugin templates.** A plain link (`{{textlink}}`), a presence section on an image, link, rich text or number, and several class bindings in one attribute. An enum on a block may set a default. Packages that use the new forms need sitebuilder 0.3.1.

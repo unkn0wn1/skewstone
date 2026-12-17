@@ -9,6 +9,7 @@ import { preparePluginArchive } from '../server/services/plugins/install'
 import { packFiles } from '../server/services/plugins/pack-files'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { main } from '../packages/create-skewstone-plugin/src/cli'
+import { rowIndexFiles } from './fixtures/row-index-plugin'
 
 const op = (name: string) => ADMIN_OPERATIONS.find((o) => o.name === name)!
 const agent = (role: string) => ({ actor: { role, isOperator: false } }) as never
@@ -76,6 +77,8 @@ describe('scaffold_plugin / validate_plugin agent tools', () => {
     expect(bad.ok).toBe(false)
     expect(op('validate_plugin').level).toBe('read')
     expect(op('validate_plugin').method).toBe('POST')
+    const row = await op('validate_plugin').run({} as never, agent('editor'), { files: rowIndexFiles() } as never) as Record<string, unknown>
+    expect(row).toMatchObject({ ok: true, pluginId: 'row-index', blocks: ['row-index/Index'], trust: 'self' })
   })
 
   it('needs plugin install rights', () => {

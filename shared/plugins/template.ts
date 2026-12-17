@@ -1,5 +1,6 @@
 // Logic-less plugin templates. The compiler returns a VNode function and does not import the page renderer.
 import { h, type VNode } from 'vue'
+import { isSafeHref } from '../richtext'
 import type { CompiledField } from './schema-subset'
 import type { ComputedField } from './manifest'
 import { computeMoney, computePercent, computeSvgScale, readPath, type ComputedValue } from './compute'
@@ -28,7 +29,8 @@ export class TemplateRejected extends Error {
 export interface TemplateHooks {
   richtext: (value: unknown) => VNode | VNode[] | null
   image: (value: unknown, slot: { width: number; height: number }) => VNode | null
-  link: (value: unknown) => VNode | null
+  /** `plain` draws the same link without the button class. */
+  link: (value: unknown, plain?: boolean) => VNode | null
 }
 
 export interface TemplateData {
@@ -53,8 +55,9 @@ export interface CompileTemplateInput {
 
 export type CompiledTemplate = (data: TemplateData, hooks: TemplateHooks) => VNode
 
-const HELPERS = new Set(['money', 'percent', 'svg-scale', 'richtext', 'image', 'link'])
-const ELEMENT_HELPERS = new Set(['richtext', 'image', 'link'])
+const SECTION_KINDS = new Set<ValueKind>(['list', 'boolean', 'string', 'enum', 'image', 'link', 'richtext', 'number'])
+const HELPERS = new Set(['money', 'percent', 'svg-scale', 'richtext', 'image', 'link', 'textlink'])
+const ELEMENT_HELPERS = new Set(['richtext', 'image', 'link', 'textlink'])
 const NUMBER_HELPERS = new Set(['percent', 'svg-scale'])
 const LOCAL_URL = /^url\(\s*#([A-Za-z0-9_:-]{1,64})\s*\)$/
 const NUMERIC_LITERAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/
@@ -65,10 +68,14 @@ type Expr =
 
 type Arg = { kind: 'path'; path: string } | { kind: 'int'; value: number }
 
-/** `class="poster layout-{{path}}"`: class tokens, then one prop path. Nothing after the path. */
-type ClassBind = { kind: 'class-bind'; prefix: string; path: string }
+/** One class token, or a token immediately followed by `{{path}}`. Pieces are separated by one space. */
+type ClassPiece =
+  | { kind: 'text'; text: string }
+  | { kind: 'bind'; prefix: string; path: string }
 
-const CLASS_PREFIX = /^(?:[A-Za-z0-9_:-]+ )*[A-Za-z0-9_:-]+$/
+type ClassBind = { kind: 'class-bind'; pieces: ClassPiece[] }
+
+const CLASS_PIECE_MAX = 12
 
 type AttrValue = string | Expr | ClassBind
 
@@ -99,7 +106,7 @@ class Parser {
   constructor(private readonly source: string) {}
 
   parse(): AstNode[] {
-    return this.parseContent({ endTag: null, section: null, listDepth: 0, inSvg: false })
+    return this.parseContent({ endTag: null, section: null, inSvg: false })
   }
 
   private pos(): { line: number; column: number } {
@@ -145,7 +152,7 @@ class Parser {
     for (let n = 0; n < text.length; n++) this.bump()
   }
 
-  private parseContent(opts: { endTag: string | null; section: string | null; listDepth: number; inSvg: boolean }): AstNode[] {
+  private parseContent(opts: { endTag: string | null; section: string | null; inSvg: boolean }): AstNode[] {
     const nodes: AstNode[] = []
     while (!this.eof()) {
       if (this.startsWith('</')) {
@@ -156,7 +163,7 @@ class Parser {
         return nodes
       }
       if (this.startsWith('<')) {
-        nodes.push(this.parseElement(opts.inSvg, opts.listDepth))
+        nodes.push(this.parseElement(opts.inSvg))
         continue
       }
       if (this.startsWith('{{{')) this.fail(this.pos(), 'This template cannot include raw HTML.')
@@ -180,7 +187,7 @@ class Parser {
   }
 
   /** Returns the section-close sentinel when the matching end tag is consumed. */
-  private parseMustache(opts: { endTag: string | null; section: string | null; listDepth: number; inSvg: boolean }): AstNode | 'closed' {
+  private parseMustache(opts: { endTag: string | null; section: string | null; inSvg: boolean }): AstNode | 'closed' {
     const at = this.pos()
     this.expect('{{', at)
     this.skipSpace()
@@ -200,11 +207,9 @@ class Parser {
         if (opts.section !== name) this.fail(at, 'This closing tag does not match.')
         return 'closed'
       }
-      if (kind === '#' && opts.listDepth > 0) this.fail(at, 'A list cannot contain another list.')
       const children = this.parseContent({
         endTag: null,
         section: name,
-        listDepth: opts.listDepth + (kind === '#' ? 1 : 0),
         inSvg: opts.inSvg,
       })
       return { kind: 'section', name, inverse: kind === '^', children, line: at.line, column: at.column }
@@ -304,7 +309,7 @@ class Parser {
     return this.isIdentStart(ch) || (ch >= '0' && ch <= '9')
   }
 
-  private parseElement(inSvg: boolean, listDepth: number): AstNode {
+  private parseElement(inSvg: boolean): AstNode {
     const at = this.pos()
     this.bump()
     if (this.peek() === '/' || this.peek() === '!' || this.peek() === '?') this.fail(at, 'This tag is not allowed.')
@@ -322,7 +327,7 @@ class Parser {
     const tag = canonicalTag(raw, inSvg)
     if (!tag) this.fail(at, 'This tag is not allowed.')
     const childSvg = inSvg || tag === 'svg'
-    const children = selfClose || VOID_TAGS.has(tag) ? [] : this.parseContent({ endTag: tag, section: null, listDepth, inSvg: childSvg })
+    const children = selfClose || VOID_TAGS.has(tag) ? [] : this.parseContent({ endTag: tag, section: null, inSvg: childSvg })
     return { kind: 'element', tag, attrs, children }
   }
 
@@ -395,13 +400,10 @@ class Parser {
       this.bump()
       return expr
     }
+    if (attrName.toLowerCase() === 'class') return this.readClassAttr(at, quote)
     let value = ''
     while (!this.eof() && this.peek() !== quote) {
-      if (this.startsWith('{{')) {
-        const bound = attrName.toLowerCase() === 'class' ? this.readClassBind(value, quote) : null
-        if (bound) return bound
-        this.fail(this.pos(), 'This template is not valid.')
-      }
+      if (this.startsWith('{{')) this.fail(this.pos(), 'This template is not valid.')
       value += this.bump()
       if (value.length > 4000) this.fail(at, 'This template is not valid.')
     }
@@ -411,34 +413,67 @@ class Parser {
   }
 
   /**
-   * A class value is a binding when it is one or more class tokens, then one path, then the closing quote.
-   * Anything else restores the parser and is rejected like any other `{{` inside a literal.
-   * A value that is only `{{path}}` never reaches here: it stays a whole-value expression.
+   * Class tokens separated by one space. A token glued to `{{path}}` is a binding.
+   * A value with no binding stays a literal, so `class="one two"` is still refused later.
+   * A value that is only `{{path}}` never reaches here.
    */
-  private readClassBind(prefix: string, quote: string): ClassBind | null {
-    if (prefix.length > 64 || !CLASS_PREFIX.test(prefix)) return null
-    const saved = { i: this.i, line: this.line, column: this.column }
-    try {
-      const at = this.pos()
-      this.expect('{{', at)
-      const expr = this.parseExpr(at)
-      if (expr.kind !== 'path' || this.peek() !== quote) {
-        this.restore(saved)
-        return null
-      }
+  private readClassAttr(at: { line: number; column: number }, quote: string): AttrValue {
+    const pieces: ClassPiece[] = []
+    let raw = 0
+    if (this.peek() === quote) {
       this.bump()
-      return { kind: 'class-bind', prefix, path: expr.path }
-    } catch (error) {
-      if (!(error instanceof TemplateRejected)) throw error
-      this.restore(saved)
-      return null
+      return ''
     }
+    while (!this.eof() && this.peek() !== quote) {
+      const read = this.readClassPiece(at, quote, pieces.length > 0)
+      raw += read.raw
+      if (raw > 4000 || pieces.length >= CLASS_PIECE_MAX) this.fail(at, 'This template is not valid.')
+      pieces.push(read.piece)
+    }
+    if (this.peek() !== quote) this.fail(at, 'This template is not valid.')
+    this.bump()
+    if (!pieces.some((piece) => piece.kind === 'bind')) return pieces.map((piece) => (piece.kind === 'text' ? piece.text : '')).join(' ')
+    return { kind: 'class-bind', pieces }
   }
 
-  private restore(saved: { i: number; line: number; column: number }): void {
-    this.i = saved.i
-    this.line = saved.line
-    this.column = saved.column
+  private readClassPiece(at: { line: number; column: number }, quote: string, spaced: boolean): { piece: ClassPiece; raw: number } {
+    const raw = spaced ? this.readClassGap(at, quote) : 0
+    if (this.startsWith('{{{')) this.fail(this.pos(), 'This template cannot include raw HTML.')
+    if (this.startsWith('{{')) this.fail(at, 'This template is not valid.')
+    const token = this.readClassToken()
+    if (!token) this.fail(at, 'This template is not valid.')
+    if (!this.startsWith('{{')) return { piece: { kind: 'text', text: token }, raw: raw + token.length }
+    return { piece: this.readClassBinding(at, quote, token), raw: raw + token.length }
+  }
+
+  private readClassGap(at: { line: number; column: number }, quote: string): number {
+    if (this.peek() !== ' ') this.fail(at, 'This template is not valid.')
+    this.bump()
+    const next = this.peek()
+    if (next === ' ' || next === quote || next === '\t' || next === '\n' || next === '\r') this.fail(at, 'This template is not valid.')
+    return 1
+  }
+
+  private readClassBinding(at: { line: number; column: number }, quote: string, token: string): ClassPiece {
+    if (this.startsWith('{{{')) this.fail(this.pos(), 'This template cannot include raw HTML.')
+    const exprAt = this.pos()
+    this.expect('{{', exprAt)
+    const expr = this.parseExpr(exprAt)
+    if (expr.kind !== 'path') this.fail(exprAt, 'This template is not valid.')
+    if (this.peek() !== quote && this.peek() !== ' ') this.fail(at, 'This template is not valid.')
+    return { kind: 'bind', prefix: token, path: expr.path }
+  }
+
+  private readClassToken(): string {
+    const start = this.i
+    while (!this.eof()) {
+      const ch = this.peek()
+      const ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === ':' || ch === '-'
+      if (!ok) break
+      this.bump()
+    }
+    const token = this.source.slice(start, this.i)
+    return CLASS_ID.test(token) ? token : ''
   }
 }
 
@@ -533,14 +568,23 @@ function checkHelper(expr: Extract<Expr, { kind: 'helper' }>, at: { line: number
     pathArg(expr.args[1], isAmountKind)
     return
   }
-  if (expr.name === 'richtext' || expr.name === 'image' || expr.name === 'link') {
-    if (where !== 'element') throw new TemplateRejected(at.line, at.column, 'This value cannot be shown as text.')
-    if (expr.args.length !== 1) throw new TemplateRejected(at.line, at.column, 'This helper is not valid.')
-    const expect = expr.name === 'richtext' ? 'richtext' : expr.name === 'image' ? 'image' : 'link'
-    pathArg(expr.args[0], expect)
+  if (ELEMENT_HELPERS.has(expr.name)) {
+    checkElementHelper(expr, at, where, pathArg)
     return
   }
   throw new TemplateRejected(at.line, at.column, 'This helper is not valid.')
+}
+
+function checkElementHelper(
+  expr: Extract<Expr, { kind: 'helper' }>,
+  at: { line: number; column: number },
+  where: 'text' | 'number' | 'element',
+  pathArg: (arg: Arg | undefined, expected: ValueKind) => void,
+): void {
+  if (where !== 'element') throw new TemplateRejected(at.line, at.column, 'This value cannot be shown as text.')
+  if (expr.args.length !== 1) throw new TemplateRejected(at.line, at.column, 'This helper is not valid.')
+  const expected = expr.name === 'richtext' ? 'richtext' : expr.name === 'image' ? 'image' : 'link'
+  pathArg(expr.args[0], expected)
 }
 
 function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<string>, listDepth: number): void {
@@ -552,19 +596,8 @@ function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<s
       continue
     }
     if (node.kind === 'section') {
-      const kind = kindOf(node.name, scope, kinds)
-      if (kind !== 'list' && kind !== 'boolean' && kind !== 'string' && kind !== 'enum') {
-        throw new TemplateRejected(node.line, node.column, 'This field is not on the block.')
-      }
-      const nextScope: ScopeFields = { item: scope.item, listName: scope.listName }
-      let nextDepth = listDepth
-      if (!node.inverse && kind === 'list') {
-        const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
-        nextScope.item = field?.children ?? []
-        nextScope.listName = node.name
-        nextDepth = listDepth + 1
-      }
-      validate(node.children, nextScope, kinds, ids, nextDepth)
+      const next = sectionFrame(node, scope, kinds, listDepth)
+      validate(node.children, next.scope, kinds, ids, next.depth)
       continue
     }
     for (const attr of node.attrs) {
@@ -577,6 +610,18 @@ function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<s
     }
     validate(node.children, scope, kinds, ids, listDepth)
   }
+}
+
+function sectionFrame(node: Extract<AstNode, { kind: 'section' }>, scope: ScopeFields, kinds: Kinds, listDepth: number): { scope: ScopeFields; depth: number } {
+  const kind = kindOf(node.name, scope, kinds)
+  if (!kind || !SECTION_KINDS.has(kind)) throw new TemplateRejected(node.line, node.column, 'This field is not on the block.')
+  if (kind === 'list' && !node.inverse && listDepth > 0) throw new TemplateRejected(node.line, node.column, 'A list cannot contain another list.')
+  const next: ScopeFields = { item: scope.item, listName: scope.listName }
+  if (node.inverse || kind !== 'list') return { scope: next, depth: listDepth }
+  const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+  next.item = field?.children ?? []
+  next.listName = node.name
+  return { scope: next, depth: listDepth + 1 }
 }
 
 function findCompiled(path: string, scope: ScopeFields, kinds: Kinds): CompiledField | null {
@@ -602,19 +647,27 @@ function descend(field: CompiledField, rest: string[]): CompiledField | null {
 
 function checkClassBind(attr: Attr, scope: ScopeFields, kinds: Kinds): void {
   if (!isClassBind(attr.value)) return
-  const path = attr.value.path
-  const found = findCompiled(path, scope, kinds)
-  if (!found || found.type !== 'enum' || !found.options?.length) {
-    if (!found && !kindOf(path, scope, kinds)) throw new TemplateRejected(attr.line, attr.column, 'This field is not on the block.')
-    throw new TemplateRejected(attr.line, attr.column, `The field ${path} is not a choice.`)
-  }
-  for (const option of found.options) {
-    if (!CLASS_ID.test(option)) {
-      throw new TemplateRejected(attr.line, attr.column, `The choice "${option}" on ${path} is not a valid class.`)
+  for (const piece of attr.value.pieces) {
+    if (piece.kind === 'text') {
+      const lower = piece.text.toLowerCase()
+      if (lower.includes('javascript:') || lower.includes('vbscript:')) {
+        throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
+      }
+      continue
     }
-    const combined = `${attr.value.prefix}${option}`.toLowerCase()
-    if (combined.includes('javascript:') || combined.includes('vbscript:')) {
-      throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
+    const found = findCompiled(piece.path, scope, kinds)
+    if (!found || found.type !== 'enum' || !found.options?.length) {
+      if (!found && !kindOf(piece.path, scope, kinds)) throw new TemplateRejected(attr.line, attr.column, 'This field is not on the block.')
+      throw new TemplateRejected(attr.line, attr.column, `The field ${piece.path} is not a choice.`)
+    }
+    for (const option of found.options) {
+      if (!CLASS_ID.test(option)) {
+        throw new TemplateRejected(attr.line, attr.column, `The choice "${option}" on ${piece.path} is not a valid class.`)
+      }
+      const combined = `${piece.prefix}${option}`.toLowerCase()
+      if (combined.includes('javascript:') || combined.includes('vbscript:')) {
+        throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
+      }
     }
   }
 }
@@ -712,7 +765,7 @@ function evalExpr(expr: Expr, scope: RenderScope, data: TemplateData, hooks: Tem
   const value = lookup(arg.path, scope, data)
   if (expr.name === 'richtext') return hooks.richtext(value)
   if (expr.name === 'image') return hooks.image(value, slotFor(arg.path, slots, scope.listName))
-  if (expr.name === 'link') return hooks.link(value)
+  if (expr.name === 'link' || expr.name === 'textlink') return hooks.link(value, expr.name === 'textlink')
   return null
 }
 
@@ -729,7 +782,12 @@ function sectionActive(value: unknown): boolean {
   if (Array.isArray(value)) return value.some((item) => !!item && typeof item === 'object' && !Array.isArray(item))
   if (value === true) return true
   if (typeof value === 'string' && value.length > 0) return true
-  return false
+  if (typeof value === 'number' && Number.isFinite(value)) return true
+  if (!value || typeof value !== 'object') return false
+  const record = value as { media?: unknown; label?: unknown; href?: unknown; type?: unknown; content?: unknown }
+  if (typeof record.media === 'string' && record.media.length > 0) return true
+  if (typeof record.label === 'string' && record.label.length > 0 && typeof record.href === 'string' && isSafeHref(record.href)) return true
+  return record.type === 'doc' && Array.isArray(record.content) && record.content.length > 0
 }
 
 function renderNodes(nodes: AstNode[], scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots']): (string | VNode)[] {
@@ -759,8 +817,11 @@ function renderNode(node: AstNode, scope: RenderScope, data: TemplateData, hooks
   const props: Record<string, string | number> = {}
   for (const attr of node.attrs) {
     if (isClassBind(attr.value)) {
-      const chosen = lookup(attr.value.path, scope, data)
-      props[attr.name] = attr.value.prefix + (typeof chosen === 'string' ? chosen : '')
+      props[attr.name] = attr.value.pieces.map((piece) => {
+        if (piece.kind === 'text') return piece.text
+        const chosen = lookup(piece.path, scope, data)
+        return piece.prefix + (typeof chosen === 'string' ? chosen : '')
+      }).join(' ')
       continue
     }
     if (typeof attr.value === 'string') {
@@ -779,6 +840,55 @@ function renderNode(node: AstNode, scope: RenderScope, data: TemplateData, hooks
   return children.length ? h(node.tag, props, children) : h(node.tag, props)
 }
 
+const PRESENCE_KINDS = new Set<ValueKind>(['image', 'link', 'richtext', 'number'])
+
+function classIsExtended(bind: ClassBind): boolean {
+  let binds = 0
+  for (const piece of bind.pieces) {
+    if (piece.kind === 'bind') binds += 1
+    else if (binds > 0) return true
+  }
+  return binds > 1
+}
+
+function walkSyntax(nodes: AstNode[], scope: ScopeFields, kinds: Kinds): boolean {
+  for (const node of nodes) {
+    if (node.kind === 'mustache') {
+      if (node.expr.kind === 'helper' && node.expr.name === 'textlink') return true
+      continue
+    }
+    if (node.kind === 'section') {
+      const kind = kindOf(node.name, scope, kinds)
+      if (kind && PRESENCE_KINDS.has(kind)) return true
+      const next: ScopeFields = { item: scope.item, listName: scope.listName }
+      if (!node.inverse && kind === 'list') {
+        const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+        next.item = field?.children ?? []
+        next.listName = node.name
+      }
+      if (walkSyntax(node.children, next, kinds)) return true
+      continue
+    }
+    if (node.kind === 'element') {
+      for (const attr of node.attrs) {
+        if (isClassBind(attr.value) && classIsExtended(attr.value)) return true
+      }
+      if (walkSyntax(node.children, scope, kinds)) return true
+    }
+  }
+  return false
+}
+
+/** True when the template uses syntax introduced after core 0.3.0. A parse error is not that syntax. */
+export function templateRequiresCurrentSyntax(source: string, input: CompileTemplateInput = { fields: [], computed: [] }): boolean {
+  try {
+    const kinds: Kinds = { fields: input.fields, computed: input.computed, settings: input.settings ?? [] }
+    return walkSyntax(new Parser(source).parse(), { item: null, listName: null }, kinds)
+  } catch {
+    return false
+  }
+}
+
 export function compileTemplate(source: string, input: CompileTemplateInput): CompiledTemplate {
   const parser = new Parser(source)
   const nodes = parser.parse()
@@ -788,7 +898,7 @@ export function compileTemplate(source: string, input: CompileTemplateInput): Co
   // Ids are collected while attributes are checked, and url(#id) needs the set first.
   // A first walk records ids, a second walk checks urls. validate does both in one walk,
   // so a forward reference to an id declared later would fail. Collect ids first.
-  collectIds(nodes, ids, 0)
+  collectIds(nodes, ids, 0, { item: null, listName: null }, kinds)
   validate(nodes, { item: null, listName: null }, kinds, ids, 0)
   return (data, hooks) => {
     const vnode = renderNode(root, { item: null, listName: null }, data, hooks, input.imageSlots)
@@ -797,7 +907,7 @@ export function compileTemplate(source: string, input: CompileTemplateInput): Co
   }
 }
 
-function collectIds(nodes: AstNode[], ids: Set<string>, listDepth: number): void {
+function collectIds(nodes: AstNode[], ids: Set<string>, listDepth: number, scope: ScopeFields, kinds: Kinds): void {
   for (const node of nodes) {
     if (node.kind === 'element') {
       for (const attr of node.attrs) {
@@ -807,9 +917,18 @@ function collectIds(nodes: AstNode[], ids: Set<string>, listDepth: number): void
         if (ids.has(attr.value)) throw new TemplateRejected(attr.line, attr.column, 'This id is already used.')
         ids.add(attr.value)
       }
-      collectIds(node.children, ids, listDepth)
-    } else if (node.kind === 'section' && !node.inverse) {
-      collectIds(node.children, ids, listDepth + 1)
-    } else if (node.kind === 'section') collectIds(node.children, ids, listDepth)
+      collectIds(node.children, ids, listDepth, scope, kinds)
+    } else if (node.kind === 'section') {
+      const kind = kindOf(node.name, scope, kinds)
+      const next: ScopeFields = { item: scope.item, listName: scope.listName }
+      let nextDepth = listDepth
+      if (!node.inverse && kind === 'list') {
+        const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+        next.item = field?.children ?? []
+        next.listName = node.name
+        nextDepth = listDepth + 1
+      }
+      collectIds(node.children, ids, nextDepth, next, kinds)
+    }
   }
 }

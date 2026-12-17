@@ -22,6 +22,10 @@ A package may list `scripts` (up to 8 `.js` files, for example `assets/widget.js
 
 A package may have 32 blocks and 128 files. One CSS file stays 8 KiB, because a published page only reserves 8 KiB for plugin CSS. The archive stays 1 MiB gzip.
 
+## Templates
+
+The checker is the same one the builder uses. `{{link field}}` is a button and `{{textlink field}}` is a plain link. `{{#field}}` can wrap an image, a link, rich text or a number, and 0 counts as present. A class may mix static classes and prefixed enum bindings (`class="row tone-{{tone}} layout-{{layout}}"`). An enum on a block may set `default` to one of its options. A plain link, a presence section on an image, link, rich text or number, and more than one class binding need `"sitebuilder": ">=0.3.1 <0.4.0"`. `class="poster layout-{{layout}}"` does not. The plugin guide in the Skewstone repository is `docs/plugins.md`.
+
 ## What it does not do
 
 - It never signs. A package you upload installs as **Self-installed**. Official signing happens offline, by the maintainer.

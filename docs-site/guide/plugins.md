@@ -12,7 +12,13 @@ The product name is Skewstone. The repository, the package format and the signat
 
 ## Manifest
 
-`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range such as `>=0.1.0 <0.4.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting (`{{settings.name}}`). Saving that setting refuses any other address, and the page leaves the tag out. A path on this site, and this site's own origin, still work.
+`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range such as `>=0.1.0 <0.4.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting:
+
+```
+{{settings.name}}
+```
+
+Saving that setting refuses any other address, and the page leaves the tag out. A path on this site, and this site's own origin, still work.
 
 `scripts` lists same-origin files shipped in the package, for example `["assets/widget.js"]`. Leave it out when there are none. At most 8. Each path is relative, ends in `.js`, and each segment is letters, numbers, `.`, `_`, `~` or `-`. A `.js` file in the archive that is not listed is rejected. The published page that uses one of the plugin's blocks loads each file once, as `<script src="/plugins/<id>/<path>" defer>`. Those addresses are added to that page's `script-src` and `connect-src`. Draft preview and share links strip the tags. The script file is not scanned for `</script>`. The `</style>` check on the rendered page stays.
 
@@ -26,9 +32,40 @@ The stored type is `plugin-id/BlockType`. The official gift package is `gift-tie
 
 Templates are logic-less. Text is escaped. HTML and a safe set of SVG tags are allowed. `style`, `href`, `src` and event handlers are not. Links, images and rich text go through helpers. A local id is prefixed per section.
 
-A class may be a literal prefix plus one binding: `class="layout-{{layout}}"`. The prefix is required. It is 1 to 64 characters: one or more class tokens (letters, numbers, `_`, `:` and `-`) separated by a single space, as in `class="poster layout-{{layout}}"`. `layout` is an enum on the block: a top-level prop, a field of a group, or a field of the current list item. A setting or a computed value is refused. Every option must be a class token of that same shape. The prefix plus an option is refused when it contains `javascript:` or `vbscript:`, the same as a literal class. The published class is the prefix immediately followed by the chosen option, escaped like any other attribute. When the prop is missing, the class is the prefix alone.
+A link helper draws a button (`<a class="btn">`). A text link draws the same link without that class. Both use the same address check: https, http, mailto, tel, a site path, or a `#` fragment. Anything else is left out. Neither sets `rel` or `target`.
 
-The check runs with the manifest check. A class that is only `{{layout}}` is refused, with the same error as any other class binding, because the prefix is required. A second binding, text after the binding, a space before the braces, or a binding on `id` is refused as an invalid template. A field that is not an enum is refused by name (`The field heading is not a choice.`). An option that is not a class token is refused by name, and the message includes the field and the option (`The choice "not valid" on layout is not a valid class.`).
+```
+{{link field}}
+{{textlink field}}
+```
+
+A section keeps its inside when the field is present. The caret form is the opposite.
+
+```
+{{#field}}...{{/field}}
+{{^field}}...{{/field}}
+```
+
+A list is present when it has an item. A yes/no field is present when it is yes. Text and a choice are present when they are not empty. A number is present when it is a finite number, including 0. An image is present when it has a media id. A link is present when it has a label and an address the helpers would draw. Rich text is present when the document has content. A group and a match-fill result cannot be a section. A list still cannot contain another list. An id inside a list is still refused. An id inside one of the other sections is allowed, because that section is drawn at most once.
+
+A class can mix static classes and prefixed bindings, separated by a single space. Each binding is one class token immediately followed by the field. The field is an enum on the block: a top-level prop, a field of a group, or a field of the current list item. A setting or a computed value is refused. Every option must be a class token (letters, numbers, `_`, `:` and `-`, up to 64 characters). A static token, and a prefix plus an option, is refused when it contains `javascript:` or `vbscript:`. The published class is those tokens joined by a space. Each binding becomes its prefix plus the chosen option, escaped like any other attribute. When the prop is missing, that binding is the prefix alone. A class with no binding is still one token, so `class="one two"` is refused. A value that is only the field, a space before the braces, text glued to a binding, or a binding on `id`, is refused.
+
+```
+class="index tone-{{tone}} tail row-{{layout}}"
+```
+
+One binding after static tokens works on core 0.1.0 and later:
+
+```
+class="layout-{{layout}}"
+class="poster layout-{{layout}}"
+```
+
+A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.4.0`. This checkout still reports 0.3.0 until the next release, and it accepts that range so the package can be checked now. A released 0.3.0 install refuses the range, so the template is not installed where it cannot be drawn.
+
+An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum.
+
+The check runs with the manifest check. A field that is not an enum is refused by name (`The field heading is not a choice.`). An option that is not a class token is refused by name, and the message includes the field and the option (`The choice "not valid" on layout is not a valid class.`).
 
 Computed fields are a closed set: `percent`, `svg-scale`, `money`, `add`, `subtract`, `min` and `match-fill`. `match-fill` takes the raised amount, the matched amount, the goal, and the top and bottom of the tube. Money amounts in these packages are strings, which both `money` and `match-fill` accept.
 

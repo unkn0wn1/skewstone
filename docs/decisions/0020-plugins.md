@@ -81,3 +81,7 @@ The decision above refused visitor scripts and required an operator for every ex
 
 The 7 December amendment capped one plugin CSS file at 8 KiB because the page reserve was 8,192 bytes. Both are now 32,768 bytes (`PLUGIN_CSS_MAX_BYTES` in `shared/plugins/limits.ts`, and `PLUGIN_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts`). A file that passes the archive still has to fit that page reserve together with the site's own CSS for the plugin. Archive, inflate and the other per-file caps are unchanged.
 - Approving a proposal is the person's confirm for scripts. It confirms origins only when the setting is on and the actor is not an operator. A result of `needs_trust` or `needs_origin_confirm` does not mark the proposal approved and does not write a plugin row. Those two statuses are not stored.
+
+## Update, 17 Dec 2026
+
+Templates gained three forms that a core before 0.3.1 cannot draw: `{{textlink}}` for a plain link (the same address check as `{{link}}`), a presence section on an image, link, rich text or number, and more than one prefixed enum binding in one class attribute. A package that uses them sets `sitebuilder` so that 0.3.0 is left out. An enum on a block may set `default` to one of its options. Output stays escaped. Href values are still checked the same way.

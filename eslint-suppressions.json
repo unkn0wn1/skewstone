@@ -1675,9 +1675,6 @@
     }
   },
   "shared/plugins/template.ts": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     }
