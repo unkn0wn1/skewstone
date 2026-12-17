@@ -1,0 +1,126 @@
+// The screenshot camera fulfills this site's media and the builder's scripts, and refuses everything else.
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { AppError } from '../server/services/errors'
+import { HERO_JS } from '../server/theme/default'
+import { answerPreviewRequest, photographDraft, PREVIEW_CAMERA_ORIGIN, type PreviewCameraScope } from '../server/services/preview-camera'
+import { renderDraftPreview } from '../server/services/draft-preview'
+import { emptyPageDoc } from '../shared/page'
+import { setup } from './helpers'
+
+const ID = 'med_00000000000000000000000001'
+const OTHER = 'med_00000000000000000000000002'
+const PREFIX = '/api/v1/preview/media/'
+const HARBOUR = '/api/v1/s/harbour/preview/media/'
+const OTHER_SITE = '/api/v1/s/other/preview/media/'
+
+function siteDir(name: string): string {
+  const root = join(tmpdir(), `sb-camera-${name}-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+  mkdirSync(join(root, 'renditions'), { recursive: true })
+  return root
+}
+
+function put(dir: string, name: string, bytes: string): string {
+  const path = join(dir, 'renditions', name)
+  writeFileSync(path, bytes)
+  return path
+}
+
+function scope(mediaDir: string, mediaPrefix = PREFIX): PreviewCameraScope {
+  return { mediaDir, mediaPrefix }
+}
+
+function answer(urlPath: string, assets: PreviewCameraScope) {
+  return answerPreviewRequest(`${PREVIEW_CAMERA_ORIGIN}${urlPath}`, assets)
+}
+
+describe('preview camera requests', () => {
+  it('serves this site’s images, in the sizes and formats the renderer emits, and an uploaded font', () => {
+    const dir = siteDir('own')
+    const names = [`${ID}-320.webp`, `${ID}-640.avif`, `${ID}-16x9-960.webp`, `${ID}.svg`, `${ID}.woff2`, `${ID}.mp4`, `${ID}.webm`]
+    for (const name of names) put(dir, name, `bytes:${name}`)
+    const assets = scope(dir)
+    for (const name of names) {
+      const got = answer(`${PREFIX}${name}`, assets)
+      expect(got.kind, name).toBe('body')
+      if (got.kind !== 'body') continue
+      expect(got.body.toString()).toBe(`bytes:${name}`)
+    }
+    const svg = answer(`${PREFIX}${ID}.svg`, assets)
+    expect(svg.kind).toBe('body')
+    if (svg.kind === 'body') expect(svg.headers?.['content-security-policy']).toContain("default-src 'none'")
+    const font = answer(`${PREFIX}${ID}.woff2`, assets)
+    expect(font.kind).toBe('body')
+    if (font.kind === 'body') expect(font.contentType).toBe('font/woff2')
+  })
+
+  it('serves the builder’s preview scripts and a hosted font, and the page itself', () => {
+    const assets = scope(siteDir('scripts'))
+    const hero = answer('/api/v1/preview/assets/hero.js', assets)
+    expect(hero.kind).toBe('body')
+    if (hero.kind === 'body') expect(hero.body).toBe(HERO_JS)
+    const hosted = answer('/fonts/inter-latin-400-normal.woff2', assets)
+    expect(hosted.kind).toBe('body')
+    if (hosted.kind === 'body') expect(hosted.contentType).toBe('font/woff2')
+    expect(answer('/', assets).kind).toBe('document')
+    expect(answer('/api/v1/preview/assets/nope.js', assets).kind).toBe('abort')
+    expect(answer('/fonts/not-a-real-font.woff2', assets).kind).toBe('abort')
+  })
+
+  it('refuses other paths, another site, a climb out of renditions, and anything off this origin', () => {
+    const own = siteDir('a')
+    const other = siteDir('b')
+    put(own, `${ID}-320.webp`, 'own-photo')
+    put(other, `${OTHER}-320.webp`, 'other-photo')
+    const link = `${ID}-960.webp`
+    symlinkSync(join(other, 'renditions', `${OTHER}-320.webp`), join(own, 'renditions', link))
+    const assets = scope(own, HARBOUR)
+
+    expect(answer(`${HARBOUR}${ID}-320.webp`, assets).kind).toBe('body')
+    expect(answer(`${OTHER_SITE}${ID}-320.webp`, assets).kind).toBe('abort')
+    expect(answer(`${PREFIX}${ID}-320.webp`, assets).kind).toBe('abort')
+    expect(answer(`${HARBOUR}${OTHER}-320.webp`, assets).kind).toBe('abort')
+    expect(answer(`${HARBOUR}${link}`, assets).kind).toBe('abort')
+    expect(answer('/api/v1/preview/media/../../etc/passwd', assets).kind).toBe('abort')
+    expect(answer(`/api/v1/preview/media/${ID}-320.webp/../../secret`, assets).kind).toBe('abort')
+    expect(answerPreviewRequest(`https://example.test${HARBOUR}${ID}-320.webp`, assets).kind).toBe('abort')
+    expect(answer('/analytics.js', assets).kind).toBe('abort')
+    expect(answer('/media/' + `${ID}.woff2`, assets).kind).toBe('abort')
+  })
+
+  it('serves every photo address a draft page render emits, and not another site’s copy of the same name', async () => {
+    const s = setup()
+    const dir = siteDir('rendered')
+    const doc = emptyPageDoc('Photos')
+    doc.blocks = [{ id: 'b_ti000001', type: 'TextAndImage', v: 1, props: { heading: 'Real', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] }, image: { media: ID, alt: 'A dog' } } }]
+    const { html } = await renderDraftPreview(s.ctx, doc)
+    const urls = [...html.matchAll(/\/api\/v1\/preview\/media\/[^"'\s),]+/g)].map((match) => match[0]!)
+    expect(urls.length).toBeGreaterThan(0)
+    for (const url of urls) {
+      const name = url.slice(PREFIX.length)
+      put(dir, name, `rendered:${name}`)
+    }
+    const assets = scope(dir)
+    for (const url of urls) {
+      const got = answer(url, assets)
+      expect(got.kind, url).toBe('body')
+      if (got.kind === 'body') expect(got.body.toString()).toBe(`rendered:${url.slice(PREFIX.length)}`)
+      expect(answer(url.replace(PREFIX, OTHER_SITE), assets).kind).toBe('abort')
+    }
+  })
+
+  it('maps a browser that will not launch to invalid_state', async () => {
+    const assets = scope(siteDir('launch'))
+    await expect(photographDraft('<html></html>', 800, assets, async () => {
+      throw new Error('browserType.launch: Executable doesn\'t exist\nChromium was not installed.')
+    })).rejects.toMatchObject({
+      code: 'invalid_state',
+      message: 'The draft could not be photographed. browserType.launch: Executable doesn\'t exist',
+    })
+    await expect(photographDraft('<html></html>', 800, assets, async () => {
+      throw new AppError('not_found', 'That file wasn\'t found.')
+    })).rejects.toMatchObject({ code: 'not_found', message: 'That file wasn\'t found.' })
+  })
+})
