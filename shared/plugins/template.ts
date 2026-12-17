@@ -65,8 +65,10 @@ type Expr =
 
 type Arg = { kind: 'path'; path: string } | { kind: 'int'; value: number }
 
-/** `class="prefix{{path}}"`: one class-token prefix and one prop path. Nothing else. */
+/** `class="poster layout-{{path}}"`: class tokens, then one prop path. Nothing after the path. */
 type ClassBind = { kind: 'class-bind'; prefix: string; path: string }
+
+const CLASS_PREFIX = /^(?:[A-Za-z0-9_:-]+ )*[A-Za-z0-9_:-]+$/
 
 type AttrValue = string | Expr | ClassBind
 
@@ -409,12 +411,12 @@ class Parser {
   }
 
   /**
-   * A class value is a binding only when it is a class token, then one path, then the closing quote.
+   * A class value is a binding when it is one or more class tokens, then one path, then the closing quote.
    * Anything else restores the parser and is rejected like any other `{{` inside a literal.
    * A value that is only `{{path}}` never reaches here: it stays a whole-value expression.
    */
   private readClassBind(prefix: string, quote: string): ClassBind | null {
-    if (!CLASS_ID.test(prefix)) return null
+    if (prefix.length > 64 || !CLASS_PREFIX.test(prefix)) return null
     const saved = { i: this.i, line: this.line, column: this.column }
     try {
       const at = this.pos()
