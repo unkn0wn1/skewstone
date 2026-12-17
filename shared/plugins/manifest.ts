@@ -6,7 +6,8 @@ import type { FieldIssue } from '../issues'
 import { PLUGIN_DESCRIBE_MAX, PLUGIN_MAX_BLOCKS, PLUGIN_MAX_SCRIPTS } from './limits'
 import { compileMigrations, migrationStepIssues, type MigrationMap } from './migrations'
 import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
-import { parseSemver, satisfiesCore } from './semver'
+import { CORE_VERSION, compareSemver, parseSemver, satisfiesCore } from './semver'
+import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
 
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/
 const BLOCK_TYPE_RE = /^[A-Z][A-Za-z0-9]{0,23}$/
@@ -22,6 +23,13 @@ export type PluginCategory = (typeof CATEGORIES)[number]
 /** A plugin's own Add-panel heading. Needs core 0.1.1, so a package that sets it must not accept an older core. */
 const HEADING_RE = /^(?=.{1,24}$)[A-Za-z0-9][A-Za-z0-9 &-]*[A-Za-z0-9]$|^[A-Za-z0-9]$/
 export const HEADING_MIN_CORE = '0.1.1'
+/**
+ * Plain links, presence sections on image, link, rich text and number, and several class
+ * bindings in one attribute. Released 0.3.0 cannot render them. This checkout may still
+ * report 0.3.0 until the next release; a range that starts at this version is accepted here.
+ */
+export const TEMPLATE_SYNTAX_MIN_CORE = '0.3.1'
+const TEMPLATE_SYNTAX_PREVIOUS = '0.3.0'
 export type PluginPermission = (typeof PERMISSIONS)[number]
 export type ComputedOp = 'percent' | 'svg-scale' | 'money' | 'add' | 'subtract' | 'min' | 'match-fill'
 
@@ -521,6 +529,53 @@ function checkHeadValue(value: string, stringSettings: Set<string>, cspOrigins: 
   return true
 }
 
+function coreAcceptsRange(range: string): boolean {
+  if (satisfiesCore(range)) return true
+  // The next release number is not in package.json yet. A package that asks for that core is for this checkout.
+  const ahead = compareSemver(CORE_VERSION, TEMPLATE_SYNTAX_MIN_CORE)
+  return ahead !== null && ahead < 0
+    && satisfiesCore(range, TEMPLATE_SYNTAX_MIN_CORE)
+    && !satisfiesCore(range, TEMPLATE_SYNTAX_PREVIOUS)
+}
+
+function templatesUseNewSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> | null): boolean {
+  if (!files || !isRecord(raw) || !Array.isArray(raw.blocks)) return false
+  const settings = settingKinds(raw.settings)
+  for (const block of raw.blocks) {
+    if (!isRecord(block) || typeof block.template !== 'string') continue
+    const bytes = files.get(block.template)
+    if (!bytes) continue
+    const compiled = compileObjectSchema(block.props, { path: 'props', mode: 'block' })
+    if (templateRequiresCurrentSyntax(bytes.toString('utf8'), {
+      fields: compiled.fields,
+      computed: computedKinds(block.computed),
+      settings,
+    })) return true
+  }
+  return false
+}
+
+function settingKinds(settings: unknown): TemplateSetting[] {
+  if (!isRecord(settings) || !isRecord(settings.fields)) return []
+  const kinds: TemplateSetting[] = []
+  for (const [name, field] of Object.entries(settings.fields)) {
+    if (!isRecord(field)) continue
+    if (field.type === 'string' || field.type === 'number' || field.type === 'boolean' || field.type === 'enum') kinds.push({ name, type: field.type })
+  }
+  return kinds
+}
+
+function computedKinds(raw: unknown): ComputedField[] {
+  if (!Array.isArray(raw)) return []
+  const ops = new Set<ComputedOp>(['percent', 'svg-scale', 'money', 'add', 'subtract', 'min', 'match-fill'])
+  const fields: ComputedField[] = []
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.name !== 'string' || typeof item.op !== 'string' || !ops.has(item.op as ComputedOp)) continue
+    fields.push({ name: item.name, op: item.op as ComputedOp, args: [] })
+  }
+  return fields
+}
+
 function stringSettingNames(settings: Record<string, unknown> | undefined): Set<string> {
   if (!settings || !isRecord(settings.fields)) return new Set()
   const names = new Set<string>()
@@ -544,7 +599,10 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) issues.push({ path: 'id', message: 'Use a short name: a letter, then lowercase letters, numbers or hyphens.' })
   if (typeof raw.name !== 'string' || raw.name.trim().length < 1 || raw.name.length > 60) issues.push({ path: 'name', message: 'Keep the name under 60 characters.' })
   if (typeof raw.version !== 'string' || !parseSemver(raw.version)) issues.push({ path: 'version', message: 'Use a version like 1.2.3.' })
-  if (typeof raw.sitebuilder !== 'string' || !satisfiesCore(raw.sitebuilder)) issues.push({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
+  if (typeof raw.sitebuilder !== 'string' || !coreAcceptsRange(raw.sitebuilder)) issues.push({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
+  else if (templatesUseNewSyntax(raw, files) && satisfiesCore(raw.sitebuilder, TEMPLATE_SYNTAX_PREVIOUS)) {
+    issues.push({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder ${TEMPLATE_SYNTAX_MIN_CORE}. Use a range like ">=${TEMPLATE_SYNTAX_MIN_CORE} <0.4.0".` })
+  }
   // A heading is new in core 0.1.1. An older core rejects the unknown key, so the range must leave those cores out.
   if (typeof raw.sitebuilder === 'string' && Array.isArray(raw.blocks) && raw.blocks.some((b) => isRecord(b) && b.heading !== undefined) && satisfiesCore(raw.sitebuilder, '0.1.0')) {
     issues.push({ path: 'sitebuilder', message: `A block uses heading, which needs sitebuilder ${HEADING_MIN_CORE} or newer. Use a range like ">=${HEADING_MIN_CORE} <0.4.0".` })

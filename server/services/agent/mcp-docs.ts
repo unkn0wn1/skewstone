@@ -329,7 +329,8 @@ const COMPONENT_GUIDE = `# How the site is built
 - A DRAFT is the working copy. LIVE is what visitors see. Editing makes a draft; only publishing changes live, and publishing happens as the person whose token you hold.
 - Donation forms (DonationEmbed, Embed) and the props that bind a section to a form or data source (embed, source, campaignId, badgeHtml) are ordinary sections and props for you, with your owner's access. Good practice (not enforced): they carry real money, so say what you will change and let the person confirm first.
 - A page someone else is editing has unpublished work on it; publishing sends that live too, so check with the person first.
-- Poster (poster/Poster) is a plugin section for one large line, one image and up to three facts. Example: heading "The night market", one image, layout "stack", one fact { "label": "When", "value": "Fridays" }.`
+- Poster (poster/Poster) is a plugin section for one large line, one image and up to three facts. Example: heading "The night market", one image, layout "stack", one fact { "label": "When", "value": "Fridays" }.
+- PLUGIN TEMPLATES are logic-less. {{link field}} is a button. {{textlink field}} is a plain link; the address is checked the same way. {{#field}}...{{/field}} keeps the inside when a list, text, choice, yes, number, image, link or rich text is present, and {{^field}} is the opposite. 0 counts as present. A class can mix static classes and prefixed choices, as in class="row tone-{{tone}} layout-{{layout}}". Each choice is an enum on the block whose options are class tokens. An enum may set default to one of its options. A plain link, a section on an image, link, rich text or number, and more than one class binding need sitebuilder >=0.3.1 <0.4.0. scaffold_plugin, validate_plugin, then install_plugin.`
 
 const MARKDOWN_GUIDE = `# Markdown accepted by insert_rich_text
 - Paragraphs: separate with a blank line.

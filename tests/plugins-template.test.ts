@@ -37,12 +37,12 @@ const fill: ComputedField = { name: 'fill', op: 'match-fill', args: ['raised', '
 const hooks: TemplateHooks = {
   richtext: () => h('strong', 'marked'),
   image: (_value, slot) => h('img', { alt: 'photo', src: '/media/sample.webp', width: slot.width, height: slot.height }),
-  link: (value) => {
+  link: (value, plain) => {
     if (!value || typeof value !== 'object') return null
     const label = (value as { label?: unknown }).label
     const href = (value as { href?: unknown }).href
     if (typeof label !== 'string' || typeof href !== 'string') return null
-    return h('a', { class: 'btn', href }, label)
+    return h('a', plain ? { href } : { class: 'btn', href }, label)
   },
 }
 
@@ -262,6 +262,77 @@ describe('plugin templates', () => {
     })
     expect(slots.seen).toEqual({ width: 640, height: 480 })
   })
+
+  it('draws a plain link with the same address check as a button', async () => {
+    const more: CompiledField = { name: 'more', type: 'link' }
+    const html = await draw('<p>{{link more}}{{textlink more}}</p>', {
+      fields: [more],
+      data: { props: { more: { label: 'Read', href: '/work' } } },
+    })
+    expect(html).toContain('<a class="btn" href="/work">Read</a>')
+    expect(html).toContain('<a href="/work">Read</a>')
+    expectReject('<p>{{textlink heading}}</p>', 'This field is not on the block.')
+    expectReject('<progress value="{{textlink more}}"></progress>', 'This value cannot be shown as text.', [more])
+  })
+
+  it('keeps an image, link, rich text or number only when it is present', async () => {
+    const fields: CompiledField[] = [
+      { name: 'photo', type: 'image' },
+      { name: 'more', type: 'link' },
+      { name: 'note', type: 'richtext' },
+      { name: 'count', type: 'number' },
+      { name: 'card', type: 'object', children: [{ name: 'layout', type: 'enum', options: ['split'] }] },
+    ]
+    const source = '<section>{{#photo}}<figure>{{image photo}}</figure>{{/photo}}{{^photo}}<p>No photo</p>{{/photo}}{{#more}}{{textlink more}}{{/more}}{{^more}}<p>No link</p>{{/more}}{{#note}}{{richtext note}}{{/note}}{{#count}}<em>{{count}}</em>{{/count}}{{^count}}<small>Missing</small>{{/count}}</section>'
+    const present = await draw(source, {
+      fields,
+      data: {
+        props: {
+          photo: { media: 'med_00000000000000000000000001', alt: 'A dog' },
+          more: { label: 'Read', href: '/work' },
+          note: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A note' }] }] },
+          count: 0,
+        },
+      },
+    })
+    expect(present).toContain('<figure>')
+    expect(present).not.toContain('No photo')
+    expect(present).toContain('<a href="/work">Read</a>')
+    expect(present).not.toContain('No link')
+    expect(present).toContain('<strong>marked</strong>')
+    expect(present).toContain('<em>0</em>')
+    expect(present).not.toContain('Missing')
+    const absent = await draw(source, {
+      fields,
+      data: {
+        props: {
+          photo: { media: '' },
+          more: { label: 'Read', href: 'javascript:MARKER' },
+          note: { type: 'doc', content: [] },
+          count: Number.NaN,
+        },
+      },
+    })
+    expect(absent).toContain('No photo')
+    expect(absent).not.toContain('<figure>')
+    expect(absent).toContain('No link')
+    expect(absent).not.toContain('MARKER')
+    expect(absent).not.toContain('<strong>')
+    expect(absent).toContain('<small>Missing</small>')
+    const inside = await draw('<ul>{{#items}}<li>{{#url}}{{textlink url}}{{/url}}{{^url}}<span>Plain</span>{{/url}}</li>{{/items}}</ul>', {
+      fields: [{ name: 'items', type: 'list', children: [{ name: 'url', type: 'link' }] }],
+      data: { props: { items: [{ url: { label: 'Ada', href: '/ada' } }, {}] } },
+    })
+    expect(inside).toContain('<a href="/ada">Ada</a>')
+    expect(inside).toContain('Plain')
+    expectReject('<section>{{#card}}<p>Nope</p>{{/card}}</section>', 'This field is not on the block.', fields)
+    expectReject('<section>{{#fill}}<p>Nope</p>{{/fill}}</section>', 'This field is not on the block.', amounts, [fill])
+    compileTemplate('<section>{{#show}}<div id="tube"></div>{{#items}}<span>{{name}}</span>{{/items}}{{/show}}</section>', { fields: lists, computed: [] })
+    expectReject('<section>{{#photo}}<div id="tube"></div>{{/photo}}{{#items}}<div id="row">x</div>{{/items}}</section>', 'An id cannot sit inside a list.', [
+      { name: 'photo', type: 'image' },
+      { name: 'items', type: 'list', children: [{ name: 'name', type: 'string' }] },
+    ])
+  })
 })
 
 const layoutChoice: CompiledField = { name: 'layout', type: 'enum', options: ['split', 'stack'] }
@@ -273,13 +344,13 @@ const layoutProps = {
   },
 }
 
-function layoutPackage(template: string, fields: Record<string, unknown>, example: Record<string, unknown>) {
+function layoutPackage(template: string, fields: Record<string, unknown>, example: Record<string, unknown>, sitebuilder = '>=0.1.0 <0.4.0') {
   return {
     'plugin.json': JSON.stringify({
       id: 'layout-note',
       name: 'Layout note',
       version: '1.0.0',
-      sitebuilder: '>=0.1.0 <0.4.0',
+      sitebuilder,
       permissions: ['blocks'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       blocks: [{
@@ -398,14 +469,36 @@ describe('enum class binding', () => {
     )).toContain('This class or id is not valid.')
   })
 
+  it('renders static classes beside one or more bindings', async () => {
+    const tone: CompiledField = { name: 'tone', type: 'enum', options: ['quiet', 'loud'] }
+    const html = await draw('<section class="index tone-{{tone}} tail row-{{layout}}"><p>Hi</p></section>', {
+      fields: [layoutChoice, tone],
+      data: { props: { tone: 'loud', layout: 'stack' } },
+    })
+    expect(html).toContain('class="index tone-loud tail row-stack"')
+    const after = await draw('<section class="layout-{{layout}} extra"></section>', {
+      fields: [layoutChoice],
+      data: { props: { layout: 'split' } },
+    })
+    expect(after).toContain('class="layout-split extra"')
+    const missing = await draw('<section class="hs tone-{{tone}} tail"></section>', {
+      fields: [tone],
+      data: { props: {} },
+    })
+    expect(missing).toContain('class="hs tone- tail"')
+  })
+
   it('keeps every other class form rejected', () => {
     const tone: CompiledField = { name: 'tone', type: 'enum', options: ['quiet', 'loud'] }
-    expectReject('<section class="layout-{{layout}} extra">Hi</section>', 'This template is not valid.', [layoutChoice])
     expectReject('<section class="layout-{{layout}}{{tone}}">Hi</section>', 'This template is not valid.', [layoutChoice, tone])
     expectReject('<section class="{{layout}}">Hi</section>', 'This class or id is not valid.', [layoutChoice])
     expectReject('<section class="{{layout}}-box">Hi</section>', 'This template is not valid.', [layoutChoice])
     expectReject('<section id="pre-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
     expectReject('<section class="not valid- {{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
+    expectReject('<section class="hs {{tone}}">Hi</section>', 'This template is not valid.', [tone])
+    expectReject('<section class="tone-{{tone}}  layout-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice, tone])
+    expectReject('<section class="tone-{{tone}} javascript:alert">Hi</section>', 'Only a local reference is allowed here.', [tone])
+    expectReject('<section class="hs tone-{{heading}}">Hi</section>', 'The field heading is not a choice.')
     expectReject('<section class="javascript:{{layout}}">Hi</section>', 'Only a local reference is allowed here.', [layoutChoice])
     expectReject(
       '<section class="layout-{{layout}}">Hi</section>',
@@ -423,5 +516,57 @@ describe('enum class binding', () => {
     )
     const messy: CompiledField = { name: 'layout', type: 'enum', options: ['split', 'not valid'] }
     expectReject('<section class="layout-{{layout}}">Hi</section>', 'The choice "not valid" on layout is not a valid class.', [messy])
+    const thirteen = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'].map((token) => `${token}-{{layout}}`).join(' ')
+    expectReject(`<section class="${thirteen}">Hi</section>`, 'This template is not valid.', [layoutChoice])
+  })
+
+  it('asks for core 0.3.1 when a template uses a plain link, a presence section or several class bindings', () => {
+    const fields = {
+      heading: { type: 'string', max: 80, required: true },
+      tone: { type: 'enum', options: ['quiet', 'loud'], default: 'quiet' },
+      more: { type: 'link' },
+      count: { type: 'number' },
+    }
+    const example = { heading: 'Hello', more: { label: 'Read', href: '/work' }, count: 0 }
+    const template = '<section class="tone-{{tone}} tail">{{#count}}<em>{{count}}</em>{{/count}}{{textlink more}}</section>'
+    const old = checkPluginFiles(layoutPackage(template, fields, example))
+    expect(old.ok).toBe(false)
+    if (!old.ok) {
+      expect(old.issues).toContainEqual({ path: 'sitebuilder', message: 'This template uses syntax from sitebuilder 0.3.1. Use a range like ">=0.3.1 <0.4.0".' })
+      expect(JSON.stringify(old.issues).includes('>=0.1.0')).toBe(false)
+    }
+    const next = checkPluginFiles(layoutPackage(template, fields, example, '>=0.3.1 <0.4.0'))
+    expect(next.ok).toBe(true)
+    const classic = checkPluginFiles(layoutPackage('<section>{{heading}}</section>', { heading: { type: 'string', max: 80, required: true } }, { heading: 'Hello' }, '>=0.3.1 <0.4.0'))
+    expect(classic.ok).toBe(true)
+  })
+
+  it('accepts a block enum default and refuses a default on other block fields', () => {
+    const withDefault = checkPluginFiles(layoutPackage(
+      '<section class="layout-{{layout}}">{{heading}}</section>',
+      {
+        heading: { type: 'string', max: 80, required: true },
+        layout: { type: 'enum', options: ['split', 'stack'], default: 'split' },
+      },
+      { heading: 'Hello' },
+    ))
+    expect(withDefault.ok).toBe(true)
+    const wrong = checkPluginFiles(layoutPackage(
+      '<section>{{heading}}</section>',
+      {
+        heading: { type: 'string', max: 80, required: true },
+        layout: { type: 'enum', options: ['split', 'stack'], default: 'nope' },
+      },
+      { heading: 'Hello', layout: 'split' },
+    ))
+    expect(wrong.ok).toBe(false)
+    if (!wrong.ok) expect(wrong.issues).toContainEqual({ path: 'blocks.0.props.fields.layout.default', message: 'The default does not match this field.' })
+    const onText = checkPluginFiles(layoutPackage(
+      '<section>{{heading}}</section>',
+      { heading: { type: 'string', max: 80, required: true, default: 'Hi' } },
+      { heading: 'Hello' },
+    ))
+    expect(onText.ok).toBe(false)
+    if (!onText.ok) expect(onText.issues.some((issue) => issue.message === 'This schema feature is not allowed.')).toBe(true)
   })
 })

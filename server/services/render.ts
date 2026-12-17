@@ -1040,12 +1040,14 @@ function missingPluginNote(): VNode {
   return h('section', { class: 'section' }, [h('div', { class: 'wrap' }, [h('p', MISSING_PLUGIN_TEXT)])])
 }
 
-function pluginLinkNode(value: unknown, bag: Collector): VNode | null {
+function pluginLinkNode(value: unknown, bag: Collector, plain = false): VNode | null {
   if (!value || typeof value !== 'object') return null
   const label = (value as { label?: unknown }).label
   const href = (value as { href?: unknown }).href
   if (typeof label !== 'string' || !label || typeof href !== 'string' || !isSafeHref(href)) return null
-  return h('a', { class: 'btn', href: resolvedHref(href, bag) }, label)
+  const props: Record<string, string> = { href: resolvedHref(href, bag) }
+  if (!plain) props.class = 'btn'
+  return h('a', props, label)
 }
 
 function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector): VNode | null {
@@ -1067,7 +1069,7 @@ function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Col
       if (!value || typeof value !== 'object' || typeof (value as { media?: unknown }).media !== 'string') return null
       return pictureVNode(value as ImageRef, site, bag, { slot, sizes: `(min-width: 1160px) ${slot.width}px, 100vw` })
     },
-    link: (value) => pluginLinkNode(value, bag),
+    link: (value, plain) => pluginLinkNode(value, bag, plain),
   }
   const vnode = runtime.render(
     {

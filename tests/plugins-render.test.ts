@@ -220,6 +220,40 @@ describe('plugin pages', () => {
     expect(body.toLowerCase()).not.toContain('<script')
   })
 
+  it('draws a plain link, a presence section and several classes', async () => {
+    const doc = emptyPageDoc('Index')
+    const fields: CompiledField[] = [
+      { name: 'tone', type: 'enum', options: ['quiet', 'loud'] },
+      { name: 'photo', type: 'image' },
+      { name: 'more', type: 'link' },
+      { name: 'bad', type: 'link' },
+      { name: 'count', type: 'number' },
+    ]
+    const source = '<section class="index tone-{{tone}} tail">{{#count}}<em>{{count}}</em>{{/count}}{{#photo}}<figure>{{image photo}}</figure>{{/photo}}{{#more}}{{textlink more}}{{/more}}{{#bad}}{{textlink bad}}{{/bad}}</section>'
+    const block = runtime(source, fields, {}, { photo: { width: 640, height: 480 } })
+    doc.blocks = [{
+      id: 'b_note0001',
+      type: 'hello-note/Note',
+      v: 1,
+      props: {
+        tone: 'loud',
+        count: 0,
+        photo: IMG,
+        more: { label: 'Give today', href: '/give' },
+        bad: { label: 'Hidden', href: 'javascript:MARKER' },
+      },
+    }]
+    const html = (await render(doc, { pluginBlocks: { 'hello-note/Note': block } })).html
+    expect(html).toContain('class="index tone-loud tail"')
+    expect(html).toContain('<em>0</em>')
+    expect(html).toContain('<a href="/give">Give today</a>')
+    expect(html).not.toContain('class="btn"')
+    expect(html).not.toContain('javascript:')
+    expect(html).not.toContain('Hidden')
+    expect(html).toContain('width="640"')
+    expect(judgePluginHtml(html)).toEqual({ ok: true })
+  })
+
   it('emits a settings head address only when its origin was declared', async () => {
     const doc = emptyPageDoc('Head')
     const block = runtime('<section>Hi</section>', [], {
