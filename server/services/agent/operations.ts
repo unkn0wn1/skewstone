@@ -361,7 +361,7 @@ export const OPERATIONS: Operation[] = [
       summary: 'Photograph a draft page (desktop, mobile, or chosen widths).',
       what: 'Returns a WebP photograph of the draft HTML the publish renderer already draws. Pass change_id after an agent edit. Needs the same right as viewing that draft. Not the published page. A page type or brand with no page is a photograph of that summary, not a laid-out page.',
       useWhen: ['After you change a draft, to spot empty sections, overflow or awkward order before publish.'],
-      dontUseWhen: ['You want check findings: use run_checks.', 'You want a human live preview link: use preview_change\'s draft_preview_url.'],
+      dontUseWhen: ['You want check findings: use run_checks.', 'You want a link someone can open with no sign-in: use create_preview_link. draft_preview_url is the signed-in change screen.'],
       before: ['An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).'],
       effect: READ_EFFECT,
       returns: '`kind` (render), `note`, `images[]` (width, height, mime, bytes, data as base64 WebP, optional path). The MCP reply also carries each picture as an image, so you can see the page. With change_id: also `change_id`.',

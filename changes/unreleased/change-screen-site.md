@@ -1,0 +1,1 @@
+- **The change screen names its site.** `draft_preview_url` is the signed-in builder page, with `/s/<slug>` except on site #1. The notes no longer tell an agent to hand it over as the preview link. A link with no sign-in is `create_preview_link`.

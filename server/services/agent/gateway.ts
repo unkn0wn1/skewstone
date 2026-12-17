@@ -62,6 +62,7 @@ import {
   type ChangeHandle,
   type ChangeRow,
 } from './changes'
+import { changeScreenPath } from './change-screen'
 import { DEFAULT_LIMITS, effectiveLimits, tokenRules, type SignedInAgent } from './tokens'
 
 type In<S extends z.ZodType> = z.infer<S>
@@ -185,12 +186,12 @@ function nextSteps(row: ChangeRow, ev: ChangeEvaluation | null): string[] {
 
 const OUTCOME_LABEL = { publish: 'goes_live', deny: 'refused' } as const
 
-/** Where a person can see the draft pages of a change, rendered, in the builder. Needs their builder sign-in. */
-export function previewLink(row: Pick<ChangeRow, 'id' | 'status'>) {
+/** The signed-in change screen. Not a preview link: that is create_preview_link, which needs no sign-in. */
+export function previewLink(ctx: ServiceCtx, row: Pick<ChangeRow, 'id' | 'status'>) {
   if (row.status === 'discarded') return {}
-  const path = `/settings/agents/changes/${row.id}`
+  const path = changeScreenPath(ctx, row.id)
   const origin = (process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')
-  return { draft_preview_path: path, ...(origin ? { draft_preview_url: `${origin}${path}` } : {}), draft_preview_note: 'Give this link to the person. It shows the changed pages as they will look, the differences, and an Undo button. It needs their builder sign-in; you cannot open it.' }
+  return { draft_preview_path: path, ...(origin ? { draft_preview_url: `${origin}${path}` } : {}), draft_preview_note: 'This opens the change in the builder. It needs their sign-in, and it is not a preview link. To share the draft with someone who is not signed in, call create_preview_link.' }
 }
 
 /** The agent-facing picture of a change. Open changes include what publish_change would do right now. */
@@ -208,7 +209,7 @@ export function changeView(ctx: ServiceCtx, agent: SignedInAgent, row0: ChangeRo
       applied_at: row.appliedAt,
       published_at: row.publishedAt,
       undo_of: row.undoOf,
-      ...previewLink(row),
+      ...previewLink(ctx, row),
       targets: (ev?.targets ?? changeTargets(row).map((t) => ({ target: t, summary: '', textChanges: [], facts: null, blocks: undefined, unchanged: false, blocking: [], warnings: [] }))).map((t) => ({
         type: t.target.type,
         id: t.target.id,
@@ -242,7 +243,7 @@ export function changeView(ctx: ServiceCtx, agent: SignedInAgent, row0: ChangeRo
 export function editView(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow) {
   const full = changeView(ctx, agent, row)
   const c = full.change
-  const { draft_preview_note: _note, ...link } = previewLink(row) as Record<string, string>
+  const { draft_preview_note: _note, ...link } = previewLink(ctx, row) as Record<string, string>
   return {
     change: {
       id: c.id,
