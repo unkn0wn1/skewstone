@@ -92,7 +92,7 @@ flowchart TD
 | SEO and redirects | Editable robots.txt (safe default; if indexing is off, `Disallow: /` always wins), default social image, redirects table | Admin |
 | Security | Embed domain allow-list | Admin |
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Editor and up |
-| Agents | Four tabs: Tokens (every token with its rules, limits, expiry, pause and revoke, and a Make a token button that makes one for you with all the options), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
+| Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. On a site other than the first, a brand-new person gets a one-time link (7 days) instead of an email. The operator flag is set through the API by an operator only, on the first site | Admin |
 | Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin | Platform operator |
 | Publishing (history) | Recent releases, activity and emergency rollback | Anyone who can read releases |
@@ -452,6 +452,8 @@ nothing more. Changing a person's role, operator flag or status needs `users.man
 
 Tokens made before this change already had an owner (the person they act as, by default whoever made them), so they
 needed no migration and keep working.
+
+**Settings, Agents** shows which sites each token works on ("All your sites", or the site names) and says so on the form before you mint one. All your sites includes sites you can open later. A named list does not. The form can narrow a token to named sites, and it can widen your own token to all your sites. It does not set someone else's token back to every site: that token keeps a named list on this screen. A limited token's `403` says to add the site here or mint a token for it.
 
 ## Several sites
 

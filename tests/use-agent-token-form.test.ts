@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentTokenItem } from '../app/utils/agents'
+import { tokenReachSentence, tokenWorksOn, type AgentTokenItem } from '../app/utils/agents'
 import { ApiError, api } from '../app/utils/api'
 import { useAgentTokenForm } from '../app/composables/useAgentTokens'
 
@@ -29,9 +29,9 @@ function token(over: Partial<AgentTokenItem> = {}): AgentTokenItem {
   }
 }
 
-function formOf(current: () => AgentTokenItem | undefined = () => undefined) {
+function formOf(current: () => AgentTokenItem | undefined = () => undefined, scope?: () => { forSelf: boolean }) {
   const saved = vi.fn()
-  const form = useAgentTokenForm(current, saved)
+  const form = useAgentTokenForm(current, saved, scope)
   return { form, saved }
 }
 
@@ -65,7 +65,7 @@ describe('useAgentTokenForm', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Night editor', access: 'read', ipAllow: ['203.0.113.7', '198.51.100.0/24'], expiresInDays: 45 },
+      body: { name: 'Night editor', access: 'read', ipAllow: ['203.0.113.7', '198.51.100.0/24'], expiresInDays: 45, siteIds: null },
     })
 
     resolveSave({ secret: 'sbt_once' })
@@ -89,7 +89,7 @@ describe('useAgentTokenForm', () => {
     await blank.form.save()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Blank days', access: 'draft', ipAllow: null },
+      body: { name: 'Blank days', access: 'draft', ipAllow: null, siteIds: null },
     })
     expect(blank.saved).toHaveBeenCalledWith('Made "Blank days".', 'sbt_blank')
     expect(blank.form.busy.value).toBe(false)
@@ -103,7 +103,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Permanent', access: 'draft', ipAllow: null, expiresAt: null },
+      body: { name: 'Permanent', access: 'draft', ipAllow: null, expiresAt: null, siteIds: null },
     })
     expect(saved).toHaveBeenCalledWith('Made "Permanent".', 'sbt_never')
     expect(form.days.value).toBe('12')
@@ -141,7 +141,7 @@ describe('useAgentTokenForm', () => {
     expect(saved).not.toHaveBeenCalled()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: ['203.0.113.7', '198.51.100.0/24'] },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: ['203.0.113.7', '198.51.100.0/24'], siteIds: null },
     })
 
     resolveSave({})
@@ -165,7 +165,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresAt: null },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresAt: null, siteIds: null },
     })
     expect(saved).toHaveBeenCalledWith('Saved "Claude Code".')
 
@@ -175,7 +175,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresInDays: 14 },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresInDays: 14, siteIds: null },
     })
 
     form.days.value = '   '
@@ -183,7 +183,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: null },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: null },
     })
     expect(saved).toHaveBeenCalledTimes(3)
     expect(form.busy.value).toBe(false)
@@ -200,7 +200,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: null },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: null },
     })
 
     form.ips.value = '203.0.113.7 198.51.100.0/24'
@@ -208,7 +208,7 @@ describe('useAgentTokenForm', () => {
     await form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: ['203.0.113.7', '198.51.100.0/24'] },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: ['203.0.113.7', '198.51.100.0/24'], siteIds: null },
     })
     expect(form.ips.value).toBe('203.0.113.7 198.51.100.0/24')
     expect(form.busy.value).toBe(false)
@@ -226,7 +226,7 @@ describe('useAgentTokenForm', () => {
     await created.form.save()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens/agt_9', {
       method: 'PATCH',
-      body: { name: 'Night editor', access: 'read', ipAllow: null },
+      body: { name: 'Night editor', access: 'read', ipAllow: null, siteIds: null },
     })
     expect(created.saved).toHaveBeenCalledWith('Saved "Night editor".')
     expect(created.form.name.value).toBe('  Night editor  ')
@@ -237,7 +237,7 @@ describe('useAgentTokenForm', () => {
     await created.form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Night editor', access: 'read', ipAllow: null, expiresInDays: 90 },
+      body: { name: 'Night editor', access: 'read', ipAllow: null, expiresInDays: 90, siteIds: null },
     })
     expect(created.saved).toHaveBeenLastCalledWith('Made "Night editor".', 'sbt_new')
 
@@ -251,7 +251,7 @@ describe('useAgentTokenForm', () => {
     await edited.form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Kept', access: 'draft', ipAllow: ['203.0.113.7'] },
+      body: { name: 'Kept', access: 'draft', ipAllow: ['203.0.113.7'], siteIds: null },
     })
     expect(edited.saved).toHaveBeenCalledWith('Made "Kept".', 'sbt_open')
     expect(edited.form.name.value).toBe('Kept')
@@ -270,7 +270,7 @@ describe('useAgentTokenForm', () => {
     await created.form.save()
     expect(apiMock).toHaveBeenCalledWith('/agent/tokens', {
       method: 'POST',
-      body: { name: 'Night editor', access: 'read', ipAllow: ['203.0.113.7'], expiresInDays: 30 },
+      body: { name: 'Night editor', access: 'read', ipAllow: ['203.0.113.7'], expiresInDays: 30, siteIds: null },
     })
     expect(created.form.error.value).toBe('That name is already in use.')
     expect(created.saved).not.toHaveBeenCalled()
@@ -294,7 +294,7 @@ describe('useAgentTokenForm', () => {
     await edited.form.save()
     expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
       method: 'PATCH',
-      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresInDays: 7 },
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, expiresInDays: 7, siteIds: null },
     })
     expect(edited.form.error.value).toBe('Sign in again.')
     expect(edited.saved).not.toHaveBeenCalled()
@@ -309,5 +309,72 @@ describe('useAgentTokenForm', () => {
     expect(edited.form.days.value).toBe('7')
     expect(edited.form.busy.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('sends every site when that is chosen, and the named list when it is not', async () => {
+    const open = formOf()
+    expect(open.form.allSites.value).toBe(true)
+    open.form.name.value = 'Laptop'
+    apiMock.mockResolvedValueOnce({ secret: 'sbt_all' })
+    await open.form.save()
+    expect(apiMock).toHaveBeenCalledWith('/agent/tokens', {
+      method: 'POST',
+      body: { name: 'Laptop', access: 'draft', ipAllow: null, expiresInDays: 90, siteIds: null },
+    })
+
+    const limited = formOf()
+    limited.form.name.value = 'One site'
+    limited.form.allSites.value = false
+    limited.form.siteIds.value = []
+    await limited.form.save()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(limited.form.error.value).toBe('Pick at least one site.')
+    expect(limited.saved).not.toHaveBeenCalled()
+
+    limited.form.siteIds.value = ['site_riverside', 'site_harbour']
+    apiMock.mockResolvedValueOnce({ secret: 'sbt_some' })
+    await limited.form.save()
+    expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens', {
+      method: 'POST',
+      body: { name: 'One site', access: 'draft', ipAllow: null, expiresInDays: 90, siteIds: ['site_riverside', 'site_harbour'] },
+    })
+
+    const pinned = formOf(() => token({ siteIds: ['site_riverside'], ownerUserId: 'usr_me' }), () => ({ forSelf: true }))
+    expect(pinned.form.allSites.value).toBe(false)
+    expect(pinned.form.siteIds.value).toEqual(['site_riverside'])
+    pinned.form.allSites.value = true
+    apiMock.mockResolvedValueOnce({})
+    await pinned.form.save()
+    expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
+      method: 'PATCH',
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: null },
+    })
+
+    const theirs = formOf(() => token({ siteIds: null, ownerUserId: 'usr_other' }), () => ({ forSelf: false }))
+    expect(theirs.form.allSites.value).toBe(true)
+    apiMock.mockResolvedValueOnce({})
+    await theirs.form.save()
+    expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
+      method: 'PATCH',
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null },
+    })
+    theirs.form.allSites.value = false
+    theirs.form.siteIds.value = ['site_harbour']
+    apiMock.mockResolvedValueOnce({})
+    await theirs.form.save()
+    expect(apiMock).toHaveBeenLastCalledWith('/agent/tokens/agt_1', {
+      method: 'PATCH',
+      body: { name: 'Claude Code', access: 'draft', ipAllow: null, siteIds: ['site_harbour'] },
+    })
+  })
+
+  it('names every site, or all of yours, in the sentence a person reads before saving', () => {
+    expect(tokenWorksOn(null)).toBe('All your sites')
+    expect(tokenWorksOn(null, [], false)).toBe('All sites its owner can open')
+    expect(tokenWorksOn(['site_a', 'site_b'], [{ id: 'site_a', name: 'Riverside' }])).toBe('Riverside, site_b')
+    expect(tokenReachSentence({ allSites: true, siteNames: [] })).toContain('all your sites')
+    expect(tokenReachSentence({ allSites: true, siteNames: [], own: false })).toContain('its owner can open')
+    expect(tokenReachSentence({ allSites: false, siteNames: ['Riverside'] })).toBe('This token will work only on Riverside. It will not follow a site you join later.')
+    expect(tokenReachSentence({ allSites: false, siteNames: [] })).toContain('Pick at least one site')
   })
 })

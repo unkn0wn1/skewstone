@@ -24,6 +24,11 @@ export interface AgentTokenItem {
   createdAt: string
   lastUsedAt: string | null
   lastUsedIp: string | null
+  /** null: every site the owner can open, including ones they can open later. A list is only those sites. */
+  siteIds?: string[] | null
+  ownerUserId?: string
+  /** Names for siteIds. null when the token is not pinned. */
+  sites?: { id: string; slug: string; name: string }[] | null
 }
 
 export interface AgentChangeItem {
@@ -126,6 +131,26 @@ export function describeRule(rule: AgentRule, actionLabels: Record<string, strin
   const t = rule.targets
   const where = [t.pagePaths?.length ? `pages ${t.pagePaths.join(', ')}` : '', t.pageTemplates?.length ? `page types ${t.pageTemplates.join(', ')}` : '', t.siteParts?.length ? t.siteParts.join(', ') : ''].filter(Boolean).join(' and ') || 'anywhere'
   return `Refused: ${what} on ${where}.`
+}
+
+/** "All your sites", or the site names. A missing list means the token is not pinned. */
+export function tokenWorksOn(siteIds: string[] | null | undefined, known: { id: string; name: string }[] = [], own = true): string {
+  if (siteIds == null) return own ? 'All your sites' : 'All sites its owner can open'
+  const names = siteIds.map((id) => known.find((site) => site.id === id)?.name || id)
+  return names.length ? names.join(', ') : 'No sites'
+}
+
+/** What the token form will save, said before the person mints or saves. */
+export function tokenReachSentence(choice: { allSites: boolean; siteNames: string[]; own?: boolean }): string {
+  const own = choice.own !== false
+  if (choice.allSites) {
+    return own
+      ? 'This token will work on all your sites, including sites you can open later.'
+      : 'This token works on all sites its owner can open, including sites they can open later.'
+  }
+  if (!choice.siteNames.length) return 'Pick at least one site. A limited token works only on the sites you name, and not on a site joined later.'
+  const who = own ? 'you join' : 'its owner joins'
+  return `This token will work only on ${choice.siteNames.join(', ')}. It will not follow a site ${who} later.`
 }
 
 export function when(iso: string | null | undefined): string {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { describeRule, when, type AgentTokenItem } from '../../../utils/agents'
+import { describeRule, tokenWorksOn, when, type AgentTokenItem } from '../../../utils/agents'
 import { mcpUrl } from '../../../utils/ai-access'
 import TokenForm from './TokenForm.vue'
 
@@ -17,7 +17,7 @@ const newSecret = ref('')
 
 const labels = computed(() => Object.fromEntries(actions.value.map((a) => [a.key, a.label])))
 const origin = computed(() => agentOrigin.value ?? (import.meta.client ? window.location.origin : ''))
-const { sites } = useSession()
+const { sites, user } = useSession()
 // The site-scoped MCP address (/agent/s/<slug>/mcp) on a multisite install; /agent/mcp on a single-site one.
 const mcpAddress = computed(() => (import.meta.client ? mcpUrl(origin.value, window.location.pathname, sites.value.find((s) => s.legacy)?.slug ?? null) : `${origin.value}/agent/mcp`))
 const ordered = computed(() => [...tokens.value].sort((a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked')))
@@ -47,6 +47,7 @@ async function copy(text: string) {
   }
 }
 
+const worksOn = (t: AgentTokenItem) => tokenWorksOn(t.siteIds ?? null, t.sites ?? sites.value, !t.ownerUserId || t.ownerUserId === user.value?.id)
 const statusClass = (t: AgentTokenItem) => (t.status === 'active' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100' : t.status === 'paused' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200')
 const statusLabel = (t: AgentTokenItem) => (t.status === 'paused' ? 'Paused' : t.status === 'revoked' ? 'Revoked' : 'Active')
 
@@ -85,7 +86,7 @@ defineExpose({ reload: load })
         <h2 class="m-0 text-lg font-semibold text-gray-900 dark:text-gray-100">Tokens</h2>
         <FwbButton v-if="mode === 'list'" @click="mode = 'new'; editingId = ''">Make a token</FwbButton>
       </div>
-      <TokenForm v-if="mode === 'new'" class="mb-6" :presets="presets" :actions="actions" @saved="formSaved" @cancel="mode = 'list'" />
+      <TokenForm v-if="mode === 'new'" class="mb-6" :sites="sites" :viewer-id="user?.id ?? null" :presets="presets" :actions="actions" @saved="formSaved" @cancel="mode = 'list'" />
 
       <p v-if="!tokens.length && mode === 'list'" class="text-sm text-gray-600 dark:text-gray-400">No tokens yet. Make one to let an AI assistant work on this site.</p>
       <ul class="m-0 list-none space-y-3 p-0">
@@ -94,6 +95,7 @@ defineExpose({ reload: load })
             <div class="min-w-0">
               <h3 class="m-0 break-words text-base font-semibold text-gray-900 dark:text-gray-100">{{ t.name }}</h3>
               <p class="m-0 mt-1 text-xs text-gray-500 dark:text-gray-400"><code>{{ t.prefix }}…</code> · {{ t.access === 'draft' ? 'full access' : 'read only' }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.ipAllow?.length"> · only from {{ t.ipAllow.join(', ') }}</template></p>
+              <p class="m-0 mt-1 text-sm text-gray-800 dark:text-gray-200" data-testid="token-sites">Works on {{ worksOn(t) }}.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <span class="rounded px-2 py-0.5 text-xs font-medium" :class="statusClass(t)">{{ statusLabel(t) }}</span>
@@ -110,7 +112,7 @@ defineExpose({ reload: load })
             <FwbButton v-else size="sm" color="light" @click="setStatus(t, 'active')">Resume</FwbButton>
             <FwbButton size="sm" color="red" outline @click="revoke(t)">Revoke</FwbButton>
           </div>
-          <TokenForm v-if="editingId === t.id" class="mt-4" :token="t" :presets="presets" :actions="actions" @saved="formSaved" @cancel="editingId = ''" />
+          <TokenForm v-if="editingId === t.id" class="mt-4" :token="t" :sites="sites" :viewer-id="user?.id ?? null" :presets="presets" :actions="actions" @saved="formSaved" @cancel="editingId = ''" />
         </li>
       </ul>
     </template>

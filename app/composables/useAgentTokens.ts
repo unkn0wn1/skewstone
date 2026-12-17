@@ -2,7 +2,11 @@ import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import type { ActionInfo, AgentTokenItem, RulePreset } from '../utils/agents'
 
-export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved: (message: string, secret?: string) => void) {
+export function useAgentTokenForm(
+  token: () => AgentTokenItem | undefined,
+  saved: (message: string, secret?: string) => void,
+  scope: () => { forSelf: boolean } = () => ({ forSelf: true }),
+) {
   const initial = token()
   const name = ref(initial?.name ?? '')
   const access = ref<'read' | 'draft'>(initial?.access ?? 'draft')
@@ -10,6 +14,9 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
   const never = ref(false)
   const keepExpiry = ref(true)
   const ips = ref((initial?.ipAllow ?? []).join(', '))
+  // Omitted site ids follow the owner (createAgentToken). A named list does not include sites they join later.
+  const allSites = ref(initial?.siteIds == null)
+  const siteIds = ref<string[]>([...(initial?.siteIds ?? [])])
   const busy = ref(false)
   const error = ref('')
 
@@ -19,6 +26,18 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
     return { expiresInDays: Number(days.value) }
   }
 
+  function siteFields(current: AgentTokenItem | undefined): Record<string, unknown> | 'empty' {
+    if (allSites.value) {
+      // Your own token may follow you (siteIds null). Someone else's token keeps a named list:
+      // this form does not send null for it. An operator clearing another operator's list is a
+      // separate server rule and is not offered here.
+      if (current && !scope().forSelf) return {}
+      return { siteIds: null }
+    }
+    if (!siteIds.value.length) return 'empty'
+    return { siteIds: [...siteIds.value] }
+  }
+
   async function save() {
     busy.value = true
     error.value = ''
@@ -26,13 +45,18 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
       const ipAllow = ips.value.split(/[,\s]+/).filter(Boolean)
       const base = { name: name.value.trim(), access: access.value, ipAllow: ipAllow.length ? ipAllow : null }
       const current = token()
+      const sites = siteFields(current)
+      if (sites === 'empty') {
+        error.value = 'Pick at least one site.'
+        return
+      }
       if (current) {
-        const body: Record<string, unknown> = { ...base }
+        const body: Record<string, unknown> = { ...base, ...sites }
         if (!keepExpiry.value) Object.assign(body, expiryFields())
         await api(`/agent/tokens/${current.id}`, { method: 'PATCH', body })
         saved(`Saved "${base.name}".`)
       } else {
-        const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields() } })
+        const made = await api<{ secret: string }>('/agent/tokens', { method: 'POST', body: { ...base, ...expiryFields(), ...sites } })
         saved(`Made "${base.name}".`, made.secret)
       }
     } catch (err) {
@@ -42,7 +66,7 @@ export function useAgentTokenForm(token: () => AgentTokenItem | undefined, saved
     }
   }
 
-  return { name, access, days, never, keepExpiry, ips, busy, error, save }
+  return { name, access, days, never, keepExpiry, ips, allSites, siteIds, busy, error, save }
 }
 
 export interface AgentTokenList {
