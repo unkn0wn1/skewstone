@@ -264,12 +264,12 @@ Kept on purpose:
 | `publishing` | `publish_change` was called; the publish jobs are running. |
 | `published` | Live. |
 | `failed` | Publishing failed. A person can retry from the builder. |
-| `discarded` | Thrown away before it was published. Drafts are put back. |
+| `discarded` | Thrown away before it was published. Drafts are put back. Pages the change created are removed, inner pages before the pages that contain them. |
 | `undone` | An undo of it went live. |
 
 Every edit returns the whole change: the diff per page or site part, before and after text, `if_you_publish` (what would happen right now and why), `problems_to_fix`, and `next_steps`, so the AI never has to guess the next call.
 
-An agent will not edit a page that is **being published** (wait a moment and retry). Publishing a page publishes its whole current draft, including someone else's unpublished edits, exactly as the Publish button does. An agent can undo its **own** change that created pages: everything else is put back, then those pages go offline (they stay as drafts). It cannot take offline pages other people or other tokens made, or pages someone has published since. The undo goes live straight away unless a deny rule covers `undo_change`; then it is refused, and an admin can still undo it from Settings > Agents > Changes.
+An agent will not edit a page that is **being published** (wait a moment and retry). Publishing a page publishes its whole current draft, including someone else's unpublished edits, exactly as the Publish button does. An agent can undo its **own** change that created pages: everything else is put back, then those pages go offline, inner pages first (they stay as drafts). It cannot take offline pages other people or other tokens made, or pages someone has published since. The undo goes live straight away unless a deny rule covers `undo_change`; then it is refused, and an admin can still undo it from Settings > Agents > Changes.
 
 ## Audit, notifications and undo
 

@@ -180,7 +180,7 @@ If the person later wants the page offline or gone, use unpublish_page or delete
 8. preview_change. It shows what will differ. change.draft_preview_url opens that change in the builder and needs their sign-in. It is not a preview link. To share the draft with no sign-in, create_preview_link. Tell them the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
-If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.`,
+If the person changes their mind before you publish, discard_change throws the whole build away: menus that pointed at the new pages are put back, then inner pages are removed before the pages that contain them. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live and takes pages that change created offline, inner pages first.`,
   },
   {
     id: 'restyle-site',

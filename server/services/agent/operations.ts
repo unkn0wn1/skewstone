@@ -1653,7 +1653,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.discardChangeFor(ctx, agent, input),
     doc: {
       summary: 'Throw away an open change you do not want. Live pages are untouched.',
-      what: 'Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.',
+      what: 'Puts the drafts the change made back to how they were. Menus and other edits are put back first. Pages this change created are removed, inner pages before the pages that contain them, but only if nobody else has edited the other drafts since. The change is marked discarded.',
       useWhen: ['The person changed their mind.', 'preview_change says refused and nothing can fix it.', 'You made a mistake.'],
       dontUseWhen: ['The change is already live: use undo_change.', 'You want to keep the drafts: leave the change open.'],
       before: ['The change is open.'],
@@ -1673,7 +1673,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.undoChangeFor(ctx, agent, input),
     doc: {
       summary: 'Undo a change that went live: restore the earlier content as a new change.',
-      what: 'Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages your change created are taken offline. Only your own changes, and fails safely if anything was published again since.',
+      what: 'Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages the change created are taken offline, inner pages first. Only your own changes, and fails safely if anything was published again since.',
       useWhen: ['"That was wrong, put it back."', 'The person asks to roll back something you published.'],
       dontUseWhen: ['The change is not published yet: discard_change.', 'You want to roll back the whole site: an admin does that in the builder.'],
       before: ['get_change or list_changes to find the published change.'],

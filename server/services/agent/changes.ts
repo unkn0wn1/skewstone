@@ -610,6 +610,27 @@ export function listChanges(ctx: ServiceCtx, agent: SignedInAgent, q: { status?:
 // ---------------------------------------------------------------------------------------------------------------------
 // Discard and undo
 
+/** Pages deepest first, so a page is removed or taken offline before the page that contains it. */
+function pagesDeepestFirst(ctx: ServiceCtx, targets: ChangeTarget[]): ChangeTarget[] {
+  const ids = new Set(targets.map((t) => t.id))
+  const parentOf = new Map(targets.map((t) => [t.id, requirePage(ctx, t.id).parentId]))
+  const depthOf = new Map<string, number>()
+  const visiting = new Set<string>()
+  const depth = (id: string): number => {
+    const known = depthOf.get(id)
+    if (known !== undefined) return known
+    if (visiting.has(id)) return 0
+    visiting.add(id)
+    const parent = parentOf.get(id)
+    const d = parent && ids.has(parent) ? 1 + depth(parent) : 0
+    visiting.delete(id)
+    depthOf.set(id, d)
+    return d
+  }
+  for (const t of targets) depth(t.id)
+  return [...targets].sort((a, b) => (depthOf.get(b.id) ?? 0) - (depthOf.get(a.id) ?? 0))
+}
+
 /** Throw away an open change: take the agent's edits back out of the drafts. Refused if someone else has touched them since. */
 export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string) {
   return discardAuthoredChange(ctx, authorOf(agent), changeId)
@@ -619,29 +640,31 @@ export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, cha
   return inTx(ctx, () => {
     const row = requireOwned(ctx, author, changeId)
     if (row.status !== 'open') throw new AppError('invalid_state', `Change ${row.id} is "${row.status}". Only an open change can be discarded. To take back something that is live, use undo_change.`, undefined, { status: row.status })
+    const targets = changeTargets(row)
     const conflicts: string[] = []
-    for (const t of changeTargets(row)) {
+    for (const t of targets) {
+      if (t.created) continue
       if (t.type === 'page') {
         const page = requirePage(ctx, t.id)
-        if (t.created) {
-          binPage(ctx, author.actor, t.id)
-          continue
-        }
-        if (page.draftRevision !== t.revision) {
-          conflicts.push(`${page.title}: it was changed by someone else after the agent's edit`)
-          continue
-        }
-        for (const opId of [...t.opIds].reverse()) undoOp(ctx, author.actor, t.id, opId)
+        if (page.draftRevision !== t.revision) conflicts.push(`${page.title}: it was changed by someone else after the agent's edit`)
       } else {
         const part = requireSitePart(ctx, t.id)
-        if (part.draftRevision !== t.revision) {
-          conflicts.push(`${part.label}: it was changed by someone else after the agent's edit`)
-          continue
-        }
-        editSitePart(ctx, author.actor, t.id, part.draftRevision, t.beforeDoc)
+        if (part.draftRevision !== t.revision) conflicts.push(`${part.label}: it was changed by someone else after the agent's edit`)
       }
     }
     if (conflicts.length) throw new AppError('conflict', `The change was not discarded, because ${conflicts.join('; ')}. A person can discard the draft in the builder.`, undefined, { conflicts })
+    // Put menus and other edits back before removing pages, so a menu link does not block the bin.
+    // Inner pages go before the pages that contain them.
+    for (const t of targets) {
+      if (t.created) continue
+      if (t.type === 'page') {
+        for (const opId of [...t.opIds].reverse()) undoOp(ctx, author.actor, t.id, opId)
+      } else {
+        const part = requireSitePart(ctx, t.id)
+        editSitePart(ctx, author.actor, t.id, part.draftRevision, t.beforeDoc)
+      }
+    }
+    for (const t of pagesDeepestFirst(ctx, targets.filter((t) => t.type === 'page' && t.created))) binPage(ctx, author.actor, t.id)
     ctx.db.update(changes).set({ status: 'discarded', updatedAt: iso(ctx) }).where(eq(changes.id, row.id)).run()
     audit(ctx, author.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id })
     return requireChange(ctx, row.id)
@@ -744,9 +767,9 @@ export async function undoAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, 
     if (conflicts.length) throw new AppError('conflict', `Cannot undo change ${original.id} automatically, because ${conflicts.join('; ')}. Undoing would also remove the later work. Ask an admin to roll the site back to an earlier release, or make the edit you want as a new change.`, undefined, { conflicts })
 
     // Pages this change created have no earlier live version, so undoing means taking them offline. The other parts
-    // are put back first, then the new pages are taken offline (publish jobs run in order, so menus stop linking to
-    // them before they go).
-    const created = targets.filter((t) => t.type === 'page' && !t.beforePublishedVersionId)
+    // are put back first, then the new pages are taken offline, inner pages first (publish jobs run in order, so a
+    // menu stops linking to a page before that page goes, and a page goes before the page that contains it).
+    const created = pagesDeepestFirst(ctx, targets.filter((t) => t.type === 'page' && !t.beforePublishedVersionId))
     const actor = input.adminActor ?? author.actor
     assertMayUndoContentChange(ctx, original, actor, { agent: input.adminActor ? undefined : signing })
     const undoBasis = author.token

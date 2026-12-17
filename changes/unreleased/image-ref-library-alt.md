@@ -1,0 +1,1 @@
+- **Section images use the library alt text.** A section, plugin image or menu tile that names a photo by id and sets no alt of its own uses that photo's alt text and decorative flag. A use that sets its own alt keeps it. A photo with neither still blocks publishing. The focal point stays on the photo.

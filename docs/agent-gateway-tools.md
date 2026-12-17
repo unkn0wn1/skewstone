@@ -2073,7 +2073,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/{change_id}/discard`
 ### Description sent to the AI
 
 ```text
-Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were (pages and site parts you created are removed again, but only if nobody else has edited them since). The change is marked discarded.
+Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were. Menus and other edits are put back first. Pages this change created are removed, inner pages before the pages that contain them, but only if nobody else has edited the other drafts since. The change is marked discarded.
 Use when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.
 Not when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.
 First: The change is open.
@@ -2100,7 +2100,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/{change_id}/undo`.
 ### Description sent to the AI
 
 ```text
-Undo a change that went live: restore the earlier content as a new change. Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages your change created are taken offline. Only your own changes, and fails safely if anything was published again since.
+Undo a change that went live: restore the earlier content as a new change. Builds a new change that puts back what each page and site part said before the original change, then publishes it like any other change. Pages the change created are taken offline, inner pages first. Only your own changes, and fails safely if anything was published again since.
 Use when: "That was wrong, put it back." The person asks to roll back something you published.
 Not when: The change is not published yet: discard_change. You want to roll back the whole site: an admin does that in the builder.
 First: get_change or list_changes to find the published change.
@@ -4687,7 +4687,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 8. preview_change. It shows what will differ. change.draft_preview_url opens that change in the builder and needs their sign-in. It is not a preview link. To share the draft with no sign-in, create_preview_link. Tell them the pages are drafts, nothing is live yet. Good practice (not enforced): for several pages, wait for their yes, then publish_change to put the whole set live together.
 9. After publishing, get_change shows "published". Tell the person the live addresses. They can undo the whole build in one step.
 
-If the person changes their mind before you publish, discard_change throws the whole build away. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live.
+If the person changes their mind before you publish, discard_change throws the whole build away: menus that pointed at the new pages are put back, then inner pages are removed before the pages that contain them. After publish, unpublish_page or delete_page when the owner's role allows it; undo_change reverses a change that went live and takes pages that change created offline, inner pages first.
 ```
 
 ### Restyle a site from a kit (the look only)
