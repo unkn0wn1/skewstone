@@ -71,7 +71,7 @@ Site voice is a short house style for published words: spelling, plain English, 
 
 ## What should loosen
 
-`shared/css/limits.ts` keeps our own sheets lean. `STYLE_MAX_BYTES` is their sum, 124,190, and that is the published style-block cap (docs/17). Right for shell, theme, block, chrome, focal and shape. Wrong as a cap on the owner.
+`shared/css/limits.ts` keeps our own sheets lean. `STYLE_MAX_BYTES` is their sum, 400,027, and that is the published style-block cap (docs/17). Right for shell, theme, block, chrome, focal and shape. Wrong as a cap on the owner.
 
 Author CSS, checked on save and again at render (`shared/css/sanitize.ts`):
 
@@ -84,7 +84,7 @@ Author CSS, checked on save and again at render (`shared/css/sanitize.ts`):
 
 `MAX_RULES` (1,000) applies. Specificity does not. `@import`, `javascript:`, `expression()` and `</style>` are refused everywhere. Section, type and plugin CSS cannot use `@font-face` or `@layer`. Section CSS follows `page.edit` (publisher and up). Brand CSS follows `brand.edit` (editor and up): [ADR 0019](decisions/0019-custom-css.md) as amended by ADR 0005. [ADR 0027](decisions/0027-liquid-glass-per-site.md) still says the sanitiser rejects `@layer`. Site CSS may use it. The code wins.
 
-Keep the sanitiser. Stop refusing author CSS for length, rule count or specificity. Keep the allowances for our sheets, and stop reserving an author slot inside `STYLE_MAX_BYTES`. At publish, measure the page. The speed advisor already warns, names the cause, and the owner can publish anyway (docs/17). Contrast and the other accessibility stops stay, overridable with a logged reason. ADR 0005 says the server does not decide whether a change is wise. `sitebuilder://guide/design` is 6,500 characters of an 8,000 cap (docs/17). It has to say this, or the model will keep the 32 KB figure as a design rule.
+Keep the sanitiser. Stop refusing author CSS for length, rule count or specificity. Keep the allowances for our sheets, and stop reserving an author slot inside `STYLE_MAX_BYTES`. At publish, measure the page. The speed advisor already warns, names the cause, and the owner can publish anyway (docs/17). Contrast and the other accessibility stops stay, overridable with a logged reason. ADR 0005 says the server does not decide whether a change is wise. `sitebuilder://guide/design` is under its 8,000 character cap (docs/17). It states the live caps (site CSS 131,072 bytes, one section 32,768, the page style block 400,027). It has to keep stating those figures, or the model quotes an older site cap of 32 KB as a design rule.
 
 Open: should a huge sheet default to "warn", or to "stop the publish" under Settings › Checks? Warn matches today. Stop is a new gate.
 
@@ -102,7 +102,7 @@ Open: which role may author a kit. Editor matches brand and plugins. Operator ma
 
 ### 2. Custom section types. Size S.
 
-This path exists. `scaffold_plugin`, `validate_plugin` and `install_plugin` already declare a section as data, and unsigned is fine on that install. Still tight: the 8 KiB CSS cap, the 32-file / 512 KiB agent install, and logic-less templates. Loosen the CSS cap with the change above. Keep templates logic-less. A script is already `scripts` plus `trust_scripts` (ADR 0020, 7 December 2026).
+This path exists. `scaffold_plugin`, `validate_plugin` and `install_plugin` already declare a section as data, and unsigned is fine on that install. Still tight: the 32,768 byte CSS cap, the 32-file / 512 KiB agent install, and logic-less templates. Loosen the CSS cap with the change above. Keep templates logic-less. A script is already `scripts` plus `trust_scripts` (ADR 0020, 7 December 2026).
 
 ### 3. Site CSS with real power. Size M.
 

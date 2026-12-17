@@ -54,3 +54,7 @@ Decided by Spencer (2 Dec 2026, 18:34 BKK). This updates the previous evening am
 ## Amendment, 7 December 2026: site CSS may load an uploaded WOFF2
 
 `@font-face` stays rejected in section, plugin and type CSS. In site CSS only, `@font-face` is allowed when every `src` `url()` is an uploaded file at `/media/med_<id>.woff2`. Remote URLs, `/fonts/…`, data URLs and other media files are still rejected. `font-src` stays `'self'`. `</style>`, `@import` and the other scans are unchanged. The generic `url()` rule for images is not widened.
+
+## Update (2026-12-17): author CSS caps
+
+The Decision's 8 KB section cap and 32 KB site cap are the sizes from 22 November 2026. The live caps, counted as UTF-8 in `shared/css/limits.ts`, are 32,768 bytes for one section (`SECTION_CSS_MAX_BYTES`) and 131,072 bytes for site `customCss` (`SITE_CSS_MAX_BYTES`). One section type is 16,384 bytes, and a page may carry 32,768 of that. One plugin CSS file and the page's plugin CSS are each 32,768 bytes. The published style block is the sum of the named allowances, 400,027 bytes (`STYLE_MAX_BYTES`). The sanitiser and the save checks use these constants.
