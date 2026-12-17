@@ -122,6 +122,13 @@ describe('public-site renderer', () => {
     expect(rendered.csp).toContain(styleHash(THEME_CSS + PROSE_QUOTE_CSS))
   })
 
+  it('names the site once when the page title is the site name', async () => {
+    const home = await renderPageHtml({ doc: emptyPageDoc('Test charity'), pageId: 'pg_home', versionId: 'ver_1', path: '/', site: site() })
+    expect(home.html).toContain('<title>Test charity</title>')
+    const about = await renderPageHtml({ doc: emptyPageDoc('About'), pageId: 'pg_about', versionId: 'ver_1', path: '/about', site: site() })
+    expect(about.html).toContain('<title>About | Test charity</title>')
+  })
+
   it('emits og:description and twitter:card, and twitter:card alone without a description', async () => {
     const doc = emptyPageDoc('Winter appeal')
     doc.seo.description = 'Help "us" <this> winter & beyond.'
