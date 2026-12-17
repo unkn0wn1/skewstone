@@ -5,6 +5,8 @@ import sharp from 'sharp'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { aiMessages, templates } from '../server/db/schema'
+import { getBrand, writeBrandDraft } from '../server/services/brand'
+import { renderDraftPreview } from '../server/services/draft-preview'
 import { AppError } from '../server/services/errors'
 import { runTool, startAiSession } from '../server/services/ai'
 import { approveCrop, uploadMedia } from '../server/services/media'
@@ -193,6 +195,29 @@ describe('preview_screenshot', () => {
     expect(shotHtml).toContain('Key:')
     expect(await runTool(ctx, s.admin, session.id, 'create_draft', { title: 'Nope' })).toMatchObject({ ok: false })
     await expect(runTool(ctx, s.editor, session.id, 'preview_screenshot', {})).rejects.toThrow(/wasn't found/)
+  })
+
+  it('photographs the home page with the unpublished brand, which a page render does not use', async () => {
+    const s = setup()
+    const home = createPage(s.ctx, s.admin, { title: 'Harbour home', template: 'standard', slug: '' })
+    createPage(s.ctx, s.admin, { title: 'Side door', template: 'standard', slug: 'side-door' })
+    const current = getBrand(s.ctx)
+    const css = '@font-face{font-family:"BrandFace";src:url("/media/med_00000000000000000000000001.woff2") format("woff2");}.draft-brand-marker{color:#123456}'
+    writeBrandDraft(s.ctx, s.admin, current.revision, { ...current.doc, customCss: css })
+    const pageOnly = await renderDraftPreview(s.ctx, home.doc, { pageId: home.page.id, path: home.page.path })
+    expect(pageOnly.html).not.toContain('draft-brand-marker')
+    expect(pageOnly.html).not.toContain('BrandFace')
+
+    const session = startAiSession(s.ctx, s.admin, { taskType: 'brand_design', targetId: current.pack.id })
+    const res = await runTool(s.ctx, s.admin, session.id, 'preview_screenshot', { device: 'desktop' })
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+    expect(shotHtml).toContain('Harbour home')
+    expect(shotHtml).toContain('draft-brand-marker')
+    expect(shotHtml).toContain('/api/v1/preview/media/med_00000000000000000000000001.woff2')
+    expect(shotHtml).not.toContain('Side door')
+    expect(shotHtml).not.toContain('real renderer later')
+    expect((res.result as { note: string }).note).toMatch(/draft brand/)
   })
 
   it('rejects a silly width', async () => {
