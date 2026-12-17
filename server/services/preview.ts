@@ -2,16 +2,16 @@
 // See ADR 0018, 17 December 2026.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import sharp from 'sharp'
-import { sectionOwnProps } from '../../shared/blocks/columns'
-import { eachBlock } from '../../shared/blocks/walk'
-import type { PageDoc } from '../../shared/page'
-import { templates } from '../db/schema'
+import { emptyPageDoc } from '../../shared/page'
+import { pages, templates } from '../db/schema'
 import type { ServiceCtx } from './context'
-import { renderDraftPreview } from './draft-preview'
+import { getOrCreateBrand, readBrandDoc } from './brand'
+import { previewMediaPrefix, renderDraftPreview } from './draft-preview'
 import { AppError } from './errors'
-import { shootPreview } from './preview-camera'
+import { shootPreview, type PreviewCameraScope } from './preview-camera'
+import { mediaDirOf } from './multisite/site-paths'
 import { getPage } from './pages'
 import { getTemplateRules } from './templates'
 
@@ -77,11 +77,12 @@ export async function renderSessionPreview(
 ): Promise<PreviewResult> {
   const widths = parsePreviewWidths(args)
   const html = await previewHtml(ctx, session)
+  const scope = cameraScope(ctx)
   const outDir = opts.filesDir
   if (outDir) mkdirSync(outDir, { recursive: true })
   const images: PreviewImage[] = []
   for (const width of widths) {
-    const png = await shootPreview(html, width)
+    const png = await shootPreview(html, width, scope)
     const buf = await sharp(png).webp({ quality: 80, effort: 3 }).toBuffer()
     const meta = await sharp(buf).metadata()
     const image: PreviewImage = { width, height: meta.height ?? Math.round(width * 0.75), mime: 'image/webp', bytes: buf.length, data: buf.toString('base64') }
@@ -94,11 +95,19 @@ export async function renderSessionPreview(
   }
   return {
     kind: 'render',
-    note: session.targetType === 'page'
-      ? 'Photograph of the draft, from the publish renderer. Not the published page.'
-      : 'Photograph of this target. It is not a page, so the picture is the summary, not a laid-out page.',
+    note: previewNote(session.targetType),
     images,
   }
+}
+
+function cameraScope(ctx: ServiceCtx): PreviewCameraScope {
+  return { mediaDir: mediaDirOf(ctx), mediaPrefix: previewMediaPrefix(ctx) }
+}
+
+function previewNote(targetType: PreviewSession['targetType']): string {
+  if (targetType === 'page') return 'Photograph of the draft, from the publish renderer. Not the published page.'
+  if (targetType === 'brand') return 'Photograph of a page drawn with the draft brand, from the publish renderer. Not the published look.'
+  return 'Photograph of this target. It is not a page, so the picture is the summary, not a laid-out page.'
 }
 
 async function previewHtml(ctx: ServiceCtx, session: PreviewSession): Promise<string> {
@@ -107,47 +116,42 @@ async function previewHtml(ctx: ServiceCtx, session: PreviewSession): Promise<st
     const rendered = await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path })
     return rendered.html
   }
+  if (session.targetType === 'brand') return brandPreviewHtml(ctx)
   const { title, lines } = previewCopy(ctx, session)
   const body = lines.map((line) => `<p>${escapeXml(line)}</p>`).join('')
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title></head><body><h1>${escapeXml(title)}</h1>${body}</body></html>`
 }
 
+/** The home page, else the first page, drawn with the unpublished brand. An empty page still shows that brand. */
+async function brandPreviewHtml(ctx: ServiceCtx): Promise<string> {
+  const brand = readBrandDoc(ctx, getOrCreateBrand(ctx))
+  const page = pageForBrand(ctx)
+  if (!page) return (await renderDraftPreview(ctx, emptyPageDoc('Home'), { path: '/', brand })).html
+  const { doc } = getPage(ctx, page.id)
+  return (await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, brand })).html
+}
+
+function pageForBrand(ctx: ServiceCtx): { id: string; path: string } | null {
+  const rows = ctx.db
+    .select({ id: pages.id, path: pages.path })
+    .from(pages)
+    .where(and(eq(pages.siteId, ctx.siteId), isNull(pages.deletedAt)))
+    .orderBy(pages.path)
+    .all()
+  return rows.find((row) => row.path === '/') ?? rows[0] ?? null
+}
+
 function previewCopy(ctx: ServiceCtx, session: PreviewSession): { title: string; lines: string[] } {
-  if (session.targetType === 'page') {
-    const { page, doc } = getPage(ctx, session.targetId)
-    return { title: page.title, lines: [`${page.template} page`, ...blockLines(doc)] }
+  const row = ctx.db.select().from(templates).where(and(eq(templates.id, session.targetId), eq(templates.siteId, ctx.siteId))).get()
+  const rules = row ? getTemplateRules(ctx, row.key) : null
+  return {
+    title: row?.label ?? 'Page type',
+    lines: [
+      `Key: ${row?.key ?? session.targetId}`,
+      rules ? `Allowed: ${rules.allowedBlocks.join(', ') || 'none'}` : 'No rules loaded.',
+      rules?.requiredBlocks.length ? `Required: ${rules.requiredBlocks.join(', ')}` : 'No required sections.',
+    ],
   }
-  if (session.targetType === 'template') {
-    const row = ctx.db.select().from(templates).where(and(eq(templates.id, session.targetId), eq(templates.siteId, ctx.siteId))).get()
-    const rules = row ? getTemplateRules(ctx, row.key) : null
-    return {
-      title: row?.label ?? 'Page type',
-      lines: [
-        `Key: ${row?.key ?? session.targetId}`,
-        rules ? `Allowed: ${rules.allowedBlocks.join(', ') || 'none'}` : 'No rules loaded.',
-        rules?.requiredBlocks.length ? `Required: ${rules.requiredBlocks.join(', ')}` : 'No required sections.',
-      ],
-    }
-  }
-  return { title: 'Brand and design', lines: [`Target: ${session.targetId}`, 'Token and theme preview will use the real renderer later.'] }
-}
-
-function blockLines(doc: PageDoc): string[] {
-  const visits = [...eachBlock(doc.blocks)]
-  if (!visits.length) return ['(no sections yet)']
-  return visits.map((visit, index) => {
-    const heading = firstString(sectionOwnProps(visit.block), ['heading', 'text', 'title', 'caption'])
-    const pad = visit.parentId ? '  ' : ''
-    return `${pad}${index + 1}. ${visit.block.type}${heading ? `: ${heading}` : ''}`
-  })
-}
-
-function firstString(props: Record<string, unknown>, keys: string[]): string | undefined {
-  for (const k of keys) {
-    const v = props[k]
-    if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 80)
-  }
-  return undefined
 }
 
 function escapeXml(s: string): string {

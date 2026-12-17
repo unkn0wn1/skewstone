@@ -3,16 +3,18 @@
 // drift from the published page. The HTML is adjusted only so it works inside the builder: photos and the page
 // scripts come from signed-in builder routes, analytics and third-party scripts are left out, and sections carry
 // their block id for click to select.
+import type { BrandDoc } from '../../shared/brand'
 import { CssRejected, cssIssueMessage } from '../../shared/css/sanitize'
 import { emptyPageDoc, migratePageDoc, type PageDoc } from '../../shared/page'
 import { validateSitePartDoc, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '../../shared/site-parts'
+import { themeCssFromTokens } from '../../shared/theme-css'
 import { EMBED_JS, HEADER_JS, HERO_JS, THERMOMETER_JS } from '../theme/default'
 import type { ServiceCtx } from './context'
 import { AppError, notFound } from './errors'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { checkComponentCss, checkComponentDefaults, readComponentCss, readComponentDefaults } from './components'
 import { useMultisite } from './multisite/state'
-import { loadPageDoc, loadSiteRenderContext, renderPageHtml } from './render'
+import { loadPageDoc, loadSiteRenderContext, renderPageHtml, type SiteRenderContext } from './render'
 import { requireSitePart } from './site-parts'
 
 export const PREVIEW_MEDIA_PREFIX = '/api/v1/preview/media/'
@@ -43,6 +45,11 @@ export function previewAssetBody(name: string): string | undefined {
   return PREVIEW_ASSET_FILES[name]
 }
 
+function applyBrand(site: SiteRenderContext, brand: BrandDoc) {
+  site.brand = brand
+  site.themeCss = themeCssFromTokens(brand.tokens, brand.fonts, brand.shape)
+}
+
 /** Publish throws on bad CSS. A draft preview shows the line and column instead of failing the editor. */
 async function renderPreviewPage(input: Parameters<typeof renderPageHtml>[0]) {
   try {
@@ -53,7 +60,7 @@ async function renderPreviewPage(input: Parameters<typeof renderPageHtml>[0]) {
   }
 }
 
-export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string } = {}) {
+export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc } = {}) {
   const doc: PageDoc = migratePageDoc(raw, ctx.registry)
   const manifest = structuredClone(currentRelease(ctx)?.manifest ?? EMPTY_MANIFEST)
   const path = opts.path || '/preview'
@@ -61,6 +68,8 @@ export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { 
   // The page itself counts as live here, so links to it and "you are here" in menus work as they will.
   manifest.pages[pageId] = { versionId: 'ver_preview', path }
   const site = loadSiteRenderContext(ctx, manifest)
+  // A page draft keeps the published brand (the release). A brand photograph passes the unpublished brand.
+  if (opts.brand) applyBrand(site, opts.brand)
   site.preview = true
   site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
