@@ -65,6 +65,7 @@ A new sheet gets a named allowance equal to its exact bytes. The page cap is the
 | Questions and answers in columns | `FAQ_COLUMNS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 248 | Exact bytes of `FAQ_COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Pricing | `PRICING_CSS_MAX_BYTES` in `shared/css/limits.ts` | 1,306 | Exact bytes of `PRICING_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Columns | `COLUMNS_CSS_MAX_BYTES` in `shared/css/limits.ts` | 876 | Exact bytes of `COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Cover hero copy | `HERO_COVER_CSS_MAX_BYTES` in `shared/css/limits.ts` | 452 | Exact bytes of `HERO_COVER_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Plugin CSS on a page | `PLUGIN_CSS_PAGE_MAX_BYTES` in `shared/css/limits.ts` | 32,768 | Plugin CSS emitted for one page | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One plugin CSS file | `PLUGIN_CSS_MAX_BYTES` in `shared/plugins/limits.ts` | 32,768 | One file in a plugin package, so the sheet still fits the page reserve | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) asserts the page reserve is this size |
 | CSS for one section type | `COMPONENT_CSS_MAX_BYTES` in `shared/css/limits.ts` | 16,384 | Site CSS for one section type | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |

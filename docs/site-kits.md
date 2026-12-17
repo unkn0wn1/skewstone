@@ -76,7 +76,7 @@ site-part schemas. Every page renders under the page CSS cap.
 Haven is a starter for a local charity. It is its own kit, with generic words and sample photos. The public demo
 uses this brand, theme and per-type defaults on Riverside's pages. The type is Source Serif 4 for headings and Atkinson Hyperlegible for body text, on warm
 paper with a terracotta accent and a gold highlight. Haven's own header is centred and light. The footer is dark, in columns.
-The opening is a tall cover. Cards are boxed, with photos. Numbers are plain. A quote is one large quote, and the
+The opening is a tall cover. A cover draws an eyebrow and a second button when the page sets them; Haven sets neither. Cards are boxed, with photos. Numbers are plain. A quote is one large quote, and the
 partner marks sit under it. The donation form, the map and the volunteer form are samples: the page shows the words,
 and no third-party script or frame loads until those samples are replaced. The home page figures and the appeal totals are `—` and `£—`, sample stand-ins, not live numbers. Its photos are files under
 `scripts/demo-media/haven/`. `get_site_kit` names them in `uploads` (key, filename, alt, focal, credit, bytes).

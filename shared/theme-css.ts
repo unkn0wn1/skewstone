@@ -830,6 +830,20 @@ export const HERO_LAYOUT_CSS = `
 }
 `
 
+/** Cover extras. Emitted only when a cover hero has an eyebrow or a second button, so a cover with neither stays byte-identical.
+ *  The eyebrow colour is the shell rule `.hero p` (and a theme's `.hero p`), which is already light on the scrim. This sheet only tightens that gap.
+ *  `.hero-ghost` is an outline on the scrim. `--btn-hover` keeps the hover from turning accent, because `.btn:hover` reads that variable.
+ *  Selectors stay at (0, 1, 1) or below. A descendant wraps `.hero` in :where(). No comma inside :where(). */
+export const HERO_COVER_CSS = `
+.hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.hero-ghost{background:transparent;color:var(--paper);border:2px solid color-mix(in srgb,var(--paper) 72%,transparent);--btn-hover:color-mix(in srgb,var(--paper) 16%,transparent)}
+:where(.hero) p.eyebrow{margin:0 0 .5rem}
+@media (max-width:700px){
+  :where(.hero) .hero-actions{flex-direction:column;align-items:stretch}
+  :where(.hero) :where(.hero-actions) .btn{width:100%}
+}
+`
+
 /** Column counts, card treatments, media ratios and a text link. Emitted only when a section on the page uses one.
  *  Selectors stay at (0, 1, 1) or below. No comma inside :where(), so the canvas scoper can prefix each selector. */
 export const SK_PRIMITIVES_CSS = `

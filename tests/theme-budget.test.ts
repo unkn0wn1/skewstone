@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CORE_BLOCKS, SAMPLE_EMBED_ID, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID } from '../shared/blocks/library'
 import { defaultBrandDoc } from '../shared/brand'
 import { componentCss } from '../shared/css/component'
-import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COLUMNS_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, CTA_LAYOUT_CSS_MAX_BYTES, DARK_SECTION_CSS_MAX_BYTES, FAQ_COLUMNS_CSS_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GALLERY_LAYOUT_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, PRICING_CSS_MAX_BYTES, PRIMITIVES_CSS_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STATS_LAYOUT_CSS_MAX_BYTES, STYLE_MAX_BYTES, TEAM_CSS_MAX_BYTES, TESTIMONIALS_CSS_MAX_BYTES, TEXT_IMAGE_STYLE_CSS_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES, TIMELINE_CSS_MAX_BYTES } from '../shared/css/limits'
+import { BLOCK_CSS_MAX_BYTES, CARD_LAYOUT_CSS_MAX_BYTES, CHROME_CSS_MAX_BYTES, COLUMNS_CSS_MAX_BYTES, COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, CTA_LAYOUT_CSS_MAX_BYTES, DARK_SECTION_CSS_MAX_BYTES, FAQ_COLUMNS_CSS_MAX_BYTES, FOCAL_CSS_MAX_BYTES, GALLERY_LAYOUT_CSS_MAX_BYTES, GLASS_CSS_PAGE_MAX_BYTES, HERO_COVER_CSS_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, PRICING_CSS_MAX_BYTES, PRIMITIVES_CSS_MAX_BYTES, SECTION_CSS_MAX_BYTES, SHAPE_CSS_MAX_BYTES, SHELL_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STATS_LAYOUT_CSS_MAX_BYTES, STYLE_MAX_BYTES, TEAM_CSS_MAX_BYTES, TESTIMONIALS_CSS_MAX_BYTES, TEXT_IMAGE_STYLE_CSS_MAX_BYTES, THEME_LAYER_CSS_MAX_BYTES, TIMELINE_CSS_MAX_BYTES } from '../shared/css/limits'
 import { sanitizeCss } from '../shared/css/sanitize'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, hostedFontFaceCss, type HostedFontKey } from '../shared/fonts'
 import { GLASS_PLUGIN_STEP_ASIDE_CSS as GLASS_PLUGIN_CSS, GLASS_STEP_ASIDE_CSS, isGlassType } from '../shared/glass'
@@ -34,6 +34,7 @@ import {
   FOOTER_COLUMNS_CSS,
   HEART_CSS,
   HERO_CAROUSEL_CSS,
+  HERO_COVER_CSS,
   HERO_LAYOUT_CSS,
   HERO_SIZE_CSS,
   HERO_VIDEO_CSS,
@@ -99,6 +100,8 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
     expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
     expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2750)
+    expect(Buffer.byteLength(HERO_COVER_CSS, 'utf8')).toBe(452)
+    expect(HERO_COVER_CSS_MAX_BYTES).toBe(452)
     expect(Buffer.byteLength(SK_PRIMITIVES_CSS, 'utf8')).toBe(1203)
     expect(Buffer.byteLength(CARD_LAYOUT_CSS, 'utf8')).toBe(1086)
     expect(Buffer.byteLength(darkSectionCss(DEFAULT_THEME_TOKENS), 'utf8')).toBe(252)
@@ -141,11 +144,11 @@ describe('theme budget', () => {
       'utf8',
     )
     const blocks = Buffer.byteLength(
-      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS,
+      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + HERO_COVER_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS,
       'utf8',
     )
     expect(shell).toBe(29846)
-    expect(blocks).toBe(27973)
+    expect(blocks).toBe(28425)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
@@ -280,6 +283,19 @@ describe('theme budget', () => {
       { id: 'b_gifttiers', type: 'gift-tiers/Tiers', v: 1, props: {} },
       { id: 'b_pluginquotes', type: 'testimonials/Testimonials', v: 1, props: {} },
       { id: 'b_columns01', type: 'Columns', v: 1, props: { ratio: '1:1', gap: 'small', stack: [0, 1], columns: [{ align: 'top', blocks: [] }, { align: 'top', blocks: [] }] } },
+      {
+        id: 'b_herocover',
+        type: 'Hero',
+        v: 1,
+        props: {
+          heading: 'A cover with two buttons',
+          subheading: 'Blankets and food.',
+          eyebrow: 'Winter',
+          image: { media: SAMPLE_MEDIA_ID, alt: 'A rescued animal' },
+          cta: { label: 'Give', href: '#donate' },
+          secondary: { label: 'Our work', href: '/work' },
+        },
+      },
     )
 
     const pluginCss = padTo((css) => sanitizeCss(css, { scope: 'plugin', pluginType: 'gift-tiers/Tiers', mode: 'emit' }), PLUGIN_CSS_PAGE_MAX_BYTES)
@@ -346,13 +362,14 @@ describe('theme budget', () => {
     if (style === undefined) throw new Error('missing style tag')
     const bytes = Buffer.byteLength(style, 'utf8')
     const shell = Buffer.byteLength(THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS, 'utf8')
-    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS, 'utf8')
+    const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + HERO_COVER_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS, 'utf8')
     const focal = Buffer.byteLength(pairs.map(([x, y]) => focalRule(x, y)).join(''), 'utf8')
     const accounted = shell + fontBytes + Buffer.byteLength(chrome, 'utf8') + blocks + THEME_LAYER_CSS_MAX_BYTES + glassBytes + SITE_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + SECTION_CSS_MAX_BYTES + focal + Buffer.byteLength(CONSENT_CSS, 'utf8')
     expect(style).toContain('.split picture::before')
     expect(style).toContain(HERO_VIDEO_CSS.trim())
     expect(style).toContain(HERO_SIZE_CSS)
     expect(style).toContain(HERO_LAYOUT_CSS.trim())
+    expect(style).toContain(HERO_COVER_CSS.trim())
     expect(style).toContain(SK_PRIMITIVES_CSS.trim())
     expect(style).toContain(CARD_LAYOUT_CSS.trim())
     expect(style).toContain(darkSectionCss(DEFAULT_THEME_TOKENS).trim())

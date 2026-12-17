@@ -100,7 +100,10 @@
  *  column on one row when the reading order is not left to right. Below that they
  *  stack, and an empty column is hidden. The allowance grew by 846, then by 30 for
  *  that row rule, to 27992. The twenty-five block sheets measure 27973, so the
- *  19-byte spare stays. */
+ *  19-byte spare stays.
+ *  HERO_COVER_CSS is 452. It is emitted only when a cover hero has an eyebrow
+ *  or a second button. The measured block sheets grow by those 452 bytes, to
+ *  28425. The block allowance stays 131072. The page cap stays 400027. */
 export const SECTION_CSS_MAX_BYTES = 32768
 export const SITE_CSS_MAX_BYTES = 131072
 export const SHELL_CSS_MAX_BYTES = 29865
@@ -130,6 +133,8 @@ export const FAQ_COLUMNS_CSS_MAX_BYTES = 248
 export const PRICING_CSS_MAX_BYTES = 1306
 /** Columns grid. Exact bytes of COLUMNS_CSS. */
 export const COLUMNS_CSS_MAX_BYTES = 876
+/** Cover eyebrow and second button. Exact bytes of HERO_COVER_CSS. */
+export const HERO_COVER_CSS_MAX_BYTES = 452
 export const BLOCK_CSS_MAX_BYTES = 131072
 export const PLUGIN_CSS_PAGE_MAX_BYTES = 32768
 /** The site's CSS for one section type (component_settings), and what one page may carry of it in total. */
