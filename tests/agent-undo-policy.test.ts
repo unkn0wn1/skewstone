@@ -47,6 +47,12 @@ describe('undo policy on the registry (ADR 0029)', () => {
     expect(alias).toBe(canonical)
   })
 
+  it('counts draft, snapshot and exempt writes', () => {
+    const counts = { draft: 0, snapshot: 0, exempt: 0 }
+    for (const o of mutating(allRegisteredOperations())) counts[o.undo.kind] += 1
+    expect(counts).toEqual({ draft: 35, snapshot: 37, exempt: 30 })
+  })
+
   it('keeps permanent exemptions free of TODO(0029)', () => {
     const permanent = mutating(allRegisteredOperations()).filter((o) => o.undo.kind === 'exempt' && !isTodoUndo(o.undo))
     expect(permanent.length).toBeGreaterThan(0)

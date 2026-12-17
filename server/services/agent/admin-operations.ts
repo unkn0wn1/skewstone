@@ -830,7 +830,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => { need(agent, 'brand.edit', 'change the brand'); return publishLimited(ctx, agent, () => publishBrand(ctx, actorOf(agent), { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish the brand draft, putting the new look live.',
     what: 'Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.',
-    use: 'The person confirmed the brand draft should go live.', not: 'There is no draft (edit_brand first).',
+    use: 'The person confirmed the brand draft should go live.', not: 'There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.',
     effect: 'LIVE. The whole site changes look after the rebuild.', returns: '`publishId`, `summary`, `warnings`.', hint: ' Not enforced, just good practice: preview and let the person confirm before publishing a look change.',
     example: { reason: 'The owner approved the new colours.' },
   }),
@@ -1115,6 +1115,21 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'list_releases', action: 'rollback_site', read: true, path: '/manage/releases', input: none,
     run: (ctx, agent) => { need(agent, 'release.read', 'see releases'); return { items: listReleases(ctx) } },
     summary: 'List recent site releases (what has been live).', what: 'Returns the last 50 releases with state and time.', use: 'Before rolling the site back.', not: 'You want one page\'s history (list_page_versions).', returns: '`items`.', example: {},
+  }),
+  m({
+    name: 'rebuild_site', action: 'rollback_site', path: '/manage/releases/rebuild', input: z.object({ reason }).strict(),
+    undo: exemptUndo('Re-renders the live pages into a new release. Reverse it with rollback_site.'),
+    run: () => {
+      throw new AppError('internal', 'rebuild_site runs through its defined operation.')
+    },
+    summary: 'Re-render every live page into a new release.',
+    what: 'Queues the same rebuild a settings save queues. The worker writes a new release from the versions that are already live. Drafts, approvals and content stay as they are.',
+    use: 'A server release changed how pages render and the live site should pick it up, or the live pages look stale against their published versions.',
+    not: 'There is a draft to publish. publish_change, publish_page and publish_brand send that.',
+    effect: 'LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.',
+    returns: '`rebuilding` (true when this call queued the job).',
+    errors: { invalid_state: 'The site has never been published, so there is nothing to re-render.', forbidden: 'Only an admin can re-render the live site.', rate_limited: 'Too many publishes. Wait the seconds it says.' },
+    example: { reason: 'A server release changed how pages render.' },
   }),
   m({
     name: 'rollback_site', action: 'rollback_site', path: '/manage/releases/rollback', input: z.object({ release_id: ident('The release id from list_releases.', 'rel_01K...'), reason }).strict(),

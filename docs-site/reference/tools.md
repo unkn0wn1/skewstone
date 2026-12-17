@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **165** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **166** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -150,6 +150,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **165** tools
 | `delete_media` | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
 | `add_site_part` | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | `list_releases` | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
+| `rebuild_site` | site_ops | manage | `POST /agent/v1/manage/releases/rebuild` | Re-render every live page into a new release. |
 | `rollback_site` | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
 | `read_audit_log` | site_admin | read | `GET /agent/v1/manage/audit` | Read the audit log: who changed what, and whether a person, the assistant or a token did. |
 | `list_memory` | site_admin | read | `GET /agent/v1/manage/memory` | List the assistant's saved memory (site and the owner's own). |

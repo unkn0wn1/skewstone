@@ -27,7 +27,7 @@
    changed.
 4. **Check health:** `GET /api/v1/health` answers, and one published page loads.
 
-On start the builder runs migrations and re-renders the site as a new release.
+On start the builder runs migrations. Live pages stay as published until the next publish, or until an admin calls `rebuild_site`.
 
 ## Roll back the code
 

@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **165** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **166** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -150,6 +150,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **165** o
 | `POST` | `/manage/media/delete` | Move a photo to the media bin. |
 | `POST` | `/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | `GET` | `/manage/releases` | List recent site releases (what has been live). |
+| `POST` | `/manage/releases/rebuild` | Re-render every live page into a new release. |
 | `POST` | `/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
 | `GET` | `/manage/audit` | Read the audit log: who changed what, and whether a person, the assistant or a token did. |
 | `GET` | `/manage/memory` | List the assistant's saved memory (site and the owner's own). |

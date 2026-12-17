@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 // Re-render every live page from its live version into a new release (no drafts, no approvals change).
-// Use after deploying a renderer fix so the public site picks it up.
+// Offline, for site #1, with the builder stopped. A running server does this with rebuild_site, which
+// also reaches v2 sites under sites/<id>/. This script still opens one site file and has no install.db.
 //
 //   SITEBUILDER_DB_PATH=... SITEBUILDER_SITE_ROOT=... npx tsx scripts/republish.ts
 import { dirname } from 'node:path'

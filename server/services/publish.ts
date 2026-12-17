@@ -4,7 +4,7 @@ import { primaryHostOf } from './site-host'
 import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import { can } from '../../shared/roles'
-import { brandPacks, pages, pluginSettings, plugins, redirects, releases, reviews, siteParts, sites, templates, versions, type PinnedPluginSettings, type ReleaseManifest } from '../db/schema'
+import { brandPacks, jobs, pages, pluginSettings, plugins, redirects, releases, reviews, siteParts, sites, templates, versions, type PinnedPluginSettings, type ReleaseManifest } from '../db/schema'
 import { applyPluginRegistry, effectiveBundleId } from './plugins/load'
 import { aliasesFromRedirects, collectLinkedPageIds, pageIdByPath, pathAliases } from '../../shared/internal-links'
 import { migratePageDoc } from '../../shared/page'
@@ -67,8 +67,8 @@ interface PublishPayload {
   unpublishPageId?: string
   unpublishSitePartId?: string
   redirectTo?: string | null
-  /** settings: a settings save. plugins: enable, disable, upgrade, uninstall, owner approval, or plugin settings. */
-  rebuild?: 'settings' | 'plugins' | 'components'
+  /** settings: a settings save. plugins: enable, disable, upgrade, uninstall, owner approval, or plugin settings. components: section CSS. request: rebuild_site. */
+  rebuild?: 'settings' | 'plugins' | 'components' | 'request'
   /** Live page ids recorded when a plugin rebuild was queued. The worker re-reads live pages when it runs. */
   pageIds?: string[]
 }
@@ -78,8 +78,8 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
   return {
     async run(ctx, job) {
       const payload = job.payload as PublishPayload
-      // A settings save or a plugin change re-renders the live site. It is not a review or an unpublish.
-      if (payload.rebuild === 'settings' || payload.rebuild === 'plugins' || payload.rebuild === 'components') {
+      // A settings save, a plugin change, section CSS, or rebuild_site re-renders the live site. It is not a review or an unpublish.
+      if (isSiteRebuild(payload.rebuild)) {
         if (!currentRelease(ctx)) return {}
         const result = await rebuildPublishedSite(ctx, writer)
         audit(ctx, 'system', 'site.rebuilt', { type: 'site', id: ctx.siteId }, { reason: payload.rebuild })
@@ -267,7 +267,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
       const payload = job.payload as PublishPayload
       const message = error instanceof Error ? error.message : String(error)
       inTx(ctx, () => {
-        if (payload.rebuild === 'settings' || payload.rebuild === 'plugins' || payload.rebuild === 'components') {
+        if (isSiteRebuild(payload.rebuild)) {
           notify(ctx, usersWithRoles(ctx, ['admin']), 'publish_failed', `Publishing failed: ${message}`, { type: 'site', id: ctx.siteId })
         } else if (payload.reviewId) {
           const review = requireReview(ctx, payload.reviewId)
@@ -428,6 +428,28 @@ export function livePages(ctx: ServiceCtx) {
     .from(pages)
     .where(and(eq(pages.siteId, ctx.siteId), isNotNull(pages.publishedVersionId), ne(pages.workflowState, 'unpublished')))
     .all()
+}
+
+const SITE_REBUILDS = new Set<string>(['settings', 'plugins', 'components', 'request'])
+
+function isSiteRebuild(rebuild: string | undefined): boolean {
+  return rebuild !== undefined && SITE_REBUILDS.has(rebuild)
+}
+
+/**
+ * Queue a re-render of the live site. One queued request is enough: the worker reads the live versions when it runs.
+ * Returns false when that job is already waiting. Refuses when the site has never been published.
+ */
+export function queueRequestedRebuild(ctx: ServiceCtx, actor: ActingAs): boolean {
+  if (!currentRelease(ctx)) throw new AppError('invalid_state', 'This site has never been published, so there is nothing to re-render.')
+  const waiting = ctx.db
+    .select({ payload: jobs.payload })
+    .from(jobs)
+    .where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.kind, 'publish'), eq(jobs.state, 'queued')))
+    .all()
+  if (waiting.some((job) => (job.payload as { rebuild?: string }).rebuild === 'request')) return false
+  enqueueJob(ctx, 'publish', { rebuild: 'request' }, { createdBy: actor.id })
+  return true
 }
 
 /** Queue a full re-render of every live page. Does not run the publish worker. Purge happens when that job runs. */

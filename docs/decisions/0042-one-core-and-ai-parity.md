@@ -93,7 +93,7 @@ Those origins are enforced for browser loads. `render.ts:renderPluginBlock` adds
 
 Site deletion is not a soft delete kept for 30 days. There is no `delete_site` operation. `discardSite` in `server/services/multisite/sites.ts` sets `sites.status` to `deleted`, writes `deleted_at`, deletes the site directory, and keeps a slug tombstone. It runs when provisioning fails and when a provisioning row is stuck. It is not an operator action, it has no 30-day window, and it writes no audit row. `bin_cleanup` in `server/services/worker-handlers.ts` is not built. Page delete and media delete already bin the row (`deletedAt`) and record a snapshot undo. The files stay because the purge is not built.
 
-Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-undo-policy.test.ts`: 33 draft, 36 snapshot, 32 exempt, none missing). The rows below are the site-data writes that cannot be undone, or that skip `invoke()`. User-level and credential writes are listed at the end so the scope in [0044](0044-undo-and-audit.md) is visible. Plan PR numbers are the architecture review on #287.
+Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-undo-policy.test.ts`: 35 draft, 37 snapshot, 30 exempt, none missing). The rows below are the site-data writes that cannot be undone, or that skip `invoke()`. User-level and credential writes are listed at the end so the scope in [0044](0044-undo-and-audit.md) is visible. Plan PR numbers are the architecture review on #287.
 
 | Path | Writes | Undo / audit today | Fix |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ Every mutating operation declares `draft`, `snapshot` or `exempt` (`tests/agent-
 | `scripts/demo-golden.ts` → `demo-golden.ts:buildDemoGolden` | Two kit sites, through `applyKit` | Same as kit apply | Plan PR 20 |
 | `scripts/showcase/seed-base.ts`, `scripts/showcase/seed-before.ts` | The same golden builder | Same as kit apply | Plan PR 20 |
 | `scripts/showcase/design.ts`, `scripts/showcase/landing.ts` | Brand, parts, pages, media, publishes, through the services | No undo row. Audit where the service audits | Plan PR 20 |
-| `scripts/republish.ts` → `publish.ts:rebuildPublishedSite` | A new release of the live pages | No undo row. Audit `site.rebuilt` | The files are reversible with `rollback_site`. The rebuild goes through `invoke()` as system. Plan PR 14 |
+| `scripts/republish.ts` → `publish.ts:rebuildPublishedSite` | A new release of the live pages | No undo row on the script. Audit `site.rebuilt` when the job runs | The files are reversible with `rollback_site`. `rebuild_site` queues that job through `invoke()`. The script stays for site #1 with the builder stopped |
 | `scripts/site.ts` `create` → `site-templates.ts:provisionFromKit` | A new site from a kit | No undo row. `provisionSite` inserts its own `site.created` audit row | `invoke()` as system. Plan PRs 19 and 20 |
 | `scripts/site.ts` `import` → `multisite/import.ts:importSite` | A copied site database | No undo row. Its own `site.imported` audit insert | Stays on the allowlist. The builder is stopped and the copy is the database `invoke()` would write into |
 | `scripts/backup.ts` `restore` → `backup-restore.ts:restoreBackup` | Replaces the site files and the database | No undo row | Stays on the allowlist. Restore runs with the builder stopped and replaces the database the operations write to. It is the recovery path |
