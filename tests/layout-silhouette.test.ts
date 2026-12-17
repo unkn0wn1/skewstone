@@ -1,4 +1,4 @@
-// Outer class per layout. Shared: CardGrid cards/plain/overlay/rows; Gallery grid/mosaic/columns; FAQ accordion/columns; Testimonials cards/feature/strip; Team grid/list/names; Pricing plans/list. Hero, Stats, CallToAction and Timeline already differ.
+// Outer class per layout. all distinct.
 import { describe, expect, it } from 'vitest'
 import { CallToAction, CardGrid, FAQ, Gallery, Hero, Pricing, Stats, Team, Testimonials, Timeline } from '../shared/blocks/library'
 import { emptyPageDoc } from '../shared/page'
