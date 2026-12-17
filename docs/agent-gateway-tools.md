@@ -411,7 +411,7 @@ Not when: You want check findings: use run_checks. You want a human live preview
 First: An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.
+Returns: `kind` (render), `note`, `images[]` (width, height, mime, bytes, data as base64 WebP, optional path). The MCP reply also carries each picture as an image, so you can see the page. With change_id: also `change_id`.
 Example: {"change_id":"chg_01K","device":"desktop"}
 ```
 

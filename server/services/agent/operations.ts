@@ -364,7 +364,7 @@ export const OPERATIONS: Operation[] = [
       dontUseWhen: ['You want check findings: use run_checks.', 'You want a human live preview link: use preview_change\'s draft_preview_url.'],
       before: ['An open change_id, or a page id/address (or a chat session bound to a page, page type or brand).'],
       effect: READ_EFFECT,
-      returns: '`kind` (render), `note`, `images[]` (width, height, mime, bytes, optional path). With change_id: also `change_id`.',
+      returns: '`kind` (render), `note`, `images[]` (width, height, mime, bytes, data as base64 WebP, optional path). The MCP reply also carries each picture as an image, so you can see the page. With change_id: also `change_id`.',
       example: { input: { change_id: 'chg_01K', device: 'desktop' }, note: 'One desktop photograph of the change\'s first page.' },
     },
   }),

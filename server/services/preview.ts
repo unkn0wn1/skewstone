@@ -28,6 +28,8 @@ export interface PreviewImage {
   height: number
   mime: 'image/webp'
   bytes: number
+  /** The WebP, so the caller can see the page. A file path is not enough: the agent is not on this machine. */
+  data: string
   path?: string
 }
 
@@ -82,7 +84,7 @@ export async function renderSessionPreview(
     const png = await shootPreview(html, width)
     const buf = await sharp(png).webp({ quality: 80, effort: 3 }).toBuffer()
     const meta = await sharp(buf).metadata()
-    const image: PreviewImage = { width, height: meta.height ?? Math.round(width * 0.75), mime: 'image/webp', bytes: buf.length }
+    const image: PreviewImage = { width, height: meta.height ?? Math.round(width * 0.75), mime: 'image/webp', bytes: buf.length, data: buf.toString('base64') }
     if (outDir) {
       const name = `${session.id.slice(0, 12)}-${width}.webp`
       writeFileSync(join(outDir, name), buf)
