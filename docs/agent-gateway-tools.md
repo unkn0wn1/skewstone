@@ -262,7 +262,7 @@ Group: content. Kind: read. REST: `POST /agent/v1/site-kits/get`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `key` | string (max 40 chars) | yes | The kit key from list_site_kits. |
-| `part` | one of "look", "pages" | yes | look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page. |
+| `part` | one of "look", "pages" | yes | Required. Exactly "look" or "pages". look is the brand, header, footer and per-type defaults. pages is create_pages batches. Omitting part fails validation. This call never uploads a file or writes a page. |
 | `page_key` | string (max 80 chars) | no | With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit. |
 | `media_ids` | object | no | From import_kit_media: "@logo" (or logo) to a media id. @key in the payloads is replaced with that id. This call does not return file bytes. |
 | `embed_ids` | object | no | Kit embed key to an embed id from create_embed. @key in the payloads is replaced with that id. |
@@ -270,7 +270,7 @@ Group: content. Kind: read. REST: `POST /agent/v1/site-kits/get`.
 ### Description sent to the AI
 
 ```text
-Read one kit as payloads for the existing write ops. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.
+Read one kit as payloads for the existing write ops. part is required on every call and must be exactly "look" or "pages". Omitting it fails validation. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.
 Use when: The person has chosen a kit from list_site_kits. import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.
 Not when: You have not listed the kits yet. You want one new page with no kit: create_page. You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.
 First: list_site_kits for the key. import_kit_media with the uploads keys, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.
@@ -3572,7 +3572,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/css`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
-| `css` | string (max 65536 chars) | yes | CSS the site keeps on top of the plugin package's own, scoped to its blocks. An empty string clears it. |
+| `css` | string (max 32768 chars) | yes | CSS the site keeps on top of the plugin package's own, scoped to its blocks. At most 32,768 bytes. An empty string clears it. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
@@ -4701,13 +4701,13 @@ GOAL: the draft brand matches a kit the person chose. Switching kits changes the
 2. list_site_kits. Tell the person each kit's label and summary. Wait for a yes on one key. If you do not know a value, ask the person. Do not guess.
 3. get_site_kit with that key and part "look". uploads is a manifest (key, filename, alt, focal, credit, bytes). It does not include the file.
 4. import_kit_media with the kit key and those picture keys. It stores them and returns media_ids. A second call returns the same ids. credit is for the person; the library does not store it.
-5. get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty.
+5. get_site_kit again with the same key, part "look", and media_ids. part is required on every call. Do not send a write while unresolved.media is not empty.
 6. get_brand. edit_brand with the kit's set and unset. This is a draft.
 7. publish_brand when the person has agreed. undo_change puts the previous brand back.
 8. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
 9. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
 
-Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.
+Do not invent a palette the person refused. Keep the focus outline. Subtle motion is fine inside @media (prefers-reduced-motion: no-preference). Never hide content until an animation or JavaScript runs.
 ```
 
 ### Replace a testimonials or team plugin section with the core section

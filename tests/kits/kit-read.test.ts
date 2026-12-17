@@ -15,6 +15,7 @@ import { applyPluginRegistry } from '../../server/services/plugins/load'
 import { createPublishHandler } from '../../server/services/publish'
 import { createSitePart } from '../../server/services/site-parts'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
+import { AppError } from '../../server/services/errors'
 import { SITE_KITS } from '../../shared/kits'
 import { expandKitPages } from '../../shared/kits/expand'
 import { GET_SITE_KIT_MAX_BYTES, KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES } from '../../shared/kits/payload'
@@ -122,6 +123,15 @@ describe('kit read ops', () => {
     expect(logo?.credit).toBeTruthy()
     expect(s.ctx.db.select({ id: media.id }).from(media).where(eq(media.siteId, s.ctx.siteId)).all().length).toBe(before)
     expect(await code(() => callOperation(s.ctx, agent, 'get_site_kit', { key: 'missing', part: 'look' }))).toBe('not_found')
+    let missingPart: unknown
+    try {
+      callOperation(s.ctx, agent, 'get_site_kit', { key: 'riverside' })
+    } catch (error) {
+      missingPart = error
+    }
+    expect(missingPart).toBeInstanceOf(AppError)
+    expect((missingPart as AppError).code).toBe('validation_failed')
+    expect((missingPart as AppError).message).toBe('The input to get_site_kit is not valid: part: part is required and must be "look" or "pages".')
 
     expect(await code(() => invoke(s.ctx, guiPrincipal(s.publisher), 'list_site_kits', {}))).toBe('ok')
     expect(await code(() => invoke(s.ctx, guiPrincipal(s.publisher), 'get_site_kit', { key: 'lumenvale', part: 'look' }))).toBe('ok')

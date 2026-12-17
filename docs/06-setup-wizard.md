@@ -13,7 +13,7 @@ Kit choice on a single-site first run is not built yet; multisite uses Settings 
 - Organisation name, short description and tone of voice (used by the agent when it writes copy).
 - Logo (SVG preferred) and favicon.
 - Colours: primary, secondary, accent, neutrals. The wizard checks contrast and warns about pairs that fail accessibility checks.
-- Fonts: a short curated list of fast, self-hosted fonts, with heading and body choices. No third-party font loading.
+- Fonts: six hosted families, with heading and body choices, or a WOFF2 the organisation has a licence for. That file is uploaded and loaded from site CSS with `@font-face` and `font-display: swap`. Nothing loads from a third party. See [11-theming.md](11-theming.md#hosted-fonts).
 - Shape and feel: corner radius, spacing scale, button style.
 - Optional: start from an existing site's colours and logo.
 

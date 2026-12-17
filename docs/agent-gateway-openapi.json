@@ -142,7 +142,7 @@
       "post": {
         "operationId": "get_site_kit",
         "summary": "Read one kit as payloads for the existing write ops.",
-        "description": "Read one kit as payloads for the existing write ops. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.\nUse when: The person has chosen a kit from list_site_kits. import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.\nNot when: You have not listed the kits yet. You want one new page with no kit: create_page. You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.\nFirst: list_site_kits for the key. import_kit_media with the uploads keys, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads` (key, filename, alt, focal, credit, bytes — not the file), `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.\nErrors: not_found: No kit with that key, or no page with that page_key.\nExample: {\"key\":\"riverside\",\"part\":\"look\"}",
+        "description": "Read one kit as payloads for the existing write ops. part is required on every call and must be exactly \"look\" or \"pages\". Omitting it fails validation. part look returns edit_brand, set_header, set_footer and component_styles, plus a picture manifest (no file bytes). part pages returns create_pages batches and create_embed entries. @key stays until media_ids and embed_ids are passed. This call never writes.\nUse when: The person has chosen a kit from list_site_kits. import_kit_media has stored the pictures, or create_embed has registered the forms, and you need the ids filled in.\nNot when: You have not listed the kits yet. You want one new page with no kit: create_page. You need the picture files themselves: import_kit_media reads them. Do not ask this call for bytes.\nFirst: list_site_kits for the key. import_kit_media with the uploads keys, then call again with media_ids. create_embed for each embeds entry, then call again with embed_ids.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: For look: `edit_brand`, `set_header`, `set_footer`, `component_styles`, `uploads` (key, filename, alt, focal, credit, bytes — not the file), `unresolved`, `ready`. For pages: `pages` (each item is a create_pages body without reason), `choices`, `embeds`, `uploads`, `unresolved`, `ready`, `plugins`, `page_types` (extra section types to allow with update_page_type, then publish_page_type, before create_pages). Do not send a write while `ready` is false.\nErrors: not_found: No kit with that key, or no page with that page_key.\nExample: {\"key\":\"riverside\",\"part\":\"look\"}",
         "tags": [
           "Read"
         ],
@@ -214,7 +214,7 @@
                       "look",
                       "pages"
                     ],
-                    "description": "look is the brand, header, footer and per-type defaults. pages is create_pages batches. This call never uploads a file or writes a page."
+                    "description": "Required. Exactly \"look\" or \"pages\". look is the brand, header, footer and per-type defaults. pages is create_pages batches. Omitting part fails validation. This call never uploads a file or writes a page."
                   },
                   "page_key": {
                     "description": "With part pages, only this page. The key is on choices in an earlier reply. Leave out for every page in the kit.",
@@ -13956,8 +13956,8 @@
                   },
                   "css": {
                     "type": "string",
-                    "maxLength": 65536,
-                    "description": "CSS the site keeps on top of the plugin package's own, scoped to its blocks. An empty string clears it."
+                    "maxLength": 32768,
+                    "description": "CSS the site keeps on top of the plugin package's own, scoped to its blocks. At most 32,768 bytes. An empty string clears it."
                   },
                   "reason": {
                     "type": "string",

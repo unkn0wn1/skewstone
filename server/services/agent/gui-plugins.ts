@@ -1,5 +1,6 @@
 // GUI adapters for plugins + section styles. Multipart archive install stays HTTP.
 import { z } from 'zod'
+import { PLUGIN_CSS_MAX_BYTES } from '../../../shared/plugins/limits'
 import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
@@ -45,7 +46,7 @@ export const GuiPluginI = {
   setEnabled: z.object({ plugin_id: z.string().trim().min(1).max(80), enabled: z.boolean() }).strict(),
   removePlugin: z.object({ plugin_id: z.string().trim().min(1).max(80) }).strict(),
   saveSettings: z.object({ plugin_id: z.string().trim().min(1).max(80), settings: z.record(z.string(), z.unknown()) }).strict(),
-  setCss: z.object({ plugin_id: z.string().trim().min(1).max(80), css: z.string().max(16384) }).strict(),
+  setCss: z.object({ plugin_id: z.string().trim().min(1).max(80), css: z.string().max(PLUGIN_CSS_MAX_BYTES) }).strict(),
   removeData: z.object({ plugin_id: z.string().trim().min(1).max(80), confirm: z.string() }).strict(),
   decide: z.object({ id: z.string().trim().min(1).max(80), decision: z.enum(['approve', 'reject']) }).strict(),
   listComponents: none,

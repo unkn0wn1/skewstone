@@ -22,6 +22,7 @@ import { AppError, forbidden } from '../errors'
 import type { ServiceCtx } from '../context'
 import { getSettings, updateSettings } from '../settings'
 import { SITE_VOICE_MAX_CHARS } from '../../../shared/site-voice'
+import { PLUGIN_CSS_MAX_BYTES } from '../../../shared/plugins/limits'
 import { SOUL_CHAR_LIMIT, SOUL_RAW_MAX } from '../../../shared/soul'
 import { deleteMediaInput, reason } from './schemas'
 import { getSiteVoice, saveSiteVoice } from '../site-voice'
@@ -948,7 +949,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     example: { plugin_id: 'acme-note', settings: { greeting: 'Hello' }, reason: 'The owner asked to change the greeting.' },
   }),
   m({
-    name: 'set_plugin_css', action: 'manage_plugins', path: '/manage/plugins/css', input: z.object({ plugin_id: I.pluginRef, css: z.string().max(64 * 1024).meta({ description: 'CSS the site keeps on top of the plugin package\'s own, scoped to its blocks. An empty string clears it.' }), reason }).strict(),
+    name: 'set_plugin_css', action: 'manage_plugins', path: '/manage/plugins/css', input: z.object({ plugin_id: I.pluginRef, css: z.string().max(PLUGIN_CSS_MAX_BYTES).meta({ description: `CSS the site keeps on top of the plugin package's own, scoped to its blocks. At most ${PLUGIN_CSS_MAX_BYTES.toLocaleString('en-GB')} bytes. An empty string clears it.` }), reason }).strict(),
     undo: setPluginCssUndo,
     run: (ctx, agent, input) => savePluginCss(ctx, actorOf(agent), input.plugin_id, input.css),
     summary: 'Save the site\'s own CSS for a plugin\'s blocks.', what: 'Validates and saves CSS kept on top of the package\'s own CSS, scoped to the plugin\'s blocks, as Settings, Plugins does. Editors and up (the same right as plugin settings). Public pages that use it are rebuilt.',

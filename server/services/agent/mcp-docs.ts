@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { defaultBrandDoc } from '../../../shared/brand'
 import { CORE_BLOCKS } from '../../../shared/blocks/library'
 import { COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../../../shared/css/limits'
+import { PLUGIN_CSS_MAX_BYTES } from '../../../shared/plugins/limits'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONT_MAX, HOSTED_FONTS } from '../../../shared/fonts'
 import { SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS } from '../../../shared/theme-css'
 import { ERROR_CATALOG, OPERATIONS, ZERO_DOUBT_RULES } from './operations'
@@ -193,13 +194,13 @@ If the person changes their mind before you publish, discard_change throws the w
 2. list_site_kits. Tell the person each kit's label and summary. Wait for a yes on one key. ${NEED_PERSON}
 3. get_site_kit with that key and part "look". uploads is a manifest (key, filename, alt, focal, credit, bytes). It does not include the file.
 4. import_kit_media with the kit key and those picture keys. It stores them and returns media_ids. A second call returns the same ids. credit is for the person; the library does not store it.
-5. get_site_kit again with media_ids. Do not send a write while unresolved.media is not empty.
+5. get_site_kit again with the same key, part "look", and media_ids. part is required on every call. Do not send a write while unresolved.media is not empty.
 6. get_brand. edit_brand with the kit's set and unset. This is a draft.
 7. publish_brand when the person has agreed. undo_change puts the previous brand back.
 8. If component_styles is empty, say this kit does not set layouts for new sections. If it is not, offer set_component_style with defaults only, one type at a time. Do not send css unless the person asked. Existing sections keep their props.
 9. Do not call get_site_kit with part "pages", and do not edit page sections. Header and footer are on the look reply. Use set_header or set_footer only when the person asks.
 
-Do not invent a palette the person refused. Do not add animation, and do not remove the focus outline.`,
+Do not invent a palette the person refused. Keep the focus outline. Subtle motion is fine inside @media (prefers-reduced-motion: no-preference). Never hide content until an animation or JavaScript runs.`,
   },
   {
     id: 'convert-plugin-section',
@@ -490,6 +491,7 @@ export function designGuide(): string {
     const note = key === 'atkinson-hyperlegible' ? ', the recommended body face' : ''
     return `${key} (${font.family}, ${font.kind}${note})`
   }).join('; ')
+  const bytes = (n: number) => n.toLocaleString('en-GB')
   return `# Design
 
 Suggestions, not rules. design on get_site is the draft on Brand and Design, plus section types that have CSS on the Sections screen. Nothing here is enforced.
@@ -514,7 +516,13 @@ The showcase theme does not set radii, type scale, spacing or shadow. The showca
 
 ## Fonts
 
-Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.body or fonts.heading. Weights are 400 and 700, with font-display swap. More than ${HOSTED_FONT_MAX} warns. The brand refuses more than ${HOSTED_FONT_LIMIT}. No third-party font loading.
+Hosted families, in fonts.hosted: ${families}. Put that family's stack in fonts.body or fonts.heading. Weights are 400 and 700, with font-display swap. More than ${HOSTED_FONT_MAX} warns. The brand refuses more than ${HOSTED_FONT_LIMIT}.
+
+Another face: upload_media a WOFF2 the person has a licence to use, then load it in customCss. Only this source is allowed, and @font-face is site CSS only:
+
+@font-face { font-family: "Name"; font-style: normal; font-weight: 400; font-display: swap; src: url(/media/med_<id>.woff2); }
+
+The media id is med_ plus 26 characters from 0-9 and A-Z, and the address is /media/<media_id>.woff2. A remote address, /fonts/ or any other file is refused. Name the family in fonts.body or fonts.heading. Nothing loads from a third party.
 
 ## Layouts
 
@@ -537,17 +545,17 @@ Hero .hero (cover) or .hero-open (split, text); .hero-btn on split and text, .bt
 
 Prefer set_component_style for every section of a type, including the layout new ones start with. Keep edit_brand customCss for :root variables and short selectors, then publish_brand. Use set_block_css for one section. A .card rule in site CSS beats a variant. Do not write a long selector to fight the theme.
 
-Bytes: site CSS ${SITE_CSS_MAX_BYTES}, one section ${SECTION_CSS_MAX_BYTES}, one type ${COMPONENT_CSS_MAX_BYTES} (at most ${COMPONENT_CSS_PAGE_MAX_BYTES} on a page), plugin CSS ${PLUGIN_CSS_PAGE_MAX_BYTES}, the page ${STYLE_MAX_BYTES}.
+Bytes, counted as UTF-8: site customCss ${bytes(SITE_CSS_MAX_BYTES)}, one section ${bytes(SECTION_CSS_MAX_BYTES)}, one section type ${bytes(COMPONENT_CSS_MAX_BYTES)} (at most ${bytes(COMPONENT_CSS_PAGE_MAX_BYTES)} of type CSS on a page), one plugin CSS file ${bytes(PLUGIN_CSS_MAX_BYTES)}, plugin CSS on a page ${bytes(PLUGIN_CSS_PAGE_MAX_BYTES)}, the page style block ${bytes(STYLE_MAX_BYTES)}.
 
 ## Accessibility
 
-Body text on the page, and button text on the accent, need 4.5:1. Links on the page need 3:1. The brand checker warns and does not block a draft. Publish checks still run. Do not remove the focus outline. Do not add animation.
+Body text on the page, and button text on the accent, need 4.5:1. Links on the page need 3:1. The brand checker warns and does not block a draft. Publish checks still run. Keep the focus outline. Subtle motion is fine inside @media (prefers-reduced-motion: no-preference). Never hide content until an animation or JavaScript runs.
 `
 }
 
 export const RESOURCES: ResourceDef[] = [
   { uri: 'sitebuilder://guide/instructions', name: 'instructions', title: 'The server instructions in full', description: 'The same text as the MCP instructions, for clients that shorten them.', mimeType: 'text/markdown', text: () => SERVER_INSTRUCTIONS },
-  { uri: 'sitebuilder://guide/design', name: 'design', title: 'How to design a site', description: 'Shape, hosted fonts, the layouts that exist, class hooks and CSS limits. Suggestions, not rules.', mimeType: 'text/markdown', text: designGuide },
+  { uri: 'sitebuilder://guide/design', name: 'design', title: 'How to design a site', description: 'Shape, hosted fonts, an uploaded WOFF2, the layouts that exist, class hooks and CSS limits. Suggestions, not rules.', mimeType: 'text/markdown', text: designGuide },
   { uri: 'sitebuilder://guide/overview', name: 'overview', title: 'Overview: how this works (read first)', description: 'The loop, the ground rules and the words used. Read once at the start.', mimeType: 'text/markdown', text: overviewGuide },
   { uri: 'sitebuilder://guide/tools', name: 'tools', title: 'Which tool for which job', description: 'Every tool in one line, and the usual order of calls.', mimeType: 'text/markdown', text: toolsGuide },
   { uri: 'sitebuilder://guide/rules', name: 'rules', title: 'Permissions, deny rules and good practice', description: 'You act as the token owner. What can narrow that, and the good-practice suggestions.', mimeType: 'text/markdown', text: rulesGuide },
