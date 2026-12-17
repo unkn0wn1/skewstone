@@ -1317,17 +1317,17 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/set-tile`.
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
 | `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `featured` | boolean | no | True shows this sub-item as a photo tile in the mega menu. False removes that flag. Leave out to keep it. At most 5 tiles per menu item. |
-| `image` | any | no | The tile photo: { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. Alt text is required unless decorative is true. |
+| `image` | any | no | The tile photo: { "media_id" } when the library photo already has alt text or is decorative, or { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. A photo with no alt text, and not decorative, is refused. Alt text you set here is kept; otherwise the library alt text is used. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Set or clear a photo tile on a mega-menu sub-item. Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header's menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id plus alt text, unless decorative is true. null image removes the photo. False featured removes the flag.
+Set or clear a photo tile on a mega-menu sub-item. Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header's menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id. Leave alt out when that photo already has alt text or is decorative. Set alt to keep a different description for this tile, or set decorative. null image removes the photo. False featured removes the flag.
 Use when: The person wants a photo tile in the mega menu, or wants one taken down.
 Not when: The header is not mega, or this is not the header's menu. Adding, removing or renaming the item itself.
-First: get_site_part for the header (style and menu) and for the sub-item id. list_media for a real media id. Alt text must describe the photo, unless it is decorative.
+First: get_site_part for the header (style and menu) and for the sub-item id. list_media for a real media id. A photo with no alt text, and not decorative, needs alt here or set_alt_text first.
 Effect: Sets the tile. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.
@@ -1454,7 +1454,7 @@ Group: content. Kind: read. REST: `GET /agent/v1/media`.
 ### Description sent to the AI
 
 ```text
-List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.
+List photos, videos, documents and fonts in the media library, newest first. Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. A section can name a photo with { media } alone when that photo already has alt text or is decorative; a section that sets its own alt keeps it. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.
 Use when: You need a photo for a section. You want to check a photo is already in the library before importing it. The person wants to see what is in the media bin.
 Not when: You need the photos on one page: get_page shows them in its sections. You need crops or which pages use one file: get_media.
 Effect: Nothing changes. Safe to call at any time.
@@ -1500,7 +1500,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/imports`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `url` | string (max 2048 chars) | no | The public https:// address of the image FILE itself (ends in .jpg, .png, .webp, .avif or similar), not the page it appears on. JPEG, PNG, WebP, AVIF or SVG, up to 25 MB. |
-| `alt` | string (max 250 chars) | no | What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. |
+| `alt` | string (max 250 chars) | no | What the photo shows. Send it now, or add it later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. |
 | `decorative` | boolean | no | True if the photo adds nothing for someone who cannot see it (a pattern, a texture). Then no alt text is needed. |
 | `filename` | string (max 120 chars) | no | A file name to show in the library. Default: the last part of the address. |
 | `focal` | object | no | Point to keep in view when the photo is cropped to fit (the subject), in percent from the top-left. |
@@ -1510,7 +1510,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/imports`.
 ### Description sent to the AI
 
 ```text
-Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.
+Import photos into the media library from public addresses, one or up to 25 per call (runs in the background). Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. A focal point is optional and stays on the photo. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.
 Use when: The person gave you addresses of photos to use.
 Not when: It is already in the library: list_media. Nobody gave you the photo: do not import photos you have no right to use. It is a video.
 First: Make sure the person has the right to use the photo.
@@ -1537,10 +1537,10 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/uploads`.
 ### Description sent to the AI
 
 ```text
-Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. A photo is at most 25 MB. A video is at most the site video limit (default 50 MB, at most 500 MB). A document or font is at most the site document limit (default 25 MB, at most 100 MB). The library and a token use these same limits. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A file already there comes back as that one. A bad file fails on its own.
+Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library. Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. A photo is at most 25 MB. A video is at most the site video limit (default 50 MB, at most 500 MB). A document or font is at most the site document limit (default 25 MB, at most 100 MB). The library and a token use these same limits. Alt text can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. A file already there comes back as that one. A bad file fails on its own.
 Use when: The person gave you photo, video, document or font files, not web addresses.
 Not when: The photo is at a public address: import_media. It is already in the library: list_media. The file is over its kind limit: send a smaller file, or raise the site video or document limit.
-First: Make sure the person has the right to use the files. Alt text for a photo can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Documents, video and fonts do not need alt text.
+First: Make sure the person has the right to use the files. Alt text for a photo can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. Documents, video and fonts do not need alt text.
 Effect: DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file.
 Who: Draft tokens. No rule needed; a photo goes live only on a published page.
 Returns: `uploaded`, `failed`, `results[]` (each `filename`, `status` done or failed, `duplicate`, `media` as in list_media, or `error`) and `next_steps`.
@@ -1618,7 +1618,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/media/{media_id}/alt`.
 ### Description sent to the AI
 
 ```text
-Set the alt text of a photo in the library (or mark it decorative). Changes the alt text stored on the photo. Alt text is shared: every page that uses the photo uses it. A photo without alt text (and not decorative) blocks publishing.
+Set the alt text of a photo in the library (or mark it decorative). Changes the alt text stored on the photo. Alt text is shared: a section that does not set its own uses this text, and a section that sets its own keeps that. A photo with neither, and not marked decorative, blocks publishing.
 Use when: A check says a photo has no alt text. The alt text is wrong or empty.
 Not when: You cannot see the photo and nobody told you what it shows: ask the person rather than guess.
 First: list_media or get_page, for the media_id.
@@ -4678,7 +4678,7 @@ GOAL: a set of draft pages (and menu entries) that the person can look over toge
 2b. LOOK. Read design on the get_site reply, and read sitebuilder://guide/design. If the site still has the default look, propose one in the plan you are about to write: colours, fonts and shape. For each page, choose a Hero layout that fits (cover for a campaign or the home page, split for a service or an about page, text for a short inner page). Do not open every page with a photo hero. Do not use the same section with the same layout twice in a row.
 3. PLAN FIRST. Write a short plan for the person: each page with its title, page type, address, the sections it will have, and whether it goes in the menu (and under what). Ask the person to confirm or change it. Do not build until they say yes. If you do not know a value, ask the person. Do not guess.
 4. Use ONLY facts, wording and links the person gave you or that are already on the site. Do not invent people, figures, quotes, addresses or phone numbers. Where something is missing, write a short honest page and list what is missing in your reply. Never fill gaps with plausible-sounding text.
-5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media, then get_media_import every few seconds until "done", and put its use_in_props value in the section image field. Alt text can be sent on import_media or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
+5. PHOTOS: use list_media for photos already in the library. For a photo the person gives you by address, call import_media, then get_media_import every few seconds until "done". Put { "media": "<id>" } in the section image field when that photo already has alt text or is decorative. Copy use_in_props when you want the section to keep its own alt text. A section that sets its own alt keeps it. A photo with no alt text, and not decorative, still blocks publishing. Only import photos the person gave you or has the right to use. The library needs no approval; a photo goes live only with a published page. The focal point stays on the photo (set_media_focal_point). approve_media_crop stores a crop rectangle. suggest_media_alt and suggest_media_alt_batch only propose alt text; set_alt_text saves it.
 5b. FOOTER: if the person gives new contact details, social links, a charity number, a tagline, a layout ("simple" or "columns") or wants a dark or light footer, use set_footer with the SAME change_id. Copy their words exactly. links_menu_key and legal_menu_key must be menus that already exist. null or "" clears one.
 5b2. HEADER: if the person asks for a Donate or Give button, the small utility link, a see-through header, a different header style, a dark or light header, or a heart on the button, use set_header with the SAME change_id. Copy their words. button adds or replaces the button (null removes it); null utility removes the small link; icon "heart" or null only changes the heart.
 5c. If the person wants a donation or sign-up form somewhere: list_embeds for ones already registered, or create_embed when your owner may manage embeds, then put that id in a DonationEmbed or Embed section.
@@ -4800,7 +4800,7 @@ GOAL: {what}
 
 MENU
 1. get_site_part with kind "menu" (and "key" if the site has several menus). Note item_ids and labels.
-2. remove_menu_item (item_id or label; remove_children: true if it has sub-items), add_menu_item (label plus url or page_id; parent_item_id to nest), rename_menu_item (new_label). Pass the first call's change_id to the others to batch them. These keep any photo (image) and featured flag already on a sub-item. set_menu_item_tile sets or clears that photo and featured flag. It only works on a sub-item, and only when the draft header style is mega and the menu is the header's menu. At most 5 featured tiles per item. image is a library media id plus alt, unless decorative is true.
+2. remove_menu_item (item_id or label; remove_children: true if it has sub-items), add_menu_item (label plus url or page_id; parent_item_id to nest), rename_menu_item (new_label). Pass the first call's change_id to the others to batch them. These keep any photo (image) and featured flag already on a sub-item. set_menu_item_tile sets or clears that photo and featured flag. It only works on a sub-item, and only when the draft header style is mega and the menu is the header's menu. At most 5 featured tiles per item. image is a library media id. Leave alt out when the photo already has alt text or is decorative. Set alt to keep a different description for this tile.
 3. If a label matches two items you get a list of ids: use item_id.
 4. Menus show on every page. To remove every link to an address (menus included) prefer sitebuilder://recipe/take-a-link-down.
 

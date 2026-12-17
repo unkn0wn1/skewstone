@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { auditEvents, jobs, reviews } from '../server/db/schema'
+import { auditEvents, jobs, media, reviews } from '../server/db/schema'
 import { AppError } from '../server/services/errors'
 import { runJobsOnce } from '../server/services/jobs'
 import { applyPageOps, createPage, getPage } from '../server/services/pages'
@@ -104,6 +104,7 @@ describe('publish is the last gate', () => {
     const { page, revision, heroId } = campaign(s)
     const e = await expectErr(() => publishPage(s.ctx, s.admin2, page.id), 'validation_failed')
     expect(e.fields?.map((f) => f.message).join(' ')).toMatch(/needs a "DonationEmbed"/)
+    s.ctx.db.update(media).set({ alt: null }).where(eq(media.id, IMG.media)).run()
     applyPageOps(s.ctx, s.editor, page.id, revision, [
       { op: 'add_block', block: { type: 'DonationEmbed', props: { embed: EMB } } },
       { op: 'update_props', blockId: heroId, props: { image: { media: IMG.media } } },

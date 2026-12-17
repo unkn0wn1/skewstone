@@ -26,3 +26,7 @@ There is no approver queue. Whoever may edit a thing may publish it. That rule l
 
 - A check that nginx serves a release, and that renditions are not generated on a page read, belongs on this record.
 - A check that requires a Vite compile does not.
+
+## Update, 17 December 2026
+
+A section image that does not set its own alt text uses the alt text and decorative flag stored on the library photo. The check (`checksFor`) and the renderer do that when the page is read. The stored ref is left as written, so a later change to the library alt text is what the next publish shows. A section that sets its own alt text keeps it. The focal point stays on the library photo. A photo with no alt text, and not marked decorative, still cannot publish.

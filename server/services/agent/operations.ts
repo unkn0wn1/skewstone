@@ -1029,10 +1029,10 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.setMenuItemTile(ctx, agent, input),
     doc: {
       summary: 'Set or clear a photo tile on a mega-menu sub-item.',
-      what: 'Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header\'s menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id plus alt text, unless decorative is true. null image removes the photo. False featured removes the flag.',
+      what: 'Sets the featured flag and the photo on one sub-item. Only the fields you give change. It works only when the draft header style is mega and menu_key is that header\'s menu; otherwise nothing is written. At most 5 featured tiles on one item. The photo is a library media id. Leave alt out when that photo already has alt text or is decorative. Set alt to keep a different description for this tile, or set decorative. null image removes the photo. False featured removes the flag.',
       useWhen: ['The person wants a photo tile in the mega menu, or wants one taken down.'],
       dontUseWhen: ['The header is not mega, or this is not the header\'s menu.', 'Adding, removing or renaming the item itself.'],
-      before: ['get_site_part for the header (style and menu) and for the sub-item id.', 'list_media for a real media id. Alt text must describe the photo, unless it is decorative.'],
+      before: ['get_site_part for the header (style and menu) and for the sub-item id.', 'list_media for a real media id. A photo with no alt text, and not decorative, needs alt here or set_alt_text first.'],
       effect: DRAFT_EFFECT('Sets the tile.'),
       returns: `${CHANGE_RETURNS} \`result.menu_now\`.`,
       example: { input: { item_id: 'b_tile0001', featured: true, image: { media_id: 'med_01K', alt: 'A row of kennels in the rescue yard.' }, reason: 'The owner asked for a photo tile on Kennel in the mega menu.' }, note: 'Feature one sub-item with a photo.' },
@@ -1116,7 +1116,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => M.listMediaFor(ctx, agent.actor, input),
     doc: {
       summary: 'List photos, videos, documents and fonts in the media library, newest first.',
-      what: 'Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.',
+      what: 'Lists the library: id, file name, alt text, size and whether renditions are ready, plus use_in_props. A photo uses { media, alt }. A video uses { media }. A document or font uses { href } for a link. A section can name a photo with { media } alone when that photo already has alt text or is decorative; a section that sets its own alt keeps it. Pass deleted: true to list the media bin instead (needs media.delete); restore with undo_change on the delete.',
       useWhen: ['You need a photo for a section.', 'You want to check a photo is already in the library before importing it.', 'The person wants to see what is in the media bin.'],
       dontUseWhen: ['You need the photos on one page: get_page shows them in its sections.', 'You need crops or which pages use one file: get_media.'],
       before: [],
@@ -1159,7 +1159,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => definedOperation('import_media')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Import photos into the media library from public addresses, one or up to 25 per call (runs in the background).',
-      what: 'Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A focal point is optional. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.',
+      what: 'Checks each address and queues a background import, returning import ids at once. The server fetches the file (public https only, up to 25 MB, JPEG, PNG, WebP, AVIF or SVG), checks it is an image, strips hidden data such as GPS, and adds it. Alt text can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. A focal point is optional and stays on the photo. A photo already in the library comes back instead of a copy. A reused photo that already has alt text, or is decorative, keeps it.',
       useWhen: ['The person gave you addresses of photos to use.'],
       dontUseWhen: ['It is already in the library: list_media.', 'Nobody gave you the photo: do not import photos you have no right to use.', 'It is a video.'],
       before: ['Make sure the person has the right to use the photo.'],
@@ -1181,10 +1181,10 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => definedOperation('upload_media')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Upload photos, video, documents or a WOFF2 (base64). Each file is limited by its kind, the same limits as the library.',
-      what: 'Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. A photo is at most 25 MB. A video is at most the site video limit (default 50 MB, at most 500 MB). A document or font is at most the site document limit (default 25 MB, at most 100 MB). The library and a token use these same limits. Alt text can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. A file already there comes back as that one. A bad file fails on its own.',
+      what: 'Adds each file to the library. Photos, prepared video (mp4 or webm), documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv, txt) and WOFF2 fonts are accepted; the type is checked from the bytes. A photo is at most 25 MB. A video is at most the site video limit (default 50 MB, at most 500 MB). A document or font is at most the site document limit (default 25 MB, at most 100 MB). The library and a token use these same limits. Alt text can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. A file already there comes back as that one. A bad file fails on its own.',
       useWhen: ['The person gave you photo, video, document or font files, not web addresses.'],
       dontUseWhen: ['The photo is at a public address: import_media.', 'It is already in the library: list_media.', 'The file is over its kind limit: send a smaller file, or raise the site video or document limit.'],
-      before: ['Make sure the person has the right to use the files.', 'Alt text for a photo can be sent now or added later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it. Documents, video and fonts do not need alt text.'],
+      before: ['Make sure the person has the right to use the files.', 'Alt text for a photo can be sent now or added later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt. Documents, video and fonts do not need alt text.'],
       effect: 'DRAFT tokens, no rule or approval. Library only: nothing goes live until a published page uses the file.',
       returns: '`uploaded`, `failed`, `results[]` (each `filename`, `status` done or failed, `duplicate`, `media` as in list_media, or `error`) and `next_steps`.',
       errors: { validation_failed: 'Bad base64. Nothing was uploaded. A file over its kind limit fails on its own.' },
@@ -1242,7 +1242,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => definedOperation('set_alt_text')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Set the alt text of a photo in the library (or mark it decorative).',
-      what: 'Changes the alt text stored on the photo. Alt text is shared: every page that uses the photo uses it. A photo without alt text (and not decorative) blocks publishing.',
+      what: 'Changes the alt text stored on the photo. Alt text is shared: a section that does not set its own uses this text, and a section that sets its own keeps that. A photo with neither, and not marked decorative, blocks publishing.',
       useWhen: ['A check says a photo has no alt text.', 'The alt text is wrong or empty.'],
       dontUseWhen: ['You cannot see the photo and nobody told you what it shows: ask the person rather than guess.'],
       before: ['list_media or get_page, for the media_id.'],

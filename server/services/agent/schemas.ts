@@ -601,7 +601,7 @@ export const setMenuItemTileInput = z
         z.null(),
       ])
       .optional()
-      .meta({ description: 'The tile photo: { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. Alt text is required unless decorative is true.' }),
+      .meta({ description: 'The tile photo: { "media_id" } when the library photo already has alt text or is decorative, or { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. A photo with no alt text, and not decorative, is refused. Alt text you set here is kept; otherwise the library alt text is used.' }),
     change_id: changeId,
     reason,
   })
@@ -610,9 +610,9 @@ export const setMenuItemTileInput = z
   .refine((v) => v.featured !== undefined || v.image !== undefined, { message: 'Give featured or image.' })
 
 /** Alt text inside a list of files: the full guidance is on the single-photo field. */
-const itemAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.' })
-const importAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.', examples: ['A brown street dog with a bandaged leg resting on a blanket.'] })
-const uploadAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A photo without alt text (and not decorative) blocks publishing a page that uses it.' })
+const itemAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt.' })
+const importAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt.', examples: ['A brown street dog with a bandaged leg resting on a blanket.'] })
+const uploadAlt = z.string().trim().min(1).max(250).meta({ description: 'What the photo shows. Send it now, or add it later with set_alt_text. A page that uses the photo is blocked when the photo has no alt text and is not decorative, unless that use sets its own alt.' })
 const itemDecorative = z.boolean().optional()
 const focalPoint = z
   .object({

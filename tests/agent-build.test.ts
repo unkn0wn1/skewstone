@@ -1,5 +1,7 @@
 // Phase 5: build several pages (and menu entries) in one change.
 import { describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { media } from '../server/db/schema'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { PUBLISH_ALL, code, drain, world, type World, callOperation } from './agent-helpers'
 import { IMG } from './helpers'
@@ -189,6 +191,7 @@ describe('publishing a whole change', () => {
     const w = await world()
     const r = call(w, 'create_pages', { pages: ABOUT, reason: REASON })
     const about = call(w, 'get_page', { path: '/about-us' }).page
+    w.ctx.db.update(media).set({ alt: null }).where(eq(media.id, IMG.media)).run()
     applyPageOps(w.ctx, w.admin, about.page_id, getPage(w.ctx, about.page_id).revision, [
       { op: 'add_block', block: { type: 'Hero', props: { heading: 'No alt text', image: { media: IMG.media } } } },
     ])

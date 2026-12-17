@@ -121,7 +121,7 @@ A token's rules can only **narrow** it. There are no publish rules, no review ou
 | `edit_header` | `set_header` | The small header link, whether the header is see-through over the hero, and the heart on the existing Donate button. Not that button's words or target, and not colours or the logo. |
 | `undo_change` | `undo_change` | Undo a change the token made. |
 
-`list_media`, `import_media`, `get_media_import` and `set_alt_text` need no rule: the media library is open to any token with draft access (decided 21 Nov 2026). A photo is only live once a published page uses it. Imports run in the background: `import_media` returns an `import_id`, and `get_media_import` says when it is done.
+`list_media`, `import_media`, `get_media_import` and `set_alt_text` need no rule: the media library is open to any token with draft access (decided 21 Nov 2026). A photo is only live once a published page uses it. Imports run in the background: `import_media` returns an `import_id`, and `get_media_import` says when it is done. A section image can be `{ "media": "med_…" }` when that library photo already has alt text or is decorative. The publish check and the renderer use that library text. A use that sets its own alt keeps it. A photo with neither still blocks publishing. The focal point stays on the photo.
 
 **How a call is decided**, in this order (`shared/agent/rules.ts`):
 

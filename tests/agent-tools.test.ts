@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { media } from '../server/db/schema'
 import { AppError } from '../server/services/errors'
 import { applyPageOps, createPage, getPage, readDoc, requirePage, restoreVersion } from '../server/services/pages'
 import { authenticateAgent } from '../server/services/agent/tokens'
@@ -355,6 +357,8 @@ describe('sections, details, pages, menus and banner', () => {
     // A video is not a photo: refused, and the tile is left as it was.
     expect(await message(() => call(w, 'set_menu_item_tile', { item_id: 'b_tile0002', featured: true, image: { media_id: 'med_00000000000000000000000002', decorative: true }, change_id: set.change.id, reason: REASON }))).toMatch(/photo, not a video/)
     expect(call(w, 'get_site_part', { kind: 'menu' }).document.items[0].children[1]).toEqual(expect.not.objectContaining({ image: expect.anything() }))
+    const inherited = call(w, 'set_menu_item_tile', { item_id: 'b_tile0002', image: { media_id: IMG.media }, change_id: set.change.id, reason: REASON })
+    expect(inherited.result.menu_now[0].children[1].image).toEqual({ media: IMG.media })
 
     const full = await world()
     const part = requireSitePart(full.ctx, full.menuId)
@@ -382,7 +386,8 @@ describe('sections, details, pages, menus and banner', () => {
     expect(await message(() => call(plain, 'set_menu_item_tile', { menu_key: 'main', item_id: 'b_tile0001', featured: true, reason: REASON }))).toMatch(/"primary"/)
     restyle(plain, plainId, 'mega', 'main')
     expect(await message(() => call(plain, 'set_menu_item_tile', { label: 'Home', featured: true, reason: REASON }))).toMatch(/top-level/)
-    expect(await message(() => call(plain, 'set_menu_item_tile', { item_id: 'b_tile0001', image: { media_id: IMG.media }, reason: REASON }))).toMatch(/validation_failed/)
+    plain.ctx.db.update(media).set({ alt: null, decorative: false }).where(eq(media.id, IMG.media)).run()
+    expect(await message(() => call(plain, 'set_menu_item_tile', { item_id: 'b_tile0001', image: { media_id: IMG.media }, reason: REASON }))).toMatch(/alt text/)
     expect(await message(() => call(plain, 'set_menu_item_tile', { item_id: 'b_tile0001', image: { media_id: 'med_0000000000000000000000000Z', alt: 'Missing' }, reason: REASON }))).toMatch(/not_found/)
     expect(call(plain, 'get_site_part', { kind: 'menu' }).document).toEqual(plainBefore)
     expect(call(plain, 'list_changes', {}).changes).toHaveLength(0)

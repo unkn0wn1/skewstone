@@ -9,6 +9,7 @@ import { eachBlock } from './blocks/walk'
 import { checkTemplateRules, type TemplateRules } from './templates'
 import { cssCautionWarnings } from './css/cautions'
 import { DEFAULT_CHECK_LEVELS, type CheckLevel, type CheckLevels } from './choices'
+import { imageHasAlt, type ImageAltSource } from './image-ref'
 
 export interface CheckResult {
   blocking: FieldIssue[]
@@ -52,8 +53,10 @@ function textOf(node: RtNode): string {
 /**
  * Checks before publishing. Each owner-choosable check goes to blocking, warnings or nowhere by its level
  * (Settings › Choices, shared/choices.ts). Blocking issues can still be published anyway with a reason.
+ * `library` is the alt text and decorative flag of photos the page names. A placement with no alt of its
+ * own uses those. Without a library, only the alt text stored on the placement counts.
  */
-export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: TemplateRules | null, levels: CheckLevels = DEFAULT_CHECK_LEVELS): CheckResult {
+export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: TemplateRules | null, levels: CheckLevels = DEFAULT_CHECK_LEVELS, library?: ReadonlyMap<string, ImageAltSource>): CheckResult {
   const blocking: FieldIssue[] = []
   const warnings: FieldIssue[] = []
   const add = (level: CheckLevel, issue: FieldIssue) => {
@@ -82,7 +85,7 @@ export function runChecks(doc: PageDoc, registry: BlockRegistry, rules: Template
     }
 
     walk(props, base, (value, path) => {
-      if (isImageRef(value) && !value.decorative && !(value.alt && value.alt.trim())) {
+      if (isImageRef(value) && !imageHasAlt(value, library?.get(value.media))) {
         add(levels.altText, { path, message: 'This photo needs a short description (alt text), or mark it as decorative.' })
       }
       if (typeof value === 'string' && looksLikePlaceholder(value)) {

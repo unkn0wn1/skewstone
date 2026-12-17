@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { agentCalls, agentTokens, auditEvents, reviews } from '../server/db/schema'
+import { agentCalls, agentTokens, auditEvents, media, reviews } from '../server/db/schema'
 import { ERROR_CATALOG } from '../server/services/agent/operations'
 import * as G from '../server/services/agent/gateway'
 import { tokenById } from '../server/services/agent/token-store'
@@ -150,6 +150,7 @@ describe('draft first, then live as the person the token acts for', () => {
 
   it('does not publish a change whose pages fail the submission checks', async () => {
     const w = await world(PUBLISH_ALL)
+    w.ctx.db.update(media).set({ alt: null }).where(eq(media.id, IMG.media)).run()
     const r = call(w, 'edit_component', { page_id: w.pageId, block_id: readDoc(w.ctx, requirePage(w.ctx, w.pageId).draftVersionId!).blocks.find((b) => b.type === 'Hero')!.id, props: { image: { media: IMG.media } }, reason: REASON })
     expect(r.problems_to_fix.length).toBeGreaterThan(0)
     expect(await code(() => call(w, 'publish_change', { change_id: r.change.id }))).toBe('validation_failed')

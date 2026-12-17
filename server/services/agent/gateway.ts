@@ -4,6 +4,7 @@ import { readComponentCss, readComponentDefaults, withComponentDefaults } from '
 import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { ACTION_LABELS, type AgentAction } from '../../../shared/agent/rules'
+import { imageHasAlt } from '../../../shared/image-ref'
 import {
   domainOfHref,
   findLinks,
@@ -1106,10 +1107,10 @@ export function setMenuItemTile(ctx: ServiceCtx, agent: SignedInAgent, input: In
     if (input.image !== undefined) {
       if (input.image === null) delete child.image
       else {
-        if (!input.image.decorative && !input.image.alt) throw new AppError('validation_failed', 'Give alt text (what the photo shows, for people who cannot see it), or set decorative: true if it adds nothing.', [{ path: 'image.alt', message: 'Required unless decorative.' }])
         const row = getMedia(ctx, input.image.media_id).media
         if (row.kind === 'video') throw new AppError('validation_failed', 'A menu tile needs a photo, not a video. Use list_media with kind "image" to find one. Nothing was changed.', [{ path: 'image.media_id', message: 'Not a photo.' }])
         if (row.kind === 'document' || row.kind === 'font') throw new AppError('validation_failed', 'A menu tile needs a photo, not a file. Use list_media with kind "image" to find one. Nothing was changed.', [{ path: 'image.media_id', message: 'Not a photo.' }])
+        if (!imageHasAlt(input.image, row)) throw new AppError('validation_failed', 'Give alt text (what the photo shows, for people who cannot see it), or set decorative: true if it adds nothing.', [{ path: 'image.alt', message: 'Required unless decorative.' }])
         child.image = { media: row.id, ...(input.image.alt ? { alt: input.image.alt } : {}), ...(input.image.decorative ? { decorative: true } : {}) }
       }
     }

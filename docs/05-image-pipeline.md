@@ -30,7 +30,7 @@ The renderer outputs a full responsive image, so the browser picks the right fil
 - `width` and `height` are always set, so there is no layout shift.
 - `sizes` comes from the block definition (a full-width hero is `100vw`, a card in a three-column grid is roughly `33vw`).
 - The first large image on a page (usually the hero) is `fetchpriority="high"` and not lazy-loaded. Everything else is lazy.
-- Alt text is required unless the image is marked as decorative.
+- Alt text is required unless the image is marked as decorative. Both live on the library photo. A section, a plugin image prop or a menu tile can name the photo by id. That use takes the library alt text and decorative flag. A use that sets its own alt text keeps it. The focal point stays on the photo. A photo with no alt text, and not marked decorative, still blocks publishing a page that uses it.
 
 Renditions are made **at upload time** by a background job using sharp, so publishing never waits for image work ([ADR 0013](decisions/0013-renditions-at-upload.md)). Media lives in one shared, append-only folder outside the release folders, so every kept release can still find its images ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
