@@ -190,7 +190,7 @@ Full schemas are loaded on request. `load_tools` takes `names` (1 to 8 tools thi
 
 With a signed-in token, `tools/list` is role- and deny-filtered with the same `canCallOperation` predicate as `list_ops` / `load_tools` (12 Dec 2026). A group-hidden tool can still be named via `call_tool` or a direct call; invoke re-checks access, deny rules and rate limits. REST and the OpenAPI file still document every tool.
 
-**Self-check (11 Dec 2026):** `run_checks` and `preview_screenshot` are registry ops (content group). After a draft edit, pass `change_id` to get findings and a photograph of the draft HTML. The builder chat uses the same ops through `invoke()` (no chat-only copies).
+**Self-check (11 Dec 2026):** `run_checks` and `preview_screenshot` are registry ops (content group). After a draft edit, pass `change_id` to get findings and a photograph of the draft HTML. The photograph includes that site's photos and uploaded fonts. The builder chat uses the same ops through `invoke()` (no chat-only copies). A brand task photographs the home page with the unpublished brand, so a `customCss` change can be checked before `publish_brand`.
 
 ### What the AI is told
 
