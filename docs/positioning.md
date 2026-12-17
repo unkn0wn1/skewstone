@@ -41,7 +41,7 @@ Sections, layouts, pages, brand, and features such as forms and donations. A con
 
 New section types, plugins, site CSS, and new kits. Checks hold the work to accessibility, speed, security and validity.
 
-**Today.** A plugin is a manifest, logic-less templates, CSS and optional same-origin scripts. The server does not run the package ([docs/plugins.md](plugins.md), [ADR 0020](decisions/0020-plugins.md)). An editor, or their token, can `scaffold_plugin`, `validate_plugin` and `install_plugin`. Unsigned is trust `self`. Scripts wait for `trust_scripts`. Plugin CSS is scoped and capped at 8 KiB (`shared/plugins/limits.ts`). The agent install accepts at most 32 text files and 512 KiB. A new kit is a file under `shared/kits/`, checked by `tests/kits/site-kits.test.ts`: schema, `validatePageDoc`, brand contrast, header, footer, and the page CSS cap. Site CSS is brand `customCss`, 32,768 bytes.
+**Today.** A plugin is a manifest, logic-less templates, CSS and optional same-origin scripts. The server does not run the package ([docs/plugins.md](plugins.md), [ADR 0020](decisions/0020-plugins.md)). An editor, or their token, can `scaffold_plugin`, `validate_plugin` and `install_plugin`. Unsigned is trust `self`. Scripts wait for `trust_scripts`. Plugin CSS is scoped and capped at 32 KiB (`shared/plugins/limits.ts`). The agent install accepts at most 32 text files and 512 KiB. A new kit is a file under `shared/kits/`, checked by `tests/kits/site-kits.test.ts`: schema, `validatePageDoc`, brand contrast, header, footer, and the page CSS cap. Site CSS is brand `customCss`, 131,072 bytes.
 
 **Missing.** No kit without a release, no private kit, no signed sharing. A template cannot carry a script, a style attribute or an event handler. `fetch_url` is a never-tool (`shared/ai-tasks.ts`: `run_code`, `fetch_url`, `send_email`, `write_html`), for a person as well as the assistant ([docs/12-ai-harness.md](12-ai-harness.md)).
 
@@ -77,10 +77,10 @@ Author CSS, checked on save and again at render (`shared/css/sanitize.ts`):
 
 | Surface | Where | Cap | Scope |
 | --- | --- | --- | --- |
-| Site | `customCss` on the brand, `edit_brand` then `publish_brand` | 32,768 bytes | Not prefixed. `@layer`, `@scope`, `@page`, and `@font-face` only for an uploaded `.woff2` |
-| One type | `set_component_style` | 4,096 per type, 8,192 on a page | `[data-sb-type]` |
-| One plugin | `set_plugin_css` | 8,192 | That plugin's blocks |
-| One section | `set_block_css` | 8,192 | Prefixed with the section id at render |
+| Site | `customCss` on the brand, `edit_brand` then `publish_brand` | 131,072 bytes | Not prefixed. `@layer`, `@scope`, `@page`, and `@font-face` only for an uploaded `.woff2` |
+| One type | `set_component_style` | 16,384 per type, 32,768 on a page | `[data-sb-type]` |
+| One plugin | `set_plugin_css` | 32,768 | That plugin's blocks |
+| One section | `set_block_css` | 32,768 | Prefixed with the section id at render |
 
 `MAX_RULES` (1,000) applies. Specificity does not. `@import`, `javascript:`, `expression()` and `</style>` are refused everywhere. Section, type and plugin CSS cannot use `@font-face` or `@layer`. Section CSS follows `page.edit` (publisher and up). Brand CSS follows `brand.edit` (editor and up): [ADR 0019](decisions/0019-custom-css.md) as amended by ADR 0005. [ADR 0027](decisions/0027-liquid-glass-per-site.md) still says the sanitiser rejects `@layer`. Site CSS may use it. The code wins.
 

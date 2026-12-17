@@ -7,6 +7,7 @@ import { sanitizeCss } from '../shared/css/sanitize'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, hostedFontFaceCss, type HostedFontKey } from '../shared/fonts'
 import { GLASS_PLUGIN_STEP_ASIDE_CSS as GLASS_PLUGIN_CSS, GLASS_STEP_ASIDE_CSS, isGlassType } from '../shared/glass'
 import { emptyPageDoc, type PageDoc } from '../shared/page'
+import { PLUGIN_CSS_MAX_BYTES } from '../shared/plugins/limits'
 import { compileTemplate } from '../shared/plugins/template'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { defaultSitePartDoc, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '../shared/site-parts'
@@ -128,8 +129,13 @@ describe('theme budget', () => {
     expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
     expect(Buffer.byteLength(GALLERY_LAYOUT_CSS, 'utf8')).toBe(323)
     expect(GALLERY_LAYOUT_CSS_MAX_BYTES).toBe(323)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(27992)
-    expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(8192)
+    expect(SITE_CSS_MAX_BYTES).toBe(131_072)
+    expect(SECTION_CSS_MAX_BYTES).toBe(32_768)
+    expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(32_768)
+    expect(PLUGIN_CSS_MAX_BYTES).toBe(PLUGIN_CSS_PAGE_MAX_BYTES)
+    expect(COMPONENT_CSS_MAX_BYTES).toBe(16_384)
+    expect(COMPONENT_CSS_PAGE_MAX_BYTES).toBe(32_768)
+    expect(BLOCK_CSS_MAX_BYTES).toBe(131_072)
     const shell = Buffer.byteLength(
       THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
       'utf8',
@@ -207,7 +213,7 @@ describe('theme budget', () => {
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(124915)
+    expect(STYLE_MAX_BYTES).toBe(400_027)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
