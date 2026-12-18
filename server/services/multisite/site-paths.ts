@@ -1,9 +1,9 @@
 // Multisite stage 1 (ADR 0025, ADR 0021 "Disk layout"): where a site's database, media and published files live.
 //
-// The only place that turns a site into paths. `legacy` is today's single install: the database file the server was
-// started with, and the media and site-root env overrides, exactly as before, so site #1 never moves. `v2` is the
-// layout for new sites: <data>/sites/<site-id>/{site.db,media,releases…}. The site id is opaque and checked here so
-// it can never climb out of the data root. Pure: no file is touched.
+// The only place that turns a site into paths. `legacy` is the pre-move install: the database file the process was
+// pointed at, plus the media and site-root env overrides. After the move, that site is `v2` like every other:
+// <data>/sites/<site-id>/{site.db,media,releases…}. The site id is opaque and checked here so it can never climb out
+// of the data root. Pure: no file is touched.
 import { dirname, join } from 'node:path'
 import type { ServiceCtx } from '../context'
 import { demoMode } from '../demo-mode'
@@ -34,10 +34,12 @@ export function legacySitePaths(dbFile: string, env: PathEnv = process.env): Sit
 }
 
 let openedDbFile = ':memory:'
+let openedPaths: SitePaths | null = null
 
 /** The database file the process opened (server/utils/state setDbHandle). Before that, `:memory:`. */
-export function setOpenedDbFile(dbFile: string): void {
+export function setOpenedDbFile(dbFile: string, paths?: SitePaths): void {
   openedDbFile = dbFile
+  openedPaths = paths ?? null
 }
 
 /**
@@ -50,7 +52,7 @@ export function mediaDirOf(ctx?: Pick<ServiceCtx, 'paths'>): string {
   const sandbox = currentSandbox()
   if (sandbox) return sandbox.mediaPath
   if (demoMode()) throw new AppError('not_set_up', 'Demo mode has no process-wide media directory.')
-  return legacySitePaths(openedDbFile).media
+  return (openedPaths ?? legacySitePaths(openedDbFile)).media
 }
 
 const SITE_ID = /^site_[A-Za-z0-9]{6,64}$/

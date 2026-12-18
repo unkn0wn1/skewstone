@@ -8,9 +8,10 @@
 // Legacy sites (site #1) are left out by default: they keep the existing PUBLIC_HOST server block in
 // deploy/nginx.conf.template until stage 8. Nothing here is wired into the shipped nginx config yet; an install opts in
 // by including the generated file. Pure: the caller writes the text (writeEdgeConfig does it atomically).
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
+import { renderPublicSiteConf, type PublicSiteConf } from './public-site-conf'
 import { isSafeSiteId } from './site-paths'
 
 export interface EdgeOptions {
@@ -174,4 +175,21 @@ export function writeEdgeConfig(install: Database.Database, dir: string, opts: E
   writeFileSync(tmp, text)
   renameSync(tmp, path)
   return true
+}
+
+export { renderPublicSiteConf, type PublicSiteConf }
+
+/**
+ * Stage `public-site.conf` as a temp file. The caller renames it into place only after `storage_ref` flips,
+ * so a crash between the two leaves the previous include and the next start finishes the rename.
+ * Unchanged text is left where it is.
+ */
+export function stagePublicSiteInclude(dir: string, opts: PublicSiteConf): { tmp: string; final: string; unchanged: boolean } {
+  mkdirSync(dir, { recursive: true })
+  const text = renderPublicSiteConf(opts)
+  const final = join(dir, 'public-site.conf')
+  if (existsSync(final) && readFileSync(final, 'utf8') === text) return { tmp: final, final, unchanged: true }
+  const tmp = join(dir, `public-site.conf.tmp-${process.pid}`)
+  writeFileSync(tmp, text)
+  return { tmp, final, unchanged: false }
 }

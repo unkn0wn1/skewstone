@@ -26,6 +26,23 @@ export PREVIEW_HOST="${PREVIEW_HOST:-preview.localhost}"
 # Only substitute our host variables, not nginx's $uri and friends.
 envsubst '${PUBLIC_HOST} ${BUILDER_HOST} ${PREVIEW_HOST}' < "$TEMPLATE" > "$OUT"
 
+# The builder writes sites-edge/public-site.conf after the move. Until that file exists, the
+# pre-move paths in public-site.default.conf keep the public site up. A failed nginx -t puts the
+# previous include back, so a bad write does not become the running config.
+PUBLIC_SITE=/etc/nginx/public-site.conf
+PUBLIC_SITE_SRC=/etc/nginx/sites-edge/public-site.conf
+PUBLIC_SITE_DEFAULT=/etc/nginx/public-site.default.conf
+write_public_site() {
+  src=$PUBLIC_SITE_DEFAULT
+  if [ -f "$PUBLIC_SITE_SRC" ]; then src=$PUBLIC_SITE_SRC; fi
+  if [ ! -f "$src" ]; then
+    echo "public site include is missing ($src)" >&2
+    return 1
+  fi
+  envsubst '${PUBLIC_HOST}' < "$src" > "$PUBLIC_SITE.new"
+  mv "$PUBLIC_SITE.new" "$PUBLIC_SITE"
+}
+
 # Stamp of the four maps nginx reads from the live release. A missing file is
 # its own stamp so `set -eu` does not end the watcher. `stat -c` is busybox.
 # The inode changes on every atomic rename, so a same-second, same-size rewrite still counts.
@@ -56,17 +73,24 @@ edge_stamp() {
 }
 
 # Test first. A failed test or reload is logged and does not stop the loop.
+# The previous public-site include is put back when the test fails, so nginx keeps the last good file.
 reload_nginx() {
   if ! nginx -t; then
     echo "nginx -t failed; not reloading" >&2
+    if [ -f "$PUBLIC_SITE.prev" ]; then cp "$PUBLIC_SITE.prev" "$PUBLIC_SITE"; fi
     return 1
   fi
   if ! nginx -s reload; then
     echo "nginx reload failed" >&2
+    if [ -f "$PUBLIC_SITE.prev" ]; then cp "$PUBLIC_SITE.prev" "$PUBLIC_SITE"; fi
     return 1
   fi
+  echo "nginx reloaded"
 }
 
+# Copy first, so the include the template names exists before nginx starts.
+if [ -f "$PUBLIC_SITE" ]; then cp "$PUBLIC_SITE" "$PUBLIC_SITE.prev"; fi
+write_public_site
 prev=$(readlink "$CURRENT" 2>/dev/null || true)
 prev_maps=$(map_stamp)
 prev_edge=$(edge_stamp)
@@ -77,6 +101,8 @@ prev_edge=$(edge_stamp)
     edge=$(edge_stamp)
     if [ "$now" != "$prev" ] || [ "$maps" != "$prev_maps" ] || [ "$edge" != "$prev_edge" ]; then
       # A failed nginx -t keeps the running config and retries on the next tick (logged each time).
+      if [ -f "$PUBLIC_SITE" ]; then cp "$PUBLIC_SITE" "$PUBLIC_SITE.prev"; fi
+      write_public_site || true
       if reload_nginx; then
         prev=$now
         prev_maps=$maps

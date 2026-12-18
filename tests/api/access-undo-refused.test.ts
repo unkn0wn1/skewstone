@@ -1,10 +1,9 @@
 // Access settings (users, roles, the operator flag, invites and tokens) are not undoable. Over REST, undoing a user change
 // that an older version recorded as a snapshot is refused with a clear error and changes nothing.
 import Database from 'better-sqlite3'
-import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from './client'
-import { ADMIN_EMAIL, PASSWORD, startServer, type TestServer } from './server'
+import { ADMIN_EMAIL, liveSiteDb, PASSWORD, startServer, type TestServer } from './server'
 
 let server: TestServer
 let admin: Client
@@ -30,7 +29,7 @@ describe('undoing a user change over REST', () => {
     expect(listed.filter((c) => c.title === 'update_user' || c.title === 'invite_user')).toHaveLength(0)
 
     // A snapshot row as an older version wrote it.
-    const db = new Database(join(server.dir, 'sitebuilder.db'))
+    const db = new Database(liveSiteDb(server.dir))
     const me = (await admin.get('/auth/me')).body.user as { id: string }
     const site = db.prepare('SELECT site_id AS s FROM users WHERE id = ?').get(userId) as { s: string }
     const now = new Date().toISOString()
@@ -46,7 +45,7 @@ describe('undoing a user change over REST', () => {
 
     const list = (await admin.get('/users')).body.items as { id: string; role: string }[]
     expect(list.find((u) => u.id === userId)?.role).toBe('publisher')
-    const check = new Database(join(server.dir, 'sitebuilder.db'), { readonly: true })
+    const check = new Database(liveSiteDb(server.dir), { readonly: true })
     expect((check.prepare('SELECT status FROM changes WHERE id = ?').get('chg_old_rest_user') as { status: string }).status).toBe('published')
     check.close()
   })

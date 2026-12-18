@@ -94,6 +94,14 @@ describe('provisioning (gate 3)', () => {
     expect(f.handle.sqlite.prepare('SELECT count(*) AS n FROM sites').get()).toEqual({ n: 1 })
   })
 
+  it('keeps site #1 on the process runtime after its row says v2', () => {
+    const row = install.prepare('SELECT slug FROM sites WHERE id = ?').get(f.ctx.siteId) as { slug: string }
+    install.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(f.ctx.siteId)
+    const rt = pool.get({ id: f.ctx.siteId, slug: row.slug, storageRef: 'v2', status: 'active' })
+    expect(rt).toBe(legacy)
+    expect(pool.size()).toBe(0)
+  })
+
   it('refuses reserved, taken and tombstoned slugs, and sweeps a site stuck in provisioning', () => {
     expect(() => provision('api')).toThrow(/reserved/)
     provision('harbour')

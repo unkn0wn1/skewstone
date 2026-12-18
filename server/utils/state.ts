@@ -7,26 +7,36 @@ import type { ServiceCtx } from '../services/context'
 import { demoMode } from '../services/demo-mode'
 import { currentSandbox } from '../services/demo-sandbox'
 import { AppError } from '../services/errors'
-import { legacySitePaths, mediaDirOf, setOpenedDbFile } from '../services/multisite/site-paths'
-import { runtimeFromHandle, type SiteRuntime } from '../services/site-runtime'
+import { legacySitePaths, mediaDirOf, setOpenedDbFile, type SitePaths } from '../services/multisite/site-paths'
+import { openSiteRuntime, runtimeFromHandle, siteIdOfFile, type SiteRuntime } from '../services/site-runtime'
 
 let handle: DbHandle | null = null
 let defaultRuntime: SiteRuntime | null = null
 let registry: BlockRegistry = createDefaultRegistry()
 let path = ':memory:'
 
-export function setDbHandle(h: DbHandle, dbFile: string) {
+let openedPaths: SitePaths | null = null
+
+export function setDbHandle(h: DbHandle, dbFile: string, paths?: SitePaths) {
   handle = h
   path = dbFile
-  setOpenedDbFile(dbFile)
+  openedPaths = paths ?? null
+  setOpenedDbFile(dbFile, paths)
   defaultRuntime = null
 }
 
-/** The legacy default site (#1) runtime, or null if the database is not open or has no site yet. */
+/** The process default site, or null if the database is not open or has no site yet. */
 export function tryDefaultRuntime(): SiteRuntime | null {
   if (defaultRuntime) return defaultRuntime
   if (!handle) return null
-  const rt = runtimeFromHandle(handle, path, registry)
+  // A moved site is opened on its v2 paths. runtimeFromHandle would still apply the legacy env paths.
+  let rt: SiteRuntime | null
+  if (openedPaths) {
+    if (!siteIdOfFile(handle.db)) return null
+    rt = openSiteRuntime(openedPaths, handle, { registry })
+  } else {
+    rt = runtimeFromHandle(handle, path, registry)
+  }
   if (rt) defaultRuntime = rt
   return rt
 }
@@ -58,7 +68,7 @@ export function siteRoot(): string {
   const sandbox = currentSandbox()
   if (sandbox) return sandbox.sitePath
   if (demoMode()) throw new AppError('not_set_up', 'Demo mode has no process-wide site directory.')
-  return (defaultRuntime?.paths ?? legacySitePaths(path)).root
+  return (defaultRuntime?.paths ?? openedPaths ?? legacySitePaths(path)).root
 }
 
 /** Set a site's registry. Without a site id, or for the default site, it is also the process default (site #1). */

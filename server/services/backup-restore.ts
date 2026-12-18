@@ -130,6 +130,16 @@ export async function restoreBackup(opts: RestoreOptions): Promise<RestoreResult
   // Open everything so migrations run forward, then drop secrets if asked.
   const droppedSecrets: Record<string, string[]> = {}
   const notes: string[] = []
+  // A pre-move backup writes the legacy paths and does not occupy sites/<id>/. Leave that tree.
+  // The next start moves again when the two match, and stops when they differ.
+  if (legacySite) {
+    const existing = v2SitePaths(opts.targets.dataRoot, legacySite.id).root
+    if (existsSync(existing) && !v2Dirs.includes(existing)) {
+      const note = `A v2 tree for ${legacySite.slug} is already at ${existing}. This restore wrote the legacy paths and left that tree in place. The next start moves the legacy file again when the two match, and stops when they differ. It does not delete the v2 tree.`
+      notes.push(note)
+      log(note)
+    }
+  }
   const install = openInstallDb(opts.targets.installDb)
   if (!keyMatches) {
     // The stored backup key is encrypted under the old secret key and can no longer be read.

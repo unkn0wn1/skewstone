@@ -7,7 +7,7 @@ import { ensureSandboxPlugins } from '../services/plugins/load'
 import { ensureSandboxMultisite } from '../services/demo-multisite'
 import { runJobsOnce, type JobHandlers } from '../services/jobs'
 import { useMultisite } from '../services/multisite/state'
-import { buildHandlers, drainOtherSites, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
+import { buildHandlers, drainOtherSites, jobLanes, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
 import { tryDefaultRuntime, useServiceCtx } from '../utils/state'
 
 export default defineNitroPlugin((nitro) => {
@@ -72,10 +72,13 @@ export default defineNitroPlugin((nitro) => {
       }
       // One install-wide backup a day, queued on site #1 (ADR 0028).
       ensureBackupScheduled(ctx)
-      while (await runJobsOnce(ctx, handlers)) {}
+      // Publish stays queued until the public-site include is in place. A flip without that include
+      // would write the new tree while nginx still serves the old one.
+      const lanes = jobLanes()
+      while (await runJobsOnce(ctx, handlers, lanes)) {}
       // Multisite stage 6: drain every other active site too. One site's failure never stops the others.
       const ms = useMultisite()
-      if (ms) await drainOtherSites(ms, siteHandlers)
+      if (ms) await drainOtherSites(ms, siteHandlers, lanes)
     } catch (error) {
       if (!(error instanceof Error && error.message.includes('not been set up'))) console.error(JSON.stringify({ level: 'error', msg: 'worker', error: String(error) }))
     } finally {

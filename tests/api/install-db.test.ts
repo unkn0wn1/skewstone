@@ -23,7 +23,7 @@ describe('install.db at start-up', () => {
       const ids = db.prepare('SELECT email, platform_operator FROM identities').all()
       expect(ids).toEqual([{ email: ADMIN_EMAIL, platform_operator: 1 }])
       expect(db.prepare('SELECT role, status FROM memberships').all()).toEqual([{ role: 'admin', status: 'active' }])
-      expect(db.prepare('SELECT storage_ref FROM sites').all()).toEqual([{ storage_ref: 'legacy' }])
+      expect(db.prepare('SELECT storage_ref FROM sites').all()).toEqual([{ storage_ref: 'v2' }])
     } finally {
       db.close()
     }

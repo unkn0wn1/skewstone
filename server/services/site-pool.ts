@@ -1,6 +1,6 @@
-// Multisite stage 6 (ADR 0025, ADR 0021 "SiteRuntime"): an LRU pool of open site runtimes with a cap. The legacy site
-// (#1) is not pooled: it is the process default runtime. A site with queued jobs is pinned (never evicted) so the worker
-// can drain it. Opening a site runs its migrations, like the legacy file at boot.
+// Multisite stage 6 (ADR 0025, ADR 0021 "SiteRuntime"): an LRU pool of open site runtimes with a cap. Site #1 is not
+// pooled, before or after it moves: it is the process default runtime. A site with queued jobs is pinned (never evicted)
+// so the worker can drain it. Opening a site runs its migrations, like the legacy file at boot.
 import { mkdirSync } from 'node:fs'
 import type Database from 'better-sqlite3'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
@@ -32,11 +32,10 @@ export class SitePool {
 
   /** The runtime for a site row, opening (and migrating) it on first use. */
   get(site: PoolSite): SiteRuntime {
-    if (site.storageRef === 'legacy') {
-      const legacy = this.opts.legacy()
-      if (!legacy || legacy.siteId !== site.id) throw new AppError('not_found', 'That site was not found.')
-      return legacy
-    }
+    // Site #1 stays the process default after it moves to v2. A second connection would keep its own plugin registry.
+    const current = this.opts.legacy()
+    if (current && current.siteId === site.id) return current
+    if (site.storageRef === 'legacy') throw new AppError('not_found', 'That site was not found.')
     const existing = this.open.get(site.id)
     if (existing) {
       this.open.delete(site.id)
