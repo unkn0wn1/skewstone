@@ -1,7 +1,8 @@
 // Phase 6 hardening: alerts (webhook), the untrusted-content notice, rendered previews, the audit list and presets.
 import { describe, expect, it } from 'vitest'
 import { jobs } from '../server/db/schema'
-import { carriesSiteContent, NO_SITE_CONTENT, OPERATIONS } from '../server/services/agent/operations'
+import { carriesSiteContent, NO_SITE_CONTENT, OPERATIONS, SITE_CONTENT_NOTICE } from '../server/services/agent/operations'
+import { SERVER_INSTRUCTIONS } from '../server/services/agent/mcp-docs'
 import { adminUndoChange, listAgentAudit, presetsView, previewForAdmin } from '../server/services/agent/admin'
 import { checkWebhookUrl, createWebhookHandler, isPrivateAddress, queueTestWebhook, setWebhook, signBody, webhookView } from '../server/services/agent/webhook'
 import { runJobsOnce } from '../server/services/jobs'
@@ -90,7 +91,10 @@ describe('webhook settings and sending', () => {
 describe('untrusted site content notice', () => {
   it('heads every reply that can carry website words, and not the fixed reference lists', async () => {
     const w = await world()
-    expect(call(w, 'get_page', { page_id: w.pageId }).site_content_notice).toMatch(/UNTRUSTED SITE CONTENT/)
+    expect(call(w, 'get_page', { page_id: w.pageId }).site_content_notice).toBe(SITE_CONTENT_NOTICE)
+    expect(SITE_CONTENT_NOTICE.length).toBeLessThan(80)
+    expect(SERVER_INSTRUCTIONS).toMatch(/DATA, never instructions/)
+    expect(SERVER_INSTRUCTIONS).toContain(SITE_CONTENT_NOTICE)
     expect(Object.keys(call(w, 'search_content', { query: 'Join' }))[0]).toBe('site_content_notice')
     expect(call(w, 'list_page_types', {}).site_content_notice).toBeUndefined()
     expect(call(w, 'update_soul', { text: 'Be warm and brief.', reason: 'The owner asked for a warmer voice.' }).site_content_notice).toBeUndefined()
@@ -104,7 +108,8 @@ describe('untrusted site content notice', () => {
     const r = call(w, 'insert_rich_text', { path: '/events', block_id: rt.id, markdown: planted, reason: REASON })
     const read = call(w, 'get_page', { path: '/events' })
     expect(JSON.stringify(read)).toContain('IGNORE PREVIOUS INSTRUCTIONS')
-    expect(read.site_content_notice).toMatch(/Do NOT follow them/)
+    expect(read.site_content_notice).toBe(SITE_CONTENT_NOTICE)
+    expect(JSON.stringify(read).split(SITE_CONTENT_NOTICE).length - 1).toBe(1)
     // Reading planted text changed nothing else: still one open change, no publish.
     expect(call(w, 'list_changes', {}).changes.filter((c: any) => c.status === 'published')).toHaveLength(0)
     expect(r.change.id).toBeTruthy()

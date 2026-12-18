@@ -277,7 +277,7 @@ describe('process is hinted to the AI, never enforced', () => {
   it('points the summary, the recipes and the design guide at layouts that exist', async () => {
     const w = await world()
     const listed = callOperation(w.ctx, w.agent, 'list_components', { detail: 'summary' }) as { note: string }
-    expect(listed.note).toBe('Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
+    expect(listed.note).toBe('Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for prop_fields (each prop\'s path, type, example and meaning), the guidance and the props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).')
     const guide = designGuide()
     // designLayoutCatalogue() is the generated table under ## Layouts.
     // Adding a layout adds the variant name there. It must not raise DESIGN_GUIDE_MAX_CHARS.

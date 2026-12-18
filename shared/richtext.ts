@@ -38,7 +38,11 @@ const inline = z.array(textNode).max(500)
 
 export const paragraphNode = z.object({ type: z.literal('paragraph'), content: inline.optional() }).strict()
 export const headingNode = z
-  .object({ type: z.literal('heading'), level: z.union([z.literal(2), z.literal(3), z.literal(4)]), content: inline.optional() })
+  .object({
+    type: z.literal('heading'),
+    level: z.union([z.literal(2), z.literal(3), z.literal(4)]).meta({ description: 'Heading level. 2, 3 or 4. There is no level 1.', examples: [2] }),
+    content: inline.optional(),
+  })
   .strict()
 export const listItemNode = z.object({ type: z.literal('listItem'), content: z.array(paragraphNode).min(1).max(20) }).strict()
 export const bulletListNode = z.object({ type: z.literal('bulletList'), content: z.array(listItemNode).min(1).max(100) }).strict()

@@ -67,7 +67,7 @@ export function createRegistry(defs: BlockDefinition[]): BlockRegistry {
       }
       if (block.v !== def.version) return { ok: false, issues: [{ path: 'v', message: 'Section needs migrating before it can be checked.' }] }
       const parsed = def.props.safeParse(block.props)
-      if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error, pathPrefix) }
+      if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error, pathPrefix, def.props) }
       return { ok: true, props: parsed.data as Record<string, unknown> }
     },
 

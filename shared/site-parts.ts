@@ -141,7 +141,7 @@ export function validateSitePartDoc<K extends SitePartKind>(
 ): { ok: true; doc: z.infer<(typeof SITE_PART_SCHEMAS)[K]> } | { ok: false; issues: FieldIssue[] } {
   const parsed = SITE_PART_SCHEMAS[kind].safeParse(migrateSitePartDoc(kind, raw))
   // The schema map is indexed by a generic kind, so the parsed value stays a union until it is tied back to K.
-  return parsed.success ? { ok: true, doc: parsed.data as z.infer<(typeof SITE_PART_SCHEMAS)[K]> } : { ok: false, issues: zodIssues(parsed.error) }
+  return parsed.success ? { ok: true, doc: parsed.data as z.infer<(typeof SITE_PART_SCHEMAS)[K]> } : { ok: false, issues: zodIssues(parsed.error, '', SITE_PART_SCHEMAS[kind]) }
 }
 
 /** Every link target in a site part, with a path for error messages. */

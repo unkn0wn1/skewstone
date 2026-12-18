@@ -171,6 +171,25 @@ function isLink(schema: Zodish): boolean {
   return schema.def.type === 'object' && !!schema.shape?.href && !!schema.shape?.label
 }
 
+function stringSpec(inner: Zodish, name: string, base: FieldSpec): FieldSpec {
+  const max = maxOf(inner)
+  if (name === 'video' || /media/i.test(name)) return { ...base, kind: 'media', max }
+  if (name === 'embed') return { ...base, kind: 'embed', max }
+  return { ...base, kind: max && max > 160 ? 'textarea' : 'text', max }
+}
+
+function arraySpec(inner: Zodish, name: string, path: string, base: FieldSpec): FieldSpec {
+  const el = unwrap(inner.def.element!).schema
+  const max = maxOf(inner)
+  const itemName = name === 'features' ? 'feature' : 'item'
+  return {
+    ...base,
+    kind: 'list',
+    ...(max !== undefined ? { max } : {}),
+    item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element!, itemName, `${path}[]`)],
+  }
+}
+
 function describe(schema: Zodish, name: string, path: string): FieldSpec {
   const { schema: inner, optional } = unwrap(schema)
   const type = inner.def.type
@@ -179,27 +198,11 @@ function describe(schema: Zodish, name: string, path: string): FieldSpec {
   if (isRichText(inner)) return { ...base, kind: 'richtext' }
   if (isImage(inner)) return { ...base, kind: 'image', fields: describeObject(inner, path) }
   if (isLink(inner)) return { ...base, kind: 'link', fields: describeObject(inner, path) }
-
-  if (type === 'string') {
-    const max = maxOf(inner)
-    if (name === 'video' || /media/i.test(name)) return { ...base, kind: 'media', max }
-    if (name === 'embed') return { ...base, kind: 'embed', max }
-    return { ...base, kind: max && max > 160 ? 'textarea' : 'text', max }
-  }
+  if (type === 'string') return stringSpec(inner, name, base)
   if (type === 'enum') return { ...base, kind: 'enum', options: Object.keys(inner.def.entries ?? {}) }
   if (type === 'boolean') return { ...base, kind: 'boolean' }
   if (type === 'number') return { ...base, kind: 'number', integer: isIntNumber(inner) }
-  if (type === 'array' && inner.def.element) {
-    const el = unwrap(inner.def.element).schema
-    const max = maxOf(inner)
-    const itemName = name === 'features' ? 'feature' : 'item'
-    return {
-      ...base,
-      kind: 'list',
-      ...(max !== undefined ? { max } : {}),
-      item: el.def.type === 'object' ? describeObject(el, `${path}[]`) : [describe(inner.def.element, itemName, `${path}[]`)],
-    }
-  }
+  if (type === 'array' && inner.def.element) return arraySpec(inner, name, path, base)
   if (type === 'object') return { ...base, kind: 'object', fields: describeObject(inner, path) }
   return { ...base, kind: 'unknown' }
 }
@@ -211,4 +214,178 @@ function describeObject(schema: Zodish, prefix: string): FieldSpec[] {
 /** Field specs for a props schema. Plugin blocks use the same walk on the server. */
 export function describeProps(schema: object): FieldSpec[] {
   return describeObject(schema as Zodish, '')
+}
+
+export interface PropField {
+  path: string
+  type: string
+  example: unknown
+  /** One line, from the schema description when it has one. */
+  meaning: string
+}
+
+interface CatalogueNode {
+  def: {
+    type: string
+    innerType?: CatalogueNode
+    element?: CatalogueNode
+    options?: CatalogueNode[]
+    values?: unknown[]
+    entries?: Record<string, string>
+  }
+  shape?: Record<string, CatalogueNode>
+  meta?: () => { description?: string; examples?: unknown[] } | undefined
+}
+
+function catalogueUnwrap(schema: CatalogueNode): CatalogueNode {
+  let current = schema
+  while (current.def?.type === 'optional' || current.def?.type === 'default' || current.def?.type === 'nullable' || current.def?.type === 'prefault') {
+    if (!current.def.innerType) break
+    current = current.def.innerType
+  }
+  return current
+}
+
+function catalogueLiteral(node: CatalogueNode | undefined): unknown {
+  if (!node) return undefined
+  const inner = catalogueUnwrap(node)
+  return inner.def.type === 'literal' ? inner.def.values?.[0] : undefined
+}
+
+function asObject(schema: CatalogueNode): CatalogueNode | null {
+  const inner = catalogueUnwrap(schema)
+  if (inner.def.type === 'object' && inner.shape) return inner
+  if (inner.def.type === 'union') {
+    return inner.def.options?.map(catalogueUnwrap).find((opt) => opt.def.type === 'object' && opt.shape) ?? null
+  }
+  return null
+}
+
+function isRichTextNode(schema: CatalogueNode): boolean {
+  const obj = asObject(schema)
+  return !!obj && catalogueLiteral(obj.shape?.type) === 'doc' && !!obj.shape?.content
+}
+
+function metaOf(schema: CatalogueNode): { description?: string; examples?: unknown[] } | undefined {
+  return schema.meta?.() ?? catalogueUnwrap(schema).meta?.()
+}
+
+function namedObjectType(inner: CatalogueNode): string | null {
+  const obj = asObject(inner)
+  if (obj?.shape?.media && obj.shape.alt) return 'image'
+  if (obj?.shape?.href && obj.shape.label) return 'link'
+  return null
+}
+
+function unionType(inner: CatalogueNode): string | null {
+  const values = (inner.def.options ?? []).map((opt) => catalogueLiteral(opt))
+  if (!values.length || values.some((value) => value === undefined)) return null
+  return values.map((value) => JSON.stringify(value)).join(' | ')
+}
+
+function typeOfNode(schema: CatalogueNode): string {
+  const inner = catalogueUnwrap(schema)
+  if (isRichTextNode(inner)) return 'rich text'
+  const named = namedObjectType(inner)
+  if (named) return named
+  if (inner.def.type === 'enum') return Object.keys(inner.def.entries ?? {}).join(' | ')
+  if (inner.def.type === 'literal') return JSON.stringify(inner.def.values?.[0])
+  if (inner.def.type === 'union') return unionType(inner) ?? inner.def.type
+  if (inner.def.type === 'array') return 'list'
+  if (inner.def.type === 'object') return 'object'
+  return inner.def.type
+}
+
+function sentence(path: string): string {
+  const name = path.split('.').at(-1) ?? path
+  const words = name.replace(/([A-Z])/g, ' $1').replaceAll('_', ' ').trim()
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`
+}
+
+function meaningOf(schema: CatalogueNode, path: string, type: string): string {
+  const text = metaOf(schema)?.description?.replace(/\s+/g, ' ').trim()
+  if (text) return text
+  if (type === 'rich text') return 'Rich text: paragraphs, headings, lists and quotes. A heading uses level.'
+  if (type === 'image') return 'A photo from the media library, with alt text unless it is decorative.'
+  if (type === 'link') return 'The words on the link and where it goes.'
+  if (type.includes(' | ')) return `One of: ${type}.`
+  if (type === 'list') return `The ${path.split('.').at(-1)} list.`
+  return sentence(path)
+}
+
+function exampleFromAlt(type: string): unknown {
+  const first = type.split(' | ')[0] ?? ''
+  if (first === 'true' || first === 'false') return first === 'true'
+  if (first.startsWith('"')) return JSON.parse(first)
+  const asNumber = Number(first)
+  if (first && !Number.isNaN(asNumber)) return asNumber
+  return 'Text'
+}
+
+const EXAMPLE_BY_TYPE: Record<string, unknown> = {
+  boolean: false,
+  number: 1,
+  list: [],
+  image: { media: 'med_00000000000000000000000001', alt: 'What the photo shows' },
+  link: { label: 'Read more', href: 'https://example.org' },
+  'rich text': { type: 'doc', content: [{ type: 'heading', level: 2, content: [{ type: 'text', text: 'A heading' }] }] },
+  object: {},
+}
+
+function exampleOf(schema: CatalogueNode, type: string, sample: unknown): unknown {
+  if (sample !== undefined) return sample
+  const fromMeta = metaOf(schema)?.examples?.[0]
+  if (fromMeta !== undefined) return fromMeta
+  const inner = catalogueUnwrap(schema)
+  if (inner.def.type === 'enum') return Object.keys(inner.def.entries ?? {})[0]
+  if (inner.def.type === 'literal') return inner.def.values?.[0]
+  if (type.includes(' | ')) return exampleFromAlt(type)
+  return EXAMPLE_BY_TYPE[type] ?? 'Text'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * Every field an agent can send, with a type, an example and one line of meaning.
+ * Paths use the same shape as an edit_component set path (`cards.0.title`).
+ */
+export function propFields(schema: object, sample?: unknown, omit: readonly string[] = []): PropField[] {
+  const out: PropField[] = []
+  const skip = new Set(omit)
+  const walk = (node: CatalogueNode, at: unknown, path: string, depth: number) => {
+    if (depth > 6 || out.length > 80) return
+    const obj = asObject(node)
+    if (!obj?.shape) return
+    for (const [key, child] of Object.entries(obj.shape)) {
+      if (!path && skip.has(key)) continue
+      const childPath = path ? `${path}.${key}` : key
+      const childSample = isRecord(at) ? at[key] : undefined
+      if (isRichTextNode(child)) {
+        out.push({ path: childPath, type: 'rich text', example: exampleOf(child, 'rich text', childSample), meaning: meaningOf(child, childPath, 'rich text') })
+        out.push({
+          path: `${childPath}.content.0.level`,
+          type: '2 | 3 | 4',
+          example: 2,
+          meaning: "Heading level on a heading node. The 0 is that node's index. 2, 3 or 4. There is no level 1.",
+        })
+        continue
+      }
+      const type = typeOfNode(child)
+      out.push({ path: childPath, type, example: exampleOf(child, type, childSample), meaning: meaningOf(child, childPath, type) })
+      const nested = asObject(child)
+      if (nested) {
+        walk(nested, childSample, childPath, depth + 1)
+        continue
+      }
+      const inner = catalogueUnwrap(child)
+      if (inner.def.type === 'array' && inner.def.element) {
+        const element = asObject(inner.def.element)
+        if (element) walk(element, Array.isArray(childSample) ? childSample[0] : undefined, `${childPath}.0`, depth + 1)
+      }
+    }
+  }
+  walk(schema as CatalogueNode, sample, '', 0)
+  return out
 }

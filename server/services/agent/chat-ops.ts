@@ -8,6 +8,7 @@ import { ratioFromSize } from '../../../shared/crop'
 import { newId } from '../../../shared/ids'
 import { findBlock } from '../../../shared/ops-columns'
 import { blockAiSummary } from '../../../shared/ai/block-guide'
+import { blockPropFields } from '../../../shared/blocks/library'
 import type { Op } from '../../../shared/ops'
 import { aiMessages, embeds, media, pages, templates } from '../../db/schema'
 import { audit } from '../audit'
@@ -16,8 +17,9 @@ import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { addMemory } from '../memory'
 import { resolveCrop } from '../media'
-import { applyPageOps, getPage, requirePage, slugify } from '../pages'
+import { applyPageOps, getPage, readDoc, requirePage, slugify } from '../pages'
 import { pageDetailOps } from './gateway'
+import { applyPropPatch, topLevelPropUpdate } from './prop-patch'
 import { publishBrand, publishPage, publishTemplate } from '../publish-now'
 import { getTemplateRules } from '../templates'
 import type { AiSession } from '../ai'
@@ -97,15 +99,17 @@ export function chatAddComponent(ctx: ServiceCtx, principal: Principal, input: {
   ])
 }
 
-export function chatEditComponent(ctx: ServiceCtx, principal: Principal, input: { block_id: string; props?: Record<string, unknown>; unset?: string[] }) {
-  if (Object.prototype.hasOwnProperty.call(input.props ?? {}, 'css') || input.unset?.includes('css')) {
-    throw new AppError('validation_failed', 'Custom CSS is set with set_block_css, not as a section field.', [{ path: 'props.css', message: 'Use set_block_css.' }])
-  }
-  if (!Object.keys(input.props ?? {}).length && !input.unset?.length) {
-    throw new AppError('validation_failed', 'Give props to set or unset.', [{ path: 'props', message: 'Nothing to change.' }])
-  }
+export function chatEditComponent(ctx: ServiceCtx, principal: Principal, input: { block_id: string; props?: Record<string, unknown>; set?: Record<string, unknown>; unset?: string[] }) {
+  const page = requirePage(ctx, boundPageId(principal))
+  const block = findBlock(readDoc(ctx, page.draftVersionId!), input.block_id)?.block
+  if (!block) throw new AppError('not_found', `This page has no section ${input.block_id}.`)
+  const asked = Object.keys(input.props ?? {}).length + Object.keys(input.set ?? {}).length + (input.unset?.length ?? 0)
+  if (!asked) throw new AppError('validation_failed', 'Give props to set or unset.', [{ path: 'props', message: 'Nothing to change.' }])
+  const next = applyPropPatch(block.props, input, ctx.registry.get(block.type)?.props)
+  const update = topLevelPropUpdate(block.props, next)
+  if (!Object.keys(update.props).length && !update.unset.length) throw new AppError('validation_failed', 'That does not change the section.', [{ path: 'set', message: 'Nothing to change.' }])
   return applyBound(ctx, principal, [
-    { op: 'update_props', blockId: input.block_id, props: input.props ?? {}, ...(input.unset?.length ? { unset: input.unset } : {}) },
+    { op: 'update_props', blockId: block.id, props: update.props, ...(update.unset.length ? { unset: update.unset } : {}) },
   ])
 }
 
@@ -158,6 +162,7 @@ export function chatListComponents(ctx: ServiceCtx, principal: Principal) {
             pairsWith: guide.pairsWith,
             avoidWhen: guide.avoidWhen,
             fields: guide.fields,
+            prop_fields: def ? blockPropFields(def) : [],
             good: guide.good,
             bad: guide.bad,
           }
