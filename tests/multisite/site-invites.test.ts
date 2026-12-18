@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { checkInstallLogin } from '../../server/services/multisite/install-sessions'
+import { acceptInvite } from '../../server/services/auth'
 import { acceptSiteInvite } from '../../server/services/multisite/invites'
 import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
@@ -10,7 +11,7 @@ import { notifyUsersChanged, principalOnSite } from '../../server/services/multi
 import { provisionSite } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
 import { inviteAndNotify } from '../../server/services/site-admin'
-import { updateUser } from '../../server/services/users'
+import { inviteUser, updateUser } from '../../server/services/users'
 import { createInstallSession, installSessionIdentity } from '../../server/services/multisite/install-sessions'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -68,6 +69,17 @@ describe('inviting people onto another site', () => {
     expect(principalOnSite(install, r.user.id, b.siteId)?.role).toBe('designer')
     expect(() => acceptSiteInvite(install, token, 'Again', PASSWORD)).toThrow(/expired or was already used/)
     expect(acceptSiteInvite(install, 'not-a-real-token-at-all', 'X', PASSWORD)).toBeNull()
+  })
+
+  it('a site #1 invite stored in install.db is left for the site #1 accept path, which turns the membership on', () => {
+    const actor = { id: f.people.admin.id, role: 'admin' as const, isOperator: true }
+    const r = inviteUser(f.ctx, actor, { email: 'pat@example.org', name: 'Pat', role: 'publisher' })
+    const token = r.inviteToken!
+    expect(acceptSiteInvite(install, token, 'Pat K', PASSWORD, new Date(), { ignoreSiteId: f.ctx.siteId })).toBeNull()
+    expect(install.prepare('SELECT used_at FROM auth_tokens WHERE identity_id = ?').get(r.user.id)).toEqual({ used_at: null })
+    expect(acceptInvite(f.ctx, token, 'Pat K', PASSWORD).id).toBe(r.user.id)
+    expect(principalOnSite(install, r.user.id, f.ctx.siteId)?.role).toBe('publisher')
+    expect(checkInstallLogin(install, 'pat@example.org', PASSWORD)?.id).toBe(r.user.id)
   })
 
   it('someone with an account is just given a role there; their password and site #1 role stay', () => {

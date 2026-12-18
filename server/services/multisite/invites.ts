@@ -82,7 +82,13 @@ export function checkSiteInvite(install: Database.Database, raw: string, now = n
  * Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these.
  * `siteSlug` is the site the invite was for, so the page can send the person there after they sign in.
  */
-export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string; siteSlug: string | null } | null {
+export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date(), opts: { ignoreSiteId?: string } = {}): { id: string; name: string; email: string; siteSlug: string | null } | null {
+  // Site #1 invites are stored in install.db too, but accepting one also turns the membership on and updates the
+  // site file. That path is acceptInvite. Leave those tokens untouched.
+  if (opts.ignoreSiteId) {
+    const row = install.prepare("SELECT site_id FROM auth_tokens WHERE id = ? AND purpose = 'invite'").get(sha256(raw)) as { site_id: string } | undefined
+    if (row?.site_id === opts.ignoreSiteId) return null
+  }
   const found = usableSiteInvite(install, raw, now)
   if (!found) return null
   const { token, person } = found

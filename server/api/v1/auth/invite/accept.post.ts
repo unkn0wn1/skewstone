@@ -9,9 +9,10 @@ const schema = z.object({ token: z.string().min(10).max(200), name: z.string().t
 
 export default defineApi(async (event, ctx) => {
   const input = await parseBody(event, schema)
-  // Multisite: invites to sites other than #1 live in install.db; anything else is a site #1 invite, as before.
+  // Invites for every site live in install.db. Site #1 still goes through acceptInvite, which turns the
+  // membership on and updates the site file. Other sites are accepted here.
   const ms = useMultisite()
-  const onSite = ms ? acceptSiteInvite(ms.install, input.token, input.name, input.password) : null
+  const onSite = ms ? acceptSiteInvite(ms.install, input.token, input.name, input.password, ctx.now(), { ignoreSiteId: ms.legacySiteId }) : null
   if (ms && onSite) {
     // The site's own copy of the person (shown on its Users screen, needed to mint tokens) must now say active.
     refreshPerson(ms.install, ms.pool, onSite.id, ctx.now)
