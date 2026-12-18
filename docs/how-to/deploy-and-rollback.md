@@ -27,7 +27,7 @@
    changed.
 4. **Check health:** `GET /api/v1/health` answers, and one published page loads.
 
-On start the builder runs migrations. Live pages stay as published until the next publish, or until an admin rebuilds the live site from **Settings, Publishing** (`rebuild_site`).
+On start the builder runs migrations, then queues a background re-render of each site that has a live release when this app version differs from the one that rendered it. Drafts stay drafts. **Settings, Publishing** shows the new release when it is live, and Recent activity records `site.rebuilt`. An admin can also rebuild by hand from that screen (`rebuild_site`).
 
 ## Roll back the code
 

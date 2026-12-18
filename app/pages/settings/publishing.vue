@@ -37,7 +37,7 @@ onMounted(load)
       <GlassToggle v-if="canGlass" />
       <section v-if="canRebuild" class="max-w-2xl rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Rebuild site</h2>
-        <p class="m-0 mb-3 text-sm text-gray-700 dark:text-gray-300">After an upgrade, or when the live site looks out of date, rebuild it from the pages that are already live. This does not publish drafts. Roll back undoes it.</p>
+        <p class="m-0 mb-3 text-sm text-gray-700 dark:text-gray-300">The first start after an upgrade rebuilds the live pages in the background. Use this when the live site still looks out of date. This does not publish drafts. Roll back undoes it.</p>
         <form class="space-y-3" @submit.prevent="rebuild">
           <FwbInput v-model="rebuildReason" label="Reason" />
           <FwbButton type="submit" :disabled="rebuilding || rebuildReason.trim().length < 5">{{ rebuilding ? 'Rebuilding…' : 'Rebuild site' }}</FwbButton>

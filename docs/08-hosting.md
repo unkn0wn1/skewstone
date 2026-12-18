@@ -68,7 +68,7 @@ Rate limits still differ by plan. For tag, prefix, hostname and purge everything
 
 ### Site rollback
 
-An admin can switch `current` back to any kept release. The database pointers are reset to that release's manifest in the same step, Cloudflare is purged with `shell`, and the action is logged and emailed ([ADR 0005](decisions/0005-rollback-and-approval.md)). From the same screen an admin can rebuild the live site: every live page is re-rendered from the version that is already public, into a new release. That does not publish drafts. Roll back undoes it.
+An admin can switch `current` back to any kept release. The database pointers are reset to that release's manifest in the same step, Cloudflare is purged with `shell`, and the action is logged and emailed ([ADR 0005](decisions/0005-rollback-and-approval.md)). From the same screen an admin can rebuild the live site: every live page is re-rendered from the version that is already public, into a new release. That does not publish drafts. Roll back undoes it. The first start after an upgrade queues the same rebuild for every site that has a live release. See [16-operations.md](16-operations.md#upgrades).
 
 ## Cache headers (starting point)
 

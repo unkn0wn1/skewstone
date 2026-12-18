@@ -8,6 +8,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        SITEBUILDER_BUILD_COMMIT: ${SITEBUILDER_BUILD_COMMIT:-}
     env_file:
       - ${SITEBUILDER_ENV_FILE:-../.env}
     environment:

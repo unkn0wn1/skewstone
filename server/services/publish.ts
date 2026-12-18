@@ -1,7 +1,7 @@
 // Publishing and rollback. The filesystem renderer and symlink switch are behind ReleaseWriter
 // (a no-op in tests that only care about the database). See ADR 0004, ADR 0005 and docs/08-hosting.md#publishing.
 import { primaryHostOf } from './site-host'
-import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import { can } from '../../shared/roles'
 import { brandPacks, jobs, pages, pluginSettings, plugins, redirects, releases, reviews, siteParts, sites, templates, versions, type PinnedPluginSettings, type ReleaseManifest } from '../db/schema'
@@ -23,6 +23,8 @@ import { assertMayStartSitePartWrite, assertMayUnpublishSitePart } from './polic
 import { requireSitePart } from './site-parts'
 import { restoreComponentCss, restoreComponentGlass, stampComponentCss } from './components'
 import { readSettings } from '../../shared/settings'
+import { runningAppVersion } from './app-version'
+import { noteSitePublished } from './site-published'
 
 export interface WriteReleaseInput {
   ctx: ServiceCtx
@@ -68,8 +70,10 @@ interface PublishPayload {
   unpublishPageId?: string
   unpublishSitePartId?: string
   redirectTo?: string | null
-  /** settings: a settings save. plugins: enable, disable, upgrade, uninstall, owner approval, or plugin settings. components: section CSS. request: rebuild_site. */
-  rebuild?: 'settings' | 'plugins' | 'components' | 'request'
+  /** settings: a settings save. plugins: enable, disable, upgrade, uninstall, owner approval, or plugin settings. components: section CSS. request: rebuild_site. upgrade: the running app version changed. */
+  rebuild?: 'settings' | 'plugins' | 'components' | 'request' | 'upgrade'
+  /** The app version an upgrade rebuild stamps on the new release. Other rebuilds stamp the version that runs the job. */
+  renderedWith?: string
   /** Live page ids recorded when a plugin rebuild was queued. The worker re-reads live pages when it runs. */
   pageIds?: string[]
 }
@@ -82,8 +86,8 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
       // A settings save, a plugin change, section CSS, or rebuild_site re-renders the live site. It is not a review or an unpublish.
       if (isSiteRebuild(payload.rebuild)) {
         if (!currentRelease(ctx)) return {}
-        const result = await rebuildPublishedSite(ctx, writer)
-        audit(ctx, 'system', 'site.rebuilt', { type: 'site', id: ctx.siteId }, { reason: payload.rebuild })
+        const result = await rebuildPublishedSite(ctx, writer, 'system', payload.renderedWith)
+        audit(ctx, 'system', 'site.rebuilt', { type: 'site', id: ctx.siteId }, rebuiltDetails(payload))
         return { releaseId: result.releaseId }
       }
       const prev = currentRelease(ctx)
@@ -176,6 +180,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         purgeTags = ['shell']
       }
 
+      manifest.renderedWith = runningAppVersion()
       ctx.db
         .insert(releases)
         .values({ id: releaseId, siteId: ctx.siteId, kind: 'publish', state: 'building', manifest, createdBy: job.createdBy ?? 'system', reviewId: review?.id ?? null, selfApproved: review?.selfApproved ?? false, createdAt: iso(ctx) })
@@ -255,6 +260,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         }
         enqueueJob(ctx, 'purge_cache', { tags: purgeTags ?? [`page-${pageId}`] })
       })
+      noteSitePublished(ctx)
       // Maps were written during writeRelease; refresh so slug-change and unpublish redirects are included.
       try {
         await writer.refreshMaps?.(ctx, releaseId)
@@ -418,6 +424,7 @@ export async function rollbackSite(ctx: ServiceCtx, actor: ActingAs, targetRelea
     notify(ctx, usersWithRoles(ctx, ['admin']), 'emergency_rollback', `The site was rolled back by an admin: ${reason}`, { type: 'release', id })
     return { releaseId: id }
   })
+  noteSitePublished(ctx)
   // The release folder already has the pinned CSS; reload the runtimes so the next publish renders with it too.
   if (pluginsChanged) await applyPluginRegistry(ctx)
   return result
@@ -432,7 +439,21 @@ export function livePages(ctx: ServiceCtx) {
     .all()
 }
 
-const SITE_REBUILDS = new Set<string>(['settings', 'plugins', 'components', 'request'])
+const SITE_REBUILDS = new Set<string>(['settings', 'plugins', 'components', 'request', 'upgrade'])
+
+function rebuiltDetails(payload: PublishPayload): Record<string, unknown> {
+  return payload.renderedWith ? { reason: payload.rebuild, renderedWith: payload.renderedWith } : { reason: payload.rebuild }
+}
+
+/** True while an upgrade re-render is queued or running. A failed job is not waiting, so the next start can queue again. */
+export function upgradeRebuildWaiting(ctx: ServiceCtx): boolean {
+  return ctx.db
+    .select({ payload: jobs.payload })
+    .from(jobs)
+    .where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.kind, 'publish'), inArray(jobs.state, ['queued', 'running'])))
+    .all()
+    .some((job) => (job.payload as { rebuild?: string }).rebuild === 'upgrade')
+}
 
 function isSiteRebuild(rebuild: string | undefined): boolean {
   return rebuild !== undefined && SITE_REBUILDS.has(rebuild)
@@ -519,8 +540,12 @@ function restorePluginSettings(ctx: ServiceCtx, actor: ActingAs, pin: Record<str
   return changed
 }
 
-/** Rebuild every live page into a new release. Used after restore, and later for "re-render the whole site". */
-export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWriter, actor: ActingAs | 'system' = 'system') {
+/**
+ * Rebuild every live page into a new release. Used after restore, for rebuild_site, and after an upgrade.
+ * `renderedWith` is the app version stamped on the new release. Omitted, the version that runs this job is used.
+ * A rollback copies the target release's stamp instead: those files were not rendered again.
+ */
+export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWriter, actor: ActingAs | 'system' = 'system', renderedWith?: string) {
   const prev = currentRelease(ctx)
   const manifest: ReleaseManifest = structuredClone(prev?.manifest ?? EMPTY_MANIFEST)
   for (const page of ctx.db.select().from(pages).where(eq(pages.siteId, ctx.siteId)).all()) {
@@ -542,6 +567,7 @@ export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWrite
   stampPluginSettings(ctx, manifest)
   stampComponentCss(ctx, manifest)
   stampGlassToggle(ctx, manifest)
+  manifest.renderedWith = renderedWith || runningAppVersion()
   const releaseId = newId('release', ctx.now().getTime())
   const changedPageIds = Object.keys(manifest.pages)
   const createdBy = actor === 'system' ? 'system' : actor.id
@@ -565,6 +591,7 @@ export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWrite
     ctx.db.update(releases).set({ state: 'live', finishedAt: iso(ctx) }).where(eq(releases.id, releaseId)).run()
     enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
   })
+  noteSitePublished(ctx)
   try {
     await writer.refreshMaps?.(ctx, releaseId)
   } catch (error) {

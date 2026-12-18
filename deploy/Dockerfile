@@ -33,6 +33,10 @@ COPY --from=build /app/shared ./shared
 COPY --from=build /app/plugins/official ./plugins/official
 USER node
 ENV NODE_ENV=production
+# Optional. `docker build --build-arg SITEBUILDER_BUILD_COMMIT=$(git rev-parse HEAD)`.
+# The upgrade re-render compares package.json plus this commit. Unset, the comparison is the package version only.
+ARG SITEBUILDER_BUILD_COMMIT=
+ENV SITEBUILDER_BUILD_COMMIT=${SITEBUILDER_BUILD_COMMIT}
 # Kit photos, official plugin sources and package.json. The process starts in `/`; this is not the working directory.
 ENV SITEBUILDER_APP_ROOT=/app
 ENV NITRO_HOST=0.0.0.0
