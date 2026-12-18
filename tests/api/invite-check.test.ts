@@ -28,7 +28,7 @@ describe('checking an invite link', () => {
   })
 
   it('does the same for a first-site invite sent by email', async () => {
-    const first = ((await m.op.get('/sites')).body.sites as { slug: string; legacy: boolean }[]).find((s) => s.legacy)!.slug
+    const first = ((await m.op.get('/sites')).body.sites as { slug: string; name: string }[]).find((s) => s.name === 'Example charity')!.slug
     // Name the first site. This session just opened Harbour, so a short address would invite there and send no email.
     expect((await m.op.post(`/s/${first}/users`, { email: 'check-first@example.org', name: 'First', role: 'designer' })).status).toBe(200)
     let token = ''

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 export const ADMIN_EMAIL = 'admin@example.org'
 export const PASSWORD = 'api-test-password-long'
@@ -97,3 +97,19 @@ export function lastEmail(outbox: string, to: string): { to: string; subject: st
 }
 
 export const tokenFrom = (text: string) => /#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? ''
+
+/** The database the process is serving. After the move that is sites/<id>/site.db, named by the marker. */
+export function liveSiteDb(dir: string): string {
+  const marker = join(dir, 'sitebuilder.db.moved')
+  if (existsSync(marker)) {
+    const target = readFileSync(marker, 'utf8').trim()
+    if (target) return target
+  }
+  return join(dir, 'sitebuilder.db')
+}
+
+/** Where this server's live release is written. */
+export function liveSiteRoot(dir: string): string {
+  const db = liveSiteDb(dir)
+  return db.endsWith('/site.db') ? dirname(db) : dir
+}

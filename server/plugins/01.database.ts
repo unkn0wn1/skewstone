@@ -33,7 +33,7 @@ export default defineNitroPlugin(async () => {
   const installPath = defaultInstallPath(legacyPath)
   const install = openInstallDb(installPath)
   try {
-    await moveLegacySite({ install, legacyDb: legacyPath })
+    moveLegacySite({ install, legacyDb: legacyPath })
   } catch (err) {
     console.error(JSON.stringify({ level: 'error', msg: 'v2 move failed; not serving', error: err instanceof Error ? err.message : String(err) }))
     process.exit(1)

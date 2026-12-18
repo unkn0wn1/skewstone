@@ -85,7 +85,7 @@ describe('one sign-in for every site', () => {
 
   it('still refuses them the first site and a site they do not belong to', async () => {
     const c = await signedIn()
-    const first = ((await m.op.get('/sites')).body.sites as { slug: string; legacy: boolean }[]).find((s) => s.legacy)!.slug
+    const first = ((await m.op.get('/sites')).body.sites as { slug: string; name: string }[]).find((s) => s.name === 'Example charity')!.slug
     // The short address is the landing site they can open. The first site, named in the address, stays hidden.
     expect((await c.get('/pages')).status).toBe(200)
     expect((await c.get(`/s/${first}/pages`)).status).toBe(404)

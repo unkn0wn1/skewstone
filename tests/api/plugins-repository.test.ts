@@ -11,7 +11,7 @@ import { readTarGz, writeTarGz } from '../../shared/plugins/archive'
 import { buildRepositoryFiles, packSource, type BuiltPackage } from '../../shared/plugins/repo'
 import { officialKeyId, rawEd25519PublicKey, signPluginSignature, type OfficialKey } from '../../shared/plugins/signature'
 import { Client } from './client'
-import { ADMIN_EMAIL, lastEmail, PASSWORD, startServer, tokenFrom, type TestServer } from './server'
+import { ADMIN_EMAIL, lastEmail, liveSiteDb, PASSWORD, startServer, tokenFrom, type TestServer } from './server'
 
 const official = join(dirname(fileURLToPath(import.meta.url)), '../../plugins/official')
 
@@ -95,7 +95,7 @@ function serve(root: string): Promise<{ url: string; close(): Promise<void> }> {
 }
 
 function auditRows(dir: string, action: string): Record<string, unknown>[] {
-  const db = new Database(join(dir, 'sitebuilder.db'))
+  const db = new Database(liveSiteDb(dir))
   try {
     const rows = db.prepare('select details from audit_events where action = ?').all(action) as { details: string | null }[]
     return rows.map((row) => (row.details ? (JSON.parse(row.details) as Record<string, unknown>) : {}))

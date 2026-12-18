@@ -1,6 +1,5 @@
 // Copy and check the bytes of a legacy site. The live files are only read.
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
@@ -10,14 +9,8 @@ import type { SitePaths } from './site-paths'
 const COUNT_TABLES = ['sites', 'pages', 'media', 'users', 'jobs', 'plugins', 'sessions'] as const
 const RELEASE_MAPS = ['redirects.map', 'redirect-status.map', 'cache-tags.map', 'csp.map']
 
-export function sha256File(path: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = createHash('sha256')
-    const input = createReadStream(path)
-    input.on('error', reject)
-    input.on('data', (chunk) => hash.update(chunk))
-    input.on('end', () => resolve(hash.digest('hex')))
-  })
+export function sha256File(path: string): string {
+  return createHash('sha256').update(readFileSync(path)).digest('hex')
 }
 
 function regularFiles(dir: string): string[] {
@@ -35,9 +28,9 @@ function regularFiles(dir: string): string[] {
   return out.sort()
 }
 
-async function fileRecord(root: string, path: string): Promise<{ rel: string; size: number; sha: string }> {
+function fileRecord(root: string, path: string): { rel: string; size: number; sha: string } {
   const st = statSync(path)
-  return { rel: relative(root, path), size: st.size, sha: await sha256File(path) }
+  return { rel: relative(root, path), size: st.size, sha: sha256File(path) }
 }
 
 export function tableCounts(db: Database.Database): Record<string, number> {
@@ -137,8 +130,9 @@ function writeBootstrapRelease(root: string): void {
   if (!existsSync(current)) symlinkSync(join('releases', '.bootstrap'), current)
 }
 
-export async function snapshotDb(from: Database.Database, to: string): Promise<void> {
-  await from.backup(to)
+export function snapshotDb(from: Database.Database, to: string): void {
+  // Synchronous, so the process does not accept requests until the copy has finished.
+  from.exec(`VACUUM INTO '${to.replace(/'/g, "''")}'`)
   const copy = new Database(to)
   try {
     copy.pragma('journal_mode = DELETE')
@@ -150,14 +144,14 @@ export async function snapshotDb(from: Database.Database, to: string): Promise<v
   }
 }
 
-export async function copyTree(legacy: SitePaths, backupDir: string, siteId: string): Promise<void> {
+export function copyTree(legacy: SitePaths, backupDir: string, siteId: string): void {
   copyMediaAndReleases(legacy, backupDir)
   const link = assertCurrentLink(backupDir)
   const lines = [`site_id ${siteId}`, `current ${link ?? ''}`]
   const files = [join(backupDir, 'install.db'), join(backupDir, 'site.db'), ...regularFiles(join(backupDir, 'media')), ...regularFiles(join(backupDir, 'releases'))]
   for (const path of files) {
     if (!existsSync(path)) continue
-    const rec = await fileRecord(backupDir, path)
+    const rec = fileRecord(backupDir, path)
     lines.push(`${rec.rel} ${rec.size} ${rec.sha}`)
   }
   writeFileSync(join(backupDir, 'MANIFEST.txt'), `${lines.join('\n')}\n`)
@@ -185,17 +179,17 @@ function cpDir(src: string, dest: string): void {
   cpSync(src, dest, { recursive: true, verbatimSymlinks: true })
 }
 
-export async function verifyTree(legacy: SitePaths, backupDir: string, label: string): Promise<void> {
+export function verifyTree(legacy: SitePaths, backupDir: string, label: string): void {
   const recorded = manifestRows(readFileSync(join(backupDir, 'MANIFEST.txt'), 'utf8'))
-  await sameFiles(join(legacy.media, 'originals'), join(backupDir, 'media', 'originals'))
+  sameFiles(join(legacy.media, 'originals'), join(backupDir, 'media', 'originals'))
   const sourceLink = assertCurrentLink(legacy.root)
   if (sourceLink) {
-    for (const name of releaseDirs(legacy.root, sourceLink)) await sameFiles(join(legacy.root, 'releases', name), join(backupDir, 'releases', name))
+    for (const name of releaseDirs(legacy.root, sourceLink)) sameFiles(join(legacy.root, 'releases', name), join(backupDir, 'releases', name))
   }
   for (const [rel, row] of recorded) {
     const path = join(backupDir, rel)
     if (!existsSync(path)) throw new Error(`The ${label} is missing ${rel}. Nothing live was changed.`)
-    const got = await fileRecord(backupDir, path)
+    const got = fileRecord(backupDir, path)
     if (got.size !== row.size || got.sha !== row.sha) throw new Error(`The ${label} checksum for ${rel} does not match what was written. Nothing live was changed.`)
   }
   const db = openReadonly(join(backupDir, 'site.db'))
@@ -216,7 +210,7 @@ function manifestRows(manifest: string): Map<string, { size: number; sha: string
   return recorded
 }
 
-export async function verifyStaging(legacy: SitePaths, staging: string, siteId: string, counts: Record<string, number>): Promise<void> {
+export function verifyStaging(legacy: SitePaths, staging: string, siteId: string, counts: Record<string, number>): void {
   const db = openReadonly(join(staging, 'site.db'))
   try {
     const integrity = integrityOf(db)
@@ -226,7 +220,7 @@ export async function verifyStaging(legacy: SitePaths, staging: string, siteId: 
   } finally {
     db.close()
   }
-  await sameFiles(join(legacy.media, 'originals'), join(staging, 'media', 'originals'))
+  sameFiles(join(legacy.media, 'originals'), join(staging, 'media', 'originals'))
   const link = assertCurrentLink(staging)
   if (!link) throw new Error('The copied site has no current symlink.')
   const sourceLink = assertCurrentLink(legacy.root)
@@ -234,19 +228,19 @@ export async function verifyStaging(legacy: SitePaths, staging: string, siteId: 
   const liveName = link.split(/[/\\]/).filter(Boolean).pop()!
   ensureMaps(join(staging, 'releases', liveName))
   if (sourceLink) {
-    for (const name of releaseDirs(staging, link)) await sameFiles(join(legacy.root, 'releases', name), join(staging, 'releases', name))
+    for (const name of releaseDirs(staging, link)) sameFiles(join(legacy.root, 'releases', name), join(staging, 'releases', name))
   }
 }
 
-async function sameFiles(source: string, dest: string): Promise<void> {
+function sameFiles(source: string, dest: string): void {
   const from = regularFiles(source)
   const to = new Set(regularFiles(dest).map((path) => relative(dest, path)))
   if (from.length !== to.size) throw new Error(`Copied file count for ${relative(dirname(source), source) || source} does not match the source.`)
   for (const path of from) {
     const rel = relative(source, path)
     if (!to.has(rel)) throw new Error(`Copied tree is missing ${rel}.`)
-    const left = await fileRecord(source, path)
-    const right = await fileRecord(dest, join(dest, rel))
+    const left = fileRecord(source, path)
+    const right = fileRecord(dest, join(dest, rel))
     if (left.size !== right.size || left.sha !== right.sha) throw new Error(`Copied file ${rel} does not match the source.`)
   }
 }

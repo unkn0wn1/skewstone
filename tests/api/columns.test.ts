@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from './client'
-import { ADMIN_EMAIL, lastEmail, PASSWORD, startServer, tokenFrom, type TestServer } from './server'
+import { ADMIN_EMAIL, lastEmail, liveSiteRoot, PASSWORD, startServer, tokenFrom, type TestServer } from './server'
 
 let server: TestServer
 let reader = ''
@@ -89,7 +89,7 @@ function call(kind: 'mcp' | 'rest', name: string, args: Record<string, unknown>,
 }
 
 async function htmlAt(slug: string): Promise<string> {
-  const file = join(server.dir, 'current', slug, 'index.html')
+  const file = join(liveSiteRoot(server.dir), 'current', slug, 'index.html')
   for (let i = 0; i < 40; i++) {
     if (existsSync(file)) return readFileSync(file, 'utf8')
     await new Promise((resolve) => setTimeout(resolve, 250))

@@ -105,7 +105,7 @@ function flipStorage(install: Database.Database, siteId: string, layout: LayoutM
   })()
 }
 
-async function commitInclude(args: {
+function commitInclude(args: {
   install: Database.Database
   siteId: string
   legacyDb: string
@@ -115,7 +115,7 @@ async function commitInclude(args: {
   layout: LayoutMoved
   now: string
   hooks?: MoveHooks
-}): Promise<void> {
+}): void {
   const staged = stagePublicSiteInclude(args.edgeDir, publicPaths(args.siteId, args.env))
   const outcome = flipStorage(args.install, args.siteId, args.layout, args.now)
   log(outcome === 'flipped' ? 'v2 move: storage_ref flipped' : 'v2 move: storage_ref already v2', { siteId: args.siteId })
@@ -123,13 +123,13 @@ async function commitInclude(args: {
   if (!staged.unchanged) renameSync(staged.tmp, staged.final)
   log('v2 move: public site include written', { path: staged.final })
   writeMarker(args.legacyDb, args.siteDb)
-  await noteOldFile(args.legacyDb, args.layout.sourceSha)
+  noteOldFile(args.legacyDb, args.layout.sourceSha)
   markPublicSiteReady()
 }
 
-async function noteOldFile(legacyDb: string, sourceSha: string): Promise<void> {
+function noteOldFile(legacyDb: string, sourceSha: string): void {
   if (!isSqliteFile(legacyDb)) return
-  const oldSha = await sha256File(legacyDb)
+  const oldSha = sha256File(legacyDb)
   if (oldSha !== sourceSha) log('v2 move: old database left in place', { path: legacyDb })
 }
 
@@ -152,7 +152,7 @@ function assertV2Healthy(path: string, siteId: string): { pages: number; stamp: 
  * Throws, having changed nothing that is live, when the backup or the copy does not verify.
  * A crash after the flip is finished on the next call without copying again.
  */
-export async function moveLegacySite(ctx: MoveContext): Promise<MoveResult> {
+export function moveLegacySite(ctx: MoveContext): MoveResult {
   const env = ctx.env ?? process.env
   const now = ctx.now ?? (() => new Date())
   if (ctx.legacyDb === ':memory:') {
@@ -167,11 +167,11 @@ export async function moveLegacySite(ctx: MoveContext): Promise<MoveResult> {
   return moveOne(ctx, env, now, dataRoot, rows[0]!)
 }
 
-async function finishOrFresh(ctx: MoveContext, env: NodeJS.ProcessEnv, dataRoot: string, layout: LayoutMoved | null): Promise<MoveResult> {
+function finishOrFresh(ctx: MoveContext, env: NodeJS.ProcessEnv, dataRoot: string, layout: LayoutMoved | null): MoveResult {
   if (layout?.siteId) {
     const paths = v2SitePaths(dataRoot, layout.siteId)
     assertV2Healthy(paths.db, layout.siteId)
-    await finishMoved(ctx, dataRoot, layout)
+    finishMoved(ctx, dataRoot, layout)
     const choice = databaseToOpen(ctx.install, ctx.legacyDb, env)
     return { openPath: choice.path, paths: choice.paths, copied: false, siteId: layout.siteId }
   }
@@ -180,28 +180,28 @@ async function finishOrFresh(ctx: MoveContext, env: NodeJS.ProcessEnv, dataRoot:
   return { openPath: choice.path, paths: choice.paths, copied: false, siteId: null }
 }
 
-async function moveOne(ctx: MoveContext, env: NodeJS.ProcessEnv, now: () => Date, dataRoot: string, row: LegacyRow): Promise<MoveResult> {
+function moveOne(ctx: MoveContext, env: NodeJS.ProcessEnv, now: () => Date, dataRoot: string, row: LegacyRow): MoveResult {
   if (!isSafeSiteId(row.id)) throw new Error(`Site id "${row.id}" cannot be a directory name.`)
   const dest = v2SitePaths(dataRoot, row.id)
   const partial = join(dataRoot, 'sites', `${row.id}.partial`)
   if (existsSync(partial)) rmSync(partial, { recursive: true, force: true })
   const copied = !existsSync(dest.db)
-  if (copied) await copyWhenSqlite(ctx, env, now(), dataRoot, row, dest, partial)
-  else await adoptExisting(ctx, env, now(), dataRoot, row, dest)
+  if (copied) copyWhenSqlite(ctx, env, now(), dataRoot, row, dest, partial)
+  else adoptExisting(ctx, env, now(), dataRoot, row, dest)
   const choice = databaseToOpen(ctx.install, ctx.legacyDb, env)
   return { openPath: choice.path, paths: choice.paths, copied, siteId: row.id }
 }
 
-async function copyWhenSqlite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths, partial: string): Promise<void> {
+function copyWhenSqlite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths, partial: string): void {
   if (!isSqliteFile(ctx.legacyDb)) throw new Error(`Refusing to open ${ctx.legacyDb} as a database. It is not a SQLite file.`)
-  await copySite(ctx, env, now, dataRoot, row, dest, partial)
+  copySite(ctx, env, now, dataRoot, row, dest, partial)
 }
 
-async function finishMoved(ctx: MoveContext, dataRoot: string, layout: LayoutMoved): Promise<void> {
+function finishMoved(ctx: MoveContext, dataRoot: string, layout: LayoutMoved): void {
   const env = ctx.env ?? process.env
   const now = (ctx.now ?? (() => new Date()))().toISOString()
   const paths = v2SitePaths(dataRoot, layout.siteId)
-  await commitInclude({
+  commitInclude({
     install: ctx.install,
     siteId: layout.siteId,
     legacyDb: ctx.legacyDb,
@@ -214,7 +214,7 @@ async function finishMoved(ctx: MoveContext, dataRoot: string, layout: LayoutMov
   })
 }
 
-async function adoptExisting(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths): Promise<void> {
+function adoptExisting(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths): void {
   if (!isSqliteFile(ctx.legacyDb)) throw new Error(`Refusing to open ${ctx.legacyDb} as a database. It is not a SQLite file.`)
   const fresh = assertV2Healthy(dest.db, row.id)
   const sourceStamp = readSourceStamp(ctx.legacyDb, row.id)
@@ -222,8 +222,8 @@ async function adoptExisting(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date
     throw new Error(`Site ${row.id} already has ${dest.db}, and it does not match the legacy file. Leaving storage_ref as legacy. Not overwriting either file.`)
   }
   const legacy = legacySitePaths(ctx.legacyDb, env)
-  const sourceSha = await sha256File(ctx.legacyDb)
-  await commitInclude({
+  const sourceSha = sha256File(ctx.legacyDb)
+  commitInclude({
     install: ctx.install,
     siteId: row.id,
     legacyDb: ctx.legacyDb,
@@ -248,7 +248,7 @@ function readSourceStamp(path: string, siteId: string): { pages: number; stamp: 
   }
 }
 
-async function copySite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths, partial: string): Promise<void> {
+function copySite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot: string, row: LegacyRow, dest: SitePaths, partial: string): void {
   const legacy = legacySitePaths(ctx.legacyDb, env)
   const stamp = stampOf(now)
   const backupDir = join(dataRoot, `pre-v2-move-${stamp}`)
@@ -257,20 +257,20 @@ async function copySite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dat
   let renamed = false
   let backupVerified = false
   try {
-    const prepared = await writeBackup(source, ctx, row, backupDir)
-    await copyTree(legacy, backupDir, row.id)
-    await verifyTree(legacy, backupDir, 'backup')
+    const prepared = writeBackup(source, ctx, row, backupDir)
+    copyTree(legacy, backupDir, row.id)
+    verifyTree(legacy, backupDir, 'backup')
     backupVerified = true
     stageCopy(legacy, partial, backupDir)
     ctx.hooks?.afterStagingCopy?.(partial)
     ctx.hooks?.beforeVerify?.(partial)
-    await verifyStaging(legacy, partial, row.id, prepared.counts)
+    verifyStaging(legacy, partial, row.id, prepared.counts)
     if (sameInode(ctx.legacyDb, join(partial, 'site.db'))) throw new Error('The new site database is the same file as the old one.')
     log('v2 move: verified', { siteId: row.id, dir: partial })
     mkdirSync(dirname(dest.db), { recursive: true })
     renameSync(partial, dest.root)
     renamed = true
-    await commitInclude({
+    commitInclude({
       install: ctx.install,
       siteId: row.id,
       legacyDb: ctx.legacyDb,
@@ -290,7 +290,7 @@ async function copySite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dat
   }
 }
 
-async function writeBackup(source: Database.Database, ctx: MoveContext, row: LegacyRow, backupDir: string): Promise<{ counts: Record<string, number>; sourceSha: string }> {
+function writeBackup(source: Database.Database, ctx: MoveContext, row: LegacyRow, backupDir: string): { counts: Record<string, number>; sourceSha: string } {
   source.pragma('busy_timeout = 5000')
   ctx.install.pragma('wal_checkpoint(TRUNCATE)')
   const counts = tableCounts(source)
@@ -299,9 +299,9 @@ async function writeBackup(source: Database.Database, ctx: MoveContext, row: Leg
   if (integrityOf(source) !== 'ok') throw new Error('The legacy database failed its integrity check. Nothing was copied.')
   mkdirSync(backupDir, { recursive: true, mode: 0o700 })
   log('v2 move: backup', { dir: backupDir, siteId: row.id })
-  await snapshotDb(ctx.install, join(backupDir, 'install.db'))
-  await snapshotDb(source, join(backupDir, 'site.db'))
-  return { counts, sourceSha: await sha256File(ctx.legacyDb) }
+  snapshotDb(ctx.install, join(backupDir, 'install.db'))
+  snapshotDb(source, join(backupDir, 'site.db'))
+  return { counts, sourceSha: sha256File(ctx.legacyDb) }
 }
 
 function stageCopy(legacy: SitePaths, partial: string, backupDir: string): void {

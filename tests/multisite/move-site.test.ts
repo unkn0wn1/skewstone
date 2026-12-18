@@ -152,7 +152,7 @@ describe('move site #1 into the v2 layout', () => {
     const { f, env } = prepare()
     const id = f.ctx.siteId
     const v2 = join(f.dir, 'sites', id, 'site.db')
-    await expect(moveLegacySite(ctx(f, env, { afterFlip() { throw new Error('killed') } }))).rejects.toThrow('killed')
+    expect(() => moveLegacySite(ctx(f, env, { afterFlip() { throw new Error('killed') } }))).toThrow('killed')
     expect(storageRef(f, id)).toBe('v2')
     expect(statSync(v2).isFile()).toBe(true)
     expect(readdirSync(join(f.dir, 'edge')).some((name) => name === 'public-site.conf')).toBe(false)
@@ -173,7 +173,7 @@ describe('move site #1 into the v2 layout', () => {
       photo: sha(join(f.dir, 'media', 'originals', 'photo.jpg')),
       html: sha(join(f.dir, 'releases', '2026-12-01T00-00-00Z', 'index.html')),
     }
-    await expect(moveLegacySite(ctx(f, env, { afterStagingCopy() { throw new Error('disk full') } }))).rejects.toThrow('disk full')
+    expect(() => moveLegacySite(ctx(f, env, { afterStagingCopy() { throw new Error('disk full') } }))).toThrow('disk full')
     expect(storageRef(f, id)).toBe('legacy')
     expect(sha(f.path)).toBe(before.db)
     expect(sha(join(f.dir, 'media', 'originals', 'photo.jpg'))).toBe(before.photo)
@@ -185,7 +185,7 @@ describe('move site #1 into the v2 layout', () => {
   it('an integrity failure leaves storage_ref legacy and removes the partial directory', async () => {
     const { f, env } = prepare()
     const id = f.ctx.siteId
-    await expect(moveLegacySite(ctx(f, env, { beforeVerify(staging) { writeFileSync(join(staging, 'site.db'), 'garbage') } }))).rejects.toThrow(/integrity|not a SQLite|not a database/i)
+    expect(() => moveLegacySite(ctx(f, env, { beforeVerify(staging) { writeFileSync(join(staging, 'site.db'), 'garbage') } }))).toThrow(/integrity|not a SQLite|not a database/i)
     expect(storageRef(f, id)).toBe('legacy')
     expect(readdirSync(join(f.dir, 'sites')).some((name) => name.endsWith('.partial'))).toBe(false)
   })
@@ -289,7 +289,7 @@ describe('move site #1 into the v2 layout', () => {
     })
     const install = (await import('../../server/services/multisite/phase1')).openInstallDb(join(f.dir, 'install.db'))
     f.install = install
-    await expect(moveLegacySite({ ...ctx(f, env), now: () => new Date('2026-12-18T11:00:00Z') })).rejects.toThrow(/does not match/)
+    expect(() => moveLegacySite({ ...ctx(f, env), now: () => new Date('2026-12-18T11:00:00Z') })).toThrow(/does not match/)
     expect(storageRef(f, id)).toBe('legacy')
     const still = new Database(v2, { readonly: true })
     try {
