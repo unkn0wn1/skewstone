@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 // Multisite stage 5 (ADR 0025): write edge/sites.conf from install.db (one nginx server block per site with live
 // domains, an empty 404 for unknown hosts). Writes only when the text changes; prints whether it did. Not wired into
-// the shipped nginx config; an install opts in by including the file. Legacy site #1 is left out unless --include-legacy.
+// the shipped nginx config; an install opts in by including the file. A site still marked legacy is left out unless --include-legacy.
 //
 //   npx tsx scripts/edge-config.ts --install /var/lib/sitebuilder/data/install.db --out /var/lib/sitebuilder/data/edge --sites-root /var/lib/sitebuilder/sites
 import { mkdirSync } from 'node:fs'

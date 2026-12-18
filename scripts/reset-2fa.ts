@@ -3,26 +3,49 @@
 //
 //   npm run reset-2fa -- someone@example.org
 //
-// Clears the encrypted secret on the site user and on the install.db identity, when either exists.
-// Prints the email only. SITEBUILDER_DB_PATH is the site file (default .data/sitebuilder.db).
-import { loadMigrationsFromDir } from '../server/db/migrations-fs'
-import { openSiteWithInstall } from '../server/services/install-db'
+// Clears the encrypted secret on the install.db identity. Prints the email only.
+// SITEBUILDER_DB_PATH finds the data directory (default .data/sitebuilder.db). It is the
+// pre-move path, not the live database. The site is opened from sites/<id>/.
 import { resetTwoFactorByEmail } from '../server/services/two-factor'
-import { siteIdOfFile } from '../server/services/site-runtime'
-import type { ServiceCtx } from '../server/services/context'
-import { createDefaultRegistry } from '../shared/blocks/registry'
+import { openInstallForScript, openV2Runtime } from './republish'
 
-const fail = (msg: string): never => {
-  console.error(msg)
+const emailArg = process.argv[2]
+if (typeof emailArg !== 'string' || !emailArg.includes('@')) {
+  console.error('Usage: npm run reset-2fa -- <email>')
   process.exit(1)
 }
+const email = emailArg
 
-const email = process.argv[2]
-if (!email || !email.includes('@')) fail('Usage: npm run reset-2fa -- <email>')
-
-const { db } = openSiteWithInstall(process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db', loadMigrationsFromDir())
-const siteId = siteIdOfFile(db)
-if (!siteId) fail('This install has no site yet.')
-const ctx: ServiceCtx = { db, siteId: siteId!, registry: createDefaultRegistry(), now: () => new Date() }
-if (!resetTwoFactorByEmail(ctx, email!)) fail(`No account for ${email}.`)
-console.log(`Two-factor sign-in is off for ${email!.trim().toLowerCase()}.`)
+let opened: ReturnType<typeof openInstallForScript>
+try {
+  opened = openInstallForScript()
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+}
+const site = opened.sites.find((row) => row.status === 'active')
+if (!site) {
+  opened.install.close()
+  console.error('This install has no site yet.')
+  process.exit(1)
+}
+let handle: ReturnType<typeof openV2Runtime>
+try {
+  handle = openV2Runtime(opened.install, opened.dataRoot, site)
+} catch (error) {
+  opened.install.close()
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+}
+let cleared = false
+try {
+  cleared = resetTwoFactorByEmail(handle.runtime.ctx(), email)
+} finally {
+  handle.pool.closeAll()
+  opened.install.close()
+}
+if (!cleared) {
+  console.error(`No account for ${email}.`)
+  process.exit(1)
+}
+console.log(`Two-factor sign-in is off for ${email.trim().toLowerCase()}.`)

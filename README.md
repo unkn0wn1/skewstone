@@ -69,7 +69,7 @@ Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quicksta
 
 ```bash
 npm install
-npm run seed       # creates .data/sitebuilder.db with an admin, page types and a sample page
+npm run seed       # first site under .data/sites/<id>/, with an admin and a draft home page. No sitebuilder.db.
 npm run dev        # http://localhost:3000, API at /api/v1
 npm test           # unit tests
 npm run test:api   # builds, then runs HTTP tests against the built server
@@ -84,12 +84,12 @@ Server settings (environment variables, none are committed):
 
 | Variable | What it does |
 | --- | --- |
-| `SITEBUILDER_DB_PATH` | Pre-move database file. Default `.data/sitebuilder.db`. On start a site still there is copied to `sites/<id>/site.db` next to `install.db`. The old file stays, and `sitebuilder.db.moved` names the new one. |
+| `SITEBUILDER_DB_PATH` | Data-root hint and the pre-move database path. Default `.data/sitebuilder.db`. The live database is `sites/<id>/site.db` next to `install.db`. A new install does not write `sitebuilder.db`. On start, a site still at this path is copied to `sites/<id>/site.db`. A later start removes the old file after the new one has checked out twice. `sitebuilder.db.moved` beside it names the new file. Do not point this at `sites/<id>/site.db`. |
 | `SITEBUILDER_SECRET_KEY` | 32 random bytes, base64. Encrypts stored secrets such as the AI key. Needed before secrets can be saved. |
 | `SITEBUILDER_ACCESS_TEAM_DOMAIN` | Optional. Cloudflare Access team domain, like `https://<team>.cloudflareaccess.com`. Set it with the AUD to check Access on every request. |
 | `SITEBUILDER_ACCESS_AUD` | Optional. Cloudflare Access application audience (AUD) tag. Set both or neither. |
-| `SITEBUILDER_MEDIA_DIR` | Where uploads and renditions are stored. Default: `media` next to the database. |
-| `SITEBUILDER_SITE_ROOT` | Where `releases/` and the `current` symlink live. Default: next to the database. |
+| `SITEBUILDER_MEDIA_DIR` | Pre-move uploads folder. Default: `media` next to `SITEBUILDER_DB_PATH`. After the move, each site's media is `sites/<id>/media`. |
+| `SITEBUILDER_SITE_ROOT` | Pre-move releases folder. Default: the directory of `SITEBUILDER_DB_PATH`. After the move, each site's releases and `current` are under `sites/<id>/`. |
 | `SITEBUILDER_CLOUDFLARE_ZONE_ID` | Cloudflare zone id, used to purge the public site by cache tag. |
 | `SITEBUILDER_CLOUDFLARE_TOKEN` | Optional. Cloudflare API token, if not stored as the `cloudflare_token` secret. |
 | `SITEBUILDER_MAIL_OUTBOX` | Folder where emails are written instead of sent. Always used when set (tests and local debugging). The default in development, if Google Workspace is not connected, is `.data/outbox`. |

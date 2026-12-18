@@ -8,7 +8,7 @@
 - **Auth:** a session cookie (`sb_session`, `HttpOnly`, `Secure`, `SameSite=Strict`). No tokens in local storage. An `Authorization: Bearer` header on `/api/v1` is refused; API tokens use the `/agent` door. `GET /openapi.json` (signed in) is the operation list for this door.
 - **CSRF:** cookies are `SameSite=Strict`, and every request that changes something must have an `Origin` header matching the builder's own origin.
 - **Validation:** Zod on the op's input inside `invoke` (routes do not re-implement domain checks).
-- **Permissions:** `can()` inside `invoke` for every principal. The GUI hiding a button is never the protection. **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate publish permission, so whoever may edit a thing may publish it, and a human, the assistant and an agent token are all checked by the same core with the user's own rights. Custom CSS on a section follows `page.edit` (whoever can edit the section can write its CSS). Site-wide CSS is a field of the brand and follows `brand.edit` (Editor and up).
+- **Permissions:** `can()` inside `invoke` for every principal. The GUI hiding a button is never the protection. **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md)): there is no separate publish permission, so whoever may edit a thing may publish it, and a human, the assistant and an agent token are all checked by the same core with the user's own rights. Section CSS (`set_block_css`) needs `block.css` as well as `page.edit`, so it is designers and up. Site-wide CSS is a field of the brand and follows `brand.edit` (designers and up).
 - **Lists** take `page` and `pageSize` (default 25, maximum 100) and return `{ items, page, pageSize, total }`.
 - **Times** are ISO 8601 UTC.
 - **Ids** are prefixed strings ([13-data-model.md](13-data-model.md#conventions)).
@@ -77,18 +77,18 @@ On MCP, `list_sites` adds `this_token_can_use` to each site, and `get_site` puts
 
 | Method and path | Who | Does |
 | --- | --- | --- |
-| `GET /pages` | Editor+ | List with `search`, `state`, `template`, `parentId` |
-| `POST /pages` | Editor+ | Create a page: `{ title, template, parentId?, slug? }`. Returns the page with an empty draft built from the template's starting sections |
-| `GET /pages/:id` | Editor+ | Page row, current draft document, `draftRevision`, live version id, current review |
-| `POST /gui/pages/ops` | Editor+ | Apply operations: `{ page_id, base_revision, ops, reason }`. Returns `{ revision, doc, opIds }`, or `409 conflict` |
-| `GET /gui/pages/ops` | Editor+ | Operation log since a revision: `?page_id=&since=` (for catching up after a conflict) |
-| `POST /gui/pages/undo` | Editor+ | Undo one operation: `{ page_id, op_id, reason }`. Undoing an undo puts the change back |
-| `POST /pages/:id/checkpoint` | Editor+ | Seal the current draft as a named version: `{ summary }` |
-| `GET /pages/:id/versions` | Editor+ | Version history (sealed versions and the latest autosave) |
-| `GET /pages/:id/versions/:versionId` | Editor+ | One version's document (migrated forward) |
-| `POST /pages/:id/versions/:versionId/restore` | Editor+ | Copy an old version into a new draft snapshot |
-| `POST /pages/:id/publish` (and `/submit`, kept as an alias) | Editor+ (whoever may edit the page) | Publish the current draft: `{ note? }`. Seals a version, records the publish with `via`, queues a job. Runs blocking checks first |
-| `POST /pages/:id/unpublish` | Editor+ (same right as editing) | Take offline: `{ redirectTo? }`. Queues a publish |
+| `GET /pages` | Publisher+ | List with `search`, `state`, `template`, `parentId` |
+| `POST /pages` | Publisher+ | Create a page: `{ title, template, parentId?, slug? }`. Returns the page with an empty draft built from the template's starting sections |
+| `GET /pages/:id` | Publisher+ | Page row, current draft document, `draftRevision`, live version id, current review |
+| `POST /gui/pages/ops` | Publisher+ | Apply operations: `{ page_id, base_revision, ops, reason }`. Returns `{ revision, doc, opIds }`, or `409 conflict`. A `set_block_css` op also needs `block.css` (designers and up) |
+| `GET /gui/pages/ops` | Publisher+ | Operation log since a revision: `?page_id=&since=` (for catching up after a conflict) |
+| `POST /gui/pages/undo` | Publisher+ | Undo one operation: `{ page_id, op_id, reason }`. Undoing an undo puts the change back |
+| `POST /pages/:id/checkpoint` | Publisher+ | Seal the current draft as a named version: `{ summary }` |
+| `GET /pages/:id/versions` | Publisher+ | Version history (sealed versions and the latest autosave) |
+| `GET /pages/:id/versions/:versionId` | Publisher+ | One version's document (migrated forward) |
+| `POST /pages/:id/versions/:versionId/restore` | Publisher+ | Copy an old version into a new draft snapshot |
+| `POST /pages/:id/publish` (and `/submit`, kept as an alias) | Publisher+ (whoever may edit the page) | Publish the current draft: `{ note? }`. Seals a version, records the publish with `via`, queues a job. Runs blocking checks first |
+| `POST /pages/:id/unpublish` | Publisher+ (same right as editing) | Take offline: `{ redirectTo? }`. Queues a publish |
 | `DELETE /pages/:id` | Publisher+ | Move to the bin. Live pages must be unpublished first |
 | `GET /pages/bin` | Publisher+ | Pages in the bin (`list_pages` with `deleted: true`) |
 | `POST /pages/:id/restore` | Publisher+ | Undo the `delete_page` snapshot for that page (same as admin undo). Conflicts if the path is taken or the bin row was purged. |
@@ -97,9 +97,9 @@ On MCP, `list_sites` adds `this_token_can_use` to each site, and `get_site` puts
 
 | Method and path | Who | Does |
 | --- | --- | --- |
-| `GET /reviews` | Editor+ | Publish history (who published what) |
-| `GET /reviews/:id` | Editor+ | One publish record, pinned version, diff against what was live |
-| `POST /reviews/:id/comments` | Editor+ | `{ body, blockId? }` (kept for notes on a publish record) |
+| `GET /reviews` | Own records; every record is designers and up (`review.read`) | Publish history (who published what) |
+| `GET /reviews/:id` | Own records; every record is designers and up (`review.read`) | One publish record, pinned version, diff against what was live |
+| `POST /reviews/:id/comments` | Own records; every record is designers and up (`review.read`) | `{ body, blockId? }` (kept for notes on a publish record) |
 
 Approve and send-back are not routes. Publish the page, site part, brand or page type ([ADR 0005](decisions/0005-rollback-and-approval.md)).
 
@@ -107,23 +107,23 @@ Approve and send-back are not routes. Publish the page, site part, brand or page
 
 Same pattern as pages: `GET /site-parts`, `GET /site-parts/:id`, `GET /site-parts/:id/versions`, `POST /site-parts/:id/ops`, `POST /site-parts/:id/publish` (and `/submit`, an alias; the right to edit a site part is the right to publish it: `sitePart.content` for menu, banner and footer words, `sitePart.edit` for the header and the look). Site parts are small, so their one operation is `{ op: 'replace', doc }` with the whole document, checked against the schema for its kind (`shared/site-parts.ts`). Menu links point at page ids, so they follow page moves; a link to a page that no longer exists blocks the edit, and a link to a page that is not live yet is a warning. A page a menu links to can't be binned until the link is removed. Templates follow the same shape under `/templates` (designers and up: `template.edit`). The brand pack is designers and up (`brand.edit`). `GET /brand`, `POST /manage/brand/replace` (`replace_brand`: `{ base_revision, doc, reason }`, the whole draft), `POST /manage/brand/edit` (`edit_brand`: `{ set, unset, reason }`, a merge), `POST /brand/publish` (and `/submit`) and `GET /brand/versions` edit the one brand pack for the site: colours, optional shape (corners, controls, shadow, density, type scale, headings, photos), fonts, logo, active theme, and the menu look (`simple`, `centred`, `mega`, `hamburger`). The menu look changes how the header presents the same menu tree, and the static renderer reads it from the published brand pack (falling back to the header's own style).
 
-`GET /components` (Editor+) lists every section type, core or plugin, with the site's CSS and defaults for it. `PUT /components` (Editor+, `{ type, css?, defaults? }`; the type goes in the body because plugin types contain a slash) saves one type's CSS and/or defaults: CSS is checked like custom CSS and re-renders the live site, defaults only affect sections added later. This is what the **Sections** screen uses ([04-gui.md](04-gui.md#sections), [11-theming.md](11-theming.md#section-types)).
+`GET /components` (designers and up, `template.edit`) lists every section type, core or plugin, with the site's CSS and defaults for it. `PUT /components` (designers and up, `template.edit`; `{ type, css?, defaults? }`; the type goes in the body because plugin types contain a slash) saves one type's CSS and/or defaults: CSS is checked like custom CSS and re-renders the live site, defaults only affect sections added later. Turning Liquid Glass on for a type also needs `glass.manage` (admins). This is what the **Sections** screen uses ([04-gui.md](04-gui.md#sections), [11-theming.md](11-theming.md#section-types)).
 
 ### Media and embeds
 
 | Method and path | Who | Does |
 | --- | --- | --- |
-| `GET /media` | Editor+ | List and search, optional `kind=image` or `video`. Each item includes a `preview` filename |
-| `POST /media` | Editor+ | Upload one file (multipart): `file`, `reason`, and optional `alt`, `decorative`, `focal` (`focal` is JSON `{x, y}` percent). Returns `uploaded`, `failed`, `results` and `next_steps`. A photo is `processing` until renditions finish |
-| `GET /media/:id` | Editor+ | Details, renditions, crops, where it is used |
-| `GET /media/:id/files/:name` | Editor+ | One rendition, for previews in the builder |
-| `POST /media/:id/alt` | Editor+ | Alt text: `{ alt?, decorative?, reason }` |
-| `POST /media/:id/focal-point` | Editor+ | Focal point, in percent: `{ focal, reason }` |
-| `POST /media/:id/crop` | Editor+ | Approve a crop: `{ ratio, rect, reason }` |
-| `POST /manage/media/delete` | Editor+ | Bin: `{ media_id, reason }`. Refused while in use on a live page |
+| `GET /media` | Publisher+ (`page.read`; the bin needs `media.delete`) | List and search, optional `kind=image` or `video`. Each item includes a `preview` filename |
+| `POST /media` | Publisher+ (`media.upload`) | Upload one file (multipart): `file`, `reason`, and optional `alt`, `decorative`, `focal` (`focal` is JSON `{x, y}` percent). Returns `uploaded`, `failed`, `results` and `next_steps`. A photo is `processing` until renditions finish |
+| `GET /media/:id` | Publisher+ (`page.read`) | Details, renditions, crops, where it is used |
+| `GET /media/:id/files/:name` | Publisher+ (`page.read`) | One rendition, for previews in the builder |
+| `POST /media/:id/alt` | Publisher+ (`media.upload`) | Alt text: `{ alt?, decorative?, reason }` |
+| `POST /media/:id/focal-point` | Publisher+ (`media.upload`) | Focal point, in percent: `{ focal, reason }` |
+| `POST /media/:id/crop` | Publisher+ (`media.upload`) | Approve a crop: `{ ratio, rect, reason }` |
+| `POST /manage/media/delete` | Designer+ (`media.delete`) | Bin: `{ media_id, reason }`. Refused while in use on a live page |
 | `GET /embeds` | Publisher+ | Registered forms and embeds, plus `allowedProviders`, `embedHosts` and `embedAnyHost` |
-| `POST /embeds` | Editor+ | Register one. When `allowedEmbedProviders` is set, the provider must be on it. A generic iframe host must be in `choices.embedHosts` unless `choices.embedAnyHost` is on |
-| `DELETE /embeds/:id` | Editor+ | Archive. Already published pages keep it until the next publish |
+| `POST /embeds` | Designer+ (`embed.manage`) | Register one. When `allowedEmbedProviders` is set, the provider must be on it. A generic iframe host must be in `choices.embedHosts` unless `choices.embedAnyHost` is on |
+| `DELETE /embeds/:id` | Designer+ (`embed.manage`) | Archive. Already published pages keep it until the next publish |
 
 ### Publishing, redirects, jobs
 

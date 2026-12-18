@@ -9,7 +9,7 @@ touches DNS or the tunnel. Do the same on any other install: take each step alon
 `/var/lib/sitebuilder/data/install.db` in the container. New sites then live in `<data>/sites/<id>/`.
 
 ## 0. Before anything
-1. Back up `sitebuilder.db`, `install.db` (if present), media and `site/` (the normal backup plus a file copy).
+1. Back up `install.db`, every `sites/<id>/`, and, when they are still on disk, the pre-move `sitebuilder.db`, media and `site/` (the normal backup plus a file copy).
 2. Upgrade and restart. `SITEBUILDER_MULTISITE` is ignored. Smoke-test the first site: `/pages`, `/api/v1` and `/agent/mcp` are that site while it is the only one.
 
 ## 1. Optional root domain (the builder's `.env`, then restart the builder container)

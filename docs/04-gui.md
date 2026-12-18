@@ -43,9 +43,9 @@ flowchart TD
   Shell --> Media["Media"]
   Shell --> Forms["Forms and embeds"]
   Shell --> Approvals["Publish history"]
-  Shell --> Brand["Brand and Design 🤖<br/>(editors and up)"]
-  Shell --> Sections["Sections<br/>types, preview, CSS and defaults<br/>(editors and up)"]
-  Shell --> Templates["Page types 🤖<br/>(editors+)"]
+  Shell --> Brand["Brand and Design 🤖<br/>(designers and up)"]
+  Shell --> Sections["Sections<br/>types, preview, CSS and defaults<br/>(designers and up)"]
+  Shell --> Templates["Page types 🤖<br/>(designers and up)"]
   Shell --> Settings["Settings"]
 
   Pages --> List["Pages list<br/>search, filter, paginate, bin"]
@@ -62,7 +62,7 @@ flowchart TD
   Publish -.-> Approvals
 ```
 
-🤖 marks the screens where the **assistant** appears ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)): New page with the assistant (from the Pages list), New page and Edit page for publishers, editors and admins; Page types and Brand and Design for editors and up. The Pages list itself has no chat panel — only the entry point. Each screen starts its own task bound to the one thing being edited. See [12-ai-harness.md](12-ai-harness.md#task-scoped-tools).
+🤖 marks the screens where the **assistant** appears ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)): New page with the assistant (from the Pages list), New page and Edit page for publishers, designers and admins; Page types and Brand and Design for designers and up. The Pages list itself has no chat panel — only the entry point. Each screen starts its own task bound to the one thing being edited. See [12-ai-harness.md](12-ai-harness.md#task-scoped-tools).
 
 ### Left nav
 
@@ -424,8 +424,8 @@ The builder itself meets **WCAG 2.2 AA**: everything works by keyboard, focus is
 | --- | --- |
 | **Operator** | A flag, combined with any role or none. Everything, on every site, plus System, backups, upgrades and integrations. |
 | **Admin** | Settings (site name, domain, integrations, AI keys, tracking, SEO and indexing, security, agent tokens, users, backups, emergency rollback, the audit log) and everything below. |
-| **Designer** | The look of site parts (header, menu tiles, banner colour, footer layout); Brand and Design (including the logo and site-wide CSS); section CSS; plugins (install, settings and CSS); page types; forms and embeds; deleting media; publish history; and everything below. |
-| **Publisher** | Pages: create, edit, publish, take offline, delete to the bin and restore. Menu items (add, remove, reorder, rename). Banner text, link and on/off. Footer words and contact details. Media upload. The assistant on pages. |
+| **Designer** | The look of site parts (header, menu tiles, banner colour, footer layout); Brand and Design (including the logo and site-wide CSS); section CSS (`block.css`); plugins (install, settings and CSS); page types; forms and embeds; deleting media; publish history; and everything below. |
+| **Publisher** | Pages: create, edit, publish, take offline, delete to the bin and restore. Site-part content (`sitePart.content`): menu items (add, remove, reorder, rename), banner text, link and on/off, and footer words and contact details. Media upload. Share preview. The assistant on pages. |
 
 - A page must have an address before it is published, by anyone, through any path (builder, API, assistant, agent). Any address will do, a placeholder included. There is no confirmation step.
 - **Operator** detail: full access to everything, content included (edit, publish, unpublish, delete, users, settings), plus System, backups, upgrades and integrations. It is god mode, so a hosting partner's support person can sign in and remove offending content on any site without needing a site role. Only an operator can set or clear the flag. What an operator does is written to the audit log with `operator: true` ([ADR 0007](decisions/0007-single-site-install.md), amended 2 December 2026).
@@ -442,8 +442,8 @@ Saving the CSS updates every section of that type and re-renders the live site. 
 
 ## AI access (tokens belong to people)
 
-An AI token acts as one person, with that person's role on the site: an editor's token can do what the editor can, and
-nothing more. Changing a person's role, operator flag or status needs `users.manage` in the user service, so the builder, REST and MCP agree: a publisher or an editor is refused, and a role cannot be set above the caller's own level. A token stops when its person is deactivated, loses the site, or the token is revoked.
+An AI token acts as one person, with that person's role on the site: a designer's token can do what the designer can, and
+nothing more. Changing a person's role, operator flag or status needs `users.manage` in the user service, so the builder, REST and MCP agree: a publisher or a designer is refused, and a role cannot be set above the caller's own level. A token stops when its person is deactivated, loses the site, or the token is revoked.
 
 - **Admins** open **AI access** next to anyone on Settings, Users to issue, regenerate or revoke a token. Regenerate makes a new secret for the same token (name, access and rules stay) and the old secret stops at once.
 - **Everyone** can do the same for themselves on **Your account** (click your name in the left rail). An AI token cannot issue or regenerate tokens, because the secret would reach the AI.
