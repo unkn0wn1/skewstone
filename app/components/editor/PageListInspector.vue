@@ -54,6 +54,16 @@ function seeAllOf(section: Record<string, unknown>): { label: string; href: stri
 const source = computed(() => sourceOf(props.section))
 const pins = computed(() => pinsOf(props.section))
 const seeAll = computed(() => seeAllOf(props.section))
+const seeLabel = ref(seeAll.value.label)
+const seeHref = ref(seeAll.value.href)
+watch(seeAll, (link) => {
+  const stored = `${link.label}|${link.href}`
+  const typed = `${seeLabel.value.trim().slice(0, 40)}|${seeHref.value.trim()}`
+  if (stored === typed) return
+  if (!link.label && !link.href && (seeLabel.value || seeHref.value)) return
+  seeLabel.value = link.label
+  seeHref.value = link.href
+})
 const sort = computed<Sort>(() => {
   const value = props.section.sort
   if (value === 'oldest' || value === 'title' || value === 'manual' || value === 'newest') return value
@@ -133,7 +143,7 @@ function putText(out: Record<string, unknown>, key: string, value: string) {
 function addOptional(out: Record<string, unknown>, kind: Kind, patch: ListPatch) {
   const nextLayout = patch.layout ?? layout.value
   const nextColumns = patch.columns === undefined ? columns.value : patch.columns
-  const nextSee = patch.seeAll ?? seeAll.value
+  const nextSee = patch.seeAll ?? { label: seeLabel.value, href: seeHref.value }
   const nextPins = patch.pins ?? pins.value
   const nextTag = patch.tag === undefined ? tag.value : patch.tag
   const nextBackground = patch.background === undefined ? background.value : patch.background
@@ -156,6 +166,16 @@ function commit(patch: ListPatch) {
   }
   addOptional(out, kind, patch)
   emit('update:modelValue', out)
+}
+
+function onSeeLabel(value: string) {
+  seeLabel.value = value
+  commit({})
+}
+
+function onSeeHref(value: string) {
+  seeHref.value = value
+  commit({})
 }
 
 function setKind(kind: string) {
@@ -199,7 +219,7 @@ function addPin(id: string) {
           </span>
         </li>
       </ol>
-      <FwbSelect class="mt-2" model-value="" :options="[{ value: '', name: 'Add a page' }, ...pageOptions]" @update:model-value="addChosen(String($event))" />
+      <FwbSelect class="mt-2" label="Add a page" model-value="" :options="pageOptions" @update:model-value="addChosen(String($event))" />
     </div>
     <FwbSelect :model-value="sort" label="Order" :options="sortOptions.map((value) => ({ value, name: sortNames[value as Sort] }))" @update:model-value="commit({ sort: String($event) as Sort })" />
     <label class="flex flex-col gap-1 text-sm text-gray-800 dark:text-gray-200">
@@ -227,10 +247,10 @@ function addPin(id: string) {
       <input type="checkbox" :checked="upcoming" @change="commit({ upcoming: ($event.target as HTMLInputElement).checked })">
       Upcoming only
     </label>
-    <FwbInput :model-value="seeAll.label" label="See all label" @update:model-value="commit({ seeAll: { label: String($event), href: seeAll.href } })" />
-    <FwbInput :model-value="seeAll.href" label="See all link" @update:model-value="commit({ seeAll: { label: seeAll.label, href: String($event) } })" />
+    <FwbInput :model-value="seeLabel" label="See all label" @update:model-value="onSeeLabel(String($event))" />
+    <FwbInput :model-value="seeHref" label="See all link" @update:model-value="onSeeHref(String($event))" />
     <LayoutPicker label="Layout" :model-value="layout" :options="['cards', 'plain', 'overlay', 'rows']" :name-for="(value) => layoutNames[value as Layout] ?? value" @update:model-value="commit({ layout: $event as Layout })" />
-    <FwbSelect v-if="layout !== 'rows'" :model-value="columns" label="Columns" :options="[{ value: '', name: 'Default' }, { value: '2', name: '2' }, { value: '3', name: '3' }, { value: '4', name: '4' }]" @update:model-value="commit({ columns: String($event) })" />
+    <FwbSelect v-if="layout !== 'rows'" :model-value="columns || 'auto'" label="Columns" :options="[{ value: 'auto', name: 'Default' }, { value: '2', name: '2' }, { value: '3', name: '3' }, { value: '4', name: '4' }]" @update:model-value="commit({ columns: String($event) === 'auto' ? '' : String($event) })" />
     <div>
       <p class="mb-1 text-sm font-medium text-gray-900 dark:text-gray-100">Pins</p>
       <ol class="m-0 list-none p-0">
@@ -254,7 +274,7 @@ function addPin(id: string) {
           </label>
         </li>
       </ol>
-      <FwbSelect class="mt-2" model-value="" :options="[{ value: '', name: 'Pin a page' }, ...pageOptions]" @update:model-value="addPin(String($event))" />
+      <FwbSelect class="mt-2" label="Pin a page" model-value="" :options="pageOptions" @update:model-value="addPin(String($event))" />
     </div>
     <label class="block text-sm font-medium text-gray-900 dark:text-gray-100">
       Background
