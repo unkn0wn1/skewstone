@@ -171,7 +171,9 @@ describe('gate test 6 (edge half): generated nginx config', () => {
     const conf = renderSitesConf(db, { sitesRoot: join(dir, 'sites'), listen: '127.0.0.1:18081' })
     // The edge headers use the HSTS maps from the shipped template, which the real nginx includes this file next to.
     const template = readFileSync(join(__dirname, '../../deploy/nginx.conf.template'), 'utf8')
-    const templateMaps = template.match(/map \$http_x_forwarded_proto \$forwarded_proto \{[\s\S]*?\n\}\n\nmap \$forwarded_proto \$strict_transport_security \{[\s\S]*?\n\}/)![0]
+    const publicSite = readFileSync(join(__dirname, '../../deploy/public-site.default.conf'), 'utf8')
+    const full = template.replace('include /etc/nginx/public-site.conf;\n', publicSite)
+    const templateMaps = full.match(/map \$http_x_forwarded_proto \$forwarded_proto \{[\s\S]*?\n\}\n\nmap \$forwarded_proto \$strict_transport_security \{[\s\S]*?\n\}/)![0]
     const confPath = join(dir, 'nginx.conf')
     writeFileSync(confPath, `pid ${join(dir, 'nginx.pid')};\nerror_log ${join(dir, 'error.log')};\nevents {}\nhttp {\n  access_log off;\n  variables_hash_bucket_size 128;\n  client_body_temp_path ${join(dir, 'body')};\n  proxy_temp_path ${join(dir, 'proxy')};\n  fastcgi_temp_path ${join(dir, 'fastcgi')};\n  uwsgi_temp_path ${join(dir, 'uwsgi')};\n  scgi_temp_path ${join(dir, 'scgi')};\n  map $status $edge_cache_control { default "public"; }\n${templateMaps}\n${conf}\n}\n`)
     execFileSync('/usr/sbin/nginx', ['-t', '-c', confPath, '-e', join(dir, 'error.log')], { stdio: 'pipe' })

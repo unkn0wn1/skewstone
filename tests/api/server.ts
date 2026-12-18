@@ -113,3 +113,17 @@ export function liveSiteRoot(dir: string): string {
   const db = liveSiteDb(dir)
   return db.endsWith('/site.db') ? dirname(db) : dir
 }
+
+/** Release directories to read, the moved tree first and the pre-move root after it. */
+export function releaseRoots(candidates: Array<string | undefined>): string[] {
+  const out: string[] = []
+  for (const root of candidates) {
+    if (!root) continue
+    const parent = liveSiteRoot(dirname(root))
+    if (parent !== dirname(root)) out.push(parent)
+    const here = liveSiteRoot(root)
+    if (here !== root) out.push(here)
+    out.push(root)
+  }
+  return [...new Set(out)]
+}

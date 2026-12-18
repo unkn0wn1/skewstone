@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from 'playwright/test'
 import { buildRepositoryFiles, packSource, type BuiltPackage } from '../../shared/plugins/repo'
 import { officialKeyId, rawEd25519PublicKey, signPluginSignature, type OfficialKey } from '../../shared/plugins/signature'
-import { ADMIN_EMAIL, PASSWORD, startServer, type TestServer } from '../api/server'
+import { ADMIN_EMAIL, PASSWORD, liveSiteRoot, startServer, type TestServer } from '../api/server'
 
 const official = join(dirname(fileURLToPath(import.meta.url)), '../../plugins/official')
 
@@ -201,7 +201,7 @@ test.describe('official plugin catalogue', () => {
 
     const publishedPage = await apiJson(page, base, 'POST', `/pages/${pageId}/publish`, {})
     await waitJob(page, base, String(publishedPage.jobId))
-    const published = join(server.dir, 'current', 'match-page', 'index.html')
+    const published = join(liveSiteRoot(server.dir), 'current', 'match-page', 'index.html')
     await expect.poll(() => (existsSync(published) ? readFileSync(published, 'utf8') : ''), { timeout: 20_000 }).toContain('Match so far')
     const html = readFileSync(published, 'utf8')
     expect(html).toContain('y="159"')

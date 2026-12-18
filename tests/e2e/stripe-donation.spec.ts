@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from 'playwright/test'
+import { releaseRoots } from '../api/server'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
@@ -25,7 +26,7 @@ async function api(page: Page, method: string, path: string, data?: unknown) {
 }
 
 function publishedHtml(slug: string): string | null {
-  const roots = [process.env.SITEBUILDER_SITE_ROOT, join(process.cwd(), '.data', 'e2e', 'site'), join(process.cwd(), '.data', 'site')].filter((p): p is string => !!p)
+  const roots = releaseRoots([process.env.SITEBUILDER_SITE_ROOT, join(process.cwd(), '.data', 'e2e'), join(process.cwd(), '.data', 'e2e', 'site'), join(process.cwd(), '.data', 'site')])
   for (const root of roots) {
     const file = join(root, 'current', slug, 'index.html')
     if (existsSync(file)) return readFileSync(file, 'utf8')

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from 'playwright/test'
+import { releaseRoots } from '../api/server'
 import { createOwnedPage, quoteBlock } from './owned-page'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
@@ -46,7 +47,7 @@ async function apiJson(page: Page, method: string, path: string, body?: unknown)
 }
 
 function publishedHomeHtml(): string | null {
-  const roots = [process.env.SITEBUILDER_SITE_ROOT, join(process.cwd(), '.data', 'site')].filter((p): p is string => !!p)
+  const roots = releaseRoots([process.env.SITEBUILDER_SITE_ROOT, join(process.cwd(), '.data', 'e2e'), join(process.cwd(), '.data', 'site')])
   for (const root of roots) {
     const current = join(root, 'current')
     const home = join(current, 'index.html')

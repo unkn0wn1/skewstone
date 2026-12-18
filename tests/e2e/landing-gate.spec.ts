@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from 'playwright/test'
-import { ADMIN_EMAIL, PASSWORD, startServer, type TestServer } from '../api/server'
+import { ADMIN_EMAIL, PASSWORD, liveSiteRoot, startServer, type TestServer } from '../api/server'
 
 const HERO = 'campaign-kit/CampaignHero'
 let server: TestServer
@@ -51,7 +51,7 @@ function agentApi(page: Page, secret: string) {
 }
 
 function liveHtml(slug: string): string | null {
-  const file = join(siteRoot, 'current', slug, 'index.html')
+  const file = join(liveSiteRoot(server.dir), 'current', slug, 'index.html')
   return existsSync(file) ? readFileSync(file, 'utf8') : null
 }
 
