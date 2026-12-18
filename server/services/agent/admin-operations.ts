@@ -34,6 +34,7 @@ import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, T
 import { usableOn } from './token-store'
 import { regenerateAgentToken } from './user-tokens'
 import { setWebhook, webhookView } from './webhook'
+import { runningAppVersion } from '../app-version'
 import { getBrand, listBrandVersions } from '../brand'
 import { publishBrand, publishTemplate } from '../publish-now'
 import { createTemplateDraft, editTemplate, getTemplate, listTemplates } from '../templates'
@@ -1172,7 +1173,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       const { dbPath } = await import('../../utils/state')
       const { dirname } = await import('node:path')
       const path = dbPath()
-      return systemStatus(ctx, { version: process.env.npm_package_version ?? 'unknown', dbPath: path, dataDir: path === ':memory:' ? '.' : dirname(path) })
+      return systemStatus(ctx, { version: runningAppVersion(), dbPath: path, dataDir: path === ':memory:' ? '.' : dirname(path) })
     },
     summary: 'Operator only: server version, disk, database, last publish, last backup and job queue.', what: 'The same status the operator screen shows.', use: 'The owner is an operator and asks how the server is doing.', not: 'The owner is not an operator (it refuses).',
     returns: 'Version, disk, database size, last release and backup, job queue.', example: {},

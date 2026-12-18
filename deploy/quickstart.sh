@@ -3,22 +3,43 @@
 # no Cloudflare needed. Guide: docs-site/guide/vps.md
 # Usage, from the repo: sudo ./deploy/quickstart.sh --site example.org --builder builder.example.org --email you@example.org
 #   [--dir /srv/skewstone]  install folder (data, media, site, backups, .env)
+#   [--tls internal]        Caddy signs the certificates (a private name, such as .test)
 #   [--no-up]               prepare the folder and .env only
+# When .env already exists, --site, --builder and --email can be omitted. They are read from that file.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIR=/srv/skewstone SITE="" BUILDER="" EMAIL="" UP=1
+DIR=/srv/skewstone SITE="" BUILDER="" EMAIL="" UP=1 TLS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) DIR="$2"; shift 2 ;;
     --site) SITE="$2"; shift 2 ;;
     --builder) BUILDER="$2"; shift 2 ;;
     --email) EMAIL="$2"; shift 2 ;;
+    --tls)
+      if [ "${2:-}" != internal ]; then
+        echo "Unknown --tls value: ${2:-<missing>} (the only value is internal)" >&2
+        exit 2
+      fi
+      TLS=internal
+      shift 2
+      ;;
     --no-up) UP=0; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
+
+# First KEY=value in the file. Values this script writes have no spaces.
+env_value() {
+  [ -f "$2" ] || return 0
+  sed -n "s/^$1=//p" "$2" | head -n 1
+}
+
+ENV="$DIR/.env"
+if [ -z "$SITE" ]; then SITE=$(env_value PUBLIC_HOST "$ENV"); fi
+if [ -z "$BUILDER" ]; then BUILDER=$(env_value BUILDER_HOST "$ENV"); fi
+if [ -z "$EMAIL" ]; then EMAIL=$(env_value SEED_ADMIN_EMAIL "$ENV"); fi
 if [ -z "$SITE" ] || [ -z "$BUILDER" ] || [ -z "$EMAIL" ]; then
-  echo "Usage: sudo $0 --site example.org --builder builder.example.org --email you@example.org [--dir /srv/skewstone]" >&2
+  echo "Usage: sudo $0 --site example.org --builder builder.example.org --email you@example.org [--dir /srv/skewstone] [--tls internal]" >&2
   exit 2
 fi
 command -v docker >/dev/null || { echo "Install Docker first: https://docs.docker.com/engine/install/" >&2; exit 1; }
@@ -31,9 +52,25 @@ for f in redirects.map redirect-status.map cache-tags.map csp.map; do touch "$DI
 chown -R 1000:1000 "$DIR"/data "$DIR"/media "$DIR"/site "$DIR"/backups
 chmod 700 "$DIR"/backups
 
-ENV="$DIR/.env"
+# One line, replaced in place when the key is already there.
+upsert_env() {
+  key="$1"
+  value="$2"
+  file="$3"
+  if grep -q "^${key}=" "$file"; then
+    tmp=$(mktemp)
+    awk -v k="$key" -v v="$value" 'BEGIN { FS = OFS = "=" } $1 == k { $0 = k "=" v } { print }' "$file" > "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+}
+
 if [ ! -f "$ENV" ]; then
   umask 077
+  CADDY_LINE=""
+  if [ "$TLS" = internal ]; then CADDY_LINE="CADDY_GLOBAL_OPTIONS=local_certs"; fi
   cat > "$ENV" <<CONF
 # Written by deploy/quickstart.sh. Back up SITEBUILDER_SECRET_KEY somewhere other than this server.
 SITEBUILDER_SECRET_KEY=$(head -c 32 /dev/urandom | base64)
@@ -49,6 +86,7 @@ SITEBUILDER_ENV_FILE=$ENV
 SITEBUILDER_HTTP_PORT=127.0.0.1:8080
 SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf
 SEED_ADMIN_EMAIL=$EMAIL
+$CADDY_LINE
 # Optional: Cloudflare Access in front of the builder (recommended if you use Cloudflare).
 # SITEBUILDER_ACCESS_TEAM_DOMAIN=
 # SITEBUILDER_ACCESS_AUD=
@@ -56,8 +94,14 @@ CONF
   echo "Wrote $ENV"
 else
   echo "Keeping the existing $ENV"
+  if [ "$TLS" = internal ]; then upsert_env CADDY_GLOBAL_OPTIONS local_certs "$ENV"; fi
 fi
 [ "$UP" = 1 ] || exit 0
+
+# The image has no .git directory. The commit is what makes an upgrade re-render when package.json did not change.
+if COMMIT=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null); then
+  export SITEBUILDER_BUILD_COMMIT="$COMMIT"
+fi
 
 COMPOSE=(docker compose --env-file "$ENV" -f "$ROOT/deploy/docker-compose.yml" --profile https)
 "${COMPOSE[@]}" up -d --build
@@ -71,3 +115,6 @@ done
 echo
 echo "Done. Sign in at https://$BUILDER and turn on two-factor sign-in on Your account."
 echo "Your public site will be at https://$SITE after the first publish."
+if grep -q '^CADDY_GLOBAL_OPTIONS=local_certs$' "$ENV"; then
+  echo "Caddy signed the certificates. The browser warns until you trust the root in the Caddy volume."
+fi

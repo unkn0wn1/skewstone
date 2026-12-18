@@ -14,7 +14,7 @@ Skewstone runs on a Linux host you control. Proxmox, a VPS or a home server is j
 
 ## Compose with the bundled Caddy
 
-The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` starts three containers: the builder, nginx and Caddy. Caddy obtains certificates for the two hostnames. Ports 80 and 443 must reach the server. nginx stays on loopback (`SITEBUILDER_HTTP_PORT=127.0.0.1:8080`) and `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf` so the builder sees the visitor address rather than Caddy.
+The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` starts three containers: the builder, nginx and Caddy. Caddy obtains certificates for the two hostnames. A public name gets a Let's Encrypt certificate. For a name that is not public, such as a `.test` name, pass `--tls internal` so Caddy signs the certificate itself. Ports 80 and 443 must reach the server. nginx stays on loopback (`SITEBUILDER_HTTP_PORT=127.0.0.1:8080`) and `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf` so the builder sees the visitor address rather than Caddy.
 
 `deploy/install.sh` is the same Compose stack. It needs Node on the host only to run the installer.
 
