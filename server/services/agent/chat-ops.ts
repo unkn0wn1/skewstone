@@ -133,6 +133,9 @@ export function chatSetPageDetails(
     noindex?: boolean
     image?: string | null
     canonical?: string | null
+    date?: string | null
+    tags?: string[]
+    hideFromLists?: boolean
   },
 ) {
   return applyBound(ctx, principal, pageDetailOps(ctx, input))

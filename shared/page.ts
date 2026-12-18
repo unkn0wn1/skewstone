@@ -31,11 +31,61 @@ export type PageSeo = z.infer<typeof seoSchema>
 
 export const pageTitleSchema = z.string().trim().min(1, { message: 'The page needs a title.' }).max(120, { message: 'Keep the title under 120 characters.' })
 
+export const LISTING_TAG_MAX = 8
+
+/** A tag is letters, numbers and single hyphens, stored lower case. */
+export const listingTagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, { message: 'A tag needs at least one character.' })
+  .max(24, { message: 'Keep each tag under 24 characters.' })
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'Tags use letters, numbers and single hyphens.' })
+
+function isCalendarDay(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+export const listingDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Use a date like 2026-12-19.' })
+  .refine(isCalendarDay, { message: 'That date is not a real day.' })
+
+export const listingSchema = z
+  .object({
+    date: listingDateSchema.nullable().default(null),
+    tags: z
+      .array(listingTagSchema)
+      .max(LISTING_TAG_MAX, { message: `A page can have at most ${LISTING_TAG_MAX} tags.` })
+      .default([])
+      .superRefine((tags, ctx) => {
+        const seen = new Set<string>()
+        for (const tag of tags) {
+          if (seen.has(tag)) {
+            ctx.addIssue({ code: 'custom', message: `The tag "${tag}" is listed twice.` })
+            return
+          }
+          seen.add(tag)
+        }
+      }),
+    hideFromLists: z.boolean().default(false),
+  })
+  .strict()
+
+export type PageListing = z.infer<typeof listingSchema>
+
 export const pageDocSchema = z
   .object({
     schemaVersion: z.number().int().min(1),
     title: pageTitleSchema,
     seo: seoSchema,
+    listing: listingSchema.default({ date: null, tags: [], hideFromLists: false }),
     blocks: z.array(storedBlockSchema).max(PAGE_SECTION_CAP, PAGE_SECTION_CAP_MESSAGE),
   })
   .strict()
@@ -65,7 +115,7 @@ export function migratePageDoc(raw: unknown, registry: BlockRegistry): PageDoc {
 }
 
 export function emptyPageDoc(title: string): PageDoc {
-  return { schemaVersion: CURRENT_PAGE_SCHEMA_VERSION, title, seo: seoSchema.parse({}), blocks: [] }
+  return { schemaVersion: CURRENT_PAGE_SCHEMA_VERSION, title, seo: seoSchema.parse({}), listing: listingSchema.parse({}), blocks: [] }
 }
 
 /** Keep a non-empty CSS string only when the sanitiser accepts it. Blank clears the field. */

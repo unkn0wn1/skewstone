@@ -2,7 +2,7 @@
 // Each applied op has an inverse (for per-change undo) and a list of keys it touched (for conflicts).
 // See docs/13-data-model.md#concurrent-edits-people-and-the-ai.
 import { z } from 'zod'
-import { blockIdSchema, pageTitleSchema, seoSchema, type PageDoc, type PageSeo } from './page'
+import { blockIdSchema, listingSchema, pageTitleSchema, seoSchema, type PageDoc, type PageListing, type PageSeo } from './page'
 import type { BlockRegistry, StoredBlock } from './blocks/registry'
 import { cloneDraft } from './clone'
 import { SECTION_CSS_MAX_BYTES } from './css/limits'
@@ -89,8 +89,17 @@ const setSeoOp = z
   })
   .strict()
 
+const setListingOp = z
+  .object({
+    op: z.literal('set_listing'),
+    date: listingSchema.shape.date.unwrap().unwrap().nullable().optional(),
+    tags: listingSchema.shape.tags.unwrap().optional(),
+    hideFromLists: listingSchema.shape.hideFromLists.unwrap().optional(),
+  })
+  .strict()
+
 /** Operations accepted from clients (GUI and AI). */
-export const opSchema = z.discriminatedUnion('op', [addBlockOp, updatePropsOp, moveBlockOp, removeBlockOp, setBlockCssOp, setMetaOp, setSeoOp])
+export const opSchema = z.discriminatedUnion('op', [addBlockOp, updatePropsOp, moveBlockOp, removeBlockOp, setBlockCssOp, setMetaOp, setSeoOp, setListingOp])
 export const opsRequestSchema = z.object({ baseRevision: z.number().int().min(0), ops: z.array(opSchema).min(1).max(50) }).strict()
 
 export type Op = z.infer<typeof opSchema>
@@ -185,6 +194,21 @@ export function applyOps(state: DraftState, ops: InternalOp[], ctx: ApplyContext
           touches.push(`seo.${f}`)
         }
         doc = { ...doc, seo }
+        applied.push({ op, inverse: inverse as InternalOp, touches })
+        break
+      }
+      case 'set_listing': {
+        const fields = ['date', 'tags', 'hideFromLists'] as const
+        const inverse: Record<string, unknown> = { op: 'set_listing' }
+        const listing: PageListing = { ...doc.listing }
+        const touches: string[] = []
+        for (const field of fields) {
+          if (op[field] === undefined) continue
+          inverse[field] = listing[field]
+          listing[field] = op[field] as PageListing[typeof field]
+          touches.push(`listing.${field}`)
+        }
+        doc = { ...doc, listing }
         applied.push({ op, inverse: inverse as InternalOp, touches })
         break
       }

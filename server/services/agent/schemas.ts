@@ -3,6 +3,7 @@
 // JSON Schema in MCP tools/list and in the OpenAPI file, so they are the documentation the model reads.
 import { z } from 'zod'
 import { mediaId } from '../../../shared/blocks/define'
+import { LISTING_TAG_MAX, listingDateSchema, listingTagSchema } from '../../../shared/page'
 import { mcpSnakeSchema } from '../../../shared/mcp-snake'
 import { ALT_TEXT_BATCH_LIMIT } from '../alt-text'
 import { AGENT_ACTIONS } from '../../../shared/agent/rules'
@@ -344,9 +345,12 @@ const pageDetailsChange = {
   noindex: z.boolean().optional().meta({ description: 'True asks search engines not to list the page.' }),
   image: mediaId.nullable().optional().meta({ description: 'Social image: a media id from list_media. null clears it. It must already be in this site\'s library.' }),
   canonical: z.url({ protocol: /^https$/, message: 'Use a full https:// address.' }).nullable().optional().meta({ description: 'Canonical URL: a full https:// address. null clears it.' }),
+  date: listingDateSchema.nullable().optional().meta({ description: 'The page date, YYYY-MM-DD, used by page lists. null clears it. This is a calendar day, not a time.' }),
+  tags: z.array(listingTagSchema).max(LISTING_TAG_MAX).optional().meta({ description: 'Up to 8 tags. Letters, numbers and single hyphens. Stored lower case. A page list can filter on one tag.' }),
+  hideFromLists: z.boolean().optional().meta({ description: 'True keeps the page out of folder lists, page-type lists and folder feeds. A list of chosen pages still shows it.' }),
 }
 
-const PAGE_DETAIL_KEYS = ['title', 'slug', 'parentId', 'seoTitle', 'seoDescription', 'noindex', 'image', 'canonical'] as const
+const PAGE_DETAIL_KEYS = ['title', 'slug', 'parentId', 'seoTitle', 'seoDescription', 'noindex', 'image', 'canonical', 'date', 'tags', 'hideFromLists'] as const
 
 function hasPageDetail(value: Record<string, unknown>): boolean {
   return PAGE_DETAIL_KEYS.some((key) => value[key] !== undefined)

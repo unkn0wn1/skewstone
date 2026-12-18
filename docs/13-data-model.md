@@ -124,6 +124,7 @@ The AI and people edit the same draft through the **same operations**:
 | `remove_block` | Remove a section |
 | `set_meta` | Title, slug, parent |
 | `set_seo` | SEO title, description, social image, canonical, noindex |
+| `set_listing` | Page date, tags, and hide from lists |
 
 Rules:
 
@@ -156,6 +157,7 @@ The page document from [03-block-model.md](03-block-model.md), with versioning:
   "schemaVersion": 1,
   "title": "Winter appeal",
   "seo": { "title": null, "description": "Help keep injured street animals warm this winter.", "image": null, "canonical": null, "noindex": false },
+  "listing": { "date": "2026-12-19", "tags": ["winter"], "hideFromLists": false },
   "blocks": [
     { "id": "b_7f3k", "type": "Hero", "v": 1, "props": { "heading": "Keep them warm this winter" } }
   ]

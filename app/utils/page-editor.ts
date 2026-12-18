@@ -4,7 +4,7 @@ import { cloneDraft } from '#shared/clone'
 import { newId } from '#shared/ids'
 import type { FieldIssue } from '#shared/issues'
 import { applyOps, type Op, type PageMeta } from '#shared/ops'
-import type { PageDoc, PageSeo } from '#shared/page'
+import type { PageDoc, PageListing, PageSeo } from '#shared/page'
 import type { TemplateRules } from '#shared/templates'
 import { canPublish, type WorkflowState } from '#shared/workflow'
 import { ApiError } from './api'
@@ -321,6 +321,10 @@ export class PageEditor {
 
   setSeo(patch: Partial<PageSeo>) {
     this.queue([{ op: 'set_seo', ...patch }])
+  }
+
+  setListing(patch: Partial<Pick<PageListing, 'date' | 'tags' | 'hideFromLists'>>) {
+    this.queue([{ op: 'set_listing', ...patch }])
   }
 
   async flush(): Promise<void> {

@@ -90,9 +90,9 @@ describe('mcpSnakeSchema', () => {
     const chat = z.toJSONSchema(op.chatInput!, { io: 'input', unrepresentable: 'any' }) as {
       properties: Record<string, { description?: string }>
     }
-    expect(Object.keys(mcp.properties)).toEqual(expect.arrayContaining(['parent_id', 'image', 'canonical', 'seo_title', 'page_id', 'reason']))
+    expect(Object.keys(mcp.properties)).toEqual(expect.arrayContaining(['parent_id', 'image', 'canonical', 'seo_title', 'page_id', 'reason', 'hide_from_lists', 'date', 'tags']))
     expect(Object.keys(mcp.properties)).not.toContain('parentId')
-    expect(Object.keys(chat.properties)).toEqual(expect.arrayContaining(['parentId', 'image', 'canonical', 'seoTitle']))
+    expect(Object.keys(chat.properties)).toEqual(expect.arrayContaining(['parentId', 'image', 'canonical', 'seoTitle', 'hideFromLists', 'date', 'tags']))
     expect(Object.keys(chat.properties)).not.toContain('parent_id')
     expect(mcp.properties.parent_id!.description).toBe(chat.properties.parentId!.description)
     expect(mcp.properties.seo_title!.description).toBe(chat.properties.seoTitle!.description)
