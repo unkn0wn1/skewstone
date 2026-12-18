@@ -197,10 +197,18 @@ function assertOneCurrent(siteDir: string) {
 
 export function assertCurrentLink(dest: string) {
   const sitesDir = join(dest, 'sites')
-  if (!existsSync(sitesDir)) throw new AppError('not_set_up', 'The demo golden has no sites directory.')
-  const dirs = readdirSync(sitesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-  if (!dirs.length) throw new AppError('not_set_up', 'The demo golden has no sites.')
-  for (const entry of dirs) assertOneCurrent(join(sitesDir, entry.name))
+  if (existsSync(sitesDir)) {
+    const dirs = readdirSync(sitesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    if (!dirs.length) throw new AppError('not_set_up', 'The demo golden has no sites.')
+    for (const entry of dirs) assertOneCurrent(join(sitesDir, entry.name))
+    return
+  }
+  // A kit snapshot still publishes one classic site directory. The golden does not.
+  if (existsSync(join(dest, 'site'))) {
+    assertOneCurrent(join(dest, 'site'))
+    return
+  }
+  throw new AppError('not_set_up', 'The demo golden has no sites directory.')
 }
 
 // Node's cpSync rewrites a relative symlink as an absolute path. Put the original

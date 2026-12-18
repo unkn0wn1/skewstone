@@ -2,7 +2,7 @@
 // Writes .data/site-quality/manifest.json for Lighthouse and the published-page axe run.
 // Usage: npx tsx scripts/site-quality-serve.ts
 import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, readFileSync, readdirSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { SiteKit } from '../shared/kits/schema'
@@ -20,11 +20,13 @@ function isDirectRun(): boolean {
   return import.meta.url === pathToFileURL(resolve(entry)).href
 }
 
-function soleDirectory(parent: string): string {
-  const found = readdirSync(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-  const only = found[0]
-  if (found.length !== 1 || !only) throw new Error(`expected one default-theme site under ${parent}, found ${found.length}`)
-  return join(parent, only.name)
+function publishedDir(golden: string, host: string): ServedDir {
+  const map = readFileSync(join(golden, 'nginx-site.map'), 'utf8')
+  const row = map.split('\n').find((line) => line.startsWith(`${host} `))
+  if (!row) throw new Error(`golden host map has no ${host}`)
+  const rel = row.slice(host.length).trim().replace(/;$/, '')
+  const root = join(golden, rel)
+  return { siteRoot: join(root, 'current'), mediaDir: join(root, 'media') }
 }
 
 async function publishSites(root: string, kits: readonly SiteKit[]): Promise<Map<string, ServedDir>> {
@@ -37,10 +39,9 @@ async function publishSites(root: string, kits: readonly SiteKit[]): Promise<Map
   process.env.SITEBUILDER_DEMO_CORPORATE_HOST ??= 'demo.example.org'
   process.env.SITEBUILDER_ORIGIN ??= 'https://builder.example.org'
   const golden = await buildDemoGolden(root, { readOnly: true })
-  const corporate = soleDirectory(join(golden, 'sites'))
   const dirs = new Map<string, ServedDir>()
-  dirs.set(SEEDED_DEMO, { siteRoot: join(golden, 'site', 'current'), mediaDir: join(golden, 'media') })
-  dirs.set(DEFAULT_THEME, { siteRoot: join(corporate, 'current'), mediaDir: join(corporate, 'media') })
+  dirs.set(SEEDED_DEMO, publishedDir(golden, process.env.SITEBUILDER_DEMO_RIVERSIDE_HOST ?? ''))
+  dirs.set(DEFAULT_THEME, publishedDir(golden, process.env.SITEBUILDER_DEMO_CORPORATE_HOST ?? ''))
   for (const kit of kits) {
     if (kit.key === SEEDED_DEMO || kit.key === DEFAULT_THEME) continue
     const out = join(root, 'kits', kit.key)
