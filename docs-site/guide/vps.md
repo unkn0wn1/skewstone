@@ -13,6 +13,7 @@ This puts Skewstone on one small server with automatic HTTPS. You need no Cloudf
   - the public site, for example `example.org`
   - the builder, for example `builder.example.org`
 - Ports 80 and 443 open.
+- Public names, if you want Let's Encrypt. A private trial (a `.test` name in `/etc/hosts`) is below, and needs `--tls internal`.
 
 ## 1. Install Docker and get the code (3 minutes)
 
@@ -34,6 +35,22 @@ It creates `/srv/skewstone` (database, media, published files, backups and `.env
 
 Back up `SITEBUILDER_SECRET_KEY` from `/srv/skewstone/.env` somewhere other than this server. Without it, stored secrets (AI key, mail tokens) have to be entered again.
 
+## Private names
+
+Let's Encrypt only issues certificates for public names. For a trial on a machine you can reach, put two names in `/etc/hosts` on that machine and on the server (for example `site.example.test` and `builder.example.test`), and tell Caddy to sign the certificates itself:
+
+```bash
+sudo ./deploy/quickstart.sh --tls internal --site site.example.test --builder builder.example.test --email you@example.org
+```
+
+Open the same `https://` addresses. The browser warns until you trust Caddy's root. Copy it off the server:
+
+```bash
+docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+```
+
+Add `caddy-root.crt` to the trust store on the machine you browse from. `curl --cacert caddy-root.crt` checks the certificate without installing it.
+
 ## 3. Sign in and secure your account (2 minutes)
 
 1. Open `https://builder.example.org` and sign in with your email and the printed password.
@@ -44,7 +61,7 @@ Back up `SITEBUILDER_SECRET_KEY` from `/srv/skewstone/.env` somewhere other than
 
 - **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Set the Access values in `.env` and restart; see the hosting page.
 - **Backups** go to `/srv/skewstone/backups` (Settings › Backups). Copying them off the server is up to you.
-- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run the quickstart again. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
+- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run `sudo ./deploy/quickstart.sh` again from that checkout. With an existing `.env` you can omit `--site`, `--builder` and `--email`. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
 - **Logs:** `docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https logs -f builder`.
 - **Locked out of two-factor?** `docker compose ... exec builder npm run reset-2fa -- you@example.org`.
 - **Email** (invites, password resets) needs Google Workspace connected in Settings, or invite links can be copied by hand.

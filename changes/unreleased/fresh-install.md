@@ -1,0 +1,1 @@
+- **Private trial certificates.** `deploy/quickstart.sh --tls internal` makes Caddy sign certificates for a name that cannot get a public one, such as a `.test` name. A later run reads the site, builder and email from the existing `.env`, and the image is stamped with the git commit so an upgrade re-renders.

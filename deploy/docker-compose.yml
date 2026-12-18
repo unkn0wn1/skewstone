@@ -62,6 +62,8 @@ services:
       PUBLIC_HOST: ${PUBLIC_HOST:-}
       BUILDER_HOST: ${BUILDER_HOST:-}
       PREVIEW_HOST: ${PREVIEW_HOST:-preview.localhost}
+      # Empty for Let's Encrypt. quickstart --tls internal sets local_certs.
+      CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
