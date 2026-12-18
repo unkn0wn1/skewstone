@@ -76,6 +76,7 @@ function materialize(kit: SiteKit) {
       schemaVersion: 1,
       title: page.title,
       seo: { title: null, description: page.seo.description, image: null, canonical: null, noindex: false },
+      listing: { date: null, tags: [], hideFromLists: false },
       blocks: sections.map((section, index) => {
         const def = registry.get(section.type)
         if (!def) throw new Error(`${page.path} uses ${section.type}, which is not in the registry.`)
