@@ -33,6 +33,8 @@ npm --prefix docs-site run build
 
 Git hooks run the same lint, typecheck and unit tests. pre-commit lints the staged files. pre-push runs `npm run typecheck` and `npm test`. Do not pass `--no-verify`. Fix the code. `eslint-suppressions.json` may only shrink.
 
+`npm install` sets `core.hooksPath` to `.husky/_`. That runner is committed, so `git worktree add` runs the same hooks with no extra command. A fresh clone runs nothing until `npm install`. A push that only deletes branches skips the pre-push suite. Any other push runs it.
+
 `npm test` includes `tests/sections-golden.test.ts`. Those fixtures must stay byte-identical. Do not regenerate them to hide a renderer change. A new block sets `tier: 'core'`. `starter` is only for a block whose sample belongs on the all-blocks golden.
 
 Playwright does not start a server. Build, then start a seeded one on `http://127.0.0.1:3010` (the default `baseURL`) with the script CI uses, and point the suite at its site folder:

@@ -190,7 +190,7 @@ While the assistant is working, typing in the canvas is allowed. If you change s
 - **Preview** opens the page exactly as it will be published, outside the editor chrome, rendered with the same render bundle as publishing ([ADR 0004](decisions/0004-incremental-publish.md)).
 - Toolbar: back to editing, Desktop, Tablet, Mobile (1280, 768, 390), a custom width box, and the speed score with the top hints.
 - Renders in an iframe sized to the width, so media queries behave as on a real device.
-- **Share preview** (admins): a dialog over the page. The link works without signing in, expires after 7 days, can be revoked, and is never indexed. For trustees and partners.
+- **Share preview** (publishers and up): a dialog over the page. The link works without signing in, expires after 7 days, can be revoked, and is never indexed. For trustees and partners.
 
 ```
 +---------------------------------------------------------------------------+
