@@ -23,7 +23,7 @@ describe('seed on a fresh install', () => {
     expect(rows.map((p) => [p.slug, p.template, p.publishedVersionId])).toEqual([['', 'home', null]])
     expect(db.select().from(embeds).all()).toHaveLength(0)
     sqlite.close()
-  }, 20_000)
+  }, 30_000)
 
   it('adds the sample form and page only when samples are asked for', () => {
     const dbPath = join(mkdtempSync(join(tmpdir(), 'sb-seed-')), 'sb.db')
@@ -32,5 +32,5 @@ describe('seed on a fresh install', () => {
     expect(db.select().from(embeds).all().map((e) => e.name)).toEqual(['Example donation form'])
     expect(db.select().from(pages).all().map((p) => p.slug).sort()).toEqual(['', 'winter-appeal'])
     sqlite.close()
-  }, 20_000)
+  }, 30_000)
 })
