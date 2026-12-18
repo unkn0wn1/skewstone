@@ -1,5 +1,6 @@
 #!/usr/bin/env tsx
-// Copy the single site into install.db. An identity that already exists is left as it is.
+// Copy a classic site file into install.db. The --site path is that pre-move file
+// (sitebuilder.db), not sites/<id>/site.db. An identity that already exists is left as it is.
 // Sessions are copied only while the site file still has that table. Safe to run again.
 //
 //   npx tsx scripts/install-db.ts --site /var/lib/sitebuilder/data/sitebuilder.db --install /var/lib/sitebuilder/data/install.db

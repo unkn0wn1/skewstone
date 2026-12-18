@@ -9,19 +9,17 @@
 //   npx tsx scripts/agent-token.ts revoke agt_...
 //   npx tsx scripts/agent-token.ts pause-all | resume-all
 //
-//   SITEBUILDER_DB_PATH   database file (default .data/sitebuilder.db)
+//   SITEBUILDER_DB_PATH   data-root hint and pre-move path (default .data/sitebuilder.db), not the live database
+//   --site <slug-or-id>   which site to act on when the install has more than one
 import { readFileSync } from 'node:fs'
-import { eq } from 'drizzle-orm'
 import { actorFor } from '../server/services/multisite/principal'
-import { openSiteWithInstall } from '../server/services/install-db'
 import { can } from '../shared/roles'
-import { loadMigrationsFromDir } from '../server/db/migrations-fs'
-import { users } from '../server/db/schema'
-import type { ActingAs, ServiceCtx } from '../server/services/context'
-import { siteIdOfFile } from '../server/services/site-runtime'
+import type { ActingAs } from '../server/services/context'
 import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused } from '../server/services/agent/tokens'
-import { createDefaultRegistry } from '../shared/blocks/registry'
 import { RULE_PRESETS, presetByKey } from '../shared/agent/presets'
+import type { PoolSite } from '../server/services/site-pool'
+import { openInstallForScript, openV2Runtime } from './republish'
+import { selectOneSite } from './republish-sites'
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag)
@@ -29,7 +27,7 @@ function arg(flag: string): string | undefined {
 }
 const fail = (msg: string): never => {
   console.error(msg)
-  process.exit(2)
+  return process.exit(2)
 }
 
 process.on('uncaughtException', (e) => {
@@ -42,16 +40,38 @@ if (command === 'presets') {
   for (const p of RULE_PRESETS) console.log(`${p.key.padEnd(12)} ${p.label}: ${p.description}`)
   process.exit(0)
 }
-if (!command || !['create', 'list', 'revoke', 'pause-all', 'resume-all'].includes(command)) fail('Usage: agent-token.ts presets | create | list | revoke <id> | pause-all | resume-all')
+if (!command || !['create', 'list', 'revoke', 'pause-all', 'resume-all'].includes(command)) fail('Usage: agent-token.ts presets | create | list | revoke <id> | pause-all | resume-all [--site <slug-or-id>]')
 
-const { db } = openSiteWithInstall(process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db', loadMigrationsFromDir())
-const siteId = siteIdOfFile(db)
-if (!siteId) fail('This install has no site yet. Run npm run seed first.')
-const ctx: ServiceCtx = { db, siteId: siteId!, registry: createDefaultRegistry(), now: () => new Date() }
+let opened: ReturnType<typeof openInstallForScript>
+try {
+  opened = openInstallForScript()
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(2)
+}
+process.on('exit', () => {
+  try { handle?.pool.closeAll() } catch { /* already closed */ }
+  try { opened.install.close() } catch { /* already closed */ }
+})
+let site: PoolSite
+try {
+  site = selectOneSite(opened.sites, arg('--site') ?? null)
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(2)
+}
+let handle: ReturnType<typeof openV2Runtime> | undefined
+try {
+  handle = openV2Runtime(opened.install, opened.dataRoot, site)
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(2)
+}
+const ctx = handle.runtime.ctx()
 
 const adminEmail = (arg('--admin') ?? process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org').toLowerCase()
-const adminRow = db.select().from(users).where(eq(users.email, adminEmail)).get()
-const adminActor = adminRow ? actorFor(ctx, adminRow.id) : null
+const identity = opened.install.prepare('SELECT id FROM identities WHERE email = ?').get(adminEmail) as { id: string } | undefined
+const adminActor = identity ? actorFor(ctx, identity.id) : null
 if (!adminActor || !can(adminActor, 'users.manage')) fail(`No admin with the email ${adminEmail}. Pass --admin you@example.org.`)
 const admin: ActingAs = adminActor!
 

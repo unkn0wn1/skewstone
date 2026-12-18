@@ -41,6 +41,7 @@ ENV SITEBUILDER_BUILD_COMMIT=${SITEBUILDER_BUILD_COMMIT}
 ENV SITEBUILDER_APP_ROOT=/app
 ENV NITRO_HOST=0.0.0.0
 ENV NITRO_PORT=3000
+# Data-root hint and the pre-move path, not the live database. See deploy/env.example.
 ENV SITEBUILDER_DB_PATH=/var/lib/sitebuilder/data/sitebuilder.db
 ENV SITEBUILDER_MEDIA_DIR=/var/lib/sitebuilder/media
 ENV SITEBUILDER_SITE_ROOT=/var/lib/sitebuilder/site

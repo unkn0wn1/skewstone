@@ -68,7 +68,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 | Second factor | Cloudflare Access in front of the builder is recommended, not required (ADR 0007). It gives an email code or Google or Microsoft sign-in when it is in front | must | Set up at install |
 | In-app TOTP | Optional authenticator-app code after the password, with one-time recovery codes. An admin can reset someone else | must | Your account; Settings > Users |
 | Users | Invite, deactivate, reset | must | Settings > Users |
-| Roles | Publisher, Editor, Admin with fixed permissions (a ladder), plus an Operator flag with full access for hosting partners and owners (ADR 0007, amended 2 Dec 2026) | must | Settings > Users |
+| Roles | Publisher, Designer, Admin with fixed permissions (a ladder), plus an Operator flag with full access for hosting partners and owners (ADR 0007, amended 2 Dec 2026) | must | Settings > Users |
 | Custom permissions | Finer roles (per section, per template) | later | Settings > Users |
 
 ## Workflow
@@ -98,7 +98,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 
 | Feature | Description | Priority | Where in the GUI |
 | --- | --- | --- | --- |
-| AI panel | Contextual agent that asks a few questions and builds drafts from blocks; no global chat | must | New page and Edit page (publishers and up); also Page types and Brand and Design (editors and up). Not on Site parts (ADR 0012) |
+| AI panel | Contextual agent that asks a few questions and builds drafts from blocks; no global chat | must | New page and Edit page (publishers and up); also Page types and Brand and Design (designers and up). Not on Site parts (ADR 0012) |
 | New page by chat | Start a page from a conversation instead of a blank template | must | Pages > New page |
 | Per-change undo | Undo any single agent change | must | AI panel, page editor |
 | AI settings | Provider, model and key (bring your own), usage display | must | Settings > Integrations |
@@ -155,7 +155,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 | --- | --- | --- | --- |
 | In-app notifications | Published (by an agent token), publish failed | must | Top bar bell |
 | Email notifications | Agent publish, publish failed, emergency rollback; non-security ones can be turned off per user ([16-operations.md](16-operations.md#email)) | must | User menu > Notifications |
-| Share preview | Expiring, revocable preview link for people without an account | nice | Preview toolbar |
+| Share preview | Expiring, revocable preview link for people without an account. Publishers and up (`preview.share`) | nice | Preview toolbar |
 | Chat or webhook notifications | Send events to Slack, Teams or a webhook | later | Settings > Integrations |
 
 ## Not in core

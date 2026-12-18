@@ -56,7 +56,7 @@ Rules:
 
 - **One task, one target.** The session is created with a task type and a target id. Every tool call carries that target and the API checks it. A page edit session for "Winter appeal" cannot touch "About us".
 - **No escalation inside a session.** If someone asks the page-edit AI to "also change the menu", it explains that menus are edited by hand in Site parts and offers a link there. It has no tool to do it.
-- **Role filter.** Tasks follow the edit right: publishers and up run New page and Page edit tasks; editors and up also Template and Brand and design tasks. Admins can start every task type, but each session is still one task with that task's tools.
+- **Role filter.** Tasks follow the edit right: publishers and up run New page and Page edit tasks; designers and up also Template and Brand and design tasks. Admins can start every task type, but each session is still one task with that task's tools.
 - **Admins are bound too.** An admin's page edit session is locked to that page, the same as anyone's. To change a menu they go to Site parts, like everyone else. "Admins get everything" means access to every task type, not one session that can touch everything.
 - **Read context is scoped too.** A page edit session sees the sitemap (titles and URLs) for linking, but cannot read or change other pages' content.
 - **Audit.** Each session is logged with its task type, target, user and tool calls.

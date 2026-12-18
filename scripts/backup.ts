@@ -29,6 +29,7 @@ const option = (name: string) => {
 }
 const positional = rest.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--backup-key-file', '--encrypt'].includes(rest[i - 1]!)))[0]
 
+// Data-root hint and the pre-move file, not the live database. install.db sits next to it.
 const dbPath = process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db'
 const installPath = defaultInstallPath(dbPath)
 const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(installPath)

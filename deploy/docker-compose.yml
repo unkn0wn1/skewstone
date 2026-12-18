@@ -14,7 +14,10 @@ services:
       - ${SITEBUILDER_ENV_FILE:-../.env}
     environment:
       NODE_ENV: production
+      # Data-root hint and the pre-move file, not the live database. Live files are <data>/sites/<id>/site.db.
+      # Leave this value so an older install can move on start. Do not point it at sites/<id>/site.db.
       SITEBUILDER_DB_PATH: /var/lib/sitebuilder/data/sitebuilder.db
+      # Pre-move media and releases. After the move each site uses sites/<id>/media and sites/<id>/.
       SITEBUILDER_MEDIA_DIR: /var/lib/sitebuilder/media
       SITEBUILDER_SITE_ROOT: /var/lib/sitebuilder/site
     volumes:

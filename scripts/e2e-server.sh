@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Seed and start the built app (.output) the way the Playwright suite expects.
 # Usage: npm run build && scripts/e2e-server.sh [datadir]   (then: npm run test:e2e)
+# SITEBUILDER_DB_PATH is the data-root hint and the pre-move path. Seed writes the site under $DATA/sites/<id>/.
 set -euo pipefail
 DATA=${1:-.data/e2e}; PORT=${PORT:-3010}
 mkdir -p "$DATA"; DATA=$(cd "$DATA" && pwd)
