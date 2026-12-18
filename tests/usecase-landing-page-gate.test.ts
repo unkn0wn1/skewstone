@@ -141,7 +141,7 @@ describe('landing-page gate: a unique page, its template and its plugin, built f
   it('editor token builds plugin settings + CSS, a new page type, and a unique live page; a GUID address is an address too', async () => {
     const g = await gateSite()
     const site = g.ed('get_site', {})
-    expect(site.you.owner_role).toBe('editor')
+    expect(site.you.owner_role).toBe('designer')
     expect(site.you.can_update).toEqual(expect.arrayContaining(['pages', 'templates', 'plugin_settings', 'plugins', 'branding', 'menu', 'header', 'footer', 'embeds']))
     expect(site.you.cannot_update).toEqual(expect.arrayContaining(['settings', 'users']))
     expect(g.ed('get_brand', {}).doc).toBeTruthy()
@@ -164,7 +164,7 @@ describe('landing-page gate: a unique page, its template and its plugin, built f
     expect(made.result.page_type).toBe(PAGE_TYPE)
 
     const hero = g.ed('get_page', { page_id: pageId }).sections.find((s: any) => s.type === HERO)
-    // Section CSS follows the right to edit the section (page.edit): the editor's token writes it, as in the builder.
+    // Section CSS is block.css, a designer right: the designer's token writes it, as in the builder.
     const styled = g.ed('set_block_css', { page_id: pageId, block_id: hero.block_id, css: SECTION_CSS, change_id: changeId, reason: REASON })
     expect(styled.change.id).toBe(changeId)
 

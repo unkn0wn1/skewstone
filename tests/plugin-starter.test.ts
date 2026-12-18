@@ -70,14 +70,14 @@ describe('create-skewstone-plugin CLI', () => {
 
 describe('scaffold_plugin / validate_plugin agent tools', () => {
   it('returns files, validates them with the full test render, and never installs', async () => {
-    const { files } = await op('scaffold_plugin').run({} as never, agent('editor'), { plugin_id: 'acme-note' } as never) as { files: Record<string, string> }
-    const ok = await op('validate_plugin').run({} as never, agent('editor'), { files } as never) as Record<string, unknown>
+    const { files } = await op('scaffold_plugin').run({} as never, agent('designer'), { plugin_id: 'acme-note' } as never) as { files: Record<string, string> }
+    const ok = await op('validate_plugin').run({} as never, agent('designer'), { files } as never) as Record<string, unknown>
     expect(ok).toMatchObject({ ok: true, pluginId: 'acme-note', blocks: ['acme-note/Note'], trust: 'self' })
-    const bad = await op('validate_plugin').run({} as never, agent('editor'), { files: { ...files, 'note.html': '<p>{{nope}}</p>' } } as never) as Record<string, unknown>
+    const bad = await op('validate_plugin').run({} as never, agent('designer'), { files: { ...files, 'note.html': '<p>{{nope}}</p>' } } as never) as Record<string, unknown>
     expect(bad.ok).toBe(false)
     expect(op('validate_plugin').level).toBe('read')
     expect(op('validate_plugin').method).toBe('POST')
-    const row = await op('validate_plugin').run({} as never, agent('editor'), { files: rowIndexFiles() } as never) as Record<string, unknown>
+    const row = await op('validate_plugin').run({} as never, agent('designer'), { files: rowIndexFiles() } as never) as Record<string, unknown>
     expect(row).toMatchObject({ ok: true, pluginId: 'row-index', blocks: ['row-index/Index'], trust: 'self' })
   })
 

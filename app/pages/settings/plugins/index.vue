@@ -14,7 +14,7 @@ const DIRECTIVES: Record<string, string> = {
 }
 
 const capabilities = useCapabilities()
-// Editor and up: settings and CSS. Admin: install, approve, turn on or off, uninstall, remove data.
+// Designer and up: settings and CSS. Admin: install, approve, turn on or off, uninstall, remove data.
 const actions = computed(() => ({ configure: capabilities.can('plugin.configure'), install: capabilities.can('plugin.install') }))
 const canManageSettings = computed(() => capabilities.can('settings.manage'))
 

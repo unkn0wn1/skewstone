@@ -47,14 +47,15 @@ function withCss(s: ReturnType<typeof setup>, css: string) {
 }
 
 describe('custom CSS: one rule at edit time, the same for everyone', () => {
-  it('whoever can edit the page can write its CSS, including an editor, a publisher, the assistant and an agent token', async () => {
+  it('section CSS is a designer right: a publisher is refused, a designer, the assistant and an agent token can write it', async () => {
     const s = setup()
     const pageId = withCss(s, '.wrap { color: #123456 }')
     const edited = applyPageOps(s.ctx, s.editor, pageId, getPage(s.ctx, pageId).revision, [{ op: 'update_props', blockId: 'b_css01', props: { heading: 'Still warm' } }])
     expect(edited.doc.blocks.find((block) => block.id === 'b_css01')?.css).toBe('.wrap { color: #123456 }')
     const write = (actor: typeof s.editor) => code(() => applyPageOps(s.ctx, actor, pageId, getPage(s.ctx, pageId).revision, [{ op: 'set_block_css', blockId: 'b_css01', css: '.wrap { color: red }' }]))
     expect(write(s.editor)).toBe('ok')
-    expect(write(s.publisher)).toBe('ok')
+    expect(write(s.publisher)).toBe('forbidden')
+    expect(message(() => applyPageOps(s.ctx, s.publisher, pageId, getPage(s.ctx, pageId).revision, [{ op: 'set_block_css', blockId: 'b_css01', css: '.wrap { color: red }' }]))).toMatch(/section's CSS/)
     expect(write({ ...s.editor, aiSessionId: 'ais_css_test' })).toBe('ok')
     expect(write({ ...s.editor, agent: { tokenId: 'tok_css_test', tokenName: 'CSS test' } })).toBe('ok')
     const { jobId } = publishPage(s.ctx, s.editor, pageId)

@@ -53,7 +53,7 @@ function siteB() {
 describe('inviting people onto another site', () => {
   it('a brand-new person gets an account and a role on that site only, then sets a password with the link', () => {
     const b = siteB()
-    const r = inviteAndNotify(b.ctx, b.admin, { email: 'Sarah@Example.org', name: 'Sarah', role: 'editor' }) as { user: { id: string; status: string }; existing: boolean; inviteUrl?: string }
+    const r = inviteAndNotify(b.ctx, b.admin, { email: 'Sarah@Example.org', name: 'Sarah', role: 'designer' }) as { user: { id: string; status: string }; existing: boolean; inviteUrl?: string }
     expect(r.existing).toBe(false)
     expect(r.user.status).toBe('invited')
     expect(r.inviteUrl).toMatch(new RegExp(`^${ORIGIN}/invite#token=[\\w-]{20,}$`))
@@ -65,43 +65,43 @@ describe('inviting people onto another site', () => {
     expect(() => acceptSiteInvite(install, token, 'Sarah K', 'short')).toThrow(/12 characters/)
     expect(acceptSiteInvite(install, token, 'Sarah K', PASSWORD)?.name).toBe('Sarah K')
     expect(checkInstallLogin(install, 'sarah@example.org', PASSWORD)?.id).toBe(r.user.id)
-    expect(principalOnSite(install, r.user.id, b.siteId)?.role).toBe('editor')
+    expect(principalOnSite(install, r.user.id, b.siteId)?.role).toBe('designer')
     expect(() => acceptSiteInvite(install, token, 'Again', PASSWORD)).toThrow(/expired or was already used/)
     expect(acceptSiteInvite(install, 'not-a-real-token-at-all', 'X', PASSWORD)).toBeNull()
   })
 
   it('someone with an account is just given a role there; their password and site #1 role stay', () => {
     const b = siteB()
-    const r = inviteAndNotify(b.ctx, b.admin, { email: f.people.editor.email, name: 'ignored', role: 'publisher' }) as { existing: boolean; inviteUrl?: string }
+    const r = inviteAndNotify(b.ctx, b.admin, { email: f.people.designer.email, name: 'ignored', role: 'publisher' }) as { existing: boolean; inviteUrl?: string }
     expect(r.existing).toBe(true)
     expect(r.inviteUrl).toBeUndefined()
-    expect(principalOnSite(install, f.people.editor.id, b.siteId)?.role).toBe('publisher')
-    expect(principalOnSite(install, f.people.editor.id, f.ctx.siteId)?.role).toBe('editor')
-    expect(checkInstallLogin(install, f.people.editor.email, PASSWORD)?.id).toBe(f.people.editor.id)
-    expect(() => inviteAndNotify(b.ctx, b.admin, { email: f.people.editor.email, name: 'x', role: 'editor' })).toThrow(/already a user/)
+    expect(principalOnSite(install, f.people.designer.id, b.siteId)?.role).toBe('publisher')
+    expect(principalOnSite(install, f.people.designer.id, f.ctx.siteId)?.role).toBe('designer')
+    expect(checkInstallLogin(install, f.people.designer.email, PASSWORD)?.id).toBe(f.people.designer.id)
+    expect(() => inviteAndNotify(b.ctx, b.admin, { email: f.people.designer.email, name: 'x', role: 'designer' })).toThrow(/already a user/)
   })
 
   it('needs users.manage on that site, keeps operators to site #1, and survives a site #1 people change', () => {
     const b = siteB()
-    const r = inviteAndNotify(b.ctx, b.admin, { email: 'new@example.org', name: 'New', role: 'editor' }) as { user: { id: string } }
-    const editorOnB = { id: r.user.id, role: 'editor' as const, isOperator: false }
-    expect(() => inviteAndNotify(b.ctx, editorOnB, { email: 'x@example.org', name: 'X', role: 'editor' })).toThrow()
-    expect(() => inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'editor', isOperator: true })).toThrow()
+    const r = inviteAndNotify(b.ctx, b.admin, { email: 'new@example.org', name: 'New', role: 'designer' }) as { user: { id: string } }
+    const editorOnB = { id: r.user.id, role: 'designer' as const, isOperator: false }
+    expect(() => inviteAndNotify(b.ctx, editorOnB, { email: 'x@example.org', name: 'X', role: 'designer' })).toThrow()
+    expect(() => inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'designer', isOperator: true })).toThrow()
     notifyUsersChanged(f.ctx)
-    expect(install.prepare('SELECT role FROM memberships WHERE identity_id = ? AND site_id = ?').get(r.user.id, b.siteId)).toEqual({ role: 'editor' })
+    expect(install.prepare('SELECT role FROM memberships WHERE identity_id = ? AND site_id = ?').get(r.user.id, b.siteId)).toEqual({ role: 'designer' })
   })
 
   it('role changes and deactivation on that site change real access there only', () => {
     const b = siteB()
-    inviteAndNotify(b.ctx, b.admin, { email: f.people.editor.email, name: 'x', role: 'editor' })
-    const id = f.people.editor.id
+    inviteAndNotify(b.ctx, b.admin, { email: f.people.designer.email, name: 'x', role: 'designer' })
+    const id = f.people.designer.id
     const session = createInstallSession(install, id).token
     updateUser(b.ctx, b.admin, id, { role: 'publisher' })
     expect(principalOnSite(install, id, b.siteId)?.role).toBe('publisher')
-    expect(principalOnSite(install, id, f.ctx.siteId)?.role).toBe('editor')
+    expect(principalOnSite(install, id, f.ctx.siteId)?.role).toBe('designer')
     updateUser(b.ctx, b.admin, id, { status: 'deactivated' })
     expect(principalOnSite(install, id, b.siteId)).toBeNull()
-    expect(principalOnSite(install, id, f.ctx.siteId)?.role).toBe('editor')
+    expect(principalOnSite(install, id, f.ctx.siteId)?.role).toBe('designer')
     expect(installSessionIdentity(install, session)?.id).toBe(id)
     updateUser(b.ctx, b.admin, id, { status: 'active' })
     expect(principalOnSite(install, id, b.siteId)?.role).toBe('publisher')

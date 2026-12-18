@@ -34,6 +34,7 @@ import { applyPageOps, binPage, readDoc, requirePage, restoreVersion, undoOp } f
 import { unpublishPage } from '../publish'
 import { checksFor, summariseDiff } from '../reviews'
 import { publishPage, publishSitePart } from '../publish-now'
+import { assertMayUnpublishSitePart, assertMayWriteSitePart } from '../policy/site-part-write'
 import { editSitePart, readSitePartDoc, requireSitePart, sitePartChecks } from '../site-parts'
 import { changeScreenPath } from './change-screen'
 import { assertCanPublish, recordViolation, takeCall } from './limits'
@@ -692,7 +693,7 @@ export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, cha
 
 /**
  * Content undo must be allowed as the original write(s), not merely as undo_change / ownership.
- * Role can() for page.edit / sitePart.edit / page.unpublish, and (for agent undoes) token deny rules
+ * Role can() for page.edit / the site-part write / page.unpublish, and (for agent undoes) token deny rules
  * on each recorded action on each target.
  */
 function assertMayUndoContentChange(
@@ -725,7 +726,11 @@ function assertMayUndoContentChange(
       }
       continue
     }
-    if (!can(actor, 'sitePart.edit')) throw forbidden(`You may not undo changes to "${t.label}".`)
+    const part = requireSitePart(ctx, t.id)
+    const current = readSitePartDoc(ctx, part)
+    const restored = t.beforePublishedVersionId ? readSitePartDoc(ctx, part, t.beforePublishedVersionId) : (t.beforeDoc as SitePartDoc | undefined)
+    if (!restored) assertMayUnpublishSitePart(actor, part.kind)
+    else assertMayWriteSitePart(actor, part.kind, current, restored)
     if (opts.agent) {
       const part = requireSitePart(ctx, t.id)
       const target: PartTarget = { type: 'site_part', id: part.id, partKind: part.kind, label: part.label }

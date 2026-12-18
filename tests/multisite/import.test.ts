@@ -98,7 +98,7 @@ describe('stage 7: import a standalone install', () => {
     expect(() => authenticateAgent(target.ctx, token, null)).toThrow(/limited to other sites/)
 
     expect(checkInstallLogin(install, target.people.admin.email, PASSWORD)?.id).toBe(target.people.admin.id)
-    expect(principalOnSite(install, target.people.editor.id, r.siteId)?.role).toBe('editor')
+    expect(principalOnSite(install, target.people.designer.id, r.siteId)?.role).toBe('designer')
     expect(principalOnSite(install, target.people.gone.id, r.siteId)).toBeNull()
     expect(readlinkSync(join(rt.paths.root, 'current'))).toBe(join('releases', 'rel_1'))
     expect(install.prepare("SELECT hostname FROM domains WHERE site_id = ?").get(r.siteId)).toEqual({ hostname: 'skewstone.skewstone.com' })

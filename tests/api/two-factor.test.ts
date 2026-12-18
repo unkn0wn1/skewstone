@@ -19,7 +19,7 @@ describe('two-factor over HTTP', () => {
   })
 
   async function invite(admin: Client, email: string, name: string) {
-    const created = await admin.post('/users', { email, name, role: 'editor' })
+    const created = await admin.post('/users', { email, name, role: 'designer' })
     expect(created.status).toBe(200)
     let token = ''
     for (let i = 0; i < 100 && !token; i++) {

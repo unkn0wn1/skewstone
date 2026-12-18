@@ -69,10 +69,10 @@ describe('update_soul', () => {
 
   it('is the owner\'s right: an owner who is no longer an admin is refused, like in the builder', async () => {
     const w = await world()
-    updateUser(w.ctx, { ...w.admin, id: 'someone-else', role: 'admin', isOperator: true }, w.admin.id, { role: 'editor' })
+    updateUser(w.ctx, { ...w.admin, id: 'someone-else', role: 'admin', isOperator: true }, w.admin.id, { role: 'designer' })
     const agent = authenticateAgent(w.ctx, w.secret, null)
     expect(await code(() => call(w, 'update_soul', { text: 'x', reason: REASON }, agent))).toBe('forbidden')
-    expect(() => saveSoul(w.ctx, { id: w.admin.id, role: 'editor', isOperator: false }, 'x')).toThrow()
+    expect(() => saveSoul(w.ctx, { id: w.admin.id, role: 'designer', isOperator: false }, 'x')).toThrow()
   })
 
   it('is closed only by an owner deny rule, and a rule about some pages does not close it', async () => {

@@ -58,7 +58,7 @@ export const ACTION_LABELS: Record<AgentAction, string> = {
   remove_link: 'Take links out (the words stay, or the button or menu item goes)',
   add_link: 'Add a link, or point an existing link somewhere new (including replace_link)',
   edit_sections: 'Add, remove, move or change sections (anything beyond plain text)',
-  edit_css: 'Change custom CSS on a section (same right as editing the section: page.edit)',
+  edit_css: 'Change custom CSS on a section (designer right: block.css)',
   edit_page_details: 'Change a page title, address or search settings',
   create_page: 'Create a new page',
   edit_menu: 'Add, remove or rename menu items',

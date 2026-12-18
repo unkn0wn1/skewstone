@@ -35,7 +35,10 @@ describe('cheap discovery', () => {
     expect(pubNames).toContain('list_ops')
     expect(pubNames).not.toContain('update_settings')
     expect(pubNames).not.toContain('invite_user')
-    expect(pubNames).not.toContain('set_banner') // sitePart.edit is editor+
+    expect(pubNames).toContain('set_banner')
+    expect(pubNames).toContain('add_menu_item')
+    expect(pubNames).not.toContain('set_header')
+    expect(pubNames).not.toContain('set_block_css')
 
     const denied = await world([{ label: 'No settings', actions: ['manage_settings'], result: 'deny' }])
     const deniedNames = listOpsFor(denied.agent, OPERATIONS).ops.map((o) => o.name)

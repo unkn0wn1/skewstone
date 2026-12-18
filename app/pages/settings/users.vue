@@ -57,7 +57,7 @@ const aiFor = ref<UserItem | null>(null)
       </template>
     </SettingsNav>
     <SettingsDemoNotice />
-    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Publishers create, edit, publish and delete pages. Editors can also change page types and plugin settings. Admins can also change menus, the header and footer, brand, settings, users and plugins. Operators can do everything.</p>
+    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Publishers create, edit, publish and delete pages, and they can change menu items, banner text and footer words. Designers can also change the header, the look of site parts, section CSS, page types, brand and plugin settings. Admins can also change settings, users and plugins. Operators can do everything.</p>
     <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
     <FwbAlert v-else-if="saved" type="success" class="mb-4">{{ saved }}</FwbAlert>
     <div v-if="inviteLink" class="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-700 dark:bg-emerald-950" data-testid="invite-link">

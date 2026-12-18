@@ -44,6 +44,6 @@ describe('a site role on an operator', () => {
     expect(together.status).toBe(200)
     const list = (await admin.get('/users')).body.items as { id: string; role: string; isOperator: boolean }[]
     expect(list.find((u) => u.id === operatorId)).toMatchObject({ role: 'publisher', isOperator: false })
-    expect((await admin.patch('/users/' + operatorId, { role: 'editor' })).status).toBe(200)
+    expect((await admin.patch('/users/' + operatorId, { role: 'designer' })).status).toBe(200)
   })
 })

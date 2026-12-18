@@ -14,7 +14,7 @@ const props = defineProps<{ editor: PageEditor; sampleContent?: FieldIssue[] }>(
 const emit = defineEmits<{ submitted: [] }>()
 
 const capabilities = useCapabilities()
-const canCss = computed(() => capabilities.can('page.edit'))
+const canCss = computed(() => capabilities.can('block.css'))
 const canPublish = computed(() => capabilities.can('page.edit') && stateAllowsPublish(props.editor.state))
 
 function onCssSave(css: string) {

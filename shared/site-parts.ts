@@ -1,6 +1,7 @@
 // Site part documents: header, footer, menus and banner. Edited by hand by admins
 // (no assistant, ADR 0012), approved like pages, and shown on every page.
 import { z } from 'zod'
+import { sameDraft } from './clone'
 import { zodIssues, type FieldIssue } from './issues'
 import { blockIdSchema } from './page'
 import { imageRef } from './blocks/define'
@@ -158,4 +159,36 @@ export function sitePartLinks(kind: SitePartKind, doc: SitePartDoc): { path: str
     if (utility) out.push({ path: 'utility.target', label: utility.label, target: utility.target })
   }
   return out
+}
+
+function menuTile(child: { image?: unknown; featured?: boolean }): string {
+  return JSON.stringify({ image: child.image ?? null, featured: child.featured === true })
+}
+
+/**
+ * True when `after` changes the look of a site part, not only its words.
+ * Header is entirely look. A menu’s photo tiles are look; its labels, links and order are not.
+ * A banner’s tone is look; its message, link and on/off are not.
+ * A footer’s layout, light or dark, and which menus it shows are look; its words and contact details are not.
+ */
+export function sitePartWriteNeedsDesign(kind: SitePartKind, before: SitePartDoc, after: SitePartDoc): boolean {
+  if (kind === 'header') return !sameDraft(before, after)
+  if (kind === 'banner') return (before as BannerDoc).tone !== (after as BannerDoc).tone
+  if (kind === 'footer') {
+    const left = before as FooterDoc
+    const right = after as FooterDoc
+    return left.appearance !== right.appearance || left.layout !== right.layout || left.legalMenuKey !== right.legalMenuKey || left.linksMenuKey !== right.linksMenuKey
+  }
+  const previous = new Map<string, string>()
+  for (const item of (before as MenuDoc).items) for (const child of item.children) previous.set(child.id, menuTile(child))
+  for (const item of (after as MenuDoc).items) {
+    for (const child of item.children) {
+      const now = menuTile(child)
+      const was = previous.get(child.id)
+      if (was === undefined) {
+        if (child.image || child.featured) return true
+      } else if (was !== now) return true
+    }
+  }
+  return false
 }

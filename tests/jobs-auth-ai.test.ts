@@ -64,7 +64,7 @@ describe('auth', () => {
 
   it('invites set a password once, and weak passwords are refused', async () => {
     const s = setup()
-    const { inviteToken, user } = createUser(s.ctx, { email: 'new@example.org', name: 'New', role: 'editor' })
+    const { inviteToken, user } = createUser(s.ctx, { email: 'new@example.org', name: 'New', role: 'designer' })
     expect(user.status).toBe('invited')
     expect(() => acceptInvite(s.ctx, inviteToken!, 'New Person', 'short')).toThrow(AppError)
     acceptInvite(s.ctx, inviteToken!, 'New Person', 'a-much-longer-password')

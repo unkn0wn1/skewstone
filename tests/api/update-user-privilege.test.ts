@@ -9,7 +9,7 @@ const MANAGE = { code: 'forbidden', message: 'You may not manage users.' }
 let server: TestServer
 let operator: Client
 let operatorSecret = ''
-const people: Record<'publisher' | 'editor' | 'admin' | 'sam', { client: Client; id: string; secret: string }> = {} as never
+const people: Record<'publisher' | 'designer' | 'admin' | 'sam', { client: Client; id: string; secret: string }> = {} as never
 
 const agent = (path: string, init: { method?: string; body?: unknown; token?: string } = {}) =>
   fetch(`${server.baseUrl}${path}`, {
@@ -25,7 +25,7 @@ async function mint(ownerId: string, name: string) {
   return minted.body.secret as string
 }
 
-async function accept(email: string, name: string, role: 'publisher' | 'editor' | 'admin') {
+async function accept(email: string, name: string, role: 'publisher' | 'designer' | 'admin') {
   expect((await operator.post('/users', { email, name, role })).status).toBe(200)
   let token = ''
   for (let i = 0; i < 100 && !token; i++) {
@@ -54,9 +54,9 @@ beforeAll(async () => {
   expect(own.status).toBe(200)
   operatorSecret = own.body.secret
   people.publisher = await accept('pat@example.org', 'Pat', 'publisher')
-  people.editor = await accept('asha@example.org', 'Asha', 'editor')
+  people.designer = await accept('asha@example.org', 'Asha', 'designer')
   people.admin = await accept('priya@example.org', 'Priya', 'admin')
-  people.sam = await accept('sam@example.org', 'Sam', 'editor')
+  people.sam = await accept('sam@example.org', 'Sam', 'designer')
 }, 120_000)
 
 afterAll(async () => {
@@ -64,7 +64,7 @@ afterAll(async () => {
 })
 
 describe('update_user over HTTP', () => {
-  for (const role of ['publisher', 'editor'] as const) {
+  for (const role of ['publisher', 'designer'] as const) {
     it(`${role} is refused on MCP, REST and the builder, and nobody changes`, async () => {
       const who = people[role]
       const attacks = [
@@ -102,9 +102,9 @@ describe('update_user over HTTP', () => {
     const off = await people.admin.client.patch(`/users/${people.sam.id}`, { status: 'deactivated' })
     expect(off.status).toBe(200)
     expect(row((await operator.get('/users')).body.items!, people.sam.id)?.status).toBe('deactivated')
-    const on = await people.admin.client.patch(`/users/${people.sam.id}`, { status: 'active', role: 'editor' })
+    const on = await people.admin.client.patch(`/users/${people.sam.id}`, { status: 'active', role: 'designer' })
     expect(on.status).toBe(200)
-    expect(row((await operator.get('/users')).body.items!, people.sam.id)).toMatchObject({ role: 'editor', status: 'active' })
+    expect(row((await operator.get('/users')).body.items!, people.sam.id)).toMatchObject({ role: 'designer', status: 'active' })
 
     const grant = await json(await agent('/agent/mcp', { method: 'POST', token: operatorSecret, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_user', arguments: { user_id: people.sam.id, is_operator: true, reason: REASON } } } }))
     expect(grant.status).toBe(200)
@@ -116,7 +116,7 @@ describe('update_user over HTTP', () => {
 
   it('a publisher token gets forbidden for an unknown user id, over MCP and REST', async () => {
     const secret = await mint(people.publisher.id, 'Publisher unknown')
-    const attack = { user_id: 'usr_00000000000000000000000000', role: 'editor' as const, reason: REASON }
+    const attack = { user_id: 'usr_00000000000000000000000000', role: 'designer' as const, reason: REASON }
     const mcp = await json(await agent('/agent/mcp', { method: 'POST', token: secret, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_user', arguments: attack } } }))
     expect(mcp.status).toBe(200)
     expect(mcp.body.result?.isError).toBe(true)

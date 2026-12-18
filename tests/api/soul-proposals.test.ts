@@ -36,7 +36,7 @@ beforeAll(async () => {
   server = await startServer({ SITEBUILDER_AGENT_GATEWAY: '1' })
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
-  const invite = await admin.post('/users', { email: 'editor@example.org', name: 'Asha', role: 'editor' })
+  const invite = await admin.post('/users', { email: 'editor@example.org', name: 'Asha', role: 'designer' })
   expect(invite.status).toBe(200)
   let token = ''
   for (let i = 0; i < 100 && !token; i++) {

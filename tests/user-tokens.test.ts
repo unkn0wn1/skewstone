@@ -18,7 +18,7 @@ describe('AI tokens that belong to a person', () => {
     expect(token.access).toBe('draft')
     const agent = authenticateAgent(s.ctx, secret, null)
     expect(agent.actor.id).toBe(s.editor.id)
-    expect(agent.actor.role).toBe('editor')
+    expect(agent.actor.role).toBe('designer')
     expect(await code(() => listAgentTokens(s.ctx, agent.actor))).toBe('forbidden')
     expect(await code(() => issueUserToken(s.ctx, agent.actor, s.editor.id, {}))).toBe('forbidden')
     expect(await code(() => regenerateAgentToken(s.ctx, agent.actor, token.id))).toBe('forbidden')

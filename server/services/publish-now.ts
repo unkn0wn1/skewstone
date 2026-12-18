@@ -3,6 +3,7 @@
 // here with the same kind of actor (the user's own), and are held to the same `can` check. The audit log records who
 // published and how (`via`: human, ai or token). Nothing here looks at who or what is calling.
 import { can, type Action } from '../../shared/roles'
+import { defaultSitePartDoc } from '../../shared/site-parts'
 import { canPublish } from '../../shared/workflow'
 import { assertHasAddress } from './address'
 import { getOrCreateBrand, sealBrandForPublish } from './brand'
@@ -10,7 +11,9 @@ import { inTx, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { requirePage } from './pages'
 import { queuePublish, sealPageForPublish } from './reviews'
+import { assertMayStartSitePartWrite, assertMayWriteSitePart } from './policy/site-part-write'
 import { requireSitePart, sealSitePartForPublish } from './site-parts'
+import { readSitePartDoc } from './site-parts/draft'
 import { sealTemplateForPublish } from './templates'
 import { getVersionRow } from './versions'
 
@@ -57,17 +60,20 @@ export function publishPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, ho
 }
 
 export function publishSitePart(ctx: ServiceCtx, actor: ActingAs, id: string, how: PublishHow = {}) {
-  require(actor, 'sitePart.edit')
+  assertMayStartSitePartWrite(actor)
   return inTx(ctx, () => {
+    const part = requireSitePart(ctx, id)
+    const live = part.publishedVersionId ? readSitePartDoc(ctx, part, part.publishedVersionId) : defaultSitePartDoc(part.kind)
     if (how.versionId) {
-      const part = requireSitePart(ctx, id)
       if (!canPublish(part.workflowState)) throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
       const version = getVersionRow(ctx, how.versionId)
       if (version.targetType !== 'site_part' || version.targetId !== id) throw notFound('That version')
       if (!version.sealed) throw new AppError('invalid_state', 'That version is not sealed.')
+      assertMayWriteSitePart(actor, part.kind, live, readSitePartDoc(ctx, part, how.versionId))
       const summary = how.note ?? `Restore sealed version ${how.versionId}.`
       return queuePublish(ctx, actor, { type: 'site_part', id, versionId: how.versionId, summary, note: how.note, basis: how.basis })
     }
+    assertMayWriteSitePart(actor, part.kind, live, readSitePartDoc(ctx, part))
     const sealed = sealSitePartForPublish(ctx, actor, id)
     return queuePublish(ctx, actor, { type: 'site_part', id, ...sealed, note: how.note, basis: how.basis })
   })

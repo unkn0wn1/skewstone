@@ -40,6 +40,8 @@ Snapshot undo re-authorizes as the **original op** under the undoer's principal 
 
 Content undo (`kind: 'content'`) likewise re-authorizes as the original write(s): `page.edit` / `sitePart.edit` / `page.unpublish` as needed, plus the token's deny rules for each recorded action on each target (not merely `undo_change`). Emergency `rollback_site` already requires `site.rollback` on the actor who rolls back.
 
+Note, 18 December 2026: a site-part undo is checked the same way as the write. Menu, banner and footer words need `sitePart.content`. A header, or a change to the look, needs `sitePart.edit`. Section CSS needs `block.css`.
+
 `invoke` does not capture snapshot writes until an area PR lands capture/restore.
 
 ### How undo lands (match content)

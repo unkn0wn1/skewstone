@@ -45,7 +45,7 @@ describe('migration 0013: roles move to install.db', () => {
     expect(cols).not.toContain('role')
     expect(cols).not.toContain('is_operator')
     expect(principalOnSite(h.install, 'user_admin', 'site_one')).toMatchObject({ role: 'admin', isOperator: true })
-    expect(principalOnSite(h.install, 'user_editor', 'site_one')).toMatchObject({ role: 'editor', isOperator: false })
+    expect(principalOnSite(h.install, 'user_editor', 'site_one')).toMatchObject({ role: 'designer', isOperator: false })
     expect(principalOnSite(h.install, 'user_ops', 'site_one')).toMatchObject({ isOperator: true })
     expect(principalOnSite(h.install, 'user_gone', 'site_one')).toBeNull()
     const m = h.install.prepare("SELECT role, status FROM memberships WHERE identity_id = 'user_gone'").get()

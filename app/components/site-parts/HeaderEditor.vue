@@ -13,6 +13,8 @@ const props = defineProps<{
   /** The top strip (banner part), or null when the site has none yet. */
   strip: BannerDoc | null
   canEdit?: boolean
+  /** Words on the top strip. Defaults to the same as canEdit when omitted. */
+  canContent?: boolean
   addingStrip?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [HeaderDoc]; 'update:strip': [BannerDoc]; 'add-strip': [] }>()
@@ -24,7 +26,8 @@ function patch(update: Partial<HeaderDoc>) {
   emit('update:modelValue', { ...props.modelValue, ...update })
 }
 function patchStrip(update: Partial<BannerDoc>) {
-  if (props.strip) emit('update:strip', { ...props.strip, ...update })
+  if (props.canContent === false || !props.strip) return
+  emit('update:strip', { ...props.strip, ...update })
 }
 
 function setCta(on: boolean) {
@@ -52,10 +55,11 @@ function setUtilityTarget(target: LinkTarget) {
 </script>
 
 <template>
-  <div class="space-y-4" :class="canEdit === false ? 'pointer-events-none opacity-70' : ''">
+  <div class="space-y-4">
     <!-- Top strip -->
     <UiSection
       v-if="strip"
+      :class="canContent === false ? 'pointer-events-none opacity-70' : ''"
       title="Top strip"
       description="A thin line above the header on every page, for something urgent or always useful."
       icon="strip"
@@ -65,14 +69,15 @@ function setUtilityTarget(target: LinkTarget) {
       data-section="strip"
       @update:model-value="patchStrip({ enabled: $event })"
     >
-      <BannerEditor :model-value="strip" :pages="pages" @update:model-value="emit('update:strip', $event)" />
+      <BannerEditor :model-value="strip" :pages="pages" :can-design="canEdit" @update:model-value="emit('update:strip', $event)" />
     </UiSection>
-    <UiSection v-else title="Top strip" description="A thin line above the header on every page, for example “Report an ill or injured animal”." icon="strip" data-section="strip">
+    <UiSection v-else-if="canEdit !== false" title="Top strip" description="A thin line above the header on every page, for example “Report an ill or injured animal”." icon="strip" data-section="strip">
       <FwbButton size="sm" color="light" :disabled="addingStrip" @click="emit('add-strip')">
         <span class="inline-flex items-center gap-1.5"><UiIcon name="plus" :size="14" /> {{ addingStrip ? 'Adding…' : 'Add a top strip' }}</span>
       </FwbButton>
     </UiSection>
 
+    <div :class="canEdit === false ? 'pointer-events-none space-y-4 opacity-70' : 'space-y-4'">
     <!-- Menu and its look: the one place to choose either -->
     <UiSection title="Menu" description="Which menu the header shows, and how it looks." icon="list" data-section="menu">
       <div>
@@ -145,5 +150,6 @@ function setUtilityTarget(target: LinkTarget) {
         </span>
       </label>
     </UiSection>
+    </div>
   </div>
 </template>

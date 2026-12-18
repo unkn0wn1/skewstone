@@ -70,7 +70,7 @@ describe('GUI ↔ MCP can() parity (settings / users / tokens)', () => {
         invoke(s.ctx, guiPrincipal(s.publisher), 'invite_user', {
           email: 'new@example.org',
           name: 'New',
-          role: 'editor',
+          role: 'designer',
         }),
       ),
     ).toBe('forbidden')
@@ -78,7 +78,7 @@ describe('GUI ↔ MCP can() parity (settings / users / tokens)', () => {
       await mcpCode(s.ctx, pubAgent, 'invite_user', {
         email: 'new@example.org',
         name: 'New',
-        role: 'editor',
+        role: 'designer',
         reason: 'The owner asked to invite New.',
       }),
     ).toBe('forbidden')

@@ -58,7 +58,7 @@ describe('access settings are not undoable', () => {
     expect(accessOf(w.ctx, w.editor.id)!.role).toBe('publisher')
     expect(snapshotsFor(w.ctx, 'update_user')).toHaveLength(0)
 
-    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'editor', isOperator: false, status: 'active' }, { user_id: w.editor.id })
+    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'designer', isOperator: false, status: 'active' }, { user_id: w.editor.id })
     let message = ''
     try {
       await callOperation(w.ctx, w.agent, 'undo_change', { change_id: id, reason: 'Put the role back.' })
@@ -84,7 +84,7 @@ describe('access settings are not undoable', () => {
 
   it('invite_user, update_token and set_agents_paused record no undo snapshot', async () => {
     const w = await world()
-    callOperation(w.ctx, w.agent, 'invite_user', { email: 'new@example.org', name: 'New', role: 'editor', reason: REASON })
+    callOperation(w.ctx, w.agent, 'invite_user', { email: 'new@example.org', name: 'New', role: 'designer', reason: REASON })
     expect(snapshotsFor(w.ctx, 'invite_user')).toHaveLength(0)
     invoke(w.ctx, guiPrincipal(w.admin), 'set_agents_paused', { paused: true })
     expect(agentsPaused(w.ctx)).toBe(true)
@@ -94,7 +94,7 @@ describe('access settings are not undoable', () => {
   it('every user change is audited with who, the channel and the token name, never a token secret', async () => {
     const w = await world()
     callOperation(w.ctx, w.agent, 'update_user', { user_id: w.editor.id, role: 'publisher', reason: REASON })
-    invoke(w.ctx, guiPrincipal(w.admin), 'update_user', { user_id: w.editor.id, role: 'editor' })
+    invoke(w.ctx, guiPrincipal(w.admin), 'update_user', { user_id: w.editor.id, role: 'designer' })
     const rows = w.ctx.db.select().from(auditEvents).all().filter((r) => r.action === 'user.updated' && r.targetId === w.editor.id)
     expect(rows).toHaveLength(2)
     const byAgent = rows.find((r) => r.actorType === 'agent')!
@@ -118,7 +118,7 @@ describe('access settings are not undoable', () => {
 
   it('invite_user and update_token are audited with who, the actor type and the token name, never a token secret', async () => {
     const w = await world()
-    const invited = callOperation(w.ctx, w.agent, 'invite_user', { email: 'audit-invite@example.org', name: 'Audit Invite', role: 'editor', reason: REASON }) as { user: { id: string } }
+    const invited = callOperation(w.ctx, w.agent, 'invite_user', { email: 'audit-invite@example.org', name: 'Audit Invite', role: 'designer', reason: REASON }) as { user: { id: string } }
     callOperation(w.ctx, w.agent, 'update_token', { token_id: w.tokenId, name: 'Renamed token', reason: REASON })
     const rows = w.ctx.db.select().from(auditEvents).all()
     const invite = rows.find((r) => r.action === 'user.invited' && r.targetId === invited.user.id)!
@@ -136,7 +136,7 @@ describe('access settings are not undoable', () => {
 
   it('the changes list marks an old access row as not undoable, and a content snapshot as undoable', async () => {
     const w = await world()
-    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'editor', isOperator: false, status: 'active' }, { user_id: w.editor.id })
+    const id = oldSnapshot(w, 'update_user', { userId: w.editor.id, role: 'designer', isOperator: false, status: 'active' }, { user_id: w.editor.id })
     const listed = (invoke(w.ctx, guiPrincipal(w.admin), 'list_agent_changes', { limit: 50 }) as { changes: { id: string; undoable: boolean }[] }).changes
     expect(listed.find((c) => c.id === id)!.undoable).toBe(false)
   })

@@ -161,3 +161,12 @@ Decided by Spencer (2 Dec 2026, 18:52 BKK).
 - **Parity.** Full equality of tools (third amendment) covers admin undo. `admin_undo_change` lives in `ADMIN_OPERATIONS` with action `manage_settings`, the same `can(actor, 'settings.manage')` gate the GUI used. The GUI calls the shared op (`allowGui` / `runGui`); there is no GUI-only twin.
 - **Tokens.** An admin token may undo another principal's published change over MCP/REST. A publisher token is forbidden exactly like a non-admin session. Own-change undo stays `undo_change`.
 - **Root cause.** `requireAdmin` had banned `actor.agent` for every admin-change screen. Undo now uses a `can()`-only gate so tokens are not blocked after the tool is listed.
+
+## Amendment, 18 December 2026: designer, and words versus look
+
+Decided by the maintainer (18 Dec 2026). This does not rewrite the earlier amendments. It states the rule from this date.
+
+- The stored role value `editor` is `designer`. Install migration `0006_role_designer.sql` rewrites memberships. New input does not accept `editor`. A copy of a site file from before migration 0013 still loads: the copy maps `editor` to `designer`.
+- `sitePart.content` is publisher. It covers menu items (add, remove, reorder, rename), banner text, link and on/off, and footer words and contact details. Publishing that kind of change uses the same right.
+- `sitePart.edit` stays designer. It covers the header, menu photo tiles, banner colour, footer layout and which menus a footer shows, and adding or deleting a site part.
+- Section CSS is `block.css`, designer, not `page.edit`. Site-wide CSS stays `brand.edit`.

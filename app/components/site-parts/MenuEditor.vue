@@ -9,7 +9,7 @@ import type { PageOption } from '../../utils/site-parts'
 import LinkTargetField from './LinkTargetField.vue'
 import { cloneDraft } from '#shared/clone'
 
-const props = defineProps<{ modelValue: MenuDoc; pages: PageOption[] }>()
+const props = defineProps<{ modelValue: MenuDoc; pages: PageOption[]; canDesign?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [MenuDoc]; focus: [index: number | null] }>()
 
 const defaultTarget = computed<LinkTarget>(() =>
@@ -167,7 +167,7 @@ function setAlt(index: number, childIndex: number, alt: string) {
               </div>
               <div class="mt-2 space-y-2">
                 <LinkTargetField :model-value="child.target" :pages="pages" @update:model-value="setChild(index, childIndex, { target: $event })" />
-                <label class="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                <label v-if="canDesign !== false" class="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
                   <input
                     type="checkbox"
                     class="rounded text-blue-600"
@@ -177,7 +177,7 @@ function setAlt(index: number, childIndex: number, alt: string) {
                   />
                   Show as a photo tile
                 </label>
-                <div v-if="child.featured" class="flex flex-wrap items-center gap-2">
+                <div v-if="canDesign !== false && child.featured" class="flex flex-wrap items-center gap-2">
                   <img v-if="child.image" :src="canvasImageUrl(child.image.media, 640)" :alt="child.image.alt ?? ''" class="h-12 w-16 rounded-md bg-gray-200 object-cover dark:bg-gray-700" @error="($event.target as HTMLImageElement).style.opacity = '0.2'">
                   <FwbButton size="xs" color="light" @click="picking = { index, childIndex }">{{ child.image ? 'Change photo' : 'Add a photo' }}</FwbButton>
                   <FwbButton v-if="child.image" size="xs" color="light" @click="setChild(index, childIndex, { image: null })">Remove photo</FwbButton>

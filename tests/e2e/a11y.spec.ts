@@ -53,12 +53,12 @@ test('pages list', async ({ page }) => {
   await check(page, 'pages')
 })
 
-test('editor', async ({ page }) => {
+test('designer', async ({ page }) => {
   await openOwnedEditor(page, test.info(), { label: 'Editor check', hero: true })
   await expect(page.getByRole('button', { name: 'Outline' })).toBeVisible()
   const preview = page.frameLocator('iframe[title="Page preview"]')
   await expect(preview.getByRole('heading', { name: 'Keep them warm this winter', exact: true })).toBeVisible({ timeout: 20_000 })
-  await check(page, 'editor')
+  await check(page, 'designer')
 })
 
 test('settings', async ({ page }) => {

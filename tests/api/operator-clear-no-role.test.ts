@@ -26,7 +26,7 @@ describe('REST: clearing the operator flag on a person with no content role', ()
   it('refuses the flag alone with 409 and a message to pass a role, and changes nothing', async () => {
     const r = await admin.patch('/users/' + hostId, { isOperator: false })
     expect(r.status).toBe(409)
-    expect(r.body.error.message).toMatch(/Pass a role \(publisher, editor or admin\) when you clear the operator flag/)
+    expect(r.body.error.message).toMatch(/Pass a role \(publisher, designer or admin\) when you clear the operator flag/)
     expect(await host()).toMatchObject({ role: 'none', isOperator: true })
   })
 

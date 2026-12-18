@@ -13,6 +13,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlink
 import { basename, dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { newId } from '../../../shared/ids'
+import { roleFromStored } from '../../../shared/roles'
 import { decryptSecret, encryptSecret } from '../auth'
 import { AppError } from '../errors'
 import type { SitePool } from '../site-pool'
@@ -241,7 +242,8 @@ export function importSite(install: Database.Database, pool: SitePool, dataRoot:
             createdIds.push(p.id)
             if (op) people.operatorsNotPromoted++
           }
-          const role = access.role === 'none' ? (op && !p.existing ? 'admin' : null) : access.role
+          const stored = access.role === 'none' ? (op && !p.existing ? 'admin' : null) : access.role
+          const role = stored ? roleFromStored(stored) : null
           if (!role) continue
           const status = u.status === 'deactivated' ? 'removed' : u.status === 'invited' ? 'invited' : 'active'
           install

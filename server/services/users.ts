@@ -104,7 +104,7 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
   }
   // An operator with no stored role who stops being an operator needs a role in the same call; clearing the flag alone is refused.
   if (patch.isOperator === false && current.isOperator && current.role === NO_CONTENT_ROLE && (patch.role === undefined || patch.role === NO_CONTENT_ROLE)) {
-    throw new AppError('invalid_state', 'This person has no content role. Pass a role (publisher, editor or admin) when you clear the operator flag.', [{ path: 'role', message: 'Pass a role when you clear the operator flag.' }])
+    throw new AppError('invalid_state', 'This person has no content role. Pass a role (publisher, designer or admin) when you clear the operator flag.', [{ path: 'role', message: 'Pass a role when you clear the operator flag.' }])
   }
   checkOperatorOnly(patch.role ?? current.role, patch.isOperator ?? current.isOperator)
   refuseRoleOnOperator(current, patch)

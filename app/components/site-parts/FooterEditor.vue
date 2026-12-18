@@ -9,6 +9,7 @@ import { cloneDraft } from '#shared/clone'
 const props = defineProps<{
   modelValue: FooterDoc
   menus: SitePartListItem[]
+  canDesign?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [FooterDoc] }>()
 
@@ -59,7 +60,7 @@ function removeSocial(index: number) {
 
 <template>
   <div class="space-y-4">
-    <UiSection title="Layout and colour" icon="footer">
+    <UiSection v-if="canDesign !== false" title="Layout and colour" icon="footer">
       <div class="grid grid-cols-1 gap-2">
         <label v-for="o in [{ v: 'columns', t: 'Columns', d: 'Logo and tagline, a contact column, and links with social icons.' }, { v: 'simple', t: 'Simple', d: 'Everything stacked in one column.' }]" :key="o.v" class="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/60 dark:border-gray-700 dark:has-[:checked]:bg-blue-500/10">
           <input type="radio" class="mt-0.5 text-blue-600" name="footer-layout" :checked="(modelValue.layout ?? 'simple') === o.v" @change="patch({ layout: o.v as FooterDoc['layout'] })" />
@@ -85,7 +86,7 @@ function removeSocial(index: number) {
         <FwbInput :model-value="modelValue.contactTitle ?? ''" label="Contact heading" @update:model-value="patch({ contactTitle: String($event).trim() || null })" />
         <FwbInput :model-value="modelValue.linksTitle ?? ''" label="Links heading" @update:model-value="patch({ linksTitle: String($event).trim() || null })" />
       </div>
-      <FwbSelect :model-value="modelValue.linksMenuKey ?? NONE" :options="menuOptions" label="Links menu" @update:model-value="patch({ linksMenuKey: !String($event) || String($event) === NONE ? null : String($event) })" />
+      <FwbSelect v-if="canDesign !== false" :model-value="modelValue.linksMenuKey ?? NONE" :options="menuOptions" label="Links menu" @update:model-value="patch({ linksMenuKey: !String($event) || String($event) === NONE ? null : String($event) })" />
       <FwbInput :model-value="modelValue.legalText ?? ''" label="Small print (bottom right)" @update:model-value="patch({ legalText: String($event).trim() || null })" />
     </UiSection>
 
@@ -99,7 +100,7 @@ function removeSocial(index: number) {
         <FwbInput :model-value="modelValue.charityNumber ?? ''" label="Charity number" @update:model-value="patch({ charityNumber: String($event).trim() || null })" />
       </div>
       <FwbInput :model-value="modelValue.contact.address ?? ''" label="Address" @update:model-value="setContact('address', String($event))" />
-      <FwbSelect :model-value="modelValue.legalMenuKey ?? NONE" :options="menuOptions" label="Legal menu (privacy, terms)" @update:model-value="setLegal(String($event))" />
+      <FwbSelect v-if="canDesign !== false" :model-value="modelValue.legalMenuKey ?? NONE" :options="menuOptions" label="Legal menu (privacy, terms)" @update:model-value="setLegal(String($event))" />
     </UiSection>
 
     <UiSection title="Social links" :description="`${modelValue.social.length} of ${SOCIAL_NETWORKS.length}`">

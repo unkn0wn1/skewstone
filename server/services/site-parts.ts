@@ -4,14 +4,14 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import { can } from '../../shared/roles'
-import { defaultSitePartDoc, sitePartLinks, type SitePartKind } from '../../shared/site-parts'
+import { defaultSitePartDoc, sitePartLinks, validateSitePartDoc, type SitePartKind } from '../../shared/site-parts'
 import { canPublish } from '../../shared/workflow'
 import { reviews, siteParts, versions } from '../db/schema'
 import { audit } from './audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { insertVersion, getVersionRow } from './versions'
-import { SITE_PART_EDIT_REFUSAL } from './policy/authorise'
+import { assertMayStartSitePartWrite, assertMayWriteSitePart } from './policy/site-part-write'
 import { readSitePartDoc, sitePartChecks, writeSitePartDraft } from './site-parts/draft'
 
 export { readSitePartDoc, sitePartChecks }
@@ -73,9 +73,16 @@ export function getSitePart(ctx: ServiceCtx, id: string) {
   return { part, doc, revision: part.draftRevision, review: review ?? null, checks: sitePartChecks(ctx, part.kind, doc) }
 }
 
-/** Direct callers (kits, scripts, the legacy GUI adapter) keep this check. invoke() authorises first and calls the draft writer. */
+/**
+ * Direct callers (kits, scripts, the agent gateway) keep this check. invoke() authorises first and calls the draft writer.
+ * A content-only change needs sitePart.content. A change to the look needs sitePart.edit.
+ */
 export function editSitePart(ctx: ServiceCtx, actor: ActingAs, id: string, baseRevision: number, doc: unknown) {
-  if (!can(actor, 'sitePart.edit')) throw forbidden(SITE_PART_EDIT_REFUSAL)
+  assertMayStartSitePartWrite(actor)
+  const part = requireSitePart(ctx, id)
+  const before = readSitePartDoc(ctx, part)
+  const valid = validateSitePartDoc(part.kind, doc)
+  if (valid.ok) assertMayWriteSitePart(actor, part.kind, before, valid.doc)
   return writeSitePartDraft(ctx, actor, id, baseRevision, doc)
 }
 

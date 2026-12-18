@@ -51,7 +51,7 @@ const groups = computed(() => {
       label: 'Content',
       items: [
         { to: '/pages', label: 'Pages', icon: 'pages', show: capabilities.can('page.read') },
-        { to: '/site-parts', label: 'Site parts', icon: 'parts', show: capabilities.can('sitePart.edit') },
+        { to: '/site-parts', label: 'Site parts', icon: 'parts', show: capabilities.can('sitePart.content') },
         { to: '/media', label: 'Media', icon: 'media', show: capabilities.can('media.upload') },
         { to: '/forms', label: 'Forms and embeds', icon: 'forms', show: capabilities.can('embed.manage') },
       ],

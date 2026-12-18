@@ -35,7 +35,7 @@ describe('reading', () => {
     expect(r).not.toHaveProperty('never_list')
     expect(r.good_practice.meaning).toContain('nothing here is enforced')
     expect(r.good_practice).not.toHaveProperty('suggestions')
-    expect(r.actions.edit_css).toBe('Change custom CSS on a section (same right as editing the section: page.edit)')
+    expect(r.actions.edit_css).toBe('Change custom CSS on a section (designer right: block.css)')
     expect(r.actions.remove_link).toBeTruthy()
     expect(JSON.stringify(r)).not.toContain(w.secret)
   })

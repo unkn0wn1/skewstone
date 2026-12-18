@@ -11,7 +11,7 @@ let id = ''
 
 beforeAll(async () => {
   m = await startMultisite()
-  const invited = await inviteToHarbour(m, EMAIL, 'editor')
+  const invited = await inviteToHarbour(m, EMAIL, 'designer')
   id = invited.id
   const accepted = await acceptInvite(m, invited.token)
   expect(accepted.status).toBe(200)
@@ -27,7 +27,7 @@ describe('accepting an invite to a second site', () => {
     const list = await m.op.get('/s/harbour/users')
     const sam = (list.body.items as { id: string; status: string; role: string }[]).find((u) => u.id === id)
     expect(sam, 'the invited person is missing from the site users list').toBeDefined()
-    expect(sam).toMatchObject({ status: 'active', role: 'editor' })
+    expect(sam).toMatchObject({ status: 'active', role: 'designer' })
   })
 
   it('lets them sign in with the email and password they just set', async () => {

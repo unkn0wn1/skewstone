@@ -29,7 +29,7 @@ function inviteToken(to: string): string {
 async function invite(page: Page, label: string): Promise<{ email: string; token: string }> {
   const email = `${label}-${Date.now()}@example.org`
   const origin = new URL(page.url()).origin
-  const invited = await page.request.fetch('/api/v1/users', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, data: { email, name: label, role: 'editor' } })
+  const invited = await page.request.fetch('/api/v1/users', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, data: { email, name: label, role: 'designer' } })
   expect(invited.ok(), await invited.text()).toBeTruthy()
   let token = ''
   for (let i = 0; i < 50 && !token; i++) {

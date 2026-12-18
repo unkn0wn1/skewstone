@@ -49,20 +49,22 @@ function saveBody(sitePartId: string, revision: number, doc: unknown) {
 }
 
 describe('edit_site_part', () => {
-  it('refuses a publisher before lookup, and lets an editor save', async () => {
+  it('refuses someone with no content right before lookup, and lets a publisher save menu words', async () => {
     const w = await world()
     const missing = saveBody('sp_missing', 0, withLabel('Home'))
-    const refused = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', missing))
+    const none = { id: w.publisher.id, role: 'none' as const, isOperator: false }
+    const refused = await failure(() => invoke(w.ctx, guiPrincipal(none), 'edit_site_part', missing))
     expect(refused.code).toBe('forbidden')
-    const lookedUp = await failure(() => invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', missing))
+    expect(refused.message).toBe("You can't change menu items, the banner or the footer.")
+    const lookedUp = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', missing))
     expect(lookedUp.code).toBe('not_found')
 
     const current = menu(w)
-    const next = withLabel('Home editor')
-    const saved = (await invoke(w.ctx, guiPrincipal(w.editor), 'edit_site_part', saveBody(w.menuId, current.revision, next))) as Saved
+    const next = withLabel('Home publisher')
+    const saved = (await invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', saveBody(w.menuId, current.revision, next))) as Saved
     expect(saved.site_content_notice).toBeUndefined()
     expect(saved.revision).toBe(current.revision + 1)
-    expect(saved.doc.items[0]!.label).toBe('Home editor')
+    expect(saved.doc.items[0]!.label).toBe('Home publisher')
   })
 
   it('gives MCP, REST and the GUI the same draft', async () => {

@@ -26,7 +26,7 @@ function actionOf(name: string): Action {
   return op.right.action
 }
 
-async function invite(email: string, name: string, role: 'publisher' | 'editor'): Promise<Client> {
+async function invite(email: string, name: string, role: 'publisher' | 'designer'): Promise<Client> {
   const sent = await admin.post('/users', { email, name, role })
   if (sent.status !== 200) throw new Error(`invite ${email}: ${sent.status} ${JSON.stringify(sent.body)}`)
   let token = ''
@@ -55,7 +55,7 @@ beforeAll(async () => {
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
   publisher = await invite('router-pub@example.org', 'Pat', 'publisher')
-  editor = await invite('router-ed@example.org', 'Asha', 'editor')
+  editor = await invite('router-ed@example.org', 'Asha', 'designer')
   const minted = await admin.post('/agent/tokens', { name: 'Router', access: 'draft' })
   if (minted.status !== 200) throw new Error(`token: ${minted.status} ${JSON.stringify(minted.body)}`)
   secret = minted.body.secret as string
@@ -197,7 +197,7 @@ describe('each door serves only its operations', () => {
 describe('roles through the generated routes', () => {
   const people: { role: Role; client: () => Client }[] = [
     { role: 'publisher', client: () => publisher },
-    { role: 'editor', client: () => editor },
+    { role: 'designer', client: () => editor },
   ]
 
   const specimens: { name: string; run: (client: Client) => Promise<{ status: number; body: { error?: { code?: string } } }> }[] = [

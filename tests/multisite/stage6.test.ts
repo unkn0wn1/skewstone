@@ -107,12 +107,12 @@ describe('provisioning (gate 3)', () => {
 describe('one sign-in across sites (gates 4 and 11)', () => {
   it('one session acts on each site with that site role; a non-member gets 404; unknown slugs 404', () => {
     const { siteId } = provision('harbour')
-    addMember(install, pool, siteId, f.people.editor.id, 'admin')
-    const who = checkInstallLogin(install, f.people.editor.email, PASSWORD)!
+    addMember(install, pool, siteId, f.people.designer.id, 'admin')
+    const who = checkInstallLogin(install, f.people.designer.email, PASSWORD)!
     const { token } = createInstallSession(install, who.id)
 
     const onLegacy = request('/api/v1/pages', { token })
-    expect(onLegacy.actor?.role).toBe('editor')
+    expect(onLegacy.actor?.role).toBe('designer')
     expect(onLegacy.site).toBe(f.ctx.siteId)
 
     const onB = request('/api/v1/s/harbour/pages?x=1', { token })
@@ -148,9 +148,9 @@ describe('one sign-in across sites (gates 4 and 11)', () => {
   })
 
   it('revoking all of a person\'s sessions on site #1 signs them out everywhere', () => {
-    const { token } = createInstallSession(install, f.people.editor.id)
-    expect(installSessionIdentity(install, token)?.id).toBe(f.people.editor.id)
-    revokeAllSessions(f.ctx, f.people.editor.id)
+    const { token } = createInstallSession(install, f.people.designer.id)
+    expect(installSessionIdentity(install, token)?.id).toBe(f.people.designer.id)
+    revokeAllSessions(f.ctx, f.people.designer.id)
     expect(installSessionIdentity(install, token)).toBeNull()
   })
 })

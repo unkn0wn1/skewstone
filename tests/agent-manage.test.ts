@@ -18,7 +18,7 @@ const isRead = (name: string) => OPERATIONS.find((o) => o.name === name)?.level 
 const call = (w: World, name: string, input: Record<string, unknown> = {}, agent = w.agent) => callOperation(w.ctx, agent, name, isRead(name) ? input : { reason: REASON, ...input }) as any
 const SECRET = 'sk-never-show-this-value-12345'
 
-function demote(w: World, role: 'publisher' | 'editor') {
+function demote(w: World, role: 'publisher' | 'designer') {
   updateUser(w.ctx, { ...w.admin, id: 'someone-else', isOperator: true }, w.admin.id, { role })
   return authenticateAgent(w.ctx, w.secret, null)
 }
@@ -74,8 +74,8 @@ describe('an admin owner', () => {
 
   it('invites a person, changes a role, and cannot make an operator', async () => {
     const w = await world()
-    const r = call(w, 'invite_user', { email: 'new@example.org', name: 'New Person', role: 'editor' })
-    expect(r.user?.role ?? r.role).toBe('editor')
+    const r = call(w, 'invite_user', { email: 'new@example.org', name: 'New Person', role: 'designer' })
+    expect(r.user?.role ?? r.role).toBe('designer')
     const id = w.ctx.db.select().from(users).all().find((u) => u.email === 'new@example.org')!.id
     call(w, 'update_user', { user_id: id, role: 'publisher' })
     expect(accessOf(w.ctx, id)!.role).toBe('publisher')
@@ -131,8 +131,8 @@ describe('an admin owner', () => {
 describe('the owner\'s role is the limit', () => {
   it('an owner who was made an editor is refused settings tools, by the same check the builder uses', async () => {
     const w = await world()
-    const agent = demote(w, 'editor')
-    for (const [tool, input] of [['update_settings', { patch: { name: 'X' } }], ['invite_user', { email: 'a@example.org', name: 'A', role: 'editor' }], ['update_soul', { text: 'x' }], ['create_redirect', { from_path: '/a', to_path: '/b' }]] as const) {
+    const agent = demote(w, 'designer')
+    for (const [tool, input] of [['update_settings', { patch: { name: 'X' } }], ['invite_user', { email: 'a@example.org', name: 'A', role: 'designer' }], ['update_soul', { text: 'x' }], ['create_redirect', { from_path: '/a', to_path: '/b' }]] as const) {
       expect(await code(() => call(w, tool, input as Record<string, unknown>, agent)), tool).toBe('forbidden')
     }
     expect(w.ctx.db.select().from(sites).where(eq(sites.id, w.ctx.siteId)).get()!.name).toBe('Test charity')
@@ -150,7 +150,7 @@ describe('the owner\'s role is the limit', () => {
 describe('owner deny rules are the only narrowing', () => {
   it('manage_users denied closes users and nothing else', async () => {
     const w = await world([{ label: 'No people changes', actions: ['manage_users'], result: 'deny' }])
-    expect(await code(() => call(w, 'invite_user', { email: 'a@example.org', name: 'A', role: 'editor' }))).toBe('rule_denied')
+    expect(await code(() => call(w, 'invite_user', { email: 'a@example.org', name: 'A', role: 'designer' }))).toBe('rule_denied')
     expect(await code(() => call(w, 'list_users'))).toBe('rule_denied')
     expect(await code(() => call(w, 'update_settings', { patch: { name: 'Fine' } }))).toBe('ok')
   })

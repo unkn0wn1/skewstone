@@ -158,7 +158,7 @@ const I = {
     .strict(),
   createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional().meta({ description: 'Leave out to derive it from the name.' }), kit: kitField, content: contentField, reason }).strict(),
   listUsers: none,
-  inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
+  inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
   updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional().meta({ description: 'active or deactivated.' }), reason }).strict(),
   updateToken: z
     .object({
@@ -327,7 +327,7 @@ type M<T extends z.ZodType> =
 const FIELD_DESC: Record<string, string> = {
   name: 'A name, in plain words.',
   email: 'The person\'s email address.',
-  role: 'publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only).',
+  role: 'publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only).',
   is_operator: 'The operator flag (god mode). Only an operator owner may set or clear it.',
   access: 'read (cannot change anything) or draft (acts as its owner).',
   expires_at: 'When the token stops working (ISO date and time). null means it does not expire. Leave it out to keep the current expiry.',
@@ -584,7 +584,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     hint: ' Not enforced, just good practice: show the person the proposed text before approving.',
     example: { proposal_id: 'sp_01K', reason: 'The owner asked to apply this leftover personality proposal.' },
     errors: {
-      forbidden: 'Only someone who may manage settings can approve. An editor is refused.',
+      forbidden: 'Only someone who may manage settings can approve. A designer is refused.',
       conflict: 'The proposal is stale, or the personality changed again after current_hash was taken.',
       invalid_state: 'The proposal is not pending.',
       validation_failed: 'The proposed text is over the personality limit.',
@@ -677,10 +677,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
     summary: 'Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.',
-    what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.',
+    what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.',
     use: 'The person asked to add someone to the site.', not: 'You want to change an existing user (update_user).',
     effect: 'LIVE. The account exists at once and an email is queued, unless the install cannot send mail.', returns: '`user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.', hint: HINT_SECURITY,
-    example: { email: 'sam@example.org', name: 'Sam Lee', role: 'editor', reason: 'The owner asked to add Sam as an editor.' },
+    example: { email: 'sam@example.org', name: 'Sam Lee', role: 'designer', reason: 'The owner asked to add Sam as a designer.' },
   }),
   m({
     name: 'update_user', action: 'manage_users', path: '/manage/users/update', input: I.updateUser,
@@ -693,7 +693,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       invalid_state: 'You cannot remove your own admin access, set a role on an operator, or deactivate or clear the last operator.',
     },
     use: 'The person asked to change what someone can do, or to remove their access.', not: 'You want to invite someone new (invite_user).',
-    effect: 'LIVE. Applies at once.', returns: '`{ ok: true }`.', hint: HINT_SECURITY, example: { user_id: 'usr_01K...', role: 'editor', reason: 'The owner asked to promote Sam.' },
+    effect: 'LIVE. Applies at once.', returns: '`{ ok: true }`.', hint: HINT_SECURITY, example: { user_id: 'usr_01K...', role: 'designer', reason: 'The owner asked to promote Sam.' },
   }),
   m({
     name: 'reset_user_totp', action: 'manage_users', path: '/manage/users/reset-totp',
@@ -973,7 +973,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'set_plugin_css', action: 'manage_plugins', path: '/manage/plugins/css', input: z.object({ plugin_id: I.pluginRef, css: z.string().max(PLUGIN_CSS_MAX_BYTES).meta({ description: `CSS the site keeps on top of the plugin package's own, scoped to its blocks. At most ${PLUGIN_CSS_MAX_BYTES.toLocaleString('en-GB')} bytes. An empty string clears it.` }), reason }).strict(),
     undo: setPluginCssUndo,
     run: (ctx, agent, input) => savePluginCss(ctx, actorOf(agent), input.plugin_id, input.css),
-    summary: 'Save the site\'s own CSS for a plugin\'s blocks.', what: 'Validates and saves CSS kept on top of the package\'s own CSS, scoped to the plugin\'s blocks, as Settings, Plugins does. Editors and up (the same right as plugin settings). Public pages that use it are rebuilt.',
+    summary: 'Save the site\'s own CSS for a plugin\'s blocks.', what: 'Validates and saves CSS kept on top of the package\'s own CSS, scoped to the plugin\'s blocks, as Settings, Plugins does. Designers and up (the same right as plugin settings). Public pages that use it are rebuilt.',
     use: 'The person asked to restyle a plugin section across the site.', not: 'You want CSS on one section of one page (set_block_css).', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved CSS.',
     example: { plugin_id: 'acme-note', css: '.note { padding: 2rem; }', reason: 'The owner asked for more space around the note.' },
   }),

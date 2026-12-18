@@ -63,6 +63,14 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   // Bin Restore finds the delete snapshot by page id. undo_change only undoes a change the caller owns.
   restore_page_from_bin: 'page.restoreFromBin',
   add_site_part: 'sitePart.edit',
+  add_menu_item: 'sitePart.content',
+  remove_menu_item: 'sitePart.content',
+  rename_menu_item: 'sitePart.content',
+  set_menu_item_tile: 'sitePart.edit',
+  set_banner: 'sitePart.content',
+  set_footer: 'sitePart.content',
+  set_header: 'sitePart.edit',
+  edit_site_part: 'sitePart.content',
   list_releases: 'release.read',
   // User-scope memory and own jobs: callable without memory.site / admin.
   list_memory: null,
@@ -82,13 +90,13 @@ const CONTENT_ACTION_RIGHT: Record<string, Action> = {
   remove_link: 'page.edit',
   add_link: 'page.edit',
   edit_sections: 'page.edit',
-  edit_css: 'page.edit',
+  edit_css: 'block.css',
   edit_page_details: 'page.edit',
   create_page: 'page.edit',
-  edit_menu: 'sitePart.edit',
-  edit_banner: 'sitePart.edit',
+  edit_menu: 'sitePart.content',
+  edit_banner: 'sitePart.content',
   edit_header: 'sitePart.edit',
-  edit_footer: 'sitePart.edit',
+  edit_footer: 'sitePart.content',
   undo_change: 'page.edit',
 }
 

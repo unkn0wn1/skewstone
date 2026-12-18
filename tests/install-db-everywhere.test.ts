@@ -25,7 +25,7 @@ describe('install.db on every install', () => {
   it('records roles and the operator flag in install.db when people are created', () => {
     const { ctx, admin, editor } = setup()
     expect(accessOf(ctx, admin.id)).toEqual({ role: 'admin', isOperator: false })
-    expect(accessOf(ctx, editor.id)).toEqual({ role: 'editor', isOperator: false })
+    expect(accessOf(ctx, editor.id)).toEqual({ role: 'designer', isOperator: false })
     const op = createUser(ctx, { email: 'op@example.org', name: 'Op', role: 'none', isOperator: true, password: 'a-long-test-password' }).user
     expect(accessOf(ctx, op.id)).toEqual({ role: 'none', isOperator: true })
     const site = installOf(ctx).prepare('SELECT storage_ref FROM sites WHERE id = ?').get(ctx.siteId) as { storage_ref: string }
@@ -75,7 +75,7 @@ describe('install.db on every install', () => {
     const row = listUsers(ctx, admin).items.find((u) => u.id === editor.id)
     expect(row).toMatchObject({ role: 'publisher', isOperator: true })
     expect(usersWithRoles(ctx, ['publisher'])).toContain(editor.id)
-    expect(usersWithRoles(ctx, ['editor'])).not.toContain(editor.id)
+    expect(usersWithRoles(ctx, ['designer'])).not.toContain(editor.id)
     expect(operatorsToNotify(ctx)).toContain(editor.id)
     expect(resolveActor(ctx, { id: editor.id })).toMatchObject({ isOperator: true })
     install.prepare("UPDATE memberships SET status = 'removed' WHERE identity_id = ?").run(editor.id)

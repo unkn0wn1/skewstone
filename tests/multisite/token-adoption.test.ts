@@ -53,11 +53,11 @@ function reopen() {
 
 function legacySite() {
   f = singleSiteFixture()
-  const { admin, publisher, editor, gone } = f.people
+  const { admin, publisher, designer, gone } = f.people
   const tokens: Record<string, Legacy> = {
     admin: { id: 'tok_admin', secret: 'sbt_admin_secret_aaaaaaaaaaaaaaaaaaaa', owner: admin.id, status: 'active', extra: { rules: JSON.stringify(DENY_MENU), limits: JSON.stringify({ perHour: 30 }), ip_allow: JSON.stringify(['203.0.113.0/24']), expires_at: '2027-02-01T00:00:00.000Z', last_used_at: '2026-12-01T10:00:00.000Z', last_used_ip: '203.0.113.9' } },
     publisher: { id: 'tok_pub', secret: 'sbt_publisher_secret_bbbbbbbbbbbbbbbb', owner: publisher.id, status: 'paused', extra: { paused_reason: 'Three blocked attempts in ten minutes.' } },
-    editor: { id: 'tok_ed', secret: 'sbt_editor_secret_cccccccccccccccccccc', owner: editor.id, status: 'revoked', extra: { revoked_at: '2026-11-20T00:00:00.000Z' } },
+    editor: { id: 'tok_ed', secret: 'sbt_editor_secret_cccccccccccccccccccc', owner: designer.id, status: 'revoked', extra: { revoked_at: '2026-11-20T00:00:00.000Z' } },
     gone: { id: 'tok_gone', secret: 'sbt_gone_secret_dddddddddddddddddddddd', owner: gone.id, status: 'active' },
   }
   for (const t of Object.values(tokens)) writeLegacy(f, t)

@@ -33,6 +33,12 @@ type Fields<I> = {
    */
   publishBudget?: true
   execute: (ctx: ServiceCtx, principal: Principal, input: I) => unknown
+  /**
+   * A further right this input needs, after the declared one has passed.
+   * Policy calls `can` on the result. Returning null leaves the declared right as the only check.
+   * A missing context means the caller could not load a row; the operation then reports that itself.
+   */
+  escalate?: (ctx: ServiceCtx | undefined, input: I) => Action | null
 }
 
 /** A read has no reversibility and no undo. `?: never` makes declaring either a type error. */

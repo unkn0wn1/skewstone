@@ -36,7 +36,7 @@ describe('operator-only actions', () => {
   it('an operator holds each one, and an admin, editor, publisher or person with no role does not', () => {
     for (const action of OPERATOR_ONLY) {
       expect(can({ role: 'none', isOperator: true }, action), action).toBe(true)
-      for (const role of ['admin', 'editor', 'publisher', 'none'] as const) {
+      for (const role of ['admin', 'designer', 'publisher', 'none'] as const) {
         expect(can({ role, isOperator: false }, action), `${role} ${action}`).toBe(false)
       }
     }
@@ -94,7 +94,7 @@ describe('the same people are still allowed', () => {
 describe('inviting an operator', () => {
   it('a non-operator admin is forbidden, with the same message, and an operator can', () => {
     const s = setup()
-    const denied = refusal(() => inviteUser(s.ctx, s.admin, { email: 'new@example.org', name: 'New', role: 'editor', isOperator: true }))
+    const denied = refusal(() => inviteUser(s.ctx, s.admin, { email: 'new@example.org', name: 'New', role: 'designer', isOperator: true }))
     expect(denied).toMatchObject({ code: 'forbidden', status: 403, message: 'Only an operator can make someone an operator.' })
     const { user } = inviteUser(s.ctx, { ...s.admin, isOperator: true }, { email: 'host@example.org', name: 'Host', role: 'none', isOperator: true })
     expect(accessOf(s.ctx, user.id)).toMatchObject({ role: 'none', isOperator: true })

@@ -506,7 +506,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "server/services/agent/chat-ops.ts": {
@@ -1174,7 +1174,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 8
+      "count": 7
     }
   },
   "server/services/people-access.ts": {
@@ -1292,7 +1292,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "server/services/redirects.ts": {
@@ -1391,7 +1391,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "server/services/site-pool.ts": {

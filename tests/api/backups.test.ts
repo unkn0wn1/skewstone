@@ -16,7 +16,7 @@ beforeAll(async () => {
   server = await startServer({ SITEBUILDER_BACKUP_DIR: join(outside, 'env-default') })
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
-  expect((await admin.post('/users', { email: 'ed@example.org', name: 'Ed', role: 'editor' })).status).toBe(200)
+  expect((await admin.post('/users', { email: 'ed@example.org', name: 'Ed', role: 'designer' })).status).toBe(200)
   let token = ''
   for (let i = 0; i < 100 && !token; i++) {
     await new Promise((res) => setTimeout(res, 100))

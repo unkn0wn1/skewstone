@@ -21,6 +21,7 @@ export const applyPageOps = defineOperation<ApplyPageOpsInput>()({
   effect: 'write',
   input: applyPageOpsInput,
   right: { kind: 'ladder', action: 'page.edit' },
+  escalate: (_ctx, input) => (input.ops.some((op) => op.op === 'set_block_css') ? 'block.css' : null),
   reversibility: { kind: 'undo', undo: 'draft' },
   audit: { action: 'page.edited', targetType: 'page' },
   execute: (ctx: ServiceCtx, principal: Principal, input: ApplyPageOpsInput) => writePageOps(ctx, principal.actor, input.page_id, input.base_revision, input.ops),

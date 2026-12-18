@@ -64,7 +64,7 @@ const who = (role: Role) => ({ role, isOperator: false })
 describe('the plugin role table', () => {
   it.each([
     ['publisher', { configure: false, install: false }],
-    ['editor', { configure: true, install: true }],
+    ['designer', { configure: true, install: true }],
     ['admin', { configure: true, install: true }],
   ] as const)('%s', (role, want) => {
     expect({ configure: can(who(role), 'plugin.configure'), install: can(who(role), 'plugin.install') }).toEqual(want)

@@ -6,6 +6,7 @@ import { newId } from '../../shared/ids'
 import { applyOps, OpError, slugSchema, touchesConflict, type InternalOp, type PageMeta } from '../../shared/ops'
 import { emptyPageDoc, migratePageDoc, validatePageDoc, type PageDoc } from '../../shared/page'
 import { can } from '../../shared/roles'
+import { assertPageOps } from './policy/page-ops'
 import { restingState, type WorkflowState } from '../../shared/workflow'
 import { draftOps, pages, reviews, versions } from '../db/schema'
 import { audit } from './audit'
@@ -225,7 +226,7 @@ export interface OpsResult {
  * Conflict only if a different actor touched the same keys since baseRevision.
  */
 export function applyPageOps(ctx: ServiceCtx, actor: ActingAs, pageId: string, baseRevision: number, ops: InternalOp[], opts: { undoOf?: string } = {}): OpsResult {
-  if (!can(actor, 'page.edit')) throw forbidden()
+  assertPageOps(actor, ops)
   return inTx(ctx, () => {
     const page = requirePage(ctx, pageId)
     if (page.workflowState === 'approved') throw new AppError('invalid_state', 'This page is being published. Try again in a moment.')

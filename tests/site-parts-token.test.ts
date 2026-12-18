@@ -34,7 +34,7 @@ describe('site parts on MCP use the same gate as the builder', () => {
     expect(operationRight(OPERATION_BY_NAME.get('list_site_part_versions')!)).toBe('page.read')
     const edit = OPERATION_BY_NAME.get('edit_site_part')!
     expect(edit.undo?.kind).toBe('draft')
-    expect(operationRight(edit)).toBe('sitePart.edit')
+    expect(operationRight(edit)).toBe('sitePart.content')
     const guiOnly = new Set(GUI_ONLY_OPERATIONS.map((o) => o.name))
     for (const name of ['list_site_parts', 'get_site_part_doc', 'list_site_part_versions', 'edit_site_part']) {
       expect(guiOnly.has(name), name).toBe(false)
@@ -78,12 +78,16 @@ describe('site parts on MCP use the same gate as the builder', () => {
     expect(changeCount(w)).toBe(before)
   })
 
-  it('a publisher cannot replace a draft, and a principal with no content role cannot read, on both', async () => {
+  it('a publisher can replace menu words, cannot add a photo tile, and a principal with no content role cannot read, on both', async () => {
     const w = await world()
     const publisher = addToken(w, { name: 'Publisher parts', access: 'draft', ownerUserId: w.publisher.id })
     const noneAgent = { ...w.agent, actor: { ...w.agent.actor, role: 'none' as const, isOperator: false } }
     const noneSession = { id: w.agent.actor.id, role: 'none' as const, isOperator: false }
-    const doc = { schemaVersion: 1, items: [] }
+    const current = (await invoke(w.ctx, guiPrincipal(w.publisher), 'get_site_part_doc', { site_part_id: w.menuId })) as PartView
+    const words = structuredClone(current.doc)
+    words.items = []
+    const tiled = structuredClone(current.doc)
+    tiled.items[0]!.children = [{ id: 'b_tile0001', label: 'Tile', target: { type: 'url', url: '/tile' }, featured: true }]
 
     async function failure(fn: () => unknown) {
       try {
@@ -95,19 +99,34 @@ describe('site parts on MCP use the same gate as the builder', () => {
       }
     }
 
+    const tokenWords = stripNotice(await call(w, 'edit_site_part', {
+      site_part_id: w.menuId,
+      base_revision: current.revision,
+      ops: [{ op: 'replace', doc: words }],
+      reason: REASON,
+    }, publisher.agent)) as { revision: number }
+    const sessionWords = (await invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', {
+      site_part_id: w.menuId,
+      base_revision: tokenWords.revision,
+      ops: [{ op: 'replace', doc: { ...words, items: current.doc.items } }],
+      reason: REASON,
+    })) as { revision: number }
+    expect(sessionWords.revision).toBe(tokenWords.revision + 1)
+
     const tokenEdit = await failure(() => call(w, 'edit_site_part', {
       site_part_id: w.menuId,
-      base_revision: 0,
-      ops: [{ op: 'replace', doc }],
+      base_revision: sessionWords.revision,
+      ops: [{ op: 'replace', doc: tiled }],
       reason: REASON,
     }, publisher.agent))
     const sessionEdit = await failure(() => invoke(w.ctx, guiPrincipal(w.publisher), 'edit_site_part', {
       site_part_id: w.menuId,
-      base_revision: 0,
-      ops: [{ op: 'replace', doc }],
+      base_revision: sessionWords.revision,
+      ops: [{ op: 'replace', doc: tiled }],
       reason: REASON,
     }))
     expect(tokenEdit.code).toBe('forbidden')
+    expect(tokenEdit.message).toBe("You can't change the header, footer and menus.")
     expect(tokenEdit.message).toBe(sessionEdit.message)
 
     const tokenList = await failure(() => call(w, 'list_site_parts', {}, noneAgent))

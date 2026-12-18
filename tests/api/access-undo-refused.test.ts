@@ -21,7 +21,7 @@ afterAll(async () => {
 
 describe('undoing a user change over REST', () => {
   it('records no undoable change, and refuses to undo an older recorded one without changing anything', async () => {
-    const invited = await admin.post('/users', { email: 'rest-undo@example.org', name: 'Rest Undo', role: 'editor', active: true })
+    const invited = await admin.post('/users', { email: 'rest-undo@example.org', name: 'Rest Undo', role: 'designer', active: true })
     expect(invited.status).toBe(200)
     const userId = invited.body.user.id as string
     expect((await admin.patch('/users/' + userId, { role: 'publisher' })).status).toBe(200)
@@ -36,7 +36,7 @@ describe('undoing a user change over REST', () => {
     const now = new Date().toISOString()
     db.prepare(
       "INSERT INTO changes (id, site_id, token_id, session_id, owner_user_id, kind, title, reason, status, targets, snapshot, undo_of, created_at, updated_at, applied_at, published_at) VALUES (?, ?, NULL, NULL, ?, 'snapshot', 'update_user', 'Older change.', 'published', '[]', ?, NULL, ?, ?, ?, ?)",
-    ).run('chg_old_rest_user', site.s, me.id, JSON.stringify({ op: 'update_user', input: { user_id: userId }, before: { userId, role: 'editor', isOperator: false, status: 'active' } }), now, now, now, now)
+    ).run('chg_old_rest_user', site.s, me.id, JSON.stringify({ op: 'update_user', input: { user_id: userId }, before: { userId, role: 'designer', isOperator: false, status: 'active' } }), now, now, now, now)
     db.close()
 
     const undo = await admin.post('/agent/changes/chg_old_rest_user/undo', { reason: 'Put the role back.' })

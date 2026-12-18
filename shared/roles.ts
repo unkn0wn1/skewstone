@@ -4,13 +4,16 @@
 // publish it: there is no separate publish permission, no approver step, and no difference between a person, the
 // AI assistant or an agent token. They all reach the same core services, which call `can` with the user's own actor.
 //
-// The ladder (Spencer, 2 Dec 2026; ADR 0005, 0007, docs/04-gui.md): Operator (the flag, god mode) > Admin > Editor >
-// Publisher. Editor = everything except settings (menus, brand, site parts, plugins including install, page types,
-// forms and embeds, deleting media, publish history, and content). Admin = all of that plus settings (users, domain,
-// integrations, tokens, rollback, and the rest). Approver is gone: migration 0010 made every approver an admin.
+// The ladder (Spencer, 2 Dec 2026; renamed 18 Dec 2026; ADR 0005, 0007, docs/04-gui.md): Operator (the flag, god mode) >
+// Admin > Designer > Publisher. Designer = everything except settings (the look of the site, brand, plugins including
+// install, page types, forms and embeds, deleting media, publish history, and content). Admin = all of that plus
+// settings (users, domain, integrations, tokens, rollback, and the rest). Approver is gone: migration 0010 made every
+// approver an admin. The role value was `editor` until 18 Dec 2026 (install migration 0006).
+// Publishers may change menu items, banner text and footer words (`sitePart.content`). The look stays `sitePart.edit`.
+// Section CSS is `block.css`, the same rung as the brand.
 
 /** The content roles, a ladder. Each one is a person who works on the site. */
-export const ROLES = ['publisher', 'editor', 'admin'] as const
+export const ROLES = ['publisher', 'designer', 'admin'] as const
 
 /**
  * The role of an operator-only account (a hosting partner or the owner): no site role at all, rank 0.
@@ -20,7 +23,15 @@ export const NO_CONTENT_ROLE = 'none' as const
 export const ROLES_WITH_NONE = [...ROLES, NO_CONTENT_ROLE] as const
 export type Role = (typeof ROLES_WITH_NONE)[number]
 
-const RANK: Record<Role, number> = { none: 0, publisher: 1, editor: 2, admin: 3 }
+/**
+ * A role read from a site file or install.db written before 18 Dec 2026.
+ * New input does not accept `editor`. Callers that copy an old file use this so the row still loads.
+ */
+export function roleFromStored(role: string): string {
+  return role === 'editor' ? 'designer' : role
+}
+
+const RANK: Record<Role, number> = { none: 0, publisher: 1, designer: 2, admin: 3 }
 
 export interface Actor {
   id: string
@@ -41,23 +52,31 @@ const ACTIONS = {
   /** Whoever can edit a page deletes it and restores it from the bin (Spencer, 2 Dec 2026). */
   'page.restoreFromBin': 'publisher',
   'media.upload': 'publisher',
-  'media.delete': 'editor',
+  'media.delete': 'designer',
   /** The publish log (who published what). */
-  'review.read': 'editor',
+  'review.read': 'designer',
   /** Make a read-only preview link to a page draft for someone with no sign-in (G12). Whoever can edit the page. */
   'preview.share': 'publisher',
-  'sitePart.edit': 'editor',
+  /**
+   * Words on a site part: menu items, the banner message, link and on/off, and the footer’s words and contact details.
+   * The look of those parts is `sitePart.edit`.
+   */
+  'sitePart.content': 'publisher',
+  /** Header, colours, layout, logo placement on a part, variants, and adding or deleting site parts. */
+  'sitePart.edit': 'designer',
   'embed.read': 'publisher',
-  'embed.manage': 'editor',
+  'embed.manage': 'designer',
   'redirect.manage': 'admin',
   'release.read': 'admin',
   'template.read': 'publisher',
-  'template.edit': 'editor',
+  'template.edit': 'designer',
   /** A plugin's settings and its site CSS. */
-  'plugin.configure': 'editor',
+  'plugin.configure': 'designer',
   /** Install, approve or reject, turn on or off, uninstall, remove data (Spencer, 2 Dec 2026, 18:34 BKK). */
-  'plugin.install': 'editor',
-  'brand.edit': 'editor',
+  'plugin.install': 'designer',
+  'brand.edit': 'designer',
+  /** Custom CSS on one section. The brand pack stays `brand.edit`. */
+  'block.css': 'designer',
   'users.manage': 'admin',
   'settings.manage': 'admin',
   /** Liquid Glass on the published site: the site toggle and each type's on/off and tint (ADR 0027). */

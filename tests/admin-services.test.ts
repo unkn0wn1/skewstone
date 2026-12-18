@@ -326,7 +326,7 @@ describe('password reset and email', () => {
   it('invite emails carry a working link and skip quietly without a mailer', async () => {
     const s = setup()
     const dir = mkdtempSync(join(tmpdir(), 'sb-outbox-'))
-    createUser(s.ctx, { email: 'new@example.org', name: 'New', role: 'editor' })
+    createUser(s.ctx, { email: 'new@example.org', name: 'New', role: 'designer' })
     const { enqueueJob } = await import('../server/services/jobs')
     const user = s.ctx.db.select().from((await import('../server/db/schema')).users).all().find((u) => u.email === 'new@example.org')!
     enqueueJob(s.ctx, 'send_email', { kind: 'invite', userId: user.id })

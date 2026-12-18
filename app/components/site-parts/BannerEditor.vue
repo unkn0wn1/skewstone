@@ -4,7 +4,7 @@ import type { BannerDoc, LinkTarget } from '#shared/site-parts'
 import type { PageOption } from '../../utils/site-parts'
 import LinkTargetField from './LinkTargetField.vue'
 
-const props = defineProps<{ modelValue: BannerDoc; pages: PageOption[] }>()
+const props = defineProps<{ modelValue: BannerDoc; pages: PageOption[]; canDesign?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [BannerDoc] }>()
 
 function patch(update: Partial<BannerDoc>) {
@@ -40,9 +40,9 @@ const TONES: { value: BannerDoc['tone']; label: string; swatch: string }[] = [
     </div>
     <fieldset>
       <legend class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Colour</legend>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-2 gap-2" :class="canDesign === false ? 'pointer-events-none opacity-60' : ''">
         <label v-for="t in TONES" :key="t.value" class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm has-[:checked]:border-blue-600 has-[:checked]:ring-1 has-[:checked]:ring-blue-600 dark:border-gray-700">
-          <input type="radio" class="sr-only" name="strip-tone" :value="t.value" :checked="modelValue.tone === t.value" @change="patch({ tone: t.value })" />
+          <input type="radio" class="sr-only" name="strip-tone" :value="t.value" :checked="modelValue.tone === t.value" :disabled="canDesign === false" @change="patch({ tone: t.value })" />
           <span class="size-4 rounded-full" :class="t.swatch" />
           <span class="text-gray-800 dark:text-gray-200">{{ t.label }}</span>
         </label>
