@@ -1,5 +1,4 @@
-// Every install has an install.db: start-up opens it (at SITEBUILDER_INSTALL_DB, or next to the site database) and
-// copies the site into it. People's roles are read from it, so sign-in works through it.
+// Every install has an install.db. Seed writes the first admin there. Sign-in reads it.
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -17,7 +16,7 @@ describe('install.db at start-up', () => {
     const dir = (await import('node:fs')).mkdtempSync(join((await import('node:os')).tmpdir(), 'sb-install-'))
     const installPath = join(dir, 'install.db')
     server = await startServer({ SITEBUILDER_INSTALL_DB: installPath })
-    expect(server.logs()).toContain('install.db synced')
+    expect(server.logs()).not.toContain('install.db synced')
     const db = new Database(installPath, { readonly: true })
     try {
       const ids = db.prepare('SELECT email, platform_operator FROM identities').all()

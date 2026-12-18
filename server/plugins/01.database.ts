@@ -67,10 +67,11 @@ export default defineNitroPlugin(async () => {
     })
     setMultisite({ install, pool, dataRoot, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     setOnlySiteLookup(() => {
-      const rows = install.prepare("SELECT id, slug, storage_ref AS storageRef, status FROM sites WHERE status = 'active'").all() as { id: string; slug: string; storageRef: 'legacy' | 'v2'; status: string }[]
-      if (rows.length !== 1) return null
+      // No process file: the oldest site stands in for it, so a short address and plugin boot still have a database.
+      const row = install.prepare("SELECT id, slug, storage_ref AS storageRef, status FROM sites WHERE status = 'active' ORDER BY created_at, id LIMIT 1").get() as { id: string; slug: string; storageRef: 'legacy' | 'v2'; status: string } | undefined
+      if (!row) return null
       try {
-        return pool.get(rows[0]!)
+        return pool.get(row)
       } catch {
         return null
       }
