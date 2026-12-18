@@ -132,7 +132,7 @@ Pages: Home (`/`), What's on (`/whats-on`), Event (`/whats-on/sample-event`), Hi
 through an agent token. The same two operations back Brand and Design and the new-page dialog.
 
 `list_site_kits` returns a short summary of each kit: key, label, summary, a colour preview, fonts and shape. It does
-not return pages or file bytes. A `get_site_kit` reply, look or pages, stays under 20 KB. The page bodies are most of
+not return pages or file bytes. A `get_site_kit` reply, look or pages, stays within `GET_SITE_KIT_MAX_BYTES` (`shared/budgets.ts`). The page bodies are most of
 that. The pictures are not in it.
 
 `get_site_kit` takes `key` and `part`. `part` is required on every call, including the one that fills in `media_ids`, and it must be exactly `look` or `pages`. Leaving it out fails validation. `look` returns payloads for `edit_brand`, `set_header`, `set_footer` and

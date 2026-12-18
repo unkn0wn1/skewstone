@@ -87,8 +87,7 @@ describe('storage', () => {
     expect(JSON.stringify(audit.at(-1)?.details)).not.toContain(ANCHOR)
   })
 
-  it('saves and loads a 39,000-character personality and refuses one more or a raw text over 200,000', () => {
-    expect(SOUL_CHAR_LIMIT).toBe(39_000)
+  it('saves and loads a personality at the character cap and refuses one more or a raw text over the raw cap', () => {
     const s = open()
     const before = getSoul(s.ctx)
     const over = SOUL_CHAR_LIMIT + 1

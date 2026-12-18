@@ -1,6 +1,15 @@
 // Lighthouse CI for the published sites (mobile, 3 runs, median).
 // URLs come from the manifest scripts/site-quality-serve.ts writes. Each site's `lighthouse` list is the pages that run collects.
 const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+
+/** The score lives in shared/budgets.ts. This file is CJS, so it reads that const. */
+function budget(name) {
+  const src = readFileSync(join(__dirname, 'shared/budgets.ts'), 'utf8')
+  const match = src.match(new RegExp(`export const ${name} = ([0-9.]+)`))
+  if (!match) throw new Error(`shared/budgets.ts has no numeric constant ${name}`)
+  return Number(match[1])
+}
 
 const manifestPath = process.env.SITE_QUALITY_MANIFEST ?? '.data/site-quality/manifest.json'
 /** @type {{ origin: string, lighthouse: string[] }[]} */
@@ -31,7 +40,7 @@ module.exports = {
       // LHCI cannot exclude is-crawlable from that score, so assert the other SEO audits
       // individually and leave is-crawlable off (do not make the golden indexable for CI).
       assertions: {
-        'categories:performance': ['error', { minScore: 0.95 }],
+        'categories:performance': ['error', { minScore: budget('LIGHTHOUSE_PERFORMANCE_MIN') }],
         'categories:accessibility': ['error', { minScore: 0.95 }],
         'categories:best-practices': ['error', { minScore: 0.95 }],
         'is-crawlable': 'off',

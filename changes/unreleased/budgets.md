@@ -1,0 +1,1 @@
+- **Budget numbers live in one file.** Sheet caps, page weight, the Lighthouse score and the agent limits are constants in `shared/budgets.ts`. The docs name those constants. A stylesheet we ship is capped at its measured size plus 10 percent, rounded up, so a small edit does not move the cap.

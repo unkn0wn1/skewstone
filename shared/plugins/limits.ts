@@ -15,11 +15,8 @@ export const PLUGIN_MANIFEST_MAX_BYTES = 64 * 1024
 
 export const PLUGIN_TEMPLATE_MAX_BYTES = 32 * 1024
 
-/**
- * One plugin CSS file. Matches PLUGIN_CSS_PAGE_MAX_BYTES, the page reserve inside
- * STYLE_MAX_BYTES. A larger sheet would pass the archive and then fail when the page is drawn.
- */
-export const PLUGIN_CSS_MAX_BYTES = 32 * 1024
+/** One plugin CSS file. The number lives in shared/budgets.ts, and it is the page reserve. */
+export { PLUGIN_CSS_MAX_BYTES } from '../budgets'
 
 /** UTF-8 path length after normalisation. */
 export const PLUGIN_PATH_MAX_BYTES = 120

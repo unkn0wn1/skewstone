@@ -1,5 +1,5 @@
 // Hosted fonts: a short curated list of self-hosted fonts (docs/06-setup-wizard.md: "no third-party font loading";
-// docs/17-testing-and-budgets.md: at most 2 families, 4 files, font-display: swap). The files ship with the platform
+// the family caps are HOSTED_FONT_MAX and HOSTED_FONT_LIMIT in shared/budgets.ts). The files ship with the platform
 // (assets/fonts, embedded by scripts/fonts-gen.ts) and are written to /fonts/ in every release that uses them.
 //
 // Weights are 400 and 700 only. 400 is body text (normal). 700 is bold, and it is the nearest face for headings,
@@ -28,10 +28,8 @@ export const HOSTED_FONTS: Record<HostedFontKey, HostedFont> = {
   'space-grotesk': { family: 'Space Grotesk', stack: '"Space Grotesk", system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', kind: 'sans', files: files('space-grotesk') },
 }
 
-/** At most two families on a site before the first page warns. */
-export const HOSTED_FONT_MAX = 2
-/** The brand schema refuses more than this. Two is only a warning. */
-export const HOSTED_FONT_LIMIT = 3
+/** Before the first page warns. The brand schema refuses HOSTED_FONT_LIMIT. The numbers live in shared/budgets.ts. */
+export { HOSTED_FONT_LIMIT, HOSTED_FONT_MAX } from './budgets'
 
 /** Public path of a hosted font file, on the builder and on every published site. */
 export const hostedFontPath = (file: string) => `/fonts/${file}`

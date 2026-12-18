@@ -39,7 +39,6 @@ describe('Columns is on', () => {
   it('shows Columns ratio and gap, and CardGrid columns, under the design guide cap', () => {
     const guide = designGuide()
     const catalogue = designLayoutCatalogue()
-    expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     expect(guide).toContain(catalogue)
     const columns = catalogue.split('\n').find((line) => line.startsWith('| Columns |'))

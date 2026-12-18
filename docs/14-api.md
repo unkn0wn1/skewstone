@@ -204,6 +204,6 @@ Builder chat tools call `invoke(chatPrincipal(...))` after the task scope check 
 ```
 
 - New sections get their id from the server.
-- `set_block_css` sets or clears the author's CSS on one section. A blank `css` removes it. The text is at most 32,768 bytes (UTF-8) and is checked on save. Writing it needs `block.css` (a designer). Agents draft the same field with the gateway tool `set_block_css`. Site-wide CSS is the brand's `customCss`, at most 131,072 bytes, and needs `brand.edit`. See [ADR 0019](decisions/0019-custom-css.md).
+- `set_block_css` sets or clears the author's CSS on one section. A blank `css` removes it. The text is at most `SECTION_CSS_MAX_BYTES` (UTF-8, `shared/budgets.ts`) and is checked on save. Writing it needs `block.css` (a designer). Agents draft the same field with the gateway tool `set_block_css`. Site-wide CSS is the brand's `customCss`, at most `SITE_CSS_MAX_BYTES`, and needs `brand.edit`. See [ADR 0019](decisions/0019-custom-css.md).
 - The whole batch is applied or none of it is.
 - After the batch, the page is validated against the section schemas and the template's allowed sections. **Required** sections are only enforced at submit, so a half-built draft can still be saved.

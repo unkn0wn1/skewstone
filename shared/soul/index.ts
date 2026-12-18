@@ -1,9 +1,10 @@
 // Personality for the built-in assistant and the page planner. Outside agents do not load this.
 // The character cap is not part of the agent connection budget (that budget is site voice).
+import { SOUL_CHAR_LIMIT } from '../budgets'
 import { DEFAULT_SOUL_TEXT } from './default-soul'
 
-/** Characters of soul.md the assistant sees, after comments are stripped. */
-export const SOUL_CHAR_LIMIT = 39_000
+/** Characters of soul.md the assistant sees, after comments are stripped. The number lives in shared/budgets.ts. */
+export { SOUL_CHAR_LIMIT }
 export const SOUL_RAW_MAX = 200_000
 
 /** The shipped personality, comments included. `null` in settings means this text. */
