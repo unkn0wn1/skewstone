@@ -362,7 +362,7 @@ The column drop (pull request 4) is the point of no return for a rollback to 0.3
 
 ### PR 1. Install is the authority for people and sessions
 
-**Status:** done. Passwords, sessions, two-factor, invites and resets are read from `install.db` for every site, including site #1. The boot copy inserts site-file sessions and unused tokens and does not prune. `syncInstallFromSite` does not overwrite an identity that already has a password or a two-factor blob, and does not force `storage_ref` back to `legacy`. Site #1 still receives a copy of the session hash so a rollback image can find it.
+**Status:** done. Passwords, sessions, two-factor, invites and resets are read from `install.db` for every site, including site #1. The boot copy inserts site-file sessions and unused tokens and does not prune. `syncInstallFromSite` does not overwrite an identity that already exists, and does not force `storage_ref` back to `legacy`. PR 4 stopped the site-file session mirror.
 
 **Scope.** The flag still decides whether the pool and `/s/<slug>` exist. Sessions, passwords, two-factor, invites, and resets for every site, including site #1, live in `install.db`. Stop `syncInstallFromSite` from overwriting an existing identity. This is ADR 0035 step 3.
 
@@ -374,7 +374,7 @@ The column drop (pull request 4) is the point of no return for a rollback to 0.3
 
 **Docs.** `docs/16-operations.md` (the "sign in again" sentence becomes "you do not, from this version"), `docs/13-data-model.md`, `docs/15-security.md` if it still says the session row is per site.
 
-**Risk.** Medium. Every sign-in path. A bad copy locks people out; the test above is the gate. Rollback is the previous image: site-file sessions are still being written until this PR, so do not delete them here. Keep writing the site-file session as a mirror for this PR only, so a rollback still finds the hash. Stop that mirror in PR 4.
+**Risk.** Medium. Every sign-in path. A bad copy locks people out; the test above is the gate. Rollback of this PR was the previous image, which is why the site-file session was still written here. PR 4 stopped that mirror and dropped the tables. Rolling back past PR 4 means restoring the pre-drop backup.
 
 **Size.** L. One engineer who knows this code, the better part of a week, most of it tests.
 
@@ -430,17 +430,21 @@ Store last site on the install session row (`sessions.last_site_id`), not in a c
 
 ### PR 4. Drop the old columns and the site-file session tables
 
-**Scope.** ADR 0035 step 6. After a backup (the move already took one; this migration takes another, same shape as `copyAccessBeforeDrop`). Drop from every site file: `users.password_hash`, `users.totp`, `users.last_login_at`, the `sessions` table, the `auth_tokens` table. Delete `syncInstallFromSite`'s identity overwrite, `syncPeople`, `isClassicSite`, site-file `createSession` / `getSessionUser` / `createAuthToken`. Keep the `users` stub: `id`, `site_id`, `email`, `name`, `status`. Status stays as a projection `ensurePerson` writes, because `listUsers` and foreign-key screens still read it. Nothing in auth reads it. That is the ADR's "never read for status, password, two-factor, or last sign-in" without a second drop of a column ten foreign keys do not use but a dozen queries do.
+**Status:** done in this pull request. Migration `0019_people_stub` (0019 was still free). It drops, from every site file, `users.password_hash`, `users.totp`, `users.last_login_at`, and the tables `sessions` and `auth_tokens`. The `users` stub keeps `id`, `site_id`, `email`, `name`, `status`, `created_at`. Before the drop, when the file still holds a person or a session, the opener backs up the site file and `install.db` as `.pre-0019-<stamp>.bak` and, if `sessions_authority` is not yet `install`, copies any identity and session the install does not have. A second open does not back up again. Re-running is a no-op because the migration runner records the name.
 
-Do this only when no `storage_ref = 'legacy'` row remains. If one remains, the migration throws and the process refuses to serve. That forces the move to have succeeded.
+**Deviation.** The plan said the migration should throw and refuse to serve while any `storage_ref = 'legacy'` site remains. That guard is not in this PR. Fresh installs (`scripts/seed.ts`, `deploy/quickstart.sh`) and the demo golden (Riverside) still create a legacy-layout first site until PR 5, so the guard would stop new installs and the demo. The drop applies to every site database, legacy or v2. Sign-in for a legacy-layout site already reads `install.db` only once that database is linked (`findPerson` / `checkLogin` / `getSessionUser` / `api-auth` use the install session and `identities.password_hash`). The site-file writes were a mirror for rollback. `sessions_authority = install` is set by the one-time copy, or by the backup hook when the columns are still there, or on the next start once the tables are gone and every person is already an identity.
 
-**Files.** New `server/db/migrations/0019_people_stub.sql` (number to be the next free one; 0013–0018 exist). `schema.ts`. `auth.ts`, `people-access.ts`, `phase1.ts` (delete or reduce to the fresh-install insert), `install-db.ts`, `two-factor.ts` (identity store only), `users.ts`, `site-admin.ts`, `api-auth.ts` (the `legacySiteId` stub skip goes away; every site gets `ensurePerson`).
+Deleted: site-file `createSession` / `getSessionUser` session fallback, `createAuthToken`'s site-file copy, `mirrorSession`, `touchMirroredSession`, `dropMirroredSession`, `syncPeople`, `isClassicSite`, and `syncInstallFromSite`'s update of an existing identity. `ensurePerson` runs for every site, including the legacy one. `two-factor.ts` writes `identities.totp` only. `listUsers` reads last sign-in and two-factor from identities. Import of a site file tolerates the columns and tables being absent.
 
-**Migration.** `copyAccessBeforeDrop` is the precedent: backup both files, then drop. The SQL drops tables `sessions` and `auth_tokens` and the three columns. SQLite column drop is already used in 0013. Re-running is a no-op because the migration runner records the name.
+**Scope.** ADR 0035 step 6. After a backup (the move already took one; this migration takes another, same shape as `copyAccessBeforeDrop`). Drop from every site file: `users.password_hash`, `users.totp`, `users.last_login_at`, the `sessions` table, the `auth_tokens` table. Delete `syncInstallFromSite`'s identity overwrite, `syncPeople`, `isClassicSite`, site-file `createSession` / `getSessionUser` / `createAuthToken`. Keep the `users` stub: `id`, `site_id`, `email`, `name`, `status`. Status stays as a projection `ensurePerson` writes, because `listUsers` and foreign-key screens still read it. Nothing in auth reads it for a password or a session.
 
-**Tests.** A fixture with the old columns opens, the columns are gone, a second open changes nothing, sign-in still works from `install.db`, a `users` row still satisfies a page `created_by` foreign key if one exists and an `ai_sessions` insert. `migrate-phase1.test.ts` either goes or becomes the history of the copy.
+**Files.** `server/db/migrations/0019_people_stub.sql`. `schema.ts`. `auth.ts`, `people-access.ts`, `phase1.ts` (an existing identity is not updated; a person the install has never seen is still inserted), `install-db.ts`, `two-factor.ts` (identity store only), `users.ts`, `site-admin.ts`, `api-auth.ts` (the `legacySiteId` stub skip goes away; every site gets `ensurePerson`). Also `import.ts`, which read the dropped columns.
 
-**Docs.** `docs/13-data-model.md` (the site file no longer has sessions). ADR 0035 status line: steps 3 and 6 built. Not a new ADR unless the maintainer wants one; 0046 is the constitution and it already says one login.
+**Migration.** `copyAccessBeforeDrop` is the precedent: backup both files, then drop. The SQL drops tables `sessions` and `auth_tokens` and the three columns. SQLite column drop is already used in 0013. Re-running is a no-op because the migration runner records the name. There is no `storage_ref = 'legacy'` guard (see Deviation).
+
+**Tests.** A fixture with the old columns opens, the columns are gone, a second open changes nothing, sign-in still works from `install.db`, a `users` row still satisfies an `ai_sessions` insert (pages.`created_by` is text, not a foreign key) and a page can store that id. A fresh seed on an empty directory signs in. `migrate-phase1.test.ts` is the history of the copy: the site file no longer has the tables, and install sessions stay.
+
+**Docs.** `docs/13-data-model.md` (the site file no longer has sessions). ADR 0035 status line: steps 3 and 6 built. `docs/16-operations.md`: rollback of this release is restoring the `.pre-0019-` backup, not redeploying the previous image.
 
 **Risk.** High and not reversible in place. Previous release cannot open a site file that lacks `sessions` if it still selects that table. Soak PR 3 first. Rollback of this PR is restore the pre-drop backup, not a down migration.
 
@@ -525,6 +529,8 @@ Operator grant stops being "only on site #1" (`users.ts:115`). It is an install 
 **Recommendation.** The next merge after the internal install has moved and run for a week. Not the same deploy as PR 3. Tag v0.4.0 after PR 5 if you want the drop inside 0.4.0, but do not deploy PR 3 and PR 4 on the same day.
 
 **Why.** ADR 0040: the previous release has to be able to open the database. PR 3's copied file still has `sessions` and the password columns, so 0.3.x can open it. PR 4 removes them. Rollback of PR 4 is the backup, not the previous image.
+
+**This PR.** The drop is its own pull request, after 1, 2 and 3. Rollback is restoring the `.pre-0019-` backups. It does not refuse a `storage_ref = 'legacy'` site (see the PR 4 deviation): fresh installs and the Riverside golden stay on the legacy layout until PR 5.
 
 ### 6. One invite path?
 

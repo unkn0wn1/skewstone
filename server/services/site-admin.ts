@@ -32,28 +32,29 @@ export function requireRight(actor: ActingAs, action: Action): ActingAs {
 
 export function listUsers(ctx: ServiceCtx, actor: ActingAs) {
   requireRight(actor, 'users.manage')
-  // Names and status come from the site's people; role and operator flag from install.db.
+  // Names and status come from the site's people. Role, operator flag, last sign-in and two-factor come from install.db.
   const rows = ctx.db
-    .select({ id: users.id, email: users.email, name: users.name, status: users.status, lastLoginAt: users.lastLoginAt, totp: users.totp })
+    .select({ id: users.id, email: users.email, name: users.name, status: users.status })
     .from(users)
     .where(eq(users.siteId, ctx.siteId))
     .all()
-  const ms = useMultisite()
-  // On a multisite install install.db owns the sign-in: two-factor, and the time of the last one.
+  const install = useMultisite()?.install ?? maybeInstallOf(ctx)
   const identityTotp = new Map<string, string | null>()
   const identityLastLogin = new Map<string, string | null>()
-  if (ms && rows.length) {
-    const found = ms.install.prepare(`SELECT id, totp, last_login_at AS lastLoginAt FROM identities WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as { id: string; totp: string | null; lastLoginAt: string | null }[]
+  if (install && rows.length) {
+    const found = install.prepare(`SELECT id, totp, last_login_at AS lastLoginAt FROM identities WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as { id: string; totp: string | null; lastLoginAt: string | null }[]
     for (const row of found) {
       identityTotp.set(row.id, row.totp)
       identityLastLogin.set(row.id, row.lastLoginAt)
     }
   }
   return {
-    items: rows.map((r) => {
-      const { totp, ...rest } = r
-      return { ...rest, ...(ms ? { lastLoginAt: identityLastLogin.get(r.id) ?? rest.lastLoginAt } : {}), ...(accessOf(ctx, r.id) ?? { role: 'none' as const, isOperator: false }), totpEnabled: totpEnabledFlag(ms ? (identityTotp.get(r.id) ?? null) : totp) }
-    }),
+    items: rows.map((r) => ({
+      ...r,
+      lastLoginAt: identityLastLogin.get(r.id) ?? null,
+      ...(accessOf(ctx, r.id) ?? { role: 'none' as const, isOperator: false }),
+      totpEnabled: totpEnabledFlag(identityTotp.get(r.id) ?? null),
+    })),
   }
 }
 

@@ -1,5 +1,4 @@
-// Optional per-user TOTP. The secret lives in one encrypted JSON blob. Sign-in reads identities.totp.
-// Writes still update users.totp when the person has a row there, so a rollback image can read it.
+// Optional per-user TOTP. The secret lives in one encrypted JSON blob on identities.totp.
 import { and, eq } from 'drizzle-orm'
 import type Database from 'better-sqlite3'
 import { users } from '../db/schema'
@@ -41,8 +40,8 @@ function installDb(ctx: ServiceCtx): Database.Database | null {
   return useMultisite()?.install ?? maybeInstallOf(ctx)
 }
 
-export function activeStore(ctx: ServiceCtx): Store {
-  return useMultisite() || maybeInstallOf(ctx) ? 'identity' : 'user'
+export function activeStore(_ctx: ServiceCtx): Store {
+  return 'identity'
 }
 
 function seal(blob: TotpBlob | null): string | null {
@@ -77,22 +76,19 @@ export function totpEnabledFlag(raw: string | null | undefined): boolean {
   }
 }
 
-function readRaw(ctx: ServiceCtx, userId: string, store: Store): string | null {
-  if (store === 'identity') {
-    const install = installDb(ctx)
-    if (!install) return null
-    const row = install.prepare('SELECT totp FROM identities WHERE id = ?').get(userId) as { totp: string | null } | undefined
-    return row?.totp ?? null
-  }
-  return ctx.db.select({ totp: users.totp }).from(users).where(and(eq(users.id, userId), eq(users.siteId, ctx.siteId))).get()?.totp ?? null
+function readRaw(ctx: ServiceCtx, userId: string, _store: Store): string | null {
+  const install = installDb(ctx)
+  if (!install) return null
+  const row = install.prepare('SELECT totp FROM identities WHERE id = ?').get(userId) as { totp: string | null } | undefined
+  return row?.totp ?? null
 }
 
-function writeBoth(ctx: ServiceCtx, userId: string, raw: string | null): void {
-  ctx.db.update(users).set({ totp: raw }).where(eq(users.id, userId)).run()
+function writeIdentity(ctx: ServiceCtx, userId: string, raw: string | null): void {
   const install = installDb(ctx)
-  if (!install) return
+  if (!install) throw new AppError('not_set_up', 'This site has no install database. Open it with openSiteWithInstall.')
   const exists = install.prepare('SELECT 1 FROM identities WHERE id = ?').get(userId)
-  if (exists) install.prepare('UPDATE identities SET totp = ? WHERE id = ?').run(raw, userId)
+  if (!exists) throw notFound('That account')
+  install.prepare('UPDATE identities SET totp = ? WHERE id = ?').run(raw, userId)
 }
 
 function actorFor(ctx: ServiceCtx, userId: string): ActingAs {
@@ -108,12 +104,9 @@ function emailOf(ctx: ServiceCtx, userId: string): string | null {
 }
 
 function passwordHashOf(ctx: ServiceCtx, userId: string): string | null {
-  if (activeStore(ctx) === 'identity') {
-    const install = installDb(ctx)
-    const row = install?.prepare('SELECT password_hash FROM identities WHERE id = ?').get(userId) as { password_hash: string | null } | undefined
-    return row?.password_hash ?? null
-  }
-  return ctx.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()?.passwordHash ?? null
+  const install = installDb(ctx)
+  const row = install?.prepare('SELECT password_hash FROM identities WHERE id = ?').get(userId) as { password_hash: string | null } | undefined
+  return row?.password_hash ?? null
 }
 
 export function totpStatus(ctx: ServiceCtx, userId: string): { enabled: boolean } {
@@ -127,7 +120,7 @@ export function startTotp(ctx: ServiceCtx, userId: string): { secret: string; ur
   const existing = open(readRaw(ctx, userId, activeStore(ctx)))
   if (existing?.secret) throw new AppError('invalid_state', 'Two-factor sign-in is already on.')
   const secret = generateSecret()
-  writeBoth(ctx, userId, seal({ pending: secret }))
+  writeIdentity(ctx, userId, seal({ pending: secret }))
   return { secret, uri: otpauthUri(email, secret) }
 }
 
@@ -138,7 +131,7 @@ export function confirmTotp(ctx: ServiceCtx, userId: string, code: string): { re
   const step = verifyTotp(blob.pending, code.replace(/\s/g, ''), ctx.now(), null)
   if (step == null) throw new AppError('validation_failed', 'That code is not right.', [{ path: 'code', message: 'That code is not right.' }])
   const recoveryCodes = generateRecoveryCodes()
-  writeBoth(ctx, userId, seal({ secret: blob.pending, lastStep: step, recovery: recoveryCodes.map(hashRecovery) }))
+  writeIdentity(ctx, userId, seal({ secret: blob.pending, lastStep: step, recovery: recoveryCodes.map(hashRecovery) }))
   audit(ctx, actorFor(ctx, userId), 'auth.totp_enabled', { type: 'user', id: userId })
   return { recoveryCodes }
 }
@@ -168,7 +161,7 @@ export function disableTotp(ctx: ServiceCtx, userId: string, input: { password?:
     const used = input.code ? consumeCode(blob, input.code, ctx.now()) : { step: null, recovery: false }
     if (!passwordOk && used.step == null && !used.recovery) throw new AppError('unauthenticated', 'That password or code is not right.')
   }
-  writeBoth(ctx, userId, null)
+  writeIdentity(ctx, userId, null)
   audit(ctx, actorFor(ctx, userId), 'auth.totp_disabled', { type: 'user', id: userId })
 }
 
@@ -176,20 +169,20 @@ export function resetTotp(ctx: ServiceCtx, actor: ActingAs, userId: string): voi
   if (actor.id === userId) throw new AppError('invalid_state', 'Turn off two-factor sign-in from your account.')
   const user = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.id, userId), eq(users.siteId, ctx.siteId))).get()
   if (!user) throw notFound('That user')
-  writeBoth(ctx, userId, null)
+  writeIdentity(ctx, userId, null)
   audit(ctx, actor, 'auth.totp_reset', { type: 'user', id: userId })
 }
 
-/** Clear two-factor for an email on this site file and in install.db. True when the person exists. */
+/** Clear two-factor for an email in install.db. True when the person exists. */
 export function resetTwoFactorByEmail(ctx: ServiceCtx, email: string): boolean {
   const norm = email.trim().toLowerCase()
-  const user = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.email, norm), eq(users.siteId, ctx.siteId))).get()
   const install = installDb(ctx)
   const identity = install?.prepare('SELECT id FROM identities WHERE email = ?').get(norm) as { id: string } | undefined
-  if (!user && !identity) return false
-  if (user) ctx.db.update(users).set({ totp: null }).where(eq(users.id, user.id)).run()
+  const user = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.email, norm), eq(users.siteId, ctx.siteId))).get()
+  if (!identity && !user) return false
   if (identity && install) install.prepare('UPDATE identities SET totp = NULL WHERE id = ?').run(identity.id)
-  if (user) audit(ctx, 'system', 'auth.totp_reset', { type: 'user', id: user.id }, { via: 'cli' })
+  const id = identity?.id ?? user?.id
+  if (id) audit(ctx, 'system', 'auth.totp_reset', { type: 'user', id }, { via: 'cli' })
   return true
 }
 
@@ -224,6 +217,6 @@ export function acceptTotpCode(ctx: ServiceCtx, challenge: string, code: string)
   }
   if (used.step != null) blob.lastStep = used.step
   delete blob.pending
-  writeBoth(ctx, who.id, seal(blob))
+  writeIdentity(ctx, who.id, seal(blob))
   return who
 }

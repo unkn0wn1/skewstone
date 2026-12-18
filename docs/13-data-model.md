@@ -8,7 +8,7 @@
 - **Ids** are prefixed, sortable random strings (for example `pg_01JD...` for a page, `ver_...` for a version). The prefix makes ids readable in logs and stops one kind of id being used as another.
 - **Timestamps** are ISO 8601 text in UTC. The GUI shows them in the user's time zone.
 - **JSON** columns hold documents (page content, settings, manifests) as text.
-- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; the first site keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, invite and reset tokens, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` (including `last_published_at`, set when a release becomes live) and their `domains`. The password, two-factor blob, status and last sign-in are read from `identities`, on a single site as on several. The site file still has those columns, and site #1 still keeps a copy of the session hash, so the previous version can find a session. Sign-in does not read them. The tables below describe a site's own file.
+- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; a site that has not moved yet keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, invite and reset tokens, passwords, two-factor and last sign-in, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` (including `last_published_at`, set when a release becomes live) and their `domains`. The site file's `users` row is a stub (`id`, `site_id`, `email`, `name`, `status`) so foreign keys still resolve. It has no password, two-factor, last sign-in, sessions or invite tokens. The tables below describe a site's own file.
 - Soft delete (`deleted_at`) for anything that goes to the bin.
 
 ## Entities
@@ -16,7 +16,6 @@
 ```mermaid
 erDiagram
   sites ||--o{ users : has
-  users ||--o{ sessions : has
   sites ||--o{ pages : has
   sites ||--o{ site_parts : has
   sites ||--o{ templates : has
@@ -46,9 +45,7 @@ erDiagram
 | Table | Holds |
 | --- | --- |
 | `sites` | Name, primary domain, locale, settings (workflow, SEO defaults, allowed embed domains, tracking integrations) |
-| `users` | Email, name, status (`invited`, `active`, `deactivated`). Role and the operator flag live in `install.db` (`memberships`, `identities.platform_operator`). The password hash and optional `totp` column are still written here as a copy; sign-in reads `identities` |
-| `sessions` | A copy of the session hash for this site's people, so a rollback can find it. The session sign-in checks is in `install.db`. The raw token only ever lives in the cookie |
-| `auth_tokens` | A copy of hashed one-time invite and reset tokens. The row sign-in checks is in `install.db` |
+| `users` | A stub: id, email, name, status (`invited`, `active`, `deactivated`). Role, the operator flag, the password, two-factor, last sign-in and sessions live in `install.db`. Nothing in sign-in reads this row for those |
 | `pages` | Slug, full path, parent, locale, template, title, workflow state, `draft_version_id`, `published_version_id`, `draft_revision`, system page flag, bin |
 | `site_parts` | Header, footer, menus and banner, with the same draft and published pointers as pages |
 | `templates` | Template key and label, with draft and published pointers (rules live in the version document) |

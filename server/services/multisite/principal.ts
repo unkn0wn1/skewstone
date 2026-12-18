@@ -2,8 +2,7 @@
 // be active, and either hold the platform operator flag (god mode, every site, no membership needed) or have an active
 // membership on this site. No membership means no actor, so the person is treated as signed out on that site.
 import type Database from 'better-sqlite3'
-import { syncPeople } from '../people-access'
-import { installOf, maybeInstallOf } from '../install-db'
+import { installOf } from '../install-db'
 import { actorOf, type Actor, type Role } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 
@@ -31,16 +30,6 @@ export function actorFor(ctx: ServiceCtx, identityId: string): Actor | null {
 /** The actor for a signed-in site `users` row. */
 export function resolveActor(ctx: ServiceCtx, user: { id: string }): Actor | null {
   return actorFor(ctx, user.id)
-}
-
-/** Called after people change in a classic site file, so install.db is updated at once (not at the next start). */
-export function notifyUsersChanged(ctx: ServiceCtx): void {
-  if (!maybeInstallOf(ctx)) return
-  try {
-    syncPeople(ctx)
-  } catch (err) {
-    console.error(JSON.stringify({ level: 'error', msg: 'install.db update after a people change failed', error: err instanceof Error ? err.message : String(err) }))
-  }
 }
 
 type SessionsRevoked = (userId: string) => void

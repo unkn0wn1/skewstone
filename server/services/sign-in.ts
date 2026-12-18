@@ -49,7 +49,6 @@ export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPer
     // A person with no site yet is signed in all the same (their global identity); /auth/me tells them they have no sites yet.
     const actor = principalOnSite(install, person.id, ctx.siteId)
     install.prepare('UPDATE identities SET last_login_at = ? WHERE id = ?').run(ctx.now().toISOString(), person.id)
-    // createSession writes install.db and, when this site has a people row, a copy of the hash in the site file.
     const { token, expiresAt } = createSession(ctx, person.id)
     setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
     install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action) VALUES (?, ?, ?, 'auth.login')`).run(ctx.now().toISOString(), person.id, ctx.siteId)
@@ -64,7 +63,6 @@ export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPer
   }
   const user = ctx.db.select({ status: users.status }).from(users).where(eq(users.id, person.id)).get()
   if (!install && (!user || user.status !== 'active')) throw new AppError('unauthenticated', "That email and password don't match.")
-  if (user) ctx.db.update(users).set({ lastLoginAt: iso(ctx) }).where(eq(users.id, person.id)).run()
   const { token, expiresAt } = createSession(ctx, person.id)
   setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
   const access = accessOf(ctx, person.id) ?? { role: 'none' as const, isOperator: false }

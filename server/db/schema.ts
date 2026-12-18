@@ -29,33 +29,10 @@ export const users = sqliteTable(
     email: text('email').notNull(),
     name: text('name').notNull(),
     status: text('status', { enum: ['invited', 'active', 'deactivated'] }).notNull(),
-    passwordHash: text('password_hash'),
-    /** AES-256-GCM ciphertext of the TOTP blob, or null when two-factor sign-in is off. */
-    totp: text('totp'),
     createdAt: createdAt(),
-    lastLoginAt: text('last_login_at'),
   },
   (t) => [uniqueIndex('users_site_email').on(t.siteId, t.email)],
 )
-
-export const sessions = sqliteTable('sessions', {
-  id: text('id').primaryKey(), // SHA-256 of the raw token, hex
-  siteId: siteId(),
-  userId: text('user_id').notNull().references(() => users.id),
-  createdAt: createdAt(),
-  lastSeenAt: text('last_seen_at').notNull(),
-  expiresAt: text('expires_at').notNull(),
-})
-
-export const authTokens = sqliteTable('auth_tokens', {
-  id: text('id').primaryKey(), // SHA-256 of the raw token, hex
-  siteId: siteId(),
-  userId: text('user_id').notNull().references(() => users.id),
-  purpose: text('purpose', { enum: ['invite', 'reset'] }).notNull(),
-  createdAt: createdAt(),
-  expiresAt: text('expires_at').notNull(),
-  usedAt: text('used_at'),
-})
 
 const workflowState = () => text('workflow_state', { enum: ['draft', 'in_review', 'approved', 'published', 'unpublished'] }).notNull().default('draft')
 const heads = () => ({

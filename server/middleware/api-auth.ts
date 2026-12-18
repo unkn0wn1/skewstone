@@ -3,7 +3,7 @@
 // Multisite stage 6: the session lives in install.db and the actor is the person's role on the request's site; a
 // request routed to a site (`/api/v1/s/<slug>`) by someone who may not act there gets a 404, as if it did not exist.
 import { defineEventHandler, getCookie, getRequestHeader, getRequestURL, setResponseStatus, type H3Event } from 'h3'
-import { dropMirroredSession, getSessionUser, sessionInstall, touchMirroredSession } from '../services/auth'
+import { getSessionUser, sessionInstall } from '../services/auth'
 import { currentSandbox } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
 import { AppError } from '../services/errors'
@@ -71,13 +71,9 @@ function attachActor(event: H3Event, token: string, hidden?: () => ReturnType<Ap
     return
   }
   const detail = installSessionDetail(install, token)
-  if (!detail) {
-    dropMirroredSession(ctx, token)
-    return hidden?.()
-  }
+  if (!detail) return hidden?.()
   const identity = detail.identity
   event.context.sessionLastSiteId = detail.lastSiteId
-  touchMirroredSession(ctx, token)
   if (!ms) {
     const actor = resolveActor(ctx, { id: identity.id })
     if (actor) event.context.actor = actor
@@ -90,7 +86,6 @@ function attachActor(event: H3Event, token: string, hidden?: () => ReturnType<Ap
     return hidden?.()
   }
   // Keep the site file's people row in step, so foreign keys (created_by, author) hold for anyone acting here.
-  // Site #1's rows are the source install.db mirrors from, so they are left alone.
-  if (ctx.siteId !== ms.legacySiteId) ensurePerson(ctx, { id: identity.id, email: identity.email, name: identity.name, status: 'active' })
+  ensurePerson(ctx, { id: identity.id, email: identity.email, name: identity.name, status: 'active' })
   event.context.actor = actor
 }

@@ -13,26 +13,16 @@ function sqliteOf(ctx: ServiceCtx): Database.Database {
   return (ctx.db as unknown as { $client: Database.Database }).$client
 }
 
-/** True for a classic site file (site #1 or a demo sandbox), whose people rows are copied into install.db. */
-export function isClassicSite(install: Database.Database, siteId: string): boolean {
-  const row = install.prepare('SELECT storage_ref FROM sites WHERE id = ?').get(siteId) as { storage_ref: string } | undefined
-  return !row || row.storage_ref === 'legacy'
-}
-
-/**
- * Copy a classic site's site row into install.db after a change in the site file. An identity that already has a
- * password or two-factor is not overwritten. Sessions are not copied here. Other sites' people already live in install.db.
- */
-export function syncPeople(ctx: ServiceCtx): void {
-  const install = installOf(ctx)
-  if (!isClassicSite(install, ctx.siteId)) return
+/** The first write on a site file that install.db has not met yet: record the site (and any person it has never seen). */
+function ensureInstallSite(ctx: ServiceCtx, install: Database.Database): void {
+  if (install.prepare('SELECT 1 FROM sites WHERE id = ?').get(ctx.siteId)) return
   syncInstallFromSite(sqliteOf(ctx), install, { skipSessions: true, now: ctx.now })
 }
 
 /** Write a person's role, operator flag and/or membership status on this site to install.db. */
 export function writeAccess(ctx: ServiceCtx, userId: string, patch: { role?: Role; isOperator?: boolean; status?: UserStatus }): void {
   const install = installOf(ctx)
-  syncPeople(ctx)
+  ensureInstallSite(ctx, install)
   install.transaction(() => {
     if (patch.status !== undefined) install.prepare('UPDATE identities SET status = ? WHERE id = ?').run(patch.status, userId)
     if (patch.isOperator !== undefined) install.prepare('UPDATE identities SET platform_operator = ? WHERE id = ?').run(patch.isOperator ? 1 : 0, userId)

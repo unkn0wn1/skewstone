@@ -1,6 +1,6 @@
 # 0035: One policy path in core, and one account per person
 
-- **Status:** Accepted (Spencer, 15 Dec 2026).
+- **Status:** Accepted (Spencer, 15 Dec 2026). Steps 3 and 6 are built: `install.db` is the authority for people and sessions, and the site file no longer holds passwords, two-factor, last sign-in, sessions or invite tokens.
 - **Date:** 2026-12-15
 - **Supersedes in part:** [0021](0021-multisite.md), see [What changes from 0021](#what-changes-from-0021).
 - **Touches:** [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0028](0028-local-backups.md), [0029](0029-every-write-undoable.md), [0031](0031-person-scoped-tokens.md), [0032](0032-credential-actions-follow-role.md).
@@ -76,9 +76,9 @@ Each step is its own PR. Token expiry is [0036](0036-agent-token-lifecycle.md). 
    - #279: install-level sign-in, including a person with no sites. They are signed in and shown "You're signed in, but you haven't been added to any sites yet. Ask an operator or a site admin to add you."
    - #280: the operator badge, refusal of a site role on an operator, and the last-operator guard.
 2. **Policy module:** add it with the parity, grep and registry tests, route existing checks through it with no behaviour change, add `capabilities`, add the last-operator invariant.
-3. **One authority for people:** break the write loop (`syncInstallFromSite` in `phase1.ts` overwrites identity fields from the site file, and `ensurePerson` in `multisite/sites.ts` writes status back to the site row) so install writes the stub and never the reverse; the `users` row becomes a stub; a reconcile report (install wins); memberships left `invited` for an active identity become `active`. This step changes stored data, so it takes a backup first.
+3. **Built. One authority for people:** `syncInstallFromSite` does not overwrite an identity that already exists. Passwords, two-factor, sessions, invites and resets are read from `install.db`. The site file `users` row is a stub.
 4. **Site admin scope and the operator rules:** cut-down Users view, site-admin invite (the same response whether or not the account existed), operator-only creation of operators, operator-only membership on a site the caller does not administer, `deactivate_account` / `reactivate_account`, site disable with `override_site_disable` on re-enable, the picker. Refusal of a site role on an operator is done (#280).
 5. **Global settings** at `/global` for operators; old `/settings/sites`, `/settings/system` and `/settings/backups` redirect. The optional global mailer on that screen is [0037](0037-mail-per-site.md).
-6. **Contract,** after a backup and a week's soak (a new migration; the 0013 `copyAccessBeforeDrop` is a precedent for backup-then-drop, not reusable code): drop `users.password_hash`, `users.totp`, `users.last_login_at` and the site file `sessions` and `auth_tokens`.
+6. **Built.** Migration `0019_people_stub` drops `users.password_hash`, `users.totp`, `users.last_login_at` and the site file `sessions` and `auth_tokens`, after a backup of the site file and `install.db`. The stub keeps `id`, `site_id`, `email`, `name` and `status`.
 
-Duplicate emails: `identities.email` is unique. Only importing a standalone install can create them, and `server/services/multisite/import.ts` already merges by email: the existing account wins, source operators are not promoted, and a membership conflict is updated. Step 3 lists any site file password that differs from its identity.
+Duplicate emails: `identities.email` is unique. Only importing a standalone install can create them, and `server/services/multisite/import.ts` already merges by email: the existing account wins, source operators are not promoted, and a membership conflict is updated. A new person keeps the password from the source install.

@@ -97,7 +97,7 @@ describe('recovery codes', () => {
     const s = setup()
     const started = startTotp(s.ctx, s.editor.id)
     const { recoveryCodes } = confirmTotp(s.ctx, s.editor.id, totpCode(started.secret, s.clock.now()))
-    const raw = s.sqlite.prepare('SELECT totp FROM users WHERE id = ?').get(s.editor.id) as { totp: string }
+    const raw = s.install.prepare('SELECT totp FROM identities WHERE id = ?').get(s.editor.id) as { totp: string }
     expect(raw.totp.includes(started.secret)).toBe(false)
     expect(raw.totp.includes(recoveryCodes[0]!)).toBe(false)
 

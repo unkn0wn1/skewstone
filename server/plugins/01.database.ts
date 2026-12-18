@@ -43,9 +43,9 @@ export default defineNitroPlugin(async () => {
   const handle = opened.handle
   setDbHandle(handle, path, opened.paths)
   console.info(JSON.stringify({ level: 'info', msg: 'database ready', path, migrations: files.length }))
-  // Copy site-file sessions into install.db once, without deleting sessions the site file does not have.
-  // A person the site file has and install.db does not, with no role column left to copy, is logged and the key
-  // is left unset. The sync below still runs.
+  // If a site file still has sessions, copy them once. After migration 0019 the tables are gone and this
+  // only marks install.db the authority when it is not already. A person the site file has and install.db does
+  // not, with no role column left to copy, is logged and the key is left unset. The sync below still runs.
   try {
     const adopted = adoptSessionAuthority(handle.sqlite, install)
     if (adopted.copied) console.info(JSON.stringify({ level: 'info', msg: 'sessions now live in install.db', path: installPath, sessions: adopted.sessions, authTokens: adopted.authTokens }))

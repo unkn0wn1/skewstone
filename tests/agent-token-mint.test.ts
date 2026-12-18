@@ -26,7 +26,7 @@ describe('create_token and the active-user path', () => {
     expect(created.inviteUrl).toBeUndefined()
     const row = w.ctx.db.select().from(users).where(eq(users.id, created.user.id)).get()!
     expect(row.status).toBe('active')
-    expect(row.passwordHash).toBeNull()
+    expect(installOf(w.ctx).prepare('SELECT password_hash FROM identities WHERE id = ?').pluck().get(created.user.id)).toBeNull()
     const minted = call(w, 'create_token', { name: 'Pub AI', owner_user_id: created.user.id })
     expect(minted.secret).toMatch(/^sbt_/)
     expect(minted.token.ownerUserId).toBe(created.user.id)

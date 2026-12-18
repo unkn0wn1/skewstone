@@ -7,7 +7,7 @@ import { acceptInvite } from '../../server/services/auth'
 import { acceptSiteInvite } from '../../server/services/multisite/invites'
 import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
-import { notifyUsersChanged, principalOnSite } from '../../server/services/multisite/principal'
+import { principalOnSite } from '../../server/services/multisite/principal'
 import { provisionSite } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
 import { inviteAndNotify } from '../../server/services/site-admin'
@@ -99,7 +99,7 @@ describe('inviting people onto another site', () => {
     const editorOnB = { id: r.user.id, role: 'designer' as const, isOperator: false }
     expect(() => inviteAndNotify(b.ctx, editorOnB, { email: 'x@example.org', name: 'X', role: 'designer' })).toThrow()
     expect(() => inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'designer', isOperator: true })).toThrow()
-    notifyUsersChanged(f.ctx)
+    syncInstallFromSite(f.handle.sqlite, install)
     expect(install.prepare('SELECT role FROM memberships WHERE identity_id = ? AND site_id = ?').get(r.user.id, b.siteId)).toEqual({ role: 'designer' })
   })
 

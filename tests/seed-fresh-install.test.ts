@@ -6,7 +6,10 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openDb } from '../server/db/client'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
-import { embeds, pages } from '../server/db/schema'
+import { embeds, pages, sites } from '../server/db/schema'
+import { openSiteWithInstall } from '../server/services/install-db'
+import { findPerson } from '../server/services/sign-in'
+import { createDefaultRegistry } from '../shared/blocks/registry'
 
 function seed(dbPath: string, extra: Record<string, string> = {}) {
   const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], { env: { ...process.env, SITEBUILDER_DB_PATH: dbPath, SEED_ADMIN_PASSWORD: 'test-only-password-1', SEED_SAMPLE_PAGES: '', ...extra }, encoding: 'utf8' })
@@ -23,6 +26,21 @@ describe('seed on a fresh install', () => {
     expect(rows.map((p) => [p.slug, p.template, p.publishedVersionId])).toEqual([['', 'home', null]])
     expect(db.select().from(embeds).all()).toHaveLength(0)
     sqlite.close()
+  }, 30_000)
+
+  it('signs in from install.db, and the site file has no password or sessions', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sb-seed-'))
+    const dbPath = join(dir, 'sb.db')
+    seed(dbPath)
+    const opened = openSiteWithInstall(dbPath, loadMigrationsFromDir())
+    const siteId = opened.db.select({ id: sites.id }).from(sites).get()!.id
+    const ctx = { db: opened.db, siteId, registry: createDefaultRegistry(), now: () => new Date() }
+    expect(findPerson(ctx, 'admin@example.org', 'test-only-password-1')?.email).toBe('admin@example.org')
+    expect(opened.sqlite.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'password_hash'").get()).toBeUndefined()
+    expect(opened.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get()).toBeUndefined()
+    expect(opened.install.prepare("SELECT storage_ref FROM sites WHERE id = ?").pluck().get(siteId)).toBe('legacy')
+    opened.install.close()
+    opened.sqlite.close()
   }, 30_000)
 
   it('adds the sample form and page only when samples are asked for', () => {

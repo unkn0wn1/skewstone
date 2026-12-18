@@ -80,9 +80,34 @@ export function openProcessDatabase(install: Database.Database, legacyDb: string
   return { handle, paths: choice.paths }
 }
 
+/**
+ * Run just before migration 0019 drops site-file passwords, two-factor, last sign-in, sessions and auth tokens.
+ * Backs up both files (next to them, `.pre-0019-<stamp>.bak`). When install.db is not yet the session authority,
+ * copies the site and any identity it does not have, then the sessions, while those columns still exist. An identity
+ * that already exists is left alone.
+ */
+export function backupBeforePeopleStubDrop(install: Database.Database, now: () => Date = () => new Date()): (site: Database.Database) => void {
+  return (site) => {
+    const siteId = (site.prepare('SELECT id FROM sites ORDER BY created_at, id LIMIT 1').get() as { id: string } | undefined)?.id ?? 'empty'
+    const stamp = `${now().toISOString().replace(/[-:]/g, '').replace(/\./g, '')}-${siteId}`
+    for (const db of [site, install]) {
+      if (!db.name || db.name === ':memory:' || db.memory) continue
+      let dest = `${db.name}.pre-0019-${stamp}.bak`
+      for (let n = 2; existsSync(dest); n++) dest = `${db.name}.pre-0019-${stamp}-${n}.bak`
+      db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`)
+    }
+    const key = install.prepare("SELECT value FROM install_settings WHERE key = 'sessions_authority'").pluck().get() as string | undefined
+    if (key === 'install') return
+    const count = (site.prepare('SELECT count(*) AS n FROM sites').get() as { n: number }).n
+    if (count !== 1) throw new Error('Cannot move sign-in to install.db: the site file does not hold exactly one site.')
+    syncInstallFromSite(site, install, { skipSessions: true, now })
+    adoptSessionAuthority(site, install, now)
+  }
+}
+
 /** Migration options for a site file whose install.db is `install`. */
 export function migrateWithInstall(install: Database.Database): MigrateOptions {
-  return { beforeAccessDrop: copyAccessBeforeDrop(install) }
+  return { beforeAccessDrop: copyAccessBeforeDrop(install), beforePeopleStubDrop: backupBeforePeopleStubDrop(install) }
 }
 
 /**
