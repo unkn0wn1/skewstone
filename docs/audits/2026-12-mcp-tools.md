@@ -197,6 +197,7 @@ Held back, not parity gaps:
 | `set_plugin_enabled` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `remove_plugin` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `save_plugin_settings` | plugins | manage | `manage_plugins` | snapshot | yes | — |
+| `check_plugin_endpoint` | plugins | read | `manage_plugins` | — | yes | — |
 | `set_plugin_css` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `set_component_style` | design | manage | `manage_brand` | snapshot | yes | — |
 | `remove_plugin_data` | plugins | manage | `manage_plugins` | exempt | yes | — |

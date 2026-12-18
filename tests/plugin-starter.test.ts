@@ -85,3 +85,30 @@ describe('scaffold_plugin / validate_plugin agent tools', () => {
     expect(() => op('scaffold_plugin').run({} as never, agent('viewer'), { plugin_id: 'acme-note' } as never)).toThrow(/may not/)
   })
 })
+
+describe('backend contract check', () => {
+  function contractFiles(example: unknown) {
+    const manifest = {
+      id: 'live-total', name: 'Live total', version: '1.0.0', sitebuilder: '>=0.4.0 <0.5.0', permissions: ['blocks', 'settings'],
+      csp: { img: [], frame: [], script: [], connect: [], font: [] },
+      endpoints: [{ name: 'total', method: 'GET', params: [], response: { type: 'object', fields: { raised: { type: 'number', required: true } } }, example }],
+      settings: { type: 'object', fields: { totalUrl: { type: 'endpoint', endpoint: 'total' } } },
+      blocks: [{ type: 'Total', v: 1, label: 'Total', category: 'Text', props: { type: 'object', fields: { heading: { type: 'string', max: 80, required: true } } }, template: 'total.html', example: { heading: 'Raised' } }],
+    }
+    return { 'plugin.json': JSON.stringify(manifest), 'total.html': '<section class="total">{{heading}}</section>' }
+  }
+
+  it('accepts a good contract and rejects a bad example, and the package is 0.1.2', () => {
+    expect(JSON.parse(readFileSync(new URL('../packages/create-skewstone-plugin/package.json', import.meta.url), 'utf8')).version).toBe('0.1.2')
+    expect(checkPluginFiles(contractFiles({ raised: 1 })).ok).toBe(true)
+    const bad = checkPluginFiles(contractFiles({ raised: 'nope' }))
+    expect(bad.ok).toBe(false)
+    const root = mkdtempSync(join(tmpdir(), 'sbp-'))
+    const dir = join(root, 'live-total')
+    mkdirSync(dir)
+    const files = contractFiles({ raised: 'nope' })
+    writeFileSync(join(dir, 'plugin.json'), files['plugin.json'])
+    writeFileSync(join(dir, 'total.html'), files['total.html'])
+    expect(main(['check', dir], () => undefined, () => undefined)).toBe(1)
+  })
+})

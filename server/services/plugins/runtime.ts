@@ -1,4 +1,5 @@
 // Compiled plugin blocks for the process. renderPageHtml does not read the database.
+import type { EndpointFieldRef } from '../../../shared/plugins/endpoint'
 import type { ComputedField, PluginHead } from '../../../shared/plugins/manifest'
 import type { CompiledTemplate } from '../../../shared/plugins/template'
 import type { ComputedValue } from '../../../shared/plugins/compute'
@@ -15,6 +16,8 @@ export interface PluginBlockRuntime {
   /** Public paths of this plugin's same-origin scripts, once per plugin on a page. */
   scripts?: string[]
   settings: Record<string, unknown>
+  /** Endpoint settings to stamp on the published block. Absent on runtimes built before this. */
+  endpointFields?: EndpointFieldRef[]
   computed: ComputedField[]
   imageSlots?: Record<string, { width: number; height: number }>
   render: CompiledTemplate

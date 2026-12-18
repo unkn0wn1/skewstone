@@ -36,6 +36,7 @@ import { migratePageDoc, type PageDoc } from '../../shared/page'
 import { containsBlockquote, isSafeHref, type RichTextDoc, type TextNode } from '../../shared/richtext'
 import { evaluateComputed } from '../../shared/plugins/compute'
 import { pluginTypeSlug } from '../../shared/plugins/html-allow'
+import { endpointPublish } from '../../shared/plugins/endpoint'
 import { cspOriginList, headLinkAllowed, headSettingName } from '../../shared/plugins/manifest'
 import type { TemplateHooks } from '../../shared/plugins/template'
 import { getPluginRuntime, pluginRuntimesFor, type PluginBlockRuntime } from './plugins/runtime'
@@ -1128,6 +1129,13 @@ function pluginLinkNode(value: unknown, bag: Collector, plain = false): VNode | 
   return h('a', props, label)
 }
 
+function publishPluginEndpoint(drawn: VNode | null, runtime: PluginBlockRuntime, site: SiteRenderContext, bag: Collector): VNode | null {
+  const published = endpointPublish(runtime.endpointFields ?? [], runtime.settings, site.origin)
+  for (const origin of published.origins) bag.connectSrcs.add(origin)
+  if (!Object.keys(published.attrs).length) return drawn
+  return drawn && typeof drawn.type === 'string' ? cloneVNode(drawn, published.attrs) : h('div', published.attrs, drawn ? [drawn] : [])
+}
+
 function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector): VNode | null {
   const runtime = pluginBlockRuntime(site, block.type)
   if (!runtime) return site.preview ? missingPluginNote() : null
@@ -1162,6 +1170,11 @@ function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Col
   let drawn = vnode
   if (runtime.css || runtime.siteCss || authoredCss(site.componentCss?.[block.type])) {
     drawn = vnode && typeof vnode.type === 'string' ? cloneVNode(vnode, { 'data-sb-plugin': block.type }) : h('div', { 'data-sb-plugin': block.type }, [vnode])
+  }
+  // Preview and share links set site.preview. They must not publish the address or its origin.
+  if (!site.preview) {
+    const stamped = publishPluginEndpoint(drawn, runtime, site, bag)
+    if (stamped) drawn = stamped
   }
   // The script stays out of a preview. The builder page shares the builder's origin, and a share link must not contact another site.
   if (!site.preview || !runtime.scripts?.length) return drawn

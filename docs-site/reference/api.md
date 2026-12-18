@@ -134,6 +134,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `POST` | `/manage/plugins/enabled` | Turn a plugin on or off. |
 | `POST` | `/manage/plugins/remove` | Uninstall a plugin. Its stored settings are kept until removed. |
 | `POST` | `/manage/plugins/settings` | Save a plugin's settings. |
+| `POST` | `/manage/plugins/check-endpoint` | Check a plugin backend reply. |
 | `POST` | `/manage/plugins/css` | Save the site's own CSS for a plugin's blocks. |
 | `POST` | `/manage/components/style` | Style a section type site-wide, or set its defaults for new sections. |
 | `POST` | `/manage/plugins/remove-data` | Delete the leftover data of an uninstalled plugin. |

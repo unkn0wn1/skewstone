@@ -71,7 +71,53 @@ Plugin CSS is checked by the same sanitiser as site CSS. No `@import`, no `url(`
 
 A package may have 32 blocks and 128 files. The archive stays 1 MiB gzip and 2 MiB inflated. One file stays 256 KiB, except the tighter caps on `plugin.json`, templates and CSS. The agent install tool still accepts at most 32 text files and 512 KiB.
 
-Each release pins every enabled plugin's site settings and CSS (`pluginSettings` in the release manifest), like the brand version. If they changed since the last release, the next publish re-renders every page. A site rollback puts them back as they were in that release; releases from before the pin leave them alone.
+Each release pins every enabled plugin's site settings and CSS (`pluginSettings` in the release manifest), like the brand version. If they changed since the last release, the next publish re-renders every page. A site rollback puts them back as they were in that release; releases from before the pin leave them alone. An endpoint address is one of those settings, so it is pinned and restored the same way.
+
+## Backend contract
+
+A block that shows a live figure calls the site owner's backend. The plugin declares the contract. Skewstone does not call it, and it does not hold the API key. The key stays in the owner's process.
+
+`endpoints` lists at most 4 backends. Each has a `name`, `method` (`GET` only), `params` (query only: text, number, or yes or no), a `response` object of 1 to 16 fields (`string`, `number`, `boolean` or `enum`) and an `example` that matches. Optional `exampleParams` supplies the query Test connection and an agent use. There is no URL in the contract.
+
+The address is a setting:
+
+```json
+{ "type": "endpoint", "endpoint": "total" }
+```
+
+It is an https address, written exactly, with a path, or a path on this site such as `/api/total`. `http`, an IP address, a query, a username, a hash and a wildcard are refused. An https page cannot call `http`. A package that declares a backend must set `sitebuilder` so 0.3.1 is outside the range, for example `>=0.4.0 <0.5.0`.
+
+The published page that draws the block gets `data-endpoint-<name>` on the block, set to that address. The template cannot put the address in `href` or `src`. `connect-src` on that page gains the address's origin. A page that does not draw the block does not. A path on this site, or this site's own origin, adds nothing beyond `'self'`. Draft preview and a share link leave the attribute off, and their `connect-src` stays `'none'`.
+
+A new https origin is confirmed the same way as an origin declared in the manifest. With the default site setting, the person saving it confirms it (`confirm_origins` on `save_plugin_settings`, **Allow this address** in Settings, Plugins). When that setting is off, the save is refused and nothing is stored until an owner saves the address. The same value saved again does not ask again. An origin already in `csp.connect` was confirmed at install.
+
+**Test connection** runs in the admin's browser: GET, no credentials, no redirect. The builder does not fetch the address. A redirect fails, because the published page only calls the saved origin. If the browser blocks the read, a same-origin path can still work for a visitor. `check_plugin_endpoint` checks a JSON object the caller already fetched. It has no URL argument.
+
+A reference handler. The key is an environment variable. It maps the upstream reply onto the example and allows the published origin, plus the builder origin when Test connection should read the body. No vendor URL is shown here.
+
+```js
+const upstream = process.env.TOTAL_UPSTREAM
+const key = process.env.TOTAL_KEY
+export default async function handler(_req, res) {
+  const reply = await fetch(upstream, { headers: { authorization: `Bearer ${key}` } })
+  const body = await reply.json()
+  res.setHeader('access-control-allow-origin', process.env.TOTAL_PUBLIC_ORIGIN)
+  res.json({ raised: body.amount })
+}
+```
+
+The same handler can sit on the site's own host. The page then calls a path, and `connect-src` does not change:
+
+```nginx
+location /api/total {
+  proxy_pass http://127.0.0.1:8080;
+  limit_req zone=plugin burst=20 nodelay;
+  proxy_cache plugin_cache;
+  add_header access-control-allow-origin $scheme://$host always;
+}
+```
+
+Only this site's origin is allowed. A bare IP will not work on an https page. Rate-limit and cache at this location. The plugin author copies this shape into the plugin's own docs. Skewstone does not ship the backend.
 
 ## Migrations
 
