@@ -24,10 +24,11 @@ It is off by default. The routes answer 404 until you set:
 | Variable | Meaning |
 | --- | --- |
 | `SITEBUILDER_AGENT_GATEWAY=1` | Switch the gateway on (REST at `/agent/v1`, MCP at `/agent/mcp`). |
-| `SITEBUILDER_AGENT_ACCESS=bypass` | Make the app's own Cloudflare Access check skip `/agent/`. Only needed if the builder is behind Access. See below. |
+| `SITEBUILDER_ORIGIN` | The public https address of this builder, with no path. OAuth is off until this is set. `http://localhost` and `http://127.0.0.1` are accepted for a dev machine. |
+| `SITEBUILDER_AGENT_ACCESS=bypass` | Make the app's own Cloudflare Access check skip `/agent/`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` and `/oauth/`. Only needed if the builder is behind Access. See below. |
 | `SITEBUILDER_AGENT_ALLOWED_ORIGINS` | Optional comma list. If set, a browser request from any other origin is refused. Servers and command-line tools send no origin and are not affected. |
 
-The gateway never uses cookies and never accepts a browser login. Only a bearer token works.
+The agent door never uses cookies and never accepts a browser login. Only a bearer token works. The OAuth consent page is a normal builder page and uses the session cookie.
 
 ### Cloudflare Access
 
@@ -35,13 +36,14 @@ Cloudflare Access is optional ([ADR 0007](decisions/0007-single-site-install.md)
 
 If the builder is behind Access, Access cannot sign in an AI connector, so the agent path needs its own way in. Pick one.
 
-**A. A bypass for one path (simplest).** This needs an Access application on the whole builder host first.
+**A. A bypass for the agent and OAuth paths (simplest).** This needs an Access application on the whole builder host first.
 
 1. In Cloudflare Zero Trust, Access, Applications, add a *self-hosted* application for your builder hostname with the path `agent` (for example `builder.example.org/agent`).
-2. Give it one policy: action **Bypass**, include **Everyone**.
-3. Leave the existing application for the whole host as it is. Cloudflare uses the most specific application, so only `/agent` is open and everything else stays behind Access.
-4. Set `SITEBUILDER_AGENT_ACCESS=bypass` on the builder, so the app's own Access check agrees.
-5. Check with curl that `https://builder.example.org/agent/v1/site` answers `401` (token needed, not an Access page) and `https://builder.example.org/api/v1/pages` still answers an Access sign-in.
+2. Add the same Bypass application for `/.well-known` and for `oauth`. Connectors fetch the metadata documents before they have a token, and the browser sign-in goes to `/oauth/`.
+3. Give each one policy: action **Bypass**, include **Everyone**.
+4. Leave the existing application for the whole host as it is. Cloudflare uses the most specific application, so only those paths are open and everything else stays behind Access.
+5. Set `SITEBUILDER_AGENT_ACCESS=bypass` on the builder, so the app's own Access check agrees.
+6. Check with curl that `https://builder.example.org/agent/v1/site` answers `401` (token needed, not an Access page) and `https://builder.example.org/api/v1/pages` still answers an Access sign-in.
 
 **B. Its own hostname.** Point a second hostname (for example `agent.example.org`) at the same server, and give that hostname a Bypass policy (or no Access application). Only `/agent/` is useful there.
 
@@ -161,7 +163,7 @@ claude mcp add --transport http sitebuilder-local http://localhost:3000/agent/mc
 { "mcpServers": { "sitebuilder": { "url": "https://builder.example.org/agent/mcp", "headers": { "Authorization": "Bearer sbt_..." } } } }
 ```
 
-**claude.ai and ChatGPT connectors.** These screens normally use OAuth. **A bearer token is the supported way for now and OAuth (phase 4) is deferred** (decided 20 Nov 2026, see [ADR 0018](decisions/0018-agent-gateway.md#update-20-nov-2026)). As of this writing Claude's custom connectors can send a fixed header (choose *No sign in*, then add `Authorization: Bearer sbt_...` under Request headers), but that is a beta for some organisations only. Check what your plan shows. Until OAuth is built, the reliable options are Claude Code, a client that accepts headers, or REST.
+**claude.ai, ChatGPT and Grok.** Paste the site's MCP address. With one site that is `https://<builder>/agent/mcp`. With several sites use `https://<builder>/agent/s/<slug>/mcp`. The app sends the person to this builder to sign in (including two-factor) and to allow the connection. The consent page shows the name the app chose for itself and the real redirect host. Access is read only, or read and edit. There is no separate publish switch: publishing follows the person's role on that site. The connection lasts 30 days. Bearer tokens (`sbt_`) stay for clients that can send a header. OAuth is off until `SITEBUILDER_AGENT_GATEWAY=1` and `SITEBUILDER_ORIGIN` are both set. A 401 from a site address carries `WWW-Authenticate` with `resource_metadata`. A multi-site `/agent/mcp` with no single-site credential is still 410 and has no challenge.
 
 **MCP Inspector** (to read exactly what an AI sees): `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter the URL and the header.
 
@@ -200,7 +202,7 @@ With a signed-in token, `tools/list` is role- and deny-filtered with the same `c
 
 On connect the MCP server sends instructions, and offers:
 
-- **Tools**: 166 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
+- **Tools**: 167 of them, each with a long description (what, when, when not, before, effect, permission, returns, errors, example) and a full input schema with a description and example on every field.
 - **Resources**: guides at `sitebuilder://guide/overview`, `tools`, `rules`, `content-model`, `markdown`, `design`, `errors`, and `sitebuilder://you` (its own live permissions). `design` is shape, hosted fonts, the layouts that exist, class hooks and the CSS limits. It is a suggestion. It names the same Brand and Design controls and the same Sections screen a person uses. `sitebuilder://site-voice` is how to write this site's published words.
 - `get_site` includes `design` (the draft theme, shape, fonts, site CSS size in bytes, and which section types have CSS), `good_practice.design`, and `site_voice` (the same words as `sitebuilder://site-voice`, framed as "write the site's words like this"). It does not include the assistant personality. `get_soul` reads that personality; `update_soul` replaces it, as the owner would on Settings, AI personality. `get_site_voice` is the stored house style, the same read as `get_site` (any token). `update_site_voice` saves it, and that needs `settings.manage`, the same role as other site settings. Neither text changes what the token may do. Other settings have their own tools (see Managing the site).
 - **Prompts and recipes**, with the same text as resources at `sitebuilder://recipe/<name>`: `take_a_link_down`, `update_policy_text`, `change_words`, `edit_a_section`, `create_a_page`, `build_a_site`, `restyle_site`, `convert_plugin_section`, `publish_or_ask`, `undo_a_change`, `menu_and_banner`, `when_you_are_refused`. `build_a_site` asks for a look before the pages. `restyle_site` sets the brand, then defaults for new sections, then layouts on the pages that exist. `convert_plugin_section` replaces a testimonials or team-grid plugin section with the core section in one draft.
@@ -360,4 +362,4 @@ Against a demo site first, with a `drafts` token:
 
 ## What is not built yet
 
-OAuth for connector screens (bearer tokens remain the supported way). See [ADR 0018](decisions/0018-agent-gateway.md).
+A click-through of ChatGPT, claude.ai and Grok against a real origin. The protocol is in place. The guide for those three screens waits until that pass, because Grok's redirect host is not in xAI's docs. Company single sign-on is a separate, later piece.

@@ -14,13 +14,15 @@ export interface ServiceCtx {
   filesDir?: string
   /** Tests inject a mock provider. Production resolves one from settings and the encrypted key. */
   aiProvider?: import('./ai-provider').ModelProvider
+  /** The MCP URL this request is for. Set by the agent door so an access token can be checked against it. */
+  agentResource?: string
 }
 
 /** A person, optionally acting through an AI session they own. */
 export interface ActingAs extends Actor {
   aiSessionId?: string
   /** Set when the person's token is being used by an outside agent (ADR 0018). */
-  agent?: { tokenId: string; tokenName: string }
+  agent?: { tokenId: string; tokenName: string; via?: 'oauth' }
 }
 
 export function iso(ctx: ServiceCtx): string {

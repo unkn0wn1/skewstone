@@ -1,5 +1,6 @@
 // The agent gateway's service layer: what each operation actually does. REST routes and MCP tools both call these
 // functions (through operations.ts), so the two doors cannot behave differently. See ADR 0018.
+import { youConnection } from '../oauth/token-rules'
 import { readComponentCss, readComponentDefaults, withComponentDefaults } from '../components'
 import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
@@ -318,6 +319,7 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
       owner_is_operator: agent.actor.isOperator,
       ...updateAreas(agent),
       expires_at: token.expiresAt,
+      ...youConnection(token),
       site_scope: tokenSiteScope(ctx, token),
       rules: rules.map((r) => ({ id: r.id, label: r.label, result: r.result, actions: r.actions, targets: r.targets })),
       rate_limits: effectiveLimits(token),

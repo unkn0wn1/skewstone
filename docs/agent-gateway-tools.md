@@ -149,6 +149,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`rotate_token`](#rotate_token) | site_admin | manage | `POST /agent/v1/manage/tokens/rotate` | Give a token a new secret. The old secret stops at once. Returns the new one once. |
 | [`revoke_token`](#revoke_token) | site_admin | manage | `POST /agent/v1/manage/tokens/revoke` | Revoke an agent token for good. Revoking your own ends this connection. |
 | [`set_agents_paused`](#set_agents_paused) | site_admin | manage | `POST /agent/v1/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
+| [`set_app_connections`](#set_app_connections) | site_admin | manage | `POST /agent/v1/manage/agents/app-connections` | Allow or refuse AI app connections on this site. |
 | [`get_brand`](#get_brand) | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
 | [`edit_brand`](#edit_brand) | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
 | [`replace_brand`](#replace_brand) | design | manage | `POST /agent/v1/manage/brand/replace` | Replace the brand draft with a whole document. |
@@ -3100,6 +3101,31 @@ Effect: LIVE. Applies at once. Not enforced, just good practice: this changes wh
 Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `{ paused }`.
 Example: {"paused":true,"reason":"The owner asked to stop all agents."}
+```
+
+## set_app_connections
+
+**Allow or refuse AI app connections on this site.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agents/app-connections`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean | yes | true lets AI apps connect to this site. false stops them. Bearer tokens are not affected. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Allow or refuse AI app connections on this site. When this is off, an app connection cannot act on this site. Bearer tokens still work. The connection stays.
+Use when: The person asked to stop AI apps on this site.
+Not when: You want to stop bearer tokens too (set_agents_paused).
+Effect: LIVE. Applies at once.
+Who: Draft tokens. Rule action: "manage_tokens".
+Returns: `{ enabled }`.
+Example: {"enabled":false,"reason":"Stop apps for now."}
 ```
 
 ## get_brand

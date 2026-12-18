@@ -145,6 +145,8 @@ export const siteSettingsSchema = z
     agent: z
       .object({
         paused: z.boolean().default(false),
+        /** AI app connections (OAuth) may act on this site. Bearer tokens ignore this. Missing on old rows means on. */
+        appConnections: z.boolean().default(true),
         /** Optional alert to an address you choose when an agent publishes, is blocked or is paused (ADR 0018). Changed through /api/v1/agent/webhook. The signing secret is stored encrypted, not here. */
         webhook: z
           .object({ url: z.string().max(500).nullable().default(null), events: z.array(z.enum(AGENT_WEBHOOK_EVENTS)).max(3).default(['published', 'blocked', 'token_paused']) })
@@ -152,7 +154,7 @@ export const siteSettingsSchema = z
           .default({ url: null, events: ['published', 'blocked', 'token_paused'] }),
       })
       .strict()
-      .default({ paused: false, webhook: { url: null, events: ['published', 'blocked', 'token_paused'] } }),
+      .default({ paused: false, appConnections: true, webhook: { url: null, events: ['published', 'blocked', 'token_paused'] } }),
     /** Read-only preview links for people with no sign-in (G12). Off until an admin turns it on; SITEBUILDER_PREVIEW_LINKS=0 overrides. */
     previewLinks: z.object({ enabled: z.boolean().default(false) }).strict().default({ enabled: false }),
     /** Liquid Glass on the published site (ADR 0027). Off until an admin turns it on; SITEBUILDER_GLASS=off overrides. */

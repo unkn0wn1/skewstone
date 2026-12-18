@@ -36,5 +36,22 @@ function auditDetails(actor: ActingAs | 'system', details?: Record<string, unkno
   const extra: Record<string, unknown> = {}
   if (actor.isOperator) extra.operator = true
   if (actor.agent) extra.agent = { tokenId: actor.agent.tokenId, tokenName: actor.agent.tokenName }
-  return Object.keys(extra).length ? { ...details, ...extra } : (details ?? null)
+  if (actor.agent?.via === 'oauth') extra.via = 'oauth'
+  const merged = Object.keys(extra).length ? { ...details, ...extra } : (details ?? null)
+  return merged ? scrubSecrets(merged) as Record<string, unknown> : null
+}
+
+const SECRET_KEY = new Set(['password', 'secret', 'hash', 'totp', 'token', 'prefix', 'invite', 'reset'])
+const SECRET_TEXT = /sbt_[A-Za-z0-9_-]+|sbo_[A-Za-z0-9_-]+|sbr_[A-Za-z0-9_-]+|sbc_[A-Za-z0-9_-]+/g
+
+function scrubSecrets(value: unknown, key?: string): unknown {
+  if (typeof value === 'string' && key && SECRET_KEY.has(key)) return '[redacted]'
+  if (typeof value === 'string') return value.replace(SECRET_TEXT, '[redacted]')
+  if (Array.isArray(value)) return value.map((item) => scrubSecrets(item))
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [name, item] of Object.entries(value)) out[name] = scrubSecrets(item, name)
+    return out
+  }
+  return value
 }

@@ -783,6 +783,15 @@ export const ADMIN_OPERATIONS: Operation[] = [
     use: 'The person asked to stop all agent access.', not: 'You only want to stop one token (update_token).',
     effect: 'LIVE. Applies at once.', returns: '`{ paused }`.', hint: HINT_SECURITY, example: { paused: true, reason: 'The owner asked to stop all agents.' },
   }),
+  m({
+    name: 'set_app_connections', action: 'manage_tokens', path: '/manage/agents/app-connections', input: z.object({ enabled: z.boolean(), reason }).strict(),
+    undo: exemptUndo('Access settings are not undone; they are recorded in the audit log.'),
+    run: () => { throw new AppError('internal', 'set_app_connections runs through its defined operation.') },
+    summary: 'Allow or refuse AI app connections on this site.',
+    what: 'When this is off, an app connection cannot act on this site. Bearer tokens still work. The connection stays.',
+    use: 'The person asked to stop AI apps on this site.', not: 'You want to stop bearer tokens too (set_agents_paused).',
+    effect: 'LIVE. Applies at once.', returns: '`{ enabled }`.', example: { enabled: false, reason: 'Stop apps for now.' },
+  }),
   // ------------------------------------------------------------------ brand and site-wide CSS
   m({
     name: 'get_brand', action: 'manage_brand', read: true, path: '/manage/brand', input: I.getBrand,

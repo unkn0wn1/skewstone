@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `166` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `167` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -178,6 +178,7 @@ Held back, not parity gaps:
 | `rotate_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
 | `revoke_token` | site_admin | manage | `manage_tokens` | exempt | yes | — |
 | `set_agents_paused` | site_admin | manage | `manage_tokens` | exempt | yes | — |
+| `set_app_connections` | site_admin | manage | `manage_tokens` | exempt | yes | — |
 | `get_brand` | design | read | `manage_brand` | — | yes | — |
 | `edit_brand` | design | manage | `manage_brand` | draft | yes | — |
 | `replace_brand` | design | manage | `manage_brand` | draft | yes | — |
@@ -245,8 +246,8 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 166 |
-| ADMIN_OPERATIONS (subset) | 94 |
+| OPERATIONS (MCP/REST) | 167 |
+| ADMIN_OPERATIONS (subset) | 95 |
 | GUI_ONLY_OPERATIONS | 3 |
 | CHAT_ONLY_OPERATIONS | 4 |
 

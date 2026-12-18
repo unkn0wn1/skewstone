@@ -22,6 +22,12 @@ export function principalOnSite(install: Database.Database, identityId: string, 
 }
 
 
+/** True when this active identity is a platform operator. */
+export function opensEverySite(install: Database.Database, identityId: string): boolean {
+  const row = install.prepare("SELECT platform_operator AS flag FROM identities WHERE id = ? AND status = 'active'").get(identityId) as { flag: number } | undefined
+  return row?.flag === 1
+}
+
 /** The actor for a person on this context's site, from its install.db. Null when they may not act on the site. */
 export function actorFor(ctx: ServiceCtx, identityId: string): Actor | null {
   return principalOnSite(installOf(ctx), identityId, ctx.siteId)
