@@ -68,6 +68,7 @@ export interface AgentTokenList {
   tokens: AgentTokenItem[]
   gatewayEnabled: boolean
   allPaused: boolean
+  appConnections?: boolean
   agentOrigin?: string | null
   privateDoor?: boolean
 }
@@ -82,6 +83,8 @@ export function useAgentTokenList(onMessage: (text: string) => void, onError: (t
   const tokens = ref<AgentTokenItem[]>([])
   const gatewayEnabled = ref(true)
   const allPaused = ref(false)
+  const appConnections = ref(true)
+  const switching = ref(false)
   const agentOrigin = ref<string | null>(null)
   const privateDoor = ref(false)
   const presets = ref<RulePreset[]>([])
@@ -98,6 +101,7 @@ export function useAgentTokenList(onMessage: (text: string) => void, onError: (t
       tokens.value = list.tokens
       gatewayEnabled.value = list.gatewayEnabled
       allPaused.value = list.allPaused
+      appConnections.value = list.appConnections !== false
       agentOrigin.value = list.agentOrigin ?? null
       privateDoor.value = list.privateDoor === true
       presets.value = pre.presets
@@ -129,5 +133,15 @@ export function useAgentTokenList(onMessage: (text: string) => void, onError: (t
 
   const revoke = (t: AgentTokenItem) => run(() => api(`/agent/tokens/${t.id}`, { method: 'DELETE' }), `Revoked "${t.name}".`, 'Could not revoke it.')
 
-  return { loading, tokens, gatewayEnabled, allPaused, agentOrigin, privateDoor, presets, actions, pausing, load, setAllPaused, setStatus, revoke }
+  async function setAppConnections(enabled: boolean) {
+    switching.value = true
+    await run(
+      () => api('/agent/app-connections', { method: 'POST', body: { enabled, reason: 'Changed in Settings, Agents.' } }),
+      enabled ? 'AI apps can connect to this site.' : 'AI apps cannot connect to this site.',
+      'Could not change that.',
+    )
+    switching.value = false
+  }
+
+  return { loading, tokens, gatewayEnabled, allPaused, appConnections, agentOrigin, privateDoor, presets, actions, pausing, switching, load, setAllPaused, setAppConnections, setStatus, revoke }
 }

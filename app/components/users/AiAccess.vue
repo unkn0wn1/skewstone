@@ -27,9 +27,9 @@ onMounted(load)
     <ul class="m-0 list-none space-y-2 p-0">
       <li v-for="t in tokens" :key="t.id" class="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
         <code>{{ t.prefix }}…</code> <span>{{ t.name }}</span>
-        <span class="text-xs text-gray-500">{{ t.access === 'read' ? 'read only' : 'drafts and publish, as their role allows' }} · made {{ when(t.createdAt) }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.status === 'paused'"> · paused</template></span>
-        <FwbButton size="xs" color="light" :disabled="busy" @click="regenerate(t)">Regenerate</FwbButton>
-        <FwbButton size="xs" color="red" :disabled="busy" @click="revoke(t)">Revoke</FwbButton>
+        <span class="text-xs text-gray-500">{{ t.kind === 'oauth' ? 'app connection' : t.access === 'read' ? 'read only' : 'drafts and publish, as their role allows' }}<template v-if="t.kind === 'oauth' && t.redirectHost"> · {{ t.redirectHost }}</template> · made {{ when(t.createdAt) }} · last used {{ when(t.lastUsedAt) }} · expires {{ when(t.expiresAt) }}<template v-if="t.status === 'paused'"> · paused</template><template v-if="t.kind === 'oauth'"> · every site you can open</template></span>
+        <FwbButton v-if="t.kind !== 'oauth'" size="xs" color="light" :disabled="busy" @click="regenerate(t)">Regenerate</FwbButton>
+        <FwbButton size="xs" color="red" :disabled="busy" data-testid="ai-disconnect" @click="revoke(t)">{{ t.kind === 'oauth' ? 'Disconnect' : 'Revoke' }}</FwbButton>
       </li>
       <li v-if="!tokens.length" class="text-sm text-gray-500">No AI tokens.</li>
     </ul>
