@@ -62,7 +62,7 @@ The article pages are added after the news page. The post text is stored once.
 The two demo kits also record what those sites already did:
 
 - search settings (`allowIndexing` and `robotsTxt`)
-- a banner, whose edit link is `@adminUrl` and is filled in with the install's admin address
+- a banner saying the site is the public demo. Only the demo build publishes it, and its edit link `@adminUrl` is the demo builder's address. A site made from the kit on any install has no banner
 - an embed (Riverside's donation form)
 - `plugins: 'official'`, which installs the official plugins before the pages are built
 - extra section types on a page type, so Riverside's pages can use those plugins

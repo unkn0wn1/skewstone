@@ -31,7 +31,6 @@ import { createSitePart, editSitePart, listSiteParts } from '../site-parts'
 import { createTemplate } from '../templates'
 import { newId } from '../../../shared/ids'
 
-const DEMO_ADMIN_URL = 'https://demo-admin.skewstone.com/'
 const JOBS: Record<string, { tries: number; message: string }> = {
   riverside: { tries: 40, message: 'Demo golden jobs did not finish.' },
   lumenvale: { tries: 60, message: 'Lumenvale jobs did not finish.' },
@@ -93,6 +92,10 @@ export interface HeldKitPage {
 export interface ApplyKitOptions {
   mediaDir: string
   siteRoot: string
+  /**
+   * The public demo's builder address. A kit's banner says the site is the public demo, so it is published only when
+   * this is set, and its `@adminUrl` link points here.
+   */
   adminUrl?: string
   buildDate?: Date
   /**
@@ -115,11 +118,10 @@ function blockingChecks(error: unknown): FieldIssue[] | null {
   return [{ path: 'page', message: error.message }]
 }
 
-/** Fill a fresh site from a kit and publish it. `adminUrl` is where the banner's edit link points. */
+/** Fill a fresh site from a kit and publish it. */
 export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, opts: ApplyKitOptions): Promise<{ drafts: HeldKitPage[] }> {
-  const { mediaDir, siteRoot } = opts
+  const { mediaDir, siteRoot, adminUrl } = opts
   const includeContent = opts.content !== false
-  const adminUrl = opts.adminUrl ?? DEMO_ADMIN_URL
   const built = opts.buildDate ?? ctx.now()
   const jobs = JOBS[kit.key] ?? { tries: 60, message: 'Kit jobs did not finish.' }
   if (includeContent && kit.content.settings) updateSettings(ctx, actor, kit.content.settings)
@@ -264,7 +266,7 @@ export async function applyKit(kit: SiteKit, ctx: ServiceCtx, actor: ActingAs, o
     legalText: footer.legalText,
   })
   const banner = kit.content.banner
-  if (includeContent && banner) {
+  if (includeContent && banner && adminUrl) {
     const url = banner.link?.url === '@adminUrl' ? adminUrl : banner.link?.url
     publishPart(ctx, actor, 'banner', {
       schemaVersion: 1,
