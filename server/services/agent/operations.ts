@@ -14,7 +14,7 @@ import { authorOf, violationGuard } from './changes'
 import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
-import { ADMIN_OPERATIONS } from './admin-operations'
+import { ADMIN_OPERATIONS, SCHEDULE_OPERATIONS } from './admin-operations'
 import { canCallAsActor, canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
@@ -1067,7 +1067,7 @@ export const OPERATIONS: Operation[] = [
     input: S.setHeaderInput,
     run: (ctx, agent, input) => G.setHeader(ctx, agent, input),
     doc: {
-      summary: 'Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu.',
+      summary: 'Change the header button, the small link, style, colours or menu.',
       what: 'Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.',
       useWhen: ['The person asked for a Donate or Give button in the header, or to change or remove it.', 'The person asked for a small link above the header, or to remove it.', 'The header should sit see-through over the hero, or go back to solid.', 'The person asked for a different header layout, a dark or light header, or a different menu in it.'],
       dontUseWhen: ['Menu items: use the menu tools.', 'The logo or brand colours: use edit_brand.', 'A heart on the small utility link: that link has no icon.'],
@@ -1763,6 +1763,7 @@ export const OPERATIONS: Operation[] = [
   }),
   // ------------------------------------------------------------------ site management (full equality of tools)
   ...ADMIN_OPERATIONS,
+  ...SCHEDULE_OPERATIONS,
 ]
 
 // Chat-only (surfaces: ['chat']): not in OPERATIONS, so MCP, REST, OpenAPI and generated docs never see them. Builder chat needs these; MCP / agent REST do not (agents publish with publish_change, create_page, import_media).

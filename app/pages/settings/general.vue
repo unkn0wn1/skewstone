@@ -13,6 +13,7 @@ const {
   name,
   primaryDomain,
   titlePattern,
+  timezone,
   maxVideoMb,
   maxDocumentMb,
   load,
@@ -46,6 +47,8 @@ onMounted(() => {
       </div>
       <div class="mb-4">
         <FwbInput v-model="titlePattern" label="Page title pattern" />
+        <FwbInput v-model="timezone" label="Site time zone" placeholder="UTC" />
+        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">An IANA name, such as Europe/London. Scheduled publish uses it. The default is UTC.</p>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Use {page} for the page title and {site} for the site name. For example, {page} | {site}.</p>
       </div>
       <div class="mb-4">

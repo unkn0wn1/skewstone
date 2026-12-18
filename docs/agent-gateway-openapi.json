@@ -4862,8 +4862,8 @@
     "/edits/header": {
       "post": {
         "operationId": "set_header",
-        "summary": "Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu.",
-        "description": "Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
+        "summary": "Change the header button, the small link, style, colours or menu.",
+        "description": "Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -8457,8 +8457,8 @@
     "/manage/settings/update": {
       "post": {
         "operationId": "update_settings",
-        "summary": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.",
-        "description": "Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allow_indexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
+        "summary": "Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail.",
+        "description": "Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). `timezone` is the IANA zone scheduled publish uses (default UTC). A change that affects public pages queues a site rebuild. A zone change does not.\nUse when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.\nNot when: Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).\nEffect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: The settings as get_settings returns them, plus `rebuilding`.\nExample: {\"patch\":{\"seo\":{\"allow_indexing\":true}},\"reason\":\"The owner asked to let search engines index the site.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -8520,7 +8520,7 @@
                 "type": "object",
                 "properties": {
                   "patch": {
-                    "description": "Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.",
+                    "description": "Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.",
                     "type": "object",
                     "properties": {
                       "name": {
@@ -8541,6 +8541,11 @@
                       },
                       "title_pattern": {
                         "type": "string",
+                        "maxLength": 80
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "minLength": 1,
                         "maxLength": 80
                       },
                       "allowed_embed_providers": {
@@ -11000,8 +11005,8 @@
     "/manage/users/invite": {
       "post": {
         "operationId": "invite_user",
-        "summary": "Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.",
-        "description": "Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.\nUse when: The person asked to add someone to the site.\nNot when: You want to change an existing user (update_user).\nEffect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.\nExample: {\"email\":\"sam@example.org\",\"name\":\"Sam Lee\",\"role\":\"designer\",\"reason\":\"The owner asked to add Sam as a designer.\"}",
+        "summary": "Invite a person and give them a role.",
+        "description": "Invite a person and give them a role. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.\nUse when: The person asked to add someone to the site.\nNot when: You want to change an existing user (update_user).\nEffect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.\nExample: {\"email\":\"sam@example.org\",\"name\":\"Sam Lee\",\"role\":\"designer\",\"reason\":\"The owner asked to add Sam as a designer.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -17474,6 +17479,416 @@
             }
           }
         }
+      }
+    },
+    "/pages/{page_id}/schedule-publish": {
+      "post": {
+        "operationId": "schedule_page_publish",
+        "summary": "Set a time for a page to go live.",
+        "description": "Set a time for a page to go live. at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable, and the later draft is what goes live. If it sits in your one open content change, that whole change goes live. publish_page is now. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.\nUse when: The person named a time for the page to go live.\nNot when: They want it live now: publish_page. They want it offline later: schedule_page_unpublish.\nFirst: get_page for page_id. list_page_schedules for the site time zone.\nEffect: Nothing goes live now. A job at that time queues a normal publish.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `schedule` (schedule_id, at, at_utc, timezone, folded, status, edited_since, note) and `replaced_id` when a pending publish was replaced.\nExample: {\"page_id\":\"pg_01K\",\"at\":\"2026-12-21T09:00\",\"reason\":\"The owner asked for Monday at 9.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`schedule` (schedule_id, at, at_utc, timezone, folded, status, edited_since, note) and `replaced_id` when a pending publish was replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01K",
+          "at": "2026-12-21T09:00",
+          "reason": "The owner asked for Monday at 9."
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page id from get_page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "description": "When, in the site time zone, as YYYY-MM-DDTHH:mm. Not UTC. list_page_schedules returns the zone.",
+                    "examples": [
+                      "2026-12-21T09:00"
+                    ]
+                  },
+                  "note": {
+                    "description": "Optional note stored with the schedule and the publish record.",
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "override_reason": {
+                    "description": "Why a blocking check may be overridden when the time comes. Omit to let a failing check stop the schedule.",
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "page_id": "pg_01K",
+                "at": "2026-12-21T09:00",
+                "reason": "The owner asked for Monday at 9."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pages/{page_id}/schedule-unpublish": {
+      "post": {
+        "operationId": "schedule_page_unpublish",
+        "summary": "Set a time for a page to go offline.",
+        "description": "Set a time for a page to go offline. at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable until then. unpublish_page is now. redirect_to is optional. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.\nUse when: The person named a time for the page to come offline.\nNot when: They want it offline now: unpublish_page. They want it to go live: schedule_page_publish.\nFirst: get_page for page_id. The page must already be live.\nEffect: The page stays live now. A job at that time queues a normal unpublish.\nWho: Draft tokens. Rule action: \"manage_pages\".\nReturns: `schedule` and `replaced_id` when a pending unpublish was replaced.\nExample: {\"page_id\":\"pg_01K\",\"at\":\"2026-12-21T18:00\",\"redirect_to\":\"/news\",\"reason\":\"The appeal ends Friday evening.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`schedule` and `replaced_id` when a pending unpublish was replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01K",
+          "at": "2026-12-21T18:00",
+          "redirect_to": "/news",
+          "reason": "The appeal ends Friday evening."
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page id from get_page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "description": "When, in the site time zone, as YYYY-MM-DDTHH:mm. Not UTC. list_page_schedules returns the zone.",
+                    "examples": [
+                      "2026-12-21T09:00"
+                    ]
+                  },
+                  "note": {
+                    "description": "Optional note stored with the schedule and the publish record.",
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "override_reason": {
+                    "description": "Why a blocking check may be overridden when the time comes. Omit to let a failing check stop the schedule.",
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  },
+                  "redirect_to": {
+                    "description": "Where the old address sends people, or null.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "page_id": "pg_01K",
+                "at": "2026-12-21T18:00",
+                "redirect_to": "/news",
+                "reason": "The appeal ends Friday evening."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/schedules/{schedule_id}/cancel": {
+      "post": {
+        "operationId": "cancel_page_schedule",
+        "summary": "Cancel a pending page schedule.",
+        "description": "Cancel a pending page schedule. The page is left as it is. Undo puts the schedule back when the time is still ahead and that page has no other schedule of the same kind.\nUse when: The person no longer wants the page to change at that time.\nNot when: It already ran: unpublish_page, or undo the publish. You want a different time: schedule it again. That replaces the pending one.\nFirst: list_page_schedules for schedule_id.\nEffect: The pending job will not publish or unpublish.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: The schedule, with status cancelled.\nExample: {\"schedule_id\":\"sch_01K\",\"reason\":\"The owner moved the launch.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The schedule, with status cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "schedule_id": "sch_01K",
+          "reason": "The owner moved the launch."
+        },
+        "parameters": [
+          {
+            "name": "schedule_id",
+            "in": "path",
+            "required": true,
+            "description": "The schedule_id from list_page_schedules.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "schedule_id": "sch_01K",
+                "reason": "The owner moved the launch."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pages/{page_id}/schedules": {
+      "get": {
+        "operationId": "list_page_schedules",
+        "summary": "List a page's schedules and time zone.",
+        "description": "List a page's schedules and time zone. at is the wall time in the current site zone. at_utc is the stored instant. edited_since is true when the draft changed after scheduling. The later draft is what will go live.\nUse when: You need the site time zone before scheduling. You need a schedule_id to cancel. The person asked what is waiting on this page.\nNot when: You want every page on the site. Call it per page.\nFirst: get_page for page_id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `timezone` and `schedules` (schedule_id, kind, page_id, at, at_utc, timezone, folded, status, edited_since, note).\nExample: {\"page_id\":\"pg_01K\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`timezone` and `schedules` (schedule_id, kind, page_id, at, at_utc, timezone, folded, status, edited_since, note).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "page_id": "pg_01K"
+        },
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "description": "The page id from get_page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   },

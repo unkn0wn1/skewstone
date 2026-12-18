@@ -10,6 +10,7 @@ import { suggestMediaAltBatch } from './media/suggest_media_alt_batch'
 import { uploadMedia } from './media/upload_media'
 import { applyPageOps } from './pages/apply_page_ops'
 import { listPageOps } from './pages/list_page_ops'
+import { cancelPageSchedule, listPageSchedulesOp, schedulePagePublish, schedulePageUnpublish } from './pages/page_schedules'
 import { undoPageOp } from './pages/undo_page_op'
 import { editBrand } from './brand/edit_brand'
 import { replaceBrand } from './brand/replace_brand'
@@ -19,7 +20,7 @@ import { rebuildSite } from './sites/rebuild_site'
 import { setAppConnections } from './agents/set_app_connections'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, rebuildSite, setAppConnections]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

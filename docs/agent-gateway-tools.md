@@ -83,7 +83,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`rename_menu_item`](#rename_menu_item) | content | draft | `POST /agent/v1/edits/menu/rename-item` | Change the words on a menu item. |
 | [`set_menu_item_tile`](#set_menu_item_tile) | content | draft | `POST /agent/v1/edits/menu/set-tile` | Set or clear a photo tile on a mega-menu sub-item. |
 | [`set_banner`](#set_banner) | content | draft | `POST /agent/v1/edits/banner` | Show, change or hide the site-wide banner. |
-| [`set_header`](#set_header) | content | draft | `POST /agent/v1/edits/header` | Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. |
+| [`set_header`](#set_header) | content | draft | `POST /agent/v1/edits/header` | Change the header button, the small link, style, colours or menu. |
 | [`set_footer`](#set_footer) | content | draft | `POST /agent/v1/edits/footer` | Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. |
 | [`list_media`](#list_media) | content | read | `GET /agent/v1/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | [`get_media`](#get_media) | content | read | `GET /agent/v1/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
@@ -115,7 +115,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`create_preview_link`](#create_preview_link) | content | draft | `POST /agent/v1/preview-links/create` | Create a preview link. |
 | [`revoke_preview_link`](#revoke_preview_link) | content | draft | `POST /agent/v1/preview-links/revoke` | Revoke one preview link. |
 | [`get_settings`](#get_settings) | site_admin | read | `GET /agent/v1/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
-| [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| [`update_settings`](#update_settings) | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail. |
 | [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
@@ -140,7 +140,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`disconnect_google_mail`](#disconnect_google_mail) | site_admin | manage | `POST /agent/v1/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | [`disconnect_xai_login`](#disconnect_xai_login) | site_admin | manage | `POST /agent/v1/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | [`list_users`](#list_users) | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
-| [`invite_user`](#invite_user) | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
+| [`invite_user`](#invite_user) | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. |
 | [`update_user`](#update_user) | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
 | [`reset_user_totp`](#reset_user_totp) | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | [`list_tokens`](#list_tokens) | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
@@ -209,6 +209,10 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_ai_models`](#list_ai_models) | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
 | [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | [`install_plugin_archive`](#install_plugin_archive) | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| [`schedule_page_publish`](#schedule_page_publish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
+| [`schedule_page_unpublish`](#schedule_page_unpublish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
+| [`cancel_page_schedule`](#cancel_page_schedule) | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
+| [`list_page_schedules`](#list_page_schedules) | content | read | `GET /agent/v1/pages/{page_id}/schedules` | List a page's schedules and time zone. |
 
 ## get_site
 
@@ -1373,7 +1377,7 @@ Example: {"enabled":true,"message":"Our shop is closed on Monday for the bank ho
 
 ## set_header
 
-**Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu.**
+**Change the header button, the small link, style, colours or menu.**
 
 Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 
@@ -1394,7 +1398,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 ### Description sent to the AI
 
 ```text
-Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
+Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
 Use when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.
 Not when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.
 First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.
@@ -2243,7 +2247,7 @@ Example: {}
 
 ## update_settings
 
-**Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.**
+**Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 
@@ -2251,13 +2255,13 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
+| `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.
+Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail. Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). `timezone` is the IANA zone scheduled publish uses (default UTC). A change that affects public pages queues a site rebuild. A zone change does not.
 Use when: The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.
 Not when: Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).
 Effect: LIVE. Saved at once; a rebuild is queued if public pages change. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
@@ -2866,7 +2870,7 @@ Example: {}
 
 ## invite_user
 
-**Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.**
+**Invite a person and give them a role.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 
@@ -2884,7 +2888,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 ### Description sent to the AI
 
 ```text
-Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.
+Invite a person and give them a role. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
 Effect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
@@ -4604,6 +4608,116 @@ Returns: The install result.
 Example: {"archive_base64":"H4sIAAAAAAAA","reason":"The owner gave you this plugin archive."}
 ```
 
+## schedule_page_publish
+
+**Set a time for a page to go live.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/pages/{page_id}/schedule-publish`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page id from get_page. |
+| `at` | string | yes | When, in the site time zone, as YYYY-MM-DDTHH:mm. Not UTC. list_page_schedules returns the zone. |
+| `note` | string (max 1000 chars) | no | Optional note stored with the schedule and the publish record. |
+| `override_reason` | string (max 500 chars) | no | Why a blocking check may be overridden when the time comes. Omit to let a failing check stop the schedule. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Set a time for a page to go live. at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable, and the later draft is what goes live. If it sits in your one open content change, that whole change goes live. publish_page is now. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.
+Use when: The person named a time for the page to go live.
+Not when: They want it live now: publish_page. They want it offline later: schedule_page_unpublish.
+First: get_page for page_id. list_page_schedules for the site time zone.
+Effect: Nothing goes live now. A job at that time queues a normal publish.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: `schedule` (schedule_id, at, at_utc, timezone, folded, status, edited_since, note) and `replaced_id` when a pending publish was replaced.
+Example: {"page_id":"pg_01K","at":"2026-12-21T09:00","reason":"The owner asked for Monday at 9."}
+```
+
+## schedule_page_unpublish
+
+**Set a time for a page to go offline.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/pages/{page_id}/schedule-unpublish`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page id from get_page. |
+| `at` | string | yes | When, in the site time zone, as YYYY-MM-DDTHH:mm. Not UTC. list_page_schedules returns the zone. |
+| `note` | string (max 1000 chars) | no | Optional note stored with the schedule and the publish record. |
+| `override_reason` | string (max 500 chars) | no | Why a blocking check may be overridden when the time comes. Omit to let a failing check stop the schedule. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+| `redirect_to` | any | no | Where the old address sends people, or null. |
+
+### Description sent to the AI
+
+```text
+Set a time for a page to go offline. at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable until then. unpublish_page is now. redirect_to is optional. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.
+Use when: The person named a time for the page to come offline.
+Not when: They want it offline now: unpublish_page. They want it to go live: schedule_page_publish.
+First: get_page for page_id. The page must already be live.
+Effect: The page stays live now. A job at that time queues a normal unpublish.
+Who: Draft tokens. Rule action: "manage_pages".
+Returns: `schedule` and `replaced_id` when a pending unpublish was replaced.
+Example: {"page_id":"pg_01K","at":"2026-12-21T18:00","redirect_to":"/news","reason":"The appeal ends Friday evening."}
+```
+
+## cancel_page_schedule
+
+**Cancel a pending page schedule.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/schedules/{schedule_id}/cancel`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `schedule_id` | string (max 80 chars) | yes | The schedule_id from list_page_schedules. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Cancel a pending page schedule. The page is left as it is. Undo puts the schedule back when the time is still ahead and that page has no other schedule of the same kind.
+Use when: The person no longer wants the page to change at that time.
+Not when: It already ran: unpublish_page, or undo the publish. You want a different time: schedule it again. That replaces the pending one.
+First: list_page_schedules for schedule_id.
+Effect: The pending job will not publish or unpublish.
+Who: Draft tokens. Rule action: "edit_sections".
+Returns: The schedule, with status cancelled.
+Example: {"schedule_id":"sch_01K","reason":"The owner moved the launch."}
+```
+
+## list_page_schedules
+
+**List a page's schedules and time zone.**
+
+Group: content. Kind: read. REST: `GET /agent/v1/pages/{page_id}/schedules`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `page_id` | string (max 80 chars) | yes | The page id from get_page. |
+
+### Description sent to the AI
+
+```text
+List a page's schedules and time zone. at is the wall time in the current site zone. at_utc is the stored instant. edited_since is true when the draft changed after scheduling. The later draft is what will go live.
+Use when: You need the site time zone before scheduling. You need a schedule_id to cancel. The person asked what is waiting on this page.
+Not when: You want every page on the site. Call it per page.
+First: get_page for page_id.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `timezone` and `schedules` (schedule_id, kind, page_id, at, at_utc, timezone, folded, status, edited_since, note).
+Example: {"page_id":"pg_01K"}
+```
+
 ## Errors
 
 | Code | HTTP | Meaning | What to do |
@@ -4816,17 +4930,18 @@ GOAL: the change {change_id} is live, because the person wants it. You publish a
 
 1. preview_change with change_id. Read:
    - "problems_to_fix": anything here blocks publishing. Fix it with more edits (pass change_id) and preview again.
-   - "change.targets[].summary" and "text_changes": exactly what will differ. Tell the person in your own words.
+   - "text_changes": what will differ. Tell the person.
    - "if_you_publish.outcome" and "reasons".
 2. Decide:
    - The person has not agreed yet: ask. Show them the summary. Wait for a yes.
    - outcome "goes_live" and the person said to publish: publish_change.
-   - you are unsure, or the text is legal, medical or about money: show the person the preview and ask before publish_change (good practice, not enforced).
+   - If you are unsure, ask before publish_change.
    - outcome "refused": discard_change and explain.
-3. publish_change returns "result.published". If true the site changes within seconds: call get_change until status is "published" (status "publishing" means in progress).
+3. If publish_change says published, call get_change until status is "published".
 4. If status is "failed", tell the person and give them the change id: a person can retry from the builder.
 5. Always finish by telling the person: what changed, where, the change id, whether it is live, and how to undo (undo_change).
 
+A named time: schedule_page_publish or schedule_page_unpublish. at is site-local. The page stays editable.
 If you get rate_limited, wait the seconds it says. If you get rule_denied or forbidden, see sitebuilder://recipe/when-you-are-refused.
 ```
 

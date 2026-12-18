@@ -17,6 +17,15 @@ export const LANE_OF: Record<JobKind, Lane> = {
   bin_cleanup: 'light',
   agent_webhook: 'light',
   agent_media_import: 'media',
+  fire_schedule: 'light',
+}
+
+/** The handler asks to try this job later. Attempts stay put, so a pause or a busy publish cannot use them up. */
+export class DeferJob extends Error {
+  constructor(readonly delayMs: number) {
+    super('Try this job again later.')
+    this.name = 'DeferJob'
+  }
 }
 
 /** Delay before retry n (1-based). */
@@ -119,6 +128,14 @@ export async function runJobsOnce(ctx: ServiceCtx, handlers: JobHandlers, lanes:
       const result = await handler.run(ctx, job)
       completeJob(ctx, job.id, result ?? {})
     } catch (error) {
+      if (error instanceof DeferJob) {
+        ctx.db
+          .update(jobs)
+          .set({ state: 'queued', runAt: new Date(ctx.now().getTime() + error.delayMs).toISOString(), leaseUntil: null })
+          .where(eq(jobs.id, job.id))
+          .run()
+        continue
+      }
       if (failJob(ctx, job, error)) handler?.onFinalFailure?.(ctx, job, error)
     }
   }

@@ -80,9 +80,15 @@ export function pageAffordances(actor: Actor, page: PageAffordancePage): PageAff
   const publishing = page.workflowState === 'approved'
   const takeOffline = live && !page.isSystem && !publishing && can(actor, 'page.unpublish')
   const mayDelete = mayBin(actor, page) && !publishing
+  const canEdit = can(actor, 'page.edit')
+  const canUnpublish = can(actor, 'page.unpublish')
   return {
     takeOffline,
     delete: mayDelete && !live,
     deleteHint: mayDelete && live ? DELETE_HINT : null,
+    schedulePublish: canEdit && !publishing,
+    scheduleUnpublish: takeOffline,
+    cancelPublishSchedule: canEdit,
+    cancelUnpublishSchedule: canUnpublish,
   }
 }

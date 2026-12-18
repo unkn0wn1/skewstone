@@ -37,6 +37,7 @@ export const ID_PREFIXES = {
   previewLink: 'pvl',
   domain: 'dom',
   backupRun: 'bkp',
+  schedule: 'sch',
 } as const
 
 export type IdKind = keyof typeof ID_PREFIXES

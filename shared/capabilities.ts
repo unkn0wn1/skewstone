@@ -7,6 +7,14 @@ export interface PageAffordances {
   delete: boolean
   /** Set when Delete is shown and not available yet. */
   deleteHint: string | null
+  /** A future publish. Hidden while a publish is already running. */
+  schedulePublish: boolean
+  /** A future unpublish. Same page rules as Take offline. */
+  scheduleUnpublish: boolean
+  /** Cancel a pending publish schedule. Stays available while a publish is running. */
+  cancelPublishSchedule: boolean
+  /** Cancel a pending unpublish schedule. Same right as taking the page offline. */
+  cancelUnpublishSchedule: boolean
 }
 
 export function holds(caps: Capabilities, action: Action): boolean {

@@ -254,17 +254,18 @@ Copy only what is already there. Do not invent a quote, a name or a person.`,
 
 1. preview_change with change_id. Read:
    - "problems_to_fix": anything here blocks publishing. Fix it with more edits (pass change_id) and preview again.
-   - "change.targets[].summary" and "text_changes": exactly what will differ. Tell the person in your own words.
+   - "text_changes": what will differ. Tell the person.
    - "if_you_publish.outcome" and "reasons".
 2. Decide:
    - The person has not agreed yet: ask. Show them the summary. Wait for a yes.
    - outcome "goes_live" and the person said to publish: publish_change.
-   - you are unsure, or the text is legal, medical or about money: show the person the preview and ask before publish_change (good practice, not enforced).
+   - If you are unsure, ask before publish_change.
    - outcome "refused": discard_change and explain.
-3. publish_change returns "result.published". If true the site changes within seconds: call get_change until status is "published" (status "publishing" means in progress).
+3. If publish_change says published, call get_change until status is "published".
 4. If status is "failed", tell the person and give them the change id: a person can retry from the builder.
 5. Always finish by telling the person: what changed, where, the change id, whether it is live, and how to undo (undo_change).
 
+A named time: schedule_page_publish or schedule_page_unpublish. at is site-local. The page stays editable.
 If you get rate_limited, wait the seconds it says. If you get rule_denied or forbidden, see sitebuilder://recipe/when-you-are-refused.`,
   },
   {

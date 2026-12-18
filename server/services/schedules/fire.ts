@@ -1,0 +1,146 @@
+// Run a due schedule: publish or unpublish the current draft, or skip, fail, or wait.
+import { SCHEDULE_DEFER_LONG_MS, SCHEDULE_DEFER_SHORT_MS } from '../../../shared/budgets'
+import { hasAddress } from '../address'
+import { publishOwnedChangeOr } from '../agent/changes'
+import { assertCanPublish, takeCall } from '../agent/limits'
+import type { Principal } from '../agent/principal'
+import { tokenById, type AgentTokenRow } from '../agent/token-store'
+import { agentsPaused } from '../agent/tokens'
+import { accessOf } from '../people-access'
+import { installOf } from '../install-db'
+import { siteStatus } from '../../repos/install-sites'
+import { findSchedule, findSchedulePage, type SchedulePage, type ScheduleRow } from '../../repos/schedules'
+import type { ActingAs, ServiceCtx } from '../context'
+import { inTx } from '../context'
+import { AppError } from '../errors'
+import { DeferJob, type Job, type JobHandler } from '../jobs'
+import { notify } from '../notify'
+import { unpublishPage } from '../publish'
+import { publishPage } from '../publish-now'
+import { finishSchedule } from './schedule'
+
+export function createFireScheduleHandler(): JobHandler {
+  return { run: (ctx, job) => fireSchedule(ctx, job) }
+}
+
+function scheduleIdOf(job: Job): string {
+  const id = job.payload.scheduleId
+  return typeof id === 'string' ? id : ''
+}
+
+function person(ctx: ServiceCtx, userId: string): ActingAs | null {
+  const access = accessOf(ctx, userId)
+  if (!access) return null
+  return { id: userId, ...access }
+}
+
+function settle(ctx: ServiceCtx, row: ScheduleRow, status: 'skipped' | 'failed', reason: string): Record<string, unknown> {
+  const actor = person(ctx, row.createdBy) ?? 'system'
+  inTx(ctx, () => {
+    finishSchedule(ctx, actor, row, status, { reason })
+    if (status === 'failed') {
+      notify(ctx, [row.createdBy], 'publish_failed', `A scheduled change to this page did not run. ${reason}`, { type: 'page', id: row.pageId })
+    }
+  })
+  return { scheduleId: row.id, status, reason }
+}
+
+function siteIsOpen(ctx: ServiceCtx): void {
+  const status = siteStatus(installOf(ctx), ctx.siteId)
+  if (status && status !== 'active') throw new DeferJob(SCHEDULE_DEFER_LONG_MS)
+}
+
+function tokenGate(ctx: ServiceCtx, row: ScheduleRow): AgentTokenRow | null {
+  if (!row.tokenId) return null
+  const token = tokenById(installOf(ctx), row.tokenId)
+  if (!token || token.status === 'revoked') {
+    settle(ctx, row, 'skipped', 'token_revoked')
+    return null
+  }
+  if (token.status === 'paused' || agentsPaused(ctx)) throw new DeferJob(SCHEDULE_DEFER_LONG_MS)
+  try {
+    assertCanPublish(ctx, token)
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'rate_limited') throw new DeferJob(SCHEDULE_DEFER_SHORT_MS)
+    throw error
+  }
+  return token
+}
+
+function blocked(row: ScheduleRow, page: SchedulePage): { status: 'skipped' | 'failed'; reason: string } | null {
+  if (row.kind === 'unpublish_page') {
+    if (page.isSystem) return { status: 'failed', reason: "System pages can't be taken offline." }
+    if (!page.publishedVersionId) return { status: 'skipped', reason: 'already_offline' }
+    return null
+  }
+  if (row.kind !== 'publish_page') return { status: 'failed', reason: 'This schedule has a kind the worker does not run.' }
+  if (!hasAddress(page)) return { status: 'failed', reason: 'This page has no address yet, so it cannot be published.' }
+  if (page.publishedVersionId && page.draftVersionId === page.publishedVersionId) return { status: 'skipped', reason: 'already_live' }
+  return null
+}
+
+function principalFor(actor: ActingAs, token: AgentTokenRow | null): Principal {
+  if (!token) return { actor, via: 'gui' }
+  return { actor: { ...actor, agent: { tokenId: token.id, tokenName: token.name } }, via: 'mcp', tokenId: token.id }
+}
+
+function runPublish(ctx: ServiceCtx, row: ScheduleRow, actor: ActingAs, token: AgentTokenRow | null): string {
+  const principal = principalFor(actor, token)
+  const how = { note: row.note ?? undefined, overrideReason: row.overrideReason ?? undefined }
+  const basis = `Scheduled by ${actor.id}.`
+  if (row.kind === 'unpublish_page') return unpublishPage(ctx, principal.actor, row.pageId, row.redirectTo, basis).jobId
+  return publishOwnedChangeOr(ctx, principal, { type: 'page', id: row.pageId }, how, () => publishPage(ctx, principal.actor, row.pageId, { ...how, basis })).jobId
+}
+
+function publishAndMark(ctx: ServiceCtx, row: ScheduleRow, actor: ActingAs, token: AgentTokenRow | null): Record<string, unknown> {
+  return inTx(ctx, () => {
+    const fresh = findSchedule(ctx.db, ctx.siteId, row.id)
+    if (!fresh || fresh.status !== 'scheduled' || fresh.jobId !== row.jobId) return { scheduleId: row.id, skipped: 'stale' }
+    const publishJobId = runPublish(ctx, row, actor, token)
+    finishSchedule(ctx, token ? principalFor(actor, token).actor : actor, row, 'done', { reason: 'fired', publishJobId })
+    if (token) takeCall(ctx, token, 'publish')
+    return { scheduleId: row.id, status: 'done', publishJobId }
+  })
+}
+
+function recover(ctx: ServiceCtx, row: ScheduleRow, error: unknown): Record<string, unknown> {
+  if (error instanceof DeferJob) throw error
+  if (error instanceof AppError && error.code === 'forbidden') return settle(ctx, row, 'skipped', 'no_longer_allowed')
+  if (error instanceof AppError && error.code === 'invalid_state' && error.message.includes('being published')) throw new DeferJob(SCHEDULE_DEFER_SHORT_MS)
+  if (error instanceof AppError && (error.code === 'validation_failed' || error.code === 'invalid_state')) return settle(ctx, row, 'failed', error.message)
+  throw error
+}
+
+function due(ctx: ServiceCtx, job: Job): ScheduleRow | { skipped: string; publishJobId?: string } {
+  const id = scheduleIdOf(job)
+  if (!id) return { skipped: 'missing' }
+  const row = findSchedule(ctx.db, ctx.siteId, id)
+  if (!row || row.status !== 'scheduled') return { skipped: row?.status ?? 'missing' }
+  if (row.jobId !== job.id) return { skipped: 'stale' }
+  const queued = row.result?.publishJobId
+  if (typeof queued === 'string') {
+    finishSchedule(ctx, person(ctx, row.createdBy) ?? 'system', row, 'done', { reason: 'fired', publishJobId: queued })
+    return { skipped: 'already_queued', publishJobId: queued }
+  }
+  return row
+}
+
+export function fireSchedule(ctx: ServiceCtx, job: Job): Record<string, unknown> {
+  const row = due(ctx, job)
+  if (!('pageId' in row)) return row
+  siteIsOpen(ctx)
+  const token = row.tokenId ? tokenGate(ctx, row) : null
+  if (row.tokenId && !token) return { scheduleId: row.id, status: 'skipped', reason: 'token_revoked' }
+  const page = findSchedulePage(ctx.db, ctx.siteId, row.pageId)
+  if (!page || page.deletedAt) return settle(ctx, row, 'skipped', 'page_gone')
+  if (page.workflowState === 'approved') throw new DeferJob(SCHEDULE_DEFER_SHORT_MS)
+  const actor = person(ctx, row.createdBy)
+  if (!actor) return settle(ctx, row, 'skipped', 'no_longer_allowed')
+  const stop = blocked(row, page)
+  if (stop) return settle(ctx, row, stop.status, stop.reason)
+  try {
+    return publishAndMark(ctx, row, actor, token)
+  } catch (error) {
+    return recover(ctx, row, error)
+  }
+}

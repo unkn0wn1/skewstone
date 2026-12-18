@@ -82,7 +82,7 @@ flowchart TD
 
 | Section | Contents | Who |
 | --- | --- | --- |
-| General | Site name, primary domain, title pattern, favicon override | Admin |
+| General | Site name, primary domain, title pattern, site time zone, favicon override | Admin |
 | Publishing (rules) | The publishing rule (anyone who can edit a thing can publish it, the assistant and agents too), releases, rollback and the audit log | Admin |
 | Integrations | Cloudflare zone and token; email (Google Workspace) | Admin or operator |
 | AI | Provider, model and key, caps, and a test call | Admin |
@@ -206,7 +206,7 @@ While the assistant is working, typing in the canvas is allowed. If you change s
 
 There is no approval step. If you can edit it, you can publish it ([ADR 0005](decisions/0005-rollback-and-approval.md)). The assistant and agent tokens publish the same way, as the person they act for.
 
-1. **Publish** opens a panel: optional note, an automatic change summary (editable), and the checks ([17-testing-and-budgets.md](17-testing-and-budgets.md#checks-before-review)). Blocking problems have **Fix** links, and an **Override** link that asks for a reason (logged) for anyone who may edit.
+1. **Publish** opens a panel: optional note, an automatic change summary (editable), and the checks ([17-testing-and-budgets.md](17-testing-and-budgets.md#checks-before-review)). Blocking problems have **Fix** links, and an **Override** link that asks for a reason (logged) for anyone who may edit. **Schedule** sits beside it: a publisher picks a time in the site time zone (Settings, General; UTC until an admin sets one) for the page to go live or come offline. The page stays editable. The time that arrives publishes the draft as it is then. Cancel is on the same control.
 2. The publish is **pinned to that version**. Editing a page while it is being published is refused until it is live.
 3. The status label stays on Publishing while the job runs. The brand, page, page type and site part screens keep reading that record every few hundred milliseconds until it leaves Publishing (Live, or the state it had before if the publish failed). They stop after 30 seconds. If it is still Publishing then, the screen says to refresh instead of leaving that label up until you reload.
 4. **Publish history** (the old Approvals screen) is the record: who published what, when, how (a person, the assistant or an agent token), the note, the changes and the checks. It is read-only.

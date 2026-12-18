@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **171** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `POST` | `/edits/menu/rename-item` | Change the words on a menu item. |
 | `POST` | `/edits/menu/set-tile` | Set or clear a photo tile on a mega-menu sub-item. |
 | `POST` | `/edits/banner` | Show, change or hide the site-wide banner. |
-| `POST` | `/edits/header` | Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. |
+| `POST` | `/edits/header` | Change the header button, the small link, style, colours or menu. |
 | `POST` | `/edits/footer` | Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. |
 | `GET` | `/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | `GET` | `/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
@@ -81,7 +81,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `POST` | `/preview-links/create` | Create a preview link. |
 | `POST` | `/preview-links/revoke` | Revoke one preview link. |
 | `GET` | `/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
-| `POST` | `/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| `POST` | `/manage/settings/update` | Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail. |
 | `GET` | `/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `POST` | `/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `GET` | `/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
@@ -106,7 +106,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `POST` | `/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | `POST` | `/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | `GET` | `/manage/users` | List the people who can sign in, with their role and status. |
-| `POST` | `/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
+| `POST` | `/manage/users/invite` | Invite a person and give them a role. |
 | `POST` | `/manage/users/update` | Change a user's role, operator flag or active status. |
 | `POST` | `/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `GET` | `/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
@@ -175,5 +175,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `GET` | `/manage/ai/models` | List AI models for the Settings picker. |
 | `POST` | `/manage/backups/settings` | Update the backup folder and encryption. |
 | `POST` | `/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| `POST` | `/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
+| `POST` | `/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
+| `POST` | `/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
+| `GET` | `/pages/{page_id}/schedules` | List a page's schedules and time zone. |
 
 The same operations are the tools in [Tools](/reference/tools). Nothing here is copied by hand.

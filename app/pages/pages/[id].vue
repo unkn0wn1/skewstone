@@ -11,7 +11,7 @@ const actions = computed(() => {
   const current = affordances.value
   if (!current) return null
   if (editor.value?.state !== 'approved') return current
-  return { takeOffline: false, delete: false, deleteHint: null }
+  return { takeOffline: false, delete: false, deleteHint: null, schedulePublish: false, scheduleUnpublish: false, cancelPublishSchedule: false, cancelUnpublishSchedule: false }
 })
 
 watch(() => route.params.id, () => { void load() }, { immediate: true })

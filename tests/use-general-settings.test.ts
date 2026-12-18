@@ -45,6 +45,7 @@ describe('useGeneralSettings', () => {
     expect(screen.name.value).toBe('North')
     expect(screen.primaryDomain.value).toBe('')
     expect(screen.titlePattern.value).toBe('{page} | {site}')
+    expect(screen.timezone.value).toBe('UTC')
     expect(screen.maxVideoMb.value).toBe(VIDEO_MB_DEFAULT)
     expect(screen.maxDocumentMb.value).toBe(DOCUMENT_MB_DEFAULT)
     expect(screen.loading.value).toBe(false)
@@ -116,6 +117,7 @@ describe('useGeneralSettings', () => {
       body: {
         name: 'North Wind',
         titlePattern: '{page} - {site}',
+        timezone: 'UTC',
         choices: { maxVideoMb: 40, maxDocumentMb: 15 },
       },
     })
@@ -133,6 +135,7 @@ describe('useGeneralSettings', () => {
       body: {
         name: 'North Wind',
         titlePattern: '{page} | {site}',
+        timezone: 'UTC',
         choices: { maxVideoMb: 40, maxDocumentMb: 15 },
       },
     })
@@ -154,6 +157,7 @@ describe('useGeneralSettings', () => {
       body: {
         name: 'North',
         titlePattern: '{page} | {site}',
+        timezone: 'UTC',
         choices: { maxVideoMb: 50, maxDocumentMb: 25 },
       },
     })
@@ -172,6 +176,7 @@ describe('useGeneralSettings', () => {
       body: {
         name: 'North',
         titlePattern: '{page} | {site}',
+        timezone: 'UTC',
         choices: { maxVideoMb: VIDEO_MB_DEFAULT, maxDocumentMb: DOCUMENT_MB_DEFAULT },
       },
     })

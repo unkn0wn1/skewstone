@@ -31,6 +31,7 @@ const MANAGE_DEFAULT_RIGHT: Record<ManageAction, Action> = {
 /** Per-op overrides when the ManageAction default is wrong (matches need()/core services). null = no can() gate for listing. */
 const RIGHT_OVERRIDE: Record<string, Action | null> = {
   write_secret: 'secrets.write',
+  schedule_page_unpublish: 'page.unpublish',
   get_brand: 'page.read',
   get_page_type: 'template.read',
   define_page_type: 'template.edit',

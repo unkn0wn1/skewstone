@@ -6,3 +6,7 @@ import { sites } from '../db/schema'
 export function findSiteName(db: Db, siteId: string): { name: string } | undefined {
   return db.select({ name: sites.name }).from(sites).where(eq(sites.id, siteId)).get()
 }
+
+export function findSiteSettings(db: Db, siteId: string): unknown {
+  return db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, siteId)).get()?.settings ?? {}
+}
