@@ -37,6 +37,8 @@ export interface CompiledSchema {
 interface CompileOpts {
   path: string
   mode: 'block' | 'settings'
+  /** Plugin settings may hold a backend address. A reply schema may not. */
+  allowEndpoint?: boolean
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,6 +60,7 @@ const ALLOWED: Record<string, string[]> = {
   richtext: ['type', 'required'],
   list: ['type', 'max', 'item', 'required'],
   object: ['type', 'fields', 'required'],
+  endpoint: ['type', 'endpoint'],
 }
 
 function unknownKeys(node: Record<string, unknown>, allowed: string[], path: string): FieldIssue[] {
@@ -92,6 +95,21 @@ interface Walk {
   /** Top-level settings fields, filled only for the root object. */
   settingsFields: SettingsField[]
   collectSettings: boolean
+  allowEndpoint: boolean
+}
+
+function compileEndpointSetting(node: Record<string, unknown>, path: string, name: string, walk: Walk): { schema: z.ZodType; field: CompiledField } | null {
+  if (!walk.allowEndpoint) {
+    walk.issues.push({ path, message: 'An endpoint address is only a plugin setting, not a reply field.' })
+    return null
+  }
+  if (typeof node.endpoint !== 'string' || !/^[a-z][a-zA-Z0-9]{0,31}$/.test(node.endpoint)) {
+    walk.issues.push({ path: `${path}.endpoint`, message: 'Name the backend this setting holds, like "total".' })
+    return null
+  }
+  const schema = z.string().max(200)
+  if (walk.collectSettings) walk.settingsFields.push({ key: name, schema, hasDefault: false })
+  return { schema: schema.optional(), field: { name, type: 'string' } }
 }
 
 function compileField(node: unknown, path: string, depth: number, prefix: string, name: string, scalarOnly: boolean, walk: Walk): { schema: z.ZodType; field: CompiledField } | null {
@@ -116,6 +134,7 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     walk.issues.push(...keys)
     return null
   }
+  if (type === 'endpoint') return compileEndpointSetting(node, path, name, walk)
   if (walk.mode === 'settings' && type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') {
     walk.issues.push({ path, message: 'Settings only allow text, numbers, yes or no, and choices.' })
     return null
@@ -320,10 +339,11 @@ export function compileObjectSchema(raw: unknown, opts: CompileOpts): CompiledSc
     names: new Set(),
     imagePaths: new Set(),
     count: 0,
-    max: opts.mode === 'settings' ? 20 : 40,
+    max: opts.mode === 'settings' ? (opts.allowEndpoint === false ? 16 : 20) : 40,
     mode: opts.mode,
     settingsFields: [],
     collectSettings: opts.mode === 'settings',
+    allowEndpoint: opts.mode === 'settings' && opts.allowEndpoint !== false,
   }
   const compiled = compileObject(raw, opts.path, 1, '', false, walk)
   return {

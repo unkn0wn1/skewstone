@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { PluginsRow } from '../../../composables/usePlugins'
+import type { PluginsRow, PluginsSetting } from '../../../composables/usePlugins'
+import { testPluginEndpoint } from '../../../composables/plugin-endpoint-test'
 import SettingsNav from '../../../components/settings/SettingsNav.vue'
 
 definePageMeta({ layout: 'builder' })
@@ -13,6 +14,8 @@ const DIRECTIVES: Record<string, string> = {
   head: 'Head',
 }
 
+const session = useSession()
+const endpointNotes = reactive<Record<string, string>>({})
 const capabilities = useCapabilities()
 // Designer and up: settings and CSS. Admin: install, approve, turn on or off, uninstall, remove data.
 const actions = computed(() => ({ configure: capabilities.can('plugin.configure'), install: capabilities.can('plugin.install') }))
@@ -42,6 +45,7 @@ const {
   choiceSaving,
   trustHold,
   originHold,
+  endpointHold,
   load,
   loadCatalogue,
   loadChoices,
@@ -102,6 +106,16 @@ function setPhrase(id: string, value: unknown) {
 
 function setCss(id: string, value: unknown) {
   cssDrafts[id] = typeof value === 'string' ? value : ''
+}
+
+async function onTest(plugin: PluginsRow, field: PluginsSetting) {
+  const key = `${plugin.id}:${field.key}`
+  const endpoint = plugin.endpoints?.find((item) => item.name === field.endpoint)
+  endpointNotes[key] = await testPluginEndpoint({
+    address: textValue(plugin.id, field.key),
+    endpoint,
+    primaryDomain: session.site.value?.primaryDomain ?? null,
+  })
 }
 
 watch(canManageSettings, (allowed) => {
@@ -232,6 +246,15 @@ onMounted(() => {
             <FwbButton v-if="plugin.status === 'disabled'" type="button" :disabled="busy" @click="run(plugin.id, 'enable')">Enable</FwbButton>
           </div>
 
+          <section v-if="plugin.endpoints?.length" class="mt-4 space-y-2">
+            <h4 class="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">Backend</h4>
+            <article v-for="endpoint in plugin.endpoints" :key="endpoint.name" class="text-sm text-gray-700 dark:text-gray-300">
+              <p class="m-0">{{ endpoint.method }} {{ endpoint.name }}</p>
+              <p v-if="endpoint.params.length" class="m-0">Query: {{ endpoint.params.map((param) => param.name).join(', ') }}</p>
+              <pre class="m-0 overflow-x-auto">{{ JSON.stringify(endpoint.example) }}</pre>
+            </article>
+          </section>
+
           <form v-if="plugin.settings.length" class="mt-4 space-y-3" @submit.prevent="saveSettings(plugin)">
             <h4 class="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">Settings</h4>
             <template v-for="field in plugin.settings" :key="field.key">
@@ -246,15 +269,24 @@ onMounted(() => {
                 <input :checked="checked(plugin.id, field.key)" type="checkbox" class="rounded border-gray-300 dark:border-gray-600" @change="onCheck(plugin.id, field.key, $event)" />
                 {{ field.key }}
               </label>
-              <FwbInput
-                v-else
-                :model-value="textValue(plugin.id, field.key)"
-                :type="field.type === 'number' ? 'number' : 'text'"
-                :label="field.key"
-                @update:model-value="setText(plugin.id, field.key, $event)"
-              />
+              <div v-else class="space-y-2">
+                <FwbInput
+                  :model-value="textValue(plugin.id, field.key)"
+                  :type="field.type === 'number' ? 'number' : 'text'"
+                  :label="field.type === 'endpoint' ? `${field.key} (https or a path on this site)` : field.key"
+                  @update:model-value="setText(plugin.id, field.key, $event)"
+                />
+                <div v-if="field.type === 'endpoint'" class="flex flex-wrap items-center gap-2">
+                  <FwbButton type="button" color="light" :disabled="busy" @click="onTest(plugin, field)">Test connection</FwbButton>
+                  <p v-if="endpointNotes[`${plugin.id}:${field.key}`]" class="m-0 text-sm text-gray-700 dark:text-gray-300">{{ endpointNotes[`${plugin.id}:${field.key}`] }}</p>
+                </div>
+              </div>
             </template>
-            <FwbButton type="submit" :disabled="busy">Save</FwbButton>
+            <p v-if="endpointHold?.pluginId === plugin.id" class="m-0 text-sm text-gray-700 dark:text-gray-300">This save would let the published page call {{ endpointHold.origins.join(', ') }}.</p>
+            <div class="flex flex-wrap gap-2">
+              <FwbButton type="submit" :disabled="busy">Save</FwbButton>
+              <FwbButton v-if="endpointHold?.pluginId === plugin.id" type="button" :disabled="busy" @click="saveSettings(plugin, true)">Allow this address</FwbButton>
+            </div>
           </form>
 
           <form v-if="plugin.blockTypes.length" class="mt-4 space-y-3" @submit.prevent="saveCss(plugin)">
