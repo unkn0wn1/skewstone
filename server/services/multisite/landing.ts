@@ -9,3 +9,12 @@ export function landingSlug(install: Database.Database, identityId: string, isOp
   const here = resolveHost(install, host, { rootDomain })
   return (choices.find((s) => s.id === here?.siteId) ?? choices[0])?.slug ?? null
 }
+
+/** The site a short address opens for this session: the last one they opened, if they still can, else the landing site. */
+export function aliasSlug(install: Database.Database, identityId: string, isOperator: boolean, host: string | null | undefined, rootDomain: string | null, lastSiteId: string | null): string | null {
+  if (lastSiteId) {
+    const last = sitesFor(install, identityId, isOperator).find((s) => s.id === lastSiteId)
+    if (last) return last.slug
+  }
+  return landingSlug(install, identityId, isOperator, host, rootDomain)
+}

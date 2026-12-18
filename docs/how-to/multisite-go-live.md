@@ -1,26 +1,24 @@
 # Multisite go-live checklist (stage 6, ADR 0025)
 
-**Type:** how-to. How to switch several sites on for an install, step by step, with a rollback for each step. What the
-flags do is in [16-operations.md](../16-operations.md#multisite).
+**Type:** how-to. How to serve several sites from one install, step by step, with a rollback for each step. What the
+settings do is in [16-operations.md](../16-operations.md#multisite).
 
 The internal install went through these steps on 3 Dec 2026, with the owner's approval for each step that
-touches DNS or the tunnel. Do the same on any other install: take each step alone, and check before the next. All of it is off by
-default. Paths assume the standard compose install (`deploy/docker-compose.yml`), with `install.db` at
+touches DNS or the tunnel. Do the same on any other install: take each step alone, and check before the next.
+`SITEBUILDER_MULTISITE` is ignored: the pool starts once a site exists. Paths assume the standard compose install (`deploy/docker-compose.yml`), with `install.db` at
 `/var/lib/sitebuilder/data/install.db` in the container. New sites then live in `<data>/sites/<id>/`.
 
 ## 0. Before anything
 1. Back up `sitebuilder.db`, `install.db` (if present), media and `site/` (the normal backup plus a file copy).
-2. Deploy main at or after the stage 6b merge with your usual deploy. Do not set any flag yet. Smoke-test the first site.
+2. Upgrade and restart. `SITEBUILDER_MULTISITE` is ignored. Smoke-test the first site: `/pages`, `/api/v1` and `/agent/mcp` are that site while it is the only one.
 
-## 1. Env flags (the builder's `.env`, then restart the builder container)
+## 1. Optional root domain (the builder's `.env`, then restart the builder container)
 ```
 SITEBUILDER_INSTALL_DB=/var/lib/sitebuilder/data/install.db
-SITEBUILDER_MULTISITE=1
 SITEBUILDER_SITES_ROOT_DOMAIN=skewstone.com    # only if step 3 (wildcard DNS) is going ahead; otherwise leave unset
 ```
-Effect: sign-in already uses `install.db`, so people stay signed in. The first site is unchanged at its plain paths.
-Rollback: remove `SITEBUILDER_MULTISITE` and restart. The first site works as before, and the session is still there. New sites stay on disk,
-unreachable.
+Effect: sign-in already uses `install.db`, so people stay signed in. With one site, the plain paths are that site.
+Rollback: roll the builder image back to the previous version. Unsetting a flag does not turn the pool off. The session is still there. New sites stay on disk.
 
 ## 2. nginx (the compose nginx of the install)
 1. The builder server block already proxies `/s/<slug>/` like `location /`, and serves a 43-character `/s/<secret>` without cookies. Leave both of those, and leave the preview host's `/s/` block alone. The builder host must keep overwriting `x-skewstone-surface` on ordinary pages (it does today).
@@ -51,5 +49,4 @@ unreachable.
 ## 5. Smoke test after go-live
 Sign in once, create a site as a platform operator (Settings, Sites, or `POST /api/v1/sites`), switch to it with the site
 switcher, add a page, publish, check `<data>/sites/<id>/current`, and check that a member of the first site only gets a 404 at
-`/api/v1/s/<slug>/pages`. Then issue an AI token for yourself on the new site (Your account, AI access) and check its MCP address,
-`/agent/s/<slug>/mcp`, answers, and that the same token gets `401` on the first site's `/agent/mcp`.
+`/api/v1/s/<slug>/pages`. Then issue an AI token limited to the new site (Your account, AI access). `/agent/s/<slug>/mcp` answers, and so does `/agent/mcp` for that token. A token that can open several sites gets `410` on `/agent/mcp`, and the message names `/agent/s/<slug>/mcp`.

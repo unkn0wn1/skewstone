@@ -139,7 +139,7 @@ Each tool declares its action, so "take this link down" is `remove_link` even wh
 
 ## Connect a client
 
-The MCP address is `https://<host>/agent/mcp` and the token goes in an `Authorization: Bearer sbt_...` header. On a multisite install every site, the first one too, is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`); `/agent/mcp` answers `410` with the address to use. The setup line in the builder already has the right one for the site you are on.
+The MCP address is `https://<host>/agent/mcp` and the token goes in an `Authorization: Bearer sbt_...` header. The address to give a connector for one named site is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`). With one site, `/agent/mcp` is that site. With several sites, `/agent/mcp` is that site only for a token limited to exactly one site. A token for several sites, or for every site the person can open, gets `410` and the message names `/agent/s/<slug>/mcp`. A call with no token gets the same `410`. The setup line in the builder already has the right address for the site you are on.
 
 **Claude Code**
 

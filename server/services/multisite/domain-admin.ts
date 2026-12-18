@@ -13,7 +13,7 @@ import { useMultisite, type Multisite } from './state'
 
 function multisite(): Multisite {
   const ms = useMultisite()
-  if (!ms) throw new AppError('not_set_up', 'Domains need multisite to be switched on for this builder.')
+  if (!ms) throw new AppError('not_set_up', 'This builder has no site yet.')
   return ms
 }
 

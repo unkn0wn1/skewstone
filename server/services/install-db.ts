@@ -1,6 +1,6 @@
 // Every install has an install.db (ADR 0021), not only multisite ones: it holds people's access (identities with the
 // operator flag, and a membership with a role per site). A single-site install keeps it next to its site file and
-// copies site #1 into it on start; multisite stays off unless SITEBUILDER_MULTISITE=1.
+// copies site #1 into it on start. The site pool starts once a site exists; SITEBUILDER_MULTISITE is ignored.
 //
 // A site database is linked to the install.db that owns it when it is opened (start-up, a demo sandbox, the site
 // pool, a script or a test), so any service context over that database finds its install with installOf(ctx).

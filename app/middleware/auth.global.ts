@@ -1,11 +1,12 @@
 import { ApiError } from '../utils/api'
+import { plainPathTarget } from '../utils/site-switcher'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Accepting an invite happens before there is an account to sign in with.
   if (to.path === '/invite') return
   // The glass design preview is a public page (no builder data on it).
   if (to.path === '/showcase') return
-  const { user, sites, loaded, load, homePath, noSitesMessage } = useSession()
+  const { user, sites, loaded, load, homePath, noSitesMessage, alias, landing } = useSession()
   if (!loaded.value) {
     try {
       await load()
@@ -27,6 +28,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
   if (to.path === '/no-sites') return navigateTo(homePath())
-  // One login for the install: someone with no role on site #1 who opens a plain path (/pages) is taken to a site they can open.
-  if (typeof to.params.site !== 'string' && sites.value.length && !sites.value.some((s) => s.legacy)) return navigateTo(`${homePath().replace(/\/pages$/, '')}${to.fullPath}`, { replace: true })
+  // A plain path is the short address. When that site is not the first one, open it at /s/<slug> so the page matches.
+  const target = plainPathTarget(to.fullPath, typeof to.params.site === 'string', sites.value, alias.value, landing.value)
+  if (target) return navigateTo(target, { replace: true })
 })

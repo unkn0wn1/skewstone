@@ -231,4 +231,12 @@ ALTER TABLE memberships_role_designer RENAME TO memberships;
 CREATE INDEX memberships_site ON memberships (site_id);
 `,
   },
+  {
+    // The last site this browser session opened. Null until they open /s/<slug>, /api/v1/s/<slug> or /agent/s/<slug>.
+    // A deleted site clears it. Short addresses use it; a token never does.
+    name: '0007_session_last_site.sql',
+    sql: `
+ALTER TABLE sessions ADD last_site_id text REFERENCES sites(id) ON DELETE SET NULL;
+`,
+  },
 ]

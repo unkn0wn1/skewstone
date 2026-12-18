@@ -1,13 +1,19 @@
-// Multisite contract step (ADR 0021 phase 7, ADR 0025 stage 8): the agent gateway's un-prefixed URLs
-// (`/agent/mcp`, `/agent/v1/…`) stop meaning "site #1". A connector names its site: `/agent/s/<slug>/mcp`.
-// Taken only after a release of soak time; not reversible in place for connectors that still use the old URL.
-const UNPREFIXED_AGENT = /^\/agent\/(mcp|v1)(\/|\?|$)/
+// The short agent address (/agent/mcp, /agent/v1/…) is an alias. It is refused only when the install has several
+// sites and the request cannot name one: no credential, or a token whose site list is several sites or every site
+// the person can open. The body names the per-site address. /agent/s/<slug>/mcp stays the address to give a connector.
+const UNPREFIXED_AGENT = /^\/agent\/(mcp|v1)(\/|$)/
 
-/** The refusal for an un-prefixed agent URL on a multisite install, or null when the request may go on. */
-export function unprefixedAgentRefusal(path: string, opts: { multisite: boolean; siteRouted: boolean; legacySlug: string | null }): { status: 410; body: { error: { code: 'gone'; message: string } } } | null {
-  if (!opts.multisite || opts.siteRouted) return null
-  const m = UNPREFIXED_AGENT.exec(path)
-  if (!m) return null
-  const where = opts.legacySlug ? `/agent/s/${opts.legacySlug}/${m[1]}` : `/agent/s/<site>/${m[1]}`
+export type AgentDoor = 'mcp' | 'v1'
+
+/** mcp or v1 when `path` is an un-prefixed agent URL, otherwise null. A site-scoped /agent/s/… path is null. */
+export function unprefixedAgentDoor(path: string): AgentDoor | null {
+  const bare = path.split('?')[0] ?? path
+  const m = UNPREFIXED_AGENT.exec(bare)
+  return m ? (m[1] as AgentDoor) : null
+}
+
+/** 410 telling the caller which per-site address to use. */
+export function agentAliasRefusal(door: AgentDoor, slug: string | null): { status: 410; body: { error: { code: 'gone'; message: string } } } {
+  const where = slug ? `/agent/s/${slug}/${door}` : `/agent/s/<site>/${door}`
   return { status: 410, body: { error: { code: 'gone', message: `This address now needs the site in it. Use ${where} instead.` } } }
 }

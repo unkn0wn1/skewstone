@@ -445,7 +445,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       sites: listSitesFor(actorOf(agent)).sites.map((site) => ({ ...site, this_token_can_use: usableOn(agent.token, site.id) })),
     }),
     summary: 'List the sites your owner can open, with their role on each and whether this token can use it.',
-    what: 'The builder\'s site switcher list: every site for an operator, including sites this token is not allowed to use. Empty without multisite. This connection works on one site; another site is /agent/s/<slug>/mcp. this_token_can_use is false when the token\'s site list leaves that site out. The builder\'s own list has no such flag.',
+    what: 'The builder\'s site switcher list: every site for an operator, including sites this token is not allowed to use. Empty when this process has no site pool. This connection is one site; another site is /agent/s/<slug>/mcp. The short address /agent/mcp is the only site, or a token limited to exactly one site. A token for several sites is refused there and told the per-site address. this_token_can_use is false when the token\'s site list leaves that site out. The builder\'s own list has no such flag.',
     use: 'The person asks which sites they have, or about another site. Before connecting to another site, to see whether this token can use it.', not: 'This site\'s addresses (list_domains). Which sites this token may use, as a short list: get_site you.site_scope.',
     returns: '`sites` (id, slug, name, role, legacy, this_token_can_use).', example: {},
   }),

@@ -55,7 +55,7 @@ export function notifySessionsRevoked(userId: string): void {
   sessionsRevoked?.(userId)
 }
 
-/** Stage 6: several sites, one sign-in (SITEBUILDER_MULTISITE=1). Sessions then live in install.db. */
-export function multisiteEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.SITEBUILDER_MULTISITE === '1'
+/** The pool starts once a site exists. SITEBUILDER_MULTISITE is ignored. */
+export function multisiteEnabled(): boolean {
+  return true
 }

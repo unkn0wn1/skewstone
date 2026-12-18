@@ -10,7 +10,7 @@ import { provisionFromKit } from './site-templates'
 import { provisionSite, sitesFor, type SiteChoice } from './sites'
 import { useMultisite } from './state'
 
-/** The sites this person can switch to (every active site for a platform operator). Empty without multisite. */
+/** The sites this person can switch to (every active site for a platform operator). Empty when this process has no site pool. */
 export function listSitesFor(actor: ActingAs): { sites: SiteChoice[] } {
   const ms = useMultisite()
   return { sites: ms ? sitesFor(ms.install, actor.id, actor.isOperator) : [] }
@@ -30,7 +30,7 @@ export function createSiteAs(
 ): CreatedSite | Promise<CreatedSite> {
   if (!can(actor, 'site.create')) throw forbidden('Only a platform operator can create sites.')
   const ms = useMultisite()
-  if (!ms) throw new AppError('not_set_up', 'Multisite is not switched on for this builder.')
+  if (!ms) throw new AppError('not_set_up', 'This builder has no site yet.')
   if (!input.kit) {
     const created = provisionSite(ms.install, ms.pool, ms.dataRoot, { name: input.name, slug: input.slug, adminIdentityId: actor.id, rootDomain: ms.rootDomain })
     syncEdgeConfig(ms)

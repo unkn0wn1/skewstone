@@ -46,9 +46,10 @@ Cursor and other clients configured by JSON:
 { "mcpServers": { "skewstone": { "url": "https://builder.example.org/agent/mcp", "headers": { "Authorization": "Bearer sbt_..." } } } }
 ```
 
-If your install has several sites, each site has its own address and its own tokens. The first site is `/agent/mcp`;
-another site is `/agent/s/<slug>/mcp`. A token made on one site gets `401` on another. The setup line in the builder
-already has the right address for the site you are on.
+With one site, `/agent/mcp` is that site. With several sites, give the connector `/agent/s/<slug>/mcp`. A token limited
+to exactly one site can also use `/agent/mcp`. A token for several sites gets `410` there, and the message names the
+per-site address. On a site the person cannot open, the token gets `403`. The setup line in the builder already has
+the right address for the site you are on.
 
 Web connectors (ChatGPT, claude.ai, Grok) run in the provider's cloud. They need the builder's `/agent/` path to be
 reachable from the internet and a screen that can send an `Authorization` header; OAuth is not offered yet. A

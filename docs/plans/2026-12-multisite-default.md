@@ -380,6 +380,8 @@ The column drop (pull request 4) is the point of no return for a rollback to 0.3
 
 ### PR 2. Remove the flag, and make short addresses work
 
+**Status:** done. `multisiteEnabled()` is always true. `SITEBUILDER_MULTISITE` is ignored. The pool starts once a site exists. `sessions.last_site_id` (install migration `0007`) is the last site a browser session opened. A short address is the only site, that last site, or a token limited to exactly one site. A token for several sites, or no credential, on several sites is refused (410 on `/agent/mcp`, 401 on the API) and the message names `/agent/s/<slug>/mcp`. A legacy-only demo sandbox still returns a multisite install.
+
 **Scope.** `multisiteEnabled()` is always true once a site exists. `SITEBUILDER_MULTISITE` is read nowhere and documented as ignored. The pool always starts. Short addresses resolve. `/agent/mcp` is no longer a blanket 410.
 
 This PR has to land **with** the flag removal. If the pool is always on and the 410 stays as `if (useMultisite())`, every single-site connector breaks on upgrade. Today the 410 is exactly that condition (`aliases.ts:8`).
