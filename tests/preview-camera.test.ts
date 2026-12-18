@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../server/services/errors'
 import { HERO_JS } from '../server/theme/default'
-import { answerPreviewRequest, photographDraft, PREVIEW_CAMERA_ORIGIN, type PreviewCameraScope } from '../server/services/preview-camera'
+import { answerPreviewRequest, CAPTURE_IMAGE_WAIT_MS, photographDraft, prepareCaptureHtml, PREVIEW_CAMERA_ORIGIN, type PreviewCameraScope } from '../server/services/preview-camera'
 import { renderDraftPreview } from '../server/services/draft-preview'
 import { emptyPageDoc } from '../shared/page'
 import { setup } from './helpers'
@@ -109,6 +109,51 @@ describe('preview camera requests', () => {
       if (got.kind === 'body') expect(got.body.toString()).toBe(`rendered:${url.slice(PREFIX.length)}`)
       expect(answer(url.replace(PREFIX, OTHER_SITE), assets).kind).toBe('abort')
     }
+  })
+
+  it('forces lazy images to load before the picture is taken', () => {
+    const html = '<picture><source type="image/webp" srcset="/a.webp"><img src="/a.webp" alt="A dog" width="1280" height="720" loading="lazy" decoding="async"></picture><img src="/b.webp" alt="Already" loading="eager"><img src="/c.webp" alt="Quoted" loading=\'lazy\'>'
+    const ready = prepareCaptureHtml(html)
+    expect(ready).not.toContain('loading="lazy"')
+    expect(ready).not.toContain("loading='lazy'")
+    expect(ready.match(/loading="eager"/g)).toHaveLength(3)
+    expect(ready).toContain('alt="A dog"')
+    expect(ready).toContain('srcset="/a.webp"')
+    expect(ready).toContain('decoding="async"')
+    expect(prepareCaptureHtml('<p>No photo</p>')).toBe('<p>No photo</p>')
+  })
+
+  it('serves the prepared page and waits a bounded time for photos', async () => {
+    let fulfilled = ''
+    let evaluated = ''
+    const html = '<html><body><img src="/a.webp" alt="A dog" loading="lazy"></body></html>'
+    await photographDraft(html, 800, scope(siteDir('eager')), async () => ({
+      async newPage() {
+        return {
+          async route(_pattern: string, handler: (route: { request(): { url(): string }; abort(): Promise<void>; fulfill(opts: { body: string | Buffer }): Promise<void> }) => Promise<void>) {
+            await handler({
+              request: () => ({ url: () => `${PREVIEW_CAMERA_ORIGIN}/` }),
+              abort: async () => undefined,
+              fulfill: async (opts) => {
+                fulfilled = String(opts.body)
+              },
+            })
+          },
+          async goto() {},
+          async evaluate(fn: unknown) {
+            evaluated = String(fn)
+          },
+          async screenshot() {
+            return new Uint8Array([137, 80, 78, 71])
+          },
+        }
+      },
+      async close() {},
+    }))
+    expect(fulfilled).toContain('loading="eager"')
+    expect(fulfilled).not.toContain('loading="lazy"')
+    expect(evaluated).toContain(String(CAPTURE_IMAGE_WAIT_MS))
+    expect(evaluated).toContain("img.loading === 'lazy'")
   })
 
   it('maps a browser that will not launch to invalid_state', async () => {

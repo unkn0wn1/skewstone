@@ -24,6 +24,13 @@ export function readBrandDoc(ctx: ServiceCtx, pack: BrandRow, versionId: string 
   return valid.ok ? valid.doc : defaultBrandDoc()
 }
 
+/** The draft brand when it is not the published one. Does not create a pack. */
+export function unpublishedBrand(ctx: ServiceCtx): BrandDoc | null {
+  const pack = ctx.db.select().from(brandPacks).where(eq(brandPacks.siteId, ctx.siteId)).get()
+  if (!pack?.draftVersionId || pack.draftVersionId === pack.publishedVersionId) return null
+  return readBrandDoc(ctx, pack)
+}
+
 function kindless(raw: unknown): unknown {
   return raw
 }

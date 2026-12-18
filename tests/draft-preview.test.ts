@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { getBrand, writeBrandDraft } from '../server/services/brand'
 import { previewAssetBody, previewCsp, previewHtml, renderDraftPreview } from '../server/services/draft-preview'
+import { createSitePart, getSitePart } from '../server/services/site-parts'
+import { writeSitePartDraft } from '../server/services/site-parts/draft'
 import { HERO_JS, THERMOMETER_JS } from '../server/theme/default'
 import { emptyPageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
@@ -67,6 +70,30 @@ describe('editor and approval previews use the publish renderer', () => {
     expect(previewAssetBody('hero.js')).toBe(HERO_JS)
     expect(previewAssetBody('thermometer.js')).toBe(THERMOMETER_JS)
     expect(previewAssetBody('missing.js')).toBeUndefined()
+  })
+
+  it('draws a page with the draft brand when that brand is not live yet', async () => {
+    const s = setup()
+    const current = getBrand(s.ctx)
+    writeBrandDraft(s.ctx, s.admin, current.revision, { ...current.doc, customCss: '.draft-brand-marker{color:#123456}' })
+    const rendered = await renderDraftPreview(s.ctx, emptyPageDoc('Home'), { path: '/' })
+    expect(rendered.html).toContain('draft-brand-marker')
+    expect(rendered.html).toContain('#123456')
+    expect(rendered.draftBrand).toBe(true)
+  })
+
+  it('draws an unpublished site part on a page preview, and leaves a live part on the release', async () => {
+    const s = setup()
+    const id = createSitePart(s.ctx, 'banner', 'main', 'Site banner', s.admin, { live: true })
+    const before = await renderDraftPreview(s.ctx, emptyPageDoc('Home'), { path: '/' })
+    expect(before.html).not.toContain('Draft banner line')
+    expect(before.draftSiteParts).toEqual([])
+
+    const part = getSitePart(s.ctx, id)
+    writeSitePartDraft(s.ctx, s.admin, id, part.revision, { schemaVersion: 1, enabled: true, message: 'Draft banner line', link: null, tone: 'info' })
+    const after = await renderDraftPreview(s.ctx, emptyPageDoc('Home'), { path: '/' })
+    expect(after.html).toContain('Draft banner line')
+    expect(after.draftSiteParts).toEqual(['banner'])
   })
 
   it('only lets the builder’s own scripts run, talks to nothing and frames nothing', () => {

@@ -27,7 +27,7 @@ import { clearPluginRuntimes, type PluginBlockRuntime } from '../server/services
 import { createPublishHandler, currentRelease } from '../server/services/publish'
 import { publishPage } from '../server/services/publish-now'
 import { createFileReleaseWriter } from '../server/services/release'
-import { htmlPathFor, renderPageHtml } from '../server/services/render'
+import { htmlPathFor, PLUGIN_SCRIPT_PREVIEW_NOTE, renderPageHtml } from '../server/services/render'
 import { setBlockRegistry } from '../server/utils/state'
 import { setup } from './helpers'
 
@@ -255,6 +255,62 @@ describe('plugin scripts on the published page only', () => {
     })
     expect(shared.html).not.toContain('/plugins/')
     expect(shared.html).not.toContain('widget.js')
+  })
+
+  it('shows a placeholder in a draft preview and a share link, and leaves the script and its origin off', async () => {
+    const doc = emptyPageDoc('Preview')
+    doc.blocks = [{ id: 'b_note0001', type: 'widget-note/Note', v: 1, props: {} }]
+    const runtime: PluginBlockRuntime = {
+      storedType: 'widget-note/Note',
+      pluginId: 'widget-note',
+      css: '',
+      head: [],
+      csp: { img: [], frame: [], connect: [], font: [], script: ['https://cdn.example'] },
+      scripts: ['/plugins/widget-note/assets/widget.js'],
+      settings: {},
+      computed: [],
+      render: compileTemplate('<section>Hi</section>', { fields: [], computed: [] }),
+    }
+    const rendered = await renderPageHtml({
+      doc,
+      pageId: 'pg_preview01',
+      versionId: 'ver_preview01',
+      path: '/preview',
+      site: {
+        name: 'Preview',
+        origin: 'https://example.org',
+        titlePattern: '{page}',
+        allowIndexing: false,
+        defaultSocialImage: null,
+        tracking: { ga4: null, gtm: null, plausible: null, cookiebot: null },
+        header: null,
+        footer: null,
+        banner: null,
+        menus: {},
+        pagesById: {},
+        media: {},
+        embeds: {},
+        preview: true,
+        pluginBlocks: { 'widget-note/Note': runtime },
+      },
+    })
+    expect(rendered.html).toContain(PLUGIN_SCRIPT_PREVIEW_NOTE)
+    const preview = previewHtml(rendered.html, rendered.csp)
+    expect(preview).toContain(PLUGIN_SCRIPT_PREVIEW_NOTE)
+    expect(preview).toContain('Hi')
+    expect(preview).not.toContain('/plugins/')
+    expect(preview).not.toContain('https://cdn.example')
+    expect(preview).toContain("script-src 'self'")
+    const shared = shareHtml(rendered.html, rendered.csp, {
+      secret: 'sekret',
+      liveOrigin: 'https://example.org',
+      pagePaths: new Map(),
+      banner: { creatorFirstName: 'Sam', expiresAt: '2026-12-31T00:00:00.000Z', newerDraft: false, pages: [] },
+    })
+    expect(shared.html).toContain(PLUGIN_SCRIPT_PREVIEW_NOTE)
+    expect(shared.html).not.toContain('/plugins/')
+    expect(shared.html).not.toContain('widget.js')
+    expect(shared.html).not.toContain('https://cdn.example')
   })
 })
 

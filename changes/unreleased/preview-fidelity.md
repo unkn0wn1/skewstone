@@ -1,0 +1,1 @@
+- **Draft previews show the unpublished look.** A page preview uses the draft brand and any draft header, footer, banner or menu when those are not live yet, and the photograph says so. Plugin scripts stay off in previews and share links, with a note that the widget runs once the page is published, and the photograph waits for images to load.

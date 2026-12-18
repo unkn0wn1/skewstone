@@ -70,7 +70,7 @@ const SCHEMAS: Record<string, { description: string; parameters: Record<string, 
   },
   list_embeds: { description: 'List registered donation forms and embeds, by name only.', parameters: object({}) },
   preview_screenshot: {
-    description: 'Render a preview of the draft at a device width and return images to inspect.',
+    description: 'Photograph the draft at a device width. A page includes the draft brand and draft site parts when those are not live yet. The note says which.',
     parameters: object({ device: { type: 'string', enum: ['desktop', 'tablet', 'mobile'] }, width: { type: 'integer' } }),
   },
   run_checks: { description: 'Run speed, accessibility and SEO checks on the current draft.', parameters: object({}) },

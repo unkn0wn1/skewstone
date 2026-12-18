@@ -31,4 +31,5 @@ made it loses access.
 ## What the viewer sees
 
 The draft, drawn by the publish renderer, with a banner saying it is a preview and, if the draft has changed since,
-that a newer draft exists. Search engines are told not to index it.
+that a newer draft exists. Search engines are told not to index it. A plugin widget that needs a script shows a note
+that it runs once the page is published. The script does not run.

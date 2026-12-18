@@ -148,8 +148,10 @@ describe('self-verify operations', () => {
     }))) as any
     expect(plain.result.isError).toBe(false)
     expect(shotHtml).toContain('Come and see the dogs.')
-    expect(shotHtml).toContain('The live footer stays')
-    expect(shotHtml).not.toContain('The draft footer is ready')
+    expect(shotHtml).toContain('The draft footer is ready')
+    expect(shotHtml).not.toContain('The live footer stays')
     expect(shotHtml).not.toContain('href="/adopt"')
+    expect(plain.result.structuredContent.note).toContain('the draft footer')
+    expect(plain.result.structuredContent.note).toContain('not live yet')
   })
 })

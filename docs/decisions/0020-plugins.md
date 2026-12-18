@@ -85,3 +85,7 @@ The 7 December amendment capped one plugin CSS file at 8 KiB because the page re
 ## Update, 17 Dec 2026
 
 Templates gained three forms that a core before 0.3.1 cannot draw: `{{textlink}}` for a plain link (the same address check as `{{link}}`), a presence section on an image, link, rich text or number, and more than one prefixed enum binding in one class attribute. A package that uses them sets `sitebuilder` so that 0.3.0 is left out. An enum on a block may set `default` to one of its options. Output stays escaped. Href values are still checked the same way.
+
+## Update, 18 Dec 2026
+
+Draft preview and share links still do not run plugin scripts. A builder preview is served on the builder's origin, so a script there could read a signed-in session if its origins were allowed. A share link's policy is `connect-src 'none'` and `script-src 'self'`, and the link must not tell another site about the draft. The section shows "This widget runs once the page is published." The published page is unchanged.
