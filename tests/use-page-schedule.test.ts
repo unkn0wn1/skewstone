@@ -37,10 +37,11 @@ describe('usePageSchedule', () => {
 
   it('posts the wall time and shows that the draft changed', async () => {
     const screen = usePageSchedule(() => 'page_1', () => undefined)
-    apiMock.mockImplementation(async (path: string, init?: { method?: string; body?: { at?: string } }) => {
+    apiMock.mockImplementation(async (path: string, init?: { method?: string; body?: unknown }) => {
+      const body = init?.body as { at?: string } | undefined
       if (path === '/pages/page_1/schedule-publish') {
         expect(init?.method).toBe('POST')
-        expect(init?.body?.at).toBe('2026-12-21T09:00')
+        expect(body?.at).toBe('2026-12-21T09:00')
         return { schedule: row }
       }
       return { timezone: 'UTC', schedules: [row] }
