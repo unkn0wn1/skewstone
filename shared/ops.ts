@@ -205,7 +205,7 @@ export function applyOps(state: DraftState, ops: InternalOp[], ctx: ApplyContext
         for (const field of fields) {
           if (op[field] === undefined) continue
           inverse[field] = listing[field]
-          listing[field] = op[field] as PageListing[typeof field]
+          ;(listing as Record<string, unknown>)[field] = op[field]
           touches.push(`listing.${field}`)
         }
         doc = { ...doc, listing }
