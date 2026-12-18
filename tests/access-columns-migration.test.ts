@@ -10,7 +10,7 @@ import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { ACCESS_DROP_MIGRATION, PEOPLE_STUB_MIGRATION } from '../server/db/migrate'
 import { openSiteWithInstall } from '../server/services/install-db'
 import { principalOnSite } from '../server/services/multisite/principal'
-import { openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -68,7 +68,7 @@ describe('migration 0013: roles move to install.db', () => {
     const pre = openDb(path, before)
     const install = openInstallDb(join(dir, 'install.db'))
     
-    syncInstallFromSite(pre.sqlite, install, { skipSessions: true })
+    importClassicSite(pre.sqlite, install, { skipSessions: true })
     install.prepare("UPDATE memberships SET role = 'admin' WHERE identity_id = 'user_editor'").run()
     pre.sqlite.close()
     install.close()

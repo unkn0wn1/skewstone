@@ -136,7 +136,7 @@ describe('agent tokens move into install.db (ADR 0031)', () => {
     const tokens = legacySite()
     const ctx = reopen()
     const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media'), releases: join(f.dir, 'releases'), current: join(f.dir, 'current') } as never, open!, createDefaultRegistry())
-    const pool = new SitePool({ cap: 4, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, legacy: () => legacy })
+    const pool = new SitePool({ cap: 4, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, opened: () => legacy })
     const b = provisionSite(f.install, pool, f.dir, { name: 'Second site', slug: 'second', adminIdentityId: f.people.host.id, rootDomain: 'skewstone.com' })
     try {
       addMember(f.install, pool, b.siteId, f.people.admin.id, 'admin')

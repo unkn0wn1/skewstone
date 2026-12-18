@@ -10,7 +10,9 @@ import { AppError, forbidden } from './errors'
 import { sanitizeRobotsTxt } from '../../shared/robots'
 import { USER_SECRET_NAMES } from './auth'
 import { enqueueJob } from './jobs'
+import { useMultisite } from './multisite/state'
 import { currentRelease } from './publish'
+import { primaryHostOf } from './site-host'
 import { xaiOauthStatus } from './xai-oauth'
 
 export function getSettings(ctx: ServiceCtx): {
@@ -27,7 +29,7 @@ export function getSettings(ctx: ServiceCtx): {
   const googleConnected = set.has('gmail_oauth')
   return {
     name: site.name,
-    primaryDomain: site.primaryDomain,
+    primaryDomain: useMultisite() ? primaryHostOf(ctx) : site.primaryDomain,
     settings,
     secretsSet: Object.fromEntries(USER_SECRET_NAMES.map((n) => [n, set.has(n)])),
     mail: {
@@ -42,6 +44,9 @@ export function getSettings(ctx: ServiceCtx): {
 
 export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: SettingsPatch) {
   if (!can(actor, 'settings.manage')) throw forbidden()
+  if (useMultisite() && patch.primaryDomain !== undefined) {
+    throw new AppError('invalid_state', "Set this site's address on the Domains screen.")
+  }
   if (demoMode()) {
     if (patch.primaryDomain !== undefined) throw new AppError('forbidden', 'The demo cannot change the public hostname.')
     if (patch.seo && ('allowIndexing' in patch.seo || 'robotsTxt' in patch.seo)) throw new AppError('forbidden', 'The demo cannot change indexing.')

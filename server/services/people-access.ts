@@ -4,7 +4,7 @@ import type Database from 'better-sqlite3'
 import type { Role } from '../../shared/roles'
 import type { ServiceCtx } from './context'
 import { installOf } from './install-db'
-import { syncInstallFromSite } from './multisite/phase1'
+import { importClassicSite } from './multisite/phase1'
 
 type UserStatus = 'invited' | 'active' | 'deactivated'
 const MEMBERSHIP_STATUS: Record<UserStatus, 'invited' | 'active' | 'removed'> = { invited: 'invited', active: 'active', deactivated: 'removed' }
@@ -16,7 +16,7 @@ function sqliteOf(ctx: ServiceCtx): Database.Database {
 /** The first write on a site file that install.db has not met yet: record the site (and any person it has never seen). */
 function ensureInstallSite(ctx: ServiceCtx, install: Database.Database): void {
   if (install.prepare('SELECT 1 FROM sites WHERE id = ?').get(ctx.siteId)) return
-  syncInstallFromSite(sqliteOf(ctx), install, { skipSessions: true, now: ctx.now })
+  importClassicSite(sqliteOf(ctx), install, { skipSessions: true, now: ctx.now })
 }
 
 /** Write a person's role, operator flag and/or membership status on this site to install.db. */

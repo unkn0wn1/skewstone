@@ -41,8 +41,8 @@ onMounted(() => {
         <FwbInput v-model="name" label="Site name" />
       </div>
       <div class="mb-4">
-        <FwbInput v-model="primaryDomain" label="Primary domain" placeholder="example.org" :disabled="!!demoStatus?.demo" />
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ demoStatus?.demo ? 'The public demo cannot change its hostname.' : "Just the domain, without https://. Leave blank if it isn't set yet." }}</p>
+        <FwbInput v-model="primaryDomain" label="Primary domain" placeholder="Not set yet" disabled />
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ demoStatus?.demo ? 'The public demo cannot change its hostname.' : "Set this site's address on the Domains screen." }}</p>
       </div>
       <div class="mb-4">
         <FwbInput v-model="titlePattern" label="Page title pattern" />

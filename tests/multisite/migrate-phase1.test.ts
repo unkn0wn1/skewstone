@@ -10,7 +10,7 @@ import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { checkLogin, getSessionUser } from '../../server/services/auth'
 import { getPage } from '../../server/services/pages'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
-import { normaliseHostname, openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { normaliseHostname, openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { PASSWORD, singleSiteFixture, tableHashes, type SiteFixture } from './fixture'
 
 const open: SiteFixture[] = []
@@ -43,7 +43,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('copies every person into identities with the same id, a lowercase email and the password hash', () => {
     const f = fixture()
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     const ids = rows(db, 'SELECT * FROM identities ORDER BY email')
     expect(ids.map((i) => i.email)).toEqual(['asha@example.org', 'kate@example.org', 'new@example.org', 'noc@host.example', 'old@example.org', 'spencer@example.org'])
     expect(f.handle.sqlite.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'password_hash'").get()).toBeUndefined()
@@ -62,7 +62,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('gives each person a membership with their role on site #1; an operator-only account is a platform operator with no membership', () => {
     const f = fixture()
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     const m = Object.fromEntries(rows(db, 'SELECT identity_id AS id, site_id AS site, role, status FROM memberships').map((r) => [r.id, r]))
     expect(m[f.people.admin.id]).toMatchObject({ site: f.ctx.siteId, role: 'admin', status: 'active' })
     expect(m[f.people.designer.id]).toMatchObject({ role: 'designer', status: 'active' })
@@ -76,7 +76,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('records the site as site #1 on its legacy storage, with its primary domain as the active primary domain', () => {
     const f = fixture({ primaryDomain: 'Riverside.Example.ORG.' })
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(rows(db, 'SELECT id, slug, name, status, storage_ref, primary_host FROM sites')).toEqual([
       { id: f.ctx.siteId, slug: 'riverside-community-pantry', name: 'Riverside Community Pantry', status: 'active', storage_ref: 'legacy', primary_host: 'riverside.example.org' },
     ])
@@ -88,7 +88,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('a site with no primary domain gets no domain row', () => {
     const f = fixture({ primaryDomain: null })
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(rows(db, 'SELECT * FROM domains')).toEqual([])
     expect(rows(db, 'SELECT primary_host FROM sites')[0]!.primary_host).toBeNull()
   })
@@ -96,7 +96,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('keeps the install session and the open invite, and the site file has neither table', () => {
     const f = fixture()
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(f.handle.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sessions', 'auth_tokens')").all()).toEqual([])
     expect(rows(db, 'SELECT identity_id FROM sessions').map((r) => r.identity_id)).toContain(f.people.designer.id)
     const tokens = rows(db, 'SELECT identity_id, site_id, purpose FROM auth_tokens')
@@ -107,8 +107,8 @@ describe('phase 1: install.db from a single-site database', () => {
     const f = fixture()
     const before = tableHashes(f.handle.sqlite)
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(tableHashes(f.handle.sqlite)).toEqual(before)
   })
 
@@ -117,7 +117,7 @@ describe('phase 1: install.db from a single-site database', () => {
     const ro = new Database(f.path, { readonly: true, fileMustExist: true })
     try {
       const db = install(f)
-      expect(syncInstallFromSite(ro, db, { now: NOW }).siteId).toBe(f.ctx.siteId)
+      expect(importClassicSite(ro, db, { now: NOW }).siteId).toBe(f.ctx.siteId)
     } finally {
       ro.close()
     }
@@ -126,10 +126,10 @@ describe('phase 1: install.db from a single-site database', () => {
   it('running it again changes nothing', () => {
     const f = fixture()
     const db = install(f)
-    const first = syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    const first = importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(first.changed).toMatchObject({ identities: 0, memberships: 0 })
     const after = tableHashes(db)
-    const second = syncInstallFromSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
+    const second = importClassicSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
     expect(Object.values(second.changed).every((n) => n === 0)).toBe(true)
     expect(tableHashes(db)).toEqual(after)
     // Opening install.db again does not re-run its migrations either.
@@ -141,17 +141,17 @@ describe('phase 1: install.db from a single-site database', () => {
   it('on later runs keeps install.db as the authority for access, and does not drop sessions the site file lacks', () => {
     const f = fixture()
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     // install.db is the authority: a change there stays put when the site is copied again.
     db.prepare("UPDATE memberships SET role = 'admin' WHERE identity_id = ?").run(f.people.designer.id)
-    const r = syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    const r = importClassicSite(f.handle.sqlite, db, { now: NOW })
     expect(r.changed.memberships).toBe(0)
     expect(rows(db, 'SELECT role FROM memberships WHERE identity_id = ?', f.people.designer.id)[0]!.role).toBe('admin')
     // The site file has no sessions to delete, and a later sync must not drop the install sessions.
     const before = rows(db, 'SELECT id FROM sessions ORDER BY id')
     expect(before.length).toBeGreaterThan(0)
     f.handle.sqlite.prepare('INSERT INTO __migrations (name, applied_at) VALUES (?, ?)').run('9999_later.sql', '2026-12-03T00:00:00Z')
-    const later = syncInstallFromSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
+    const later = importClassicSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
     expect(later.changed.sessions).toBe(0)
     expect(rows(db, 'SELECT id FROM sessions ORDER BY id')).toEqual(before)
     expect(rows(db, 'SELECT schema_version, migrated_at FROM schema_versions')).toEqual([{ schema_version: '9999_later.sql', migrated_at: '2026-12-03T10:00:00.000Z' }])
@@ -160,7 +160,7 @@ describe('phase 1: install.db from a single-site database', () => {
   it('the old single-site code path still opens the migrated database and works', () => {
     const f = fixture()
     const db = install(f)
-    syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
+    importClassicSite(f.handle.sqlite, db, { now: NOW })
     f.handle.sqlite.close()
     const reopened = openDb(f.path, loadMigrationsFromDir())
     f.handle = reopened

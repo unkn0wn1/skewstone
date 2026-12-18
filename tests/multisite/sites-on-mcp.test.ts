@@ -11,7 +11,7 @@ import { guiPrincipal, invoke, OPERATIONS } from '../../server/services/agent/op
 import { tokenById } from '../../server/services/agent/token-store'
 import { authenticateAgent, createAgentToken, tokenSiteScope } from '../../server/services/agent/tokens'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { addMember, provisionSite } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
 import { SitePool } from '../../server/services/site-pool'
@@ -32,10 +32,10 @@ let host: ActingAs
 
 beforeEach(() => {
   f = singleSiteFixture()
-  syncInstallFromSite(f.handle.sqlite, f.install)
+  importClassicSite(f.handle.sqlite, f.install)
   const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media'), releases: join(f.dir, 'releases'), current: join(f.dir, 'current') } as never, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, legacy: () => legacy })
-  setMultisite({ install: f.install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: null })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, opened: () => legacy })
+  setMultisite({ install: f.install, pool, dataRoot: f.dir, rootDomain: null })
   // Kate: publisher on site #1 (A), admin on Harbour (B), nothing on Canal. The host is the platform operator.
   const b = provisionSite(f.install, pool, f.dir, { name: 'Harbour', slug: 'harbour', adminIdentityId: f.people.host.id })
   provisionSite(f.install, pool, f.dir, { name: 'Canal', slug: 'canal', adminIdentityId: f.people.host.id })
@@ -136,8 +136,8 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
     expect(await code(() => callOperation(A, agent, 'create_site', { name: 'Lighthouse', reason: REASON }))).toBe('rule_denied')
   })
 
-  it('the change screen names the site, except on site #1', () => {
-    expect(changeScreenPath(A, 'chg_1')).toBe('/settings/agents/changes/chg_1')
+  it('the change screen names every site once the install has more than one', () => {
+    expect(changeScreenPath(A, 'chg_1')).toBe('/s/riverside-community-pantry/settings/agents/changes/chg_1')
     expect(changeScreenPath(B, 'chg_1')).toBe('/s/harbour/settings/agents/changes/chg_1')
   })
 })

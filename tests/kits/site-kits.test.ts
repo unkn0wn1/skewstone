@@ -13,7 +13,7 @@ import { provisionFromKit } from '../../server/services/multisite/site-templates
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { brandContrastChecks, validateBrandDoc } from '../../shared/brand'
 import { createDefaultRegistry, type BlockRegistry } from '../../shared/blocks/registry'
 import { STYLE_MAX_BYTES } from '../../shared/css/limits'
@@ -322,9 +322,9 @@ describe('ported kits publish the same pages', () => {
   beforeEach(() => {
     target = singleSiteFixture()
     install = target.install
-    syncInstallFromSite(target.handle.sqlite, install)
+    importClassicSite(target.handle.sqlite, install)
     const legacy = new SiteRuntime(target.ctx.siteId, { root: target.dir, db: target.path, media: join(target.dir, 'media') }, target.handle, createDefaultRegistry())
-    pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
+    pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
   })
 
   afterEach(() => {

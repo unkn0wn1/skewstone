@@ -1,7 +1,7 @@
 // The Domains screen (multisite stage 8, manual mode): a site's addresses, the DNS records for a new one, and the
 // changes people may make. Site admins add, remove and choose the primary; only a platform operator puts an address
-// live (confirm) or marks it failed, because a live address changes the install-wide edge. Site #1's address is still
-// set in Settings → General (install.db mirrors it), so it is read-only here. Every change syncs the edge config.
+// live (confirm) or marks it failed, because a live address changes the install-wide edge. Every site uses this
+// screen. Settings → General shows the primary host and does not change it. Every change syncs the edge config.
 import { can } from '../../../shared/roles'
 import type { ActingAs, ServiceCtx } from '../context'
 import { audit } from '../audit'
@@ -19,10 +19,6 @@ function multisite(): Multisite {
 
 function requireAdmin(actor: ActingAs) {
   if (!can(actor, 'settings.manage')) throw forbidden('Only a site admin can manage domains.')
-}
-
-function requireEditable(ms: Multisite, ctx: ServiceCtx) {
-  if (ctx.siteId === ms.legacySiteId) throw new AppError('invalid_state', 'This site\'s address is set in Settings → General.')
 }
 
 function view(ms: Multisite, siteId: string, row: DomainRow) {
@@ -45,7 +41,7 @@ export function listSiteDomains(ctx: ServiceCtx, actor: ActingAs) {
   const ms = multisite()
   return {
     provider: domainProvider().name,
-    editable: ctx.siteId !== ms.legacySiteId,
+    editable: true,
     operatorConfirms: domainProvider().operatorConfirms,
     domains: listDomains(ms.install, ctx.siteId).map((d) => view(ms, ctx.siteId, d)),
   }
@@ -56,7 +52,6 @@ type Change = 'add' | 'confirm' | 'fail' | 'primary' | 'remove'
 export function changeSiteDomain(ctx: ServiceCtx, actor: ActingAs, change: Change, input: { id?: string; hostname?: string; reason?: string }) {
   requireAdmin(actor)
   const ms = multisite()
-  requireEditable(ms, ctx)
   if ((change === 'confirm' || change === 'fail') && !can(actor, 'domain.confirm')) throw forbidden('Only a platform operator can put an address live or mark it failed.')
   let row: DomainRow | null = null
   if (change === 'add') row = addCustomDomain(ms.install, ctx.siteId, input.hostname ?? '', { rootDomain: ms.rootDomain })

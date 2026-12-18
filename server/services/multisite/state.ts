@@ -8,7 +8,6 @@ export interface Multisite {
   install: Database.Database
   pool: SitePool
   dataRoot: string
-  legacySiteId: string
   /** The built-in root for `<slug>.<root>` addresses (SITEBUILDER_SITES_ROOT_DOMAIN), if any. */
   rootDomain: string | null
 }

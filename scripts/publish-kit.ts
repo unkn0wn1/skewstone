@@ -12,7 +12,7 @@ import type { ActingAs, ServiceCtx } from '../server/services/context'
 import { assertCurrentLink } from '../server/services/demo-sandbox'
 import { linkInstall } from '../server/services/install-db'
 import { applyKit } from '../server/services/kits/apply'
-import { openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
 import { setMultisite } from '../server/services/multisite/state'
 import { createSite } from '../server/services/site'
 import { SitePool } from '../server/services/site-pool'
@@ -46,9 +46,9 @@ export async function publishKitSnapshot(kit: SiteKit, out: string): Promise<voi
     isOperator: true,
     password: `${kit.key}-kit-publish`,
   })
-  syncInstallFromSite(handle.sqlite, install, { now, skipSessions: true })
-  const pool = new SitePool({ cap: 2, dataRoot: out, migrations: loadMigrationsFromDir, install, legacy: () => null })
-  setMultisite({ install, pool, dataRoot: out, legacySiteId: siteId, rootDomain: 'skewstone.example' })
+  importClassicSite(handle.sqlite, install, { now, skipSessions: true })
+  const pool = new SitePool({ cap: 2, dataRoot: out, migrations: loadMigrationsFromDir, install, opened: () => null })
+  setMultisite({ install, pool, dataRoot: out, rootDomain: 'skewstone.example' })
   const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
   try {
     await applyKit(kit, ctx, actor, { mediaDir, siteRoot })

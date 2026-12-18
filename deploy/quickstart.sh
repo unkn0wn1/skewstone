@@ -110,8 +110,15 @@ for _ in $(seq 1 90); do
   "${COMPOSE[@]}" exec -T builder node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null && break
   sleep 2
 done
-# First admin. Prints a one-off password the first time; does nothing once someone exists.
+# First admin and the first site, under sites/<id>/. Prints a one-off password the first time.
 "${COMPOSE[@]}" exec -T builder node --import tsx scripts/seed.ts
+# The site and its public include are written after the process started, so start again to serve them.
+"${COMPOSE[@]}" restart builder
+echo "Waiting for the builder..."
+for _ in $(seq 1 90); do
+  "${COMPOSE[@]}" exec -T builder node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null && break
+  sleep 2
+done
 echo
 echo "Done. Sign in at https://$BUILDER and turn on two-factor sign-in on Your account."
 echo "Your public site will be at https://$SITE after the first publish."

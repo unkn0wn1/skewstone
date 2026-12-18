@@ -10,7 +10,7 @@ import { tokenById } from '../../server/services/agent/token-store'
 import { authenticateAgent, createAgentToken, listAgentTokens, revokeAgentToken, updateAgentToken } from '../../server/services/agent/tokens'
 import { regenerateAgentToken } from '../../server/services/agent/user-tokens'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { addMember, provisionSite, removeMember } from '../../server/services/multisite/sites'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -33,9 +33,9 @@ let spencer: ActingAs
 
 beforeEach(() => {
   f = singleSiteFixture()
-  syncInstallFromSite(f.handle.sqlite, f.install)
+  importClassicSite(f.handle.sqlite, f.install)
   const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media'), releases: join(f.dir, 'releases'), current: join(f.dir, 'current') } as never, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, legacy: () => legacy })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, opened: () => legacy })
   // Kate: publisher on site #1 (A), admin on B, nothing on C. The host is the platform operator. Spencer: admin on A only.
   const b = provisionSite(f.install, pool, f.dir, { name: 'Harbour', slug: 'harbour', adminIdentityId: f.people.host.id })
   const c = provisionSite(f.install, pool, f.dir, { name: 'Canal', slug: 'canal', adminIdentityId: f.people.host.id })

@@ -9,6 +9,9 @@ import { createPublishHandler, currentRelease, rollbackSite } from '../server/se
 import { publishPage } from '../server/services/publish-now'
 import { queueUpgradeRerender, queueUpgradeRerendersOnStart } from '../server/services/upgrade-rerender'
 import { queueUpgradeRerendersFromProcess } from '../server/services/worker-handlers'
+import { setMultisite } from '../server/services/multisite/state'
+import { SitePool } from '../server/services/site-pool'
+import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { readLastPublishedAt } from '../server/repos/install-sites'
 import type { ServiceCtx } from '../server/services/context'
 import { setup } from './helpers'
@@ -22,6 +25,7 @@ const handlers = {
 }
 
 afterEach(() => {
+  setMultisite(null)
   vi.unstubAllEnvs()
 })
 
@@ -141,6 +145,17 @@ describe('re-render after an upgrade', () => {
     s.ctx.db.update(jobs).set({ state: 'failed' }).where(eq(jobs.id, upgradeJobs(s.ctx)[0]!.id)).run()
     expect(queueUpgradeRerender(s.ctx, '9.9.9')).toBe(true)
     expect(upgradeJobs(s.ctx).filter((job) => job.state === 'queued')).toHaveLength(1)
+  })
+
+  it('queues the only site when that site is v2', async () => {
+    const s = setup()
+    await publishStandard(s, 'Winter appeal')
+    setRenderedWith(s.ctx, '0.1.0')
+    s.install.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(s.ctx.siteId)
+    const pool = new SitePool({ cap: 2, dataRoot: s.ctx.paths?.root ?? '.data', migrations: loadMigrationsFromDir, install: s.install, opened: () => s.runtime })
+    setMultisite({ install: s.install, pool, dataRoot: s.ctx.paths?.root ?? '.data', rootDomain: null })
+    expect(queueUpgradeRerendersFromProcess()).toBe(1)
+    expect(upgradeJobs(s.ctx)).toHaveLength(1)
   })
 
   it('skips the public demo', async () => {

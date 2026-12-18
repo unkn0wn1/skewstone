@@ -1,7 +1,7 @@
-// Multisite stage 6 (ADR 0025, ADR 0021 "SiteRuntime"): an LRU pool of open site runtimes with a cap. Site #1 is not
-// pooled, before or after it moves: it is the process default runtime. A site with queued jobs is pinned (never evicted)
-// so the worker can drain it. Opening a site runs its migrations, like the legacy file at boot.
-import { mkdirSync } from 'node:fs'
+// Multisite stage 6 (ADR 0025, ADR 0021 "SiteRuntime"): an LRU pool of open site runtimes with a cap. Every site is
+// opened from sites/<id>/, including the one that used to be the process file. A site with queued jobs is pinned
+// (never evicted) so the worker can drain it. Opening a site runs its migrations.
+import { existsSync, mkdirSync } from 'node:fs'
 import type Database from 'better-sqlite3'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { openDb } from '../db/client'
@@ -23,8 +23,8 @@ export class SitePool {
       migrations: () => MigrationFile[]
       /** The install.db that owns these sites; linked to each opened site (installOf). */
       install?: Database.Database
-      /** The legacy site's runtime (site #1), returned for `storage_ref = legacy`. */
-      legacy: () => SiteRuntime | null
+      /** A runtime this process already has open. Returned for that site id so the file is not opened twice. */
+      opened?: () => SiteRuntime | null
       /** True when the site has queued jobs; such a site is never evicted. */
       hasPendingJobs?: (rt: SiteRuntime) => boolean
     },
@@ -32,10 +32,13 @@ export class SitePool {
 
   /** The runtime for a site row, opening (and migrating) it on first use. */
   get(site: PoolSite): SiteRuntime {
-    // Site #1 stays the process default after it moves to v2. A second connection would keep its own plugin registry.
-    const current = this.opts.legacy()
+    // The process may already hold the moved site. A second connection would keep its own plugin registry.
+    const current = this.opts.opened?.() ?? null
     if (current && current.siteId === site.id) return current
-    if (site.storageRef === 'legacy') throw new AppError('not_found', 'That site was not found.')
+    // A classic row has no v2 file until the move copies it. Do not create an empty database in its place.
+    if (site.storageRef === 'legacy' && !existsSync(v2SitePaths(this.opts.dataRoot, site.id).db)) {
+      throw new AppError('not_found', 'That site was not found.')
+    }
     const existing = this.open.get(site.id)
     if (existing) {
       this.open.delete(site.id)

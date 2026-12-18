@@ -115,7 +115,6 @@ describe('useGeneralSettings', () => {
       method: 'PATCH',
       body: {
         name: 'North Wind',
-        primaryDomain: 'example.org',
         titlePattern: '{page} - {site}',
         choices: { maxVideoMb: 40, maxDocumentMb: 15 },
       },
@@ -133,7 +132,6 @@ describe('useGeneralSettings', () => {
       method: 'PATCH',
       body: {
         name: 'North Wind',
-        primaryDomain: null,
         titlePattern: '{page} | {site}',
         choices: { maxVideoMb: 40, maxDocumentMb: 15 },
       },
@@ -142,9 +140,8 @@ describe('useGeneralSettings', () => {
     expect(screen.saving.value).toBe(false)
   })
 
-  it('leaves the domain out while the site is a demo, and sends it once the site is not', async () => {
-    let demo = true
-    const screen = useGeneralSettings(() => demo)
+  it('does not send the domain; the Domains screen owns the address', async () => {
+    const screen = useGeneralSettings(() => false)
     screen.name.value = 'North'
     screen.primaryDomain.value = 'docs.example'
     screen.titlePattern.value = '{page} | {site}'
@@ -156,20 +153,6 @@ describe('useGeneralSettings', () => {
       method: 'PATCH',
       body: {
         name: 'North',
-        titlePattern: '{page} | {site}',
-        choices: { maxVideoMb: 50, maxDocumentMb: 25 },
-      },
-    })
-
-    demo = false
-    screen.primaryDomain.value = '  Docs.Example  '
-    apiMock.mockResolvedValueOnce({ rebuilding: false })
-    await screen.save()
-    expect(apiMock).toHaveBeenLastCalledWith('/settings', {
-      method: 'PATCH',
-      body: {
-        name: 'North',
-        primaryDomain: 'docs.example',
         titlePattern: '{page} | {site}',
         choices: { maxVideoMb: 50, maxDocumentMb: 25 },
       },
@@ -188,7 +171,6 @@ describe('useGeneralSettings', () => {
       method: 'PATCH',
       body: {
         name: 'North',
-        primaryDomain: 'docs.example',
         titlePattern: '{page} | {site}',
         choices: { maxVideoMb: VIDEO_MB_DEFAULT, maxDocumentMb: DOCUMENT_MB_DEFAULT },
       },

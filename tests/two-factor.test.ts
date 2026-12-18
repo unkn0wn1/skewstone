@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../server/services/errors'
-import { syncInstallFromSite } from '../server/services/multisite/phase1'
+import { importClassicSite } from '../server/services/multisite/phase1'
 import { setMultisite } from '../server/services/multisite/state'
 import type { SitePool } from '../server/services/site-pool'
 import { findPerson } from '../server/services/sign-in'
@@ -53,7 +53,6 @@ describe('two-factor sign-in', () => {
       install: s.install,
       pool: { closeAll() {} } as SitePool,
       dataRoot: '.data',
-      legacySiteId: s.ctx.siteId,
       rootDomain: null,
     })
     const before = s.install.prepare('SELECT last_login_at FROM identities WHERE id = ?').get(s.editor.id) as { last_login_at: string | null }
@@ -80,7 +79,7 @@ describe('two-factor sign-in', () => {
     enable(s, s.editor.id)
     const kept = identityTotp(s, s.editor.id)
     expect(kept).toBeTruthy()
-    syncInstallFromSite(s.sqlite, s.install, { now: s.clock.now })
+    importClassicSite(s.sqlite, s.install, { now: s.clock.now })
     expect(identityTotp(s, s.editor.id)).toBe(kept)
   })
 

@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { auditEvents } from '../../server/db/schema'
 import { authenticateAgent, createAgentToken } from '../../server/services/agent/tokens'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { principalOnSite, resolveActor } from '../../server/services/multisite/principal'
 import { inviteUser, updateUser } from '../../server/services/users'
 import { can, canOnSite, ROLES } from '../../shared/roles'
@@ -23,7 +23,7 @@ function world() {
   // The install.db setup() links to the site (people's access is written there).
   const install = w.install
   installs.push(install)
-  syncInstallFromSite(w.sqlite, install)
+  importClassicSite(w.sqlite, install)
   install.prepare(`INSERT INTO sites (id, slug, name, status, storage_ref, created_at) VALUES (?, 'bravo', 'Bravo', 'active', 'v2', '2026-12-03T00:00:00Z')`).run(B)
   const member = (identity: string, site: string, role: string, status = 'active') =>
     install.prepare(`INSERT OR REPLACE INTO memberships (identity_id, site_id, role, status, created_at) VALUES (?, ?, ?, ?, '2026-12-03T00:00:00Z')`).run(identity, site, role, status)

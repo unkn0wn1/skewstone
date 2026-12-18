@@ -192,7 +192,7 @@ describe('demo agent door', () => {
     // The token dies with the sandbox.
     expect((await a.req('POST', '/api/v1/demo/reset', {})).status).toBe(200)
     expect((await mcpCall(door.baseUrl, secret, 'tools/list')).status).toBe(401)
-    const sandboxes = readdirSync(join(root, 'sandboxes')).filter((id) => existsSync(join(root, 'sandboxes', id, 'sitebuilder.db')))
+    const sandboxes = readdirSync(join(root, 'sandboxes')).filter((id) => existsSync(join(root, 'sandboxes', id, 'install.db')))
     expect(sandboxes).toContain(b.sandbox)
   })
 })

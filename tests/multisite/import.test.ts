@@ -13,7 +13,7 @@ import { getSecret, setSecret } from '../../server/services/auth'
 import { importSite } from '../../server/services/multisite/import'
 import { checkInstallLogin } from '../../server/services/multisite/install-sessions'
 import { linkInstall } from '../../server/services/install-db'
-import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { principalOnSite } from '../../server/services/multisite/principal'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -31,9 +31,9 @@ beforeEach(() => {
   target = singleSiteFixture()
   source = singleSiteFixture({ primaryDomain: 'skewstone.example' })
   install = target.install
-  syncInstallFromSite(target.handle.sqlite, install)
+  importClassicSite(target.handle.sqlite, install)
   const legacy = new SiteRuntime(target.ctx.siteId, { root: target.dir, db: target.path, media: join(target.dir, 'media') }, target.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
+  pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
 })
 
 afterEach(() => {

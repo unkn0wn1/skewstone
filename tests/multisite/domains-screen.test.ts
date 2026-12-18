@@ -6,7 +6,7 @@ import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { changeSiteDomain, listSiteDomains } from '../../server/services/multisite/domain-admin'
 import { manualProvider } from '../../server/services/multisite/domain-provider'
 import { linkInstall } from '../../server/services/install-db'
-import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { provisionSite } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
 import { SitePool } from '../../server/services/site-pool'
@@ -21,10 +21,10 @@ let pool: SitePool
 beforeEach(() => {
   f = singleSiteFixture()
   install = f.install
-  syncInstallFromSite(f.handle.sqlite, install)
+  importClassicSite(f.handle.sqlite, install)
   const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media') }, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
-  setMultisite({ install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: 'skewstone.com' })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
+  setMultisite({ install, pool, dataRoot: f.dir, rootDomain: 'skewstone.com' })
 })
 afterEach(() => {
   setMultisite(null)
@@ -88,10 +88,11 @@ describe('domains screen (manual mode)', () => {
     }
   })
 
-  it('site #1 is read-only here, and addresses under the built-in root are refused', () => {
+  it('every site is editable here, and addresses under the built-in root are refused', () => {
     const b = siteB()
-    expect(listSiteDomains(f.ctx, admin).editable).toBe(false)
-    expect(() => changeSiteDomain(f.ctx, admin, 'add', { hostname: 'x.example' })).toThrow(/General/)
+    expect(listSiteDomains(f.ctx, admin).editable).toBe(true)
+    expect(listSiteDomains(b, admin).editable).toBe(true)
+    expect(changeSiteDomain(f.ctx, admin, 'add', { hostname: 'x.example' }).domains.some((d) => d.hostname === 'x.example')).toBe(true)
     expect(() => changeSiteDomain(b, admin, 'add', { hostname: 'other.skewstone.com' })).toThrow(/built-in/)
     // Same can() as a person: the agent flag does not add a second ban (ADR 0005).
     expect(changeSiteDomain(b, { ...admin, agent: { tokenId: 't', tokenName: 'n' } }, 'add', { hostname: 'y.example' }).domains.some((d) => d.hostname === 'y.example')).toBe(true)

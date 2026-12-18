@@ -13,7 +13,8 @@ import { useMultisite, type Multisite } from './multisite/state'
 import { activeSites } from './site-pool'
 import type { SiteRuntime } from './site-runtime'
 import { mediaDir, siteRoot, tryDefaultRuntime } from '../utils/state'
-import { appVersion, backupScope } from '../utils/backup-scope'
+import { appVersion } from '../utils/backup-scope'
+import { ensureBackupScheduled } from './backup'
 import { runningAppVersion } from './app-version'
 import { demoMode } from './demo-mode'
 import { queueUpgradeRerendersOnStart } from './upgrade-rerender'
@@ -39,8 +40,8 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
   media_renditions: createMediaRenditionsHandler(media()),
   run_checks: skipped('Rendered-page checks'),
   render_preview: skipped('Preview rendering'),
-  // Install-wide: runs on site #1 only; on other sites a stray backup job is a no-op.
-  backup: createBackupHandler({ legacy: () => backupScope()?.legacy ?? null, dataRoot: () => backupScope()?.dataRoot ?? '', appVersion }),
+  // Install-wide. The handler runs the copy from the backup home site and skips a stray job on any other site.
+  backup: createBackupHandler({ dataRoot: () => useMultisite()?.dataRoot ?? '', appVersion }),
   bin_cleanup: skipped('Bin clean-up'),
   }
 }
@@ -52,12 +53,10 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
  */
 export function queueUpgradeRerendersFromProcess(): number {
   if (demoMode()) return 0
-  const runtime = tryDefaultRuntime()
   const ms = useMultisite()
   const others: ServiceCtx[] = []
   if (ms) {
     for (const site of activeSites(ms.install)) {
-      if (runtime && site.id === runtime.siteId) continue
       try {
         others.push(ms.pool.get(site).ctx())
       } catch (error) {
@@ -65,21 +64,36 @@ export function queueUpgradeRerendersFromProcess(): number {
       }
     }
   }
-  return queueUpgradeRerendersOnStart({ version: runningAppVersion(), legacy: runtime?.ctx() ?? null, others })
+  const runtime = tryDefaultRuntime()
+  const legacy = runtime && !others.some((ctx) => ctx.siteId === runtime.siteId) ? runtime.ctx() : null
+  return queueUpgradeRerendersOnStart({ version: runningAppVersion(), legacy, others })
 }
 
-/** Run queued jobs for every active v2 site. Exported for tests. */
+/**
+ * Run queued jobs for every active site, including the one that used to be site #1.
+ * The daily backup is queued once, on the backup home, before the sites are drained.
+ */
 export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandlers>, lanes?: Lane[]): Promise<void> {
+  const opened: ServiceCtx[] = []
+  const runtimes = new Map<string, ReturnType<Multisite['pool']['get']>>()
   for (const site of activeSites(ms.install)) {
-    if (site.storageRef === 'legacy') continue
     try {
       const rt = ms.pool.get(site)
-      let h = cache.get(site.id)
-      if (!h) cache.set(site.id, (h = buildHandlers(rt)))
-      const ctx = rt.ctx()
-      while (await runJobsOnce(ctx, h, lanes)) {}
+      runtimes.set(site.id, rt)
+      opened.push(rt.ctx())
     } catch (error) {
       console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: site.id, error: String(error) }))
+    }
+  }
+  if (opened[0]) ensureBackupScheduled(opened[0], opened[0].now(), opened.slice(1))
+  for (const ctx of opened) {
+    try {
+      const rt = runtimes.get(ctx.siteId)
+      let h = cache.get(ctx.siteId)
+      if (!h) cache.set(ctx.siteId, (h = buildHandlers(rt)))
+      while (await runJobsOnce(ctx, h, lanes)) {}
+    } catch (error) {
+      console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: ctx.siteId, error: String(error) }))
     }
   }
 }

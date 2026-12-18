@@ -5,18 +5,17 @@ import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openSiteWithInstall } from '../../server/services/install-db'
+import { hashPassword } from '../../server/services/auth'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import { createUser } from '../../server/services/auth'
 import { ensureSandboxMultisite } from '../../server/services/demo-multisite'
 import { closeDemoSandboxes, openOrMint, runInSandbox, writeGoldenChecksum, type Sandbox } from '../../server/services/demo-sandbox'
 import { openInstallDb } from '../../server/services/multisite/phase1'
 import { principalOnSite } from '../../server/services/multisite/principal'
 import { provisionSite, sitesFor } from '../../server/services/multisite/sites'
-import { useMultisite } from '../../server/services/multisite/state'
-import { createSite } from '../../server/services/site'
+import { setMultisite, useMultisite } from '../../server/services/multisite/state'
+import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
-import { createDefaultRegistry } from '../../shared/blocks/registry'
+import { newId } from '../../shared/ids'
 
 const roots: string[] = []
 afterEach(() => {
@@ -32,25 +31,28 @@ function multisiteGolden(): { root: string; userId: string } {
   const root = join(tmpdir(), `sb-demo-ms-${Date.now()}-${Math.random().toString(16).slice(2)}`)
   roots.push(root)
   const golden = join(root, 'golden')
-  mkdirSync(join(golden, 'media'), { recursive: true })
-  mkdirSync(join(golden, 'site', 'releases', 'rel1'), { recursive: true })
-  writeFileSync(join(golden, 'site', 'releases', 'rel1', 'index.html'), '<title>Riverside</title>\n')
-  symlinkSync(join('releases', 'rel1'), join(golden, 'site', 'current'))
-  const handle = openSiteWithInstall(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
-  const registry = createDefaultRegistry()
-  const siteId = createSite({ db: handle.db, registry, now: () => new Date() }, { name: 'Riverside' })
-  const { user } = createUser({ db: handle.db, siteId, registry, now: () => new Date() }, { email: 'demo@example.org', name: 'Demo', role: 'admin', isOperator: true, password: 'a-long-test-password' })
-  const install = handle.install
-  const pool = new SitePool({ cap: 4, dataRoot: golden, migrations: loadMigrationsFromDir, install, legacy: () => null })
-  provisionSite(install, pool, golden, { name: 'Lumenvale Group', slug: 'lumenvale', adminIdentityId: user.id, rootDomain: 'skewstone.com' })
+  mkdirSync(golden, { recursive: true })
+  const now = () => new Date()
+  const install = openInstallDb(join(golden, 'install.db'))
+  const userId = newId('user', now().getTime())
+  install.prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, 'Demo', ?, 'active', 1, ?, NULL)").run(userId, 'demo@example.org', hashPassword('a-long-test-password'), now().toISOString())
+  const pool = new SitePool({ cap: 4, dataRoot: golden, migrations: loadMigrationsFromDir, install, opened: () => null })
+  setMultisite({ install, pool, dataRoot: golden, rootDomain: 'skewstone.com' })
+  const first = provisionSite(install, pool, golden, { name: 'Riverside', slug: 'riverside', adminIdentityId: userId, rootDomain: 'skewstone.com' }, { now })
+  provisionSite(install, pool, golden, { name: 'Lumenvale Group', slug: 'lumenvale', adminIdentityId: userId, rootDomain: 'skewstone.com' }, { now })
+  for (const id of [first.siteId, ...((install.prepare("SELECT id FROM sites WHERE slug = 'lumenvale'").pluck().all() as string[]) )]) {
+    const rootDir = v2SitePaths(golden, id).root
+    mkdirSync(join(rootDir, 'releases', 'rel1'), { recursive: true })
+    writeFileSync(join(rootDir, 'releases', 'rel1', 'index.html'), '<title>Site</title>\n')
+    symlinkSync(join('releases', 'rel1'), join(rootDir, 'current'))
+  }
   pool.closeAll()
   install.pragma('wal_checkpoint(TRUNCATE)')
   install.close()
-  handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  handle.sqlite.close()
+  setMultisite(null)
   writeGoldenChecksum(golden)
   vi.stubEnv('SITEBUILDER_DEMO_ROOT', root)
-  return { root, userId: user.id }
+  return { root, userId }
 }
 
 function slugsIn(sandbox: Sandbox, userId: string): string[] {
@@ -69,7 +71,8 @@ describe('whole-install demo sandboxes', () => {
     const sandbox = minted.sandbox
     const ms = ensureSandboxMultisite(sandbox)!
     expect(ms.dataRoot).toBe(sandbox.root)
-    expect(ms.legacySiteId).toBe(sandbox.siteId)
+    expect(sandbox.siteId).toBeTruthy()
+    expect(existsSync(join(sandbox.root, 'sitebuilder.db'))).toBe(false)
     expect(slugsIn(sandbox, userId).sort()).toEqual(['lumenvale', 'riverside'])
     for (const site of ms.install.prepare('SELECT id FROM sites').all() as { id: string }[]) expect(principalOnSite(ms.install, userId, site.id)?.isOperator).toBe(true)
     // Outside a sandbox there is no process-wide install on the demo.
@@ -92,15 +95,11 @@ describe('whole-install demo sandboxes', () => {
     expect(existsSync(join(a.sandbox.root, 'sites'))).toBe(true)
   })
 
-  it('a golden without install.db still comes back as a multisite install once the legacy site is copied', () => {
+  it('a golden with no install.db is not opened, and the copy has no classic site file', () => {
     const { root } = multisiteGolden()
+    expect(existsSync(join(root, 'golden', 'sitebuilder.db'))).toBe(false)
     rmSync(join(root, 'golden', 'install.db'))
     writeGoldenChecksum(join(root, 'golden'))
-    const minted = openOrMint(null)
-    if (!minted.ok) throw new Error('demo full')
-    const ms = ensureSandboxMultisite(minted.sandbox)
-    expect(ms?.legacySiteId).toBe(minted.sandbox.siteId)
-    expect(existsSync(join(minted.sandbox.root, 'install.db'))).toBe(true)
-    expect(runInSandbox(minted.sandbox, () => useMultisite()?.legacySiteId)).toBe(minted.sandbox.siteId)
+    expect(() => openOrMint(null)).toThrow(/golden snapshot is missing/i)
   })
 })

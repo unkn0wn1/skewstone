@@ -2,11 +2,8 @@
 // found through an index in install.db, secret hash to site id. Like domains, which map a hostname to its site there.
 // The index only picks the site. Whether the link still works is decided by resolvePreviewLink on that site, so revoked
 // and expired links can stay indexed and an undo that revives a link needs no index change.
-import Database from 'better-sqlite3'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { activeSites } from './site-pool'
-import { v2SitePaths } from './multisite/site-paths'
 import { useMultisite, type Multisite } from './multisite/state'
 import type { ServiceCtx } from './context'
 
@@ -26,9 +23,7 @@ export function backfillPreviewLinkSites(ms: Multisite): void {
   const insert = ms.install.prepare('INSERT OR IGNORE INTO preview_link_sites (secret_hash, site_id, link_id) VALUES (?, ?, ?)')
   for (const site of activeSites(ms.install)) {
     try {
-      const rows = site.storageRef === 'legacy'
-        ? legacyLinks(ms)
-        : fileLinks(v2SitePaths(ms.dataRoot, site.id).db)
+      const rows = ms.pool.get(site).handle.sqlite.prepare('SELECT id, secret_hash AS secretHash FROM preview_links').all() as LinkRow[]
       for (const row of rows) insert.run(row.secretHash, site.id, row.id)
     } catch (err) {
       console.error(JSON.stringify({ level: 'error', msg: 'preview link index backfill skipped a site', siteId: site.id, error: err instanceof Error ? err.message : String(err) }))
@@ -38,24 +33,9 @@ export function backfillPreviewLinkSites(ms: Multisite): void {
 
 type LinkRow = { id: string; secretHash: string }
 
-function legacyLinks(ms: Multisite): LinkRow[] {
-  const legacy = ms.pool.get({ id: ms.legacySiteId, slug: '', storageRef: 'legacy', status: 'active' })
-  return legacy.handle.sqlite.prepare('SELECT id, secret_hash AS secretHash FROM preview_links').all() as LinkRow[]
-}
-
-function fileLinks(dbFile: string): LinkRow[] {
-  if (!existsSync(dbFile)) return []
-  const db = new Database(dbFile, { readonly: true, fileMustExist: true })
-  try {
-    return db.prepare('SELECT id, secret_hash AS secretHash FROM preview_links').all() as LinkRow[]
-  } finally {
-    db.close()
-  }
-}
-
 /**
- * The context of the site a preview-host request's link belongs to. Single-site installs, and a secret the index does
- * not know, use the request's own site (site #1), so an unknown secret gets the same answer as before.
+ * The context of the site a preview-host request's link belongs to. A secret the index does not know uses the
+ * request's own site, so an unknown secret gets the same answer as before.
  */
 export function previewLinkCtx(fallback: ServiceCtx, rest: string): ServiceCtx {
   const ms = useMultisite()

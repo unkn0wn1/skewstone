@@ -1,9 +1,9 @@
 import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
-import { emptyToNull, type SettingsPayload } from '../utils/settings'
+import type { SettingsPayload } from '../utils/settings'
 import { DOCUMENT_MB_DEFAULT, VIDEO_MB_DEFAULT, mediaUploadLimits } from '#shared/choices-media'
 
-export function useGeneralSettings(isDemo: () => boolean) {
+export function useGeneralSettings(_isDemo: () => boolean) {
   const loading = ref(true)
   const saving = ref(false)
   const error = ref('')
@@ -41,7 +41,6 @@ export function useGeneralSettings(isDemo: () => boolean) {
         method: 'PATCH',
         body: {
           name: name.value.trim(),
-          ...(isDemo() ? {} : { primaryDomain: emptyToNull(primaryDomain.value)?.toLowerCase() ?? null }),
           titlePattern: titlePattern.value.trim() || '{page} | {site}',
           choices: { maxVideoMb: Number(maxVideoMb.value), maxDocumentMb: Number(maxDocumentMb.value) },
         },

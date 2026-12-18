@@ -24,7 +24,7 @@ function loginBody(password = DEMO_PASSWORD, token: string | null = DUMMY) {
 function sandboxIds(root: string): string[] {
   const dir = join(root, 'sandboxes')
   if (!existsSync(dir)) return []
-  return readdirSync(dir).filter((name) => existsSync(join(dir, name, 'sitebuilder.db'))).sort()
+  return readdirSync(dir).filter((name) => existsSync(join(dir, name, 'install.db'))).sort()
 }
 
 function startVerifyStub(): Promise<{ url: string; close(): Promise<void> }> {

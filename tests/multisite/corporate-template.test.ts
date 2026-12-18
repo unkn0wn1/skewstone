@@ -8,7 +8,7 @@ import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { SITE_KITS } from '../../shared/kits'
 import { artworkSvg } from '../../server/services/kit-artwork'
 import { linkInstall } from '../../server/services/install-db'
-import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { provisionFromKit } from '../../server/services/multisite/site-templates'
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { SitePool } from '../../server/services/site-pool'
@@ -23,9 +23,9 @@ let pool: SitePool
 beforeEach(() => {
   target = singleSiteFixture()
   install = target.install
-  syncInstallFromSite(target.handle.sqlite, install)
+  importClassicSite(target.handle.sqlite, install)
   const legacy = new SiteRuntime(target.ctx.siteId, { root: target.dir, db: target.path, media: join(target.dir, 'media') }, target.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
+  pool = new SitePool({ cap: 8, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
 })
 
 afterEach(() => {

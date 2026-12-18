@@ -129,7 +129,7 @@ export function adoptSessionAuthority(site: Database.Database, install: Database
   const tokens = hasTokens
     ? (site.prepare('SELECT id, user_id, purpose, created_at, expires_at, used_at FROM auth_tokens WHERE site_id = ? AND used_at IS NULL ORDER BY id').all(siteId) as Row[])
     : []
-  // Tokens reference sites(id). The row is written by syncInstallFromSite, which may not have run yet.
+  // Tokens reference sites(id). The row is written by importClassicSite, which may not have run yet.
   const siteReady = !!install.prepare('SELECT 1 FROM sites WHERE id = ?').get(siteId)
   const copied = install.transaction(() => {
     const insSession = install.prepare('INSERT OR IGNORE INTO sessions (id, identity_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)')
@@ -154,7 +154,7 @@ export function adoptSessionAuthority(site: Database.Database, install: Database
     throw new Error(`Site file has people install.db does not know (${emails}), and the role column is gone, so no membership was copied. Not marking install.db the session authority.`)
   }
   if (missing.length && hasRoles) {
-    // The role column still exists (a file that has not run migration 0013). syncInstallFromSite inserts those
+    // The role column still exists (a file that has not run migration 0013). importClassicSite inserts those
     // identities. Leave the key unset so the next start copies their sessions after that insert.
     return { copied: false, sessions: copied.sessionCount, authTokens: copied.tokenCount }
   }
@@ -163,11 +163,13 @@ export function adoptSessionAuthority(site: Database.Database, install: Database
 }
 
 /**
- * Mirror the single site in `site` (today's sitebuilder.db, read only) into `install`. Idempotent. Throws, writing
- * nothing, when the site file has no site or more than one, or when two people would share an identity email.
- * An identity that already exists is not updated: the site file is not a source for name, password, status or last sign-in.
+ * Copy a classic site file into install.db once: the site row if install.db has never seen it, and any person it
+ * has never seen. Idempotent. Does not change `storage_ref` on a row that already exists, so a moved site stays v2.
+ * Boot does not call this. The migration that drops the old columns does, and so does opening a classic file by hand.
+ * Throws, writing nothing, when the site file has no site or more than one, or when two people would share an email.
+ * An identity that already exists is not updated.
  */
-export function syncInstallFromSite(site: Database.Database, install: Database.Database, opts: { now?: () => Date; skipSessions?: boolean } = {}): Phase1Result {
+export function importClassicSite(site: Database.Database, install: Database.Database, opts: { now?: () => Date; skipSessions?: boolean } = {}): Phase1Result {
   // Access (role and operator flag) lives in install.db. The site file's copy, while it still has one, is read only
   // for people install.db has never seen, so a re-run never undoes a change made in install.db.
   const userCols = new Set((site.prepare("SELECT name FROM pragma_table_info('users')").all() as { name: string }[]).map((c) => c.name))
@@ -207,10 +209,12 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
       const base = slug
       for (let n = 2; install.prepare('SELECT 1 FROM sites WHERE slug = ? UNION SELECT 1 FROM slug_tombstones WHERE slug = ?').get(slug, slug); n++) slug = `${base}-${n}`
     }
-    // A row that already moved to v2 must stay there. Forcing legacy would point the pool at the old file.
-    const storageRef = existingSite?.storage_ref === 'v2' ? 'v2' : 'legacy'
     // last_published_at is not in this row. A re-sync must not clear the time of the last live release.
-    changed.sites += upsert(install, 'sites', ['id'], { id: siteId, slug, name: String(s.name), status: 'active', storage_ref: storageRef, created_at: s.created_at, primary_host: host })
+    // storage_ref is set only when the row is new (a classic file the move has not seen). An existing row,
+    // including one that is already v2, is never written back to legacy.
+    const siteRow: Record<string, unknown> = { id: siteId, slug, name: String(s.name), status: 'active', created_at: s.created_at, primary_host: host }
+    if (!existingSite) siteRow.storage_ref = 'legacy'
+    changed.sites += upsert(install, 'sites', ['id'], siteRow)
 
     const known = new Set((install.prepare('SELECT id FROM identities').all() as { id: string }[]).map((r) => String(r.id)))
     for (const u of users) {

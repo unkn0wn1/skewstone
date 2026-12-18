@@ -3,15 +3,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { checkInstallLogin } from '../../server/services/multisite/install-sessions'
-import { acceptInvite } from '../../server/services/auth'
 import { acceptSiteInvite } from '../../server/services/multisite/invites'
 import { linkInstall } from '../../server/services/install-db'
-import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { principalOnSite } from '../../server/services/multisite/principal'
 import { provisionSite } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
 import { inviteAndNotify } from '../../server/services/site-admin'
-import { inviteUser, updateUser } from '../../server/services/users'
+import { updateUser } from '../../server/services/users'
 import { createInstallSession, installSessionIdentity } from '../../server/services/multisite/install-sessions'
 import { SitePool } from '../../server/services/site-pool'
 import { SiteRuntime } from '../../server/services/site-runtime'
@@ -29,12 +28,13 @@ const env = { ...process.env }
 beforeEach(() => {
   f = singleSiteFixture()
   install = f.install
-  syncInstallFromSite(f.handle.sqlite, install)
-  Object.assign(process.env, { SITEBUILDER_INSTALL_DB: join(f.dir, 'install.db'), SITEBUILDER_ROLES_FROM_INSTALL: '1', SITEBUILDER_MULTISITE: '1', SITEBUILDER_ORIGIN: ORIGIN })
+  importClassicSite(f.handle.sqlite, install)
+  Object.assign(process.env, { SITEBUILDER_INSTALL_DB: join(f.dir, 'install.db'), SITEBUILDER_ROLES_FROM_INSTALL: '1', SITEBUILDER_MULTISITE: '1', SITEBUILDER_ORIGIN: ORIGIN, NODE_ENV: 'production' })
+  delete process.env.SITEBUILDER_MAIL_OUTBOX
   setDbHandle(f.handle, f.path)
   const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media') }, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
-  setMultisite({ install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: 'skewstone.com' })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
+  setMultisite({ install, pool, dataRoot: f.dir, rootDomain: 'skewstone.com' })
 })
 
 afterEach(() => {
@@ -71,15 +71,14 @@ describe('inviting people onto another site', () => {
     expect(acceptSiteInvite(install, 'not-a-real-token-at-all', 'X', PASSWORD)).toBeNull()
   })
 
-  it('a site #1 invite stored in install.db is left for the site #1 accept path, which turns the membership on', () => {
+  it('an invite on the first site uses the same install.db link as any other site', () => {
     const actor = { id: f.people.admin.id, role: 'admin' as const, isOperator: true }
-    const r = inviteUser(f.ctx, actor, { email: 'pat@example.org', name: 'Pat', role: 'publisher' })
-    const token = r.inviteToken!
-    expect(acceptSiteInvite(install, token, 'Pat K', PASSWORD, new Date(), { ignoreSiteId: f.ctx.siteId })).toBeNull()
-    expect(install.prepare('SELECT used_at FROM auth_tokens WHERE identity_id = ?').get(r.user.id)).toEqual({ used_at: null })
-    expect(acceptInvite(f.ctx, token, 'Pat K', PASSWORD).id).toBe(r.user.id)
+    const r = inviteAndNotify(f.ctx, actor, { email: 'pat@example.org', name: 'Pat', role: 'publisher' }) as { user: { id: string }; inviteUrl?: string }
+    const token = r.inviteUrl!.split('#token=')[1]!
+    expect(acceptSiteInvite(install, token, 'Pat K', PASSWORD, f.ctx.now())?.id).toBe(r.user.id)
     expect(principalOnSite(install, r.user.id, f.ctx.siteId)?.role).toBe('publisher')
     expect(checkInstallLogin(install, 'pat@example.org', PASSWORD)?.id).toBe(r.user.id)
+    expect(() => acceptSiteInvite(install, token, 'Again', PASSWORD, f.ctx.now())).toThrow(/expired or was already used/)
   })
 
   it('someone with an account is just given a role there; their password and site #1 role stay', () => {
@@ -93,13 +92,15 @@ describe('inviting people onto another site', () => {
     expect(() => inviteAndNotify(b.ctx, b.admin, { email: f.people.designer.email, name: 'x', role: 'designer' })).toThrow(/already a user/)
   })
 
-  it('needs users.manage on that site, keeps operators to site #1, and survives a site #1 people change', () => {
+  it('needs users.manage on that site, and an operator grant from it uses the same path', () => {
     const b = siteB()
     const r = inviteAndNotify(b.ctx, b.admin, { email: 'new@example.org', name: 'New', role: 'designer' }) as { user: { id: string } }
     const editorOnB = { id: r.user.id, role: 'designer' as const, isOperator: false }
     expect(() => inviteAndNotify(b.ctx, editorOnB, { email: 'x@example.org', name: 'X', role: 'designer' })).toThrow()
-    expect(() => inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'designer', isOperator: true })).toThrow()
-    syncInstallFromSite(f.handle.sqlite, install)
+    expect(() => inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'designer', isOperator: true })).toThrow(/role none/)
+    const granted = inviteAndNotify(b.ctx, b.admin, { email: 'op@example.org', name: 'Op', role: 'none', isOperator: true }) as { user: { id: string } }
+    expect(install.prepare('SELECT platform_operator FROM identities WHERE id = ?').get(granted.user.id)).toEqual({ platform_operator: 1 })
+    importClassicSite(f.handle.sqlite, install)
     expect(install.prepare('SELECT role FROM memberships WHERE identity_id = ? AND site_id = ?').get(r.user.id, b.siteId)).toEqual({ role: 'designer' })
   })
 
@@ -117,6 +118,9 @@ describe('inviting people onto another site', () => {
     expect(installSessionIdentity(install, session)?.id).toBe(id)
     updateUser(b.ctx, b.admin, id, { status: 'active' })
     expect(principalOnSite(install, id, b.siteId)?.role).toBe('publisher')
-    expect(() => updateUser(b.ctx, b.admin, id, { isOperator: true })).toThrow(/site #1/)
+    updateUser(b.ctx, b.admin, id, { isOperator: true })
+    expect(install.prepare('SELECT platform_operator FROM identities WHERE id = ?').get(id)).toEqual({ platform_operator: 1 })
+    const plain = { id: b.admin.id, role: 'admin' as const, isOperator: false }
+    expect(() => updateUser(b.ctx, plain, id, { isOperator: false })).toThrow(/operator/)
   })
 })

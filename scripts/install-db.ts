@@ -4,7 +4,7 @@
 //
 //   npx tsx scripts/install-db.ts --site /var/lib/sitebuilder/data/sitebuilder.db --install /var/lib/sitebuilder/data/install.db
 import Database from 'better-sqlite3'
-import { adoptSessionAuthority, openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
+import { adoptSessionAuthority, openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag)
@@ -21,7 +21,7 @@ const site = new Database(sitePath, { readonly: true, fileMustExist: true })
 site.pragma('busy_timeout = 5000')
 const install = openInstallDb(installPath)
 try {
-  const result = syncInstallFromSite(site, install)
+  const result = importClassicSite(site, install)
   let adopted: { copied: boolean; sessions: number; authTokens: number } | { error: string }
   try {
     adopted = adoptSessionAuthority(site, install)
