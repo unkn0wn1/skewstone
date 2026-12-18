@@ -94,14 +94,14 @@ Every `src` `url()` must match `/media/med_<id>.woff2`, where `<id>` is 26 chara
 
 | Property | Value | Where it is used |
 | --- | --- | --- |
-| `--surface` | `color-mix` of `--paper` 25% with white | Site-title pill, cards, secondary buttons, footer logo chip |
+| `--surface` | `color-mix` of `--paper` 25% with white | Cards, secondary buttons, footer logo chip, a chosen logo pill |
 | `--accent-strong` | `--accent` mixed 82% toward black | Filled-button hover, eyebrows, accent gradients |
 | `--decor` | `--accent` mixed 45% with `--highlight` | Quote border and the selected-tier shadow |
-| `--radius-pill` | `999px` | Buttons, site title, progress, carousel controls |
+| `--radius-pill` | `999px` | Buttons, a chosen logo pill, progress, carousel controls |
 | `--radius-card` | `20px` | Cards, donate box, embed box |
 | `--radius-tile` | `14px` | Tiers, stat tiles, FAQ items |
 | `--radius-media` | `12px` | Photos in split, figure, gallery and before-and-after |
-| `--shadow-card` | ink at 10% | Cards and the site-title pill |
+| `--shadow-card` | ink at 10% | Cards and a chosen logo pill |
 | `--shadow-raised` | ink at 12% | Buttons sitting on an accent band |
 | `--shadow-selected` | decor at 18% | Tier hover and focus |
 | `--fs-body`, `--lh-body` | `17px`, `1.6` | Body copy and prose |
