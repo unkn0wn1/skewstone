@@ -20,7 +20,7 @@ The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` starts t
 
 ## Your own nginx, Caddy or Traefik
 
-`deploy/nginx.conf.template` is the origin nginx. It serves the public site from the current release and reverse-proxies the builder to port 3000.
+`deploy/nginx.conf.template` is the origin nginx. The public site is `public-site.conf`, which the builder writes after the first site moves into `sites/<id>/`. Until that file exists, nginx serves the pre-move release. The same nginx reverse-proxies the builder to port 3000.
 
 A proxy in front (Caddy, Traefik or another nginx) terminates TLS and must:
 

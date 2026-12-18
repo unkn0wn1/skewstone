@@ -2,13 +2,13 @@
 import { mkdirSync } from 'node:fs'
 import { defineNitroPlugin, useStorage } from 'nitropack/runtime'
 import { dirname } from 'node:path'
-import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
 import { demoMode } from '../services/demo-mode'
 import { setDemoMigrations } from '../services/demo-sandbox'
 import { adoptSessionAuthority, openInstallDb } from '../services/multisite/phase1'
-import { defaultInstallPath, linkInstall, migrateWithInstall, syncLegacySite } from '../services/install-db'
+import { defaultInstallPath, linkInstall, openProcessDatabase, syncLegacySite } from '../services/install-db'
 import { revokeInstallSessionsFor } from '../services/multisite/install-sessions'
+import { moveLegacySite } from '../services/multisite/move-site'
 import { multisiteEnabled, setSessionsRevokedListener } from '../services/multisite/principal'
 import { setMultisite } from '../services/multisite/state'
 import { SitePool } from '../services/site-pool'
@@ -25,14 +25,23 @@ export default defineNitroPlugin(async () => {
     console.info(JSON.stringify({ level: 'info', msg: 'demo mode: migrations loaded', migrations: files.length }))
     return
   }
-  const path = process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db'
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  const legacyPath = process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db'
+  if (legacyPath !== ':memory:') mkdirSync(dirname(legacyPath), { recursive: true })
   // Every install has an install.db (ADR 0021): people's access lives there. SITEBUILDER_INSTALL_DB, or next to the
   // site file. It is opened first: the migration that drops the roles columns copies them into it (with backups).
-  const installPath = defaultInstallPath(path)
+  // The legacy file is not opened until the move has finished. A marker at the old path is not a database.
+  const installPath = defaultInstallPath(legacyPath)
   const install = openInstallDb(installPath)
-  const handle = openDb(path, files, migrateWithInstall(install))
-  setDbHandle(handle, path)
+  try {
+    await moveLegacySite({ install, legacyDb: legacyPath })
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', msg: 'v2 move failed; not serving', error: err instanceof Error ? err.message : String(err) }))
+    process.exit(1)
+  }
+  const opened = openProcessDatabase(install, legacyPath, files)
+  const path = opened.paths.db
+  const handle = opened.handle
+  setDbHandle(handle, path, opened.paths)
   console.info(JSON.stringify({ level: 'info', msg: 'database ready', path, migrations: files.length }))
   // Copy site-file sessions into install.db once, without deleting sessions the site file does not have.
   // A person the site file has and install.db does not, with no role column left to copy, is logged and the key

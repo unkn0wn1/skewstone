@@ -11,6 +11,9 @@ const templatePath = join(root, 'deploy/nginx.conf.template')
 const shippedPath = join(root, 'deploy/nginx.conf')
 const realIpPath = join(root, 'deploy/cloudflare-real-ip.conf')
 const template = readFileSync(templatePath, 'utf8')
+const publicSite = readFileSync(join(root, 'deploy/public-site.default.conf'), 'utf8')
+// What nginx loads: the template with the pre-move public site include filled in.
+const full = template.replace('include /etc/nginx/public-site.conf;\n', publicSite)
 const realIp = readFileSync(realIpPath, 'utf8')
 
 const CLOUDFLARE_V4 = [
@@ -33,7 +36,7 @@ const CLOUDFLARE_V4 = [
 const CLOUDFLARE_V6 = ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32']
 
 function edgeCacheMapBody(): string {
-  const match = template.match(/map \$status \$edge_cache_control \{([\s\S]*?)\n\}/)
+  const match = full.match(/map \$status \$edge_cache_control \{([\s\S]*?)\n\}/)
   expect(match, 'edge cache map').toBeTruthy()
   return match![1]!
 }
@@ -80,7 +83,7 @@ describe('nginx config', () => {
   it('gives embed.js, header.js, hero.js and thermometer.js a short shell cache and no page CSP', () => {
     const block = (path: string) => {
       const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const matches = [...template.matchAll(new RegExp(`location = ${escaped} \\{([^}]*)\\}`, 'g'))]
+      const matches = [...full.matchAll(new RegExp(`location = ${escaped} \\{([^}]*)\\}`, 'g'))]
       expect(matches, `location = ${path}`).toHaveLength(1)
       return matches[0]![1]!
     }
@@ -99,8 +102,8 @@ describe('nginx config', () => {
   })
 
   it('takes every Cache-Tag from the release map, so the tags carry the site prefix the purge uses', () => {
-    expect(template).not.toMatch(/add_header Cache-Tag "(shell|media)"/)
-    expect(template.match(/add_header Cache-Tag \$cache_tags always;/g)!.length).toBeGreaterThanOrEqual(8)
+    expect(full).not.toMatch(/add_header Cache-Tag "(shell|media)"/)
+    expect(full.match(/add_header Cache-Tag \$cache_tags always;/g)!.length).toBeGreaterThanOrEqual(8)
   })
 
   it('sends nosniff and a referrer policy on the public site, including locations that replace headers', () => {
@@ -110,7 +113,7 @@ describe('nginx config', () => {
     const frameOptions = 'add_header X-Frame-Options "DENY" always;'
     const hsts = 'add_header Strict-Transport-Security $strict_transport_security always;'
     const permissions = `add_header Permissions-Policy "${PERMISSIONS_POLICY}" always;`
-    const publicBlock = template.slice(0, template.indexOf('# Builder'))
+    const publicBlock = full.slice(0, full.indexOf('# Builder'))
     const builderBlock = template.slice(template.indexOf('# Builder'), template.indexOf('# Preview links'))
     const serverHeaders = publicBlock.slice(0, publicBlock.indexOf('\n  location '))
     expect(serverHeaders).toContain(pageCsp)
@@ -119,8 +122,8 @@ describe('nginx config', () => {
     expect(serverHeaders).toContain(referrer)
     expect(serverHeaders).toContain(hsts)
     expect(serverHeaders).toContain(permissions)
-    expect(template.match(/add_header Content-Security-Policy \$content_csp always;/g)).toHaveLength(1)
-    expect(template.match(/add_header X-Frame-Options "DENY" always;/g)).toHaveLength(1)
+    expect(full.match(/add_header Content-Security-Policy \$content_csp always;/g)).toHaveLength(1)
+    expect(full.match(/add_header X-Frame-Options "DENY" always;/g)).toHaveLength(1)
 
     const locationBody = (marker: string) => {
       const start = publicBlock.indexOf(marker)
@@ -153,8 +156,8 @@ describe('nginx config', () => {
     const documents = locationBody('location ~* ^/media/(.+\\.(?:pdf|docx|xlsx|pptx|odt|csv|txt))$ {')
     expect(documents).toContain('add_header Content-Disposition "attachment" always;')
     expect(documents).toContain('application/pdf pdf;')
-    expect(template).toContain('client_max_body_size 500m;')
-    expect(template).not.toContain('client_max_body_size 30m;')
+    expect(full).toContain('client_max_body_size 500m;')
+    expect(full).not.toContain('client_max_body_size 30m;')
     expect(locationBody('location ~* ^/media/(.+\\.svg)$ {')).toContain(
       'add_header Content-Security-Policy "default-src \'none\'; style-src \'unsafe-inline\'; sandbox" always;',
     )
@@ -164,12 +167,12 @@ describe('nginx config', () => {
   })
 
   it('sends HSTS (max-age only) only when the request came over TLS, and a deny-by-default Permissions-Policy', () => {
-    expect(template).toMatch(/map \$http_x_forwarded_proto \$forwarded_proto \{\n {2}"" \$scheme;\n {2}default \$http_x_forwarded_proto;\n\}/)
-    expect(template).toMatch(/map \$forwarded_proto \$strict_transport_security \{\n {2}https "max-age=31536000";\n {2}default "";\n\}/)
+    expect(full).toMatch(/map \$http_x_forwarded_proto \$forwarded_proto \{\n {2}"" \$scheme;\n {2}default \$http_x_forwarded_proto;\n\}/)
+    expect(full).toMatch(/map \$forwarded_proto \$strict_transport_security \{\n {2}https "max-age=31536000";\n {2}default "";\n\}/)
     for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb']) expect(PERMISSIONS_POLICY).toContain(`${feature}=()`)
     // Features the shipped embeds delegate (the Vimeo embed asks for fullscreen and picture-in-picture) stay at the browser default.
     expect(PERMISSIONS_POLICY).not.toMatch(/fullscreen|picture-in-picture|autoplay/)
-    expect(template.match(/add_header Strict-Transport-Security/g)!.length).toBe(template.match(/add_header Permissions-Policy/g)!.length)
+    expect(full.match(/add_header Strict-Transport-Security/g)!.length).toBe(full.match(/add_header Permissions-Policy/g)!.length)
   })
 
   it('passes only /s/ to the builder on the preview host, without credentials, and keeps the secret out of the log', () => {
@@ -188,14 +191,14 @@ describe('nginx config', () => {
     expect(preview).toContain('if ($request_method !~ ^(GET|HEAD)$) {\n      return 405;\n    }')
     expect(preview).not.toContain('limit_except')
     // The log format comes before anything that uses it.
-    expect(template.indexOf('log_format preview_redacted')).toBeLessThan(template.indexOf('preview_redacted;'))
+    expect(full.indexOf('log_format preview_redacted')).toBeLessThan(full.indexOf('preview_redacted;'))
     for (const line of ['proxy_set_header Cookie "";', 'proxy_set_header Authorization "";', 'proxy_set_header Cf-Access-Jwt-Assertion "";', 'proxy_set_header X-Skewstone-Surface preview;', 'proxy_hide_header Set-Cookie;', 'proxy_set_header X-Forwarded-For $remote_addr;']) {
       expect(preview, line).toContain(line)
     }
     expect(preview).toContain('location / {\n    return 404;\n  }')
     expect(preview).toContain('Disallow: /')
     expect(preview).toContain('access_log /dev/stdout preview_redacted;')
-    expect(template).toContain('"/s/<link>$preview_rest"')
+    expect(full).toContain('"/s/<link>$preview_rest"')
     const entry = readFileSync(join(root, 'deploy/nginx-entrypoint.sh'), 'utf8')
     expect(entry).toContain("envsubst '${PUBLIC_HOST} ${BUILDER_HOST} ${PREVIEW_HOST}'")
   })
@@ -211,7 +214,7 @@ describe('nginx config', () => {
     expect(gone).toContain('no-store')
     expect(gone).not.toContain('s-maxage')
     expect(fallback).toContain('s-maxage=86400')
-    expect(template).toContain('add_header Cache-Control $edge_cache_control always;')
+    expect(full).toContain('add_header Cache-Control $edge_cache_control always;')
   })
 
   it.skipIf(!existsSync('/usr/sbin/nginx'))('nginx -t accepts the rendered template', () => {
@@ -219,7 +222,7 @@ describe('nginx config', () => {
     const logPath = join(dir, 'error.log')
     for (const name of ['body', 'proxy', 'fastcgi', 'uwsgi', 'scgi']) mkdirSync(join(dir, name))
     // nginx -t binds the listen ports. Keep that off port 80. The shipped file is unchanged.
-    let rendered = template
+    let rendered = full
       .replaceAll('${PUBLIC_HOST}', 'public.example')
       .replaceAll('${BUILDER_HOST}', 'builder.example')
       .replaceAll('${PREVIEW_HOST}', 'preview.example')

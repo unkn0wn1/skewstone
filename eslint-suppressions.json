@@ -401,9 +401,6 @@
   "server/plugins/01.database.ts": {
     "boundaries/element-types": {
       "count": 12
-    },
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "server/plugins/02.worker.ts": {

@@ -26,10 +26,14 @@ Rollback: roll the builder image back to the previous version. Unsetting a flag 
    (at start, every 10 seconds and straight after a site is created; off with `SITEBUILDER_EDGE_SYNC=0`), and the nginx
    entrypoint reloads after `nginx -t` passes. To run it by hand:
    `docker compose exec builder npx tsx scripts/edge-config.ts --install /var/lib/sitebuilder/data/install.db --out /var/lib/sitebuilder/data/edge --sites-root /var/lib/sitebuilder/sites`
-3. Compose nginx volumes: add `${SITEBUILDER_DATA_DIR}/sites:/var/lib/sitebuilder/sites:ro` and
-   `${SITEBUILDER_DATA_DIR}/edge:/etc/nginx/sites-edge:ro`.
-4. In the `http {}` context: `include /etc/nginx/sites-edge/*.conf;` (the file is `sites.conf`). Its `default_server`
-   returns 404 for unknown hosts. If `PUBLIC_HOST` relied on being the default server, give it an explicit `server_name`.
+3. The shipped Compose file already mounts `${SITEBUILDER_DATA_DIR}/sites` read-only at `/var/lib/sitebuilder/sites` and
+   `${SITEBUILDER_DATA_DIR}/edge` at `/etc/nginx/sites-edge`. The public site is not hardcoded: the template includes
+   `/etc/nginx/public-site.conf`. The entrypoint copies `edge/public-site.conf` there (or `public-site.default.conf`,
+   the pre-move paths, until the builder has written one) and reloads after `nginx -t`.
+4. In the `http {}` context, include `/etc/nginx/sites-edge/sites.conf` by name, and any map-hash snippet the same way.
+   Do not include `sites-edge/*.conf`: `public-site.conf` is written into that directory and a wildcard would load the
+   public server twice. `sites.conf`'s `default_server` returns 404 for unknown hosts. The public site has an explicit
+   `server_name` of `PUBLIC_HOST`.
 5. Keep `variables_hash_bucket_size 128` and `variables_hash_max_size 4096` (the shipped template has them): without them
    `nginx -t` fails with "could not build variables_hash" once one edge site exists.
 6. nginx renders its template only when it starts, so recreate the nginx container rather than reloading it after a

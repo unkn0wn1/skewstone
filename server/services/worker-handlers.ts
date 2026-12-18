@@ -8,7 +8,7 @@ import { createEmailHandler, resolveMailer } from './email'
 import { createMediaRenditionsHandler } from './media'
 import { createPublishHandler } from './publish'
 import { createFileReleaseWriter } from './release'
-import { runJobsOnce, type JobHandlers } from './jobs'
+import { runJobsOnce, type JobHandlers, type Lane } from './jobs'
 import { useMultisite, type Multisite } from './multisite/state'
 import { activeSites } from './site-pool'
 import type { SiteRuntime } from './site-runtime'
@@ -17,6 +17,8 @@ import { appVersion, backupScope } from '../utils/backup-scope'
 import { runningAppVersion } from './app-version'
 import { demoMode } from './demo-mode'
 import { queueUpgradeRerendersOnStart } from './upgrade-rerender'
+
+export { jobLanes } from './multisite/move-site'
 
 const skipped = (what: string) => ({ run: () => ({ skipped: `${what} is not built yet` }) })
 
@@ -67,7 +69,7 @@ export function queueUpgradeRerendersFromProcess(): number {
 }
 
 /** Run queued jobs for every active v2 site. Exported for tests. */
-export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandlers>): Promise<void> {
+export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandlers>, lanes?: Lane[]): Promise<void> {
   for (const site of activeSites(ms.install)) {
     if (site.storageRef === 'legacy') continue
     try {
@@ -75,7 +77,7 @@ export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandl
       let h = cache.get(site.id)
       if (!h) cache.set(site.id, (h = buildHandlers(rt)))
       const ctx = rt.ctx()
-      while (await runJobsOnce(ctx, h)) {}
+      while (await runJobsOnce(ctx, h, lanes)) {}
     } catch (error) {
       console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: site.id, error: String(error) }))
     }

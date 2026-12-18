@@ -40,7 +40,11 @@ services:
     volumes:
       - ${SITEBUILDER_SITE_DIR}:/var/lib/sitebuilder/site:ro
       - ${SITEBUILDER_MEDIA_HOST_DIR}:/var/lib/sitebuilder/media:ro
+      # v2 sites, including site #1 after the move. Read-only. The public-site include names this path.
+      - ${SITEBUILDER_DATA_DIR}/sites:/var/lib/sitebuilder/sites:ro
+      - ${SITEBUILDER_DATA_DIR}/edge:/etc/nginx/sites-edge:ro
       - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./public-site.default.conf:/etc/nginx/public-site.default.conf:ro
       - ${SITEBUILDER_REAL_IP_CONF:-./cloudflare-real-ip.conf}:/etc/nginx/cloudflare-real-ip.conf:ro
       - ./nginx-entrypoint.sh:/nginx-entrypoint.sh:ro
     entrypoint: ["/bin/sh", "/nginx-entrypoint.sh"]

@@ -84,7 +84,7 @@ Server settings (environment variables, none are committed):
 
 | Variable | What it does |
 | --- | --- |
-| `SITEBUILDER_DB_PATH` | Database file. Default `.data/sitebuilder.db`. |
+| `SITEBUILDER_DB_PATH` | Pre-move database file. Default `.data/sitebuilder.db`. On start a site still there is copied to `sites/<id>/site.db` next to `install.db`. The old file stays, and `sitebuilder.db.moved` names the new one. |
 | `SITEBUILDER_SECRET_KEY` | 32 random bytes, base64. Encrypts stored secrets such as the AI key. Needed before secrets can be saved. |
 | `SITEBUILDER_ACCESS_TEAM_DOMAIN` | Optional. Cloudflare Access team domain, like `https://<team>.cloudflareaccess.com`. Set it with the AUD to check Access on every request. |
 | `SITEBUILDER_ACCESS_AUD` | Optional. Cloudflare Access application audience (AUD) tag. Set both or neither. |

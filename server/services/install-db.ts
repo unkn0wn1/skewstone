@@ -11,6 +11,7 @@ import { openDb, type Db, type DbHandle } from '../db/client'
 import type { MigrateOptions, MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
 import { adoptSessionAuthority, openInstallDb, syncInstallFromSite } from './multisite/phase1'
+import { databaseToOpen, isSqliteFile } from './multisite/move-open'
 import { adoptSiteTokens } from './agent/token-store'
 
 const links = new WeakMap<object, Database.Database>()
@@ -67,6 +68,16 @@ export function copyAccessBeforeDrop(install: Database.Database, now: () => Date
       throw new Error('Cannot move roles to install.db: the site file does not hold exactly one site.')
     }
   }
+}
+
+/** Open the file the move chose. Throws rather than handing SQLite a marker. */
+export function openProcessDatabase(install: Database.Database, legacyDb: string, migrations: MigrationFile[], env: NodeJS.ProcessEnv = process.env) {
+  const choice = databaseToOpen(install, legacyDb, env)
+  if (existsSync(choice.path) && !isSqliteFile(choice.path)) {
+    throw new Error(`Refusing to open ${choice.path} as a database. It is not a SQLite file.`)
+  }
+  const handle = openDb(choice.path, migrations, migrateWithInstall(install))
+  return { handle, paths: choice.paths }
 }
 
 /** Migration options for a site file whose install.db is `install`. */
