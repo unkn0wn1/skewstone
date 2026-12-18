@@ -229,7 +229,7 @@
   },
   "server/api/v1/auth/logout.post.ts": {
     "boundaries/element-types": {
-      "count": 3
+      "count": 1
     }
   },
   "server/api/v1/auth/me.get.ts": {

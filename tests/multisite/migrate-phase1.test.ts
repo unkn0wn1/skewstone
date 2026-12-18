@@ -1,7 +1,8 @@
 // Gate test 8 (docs/multisite-scoping.md, ADR 0021): phase 1 of multisite. Today's single-site database is copied into
-// a new install.db (identities, memberships, the site, its primary domain, sessions and open invite/reset tokens).
-// The site's own file is only read: its tables are unchanged byte for byte, re-running changes nothing, and the old
-// single-site code path still opens and uses the database. Until phase 2 the site file stays the authority.
+// a new install.db (identities, memberships, the site, its primary domain). The site's own file is only read: its
+// tables are unchanged byte for byte, and re-running changes nothing. An identity that already has a password is not
+// overwritten, and install sessions are not deleted because the site file lacks them. The site file still holds its
+// own session rows, so the previous single-site code path can open it.
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openDb } from '../../server/db/client'
@@ -135,7 +136,7 @@ describe('phase 1: install.db from a single-site database', () => {
     expect(tableHashes(again)).toEqual(after)
   })
 
-  it('on later runs keeps install.db as the authority for access, and picks up sessions and the schema version', () => {
+  it('on later runs keeps install.db as the authority for access, and does not drop sessions the site file lacks', () => {
     const f = fixture()
     const db = install(f)
     syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
@@ -144,11 +145,14 @@ describe('phase 1: install.db from a single-site database', () => {
     const r = syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     expect(r.changed.memberships).toBe(0)
     expect(rows(db, 'SELECT role FROM memberships WHERE identity_id = ?', f.people.designer.id)[0]!.role).toBe('admin')
-    // A logout on the old path ends the copied session too; a newer site schema moves schema_versions on.
+    // Deleting the site-file sessions must not delete the install sessions. A newer site schema still moves schema_versions.
+    const before = rows(db, 'SELECT id FROM sessions ORDER BY id')
+    expect(before.length).toBeGreaterThan(0)
     f.handle.sqlite.prepare('DELETE FROM sessions').run()
     f.handle.sqlite.prepare('INSERT INTO __migrations (name, applied_at) VALUES (?, ?)').run('9999_later.sql', '2026-12-03T00:00:00Z')
     const later = syncInstallFromSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
-    expect(later.changed).toMatchObject({ sessions: 1, schema_versions: 1 })
+    expect(later.changed.sessions).toBe(0)
+    expect(rows(db, 'SELECT id FROM sessions ORDER BY id')).toEqual(before)
     expect(rows(db, 'SELECT schema_version, migrated_at FROM schema_versions')).toEqual([{ schema_version: '9999_later.sql', migrated_at: '2026-12-03T10:00:00.000Z' }])
   })
 

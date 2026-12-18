@@ -20,8 +20,8 @@ export function isClassicSite(install: Database.Database, siteId: string): boole
 }
 
 /**
- * Copy a classic site's people (names, emails, passwords, status) into install.db after a change in the site file.
- * Sessions are left alone: in multisite mode install.db owns them. Other sites' people already live in install.db.
+ * Copy a classic site's site row into install.db after a change in the site file. An identity that already has a
+ * password or two-factor is not overwritten. Sessions are not copied here. Other sites' people already live in install.db.
  */
 export function syncPeople(ctx: ServiceCtx): void {
   const install = installOf(ctx)
@@ -34,6 +34,7 @@ export function writeAccess(ctx: ServiceCtx, userId: string, patch: { role?: Rol
   const install = installOf(ctx)
   syncPeople(ctx)
   install.transaction(() => {
+    if (patch.status !== undefined) install.prepare('UPDATE identities SET status = ? WHERE id = ?').run(patch.status, userId)
     if (patch.isOperator !== undefined) install.prepare('UPDATE identities SET platform_operator = ? WHERE id = ?').run(patch.isOperator ? 1 : 0, userId)
     const existing = install.prepare('SELECT role, status FROM memberships WHERE identity_id = ? AND site_id = ?').get(userId, ctx.siteId) as { role: string; status: string } | undefined
     if (patch.role === 'none') {

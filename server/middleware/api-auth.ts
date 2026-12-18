@@ -3,7 +3,7 @@
 // Multisite stage 6: the session lives in install.db and the actor is the person's role on the request's site; a
 // request routed to a site (`/api/v1/s/<slug>`) by someone who may not act there gets a 404, as if it did not exist.
 import { defineEventHandler, getCookie, getRequestHeader, getRequestURL, setResponseStatus, type H3Event } from 'h3'
-import { getSessionUser } from '../services/auth'
+import { dropMirroredSession, getSessionUser, sessionInstall, touchMirroredSession } from '../services/auth'
 import { currentSandbox } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
 import { AppError } from '../services/errors'
@@ -50,26 +50,7 @@ export default defineEventHandler((event) => {
   // public route, including /api/v1/demo/status, which the login page needs to show the Turnstile check.
   if (demoMode() && !currentSandbox()) return
   try {
-    const ctx = useServiceCtx(event)
-    const ms = useMultisite()
-    if (ms) {
-      const identity = installSessionIdentity(ms.install, token)
-      const actor = identity ? principalOnSite(ms.install, identity.id, ctx.siteId) : null
-      if (!actor) {
-        // Signed in, but with no role on this site. Only the session reads (/auth/me, /sites) use this; every other route still sees no actor.
-        // Any active signed-in identity, even one on no site yet: the session reads (/auth/me, /sites) answer for them.
-        if (identity) event.context.identity = { id: identity.id, name: identity.name, email: identity.email }
-        return siteRoute ? hidden() : undefined
-      }
-      // Keep the site file's people row in step, so foreign keys (created_by, author) hold for anyone acting here.
-      // Site #1's rows are the source install.db mirrors from, so they are left alone.
-      if (ctx.siteId !== ms.legacySiteId) ensurePerson(ctx, { id: identity!.id, email: identity!.email, name: identity!.name, status: 'active' })
-      event.context.actor = actor
-      return
-    }
-    const user = getSessionUser(ctx, token)
-    const actor = user ? resolveActor(ctx, user) : null
-    if (actor) event.context.actor = actor
+    return attachActor(event, token, siteRoute ? hidden : undefined)
   } catch (error) {
     if (error instanceof AppError) {
       setResponseStatus(event, error.status)
@@ -78,3 +59,36 @@ export default defineEventHandler((event) => {
     throw error
   }
 })
+
+function attachActor(event: H3Event, token: string, hidden?: () => ReturnType<AppError['toBody']>) {
+  const ctx = useServiceCtx(event)
+  const ms = useMultisite()
+  const install = ms?.install ?? sessionInstall(ctx)
+  if (!install) {
+    const user = getSessionUser(ctx, token)
+    const actor = user ? resolveActor(ctx, user) : null
+    if (actor) event.context.actor = actor
+    return
+  }
+  const identity = installSessionIdentity(install, token)
+  if (!identity) {
+    dropMirroredSession(ctx, token)
+    return hidden?.()
+  }
+  touchMirroredSession(ctx, token)
+  if (!ms) {
+    const actor = resolveActor(ctx, { id: identity.id })
+    if (actor) event.context.actor = actor
+    return
+  }
+  const actor = principalOnSite(ms.install, identity.id, ctx.siteId)
+  if (!actor) {
+    // Signed in, but with no role on this site. Only the session reads (/auth/me, /sites) use this; every other route still sees no actor.
+    event.context.identity = { id: identity.id, name: identity.name, email: identity.email }
+    return hidden?.()
+  }
+  // Keep the site file's people row in step, so foreign keys (created_by, author) hold for anyone acting here.
+  // Site #1's rows are the source install.db mirrors from, so they are left alone.
+  if (ctx.siteId !== ms.legacySiteId) ensurePerson(ctx, { id: identity.id, email: identity.email, name: identity.name, status: 'active' })
+  event.context.actor = actor
+}
