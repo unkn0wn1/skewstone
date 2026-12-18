@@ -171,14 +171,14 @@ function isLink(schema: Zodish): boolean {
   return schema.def.type === 'object' && !!schema.shape?.href && !!schema.shape?.label
 }
 
-function stringSpec(inner: Zodish, name: string, base: FieldSpec): FieldSpec {
+function stringSpec(inner: Zodish, name: string, base: Omit<FieldSpec, 'kind'>): FieldSpec {
   const max = maxOf(inner)
   if (name === 'video' || /media/i.test(name)) return { ...base, kind: 'media', max }
   if (name === 'embed') return { ...base, kind: 'embed', max }
   return { ...base, kind: max && max > 160 ? 'textarea' : 'text', max }
 }
 
-function arraySpec(inner: Zodish, name: string, path: string, base: FieldSpec): FieldSpec {
+function arraySpec(inner: Zodish, name: string, path: string, base: Omit<FieldSpec, 'kind'>): FieldSpec {
   const el = unwrap(inner.def.element!).schema
   const max = maxOf(inner)
   const itemName = name === 'features' ? 'feature' : 'item'
