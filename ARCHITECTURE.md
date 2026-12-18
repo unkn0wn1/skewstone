@@ -30,7 +30,7 @@ The duplicate detector is [jscpd](https://github.com/kucherenko/jscpd), which is
 
 ### KISS
 
-The fewest parts that do the job. SQLite and a `jobs` table, not a second database and not a queue service ([ADR 0051](docs/decisions/0051-stack-and-dependencies.md), `server/services/jobs.ts`). No Varnish ([ADR 0041](docs/decisions/0041-static-output-and-publishing.md); nothing under `deploy/` mentions Varnish). No Gissen, Page Composer or Puck dependency (ADR 0051). One `invoke()`, not a handler per client ([ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md)). **Today** the nginx test covers the shipped config (`tests/skewstone-nginx.test.ts`) and jobs are the table in `server/services/jobs.ts`. **Target** the dependency ban and the "no second queue" check, and `invoke()` as the only door (0042, plan PR 4 on PR #287).
+The fewest parts that do the job. SQLite and a `jobs` table, not a second database and not a queue service ([ADR 0051](docs/decisions/0051-stack-and-dependencies.md), `server/services/jobs.ts`). No Varnish ([ADR 0041](docs/decisions/0041-static-output-and-publishing.md); nothing under `deploy/` mentions Varnish). No Gissen, Page Composer or Puck dependency (ADR 0051). One `invoke()`, not a handler per client ([ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md)). **Today** the nginx test covers the shipped config and checks for Varnish (`tests/nginx-config.test.ts`) and jobs are the table in `server/services/jobs.ts`. **Target** the dependency ban and the "no second queue" check, and `invoke()` as the only door (0042, plan PR 4 on PR #287).
 
 ### Separation of concerns
 

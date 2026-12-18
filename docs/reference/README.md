@@ -13,7 +13,6 @@ Facts to look up. Generated files are marked; regenerate them, do not edit them.
 | Site kit format | [../site-kits.md](../site-kits.md) |
 | Plugin format, signing, repository index, plugin environment variables | [../plugins.md](../plugins.md) |
 | Environment variables for an install (commented) | [`deploy/env.example`](../../deploy/env.example) |
-| Skewstone public hosts (marketing, docs, plugins, demo) | [`deploy/skewstone/README.md`](../../deploy/skewstone/README.md) |
 | Public docs reference pages (generated): tools and API | [`docs-site/reference/`](../../docs-site/reference/) |
 | Test layers and budgets | [../17-testing-and-budgets.md](../17-testing-and-budgets.md) |
 

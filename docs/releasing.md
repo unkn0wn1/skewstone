@@ -30,13 +30,10 @@ The docs site does not render the changelog. Fragments stay in the repository, a
    `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 3. Create the GitHub Release from the tag, pasting that version's CHANGELOG section as the notes:
    `gh release create vX.Y.Z --title vX.Y.Z --notes-file <notes.md>`.
-4. Optionally move the public demo to the tag with `deploy/skewstone/deploy-demo.sh vX.Y.Z` (see
-   [deploy/skewstone/README.md](../deploy/skewstone/README.md)). It has its own rollback. If the official plugins
-   changed, sign the repository and publish it to both trees first
-   ([how-to/plugins-and-signing.md](how-to/plugins-and-signing.md)): CT 119
-   (`/srv/skewstone-public/plugins`, served as `plugins.skewstone.com`) and CT 117
-   (`/srv/skewstone/plugins`, the demo golden). The golden build installs every index entry, so that index must
-   not list a version this tag rejects.
+4. If the official plugins changed, sign the catalogue ([how-to/plugins-and-signing.md](how-to/plugins-and-signing.md))
+   and publish it before the public demo moves to the tag. The demo's golden build installs every index entry, so
+   that index must not list a version this tag rejects. Publishing the catalogue and moving the demo happen on the
+   project's own hosts, and those steps are in the maintainers' private ops repository.
 
 There is no published Docker image yet. Self-hosters build the image from the tag (`docker compose build`), as in
 [operations](16-operations.md#upgrades).

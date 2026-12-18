@@ -1,5 +1,0 @@
-# Historical. The skewstone and skewstone-showcase Cloudflare tunnels were retired on 5 Dec 2026.
-# Public traffic is proxied A records: demo, demo-admin and riverside to the demo
-# host (documentation address 203.0.113.10); skewstone.com, www, docs, plugins, showcase and the
-# wildcard to the public marketing host (documentation address 203.0.113.20).
-# This file is not an ingress config. It holds no tunnel id or token.

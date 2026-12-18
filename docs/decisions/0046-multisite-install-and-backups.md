@@ -17,7 +17,7 @@ skewstone.com is still its own install on the same host. Moving it onto this ins
 
 ## Today and target
 
-**Today.** One install, many site files, `install.db`, a role per site, and install-wide backups are in `server/services/multisite/` and `server/services/backup.ts`. skewstone.com is still its own install (`deploy/skewstone-www/`).
+**Today.** One install, many site files, `install.db`, a role per site, and install-wide backups are in `server/services/multisite/` and `server/services/backup.ts`. skewstone.com is still its own install.
 
 **Target.** The constitution and the backup rule are the target, and they are built. Moving skewstone.com onto this install is unfinished work, not a rule of this record.
 

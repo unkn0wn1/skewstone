@@ -47,7 +47,7 @@ The `site_id` column turned out to be necessary but far from sufficient. The nex
 | Worker | One loop in the builder process, started with handlers built from the single set of paths (`siteRoot()`, `mediaDir()`). | `server/plugins/02.worker.ts` |
 | Plugins | The block registry and the plugin runtimes (compiled templates, CSS) are process-wide variables, rebuilt at boot and after plugin changes from one site's rows. Plugin code is stored per site, as blobs in `plugin_files`. Settings per site in `plugin_settings`. | `server/utils/state.ts` (`setBlockRegistry`), `server/services/plugins/{load,runtime}.ts`, `server/services/render.ts:521`, `server/db/schema.ts` |
 | Backups | Superseded by [ADR 0028](0028-local-backups.md): one install-wide backup folder (install.db plus every site). | `server/services/backup.ts`, `scripts/backup.ts` |
-| Deploy | One builder container, one nginx container, three volumes (data, media, site). `PUBLIC_HOST` and `BUILDER_HOST` are substituted into one nginx template. The `deploy/skewstone/` bundle is a separate hand-written nginx for skewstone.com, docs, plugins, the demo and the demo builder. | `deploy/docker-compose.yml`, `deploy/nginx.conf.template`, `deploy/skewstone/` |
+| Deploy | One builder container, one nginx container, three volumes (data, media, site). `PUBLIC_HOST` and `BUILDER_HOST` are substituted into one nginx template. The project's public hosts (skewstone.com, docs, plugins, the demo and the demo builder) use a separate hand-written nginx, kept in the maintainers' private ops repository. | `deploy/docker-compose.yml`, `deploy/nginx.conf.template` |
 
 ### Operator versus admin, sessions, tokens
 
@@ -346,7 +346,7 @@ Likely overlap, in order of risk:
 - `server/services/demo-golden.ts`: builds the Riverside Community Pantry golden snapshot. It calls `createSite(...)` with `primaryDomain: 'demo.skewstone.com'`, creates the `DonationEmbed` with `formId: 'riverside-pantry-form'`, and writes a `golden/{sitebuilder.db, media, site}` tree. Phases 1 and 5 change the `createSite` signature and `primaryDomain` (it becomes a domain row), and phase 6 turns this content into a site template. A textual conflict here is likely if both change the file.
 - `server/services/seed-data.ts` (`STARTER_TEMPLATES`) and `scripts/seed.ts`: if step-1 edits the page types or starter content, phase 6's template has to read the same source.
 - `tests/helpers.ts` (`setup()` calls `createSite`), `tests/demo-sandbox.test.ts`, `tests/api/demo.test.ts`, `tests/e2e/demo.spec.ts`.
-- `deploy/skewstone/nginx.conf` (the demo-site block, which serves `golden` and `sandboxes/<id>` by cookie) and `docs/decisions/README.md`, if step-1 adds a row or edits that block. Phase 6 replaces the demo block's lookup, not its layout.
+- The demo's nginx config in the maintainers' private ops repository (the demo-site block, which serves `golden` and `sandboxes/<id>` by cookie) and `docs/decisions/README.md`, if step-1 adds a row or edits that block. Phase 6 replaces the demo block's lookup, not its layout.
 
 This ADR is docs only and touches `docs/decisions/README.md`, `docs/decisions/0007-single-site-install.md` (one note) and two new files. A merge conflict is limited to the README table.
 
