@@ -1,1 +1,0 @@
-- **Undo covers the site, not access (ADR 0029).** A change to pages, blocks, sections, media, brand, nav, page types or a publish can still be undone. Users, roles, the operator flag, invites and agent tokens are audited instead, because undoing one would hand the access back. The tools still undo some of those access changes; taking that out is a later change.

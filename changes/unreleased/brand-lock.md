@@ -1,1 +1,0 @@
-- **Publishers can change words, not the look.** A publisher can add, rename and reorder menu items, and edit banner text and footer words. Header layout, colours, the logo, section CSS and the rest of the brand stay with a designer. The role that was called Editor is now Designer.

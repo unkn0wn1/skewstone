@@ -1,1 +1,0 @@
-- **Live sites re-render after an upgrade.** The first start after an upgrade rebuilds each published site in the background. Drafts stay drafts, and Settings, Publishing shows the new release when it has finished.

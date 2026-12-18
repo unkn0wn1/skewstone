@@ -1,1 +1,0 @@
-- **Design guide.** Subtle motion and a licensed WOFF2 are allowed, the guide states the live CSS caps, and `get_site_kit` says `part` must be "look" or "pages". Plugin CSS the agent sends is capped at 32,768 bytes, the same as the sanitiser.

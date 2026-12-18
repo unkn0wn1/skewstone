@@ -1,1 +1,0 @@
-- **A layout names itself on the section.** Cards, gallery, questions, quotes, team and pricing now carry `layout-` on the outer element. The drawing inside was already different.

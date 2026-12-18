@@ -1,1 +1,0 @@
-- **A change photograph shows the whole draft.** `preview_screenshot` with `change_id` draws that change's draft header, footer, menus and its other pages, the way the site would look after `publish_change`. A preview with no change still uses the published header, footer and menus.

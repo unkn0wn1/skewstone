@@ -1,1 +1,0 @@
-- **Publish status.** After you publish the brand, a page, a page type or a site part, the screen keeps reading until the status leaves Publishing (every few hundred milliseconds, for up to 30 seconds). If it is still publishing then, it asks you to refresh instead of staying on Publishing until you reload.

@@ -1,1 +1,0 @@
-- **Columns section accepted.** ADR 0047. Spencer accepted it on 15 Dec 2026. Columns live in one block's props, the page list stays flat, and schemaVersion stays 1. The rest of that record stays Proposed. It is not in the editor yet.

@@ -1,1 +1,0 @@
-- **Kit pictures.** The builder and a token send one body for `import_kit_media`, including `reason`. Start from a kit fills the reason: "Imported pictures from a site kit".

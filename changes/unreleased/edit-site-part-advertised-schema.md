@@ -1,1 +1,0 @@
-- **Site part tool schema.** MCP and the REST document describe `edit_site_part` with the operation's schema. `reason` is required, the same body the builder sends.

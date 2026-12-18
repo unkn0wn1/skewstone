@@ -1,1 +1,0 @@
-- **A draft photograph shows the page's photos and fonts.** `preview_screenshot` loads this site's images and uploaded WOFF2 files, and the builder's preview scripts. A brand task photographs the home page with the unpublished brand. A missing browser is reported as `invalid_state`.

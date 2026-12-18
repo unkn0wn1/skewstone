@@ -57,7 +57,7 @@ class="layout-{{layout}}"
 class="poster layout-{{layout}}"
 ```
 
-A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.4.0`. This checkout still reports 0.3.0 until the next release, and it accepts that range so the package can be checked now. A released 0.3.0 install refuses the range, so the template is not installed where it cannot be drawn.
+A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.4.0`. This checkout is 0.3.1 and accepts that range. A released 0.3.0 install refuses it, so the template is not installed where it cannot be drawn.
 
 An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum.
 

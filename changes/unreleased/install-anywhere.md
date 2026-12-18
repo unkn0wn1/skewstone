@@ -1,1 +1,0 @@
-- **Install anywhere.** The hosting guide describes a Linux host you control. Demo mode reads its site hostnames from the environment, and refuses to start when they are missing.

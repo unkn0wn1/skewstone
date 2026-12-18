@@ -1,1 +1,0 @@
-- **Rebuild the live site.** `rebuild_site` queues a re-render of every live page into a new release, and leaves drafts, approvals and content as they are. An admin runs it from **Settings, Publishing**, or as an agent, when a server release changed how pages render or the live site looks out of date. `rollback_site` returns to the previous release.

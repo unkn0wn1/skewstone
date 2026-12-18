@@ -1,1 +1,0 @@
-- **A draft photograph comes back as a picture.** `preview_screenshot` returns the WebP, and the MCP reply includes it as an image, so the agent can see the page.

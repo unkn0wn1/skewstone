@@ -1,1 +1,0 @@
-- **Preview-link docs match the builder host.** A new link uses the builder origin. The how-to no longer tells you to set a second hostname.

@@ -1,1 +1,0 @@
-- **Preview links work on every site.** On a multisite install, the preview host finds which site a `/s/<secret>` link belongs to through an index in `install.db` (secret hash to site), and serves that site's page and photos. Links made before the index are copied in on first use. Before, a link made on any site but site #1 showed the ended page.

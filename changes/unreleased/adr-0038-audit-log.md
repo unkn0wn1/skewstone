@@ -1,1 +1,0 @@
-- **Audit log record.** ADR 0038 (accepted 15 Dec 2026) makes the audit log the safety net for access changes that cannot be undone. It decides what a row holds, that the log is append-only, which rows live in the site file and which in `install.db`, who may read them, a 400-day retention, and that the log itself is not undoable. The running app is unchanged.

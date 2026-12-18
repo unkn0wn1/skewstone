@@ -1,1 +1,0 @@
-- **A kit’s look can land on a site that already has pages.** `apply_kit_look` drafts the brand, header and footer, and sets layout defaults for new sections. It does not import photos and it does not edit existing pages.
