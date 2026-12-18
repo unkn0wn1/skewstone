@@ -1,3 +1,10 @@
+#!/bin/sh
+set -e
+cd "$(dirname "$0")/.."
+# A push that only deletes refs has nothing to typecheck.
+if scripts/hooks/push-is-delete-only.sh; then
+  exit 0
+fi
 npm run typecheck
 npm test
 # Plan PR 4 (ADR 0042): tests/architecture/role-matrix.test.ts runs with npm test once that file exists.

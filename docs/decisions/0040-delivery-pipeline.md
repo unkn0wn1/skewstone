@@ -28,11 +28,11 @@ Migrations `0013_access_in_install.sql` and `0016_changes_table.sql` drop column
 
 ### CI and Husky are both required
 
-CI is the gate that branch protection can require. A hook cannot be that gate: `git commit --no-verify` skips it, and a checkout that never ran `npm install` has no hooks.
+CI is the gate that branch protection can require. A hook cannot be that gate: `git commit --no-verify` skips it, and a fresh clone that never ran `npm install` has no `core.hooksPath`, so Git runs nothing. A worktree of a clone that has run `npm install` uses the committed `.husky/_` runner.
 
 Husky is still required. It runs the same checks before the push, so an agent does not open a pull request that fails CI and then needs a fix. Both exist for that reason.
 
-- `prepare` is `husky`. `postinstall` stays `nuxt prepare`. `npm install` and `npm ci` install the hooks, including on a cloud agent.
+- `prepare` is `husky`. `postinstall` stays `nuxt prepare`. `npm install` and `npm ci` install the hooks, including on a cloud agent. Husky points `core.hooksPath` at `.husky/_` and rewrites that directory. The runner is committed so a new worktree has it without a second install. A pre-push whose stdin is only deletions (every local sha all zeros) exits before typecheck and tests. An empty ref list still runs them.
 - The standing rule for agents goes in `AGENTS.md` at the repository root. The repository has no `AGENTS.md`, no `CLAUDE.md` and no `.cursor` rules. The rule is: run the hooks on every commit, never pass `--no-verify`, and if a hook fails, fix the cause before committing again.
 - Each check is one script under `scripts/checks/`. The hook and the workflow call that script. A command is not copied into both places.
 - Pre-commit stays fast. It runs lint and format on the staged files (lint-staged), the secret scan, and the other text checks in the catalogue (changelog, `any` and suppressions, TODO comments).

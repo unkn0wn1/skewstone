@@ -1,0 +1,1 @@
+- **Git hooks run in a new worktree.** Commit and push checks run there with no extra setup step. A push that only deletes branches skips the pre-push suite. Share preview is for publishers and up.
