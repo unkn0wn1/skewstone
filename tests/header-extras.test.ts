@@ -90,8 +90,8 @@ describe('see-through header', () => {
     expect(THEME_CSS).not.toMatch(/\.hero \{[^}]*padding/)
     expect(THEME_CSS).toMatch(/\.hero-media, \.hero-video, \.hero-media img \{\s*position: absolute;\s*inset: 0;/)
     expect(THEME_CSS).toMatch(/\.hero h1 \{ font-size: var\(--fs-display\); line-height: 1\.05; letter-spacing: -0\.01em; margin: 0 0 0\.5rem; max-width: 16ch; \}/)
-    expect(THEME_CSS).toContain('linear-gradient(to top, color-mix(in srgb, var(--ink) 62%, transparent) 0%, color-mix(in srgb, var(--ink) 28%, transparent) 26%, color-mix(in srgb, var(--ink) 0%, transparent) 48%)')
-    expect(THEME_CSS).toContain('linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent) 0%, color-mix(in srgb, var(--ink) 0%, transparent) 18%)')
+    expect(THEME_CSS).toContain('linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 22%, transparent) 24%, transparent 42%)')
+    expect(THEME_CSS).not.toContain('linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent)')
     expect(on.deps.bundleId).toBe(BUNDLE_ID)
 
     const off = await render()
@@ -199,7 +199,7 @@ describe('see-through header', () => {
     const pillBrand = { ...defaults, tokens: { ...defaults.tokens, logoPill: '#112233' } }
     const pillCss = themeCssFromTokens(pillBrand.tokens, pillBrand.fonts)
     const pillPage = await render({ header: headerOn, brand: pillBrand, themeCss: pillCss })
-    const pill = '\n.site-header-over.js-over:not(.is-solid) .site-title { background: #112233; }\n'
+    const pill = '\n.site-header-over.js-over:not(.is-solid) .site-title { background: #112233; padding:.3rem .9rem; border-radius:var(--radius-pill); box-shadow:var(--shadow-card); color:var(--ink); text-shadow:none; }\n'
     expect(styleOf(pillPage.html)).toBe(pillCss + OVER_HERO_CSS + pill)
     expect(styleOf(pillPage.html)).toContain('.site-header-dark.site-header-over.js-over:not(.is-solid) .site-title { background: transparent;')
     expect(pillPage.csp).toContain(styleHash(styleOf(pillPage.html)))

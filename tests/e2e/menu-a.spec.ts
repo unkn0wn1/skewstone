@@ -341,7 +341,7 @@ test('Menu A bar, panel and phone drawer match the closed and open shots', async
   expect(phoneClosed.logoW).toBeLessThanOrEqual(170)
   expect(phoneClosed.burgerW).toBeCloseTo(44, 0)
   expect(phoneClosed.burgerH).toBeCloseTo(44, 0)
-  expect(parseFloat(phoneClosed.burgerRadius)).toBeGreaterThanOrEqual(20)
+  expect(parseFloat(phoneClosed.burgerRadius)).toBe(0)
   expect(phoneClosed.scrollWidth).toBe(phoneClosed.clientWidth)
   await page.screenshot({ path: `${shots}/T4-phone-375-closed.png` })
 

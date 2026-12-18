@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-74H8y+BqM1vGJ4wCVaSQiLp5H7qvXrhqycgdBgU7dU8='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-UpNWL3cS3V2eZqS8Mc4pdC/6YvUit309n44Kkm79ias='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Home | Example charity</title>
   
   
@@ -64,10 +64,11 @@ a { color:var(--accent);}
 .site-header-centred .site-header-inner { flex-direction:column;}
 .site-header-inner > .nav:not(.nav-hamburger) { flex:1;justify-content:flex-end;min-width:0;}
 .site-header-inner > .cta-btn { flex:none;margin-left:8px;}
-.nav-hamburger > summary, .hero-reserve .reserve-menu { width:44px;height:44px;padding:0;border:0;border-radius:50%;display:grid;place-content:center;gap:5px;background:color-mix(in srgb, var(--ink) 55%, transparent);cursor:pointer;list-style:none;flex:none;}
+.nav-hamburger > summary, .hero-reserve .reserve-menu { width:44px;height:44px;padding:0;border:0;border-radius:0;display:grid;place-content:center;gap:5px;background:transparent;cursor:pointer;list-style:none;flex:none;}
 .nav-hamburger > summary::-webkit-details-marker, .nav details > summary::-webkit-details-marker { display:none;}
-.nav-hamburger > summary span, .hero-reserve .reserve-menu span { display:block;width:20px;height:2.5px;border-radius:2px;background:#fff;transition:transform .2s, opacity .2s;}
-.nav-hamburger[open] > summary { background:var(--band);}
+.nav-hamburger > summary:focus-visible { outline:2px solid currentColor;outline-offset:3px;}
+.nav-hamburger > summary span, .hero-reserve .reserve-menu span { display:block;width:20px;height:2.5px;border-radius:2px;background:currentColor;transition:transform .2s, opacity .2s;}
+.nav-hamburger[open] > summary { background:transparent;}
 .nav-hamburger[open] > summary span { background:var(--ink);}
 .nav-hamburger[open] > summary span:nth-child(1) { transform:translateY(7.5px) rotate(45deg);}
 .nav-hamburger[open] > summary span:nth-child(2) { opacity:0;}
@@ -84,16 +85,13 @@ a { color:var(--accent);}
 .site-header .nav-panel .nav-donate-wide { display:flex;width:calc(100% - 44px);margin:18px 22px 0;border:0;box-shadow:none;}
 .site-header-hamburger .nav-hamburger { display:contents;}
 .site-header-inner:not(:has(> .cta-btn)) > .nav-hamburger > summary { margin-inline-start:auto;}
-.site-title { flex:none;color:inherit;text-decoration:none;font-weight:700;font-size:1.1rem;display:inline-flex;align-items:center;background:var(--surface);padding:.3rem .9rem;border-radius:var(--radius-pill);box-shadow:var(--shadow-card);}
+.site-title { flex:none;color:inherit;text-decoration:none;font-weight:700;font-size:1.1rem;display:inline-flex;align-items:center;}
 .site-logo { display:block;width:auto;height:2.5rem;max-height:2.75rem;max-width:14rem;}
 .site-header-dark { background:var(--ink);color:var(--paper);border-bottom-color:color-mix(in srgb, var(--paper) 20%, transparent);}
 .site-header-dark .nav summary, .site-header-dark .site-title { color:var(--paper);}
-.site-header-dark .site-title{background:transparent;padding:0;border-radius:0;box-shadow:none;}
 .site-header-dark .nav > a, .site-header-dark .nav > details > summary { color:color-mix(in srgb, var(--paper) 82%, transparent);}
 .site-header-dark .nav:not(.nav-mega):not(.nav-hamburger) details > ul { background:var(--ink);color:var(--paper);border-color:color-mix(in srgb, var(--paper) 20%, transparent);}
-.site-header-dark .nav-hamburger > summary { background:color-mix(in srgb, var(--paper) 22%, transparent);}
-.site-header-dark .nav-hamburger[open] > summary { background:var(--band);}
-.site-header-dark .nav-hamburger[open] > summary span { background:var(--ink);}
+.site-header-dark .nav-hamburger[open] > summary span { background:var(--paper);}
 .site-header-dark .nav-drop, .site-header-dark .nav-hamburger .nav-panel { background:#fff;color:var(--ink);}
 .site-header-dark .nav-drop a, .site-header-dark .nav-hamburger .nav-panel a, .site-header-dark .nav-hamburger .nav-panel summary { color:var(--ink);}
 .site-footer-dark { background:var(--ink);color:color-mix(in srgb, var(--paper) 82%, transparent);border-top-color:color-mix(in srgb, var(--paper) 20%, transparent);}
@@ -102,7 +100,6 @@ a { color:var(--accent);}
 .site-header:has(details[open]) { background:var(--paper);color:var(--ink);box-shadow:0 6px 20px color-mix(in srgb, var(--ink) 12%, transparent);}
 .site-header-dark:has(details[open]) { background:var(--ink);color:var(--paper);}
 .site-header:has(details[open]) .nav > a, .site-header:has(details[open]) .nav > details > summary { text-shadow:none;}
-.site-header:has(details[open]) .site-title { box-shadow:none;}
 .site-header:has(details[open]) > .site-header-inner > .cta-btn { border-color:transparent;box-shadow:none;}
 @media (max-width:1023px) {
   .site-logo { width:auto;height:auto;max-height:2.75rem;max-width:calc(100vw - 16rem);}
@@ -171,7 +168,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; }
 .hero-carousel { min-height:clamp(22rem, 100vh, 52rem);min-height:clamp(22rem, 100svh, 52rem);overflow:hidden;}
 .hero-media, .hero-video, .hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.hero::after { content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top, color-mix(in srgb, var(--ink) 62%, transparent) 0%, color-mix(in srgb, var(--ink) 28%, transparent) 26%, color-mix(in srgb, var(--ink) 0%, transparent) 48%), linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent) 0%, color-mix(in srgb, var(--ink) 0%, transparent) 18%);}
+.hero::after { content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 22%, transparent) 24%, transparent 42%);}
 .hero-inner { width:min(100% - 2 * var(--space), var(--max));margin:0 auto 8vh;}
 .hero h1 { font-size: var(--fs-display); line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 0.5rem; max-width: 16ch; }
 .hero p { max-width:36ch;margin:0 0 1.25rem;color:color-mix(in srgb, white 80%, var(--highlight));}

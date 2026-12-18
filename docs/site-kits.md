@@ -37,6 +37,11 @@ over the type's sample, passes its schema. The Cards sample includes the same sa
 draws, so an overlay default passes that check. Ledger sets the layouts its pages use. Haven uses the default theme,
 with its own shape.
 
+The default theme leaves the site title as type, with no pill behind it. The menu button is a 44px control with
+three bars and no filled circle. A cover hero darkens only the band behind the words; the rest of the photograph
+stays clear. A brand that sets `logoPill` still paints that pill on a see-through header, and the text on it stays
+the ink colour. The showcase theme keeps its heavier scrim.
+
 ## Pictures
 
 A section names a picture with `@key`, for example `{ media: '@hero', alt: '…' }`. The id is assigned when the site is
