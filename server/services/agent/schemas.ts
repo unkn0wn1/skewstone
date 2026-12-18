@@ -269,8 +269,15 @@ export const editComponentInput = z
   .object({
     ...pageRef,
     block_id: z.string().trim().min(1).max(40).meta({ description: 'The section to change: its `block_id` from get_page.', examples: ['b_k3j9x2ab'] }),
-    props: z.record(z.string(), z.unknown()).default({}).meta({ description: 'Props to set, as a JSON object. Only the props you send are changed; others stay. A prop you send replaces the whole prop (for an array, send the whole new array). Shapes: see list_components, `props_schema`.', examples: [{ heading: 'Help us this winter' }] }),
-    unset: z.array(z.string().max(60)).max(20).optional().meta({ description: 'Names of optional props to remove.', examples: [['subheading']] }),
+    props: z.record(z.string(), z.unknown()).default({}).meta({ description: 'Props to set, as a JSON object. Only the props you send are changed; others stay. A prop you send replaces the whole prop (for an array, send the whole new array). Shapes: see list_components, `prop_fields` and `props_schema`. For one nested field, use set instead.', examples: [{ heading: 'Help us this winter' }] }),
+    set: z
+      .record(z.string().min(1).max(80), z.unknown())
+      .optional()
+      .meta({
+        description: 'Nested fields to change without resending the rest of the prop. Each key is a dotted path or a JSON pointer: "cards.1.title" or "/cards/1/title". Applied to a copy of the current props, then checked like a full edit. props still replaces a whole top-level prop.',
+        examples: [{ 'cards.1.title': 'Winter fair' }],
+      }),
+    unset: z.array(z.string().max(80)).max(20).optional().meta({ description: 'A prop or a nested field to remove. A bare name removes that prop ("subheading"). A dotted path or JSON pointer removes one nested field ("cards.1.text" or "/cards/1/text").', examples: [['subheading']] }),
     change_id: changeId,
     reason,
   })

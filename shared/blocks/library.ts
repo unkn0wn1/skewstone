@@ -5,6 +5,14 @@ import { richTextDoc, richTextFromParagraphs } from '../richtext'
 import { safeHref } from '../richtext'
 import { sanitizeBadgeHtml } from '../badge-html'
 import { columnsBlock } from './columns'
+import { propFields, type PropField } from './fields'
+
+export type { PropField }
+
+/** Prop catalogue for one block: path, type, example and a one-line meaning. */
+export function blockPropFields(def: { props: object; sample?: unknown }): PropField[] {
+  return propFields(def.props, def.sample)
+}
 import { defineBlock as declareBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone, type BlockDefinition, type BlockTier } from './define'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'

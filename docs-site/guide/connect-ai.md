@@ -60,8 +60,9 @@ network.
 > Make a landing page for our spring open day from the Landing page type: a hero with our hall photo, three
 > reasons to come, and a button to the booking form. Draft only.
 
-The AI builds it from your page types and blocks, in one change. Ask it to preview the change, adjust in plain
-words, then say "publish it". "Undo that change" puts things back.
+The AI builds it from your page types and blocks, in one change. It can change one field in a list or a card
+without sending the whole list again. Ask it to show you the draft (a picture, or a link you can open) and say
+what changed, then say "publish it". "Undo that change" puts things back.
 
 Every edit is a draft until it is published. The AI uses the same blocks, validation and rights as the person the token acts for — including Custom HTML when that site setting is on.
 

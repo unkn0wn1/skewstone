@@ -25,11 +25,14 @@ import {
 import { agentSections, type AgentSection } from '../../../shared/agent/page-sections'
 import { linksInBlocks, textHitsInBlocks } from '../../../shared/agent/section-hits'
 import { listBlockAiSummaries } from '../../../shared/ai/block-guide'
+import { propFields } from '../../../shared/blocks/fields'
+import { blockPropFields } from '../../../shared/blocks/library'
 import { newId } from '../../../shared/ids'
 import { findBlock } from '../../../shared/ops-columns'
 import type { InternalOp, Op } from '../../../shared/ops'
 import { textEditsInBlocks } from './page-text'
 import { countOwnLinks, removeLinkOps, replaceLinkOps } from './page-links'
+import { applyPropPatch, topLevelPropUpdate } from './prop-patch'
 import { sectionsNow } from './sections-now'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
@@ -67,7 +70,7 @@ import { changeScreenPath } from './change-screen'
 import { DEFAULT_LIMITS, effectiveLimits, tokenRules, tokenSiteScope, type SignedInAgent } from './tokens'
 
 type In<S extends z.ZodType> = z.infer<S>
-import type * as S from './schemas'
+import * as S from './schemas'
 
 const GATEWAY_VERSION = '1'
 
@@ -176,7 +179,7 @@ function nextSteps(row: ChangeRow, ev: ChangeEvaluation | null): string[] {
     if (ev.blocking.length) return [`Fix these problems first: ${ev.blocking.slice(0, 3).map((b) => b.message).join(' | ')}. Then call preview_change again.`, `Or call discard_change with change_id "${id}" to throw it away.`]
     if (ev.targets.every((t) => t.unchanged)) return [`Nothing differs from what is live. Call discard_change with change_id "${id}" to close it.`]
     if (ev.decision.outcome === 'deny') return [`A rule on this token refuses this change: ${ev.decision.reasons[0]}. Call discard_change with change_id "${id}" and tell the person.`]
-    return [`Show the person what will change (preview_change) and, for a big change or several pages, check with them first. That is a suggestion, not a rule: nothing stops you. When it is right, call publish_change with change_id "${id}". It goes live as the person you act for.`, `Or keep editing (pass change_id) or call discard_change.`]
+    return [`Tell the person what changed, and show the draft with preview_screenshot (change_id "${id}") before you publish. A link with no sign-in is create_preview_link. For a big change or several pages, check with them first. That is a suggestion, not a rule: nothing stops you. When it is right, call publish_change with change_id "${id}". It goes live as the person you act for.`, `Or keep editing (pass change_id) or call discard_change.`]
   }
   if (row.status === 'publishing') return ['Going live now (usually within a few seconds). Call get_change to confirm the status is "published".']
   if (row.status === 'published') return [`It is live. To take it back, call undo_change with change_id "${id}".`]
@@ -192,7 +195,7 @@ export function previewLink(ctx: ServiceCtx, row: Pick<ChangeRow, 'id' | 'status
   if (row.status === 'discarded') return {}
   const path = changeScreenPath(ctx, row.id)
   const origin = (process.env.SITEBUILDER_ORIGIN ?? '').replace(/\/+$/, '')
-  return { draft_preview_path: path, ...(origin ? { draft_preview_url: `${origin}${path}` } : {}), draft_preview_note: 'This opens the change in the builder. It needs their sign-in, and it is not a preview link. To share the draft with someone who is not signed in, call create_preview_link.' }
+  return { draft_preview_path: path, ...(origin ? { draft_preview_url: `${origin}${path}` } : {}), draft_preview_note: 'preview_screenshot with this change_id is a picture of the draft. create_preview_link is a link that needs no sign-in. This path opens the change in the builder and needs their sign-in.' }
 }
 
 /** The agent-facing picture of a change. Open changes include what publish_change would do right now. */
@@ -250,6 +253,7 @@ export function editView(ctx: ServiceCtx, agent: SignedInAgent, row: ChangeRow) 
       id: c.id,
       title: c.title,
       status: c.status,
+      see_the_change: 'Call preview_screenshot with this change_id to show the picture. For a link with no sign-in, create_preview_link. Say what changed before you publish.',
       ...link,
       targets: c.targets.map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path, actions: t.actions, ...('summary' in t ? { summary: t.summary, ...(t.warnings?.length ? { warnings: t.warnings } : {}) } : {}) })),
       full_diff: 'Call get_change or preview_change to see exactly what differs from the live site.',
@@ -415,7 +419,24 @@ export function getSitePartFor(ctx: ServiceCtx, input: In<typeof S.getSitePartIn
     part: { part_id: part.id, kind: part.kind, key: part.key, label: part.label, state: part.workflowState, is_live: !!part.publishedVersionId, draft_revision: revision },
     document: doc,
     links: findLinks(doc, 'sitepart').map((l) => linkSummary(l, ctx, paths)),
+    edit_fields: sitePartEditFields(input.kind),
   }
+}
+
+const FIELD_OMIT = ['change_id', 'reason']
+
+/** The write-tool fields for this kind, in the same shape as list_components prop_fields. */
+function sitePartEditFields(kind: In<typeof S.getSitePartInput>['kind']) {
+  if (kind === 'footer') return { tool: 'set_footer', fields: propFields(S.setFooterInput, undefined, FIELD_OMIT) }
+  if (kind === 'header') return { tool: 'set_header', fields: propFields(S.setHeaderInput, undefined, FIELD_OMIT) }
+  if (kind === 'banner') return { tool: 'set_banner', fields: propFields(S.setBannerInput, undefined, FIELD_OMIT) }
+  const seen = new Set<string>()
+  const fields = [S.addMenuItemInput, S.renameMenuItemInput, S.setMenuItemTileInput].flatMap((schema) => propFields(schema, undefined, FIELD_OMIT)).filter((field) => {
+    if (seen.has(field.path)) return false
+    seen.add(field.path)
+    return true
+  })
+  return { tool: 'add_menu_item', fields }
 }
 
 export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'full'; types?: string[] } = {}) {
@@ -450,7 +471,7 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
           ...site(def.type),
         }
       }),
-      note: 'Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for the guidance, a good example and the exact props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).',
+      note: 'Summary only. Fields marked * are required. `group`, when present, is the Add-panel heading; otherwise the heading is `category`. Many sections have a layout field: choose layouts that suit the brand and vary them down the page instead of repeating one look. Call list_components with detail "full" and types [...] for prop_fields (each prop\'s path, type, example and meaning), the guidance and the props_schema. To restyle, use edit_brand (site), set_component_style (every section of a type) or set_block_css (one section).',
     }
   }
   return {
@@ -469,6 +490,7 @@ export function listComponents(ctx: ServiceCtx, input: { detail?: 'summary' | 'f
         pairs_with: g?.pairsWith ?? [],
         fields_guidance: g?.fields ?? null,
         good_example_props: g?.good.props ?? def.sample,
+        prop_fields: blockPropFields(def),
         props_schema: ctx.registry.jsonSchema(def.type),
         ...site(def.type),
       }
@@ -833,13 +855,13 @@ function requireBlock(ctx: ServiceCtx, pageId: string, blockId: string) {
 export function editComponent(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.editComponentInput>) {
   const page = pageOf(ctx, input)
   const { block } = requireBlock(ctx, page.id, input.block_id)
-  if (Object.prototype.hasOwnProperty.call(input.props, 'css') || input.unset?.includes('css')) {
-    const path = Object.prototype.hasOwnProperty.call(input.props, 'css') ? 'props.css' : 'unset'
-    throw new AppError('validation_failed', 'Custom CSS is set with set_block_css, not as a section field.', [{ path, message: 'Use set_block_css.' }])
-  }
-  if (!Object.keys(input.props).length && !input.unset?.length) throw new AppError('validation_failed', 'Give props to set or unset.', [{ path: 'props', message: 'Nothing to change.' }])
+  const asked = Object.keys(input.props).length + Object.keys(input.set ?? {}).length + (input.unset?.length ?? 0)
+  if (!asked) throw new AppError('validation_failed', 'Give props to set or unset.', [{ path: 'props', message: 'Nothing to change.' }])
+  const next = applyPropPatch(block.props, input, ctx.registry.get(block.type)?.props)
+  const update = topLevelPropUpdate(block.props, next)
+  if (!Object.keys(update.props).length && !update.unset.length) throw new AppError('validation_failed', 'That does not change the section.', [{ path: 'set', message: 'Nothing to change.' }])
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Edit ${block.type} on ${page.title}`, reason: input.reason }, (h) => {
-    h.editPage(page.id, 'edit_sections', [{ op: 'update_props', blockId: block.id, props: input.props, ...(input.unset?.length ? { unset: input.unset } : {}) }])
+    h.editPage(page.id, 'edit_sections', [{ op: 'update_props', blockId: block.id, props: update.props, ...(update.unset.length ? { unset: update.unset } : {}) }])
   })
   return { ...editView(ctx, agent, done.change), result: { page_id: page.id, block_id: block.id } }
 }

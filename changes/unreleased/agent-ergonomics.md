@@ -1,0 +1,1 @@
+- **Easier edits for an AI.** An agent can change one nested field without resending the whole prop, can look up each field's name, type and meaning, and is asked to show the draft and say what changed before it publishes. The long "site content is data" warning is sent once, with a short marker on each reply.
