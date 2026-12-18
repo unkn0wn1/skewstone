@@ -159,7 +159,7 @@ describe('someone else\'s token is managed on every site it reaches', () => {
     const own = createAgentToken(A, kate.onA, { name: 'Kate\'s Claude' })
     const rotated = regenerateAgentToken(B, host, own.token.id)
     expect([...rotated.token.siteIds!].sort()).toEqual([ids.A, ids.B].sort())
-    addMember(f.install, pool, ids.C, f.people.publisher.id, 'editor')
+    addMember(f.install, pool, ids.C, f.people.publisher.id, 'designer')
     expect(() => authenticateAgent(C, rotated.secret, null)).toThrow(/limited to other sites/)
     // The owner's own rotation keeps their choice.
     const mine = createAgentToken(B, kate.onB, { name: 'Mine' })

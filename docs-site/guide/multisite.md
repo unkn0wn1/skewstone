@@ -9,7 +9,7 @@ One Skewstone install can hold more than one site. It is off by default; whoever
 
 ## What changes for you
 
-- **One sign-in, a role per site.** You sign in once. Each site gives you a role there (publisher, editor or admin), and the builder shows only what that role allows. A person who is not a member of a site gets a "not found" page on it, whether or not it exists.
+- **One sign-in, a role per site.** You sign in once. Each site gives you a role there (publisher, designer or admin), and the builder shows only what that role allows. A person who is not a member of a site gets a "not found" page on it, whether or not it exists.
 - **Addresses.** The first site stays at the plain paths, for example `/pages`. Every other site is the same builder under its own prefix, for example `/s/harbour/pages`.
 - **Site switcher.** If you belong to more than one site, the site name at the top of the left menu is a drop-down. Choosing another site reloads the builder on that site.
 - **Everything is per site.** Pages, media, brand, settings, plugins (and which version of each), published files, backups and AI tokens all belong to one site.

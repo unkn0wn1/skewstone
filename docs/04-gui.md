@@ -68,15 +68,15 @@ flowchart TD
 
 | Item | What it holds | Who |
 | --- | --- | --- |
-| **Pages** | Pages list, page tree and addresses, new page (blank, or from a kit page), page editor, system pages such as 404, bin | Editors and up |
-| **Site parts** | Header, footer, menus. Later: reusable sections, site banner | Editors and up |
-| **Media** | Library, upload, processing status, alt text, crops, bin | Editors and up |
-| **Forms and embeds** | Register a form or embed by name (Virtuous, YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe) and preview it. Which providers and hosts are allowed is set in Settings > Security | Editors and up |
-| **Publish history** | A record of publishes and failures | Editors and up |
-| **Brand and Design** 🤖 | Brand pack, including shape (corners, shadow, spacing, type scale, headings and photos), contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, custom CSS for the whole site ([11-theming.md](11-theming.md)), and Start from a kit (loads a kit's look into the draft) | Editors and up |
-| **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Editors and up |
-| **Page types** 🤖 | Allowed page types, allowed and required sections per type | Editors and up |
-| **Settings** | See below | Admins (Plugins: editors and up; System: operators) |
+| **Pages** | Pages list, page tree and addresses, new page (blank, or from a kit page), page editor, system pages such as 404, bin | Publishers and up |
+| **Site parts** | Header, footer, menus, banner. Publishers change menu items, banner text and footer words. Designers change the header and the look | Publishers and up |
+| **Media** | Library, upload, processing status, alt text, crops. Designers delete | Publishers and up |
+| **Forms and embeds** | Register a form or embed by name (Virtuous, YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe) and preview it. Which providers and hosts are allowed is set in Settings > Security | Designers and up |
+| **Publish history** | A record of publishes and failures | Designers and up |
+| **Brand and Design** 🤖 | Brand pack, including shape (corners, shadow, spacing, type scale, headings and photos), contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, custom CSS for the whole site ([11-theming.md](11-theming.md)), and Start from a kit (loads a kit's look into the draft) | Designers and up |
+| **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Designers and up |
+| **Page types** 🤖 | Allowed page types, allowed and required sections per type | Designers and up |
+| **Settings** | See below | Admins (Plugins: designers and up; System: operators) |
 
 **Settings sections** (the grid on Settings; each person sees the areas their role allows):
 
@@ -91,7 +91,7 @@ flowchart TD
 | Tracking and consent | Named integrations by id: GA4, Tag Manager, Plausible, Cookiebot, plus an opt-in for Cloudflare Web Analytics in the page security policy (off by default; cookieless, no banner). Consent Mode defaults to denied; a built-in banner asks visitors unless Cookiebot is set or consent is turned off ([ADR 0011](decisions/0011-named-tracking-integrations.md)) | Admin |
 | SEO and redirects | Editable robots.txt (safe default; if indexing is off, `Disallow: /` always wins), default social image, redirects table | Admin |
 | Security | Embed domain allow-list | Admin |
-| Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Editor and up |
+| Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Designer and up |
 | Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. On a site other than the first, a brand-new person gets a one-time link (7 days) instead of an email. The operator flag is set through the API by an operator only, on the first site | Admin |
 | Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin | Platform operator |
@@ -153,8 +153,8 @@ The first-party Vue editor (ADR 0014) is in the app: sign in, the pages list, an
 - **Inline text:** headings and body text are edited on the canvas. A character counter appears as you near a section's limit. Pasted text is cleaned into the rich text format ([ADR 0010](decisions/0010-zod-versioned-blocks-structured-rich-text.md)).
 - **Inspector, tabbed:** **Section** (the selected section's fields, generated from its schema), **Page** (title, address, parent, page type, SEO: title, description, social image, canonical, hide from search engines), **History** (versions). It slides away when nothing is selected, giving the canvas the room.
 - **Layout and style.** A section field named layout or style is a radio group. Each choice shows its name, and a small drawing when that value has one. The drawing comes from the value, so a Hero split and a call to action split share a drawing. A value with no drawing shows the name only, so a new layout still appears. Arrow keys move between the choices. The choice is the same property an agent sets with `edit_component`, and undo puts the previous draft back. Other enums, such as tone, columns and a hero's media, stay a menu.
-- **Custom CSS on a section.** The Section tab ends with a closed disclosure, Custom CSS. Whoever can edit the section can write it. The text applies only inside that section. A selector that starts with `&` means the section itself. Open full screen edits the same text, and Escape closes it when the text matches what is saved. In the outline, a section that has custom CSS shows `{ }`.
-- **Brand and Design exception.** That screen is colours, shape, type and logos, plus one advanced card, Custom CSS, for the whole site. It is published with the brand. Writing it needs the same right as the rest of Brand and Design (`brand.edit`, Editor and up). Section CSS follows `page.edit`. See [ADR 0019](decisions/0019-custom-css.md).
+- **Custom CSS on a section.** The Section tab ends with a closed disclosure, Custom CSS. A designer can write it (`block.css`). A publisher does not see it. The text applies only inside that section. A selector that starts with `&` means the section itself. Open full screen edits the same text, and Escape closes it when the text matches what is saved. In the outline, a section that has custom CSS shows `{ }`.
+- **Brand and Design exception.** That screen is colours, shape, type and logos, plus one advanced card, Custom CSS, for the whole site. It is published with the brand. Writing it needs the same right as the rest of Brand and Design (`brand.edit`, Designer and up). Section CSS is `block.css`, the same rung. See [ADR 0019](decisions/0019-custom-css.md).
 - **Section toolbar** on the canvas when a section is selected: move up, move down, duplicate, remove, and "Ask the assistant about this section" (pre-fills the chat).
 - **Flat sections in v1.** No nesting. Layout choices are options on a section.
 
@@ -418,21 +418,21 @@ The builder itself meets **WCAG 2.2 AA**: everything works by keyboard, focus is
 
 **Access is the only rule** ([ADR 0005](decisions/0005-rollback-and-approval.md), amended 2 December 2026). If you can see and edit something, you can draft it and publish it. There are no approvers and no separate publish permission, and it makes no difference whether the edit comes from a person in the builder, the assistant, or an agent token acting for its owner: all of them go through the same core with the same check, as the same user. Every publish is in the audit log with who did it and `via` (human, ai or token).
 
-**The ladder** (what each can edit, and so publish). Built and stored under these names since 2 December 2026 (migration 0010 made every approver an admin, users and invites alike):
+**The ladder** (what each can edit, and so publish). The role value `editor` was renamed to `designer` on 18 December 2026 (install migration 0006). Migration 0010 had already made every approver an admin.
 
 | Role | Edits and publishes |
 | --- | --- |
 | **Operator** | A flag, combined with any role or none. Everything, on every site, plus System, backups, upgrades and integrations. |
 | **Admin** | Settings (site name, domain, integrations, AI keys, tracking, SEO and indexing, security, agent tokens, users, backups, emergency rollback, the audit log) and everything below. |
-| **Editor** | Menus, header, footer and banner; Brand and Design (including site-wide CSS); plugins (install, settings and CSS); page types; forms and embeds; deleting media; publish history; and everything below. |
-| **Publisher** | Pages: create, edit (including a section's CSS), publish, take offline, delete to the bin and restore. Media upload. The assistant on pages. |
+| **Designer** | The look of site parts (header, menu tiles, banner colour, footer layout); Brand and Design (including the logo and site-wide CSS); section CSS; plugins (install, settings and CSS); page types; forms and embeds; deleting media; publish history; and everything below. |
+| **Publisher** | Pages: create, edit, publish, take offline, delete to the bin and restore. Menu items (add, remove, reorder, rename). Banner text, link and on/off. Footer words and contact details. Media upload. The assistant on pages. |
 
 - A page must have an address before it is published, by anyone, through any path (builder, API, assistant, agent). Any address will do, a placeholder included. There is no confirmation step.
 - **Operator** detail: full access to everything, content included (edit, publish, unpublish, delete, users, settings), plus System, backups, upgrades and integrations. It is god mode, so a hosting partner's support person can sign in and remove offending content on any site without needing a site role. Only an operator can set or clear the flag. What an operator does is written to the audit log with `operator: true` ([ADR 0007](decisions/0007-single-site-install.md), amended 2 December 2026).
 
 ## Sections
 
-The **Sections** screen (`/sections`, under Design and setup, editors and up) is where a site's look is set per section type. It has three panes:
+The **Sections** screen (`/sections`, under Design and setup, designers and up) is where a site's look is set per section type. It has three panes:
 
 - **Left:** every section type, core and plugin.
 - **Middle:** a live preview of the selected type, redrawn a moment after typing stops. A button makes the preview full screen (the other two panes hide); the same button brings them back.

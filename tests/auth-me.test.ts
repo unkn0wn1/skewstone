@@ -15,7 +15,7 @@ describe('authMe', () => {
     s.ctx.db.update(sites).set({ primaryDomain: 'charity.example' }).where(eq(sites.id, s.ctx.siteId)).run()
     const actor = { ...s.editor, isOperator: false }
     const body = authMe(s.ctx, actor, 'charity.example')
-    expect(body.user).toEqual({ id: s.editor.id, name: 'asha', email: 'asha@example.org', role: 'editor', isOperator: true })
+    expect(body.user).toEqual({ id: s.editor.id, name: 'asha', email: 'asha@example.org', role: 'designer', isOperator: true })
     expect(body.site).toEqual({ name: 'Test charity', primaryDomain: 'charity.example' })
     expect(body.sites).toBeUndefined()
     expect(body.landing).toBeUndefined()

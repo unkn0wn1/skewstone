@@ -14,7 +14,7 @@ The library also keeps documents (PDF, Word, Excel, PowerPoint, OpenDocument, cs
 
 ## Sections
 
-**Sections** is under Design and setup (editors and up). It lists every section type, core and plugin, with a live preview in
+**Sections** is under Design and setup (designers and up). It lists every section type, core and plugin, with a live preview in
 the middle and the type's **CSS** and **defaults** on the right. A button makes the preview full screen.
 
 - **CSS** styles every section of that type at once, and goes live for all of them when you save (the site is re-rendered).

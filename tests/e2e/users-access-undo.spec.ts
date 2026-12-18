@@ -31,7 +31,7 @@ test('a user role change is applied and leaves no undoable change', async ({ pag
   const invited = await apiJson(page, 'POST', '/api/v1/users', {
     email: `undo-user-${stamp}@example.org`,
     name: 'Undo User',
-    role: 'editor',
+    role: 'designer',
     active: true,
   })
   const userId = (invited.user as { id: string }).id

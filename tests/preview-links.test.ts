@@ -174,7 +174,7 @@ describe('when a link stops working', () => {
 
     const r = G.removeLink(w.ctx, w.agent, parse(S.removeLinkInput, { url: SIGNUP, everywhere: true, expected_matches: 3, reason: 'Event cancelled' }) as never) as any
     const change = createPreviewLink(w.ctx, w.admin2, { subject: { type: 'change', id: r.change.id } })
-    updateUser(w.ctx, w.admin, w.admin2.id, { role: 'editor' })
+    updateUser(w.ctx, w.admin, w.admin2.id, { role: 'designer' })
     expect(resolvePreviewLink(w.ctx, secretOf(change.url))).toEqual({ ok: false, state: 'ended' })
   })
 

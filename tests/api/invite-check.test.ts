@@ -18,7 +18,7 @@ afterAll(async () => {
 
 describe('checking an invite link', () => {
   it('says an install.db invite (another site) is valid, without using it up, then refuses it once accepted', async () => {
-    const { token } = await inviteToHarbour(m, 'check-harbour@example.org', 'editor')
+    const { token } = await inviteToHarbour(m, 'check-harbour@example.org', 'designer')
     expect((await check(token)).body).toEqual({ valid: true })
     expect((await check(token)).status).toBe(200)
     expect((await acceptInvite(m, token)).status).toBe(200)
@@ -28,7 +28,7 @@ describe('checking an invite link', () => {
   })
 
   it('does the same for a first-site invite sent by email', async () => {
-    expect((await m.op.post('/users', { email: 'check-first@example.org', name: 'First', role: 'editor' })).status).toBe(200)
+    expect((await m.op.post('/users', { email: 'check-first@example.org', name: 'First', role: 'designer' })).status).toBe(200)
     let token = ''
     for (let i = 0; i < 100 && !token; i++) {
       await new Promise((r) => setTimeout(r, 100))

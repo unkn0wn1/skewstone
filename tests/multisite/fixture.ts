@@ -31,7 +31,7 @@ export interface SiteFixture {
   handle: DbHandle
   install: Database.Database
   ctx: ServiceCtx
-  people: Record<'admin' | 'editor' | 'publisher' | 'host' | 'invited' | 'gone', { id: string; email: string }>
+  people: Record<'admin' | 'designer' | 'publisher' | 'host' | 'invited' | 'gone', { id: string; email: string }>
   pageId: string
   sessionToken: string
   close(): void
@@ -50,15 +50,15 @@ export function singleSiteFixture(opts: { primaryDomain?: string | null } = {}):
   const registry = createDefaultRegistry()
   const siteId = createSite({ db: handle.db, registry, now }, { name: 'Riverside Community Pantry' })
   const ctx: ServiceCtx = { db: handle.db, siteId, registry, now }
-  const mk = (email: string, name: string, role: 'admin' | 'editor' | 'publisher' | 'none', isOperator = false) => {
+  const mk = (email: string, name: string, role: 'admin' | 'designer' | 'publisher' | 'none', isOperator = false) => {
     const { user } = createUser(ctx, { email, name, role, isOperator, password: PASSWORD })
     return { id: user.id, email: user.email }
   }
   const admin = mk('Spencer@Example.org', 'Spencer', 'admin')
-  const editor = mk('asha@example.org', 'Asha', 'editor')
+  const editor = mk('asha@example.org', 'Asha', 'designer')
   const publisher = mk('kate@example.org', 'Kate', 'publisher')
   const host = mk('noc@host.example', 'NOC', 'none', true)
-  const gone = mk('old@example.org', 'Old', 'editor')
+  const gone = mk('old@example.org', 'Old', 'designer')
   handle.db.update(users).set({ status: 'deactivated' }).where(eq(users.id, gone.id)).run()
   syncPeople(ctx)
   writeAccess(ctx, gone.id, { status: 'deactivated' })
@@ -76,7 +76,7 @@ export function singleSiteFixture(opts: { primaryDomain?: string | null } = {}):
     handle,
     install,
     ctx,
-    people: { admin, editor, publisher, host, invited: { id: invited.id, email: invited.email }, gone },
+    people: { admin, designer: editor, publisher, host, invited: { id: invited.id, email: invited.email }, gone },
     pageId: page.id,
     sessionToken: session.token,
     close() {

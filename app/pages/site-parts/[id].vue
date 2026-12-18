@@ -13,7 +13,7 @@ import RenderedPage from '../../components/preview/RenderedPage.vue'
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
-const { editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit, addStrip } = useSitePartScreen()
+const { editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canDesign, canContent, addStrip } = useSitePartScreen()
 const device = ref<Device>(import.meta.client && window.innerWidth < 768 ? 'mobile' : 'desktop')
 const previewPageId = ref('')
 const mobileView = ref<'edit' | 'preview'>('edit')
@@ -45,10 +45,13 @@ const saveLabel = computed(() => {
   return 'Saved'
 })
 
+function mayPublish(partKind: string) {
+  return partKind === 'header' ? canDesign.value : canContent.value
+}
 const submittable = computed(() => {
   const out: { id: string; label: string; ed: typeof editor }[] = []
-  if (editor.canSubmitNow.value && editor.part.value) out.push({ id: editor.part.value.id, label: editor.part.value.kind === 'header' ? 'Header' : editor.part.value.label, ed: editor })
-  if (kind.value === 'header' && strip.canSubmitNow.value && strip.part.value) out.push({ id: strip.part.value.id, label: 'Top strip', ed: strip })
+  if (editor.canSubmitNow.value && editor.part.value && mayPublish(editor.part.value.kind)) out.push({ id: editor.part.value.id, label: editor.part.value.kind === 'header' ? 'Header' : editor.part.value.label, ed: editor })
+  if (kind.value === 'header' && strip.canSubmitNow.value && strip.part.value && mayPublish('banner')) out.push({ id: strip.part.value.id, label: 'Top strip', ed: strip })
   return out
 })
 const anyError = computed(() => editor.error.value || strip.error.value)
@@ -60,10 +63,10 @@ watch(loading, (isLoading, wasLoading) => {
 })
 
 function onDoc(next: SitePartDoc) {
-  if (canEdit.value) editor.patch(next)
+  if (kind.value === 'header' ? canDesign.value : canContent.value) editor.patch(next)
 }
 function onStrip(next: BannerDoc) {
-  if (canEdit.value) strip.patch(next)
+  if (canContent.value) strip.patch(next)
 }
 
 // Menu: open the panel of the item being edited, so mega panels can be checked.
@@ -148,7 +151,7 @@ async function onSubmit() {
               { value: 'mobile', label: 'Mobile', icon: 'phone' },
             ]"
           />
-          <FwbButton v-if="canEdit && submittable.length" size="sm" :disabled="editor.submitting.value || strip.submitting.value || saveLabel === 'Saving…'" @click="openSubmit">
+          <FwbButton v-if="submittable.length" size="sm" :disabled="editor.submitting.value || strip.submitting.value || saveLabel === 'Saving…'" @click="openSubmit">
             Publish{{ submittable.length > 1 ? ` (${submittable.length})` : '' }}
           </FwbButton>
         </div>
@@ -186,21 +189,22 @@ async function onSubmit() {
           />
         </section>
         <aside class="min-h-0 w-full shrink-0 overflow-y-auto border-l border-gray-200 bg-gray-50 p-4 lg:w-[26rem] dark:border-gray-800 dark:bg-gray-950" :class="mobileView === 'edit' ? 'block' : 'hidden lg:block'" aria-label="Fields">
-          <p v-if="!canEdit" class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">You cannot change site parts.</p>
+          <p v-if="!canContent" class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">You cannot change site parts.</p>
           <HeaderEditor
             v-if="kind === 'header'"
             :model-value="editor.doc.value as HeaderDoc"
             :pages="pages"
             :menus="parts"
             :strip="(strip.doc.value as BannerDoc | null) ?? null"
-            :can-edit="canEdit"
+            :can-edit="canDesign"
+            :can-content="canContent"
             :adding-strip="addingStrip"
             @update:model-value="onDoc"
             @update:strip="onStrip"
             @add-strip="addStrip"
           />
-          <MenuEditor v-else-if="kind === 'menu'" :model-value="editor.doc.value as MenuDoc" :pages="pages" @update:model-value="onDoc" @focus="focusItem = $event" />
-          <FooterEditor v-else-if="kind === 'footer'" :model-value="editor.doc.value as FooterDoc" :menus="parts" @update:model-value="onDoc" />
+          <MenuEditor v-else-if="kind === 'menu'" :model-value="editor.doc.value as MenuDoc" :pages="pages" :can-design="canDesign" @update:model-value="onDoc" @focus="focusItem = $event" />
+          <FooterEditor v-else-if="kind === 'footer'" :model-value="editor.doc.value as FooterDoc" :menus="parts" :can-design="canDesign" @update:model-value="onDoc" />
           <UiSection
             v-else-if="kind === 'banner'"
             title="Top strip"
@@ -209,7 +213,7 @@ async function onSubmit() {
             :model-value="(editor.doc.value as BannerDoc).enabled"
             @update:model-value="onDoc({ ...(editor.doc.value as BannerDoc), enabled: $event })"
           >
-            <BannerEditor :model-value="editor.doc.value as BannerDoc" :pages="pages" @update:model-value="onDoc" />
+            <BannerEditor :model-value="editor.doc.value as BannerDoc" :pages="pages" :can-design="canDesign" @update:model-value="onDoc" />
           </UiSection>
         </aside>
       </div>

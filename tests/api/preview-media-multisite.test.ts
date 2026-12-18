@@ -55,7 +55,7 @@ beforeAll(async () => {
   firstSlug = sites.body.sites.map((s: { slug: string }) => s.slug).find((s: string) => s !== 'harbour')!
   harbour = await upload(m.op, '/s/harbour', '#c33')
   first = await upload(m.op, '', '#36c')
-  const invited = await inviteToHarbour(m, 'harbour-editor@example.org', 'editor')
+  const invited = await inviteToHarbour(m, 'harbour-editor@example.org', 'designer')
   expect((await acceptInvite(m, invited.token)).status).toBe(200)
   harbourEditor = new Client(m.server.baseUrl)
   await harbourEditor.login('harbour-editor@example.org', PASSWORD)

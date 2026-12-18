@@ -32,7 +32,7 @@ beforeAll(async () => {
   m = await startMultisite({ SITEBUILDER_SITES_ROOT_DOMAIN: 'skewstone.com' })
   for (const [name, slug] of [['Canal', 'canal'], ['Depot', 'depot']]) expect((await m.op.post('/sites', { name, slug })).status).toBe(201)
   // A member of Harbour (by invite) and Canal (added), with no role on the first site, and not on Depot.
-  const invited = await inviteToHarbour(m, EMAIL, 'editor')
+  const invited = await inviteToHarbour(m, EMAIL, 'designer')
   id = invited.id
   const accepted = await acceptInvite(m, invited.token)
   expect(accepted.status).toBe(200)
@@ -60,7 +60,7 @@ describe('one sign-in for every site', () => {
     const me = await c.get('/auth/me')
     expect(me.status).toBe(200)
     expect(me.body.user).toMatchObject({ id, email: EMAIL, role: 'none', isOperator: false })
-    expect(me.body.sites.map((s: { slug: string; role: string }) => [s.slug, s.role])).toEqual([['canal', 'publisher'], ['harbour', 'editor']])
+    expect(me.body.sites.map((s: { slug: string; role: string }) => [s.slug, s.role])).toEqual([['canal', 'publisher'], ['harbour', 'designer']])
     const sites = await c.get('/sites')
     expect(sites.status).toBe(200)
     expect(sites.body.sites.map((s: { slug: string }) => s.slug)).toEqual(['canal', 'harbour'])
@@ -78,7 +78,7 @@ describe('one sign-in for every site', () => {
     const c = await signedIn()
     const me = await c.get('/s/harbour/auth/me')
     expect(me.status).toBe(200)
-    expect(me.body.user).toMatchObject({ id, role: 'editor' })
+    expect(me.body.user).toMatchObject({ id, role: 'designer' })
     expect((await c.get('/s/harbour/pages')).status).toBe(200)
   })
 

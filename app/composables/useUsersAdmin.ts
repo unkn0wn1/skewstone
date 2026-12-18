@@ -35,7 +35,7 @@ export function useUsersAdmin() {
   const inviting = ref(false)
   const inviteName = ref('')
   const inviteEmail = ref('')
-  const inviteRole = ref<Role>('editor')
+  const inviteRole = ref<Role>('designer')
   const inviteLink = ref('')
 
   async function load(quiet = false) {
@@ -69,7 +69,7 @@ export function useUsersAdmin() {
       inviteLink.value = r.inviteUrl ?? ''
       inviteName.value = ''
       inviteEmail.value = ''
-      inviteRole.value = 'editor'
+      inviteRole.value = 'designer'
       saved.value = inviteNote(r)
       await load()
     }, 'Could not invite that person.')

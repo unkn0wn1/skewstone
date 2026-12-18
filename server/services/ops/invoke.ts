@@ -40,7 +40,7 @@ function denyRule(label: string, action: string, name: string, ruleId: string): 
 }
 
 function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks, agent?: SignedInAgent) {
-  authorise(principal, op, input)
+  authorise(principal, op, input, ctx)
   // After the right is checked, so a refusal does not look like a used-up publish budget.
   if (agent && op.effect !== 'read' && op.publishBudget) assertCanPublish(ctx, agent.token)
   const go = () => op.execute(ctx, principal, input)

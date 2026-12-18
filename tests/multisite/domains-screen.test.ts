@@ -35,7 +35,7 @@ afterEach(() => {
 
 const admin = { id: 'usr_admin', role: 'admin' as const, isOperator: false }
 const operator = { id: 'usr_op', role: 'none' as const, isOperator: true }
-const editor = { id: 'usr_ed', role: 'editor' as const, isOperator: false }
+const editor = { id: 'usr_ed', role: 'designer' as const, isOperator: false }
 
 function siteB() {
   const { siteId, slug } = provisionSite(install, pool, f.dir, { name: 'Harbour', slug: 'harbour', adminIdentityId: f.people.host.id, rootDomain: 'skewstone.com' })

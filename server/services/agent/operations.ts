@@ -531,7 +531,7 @@ export const OPERATIONS: Operation[] = [
       useWhen: ['The person asked to replace the whole draft of a menu, header, footer or banner.'],
       dontUseWhen: ['You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner.', 'You want it live: publish_site_part after the draft is saved.'],
       before: ['get_site_part_doc, for the revision and the current document.'],
-      effect: 'Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.',
+      effect: 'Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.',
       returns: '`revision`, `doc`, `warnings`, `reviewWithdrawn`.',
       errors: { conflict: 'Someone else saved since base_revision.', forbidden: 'You may not edit site parts.', validation_failed: 'The document is not valid for this kind of part.' },
       example: { input: { site_part_id: 'sp_01K', base_revision: 1, ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [] } }], reason: 'The owner asked to clear the menu draft.' }, note: 'The builder sends the same body and fills reason from the action. Send the document with the keys get_site_part_doc returned.' },
@@ -809,7 +809,7 @@ export const OPERATIONS: Operation[] = [
       useWhen: ['The person asks for custom CSS on one section, such as link spacing or a colour on that section only.', 'The default look of this one section does not fit the brief or the brand.'],
       dontUseWhen: ['Site-wide CSS: use edit_brand (customCss) then publish_brand.', 'CSS or defaults for every section of a type: use set_component_style.', 'Changing a heading or other prop: edit_component.'],
       before: ['get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).'],
-      effect: DRAFT_EFFECT('Sets the section CSS.') + ' Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.',
+      effect: DRAFT_EFFECT('Sets the section CSS.') + ' Writing it needs block.css (a designer), as in the builder. A deny rule also refuses the draft.',
       returns: CHANGE_RETURNS,
       errors: {
         not_found: 'The page has no section with that block_id. Use get_page.',

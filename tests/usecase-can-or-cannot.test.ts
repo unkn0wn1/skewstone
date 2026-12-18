@@ -23,12 +23,12 @@ import { PASSWORD_FOR_TESTS, code, drain, world, type World, callOperation } fro
 const REASON = 'The person asked for this'
 const text = (s: string) => ({ type: 'RichText', props: { content: richTextFromParagraphs([s]) } })
 type Who = { id: string; role: Role; isOperator: boolean }
-type Ladder = 'publisher' | 'editor' | 'admin'
+type Ladder = 'publisher' | 'designer' | 'admin'
 
 async function site() {
   const w = await world()
   const { user } = createUser(w.ctx, { email: 'kate@example.org', name: 'Kate', role: 'publisher', password: PASSWORD_FOR_TESTS })
-  const people: Record<Ladder, Who> = { publisher: { id: user.id, role: 'publisher', isOperator: false }, editor: w.editor, admin: w.admin }
+  const people: Record<Ladder, Who> = { publisher: { id: user.id, role: 'publisher', isOperator: false }, designer: w.editor, admin: w.admin }
   return { ...w, people }
 }
 type Site = Awaited<ReturnType<typeof site>>
@@ -40,12 +40,12 @@ function tokenFor(w: Site, role: Ladder) {
 const asAgent = (w: World, agent: ReturnType<typeof tokenFor>) => (name: string, input: Record<string, unknown>) => callOperation(w.ctx, agent, name, input) as any
 const isLive = (w: World, pageId: string) => (callOperation(w.ctx, w.agent, 'get_page', { page_id: pageId }) as any).page.is_live as boolean
 const pendingReviews = (w: World) => w.ctx.db.select().from(reviews).where(eq(reviews.state, 'pending')).all()
-const LADDER: Ladder[] = ['publisher', 'editor', 'admin']
+const LADDER: Ladder[] = ['publisher', 'designer', 'admin']
 
 describe('the ladder: each role inherits the one below', () => {
   it.each([
     ['publisher', { page: true, template: false, pluginSettings: false, pluginInstall: false, part: false, brand: false, settings: false }],
-    ['editor', { page: true, template: true, pluginSettings: true, pluginInstall: true, part: true, brand: true, settings: false }],
+    ['designer', { page: true, template: true, pluginSettings: true, pluginInstall: true, part: true, brand: true, settings: false }],
     ['admin', { page: true, template: true, pluginSettings: true, pluginInstall: true, part: true, brand: true, settings: true }],
   ] as const)('%s', (role, want) => {
     const a = { role, isOperator: false }
@@ -61,7 +61,7 @@ describe('the ladder: each role inherits the one below', () => {
   })
 
   it('the operator flag is above admin: every right, with any site role or none', () => {
-    for (const role of ['none', 'publisher', 'editor', 'admin'] as const) {
+    for (const role of ['none', 'publisher', 'designer', 'admin'] as const) {
       expect(can({ role, isOperator: true }, 'backups.manage')).toBe(true)
       expect(can({ role, isOperator: true }, 'system.read')).toBe(true)
     }
@@ -105,21 +105,25 @@ describe('pages: every role edits and publishes in the builder, no second person
 })
 
 describe('menu, header, footer, branding and page types: by role, people and tokens alike', () => {
-  it('editor and admin edit and publish the menu; a publisher cannot draft it', async () => {
+  it('a publisher can draft and publish menu words; a photo tile needs a designer', async () => {
     const w = await site()
     const part = getSitePart(w.ctx, w.menuId)
-    expect(await code(() => editSitePart(w.ctx, w.people.publisher, w.menuId, part.revision, part.doc))).toBe('forbidden')
-    expect(await code(() => publishSitePart(w.ctx, w.people.publisher, w.menuId))).toBe('forbidden')
-    const doc = { ...(part.doc as any), items: [...((part.doc as any).items ?? []), { id: 'b_spring01', label: 'Spring', target: { type: 'url', url: '/events' } }] }
-    expect(await code(() => editSitePart(w.ctx, w.people.editor, w.menuId, part.revision, doc))).toBe('ok')
-    expect(await code(() => publishSitePart(w.ctx, w.people.editor, w.menuId))).toBe('ok')
+    const doc = { ...(part.doc as any), items: [...((part.doc as any).items ?? []), { id: 'b_spring01', label: 'Spring', target: { type: 'url', url: '/events' }, children: [] }] }
+    expect(await code(() => editSitePart(w.ctx, w.people.publisher, w.menuId, part.revision, doc))).toBe('ok')
+    expect(await code(() => publishSitePart(w.ctx, w.people.publisher, w.menuId))).toBe('ok')
+    await drain(w)
+    const after = getSitePart(w.ctx, w.menuId)
+    const tiled = structuredClone(after.doc) as any
+    tiled.items[0].children = [{ id: 'b_tile0001', label: 'Tile', target: { type: 'url', url: '/tile' }, featured: true }]
+    expect(await code(() => editSitePart(w.ctx, w.people.publisher, w.menuId, after.revision, tiled))).toBe('forbidden')
+    expect(await code(() => editSitePart(w.ctx, w.people.designer, w.menuId, after.revision, tiled))).toBe('ok')
   })
 
   it('branding is editor and up', async () => {
     const w = await site()
     const b = getBrand(w.ctx)
     expect(await code(() => editBrand(w.ctx, w.people.publisher, b.revision, { ...(b.doc as any) }))).toBe('forbidden')
-    expect(await code(() => editBrand(w.ctx, w.people.editor, b.revision, { ...(b.doc as any) }))).toBe('ok')
+    expect(await code(() => editBrand(w.ctx, w.people.designer, b.revision, { ...(b.doc as any) }))).toBe('ok')
   })
 
   it('page types: editor and up, in the builder and through a token; a publisher is refused', async () => {
@@ -128,19 +132,19 @@ describe('menu, header, footer, branding and page types: by role, people and tok
     const mcpRules = { label: 'Landing', allowed_blocks: ['Hero', 'RichText'] }
     expect(await code(() => createTemplateDraft(w.ctx, w.people.publisher, { key: 'landing', rules: rules as never }))).toBe('forbidden')
     expect(await code(() => asAgent(w, tokenFor(w, 'publisher'))('define_page_type', { key: 'landing', rules: mcpRules, reason: REASON }))).toBe('forbidden')
-    const ed = asAgent(w, tokenFor(w, 'editor'))
+    const ed = asAgent(w, tokenFor(w, 'designer'))
     expect(ed('define_page_type', { key: 'landing', rules: mcpRules, reason: REASON })).toMatchObject({ key: 'landing' })
     expect(await code(() => ed('make_page_type_live', { key: 'landing', reason: REASON }))).toBe('ok')
   })
 
-  it('a publisher token adding a menu item is refused, not drafted for someone else', async () => {
+  it('a publisher token can add a menu item', async () => {
     const w = await site()
-    expect(await code(() => asAgent(w, tokenFor(w, 'publisher'))('add_menu_item', { label: 'Spring', url: '/events', reason: REASON }))).toBe('forbidden')
+    expect(await code(() => asAgent(w, tokenFor(w, 'publisher'))('add_menu_item', { label: 'Spring', url: '/events', reason: REASON }))).toBe('ok')
   })
 
   it('settings and users are admin only, for tokens too', async () => {
     const w = await site()
-    for (const role of ['publisher', 'editor'] as const) {
+    for (const role of ['publisher', 'designer'] as const) {
       const call = asAgent(w, tokenFor(w, role))
       expect(await code(() => call('update_settings', { patch: { name: 'X' }, reason: REASON }))).toBe('forbidden')
       expect(await code(() => call('invite_user', { email: 'a@example.org', name: 'A', role: 'publisher', reason: REASON }))).toBe('forbidden')
@@ -154,8 +158,8 @@ describe('the assistant follows the same edit right', () => {
     expect(toolsFor('publisher', 'new_page')).toContain('create_draft')
     expect(toolsFor('publisher', 'template')).toEqual([])
     expect(toolsFor('publisher', 'brand_design')).toEqual([])
-    expect(toolsFor('editor', 'template')).toContain('set_template_rules')
-    expect(toolsFor('editor', 'brand_design')).toContain('set_brand_tokens')
+    expect(toolsFor('designer', 'template')).toContain('set_template_rules')
+    expect(toolsFor('designer', 'brand_design')).toContain('set_brand_tokens')
   })
 })
 

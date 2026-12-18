@@ -620,7 +620,7 @@ Replace a site part draft with a whole document. Saves a new draft of a menu, he
 Use when: The person asked to replace the whole draft of a menu, header, footer or banner.
 Not when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.
 First: get_site_part_doc, for the revision and the current document.
-Effect: Needs DRAFT access and sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.
+Effect: Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.
 Who: Draft tokens. Rule action: "edit_menu".
 Returns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.
 Errors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.
@@ -1015,7 +1015,7 @@ Set or clear the custom CSS on one section. Saves the CSS you give on that secti
 Use when: The person asks for custom CSS on one section, such as link spacing or a colour on that section only. The default look of this one section does not fit the brief or the brand.
 Not when: Site-wide CSS: use edit_brand (customCss) then publish_brand. CSS or defaults for every section of a type: use set_component_style. Changing a heading or other prop: edit_component.
 First: get_page for the block_id, and for any CSS already there (`css` when `custom_css` is true).
-Effect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs the same right as editing the section (page.edit), as in the builder. A deny rule also refuses the draft.
+Effect: Sets the section CSS. DRAFT, inside a change, until publish_change. Writing it needs block.css (a designer), as in the builder. A deny rule also refuses the draft.
 Who: Draft tokens. Rule action: "edit_css".
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).
 Errors: not_found: The page has no section with that block_id. Use get_page. validation_failed: The CSS was rejected. The message gives the line and column. Nothing was saved. rule_denied: A rule on this token forbids edit_css. No draft was made.
@@ -2657,7 +2657,7 @@ Not when: You are writing a new personality (update_soul). The proposal is not p
 Effect: LIVE. The personality changes at once. Not enforced, just good practice: show the person the proposed text before approving.
 Who: Draft tokens. Rule action: "manage_settings".
 Returns: The saved personality view, plus `proposalId` and `status` ("approved").
-Errors: forbidden: Only someone who may manage settings can approve. An editor is refused. conflict: The proposal is stale, or the personality changed again after current_hash was taken. invalid_state: The proposal is not pending. validation_failed: The proposed text is over the personality limit.
+Errors: forbidden: Only someone who may manage settings can approve. A designer is refused. conflict: The proposal is stale, or the personality changed again after current_hash was taken. invalid_state: The proposal is not pending. validation_failed: The proposed text is over the personality limit.
 Example: {"proposal_id":"sp_01K","reason":"The owner asked to apply this leftover personality proposal."}
 ```
 
@@ -2870,7 +2870,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 | --- | --- | --- | --- |
 | `email` | string (max 254 chars) | yes | The person's email address. |
 | `name` | string (max 100 chars) | yes | A name, in plain words. |
-| `role` | one of "publisher", "editor", "admin", "none" | yes | publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only). |
+| `role` | one of "publisher", "designer", "admin", "none" | yes | publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only). |
 | `is_operator` | boolean | no | Operator flag (god mode). Only an operator owner may set it. |
 | `active` | boolean | no | true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -2878,13 +2878,13 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 ### Description sent to the AI
 
 ```text
-Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, editor, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.
+Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.
 Use when: The person asked to add someone to the site.
 Not when: You want to change an existing user (update_user).
 Effect: LIVE. The account exists at once and an email is queued, unless the install cannot send mail. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_users".
 Returns: `user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.
-Example: {"email":"sam@example.org","name":"Sam Lee","role":"editor","reason":"The owner asked to add Sam as an editor."}
+Example: {"email":"sam@example.org","name":"Sam Lee","role":"designer","reason":"The owner asked to add Sam as a designer."}
 ```
 
 ## update_user
@@ -2898,7 +2898,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/update`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `user_id` | string (max 80 chars) | yes | The user id from list_users. |
-| `role` | one of "publisher", "editor", "admin", "none" | no | publisher, editor or admin (the ladder: admin > editor > publisher), or none (operators only). |
+| `role` | one of "publisher", "designer", "admin", "none" | no | publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only). |
 | `is_operator` | boolean | no | The operator flag (god mode). Only an operator owner may set or clear it. |
 | `status` | one of "active", "deactivated" | no | active or deactivated. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -2913,7 +2913,7 @@ Effect: LIVE. Applies at once. Not enforced, just good practice: this changes wh
 Who: Draft tokens. Rule action: "manage_users".
 Returns: `{ ok: true }`.
 Errors: forbidden: You may not manage users, the new role is above your own, or only an operator may change the operator flag. invalid_state: You cannot remove your own admin access, set a role on an operator, or deactivate or clear the last operator.
-Example: {"user_id":"usr_01K...","role":"editor","reason":"The owner asked to promote Sam."}
+Example: {"user_id":"usr_01K...","role":"designer","reason":"The owner asked to promote Sam."}
 ```
 
 ## reset_user_totp
@@ -3579,7 +3579,7 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/css`.
 ### Description sent to the AI
 
 ```text
-Save the site's own CSS for a plugin's blocks. Validates and saves CSS kept on top of the package's own CSS, scoped to the plugin's blocks, as Settings, Plugins does. Editors and up (the same right as plugin settings). Public pages that use it are rebuilt.
+Save the site's own CSS for a plugin's blocks. Validates and saves CSS kept on top of the package's own CSS, scoped to the plugin's blocks, as Settings, Plugins does. Designers and up (the same right as plugin settings). Public pages that use it are rebuilt.
 Use when: The person asked to restyle a plugin section across the site.
 Not when: You want CSS on one section of one page (set_block_css).
 Effect: LIVE. Public pages are rebuilt.

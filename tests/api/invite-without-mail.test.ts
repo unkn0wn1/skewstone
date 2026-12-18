@@ -17,7 +17,7 @@ afterAll(async () => {
 
 describe('inviting on a multisite install with no outbound mail', () => {
   it('gives the admin the invite link or a warning instead of promising an email', async () => {
-    const r = await m.op.post('/users', { email: 'nomail@example.org', name: 'No Mail', role: 'editor' })
+    const r = await m.op.post('/users', { email: 'nomail@example.org', name: 'No Mail', role: 'designer' })
     expect(r.status).toBe(200)
     expect(existsSync(m.server.outbox) ? readdirSync(m.server.outbox) : [], 'precondition: no email can be sent').toEqual([])
     const body = r.body as Record<string, unknown>

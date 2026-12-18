@@ -18,7 +18,7 @@ export async function startMultisite(extraEnv: Record<string, string> = {}): Pro
 }
 
 /** Invite a new person to Harbour and return their id and the one-time token from the link the admin is shown. */
-export async function inviteToHarbour(m: Multisite, email: string, role: 'editor' | 'publisher' | 'admin'): Promise<{ id: string; token: string }> {
+export async function inviteToHarbour(m: Multisite, email: string, role: 'designer' | 'publisher' | 'admin'): Promise<{ id: string; token: string }> {
   const r = await m.op.post('/s/harbour/users', { email, name: 'Invited Person', role })
   if (r.status !== 200 || !r.body.inviteUrl) throw new Error('invite ' + email + ': ' + r.status + ' ' + JSON.stringify(r.body))
   return { id: r.body.user.id, token: String(r.body.inviteUrl).split('#token=')[1]! }

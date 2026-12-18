@@ -224,6 +224,7 @@ Choices that matter:
 // shared/roles.ts (shape, not final code)
 type Principal = { identityId: string; platformOperator: boolean }
 type SiteRole = 'publisher' | 'editor' | 'admin'
+// 18 Dec 2026: the stored value is designer, not editor. See ADR 0005, that date.
 can(principal, site: { id: string; role: SiteRole | null }, action): boolean
 ```
 

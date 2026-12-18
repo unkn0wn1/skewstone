@@ -97,8 +97,8 @@ describe('content undo authorizes the original write (ADR 0029)', () => {
     expect(w.ctx.db.select().from(changes).where(eq(changes.id, made.change.id)).get()!.status).toBe('published')
   })
 
-  it('after demotion to publisher, cannot undo a content change that touched a menu', async () => {
-    // sitePart.edit is editor+; publishers keep page.edit but lose menus.
+  it('after demotion to publisher, can undo a menu-word change', async () => {
+    // Menu labels and links are sitePart.content. A publisher may undo them.
     const w = await world()
     const made = callOperation(w.ctx, w.agent, 'remove_link', {
       url: SIGNUP,
@@ -112,10 +112,7 @@ describe('content undo authorizes the original write (ADR 0029)', () => {
     updateUser(w.ctx, w.admin2, w.admin.id, { role: 'publisher' })
     const demoted = authenticateAgent(w.ctx, w.secret, null)
     expect(demoted.actor.role).toBe('publisher')
-    expect(await code(() => callOperation(w.ctx, demoted, 'undo_change', { change_id: made.change.id, reason: 'Put the menu back.' }))).toBe(
-      'forbidden',
-    )
-    expect(w.ctx.db.select().from(changes).where(eq(changes.id, made.change.id)).get()!.status).toBe('published')
+    expect(await code(() => callOperation(w.ctx, demoted, 'undo_change', { change_id: made.change.id, reason: 'Put the menu back.' }))).toBe('ok')
   })
 })
 

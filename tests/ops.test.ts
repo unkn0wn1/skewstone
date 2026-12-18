@@ -110,7 +110,7 @@ describe('custom CSS operations', () => {
     const s = setup()
     const pageId = pageWithQuote(s)
     const before = getPage(s.ctx, pageId)
-    const set = applyPageOps(s.ctx, s.publisher, pageId, before.revision, [{ op: 'set_block_css', blockId: 'b_css01', css: CSS }])
+    const set = applyPageOps(s.ctx, s.editor, pageId, before.revision, [{ op: 'set_block_css', blockId: 'b_css01', css: CSS }])
     expect(set.doc.blocks[0]!.css).toBe(CSS)
     const cleared = applyPageOps(s.ctx, s.editor, pageId, set.revision, [{ op: 'set_block_css', blockId: 'b_css01', css: ' \n ' }])
     expect(cleared.doc.blocks[0]!.css).toBeUndefined()

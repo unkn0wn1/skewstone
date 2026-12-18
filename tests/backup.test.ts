@@ -203,7 +203,7 @@ describe('settings and the backup key', () => {
 
   it('needs backups.manage, and on a multisite install site #1 or the operator flag', () => {
     const alpha = pool.get({ id: alphaId, slug: 'alpha', storageRef: 'v2', status: 'active' })
-    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'editor', isOperator: false }, f.ctx.siteId)).toThrow()
+    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'designer', isOperator: false }, f.ctx.siteId)).toThrow()
     expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'admin', isOperator: false }, f.ctx.siteId)).not.toThrow()
     expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: false }, f.ctx.siteId)).toThrow()
     expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: true }, f.ctx.siteId)).not.toThrow()
@@ -286,7 +286,7 @@ describe('restore into a fresh install (two sites)', () => {
     try {
       const role = (email: string) => install.prepare('SELECT m.role FROM memberships m JOIN identities i ON i.id = m.identity_id WHERE lower(i.email) = lower(?) AND m.site_id = ?').pluck().get(email, f.ctx.siteId)
       expect(role(f.people.admin.email)).toBe('admin')
-      expect(role(f.people.editor.email)).toBe('editor')
+      expect(role(f.people.designer.email)).toBe('designer')
       expect(role(f.people.publisher.email)).toBe('publisher')
       expect(install.prepare('SELECT platform_operator FROM identities WHERE id = ?').pluck().get(f.people.host.id)).toBe(1)
       expect(install.prepare("SELECT count(*) FROM sites WHERE status != 'deleted'").pluck().get()).toBe(2)

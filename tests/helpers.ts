@@ -32,13 +32,13 @@ export function setup(_opts: { selfApproval?: boolean } = {}) {
   const siteId = createSite({ db, registry, now: clock.now }, { name: 'Test charity' })
   const runtime = new SiteRuntime(siteId, { db: ':memory:', media: '.data/media', root: '.data' }, { db, sqlite }, registry)
   const ctx: ServiceCtx = runtime.ctx(clock.now)
-  const mk = (role: 'publisher' | 'editor' | 'admin', name: string): ActingAs => {
+  const mk = (role: 'publisher' | 'designer' | 'admin', name: string): ActingAs => {
     const { user } = createUser(ctx, { email: `${name}@example.org`, name, role, password: 'a-long-test-password' })
     return { id: user.id, role: user.role, isOperator: false }
   }
   const publisher = mk('publisher', 'pat')
-  const editor = mk('editor', 'asha')
-  const editor2 = mk('editor', 'sam')
+  const editor = mk('designer', 'asha')
+  const editor2 = mk('designer', 'sam')
   // Priya was the approver; approvers became admins (migration 0010). A second admin, for "someone else" checks.
   const admin2 = mk('admin', 'priya')
   const admin = mk('admin', 'spencer')

@@ -100,12 +100,12 @@ describe('user affordances on the GUI users list', () => {
     const publisherOf = affordances(adminSeen, s.publisher.id)
     const editor2Of = affordances(operatorSeen, s.editor2.id)
 
-    const update = (actor: ActingAs, userId: string, patch: { role?: 'publisher' | 'editor' | 'admin' | 'none'; status?: 'active' | 'deactivated' }) =>
+    const update = (actor: ActingAs, userId: string, patch: { role?: 'publisher' | 'designer' | 'admin' | 'none'; status?: 'active' | 'deactivated' }) =>
       codeOf(() => invoke(s.ctx, guiPrincipal(actor), 'update_user', { user_id: userId, ...patch }))
     const reset = (actor: ActingAs, userId: string) => codeOf(() => invoke(s.ctx, guiPrincipal(actor), 'reset_user_totp', { user_id: userId }))
 
     expect((await update(s.admin, s.admin.id, { role: 'publisher' })) === 'ok').toBe(adminOf.changeRole)
-    expect((await update(s.admin, opal.id, { role: 'editor' })) === 'ok').toBe(opalOf.changeRole)
+    expect((await update(s.admin, opal.id, { role: 'designer' })) === 'ok').toBe(opalOf.changeRole)
     expect((await reset(s.admin, opal.id)) === 'ok').toBe(opalOf.resetTotp)
     expect((await reset(s.admin, s.admin.id)) === 'ok').toBe(adminOf.resetTotp)
     expect((await update(s.admin, s.admin.id, { status: 'deactivated' })) === 'ok').toBe(adminOf.deactivate)

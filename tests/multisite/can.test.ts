@@ -51,7 +51,7 @@ describe('gate test 2: roles by membership from install.db', () => {
     expect(principalOnSite(w.install, w.publisher.id, w.A)).toMatchObject({ role: 'publisher', isOperator: false })
     expect(principalOnSite(w.install, w.publisher.id, B)).toMatchObject({ role: 'admin', isOperator: false })
     expect(principalOnSite(w.install, w.editor.id, B)).toBeNull()
-    w.member(w.editor.id, B, 'editor', 'removed')
+    w.member(w.editor.id, B, 'designer', 'removed')
     expect(principalOnSite(w.install, w.editor.id, B)).toBeNull()
   })
 
@@ -74,7 +74,7 @@ describe('gate test 2: roles by membership from install.db', () => {
 
   it('a site admin cannot grant or clear the operator flag; an operator can, and both actions are audited as operator', () => {
     const w = world()
-    expect(() => inviteUser(w.ctx, w.admin, { email: 'x@example.org', name: 'X', role: 'editor', isOperator: true })).toThrow()
+    expect(() => inviteUser(w.ctx, w.admin, { email: 'x@example.org', name: 'X', role: 'designer', isOperator: true })).toThrow()
     expect(() => updateUser(w.ctx, w.admin, w.editor.id, { isOperator: true })).toThrow()
     const op = { ...w.admin2, isOperator: true }
     updateUser(w.ctx, op, w.editor.id, { isOperator: true })
@@ -87,7 +87,7 @@ describe('gate test 2: roles by membership from install.db', () => {
 describe('the switch: resolveActor and the mirror', () => {
   it('reads the role from install.db', () => {
     const w = world()
-    expect(resolveActor(w.ctx, { id: w.editor.id })).toMatchObject({ role: 'editor' })
+    expect(resolveActor(w.ctx, { id: w.editor.id })).toMatchObject({ role: 'designer' })
   })
 
   it('install.db is the authority, not the site row', () => {
@@ -104,17 +104,17 @@ describe('the switch: resolveActor and the mirror', () => {
     updateUser(w.ctx, w.admin, w.editor.id, { role: 'admin' })
     expect(principalOnSite(w.install, w.editor.id, w.A)).toMatchObject({ role: 'admin' })
     expect(principalOnSite(w.install, w.editor.id, B)).toMatchObject({ role: 'publisher' })
-    const { user } = inviteUser(w.ctx, w.admin, { email: 'new@example.org', name: 'New', role: 'editor' })
+    const { user } = inviteUser(w.ctx, w.admin, { email: 'new@example.org', name: 'New', role: 'designer' })
     const row = w.install.prepare('SELECT role, status FROM memberships WHERE identity_id = ? AND site_id = ?').get(user.id, w.A)
-    expect(row).toMatchObject({ role: 'editor', status: 'invited' })
+    expect(row).toMatchObject({ role: 'designer', status: 'invited' })
   })
 
   it('gate test 7 (one-site part): a token acts with its owner role from install.db and stops when the membership is removed', () => {
     const w = world()
     const made = createAgentToken(w.ctx, w.admin, { name: 'agent', access: 'draft', ownerUserId: w.publisher.id })
     expect(authenticateAgent(w.ctx, made.secret, null).actor.role).toBe('publisher')
-    w.install.prepare('UPDATE memberships SET role = ? WHERE identity_id = ? AND site_id = ?').run('editor', w.publisher.id, w.A)
-    expect(authenticateAgent(w.ctx, made.secret, null).actor.role).toBe('editor')
+    w.install.prepare('UPDATE memberships SET role = ? WHERE identity_id = ? AND site_id = ?').run('designer', w.publisher.id, w.A)
+    expect(authenticateAgent(w.ctx, made.secret, null).actor.role).toBe('designer')
     w.install.prepare("UPDATE memberships SET status = 'removed' WHERE identity_id = ? AND site_id = ?").run(w.publisher.id, w.A)
     expect(() => authenticateAgent(w.ctx, made.secret, null)).toThrow()
   })

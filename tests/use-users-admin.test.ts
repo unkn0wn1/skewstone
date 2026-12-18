@@ -15,7 +15,7 @@ function user(over: Partial<UserItem> = {}): UserItem {
     id: 'usr_1',
     email: 'ada@example.org',
     name: 'Ada',
-    role: 'editor',
+    role: 'designer',
     isOperator: false,
     status: 'active',
     lastLoginAt: null,
@@ -59,7 +59,7 @@ describe('useUsersAdmin', () => {
     expect(screen.inviting.value).toBe(false)
     expect(screen.inviteName.value).toBe('')
     expect(screen.inviteEmail.value).toBe('')
-    expect(screen.inviteRole.value).toBe('editor')
+    expect(screen.inviteRole.value).toBe('designer')
     expect(screen.inviteLink.value).toBe('')
 
     screen.error.value = 'Earlier problem.'
@@ -163,7 +163,7 @@ describe('useUsersAdmin', () => {
     expect(screen.inviteLink.value).toBe('https://example.org/invite#token')
     expect(screen.inviteName.value).toBe('')
     expect(screen.inviteEmail.value).toBe('')
-    expect(screen.inviteRole.value).toBe('editor')
+    expect(screen.inviteRole.value).toBe('designer')
     expect(screen.saved.value).toBe(sendLink)
     expect(screen.error.value).toBe('')
     expect(screen.inviting.value).toBe(false)
@@ -218,7 +218,7 @@ describe('useUsersAdmin', () => {
     expect(screen.inviteLink.value).toBe('')
     expect(screen.inviteName.value).toBe('')
     expect(screen.inviteEmail.value).toBe('')
-    expect(screen.inviteRole.value).toBe('editor')
+    expect(screen.inviteRole.value).toBe('designer')
     expect(screen.items.value).toEqual([grace])
     expect(screen.inviting.value).toBe(false)
     expect(screen.loading.value).toBe(false)
@@ -256,13 +256,13 @@ describe('useUsersAdmin', () => {
 
   it('does not change a role that is already set', async () => {
     const screen = useUsersAdmin()
-    const person = user({ role: 'editor' })
+    const person = user({ role: 'designer' })
     screen.items.value = [person]
     screen.error.value = 'keep'
     screen.saved.value = 'kept'
-    await screen.changeRole(person, 'editor')
+    await screen.changeRole(person, 'designer')
     expect(apiMock).not.toHaveBeenCalled()
-    expect(person.role).toBe('editor')
+    expect(person.role).toBe('designer')
     expect(screen.error.value).toBe('keep')
     expect(screen.saved.value).toBe('kept')
     expect(screen.items.value).toEqual([person])
@@ -280,7 +280,7 @@ describe('useUsersAdmin', () => {
     const pending = screen.changeRole(person, 'admin')
     expect(screen.error.value).toBe('')
     expect(screen.saved.value).toBe('')
-    expect(person.role).toBe('editor')
+    expect(person.role).toBe('designer')
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/users/usr_1', { method: 'PATCH', body: { role: 'admin' } })
 
@@ -303,7 +303,7 @@ describe('useUsersAdmin', () => {
     expect(server).toEqual(['You cannot change that role.', ''])
     expect(apiMock).toHaveBeenNthCalledWith(1, '/users/usr_1', { method: 'PATCH', body: { role: 'admin' } })
     expect(apiMock).toHaveBeenNthCalledWith(2, '/users')
-    expect(person.role).toBe('editor')
+    expect(person.role).toBe('designer')
     expect(screen.items.value).toEqual([grace])
     expect(screen.error.value).toBe('')
     expect(screen.saved.value).toBe('')
@@ -315,7 +315,7 @@ describe('useUsersAdmin', () => {
     expect(plain).toEqual(['Could not change that role.', '', 'Could not load users.'])
     expect(apiMock).toHaveBeenNthCalledWith(3, '/users/usr_1', { method: 'PATCH', body: { role: 'publisher' } })
     expect(apiMock).toHaveBeenNthCalledWith(4, '/users')
-    expect(person.role).toBe('editor')
+    expect(person.role).toBe('designer')
     expect(screen.items.value).toEqual([person])
     expect(screen.error.value).toBe('Could not load users.')
     expect(screen.saved.value).toBe('')

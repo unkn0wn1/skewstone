@@ -19,6 +19,7 @@ import { restingState } from '../../shared/workflow'
 import { loadReviewTarget, requireReview, setTargetState } from './reviews'
 import { getOrCreateBrand, readBrandDoc } from './brand'
 import { readTemplateDoc, requireTemplate } from './templates'
+import { assertMayStartSitePartWrite, assertMayUnpublishSitePart } from './policy/site-part-write'
 import { requireSitePart } from './site-parts'
 import { restoreComponentCss, restoreComponentGlass, stampComponentCss } from './components'
 import { readSettings } from '../../shared/settings'
@@ -310,11 +311,12 @@ export function takePageOffline(ctx: ServiceCtx, actor: ActingAs, pageId: string
   return enqueueUnpublish(ctx, actor, pageId, null, basis)
 }
 
-/** Take a site part out of the live release. Same right as editing it (there is no separate unpublish right). */
+/** Take a site part out of the live release. A header needs the design right. Any other part needs the content right. */
 export function unpublishSitePart(ctx: ServiceCtx, actor: ActingAs, id: string, basis?: string) {
-  if (!can(actor, 'sitePart.edit')) throw forbidden('You can\'t change site parts.')
+  assertMayStartSitePartWrite(actor)
   return inTx(ctx, () => {
     const part = requireSitePart(ctx, id)
+    assertMayUnpublishSitePart(actor, part.kind)
     if (!part.publishedVersionId) throw new AppError('invalid_state', "This site part isn't live.")
     if (part.workflowState === 'approved') throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
     const jobId = enqueueJob(ctx, 'publish', { unpublishSitePartId: id }, { createdBy: actor.id })

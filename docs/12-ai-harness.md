@@ -23,8 +23,8 @@ There is **no global floating chat**. The AI panel only appears on specific scre
 | --- | --- | --- |
 | Pages > New page | Publishers, editors, admins | Ask the questions, pick a template, build the first draft |
 | Pages > Edit page (page editor) | Publishers, editors, admins | Edit this page's blocks, copy, SEO text and alt text |
-| Templates | Editors and up | Suggest and adjust allowed and required blocks per template |
-| Brand, and Design (themes) | Editors and up | Suggest colours, fonts and token changes, compare themes |
+| Templates | Designers and up | Suggest and adjust allowed and required blocks per template |
+| Brand, and Design (themes) | Designers and up | Suggest colours, fonts and token changes, compare themes |
 | Site parts (header, footer, menus), Sections, Pages list, Media, Forms and embeds, Publish history, Settings | Nobody | No AI panel on these screens. Site parts and site management go through the GUI or an agent token |
 
 Rules:

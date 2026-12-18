@@ -1100,7 +1100,7 @@ describe('one person, one token, several sites (ADR 0031)', () => {
       expect(operator?.id).toBeTruthy()
       expect(kate?.id).toBeTruthy()
       // The other person on Harbour is the operator who created it. Kate is an admin, so that reset is above her.
-      const invited = await opHarbour.client.callTool({ name: 'invite_user', arguments: { email: 'harbour-editor@example.org', name: 'Harbour Editor', role: 'editor', active: true, reason: REASON } })
+      const invited = await opHarbour.client.callTool({ name: 'invite_user', arguments: { email: 'harbour-editor@example.org', name: 'Harbour Editor', role: 'designer', active: true, reason: REASON } })
       expect(invited.isError).toBeFalsy()
       const editorId = (invited.structuredContent as { user: { id: string } }).user.id
 

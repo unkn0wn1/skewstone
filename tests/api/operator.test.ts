@@ -36,7 +36,7 @@ afterAll(async () => {
 describe('the operator flag over HTTP', () => {
   it('a plain admin gets 403 granting it, to themselves or to anyone, by patch or by invite', async () => {
     expect((await plain.patch(`/users/${plainId}`, { isOperator: true })).status).toBe(403)
-    expect((await plain.post('/users', { email: 'sneaky@example.org', name: 'Sneaky', role: 'editor', isOperator: true })).status).toBe(403)
+    expect((await plain.post('/users', { email: 'sneaky@example.org', name: 'Sneaky', role: 'designer', isOperator: true })).status).toBe(403)
     expect((await plain.post('/users', { email: 'sneaky@example.org', name: 'Sneaky', role: 'none', isOperator: true })).status).toBe(403)
     expect((await plain.get('/auth/me')).body.user.isOperator).toBe(false)
     expect((await plain.get('/system')).status).toBe(403)

@@ -157,9 +157,10 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     void flush()
   })
 
-  const canEdit = computed(() => capabilities.can('sitePart.edit'))
+  const canDesign = computed(() => capabilities.can('sitePart.edit'))
+  const canContent = computed(() => capabilities.can('sitePart.content'))
 
-  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, canEdit, load, flush, patch, keepMine, useTheirs, submit }
+  return { detail, part, doc, revision, saveStatus, error, warnings, conflict, submitting, publishNotice, hasUnpublishedChanges, canSubmitNow, canEdit: canDesign, canDesign, canContent, load, flush, patch, keepMine, useTheirs, submit }
 }
 
 /** The site-part screen: the draft being edited, the header's top strip, and the page list the fields link to. */
@@ -218,5 +219,5 @@ export function useSitePartScreen() {
 
   watch(id, () => void load(), { immediate: true })
 
-  return { id, editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit: editor.canEdit, addStrip, load }
+  return { id, editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit: editor.canDesign, canDesign: editor.canDesign, canContent: editor.canContent, addStrip, load }
 }

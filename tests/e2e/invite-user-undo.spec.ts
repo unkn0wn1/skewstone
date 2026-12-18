@@ -35,7 +35,7 @@ test('an invite is created and leaves no undoable change', async ({ page }) => {
   const invited = await apiJson(page, 'POST', '/api/v1/users', {
     email: `undo-invite-${Date.now()}@example.org`,
     name: 'Undo Invite E2E',
-    role: 'editor',
+    role: 'designer',
   })
   const userId = (invited.user as { id: string; status: string }).id
   expect((invited.user as { status: string }).status).toBe('invited')

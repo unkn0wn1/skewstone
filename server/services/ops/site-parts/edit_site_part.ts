@@ -1,7 +1,10 @@
 // Whole-draft save of a menu, header, footer or banner. The builder and a token send one schema.
+// The declared right is the content minimum. Policy raises it to sitePart.edit when the document changes the look.
 import { z } from 'zod'
+import { sitePartWriteNeedsDesign, validateSitePartDoc } from '../../../../shared/site-parts'
 import { reason } from '../../agent/schemas'
-import { undoSitePartDraft, writeSitePartDraft } from '../../site-parts/draft'
+import { findSitePart } from '../../../repos/site-parts'
+import { readSitePartDoc, undoSitePartDraft, writeSitePartDraft } from '../../site-parts/draft'
 import { defineOperation, type Principal, type ServiceCtx } from '../define'
 
 const replaceOp = z.object({
@@ -22,7 +25,15 @@ export const editSitePart = defineOperation<EditSitePartInput>()({
   name: 'edit_site_part',
   effect: 'write',
   input: editSitePartInput,
-  right: { kind: 'ladder', action: 'sitePart.edit' },
+  right: { kind: 'ladder', action: 'sitePart.content' },
+  escalate: (ctx, input) => {
+    if (!ctx) return null
+    const part = findSitePart(ctx.db, ctx.siteId, input.site_part_id)
+    if (!part) return null
+    const valid = validateSitePartDoc(part.kind, input.ops[0]!.doc)
+    if (!valid.ok) return null
+    return sitePartWriteNeedsDesign(part.kind, readSitePartDoc(ctx, part), valid.doc) ? 'sitePart.edit' : null
+  },
   reversibility: { kind: 'undo', undo: 'draft' },
   audit: { action: 'site_part.edited', targetType: 'site_part' },
   execute: (ctx: ServiceCtx, principal: Principal, input: EditSitePartInput) =>

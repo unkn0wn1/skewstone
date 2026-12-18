@@ -42,7 +42,7 @@ test('a new user turns on two-factor sign-in and signs in with a code', async ({
   const invited = await page.request.fetch('/api/v1/users', {
     method: 'POST',
     headers: { Origin: origin, 'Content-Type': 'application/json' },
-    data: { email, name: 'Totp Person', role: 'editor' },
+    data: { email, name: 'Totp Person', role: 'designer' },
   })
   expect(invited.ok(), await invited.text()).toBeTruthy()
 

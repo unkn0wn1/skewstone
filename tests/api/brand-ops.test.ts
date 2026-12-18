@@ -20,7 +20,7 @@ async function agent(path: string, body: unknown, token = secret) {
   return { status: res.status, body: (await res.json()) as { revision?: number; doc?: { customCss?: string }; error?: { code?: string; message?: string; current?: { revision: number; doc: { customCss?: string } } } } }
 }
 
-async function invite(email: string, name: string, role: 'publisher' | 'editor'): Promise<Client> {
+async function invite(email: string, name: string, role: 'publisher' | 'designer'): Promise<Client> {
   const sent = await admin.post('/users', { email, name, role })
   if (sent.status !== 200) throw new Error(`invite ${email}: ${sent.status} ${JSON.stringify(sent.body)}`)
   let token = ''
@@ -44,7 +44,7 @@ beforeAll(async () => {
   server = await startServer({ SITEBUILDER_AGENT_GATEWAY: '1' })
   admin = new Client(server.baseUrl)
   await admin.login(ADMIN_EMAIL, PASSWORD)
-  editor = await invite('brand-ed@example.org', 'Asha', 'editor')
+  editor = await invite('brand-ed@example.org', 'Asha', 'designer')
   publisher = await invite('brand-pub@example.org', 'Pat', 'publisher')
   const minted = await admin.post('/agent/tokens', { name: 'Brand draft', access: 'draft' })
   if (minted.status !== 200) throw new Error(`token: ${minted.status} ${JSON.stringify(minted.body)}`)

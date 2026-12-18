@@ -19,7 +19,7 @@ const MANAGE = { code: 'forbidden', message: 'You may not manage users.' }
 
 type Attack = {
   user_id: string
-  role?: 'publisher' | 'editor' | 'admin' | 'none'
+  role?: 'publisher' | 'designer' | 'admin' | 'none'
   status?: 'active' | 'deactivated'
   is_operator?: boolean
 }
@@ -79,7 +79,7 @@ function expectManage(error: { code?: string; message?: string } | AppError | nu
 }
 
 describe('update_user refuses a publisher or editor on every door', () => {
-  for (const role of ['publisher', 'editor'] as const) {
+  for (const role of ['publisher', 'designer'] as const) {
     it(`${role}: MCP, REST and the GUI refuse raising their owner, changing someone else, deactivating them, and setting operator`, async () => {
       const s = setup()
       const owner = role === 'publisher' ? s.publisher : s.editor
@@ -107,7 +107,7 @@ describe('update_user refuses a publisher or editor on every door', () => {
     const s = setup()
     const minted = createAgentToken(s.ctx, s.admin, { name: 'Publisher unknown', access: 'draft', ownerUserId: s.publisher.id })
     const agent = authenticateAgent(s.ctx, minted.secret, null)
-    const attack: Attack = { user_id: 'usr_00000000000000000000000000', role: 'editor' }
+    const attack: Attack = { user_id: 'usr_00000000000000000000000000', role: 'designer' }
     expectManage(await mcpError(s.ctx, agent, attack, 'direct'))
     expectManage(await mcpError(s.ctx, agent, attack, 'call_tool'))
     expectManage(await thrown(() => invoke(s.ctx, agentPrincipal(agent, 'rest'), 'update_user', tokenInput(attack))))
@@ -127,8 +127,8 @@ describe('an admin and an operator may still change users', () => {
 
     invoke(s.ctx, agentPrincipal(agent, 'rest'), 'update_user', { user_id: s.editor.id, role: 'publisher', reason: REASON })
     expect(person(s.ctx, s.editor.id).role).toBe('publisher')
-    await handleRpc(s.ctx, agent, rpc('tools/call', { name: 'update_user', arguments: { user_id: s.editor.id, role: 'editor', reason: REASON } }))
-    expect(person(s.ctx, s.editor.id).role).toBe('editor')
+    await handleRpc(s.ctx, agent, rpc('tools/call', { name: 'update_user', arguments: { user_id: s.editor.id, role: 'designer', reason: REASON } }))
+    expect(person(s.ctx, s.editor.id).role).toBe('designer')
 
     invoke(s.ctx, guiPrincipal(s.admin), 'update_user', { user_id: s.publisher.id, status: 'deactivated' })
     expect(person(s.ctx, s.publisher.id).status).toBe('deactivated')

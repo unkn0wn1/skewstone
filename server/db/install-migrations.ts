@@ -205,4 +205,30 @@ CREATE TABLE preview_link_sites (
 CREATE INDEX preview_link_sites_site ON preview_link_sites (site_id);
 `,
   },
+  {
+    // The role value editor became designer (18 Dec 2026). Rebuild the check so a later insert cannot put editor back.
+    // Running the statements again is safe: editor rows are already designer, and the new table accepts that.
+    name: '0006_role_designer.sql',
+    sql: `
+CREATE TABLE memberships_role_designer (
+  identity_id text NOT NULL REFERENCES identities(id),
+  site_id text NOT NULL REFERENCES sites(id),
+  role text NOT NULL CHECK (role IN ('publisher', 'designer', 'admin')),
+  status text NOT NULL CHECK (status IN ('invited', 'active', 'removed')),
+  invited_by text,
+  created_at text NOT NULL,
+  PRIMARY KEY (identity_id, site_id)
+);
+--> statement-breakpoint
+INSERT INTO memberships_role_designer (identity_id, site_id, role, status, invited_by, created_at)
+SELECT identity_id, site_id, CASE role WHEN 'editor' THEN 'designer' ELSE role END, status, invited_by, created_at
+FROM memberships;
+--> statement-breakpoint
+DROP TABLE memberships;
+--> statement-breakpoint
+ALTER TABLE memberships_role_designer RENAME TO memberships;
+--> statement-breakpoint
+CREATE INDEX memberships_site ON memberships (site_id);
+`,
+  },
 ]

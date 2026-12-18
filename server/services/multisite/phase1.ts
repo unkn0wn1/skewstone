@@ -11,6 +11,7 @@ import { isIP } from 'node:net'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
+import { roleFromStored } from '../../../shared/roles'
 import { INSTALL_MIGRATIONS } from '../../db/install-migrations'
 import { runMigrations } from '../../db/migrate'
 
@@ -149,7 +150,7 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
       if (hasRoles && u.role !== 'none') {
         changed.memberships += install
           .prepare('INSERT OR IGNORE INTO memberships (identity_id, site_id, role, status, invited_by, created_at) VALUES (?, ?, ?, ?, NULL, ?)')
-          .run(u.id, siteId, u.role, MEMBERSHIP_STATUS[String(u.status)] ?? 'removed', u.created_at).changes
+          .run(u.id, siteId, roleFromStored(String(u.role)), MEMBERSHIP_STATUS[String(u.status)] ?? 'removed', u.created_at).changes
       }
     }
 

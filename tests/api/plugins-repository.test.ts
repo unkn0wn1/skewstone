@@ -142,7 +142,7 @@ describe('plugin repository API', () => {
     })
     admin = new Client(server.baseUrl)
     await admin.login(ADMIN_EMAIL, PASSWORD)
-    const invited = await admin.post('/users', { email: 'editor@example.org', name: 'Asha', role: 'editor' })
+    const invited = await admin.post('/users', { email: 'editor@example.org', name: 'Asha', role: 'designer' })
     if (invited.status !== 200) throw new Error(`invite editor: ${JSON.stringify(invited.body)}`)
     let token = ''
     for (let i = 0; i < 100 && !token; i++) {

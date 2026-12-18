@@ -165,7 +165,7 @@ onMounted(load)
       </section>
       <section>
         <h2 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-100">Starting sections</h2>
-        <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">A new page of this type begins with these sections, in this order. Editors can still add or remove sections afterwards, within the rules above.</p>
+        <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">A new page of this type begins with these sections, in this order. The person editing the page can still add or remove sections afterwards, within the rules above.</p>
         <p v-if="!doc.startingBlocks.length" class="text-sm text-gray-500 dark:text-gray-400">New pages will start empty.</p>
         <ul v-else class="mb-4 list-none space-y-2 p-0">
           <li v-for="(item, index) in doc.startingBlocks" :key="`${item.type}-${index}`" class="flex flex-wrap items-center gap-2 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2">

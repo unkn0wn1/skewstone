@@ -62,10 +62,10 @@ describe('phase 1: install.db from a single-site database', () => {
     syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     const m = Object.fromEntries(rows(db, 'SELECT identity_id AS id, site_id AS site, role, status FROM memberships').map((r) => [r.id, r]))
     expect(m[f.people.admin.id]).toMatchObject({ site: f.ctx.siteId, role: 'admin', status: 'active' })
-    expect(m[f.people.editor.id]).toMatchObject({ role: 'editor', status: 'active' })
+    expect(m[f.people.designer.id]).toMatchObject({ role: 'designer', status: 'active' })
     expect(m[f.people.publisher.id]).toMatchObject({ role: 'publisher', status: 'active' })
     expect(m[f.people.invited.id]).toMatchObject({ role: 'publisher', status: 'invited' })
-    expect(m[f.people.gone.id]).toMatchObject({ role: 'editor', status: 'removed' })
+    expect(m[f.people.gone.id]).toMatchObject({ role: 'designer', status: 'removed' })
     expect(m[f.people.host.id]).toBeUndefined()
     expect(rows(db, 'SELECT platform_operator AS op FROM identities WHERE id = ?', f.people.host.id)[0]!.op).toBe(1)
   })
@@ -140,10 +140,10 @@ describe('phase 1: install.db from a single-site database', () => {
     const db = install(f)
     syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     // install.db is the authority: a change there stays put when the site is copied again.
-    db.prepare("UPDATE memberships SET role = 'admin' WHERE identity_id = ?").run(f.people.editor.id)
+    db.prepare("UPDATE memberships SET role = 'admin' WHERE identity_id = ?").run(f.people.designer.id)
     const r = syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     expect(r.changed.memberships).toBe(0)
-    expect(rows(db, 'SELECT role FROM memberships WHERE identity_id = ?', f.people.editor.id)[0]!.role).toBe('admin')
+    expect(rows(db, 'SELECT role FROM memberships WHERE identity_id = ?', f.people.designer.id)[0]!.role).toBe('admin')
     // A logout on the old path ends the copied session too; a newer site schema moves schema_versions on.
     f.handle.sqlite.prepare('DELETE FROM sessions').run()
     f.handle.sqlite.prepare('INSERT INTO __migrations (name, applied_at) VALUES (?, ?)').run('9999_later.sql', '2026-12-03T00:00:00Z')
@@ -161,8 +161,8 @@ describe('phase 1: install.db from a single-site database', () => {
     f.handle = reopened
     const ctx = { ...f.ctx, db: reopened.db, registry: createDefaultRegistry() }
     expect(getPage(ctx, f.pageId).page.title).toBe('Give food')
-    expect(checkLogin(ctx, 'asha@example.org', PASSWORD)?.id).toBe(f.people.editor.id)
-    expect(getSessionUser(ctx, f.sessionToken)?.id).toBe(f.people.editor.id)
+    expect(checkLogin(ctx, 'asha@example.org', PASSWORD)?.id).toBe(f.people.designer.id)
+    expect(getSessionUser(ctx, f.sessionToken)?.id).toBe(f.people.designer.id)
   })
 })
 
