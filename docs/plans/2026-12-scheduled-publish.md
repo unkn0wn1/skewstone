@@ -406,6 +406,8 @@ L. Two PRs. PR 2 is not user-facing without PR 1, and PR 1 is not the feature a 
 
 ### PR 2 — Page editor
 
+**Status.** Done in the editor pull request: the schedule control, cancel, `edited_since`, the guide and the changelog.
+
 **Scope.** The schedule control, affordances wired through, cancel, `edited_since`, hide while publishing. Browser check.
 
 **Files.** `usePageSchedule.ts`, `PageSchedule.vue`, `EditorWorkspace.vue`, `pages/[id].vue`, the composable test, `docs-site/guide/review-and-publish.md`, the changelog fragment, and this plan file ticked.

@@ -16,4 +16,6 @@ nginx serves the live release. Cloudflare sits in front and is purged by cache t
 
 Nothing reaches the public site without that publish step. An agent's drafts stay drafts until it (or a person) publishes them.
 
+A publisher can also set a time. On the page, Schedule uses the site time zone (Settings, General; UTC until an admin sets one). The page stays editable, and the draft at that time is what goes live. Cancel is on the same control. A late server still publishes when it catches up. An agent can set the same time.
+
 Next: [Install anywhere](/guide/hosting).
