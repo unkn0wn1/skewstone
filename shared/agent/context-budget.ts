@@ -60,7 +60,7 @@ export const AGENT_BUDGET_TOKENS = {
 export const DEFAULT_TOOL_LIST_TOKENS = AGENT_BUDGET_TOKENS.defaultToolList
 
 /** Soft target for list_ops JSON (names, one-line summaries and group), role-filtered. A tool result, not part of the 128k load. */
-export const LIST_OPS_TOKENS = 6_000
+export const LIST_OPS_TOKENS = 6_100
 
 export const budgetChars = (tokens: number) => tokens * CHARS_PER_TOKEN
 
