@@ -199,3 +199,10 @@ export const DESIGN_GUIDE_MAX_CHARS = 8_000
 export const SOUL_CHAR_LIMIT = 39_000
 /** Characters of the house style, before the framing line. */
 export const SITE_VOICE_MAX_CHARS = 1_500
+
+/** Cards in one Page list, including pins. Also the most pages a person can pick. */
+export const PAGE_LIST_CARD_MAX = 24
+/** Shown when the block does not set a limit. */
+export const PAGE_LIST_DEFAULT_LIMIT = 6
+/** Pins on one Page list. */
+export const PAGE_LIST_PIN_MAX = 12

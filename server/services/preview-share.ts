@@ -21,7 +21,7 @@ import { previewLinkCtx } from './preview-link-sites'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { recordPreviewView, resolvePreviewLink, type PreviewLinkRow } from './preview-links'
 import { readComponentCss } from './components'
-import { loadPageDoc, loadSiteRenderContext, renderPageHtml } from './render'
+import { attachPageCatalog, loadPageDoc, loadSiteRenderContext, renderPageHtml } from './render'
 import { publicOriginOf } from './site-host'
 import { readSitePartDoc, requireSitePart } from './site-parts'
 
@@ -134,6 +134,7 @@ export async function renderSharePage(ctx: ServiceCtx, share: ShareContext, requ
   }
   const entry = manifest.pages[pageId]!
   const site = loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, site, doc.blocks)
   site.preview = true
   site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }

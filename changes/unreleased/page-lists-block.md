@@ -1,0 +1,1 @@
+- **Page list.** A section can list pages from a folder, a page type, or a chosen set. The cards follow the published pages, and the title is the link.

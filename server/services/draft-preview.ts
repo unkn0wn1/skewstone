@@ -15,7 +15,7 @@ import { unpublishedBrand } from './brand'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { checkComponentCss, checkComponentDefaults, readComponentCss, readComponentDefaults } from './components'
 import { useMultisite } from './multisite/state'
-import { loadPageDoc, loadSiteRenderContext, renderPageHtml, type SiteRenderContext } from './render'
+import { attachPageCatalog, loadPageDoc, loadSiteRenderContext, renderPageHtml, type SiteRenderContext } from './render'
 import { requireSitePart, unpublishedSitePartVersions } from './site-parts'
 
 export const PREVIEW_MEDIA_PREFIX = '/api/v1/preview/media/'
@@ -91,6 +91,7 @@ export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { 
   // The document drawn is the draft passed in, the same as a preview that is not part of a change.
   manifest.pages[pageId] = { versionId: 'ver_preview', path }
   const site = loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, site, doc.blocks)
   // A passed brand wins (a brand photograph). Otherwise the unpublished brand, when there is one.
   const draftBrand = unpublishedBrand(ctx)
   if (opts.brand) applyBrand(site, opts.brand)
@@ -125,6 +126,7 @@ export async function renderComponentPreview(ctx: ServiceCtx, input: { type: str
   const manifest = structuredClone(currentRelease(ctx)?.manifest ?? EMPTY_MANIFEST)
   manifest.pages.pg_preview = { versionId: 'ver_preview', path: '/preview' }
   const site = loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, site, doc.blocks)
   site.preview = true
   site.componentCss = componentCss
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
@@ -163,6 +165,7 @@ export async function renderSitePartPreview(ctx: ServiceCtx, input: { parts: { p
   }
 
   const site = loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, site, doc.blocks)
   site.preview = true
   site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }

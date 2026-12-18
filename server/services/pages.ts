@@ -5,6 +5,7 @@ import { eachBlock } from '../../shared/blocks/walk'
 import { newId } from '../../shared/ids'
 import { applyOps, OpError, slugSchema, touchesConflict, type InternalOp, type PageMeta } from '../../shared/ops'
 import { emptyPageDoc, migratePageDoc, validatePageDoc, type PageDoc } from '../../shared/page'
+import { pageListPropsSchema } from '../../shared/page-lists'
 import { can } from '../../shared/roles'
 import { assertPageOps } from './policy/page-ops'
 import { restingState, type WorkflowState } from '../../shared/workflow'
@@ -263,6 +264,7 @@ export function applyPageOps(ctx: ServiceCtx, actor: ActingAs, pageId: string, b
     const rules = getTemplateRules(ctx, page.template)
     const valid = validatePageDoc(result.state.doc, ctx.registry, enforcedTemplateRules(ctx, rules))
     if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
+    assertPageListTargets(ctx, valid.doc)
 
     let path = page.path
     if (result.state.meta.slug !== page.slug || result.state.meta.parentId !== page.parentId) {
@@ -524,4 +526,21 @@ export function restoreFromBin(ctx: ServiceCtx, actor: ActingAs, pageId: string)
     audit(ctx, actor, 'page.restored_from_bin', { type: 'page', id: pageId }, { path, moved, via: 'undo_change' })
     return { page: requirePage(ctx, pageId), moved }
   })
+}
+
+/** A chosen page or a pin has to be a page on this site. A deleted page is not a choice. */
+function assertPageListTargets(ctx: ServiceCtx, doc: PageDoc) {
+  const wanted: string[] = []
+  for (const visit of eachBlock(doc.blocks)) {
+    if (visit.block.type !== 'PageList') continue
+    const parsed = pageListPropsSchema.safeParse(visit.block.props)
+    if (!parsed.success) continue
+    if (parsed.data.source.kind === 'pages') wanted.push(...parsed.data.source.pageIds)
+    for (const pin of parsed.data.pins ?? []) wanted.push(pin.pageId)
+  }
+  if (!wanted.length) return
+  const known = new Set(ctx.db.select({ id: pages.id }).from(pages).where(and(eq(pages.siteId, ctx.siteId), isNull(pages.deletedAt))).all().map((row) => row.id))
+  for (const id of wanted) {
+    if (!known.has(id)) throw new AppError('validation_failed', 'Choose a page on this site.', [{ path: 'pageId', message: 'Unknown page.' }])
+  }
 }
