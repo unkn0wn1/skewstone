@@ -1,6 +1,6 @@
 // Multisite stage 8 (ADR 0021 phase 6): the public demo's Riverside pantry as a site template. A site made from it is
-// an ordinary v2 site: the Riverside pages and published files, its own built-in address, and an
-// "Edit this site" banner that points where the install says. A failure leaves nothing behind.
+// an ordinary v2 site: the Riverside pages and published files and its own built-in address. The kit's banner says the
+// site is the public demo, so only the demo build publishes it. A failure leaves nothing behind.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
@@ -63,7 +63,6 @@ describe('riverside site template', () => {
       slug: 'riverside',
       adminIdentityId: target.people.admin.id,
       rootDomain: 'skewstone.example',
-      adminUrl: 'https://builder.example/s/riverside/',
     })
     expect(slug).toBe('riverside')
     const site = install.prepare('SELECT status, storage_ref AS ref, name FROM sites WHERE id = ?').get(siteId) as { status: string; ref: string; name: string }
@@ -75,7 +74,7 @@ describe('riverside site template', () => {
     const release = readlinkSync(join(paths.root, 'current'))
     const html = readFileSync(join(paths.root, release, 'index.html'), 'utf8')
     expect(html).toContain('Fresh food for Riverside')
-    expect(html).toContain('https://builder.example/s/riverside/')
+    expect(html).not.toContain('public Skewstone demo')
     expect(html).not.toContain('demo-admin.skewstone.com')
     expect(html).toContain('noindex')
 

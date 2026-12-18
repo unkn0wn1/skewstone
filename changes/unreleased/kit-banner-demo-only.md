@@ -1,0 +1,1 @@
+- **Fix: a site made from the Riverside or Lumenvale kit no longer says it is the public demo.** Creating a site from either kit published the demo's banner ("This is a public Skewstone demo") with an "Edit this site" link to the Skewstone demo builder, on any install. The banner is now published only when the public demo builds its sites.

@@ -2,7 +2,7 @@
 // Multisite stage 7 (ADR 0025): site tools for an install with install.db.
 //
 //   npx tsx scripts/site.ts import --from <dir> --slug <slug> [--name <name>] [--source-key-file <file>]
-//   npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--admin-url <url>] [--no-content]
+//   npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--no-content]
 //
 // `create` makes a new site from a kit. The first admin must already have an account here.
 // `--no-content` applies only the look. The kit keys are the ones in SITE_KITS.
@@ -39,7 +39,7 @@ if (cmd === 'create') {
   const kit = arg('--kit')
   const email = arg('--admin-email')?.trim().toLowerCase()
   if (!kit || !slug || !email || !installPath) {
-    console.log('Usage: SITEBUILDER_INSTALL_DB=… npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--admin-url <url>] [--no-content]')
+    console.log('Usage: SITEBUILDER_INSTALL_DB=… npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--no-content]')
     process.exit(1)
   }
   const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(installPath)
@@ -51,7 +51,7 @@ if (cmd === 'create') {
     setMultisite({ install, pool, dataRoot, legacySiteId: legacy?.id ?? '', rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     const who = install.prepare("SELECT id FROM identities WHERE lower(email) = ? AND status = 'active'").get(email) as { id: string } | undefined
     if (!who) throw new Error('No active account with that email on this install.')
-    const r = await provisionFromKit(install, pool, dataRoot, { kit, slug, name: arg('--name'), content: hasFlag('--no-content') ? false : undefined, adminIdentityId: who.id, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null, adminUrl: arg('--admin-url') })
+    const r = await provisionFromKit(install, pool, dataRoot, { kit, slug, name: arg('--name'), content: hasFlag('--no-content') ? false : undefined, adminIdentityId: who.id, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     console.log(JSON.stringify(r))
   } finally {
     pool.closeAll()

@@ -19,8 +19,6 @@ export interface KitSiteInput {
   content?: boolean
   adminIdentityId: string
   rootDomain?: string | null
-  /** Where the site's "Edit this site" banner points. */
-  adminUrl?: string
 }
 
 const BARE_CREATE = new Set(['Fix these before publishing.', 'There are problems to fix first.', 'Invalid request.'])
@@ -73,7 +71,6 @@ export async function provisionFromKit(
     const applied = await applyKit(kit, ctx, { id: input.adminIdentityId, role: 'admin', isOperator: false }, {
       mediaDir: paths.media,
       siteRoot: paths.root,
-      adminUrl: input.adminUrl,
       content,
       // A blocking check keeps that page as a draft. It does not publish past the check, and it does not discard the site.
       holdBlocking: true,
