@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assertDemoTurnstileConfigured, turnstileVerifyEndpoint, verifyTurnstileToken } from '../server/services/turnstile'
+import { stubDemoFixtureHosts } from './demo-host-env'
 
 const PASS_SECRET = '1x0000000000000000000000000000000AA'
 const FAIL_SECRET = '2x0000000000000000000000000000000AA'
@@ -91,6 +92,8 @@ describe('turnstile config', () => {
     vi.stubEnv('SITEBUILDER_TURNSTILE_DISABLED', '')
     expect(() => assertDemoTurnstileConfigured()).toThrow(/SITEBUILDER_TURNSTILE_SECRET_KEY/)
     vi.stubEnv('SITEBUILDER_TURNSTILE_DISABLED', '1')
+    expect(() => assertDemoTurnstileConfigured()).toThrow(/no built-in hostname/)
+    stubDemoFixtureHosts()
     expect(() => assertDemoTurnstileConfigured()).not.toThrow()
     vi.stubEnv('SITEBUILDER_DEMO_MODE', '')
     vi.stubEnv('SITEBUILDER_TURNSTILE_DISABLED', '')
