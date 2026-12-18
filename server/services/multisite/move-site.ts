@@ -1,7 +1,7 @@
 // Move site #1 from the legacy paths into sites/<id>/ on process start, before that file is opened for serving.
 // The old database, media and releases stay on disk. A sibling sitebuilder.db.moved names the new file.
 // The process never opens that marker, or the old file, once storage_ref is v2.
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { stagePublicSiteInclude } from './edge'
@@ -174,7 +174,13 @@ function finishOrFresh(ctx: MoveContext, env: NodeJS.ProcessEnv, dataRoot: strin
     assertV2Healthy(paths.db, layout.siteId)
     const passes = noteVerifiedStart(ctx.install, layout)
     finishMoved(ctx, dataRoot, { ...layout, verifiedStarts: passes })
-    if (passes >= 2) retireLegacyFiles(layout, dataRoot)
+    if (passes >= 2) {
+      try {
+        retireLegacyFiles(layout, dataRoot)
+      } catch (err) {
+        console.warn(JSON.stringify({ level: 'warn', msg: 'v2 move: could not remove old files', error: err instanceof Error ? err.message : String(err) }))
+      }
+    }
     const choice = databaseToOpen(ctx.install, ctx.legacyDb, env)
     return { openPath: choice.path, paths: choice.paths, copied: false, siteId: layout.siteId }
   }
@@ -257,7 +263,8 @@ function retireDir(dir: string, keep: string[]): void {
     // Do not delete the data root, the v2 tree, or a directory that contains either.
     if (real === parentReal || inside(parentReal, real)) return
   }
-  rmSync(real, { recursive: true, force: true })
+  // Empty it rather than remove it: compose mounts the old media and site directories, and a mount point cannot go.
+  for (const name of readdirSync(real)) rmSync(join(real, name), { recursive: true, force: true })
   log('v2 move: removed old files', { path: real })
 }
 

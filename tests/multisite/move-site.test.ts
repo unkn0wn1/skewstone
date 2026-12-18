@@ -1,6 +1,6 @@
 // The move of site #1 into sites/<id>/: copy, verify, flip, and the boots that must not open the old file.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -234,6 +234,29 @@ describe('move site #1 into the v2 layout', () => {
     writeFileSync(f.path, bytes)
     await moveLegacySite(ctx(f, env))
     expect(existsSync(f.path)).toBe(true)
+  })
+
+  it('empties the old media and releases directories but keeps them, since they can be mount points', async () => {
+    const { f, env } = prepare()
+    await moveLegacySite(ctx(f, env))
+    await moveLegacySite(ctx(f, env))
+    expect(readdirSync(join(f.dir, 'media'))).toEqual([])
+    expect(readdirSync(join(f.dir, 'releases'))).toEqual([])
+    expect(readFileSync(join(f.dir, 'sites', f.ctx.siteId, 'media', 'originals', 'photo.jpg'), 'utf8')).toBe('original-bytes')
+  })
+
+  it.skipIf(process.getuid?.() === 0)('still starts when the old files cannot be removed', async () => {
+    const { f, env } = prepare()
+    await moveLegacySite(ctx(f, env))
+    const locked = join(f.dir, 'media', 'originals')
+    chmodSync(locked, 0o555)
+    try {
+      const again = await moveLegacySite(ctx(f, env))
+      expect(again.openPath).toBe(join(f.dir, 'sites', f.ctx.siteId, 'site.db'))
+      expect(existsSync(join(locked, 'photo.jpg'))).toBe(true)
+    } finally {
+      chmodSync(locked, 0o755)
+    }
   })
 
   it('restores a pre-move backup onto the old paths, then the next move is v2 again', async () => {
