@@ -133,7 +133,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 | Feature | Description | Priority | Where in the GUI |
 | --- | --- | --- | --- |
 | Builder search | Find pages, media and blocks inside the builder | must | Top bar |
-| Site search | Visitor search on the public site (static index, for example Pagefind) | nice | Search block, Settings > General |
+| Site search | Visitor search on the public site. An index written at publish, searched in the browser | nice | Search section, Settings › SEO and redirects, header |
 | Accessibility checks | Alt text, heading order, contrast, link text, checked before review | must | Review screen, page editor warnings |
 | Speed advisor | Lighthouse on the preview with plain-English hints and a budget | must | Preview toolbar, review screen |
 | Site speed scan | Scheduled Unlighthouse scan of the whole live site | nice | Settings > Performance (dashboard) |

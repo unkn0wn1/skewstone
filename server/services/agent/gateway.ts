@@ -38,6 +38,7 @@ import { sectionsNow } from './sections-now'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
 import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
+import { readSettings } from '../../../shared/settings'
 import { brandPacks, pages, sites, siteParts } from '../../db/schema'
 import { defaultBrandDoc, type BrandDoc } from '../../../shared/brand'
 import { readBrandDoc } from '../brand'
@@ -309,7 +310,7 @@ export function getSite(ctx: ServiceCtx, agent: SignedInAgent) {
   const token = agent.token
   const rules = tokenRules(token)
   return {
-    site: { name: site.name, primary_domain: site.primaryDomain, default_locale: site.defaultLocale },
+    site: { name: site.name, primary_domain: site.primaryDomain, default_locale: site.defaultLocale, search: { enabled: readSettings(site.settings).search.enabled } },
     you: {
       token_name: token.name,
       access: token.access,
@@ -912,6 +913,7 @@ export function pageDetailOps(
     seoTitle?: string | null
     seoDescription?: string | null
     noindex?: boolean
+    hideFromSearch?: boolean
     image?: string | null
     canonical?: string | null
     date?: string | null
@@ -938,12 +940,13 @@ export function pageDetailOps(
       ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
     })
   }
-  if (input.seoTitle !== undefined || input.seoDescription !== undefined || input.noindex !== undefined || input.image !== undefined || input.canonical !== undefined) {
+  if (input.seoTitle !== undefined || input.seoDescription !== undefined || input.noindex !== undefined || input.hideFromSearch !== undefined || input.image !== undefined || input.canonical !== undefined) {
     ops.push({
       op: 'set_seo',
       ...(input.seoTitle !== undefined ? { title: input.seoTitle } : {}),
       ...(input.seoDescription !== undefined ? { description: input.seoDescription } : {}),
       ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
+      ...(input.hideFromSearch !== undefined ? { hideFromSearch: input.hideFromSearch } : {}),
       ...(input.image !== undefined ? { image: input.image } : {}),
       ...(input.canonical !== undefined ? { canonical: input.canonical } : {}),
     })
@@ -1219,6 +1222,10 @@ export function setHeader(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
   if (input.over_hero !== undefined) {
     header.overHero = input.over_hero
     changed.push('overHero')
+  }
+  if (input.search !== undefined) {
+    header.search = input.search
+    changed.push('search')
   }
   if (input.icon !== undefined && header.cta) {
     if (input.icon === null) delete header.cta.icon

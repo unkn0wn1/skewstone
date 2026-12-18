@@ -23,6 +23,7 @@ import { assertMayStartSitePartWrite, assertMayUnpublishSitePart } from './polic
 import { requireSitePart } from './site-parts'
 import { restoreComponentCss, restoreComponentGlass, stampComponentCss } from './components'
 import { readSettings } from '../../shared/settings'
+import { searchTargetOf } from './render'
 import { runningAppVersion } from './app-version'
 import { noteSitePublished } from './site-published'
 
@@ -179,6 +180,10 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         changedPageIds = uniqueIds([...changedPageIds, ...Object.keys(manifest.pages)])
         purgeTags = ['shell']
       }
+      if (searchTargetOf(ctx, previousManifest) !== searchTargetOf(ctx, manifest)) {
+        changedPageIds = uniqueIds([...changedPageIds, ...Object.keys(manifest.pages)])
+        purgeTags = ['shell']
+      }
 
       manifest.renderedWith = runningAppVersion()
       ctx.db
@@ -204,7 +209,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
             .where(eq(siteParts.id, part.id))
             .run()
           audit(ctx, 'system', 'site_part.unpublished', { type: 'site_part', id: part.id }, { releaseId })
-          enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+          enqueuePurge(ctx, ['shell'])
           return
         }
         if (review?.targetType === 'brand') {
@@ -213,7 +218,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
           audit(ctx, 'system', 'brand.published', { type: 'brand', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
           notify(ctx, [review.submittedBy], 'published', 'The new look is live. Every page is being updated.', { type: 'brand', id: pack.id })
-          enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+          enqueuePurge(ctx, ['shell'])
           return
         }
         if (review?.targetType === 'template') {
@@ -223,7 +228,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
           audit(ctx, 'system', 'template.published', { type: 'template', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
           notify(ctx, [review.submittedBy], 'published', `The ${doc.label} page type is live.`, { type: 'template', id: pack.id })
-          if (purgeTags?.includes('shell')) enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+          if (purgeTags?.includes('shell')) enqueuePurge(ctx, ['shell'])
           return
         }
         if (review?.targetType === 'site_part') {
@@ -232,7 +237,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
           audit(ctx, 'system', 'site_part.published', { type: 'site_part', id: part.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
           notify(ctx, [review.submittedBy], 'published', `The ${part.label.toLowerCase()} is live.`, { type: 'site_part', id: part.id })
-          enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+          enqueuePurge(ctx, ['shell'])
           return
         }
         const pageId = review ? review.targetId : payload.unpublishPageId!
@@ -258,7 +263,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           if (payload.redirectTo && page.publishedPath) addRedirect(ctx, page.publishedPath, payload.redirectTo, 'unpublish')
           audit(ctx, 'system', 'page.unpublished', { type: 'page', id: pageId }, { releaseId })
         }
-        enqueueJob(ctx, 'purge_cache', { tags: purgeTags ?? [`page-${pageId}`] })
+        enqueuePurge(ctx, purgeTags ?? [`page-${pageId}`])
       })
       noteSitePublished(ctx)
       // Maps were written during writeRelease; refresh so slug-change and unpublish redirects are included.
@@ -420,7 +425,7 @@ export async function rollbackSite(ctx: ServiceCtx, actor: ActingAs, targetRelea
       restoreGlassToggle(ctx, target.manifest.glass?.enabled === true)
     }
     audit(ctx, actor, 'site.rolled_back', { type: 'release', id: target.id }, { newReleaseId: id, reason })
-    enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+    enqueuePurge(ctx, ['shell'])
     notify(ctx, usersWithRoles(ctx, ['admin']), 'emergency_rollback', `The site was rolled back by an admin: ${reason}`, { type: 'release', id })
     return { releaseId: id }
   })
@@ -589,7 +594,7 @@ export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWrite
   inTx(ctx, () => {
     if (prev) ctx.db.update(releases).set({ state: 'superseded' }).where(eq(releases.id, prev.id)).run()
     ctx.db.update(releases).set({ state: 'live', finishedAt: iso(ctx) }).where(eq(releases.id, releaseId)).run()
-    enqueueJob(ctx, 'purge_cache', { tags: ['shell'] })
+    enqueuePurge(ctx, ['shell'])
   })
   noteSitePublished(ctx)
   try {
@@ -604,6 +609,12 @@ export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWrite
 
 function uniqueIds(ids: string[]): string[] {
   return [...new Set(ids)]
+}
+
+function enqueuePurge(ctx: ServiceCtx, tags: string[]) {
+  const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
+  const withSearch = site && readSettings(site.settings).search.enabled && !tags.includes('search') ? [...tags, 'search'] : tags
+  enqueueJob(ctx, 'purge_cache', { tags: withSearch })
 }
 
 function siteOrigin(ctx: ServiceCtx): string | null {

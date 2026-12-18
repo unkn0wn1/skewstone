@@ -194,6 +194,7 @@ export function previewHtml(html: string, csp: string, mediaPrefix = PREVIEW_MED
     .replace(/(["'(\s,])\/media\//g, `$1${mediaPrefix}`)
     .replace(/src="\/(embed|header|hero|thermometer)\.js"/g, (_m, name: string) => `src="${PREVIEW_ASSET_PREFIX}${name}.js"`)
     .replace(/<script src="\/analytics\.js"[^>]*><\/script>/g, '')
+    .replace(/<script src="\/search\.js"[^>]*><\/script>/g, '')
     // Plugin scripts stay out: this page shares the builder's origin, and the script's origins would be able to read it.
     .replace(/<script src="\/plugins\/[a-z][a-z0-9-]{1,31}\/[^"]+\.js" defer><\/script>/g, '')
     .replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, `<meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, '&quot;')}">`)

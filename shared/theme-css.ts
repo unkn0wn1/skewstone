@@ -436,6 +436,30 @@ export const UTILITY_CSS = `
 }
 `
 
+/** Search section. Appended only on a page that has one. */
+export const SEARCH_CSS = `
+.site-search{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0}
+.site-search-label{font-weight:700}
+.site-search input{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:var(--radius-pill);padding:.55rem .9rem;min-width:12rem;flex:1}
+.site-search input:focus-visible,.site-search button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.site-results{margin-top:1.25rem}
+.site-results h2{font-size:1.25rem}
+.site-results a{color:inherit}
+.site-results li{margin:.75rem 0}
+`
+
+/** Header search box. Appended only when the box is drawn. One copy is hidden at each breakpoint, like the utility link. */
+export const SEARCH_CHROME_CSS = `
+.site-header .site-search{display:flex;gap:.35rem;align-items:center;margin:0}
+.site-header .site-search input,.site-header .site-search button{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:var(--radius-pill);padding:.35rem .65rem}
+.site-header .site-search input{width:8.5rem}
+.site-header .site-search button{cursor:pointer}
+.site-header .site-search input:focus-visible,.site-header .site-search button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.site-search .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:1023px){.site-header-inner>.site-search-bar{display:none}}
+@media (min-width:1024px){.nav-panel .site-search-drawer{display:none}}
+`
+
 export const BANNER_ACCENT_CSS = `
 .banner-accent { background:var(--accent);color:var(--accent-ink);font-size:.85rem;font-weight:700;padding:.45rem var(--space);letter-spacing:.01em;}
 .banner-accent a { text-decoration:underline;text-underline-offset:2px;}

@@ -30,6 +30,7 @@ function settings(seo: { allowIndexing?: boolean; defaultSocialImage?: string | 
         defaultSocialImage: seo.defaultSocialImage ?? null,
         robotsTxt: seo.robotsTxt === undefined ? null : seo.robotsTxt,
       },
+      search: { enabled: false },
     },
   }
 }
@@ -118,7 +119,7 @@ describe('useSeoSettings', () => {
     await screen.saveSeo()
     expect(requests).toHaveBeenCalledWith('/settings', {
       method: 'PATCH',
-      body: { seo: { allowIndexing: false, defaultSocialImage: null, robotsTxt: null } },
+      body: { seo: { allowIndexing: false, defaultSocialImage: null, robotsTxt: null }, search: { enabled: false } },
     })
     expect(screen.saved.value).toBe('Saved. Updating the live site now.')
     expect(screen.saving.value).toBe(false)
@@ -132,7 +133,7 @@ describe('useSeoSettings', () => {
     await screen.saveSeo()
     expect(requests).toHaveBeenCalledWith('/settings', {
       method: 'PATCH',
-      body: { seo: { allowIndexing: true, defaultSocialImage: 'img-9', robotsTxt: null } },
+      body: { seo: { allowIndexing: true, defaultSocialImage: 'img-9', robotsTxt: null }, search: { enabled: false } },
     })
     expect(screen.saved.value).toBe('Saved.')
   })
@@ -152,6 +153,7 @@ describe('useSeoSettings', () => {
           defaultSocialImage: 'img-2',
           robotsTxt: 'User-agent: *\nDisallow: /drafts\n',
         },
+        search: { enabled: false },
       },
     })
     expect(screen.robotsError.value).toBe('')

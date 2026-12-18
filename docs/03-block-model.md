@@ -131,7 +131,7 @@ A template is a set of rules, not a fixed layout:
 - **Starting blocks:** the blocks a new page of this type begins with.
 - Order is not enforced in v1.
 
-The starter Home, Standard and Campaign types allow Contact details, Team, Testimonials, Timeline and Pricing. A page type saved with the original full library gains them when its rules are read, so an existing site can place the section without republishing the type. Story does not allow Contact details, Team, Testimonials, Timeline or Pricing.
+The starter Home, Standard and Campaign types allow Contact details, Team, Testimonials, Timeline, Pricing and Search. A page type saved with the original full library gains them when its rules are read, so an existing site can place the section without republishing the type. Story allows Search. It does not allow Contact details, Team, Testimonials, Timeline or Pricing.
 
 ## Starter blocks (MVP)
 
@@ -140,6 +140,8 @@ A new block sets `tier: 'core'` (it stays in the library, the Add panel and the 
 Hero (a single photo, a single video, a photo carousel, or a video carousel), VideoHero (a single muted looping video with a poster), RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, ButtonGroup (one to four buttons, primary or secondary, wrapping on a narrow screen), FAQ, DonationEmbed, Embed (allow-listed), ImpactTiers (tier buttons scroll to `#donate` and pre-fill the Virtuous form via documented `amount` and `frequency` URL params plus `RaiseDonorsForms.settings.giftInfo`, with a highlighted amount hint as fallback), StripeDonation (amount buttons that are links to the owner's own Stripe Payment Links, with an optional other-amount link and an optional monthly group; no script and no Stripe API), DonationProgress, MatchBanner, StoryBeforeAfter, TrustStrip, ContactDetails (address, phone, email and optional opening hours), LogoCloud (partner or supporter logos in the existing cards grid: each is a media-library image with required alt text and an optional link; greyscale reuses the trust-logo filter, and the only added CSS is the logo link colour), Team (a list of real people: grid, list or names), Testimonials (real quotes with permission: a grid, one large quote, or a wrapping row; each quote has a name and an optional role and photo), Timeline (an ordered list: numbered steps, a milestones line, or agenda rows), Pricing (plans or a price list, with the price copied exactly), plus the header and footer from the shell.
 
 Columns is a core section too. It puts ordinary sections side by side and stacks them in the reading order below 700px. It is not in the golden all-blocks page, so that fixture stays byte-identical. No kit page uses it.
+
+Search is a core section too. It draws a search box. Results come from an index written at publish and ranked in the visitor's browser. The section is left out of that index, so its own heading is not a hit. It is not on the golden all-blocks page.
 
 Divider and Spacer are core sections too. A divider is a horizontal rule (`<hr>`, a real separator). A spacer is empty vertical space and is hidden from assistive technology. Both take `space`: `small`, `medium` or `large`, which are steps of the theme scale (`--space`, twice `--space`, and `--section-y`), never a length in pixels. They are not in the golden all-blocks page, so those fixtures stay byte-identical. The sheet is one shared step (`--sk-gap`) plus the hairline, and it is added only on a page that uses one.
 

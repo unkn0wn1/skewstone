@@ -7,7 +7,8 @@ import { HOSTED_FONT_DATA } from './fonts-data'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, linkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { and, eq } from 'drizzle-orm'
-import { pluginFiles, plugins, redirects, releases, type ReleaseManifest } from '../db/schema'
+import { pages, pluginFiles, plugins, redirects, releases, type ReleaseManifest } from '../db/schema'
+import { saveSearchFiles, scriptFlags, searchCacheLines } from './search-files'
 import type { ServiceCtx } from './context'
 import type { ReleaseWriter } from './publish'
 import { BRAND_ICON_FILES, buildBrandIcons } from './brand-icons'
@@ -22,7 +23,6 @@ import {
   htmlPathFor,
   loadPageDoc,
   loadSiteRenderContext,
-  cspWithFrameAncestors,
   nginxMapLines,
   redirectsMap,
   renderAnalyticsJs,
@@ -163,38 +163,25 @@ function writeSiteFiles(ctx: ServiceCtx, dest: string, manifest: ReleaseManifest
   // The template's `default "shell"` only applies to a release written before this map had the catch-all.
   const tagEntries = Object.entries(manifest.pages).map(([id, entry]) => ({ uri: entry.path, value: cacheTags(ctx.siteId, [`page-${id}`, 'shell']).join(' ') }))
   const regexTags = [`"~^/media/" "${cacheTag(ctx.siteId, 'media')}";`, `"~^/" "${cacheTag(ctx.siteId, 'shell')}";`].join('\n')
-  writeNew(join(dest, 'cache-tags.map'), `${nginxMapLines(tagEntries)}${regexTags}\n`)
+  writeNew(join(dest, 'cache-tags.map'), `${searchCacheLines(site, ctx.siteId)}${nginxMapLines(tagEntries)}${regexTags}\n`)
 
-  const cspEntries: { uri: string; value: string }[] = []
-  let needsHeaderJs = false
-  let needsHeroJs = false
-  let needsThermometerJs = false
-  let needsGlassJs = false
-  for (const [id, entry] of Object.entries(manifest.pages)) {
-    const file = join(dest, htmlPathFor(entry.path))
-    if (!existsSync(file)) continue
-    const html = readFileSync(file, 'utf8')
-    if (html.includes('src="/header.js"')) needsHeaderJs = true
-    if (html.includes('src="/hero.js"')) needsHeroJs = true
-    if (html.includes('src="/thermometer.js"')) needsThermometerJs = true
-    if (html.includes('src="/glass.js"')) needsGlassJs = true
-    const match = html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)
-    if (match?.[1]) cspEntries.push({ uri: entry.path, value: cspWithFrameAncestors(unescapeHtml(match[1])) })
-  }
+  const flags = scriptFlags(dest, manifest)
   // Write header.js, hero.js and thermometer.js into this release only when a page references them.
   // Leave an existing file in place when this release does not ask for it: hardLinkCopy already
   // linked the previous release's copy, and a later publish that drops the block keeps that file.
   // Nothing outside this release directory is removed.
-  if (needsHeaderJs) writeNew(join(dest, 'header.js'), HEADER_JS)
-  if (needsHeroJs) writeNew(join(dest, 'hero.js'), HERO_JS)
-  if (needsThermometerJs) writeNew(join(dest, 'thermometer.js'), THERMOMETER_JS)
+  if (flags.needsHeaderJs) writeNew(join(dest, 'header.js'), HEADER_JS)
+  const meta = new Map(ctx.db.select({ id: pages.id, locale: pages.locale, isSystem: pages.isSystem }).from(pages).where(eq(pages.siteId, ctx.siteId)).all().map((page) => [page.id, page]))
+  saveSearchFiles({ dest, site, manifest, docs, meta, needsSearchJs: flags.needsSearchJs, writeNew })
+  if (flags.needsHeroJs) writeNew(join(dest, 'hero.js'), HERO_JS)
+  if (flags.needsThermometerJs) writeNew(join(dest, 'thermometer.js'), THERMOMETER_JS)
   // Liquid Glass (ADR 0027): the loader, the engine it fetches on demand, and its layered sheet.
-  if (needsGlassJs) {
+  if (flags.needsGlassJs) {
     writeNew(join(dest, 'glass.js'), GLASS_JS)
     writeNew(join(dest, 'glass-engine.js'), GLASS_ENGINE_JS)
     writeNew(join(dest, 'glass.css'), GLASS_CSS)
   }
-  writeNew(join(dest, 'csp.map'), nginxMapLines(cspEntries))
+  writeNew(join(dest, 'csp.map'), nginxMapLines(flags.cspEntries))
   // Hosted fonts the brand turned on (shared/fonts.ts), at /fonts/<file>, same origin as the pages (font-src 'self').
   const fontFiles = hostedFontFiles(site.brand?.fonts.hosted)
   for (const file of fontFiles) {
@@ -290,10 +277,6 @@ function syncPluginScripts(ctx: ServiceCtx, dest: string, manifest: ReleaseManif
     }
     if (lstatSync(dir).isDirectory()) prunePluginDir(dir, '', set)
   }
-}
-
-function unescapeHtml(s: string): string {
-  return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
 }
 
 function readExistingDeps(dest: string): Record<string, PageDependencies> {

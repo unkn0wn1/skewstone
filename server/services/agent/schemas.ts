@@ -343,6 +343,7 @@ const pageDetailsChange = {
   seoTitle: z.string().trim().max(70).nullable().optional().meta({ description: 'Search-engine title, up to 70 characters. null clears it (the page title is used).' }),
   seoDescription: z.string().trim().max(160).nullable().optional().meta({ description: 'Search-engine description, up to 160 characters. null clears it.' }),
   noindex: z.boolean().optional().meta({ description: 'True asks search engines not to list the page.' }),
+  hideFromSearch: z.boolean().optional().meta({ description: 'True leaves the page out of the visitor search box on this site. Search engines may still list it.' }),
   image: mediaId.nullable().optional().meta({ description: 'Social image: a media id from list_media. null clears it. It must already be in this site\'s library.' }),
   canonical: z.url({ protocol: /^https$/, message: 'Use a full https:// address.' }).nullable().optional().meta({ description: 'Canonical URL: a full https:// address. null clears it.' }),
   date: listingDateSchema.nullable().optional().meta({ description: 'The page date, YYYY-MM-DD, used by page lists. null clears it. This is a calendar day, not a time.' }),
@@ -350,7 +351,7 @@ const pageDetailsChange = {
   hideFromLists: z.boolean().optional().meta({ description: 'True keeps the page out of folder lists, page-type lists and folder feeds. A list of chosen pages still shows it.' }),
 }
 
-const PAGE_DETAIL_KEYS = ['title', 'slug', 'parentId', 'seoTitle', 'seoDescription', 'noindex', 'image', 'canonical', 'date', 'tags', 'hideFromLists'] as const
+const PAGE_DETAIL_KEYS = ['title', 'slug', 'parentId', 'seoTitle', 'seoDescription', 'noindex', 'hideFromSearch', 'image', 'canonical', 'date', 'tags', 'hideFromLists'] as const
 
 function hasPageDetail(value: Record<string, unknown>): boolean {
   return PAGE_DETAIL_KEYS.some((key) => value[key] !== undefined)
@@ -585,11 +586,12 @@ export const setHeaderInput = z
     style: z.enum(HEADER_STYLES).optional().meta({ description: `The header layout: ${HEADER_STYLES.map((s) => `"${s}" (${HEADER_STYLE_HELP[s]})`).join(' ')} Leave out to keep it.` }),
     appearance: z.enum(['light', 'dark']).optional().meta({ description: '"light" is the bar on the page background. "dark" is the bar on the brand\'s dark ink colour with light text. Leave out to keep it.' }),
     menu_key: z.string().trim().min(1).max(40).optional().meta({ description: 'The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it.' }),
+    search: z.boolean().optional().meta({ description: 'True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it.' }),
     change_id: changeId,
     reason,
   })
   .strict()
-  .refine((v) => [v.utility, v.over_hero, v.icon, v.button, v.style, v.appearance, v.menu_key].some((x) => x !== undefined), { message: 'Give at least one thing to change.' })
+  .refine((v) => [v.utility, v.over_hero, v.icon, v.button, v.style, v.appearance, v.menu_key, v.search].some((x) => x !== undefined), { message: 'Give at least one thing to change.' })
 
 export const listMediaInput = z
   .object({

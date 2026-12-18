@@ -50,7 +50,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SEARCH_CHROME_CSS, SEARCH_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { blocksOnPage, renderColumnsBlock } from './render-columns'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
@@ -61,6 +61,8 @@ import { renderRobotsTxt } from '../../shared/robots'
 import { customHtmlSources } from './custom-html'
 import { aliasesFromRedirects, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
 import { pageListPropsSchema, queryPageList, type PageListEntry } from '../../shared/page-lists'
+import { headerSearchOn, searchFormNode, searchSectionNode } from './render-search'
+import { searchTargetPath } from '../../shared/search-index'
 
 export { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS }
 
@@ -190,6 +192,8 @@ export interface SiteRenderContext {
   componentCss?: Record<string, string>
   /** Liquid Glass (ADR 0027): the site toggle and per-type settings. Missing or disabled: no hooks, byte-identical. */
   glass?: GlassRenderConfig
+  /** Visitor search. Missing when the setting is off, so a site that never turns it on stays byte-identical. */
+  search?: { enabled: true; targetPath: string | null }
 }
 
 interface Collector {
@@ -208,6 +212,7 @@ interface Collector {
   needsEmbedJs: boolean
   needsVirtuousEmbed: boolean
   needsHeaderJs: boolean
+  needsSearchJs: boolean
   needsHeroJs: boolean
   needsThermometerJs: boolean
   /** A section got a data-glass hook: glass.js and the step-aside rules go on this page. */
@@ -226,7 +231,7 @@ interface Collector {
 }
 
 function newCollector(site: SiteRenderContext, now = new Date()): Collector {
-  return { media: new Set(), links: new Set(), linkedPageIds: new Set(), siteParts: new Set(), scriptSrcs: new Set(), styleSrcs: new Set(), frameSrcs: new Set(), imgSrcs: new Set(), fontSrcs: new Set(), connectSrcs: new Set(), scriptHashes: new Set(), needsEmbedJs: false, needsVirtuousEmbed: false, needsHeaderJs: false, needsHeroJs: false, needsThermometerJs: false, needsGlassJs: false, glassPlugins: new Set(), focal: new Map(), now, pageIdByPath: pageIdByPath(site.pagesById), origin: site.origin, aliases: site.pathAliases ?? new Map(), pagePath: '' }
+  return { media: new Set(), links: new Set(), linkedPageIds: new Set(), siteParts: new Set(), scriptSrcs: new Set(), styleSrcs: new Set(), frameSrcs: new Set(), imgSrcs: new Set(), fontSrcs: new Set(), connectSrcs: new Set(), scriptHashes: new Set(), needsEmbedJs: false, needsVirtuousEmbed: false, needsHeaderJs: false, needsSearchJs: false, needsHeroJs: false, needsThermometerJs: false, needsGlassJs: false, glassPlugins: new Set(), focal: new Map(), now, pageIdByPath: pageIdByPath(site.pagesById), origin: site.origin, aliases: site.pathAliases ?? new Map(), pagePath: '' }
 }
 
 /** Record an internal target and return the href that should be written (the live path, if known). */
@@ -1413,6 +1418,10 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       return renderTimeline(block.id, p, bag)
     case 'Pricing':
       return renderPricing(block.id, p, bag)
+    case 'Search': {
+      if (!site.preview && site.search?.enabled) bag.needsSearchJs = true
+      return wrapSection(searchSectionNode(block.id, p, bag.pagePath), p)
+    }
     case 'CustomHtml': {
       // Never run in a builder preview: the preview shares the builder's origin and session.
       if (site.preview) return wrapSection(h('p', { class: 'preview-note' }, site.customCode ? `Custom HTML${p.label ? `: ${String(p.label)}` : ''}. It runs on the published page, not in the preview.` : 'Custom HTML is turned off in Settings › Checks and code.'), p)
@@ -2326,7 +2335,8 @@ function renderNav(site: SiteRenderContext, bag: Collector): VNode | null {
   const items = menuItems(site, bag)
   if (style === 'hamburger') {
     const inMenu = utilityLink(site, bag, 'drawer')
-    const panel = [...items, ...(inMenu ? [inMenu] : []), ...drawerTail(site, bag)]
+    const searchAction = headerSearchOn(site)
+    const panel = [...items, ...(inMenu ? [inMenu] : []), ...(searchAction ? [searchFormNode(searchAction, 'drawer')] : []), ...drawerTail(site, bag)]
     return h('details', { class: 'nav nav-hamburger', 'aria-label': 'Site' }, [
       burgerSummary(),
       h('div', { class: 'nav-panel' }, panel),
@@ -2345,8 +2355,9 @@ function renderMobileNav(site: SiteRenderContext, bag: Collector): VNode | null 
   const style = menuStyleOf(site)
   const items = menuItems(site, bag)
   const utility = utilityLink(site, bag)
+  const searchAction = headerSearchOn(site)
   const className = style === 'mega' ? 'nav nav-hamburger nav-mega' : 'nav nav-hamburger'
-  const panel = [...items, ...(utility ? [utility] : []), ...drawerTail(site, bag)]
+  const panel = [...items, ...(utility ? [utility] : []), ...(searchAction ? [searchFormNode(searchAction, 'drawer')] : []), ...drawerTail(site, bag)]
   return h('details', { class: className, 'aria-label': 'Site' }, [
     burgerSummary(),
     h('div', { class: 'nav-panel' }, panel),
@@ -2427,6 +2438,7 @@ function reserveBar(site: SiteRenderContext, bag: Collector): VNode {
     ? h('a', { class: 'cta-btn', href: headerCta.href, tabindex: '-1' }, cta?.icon === 'heart' ? [heartIcon(), h('span', headerCta.label)] : headerCta.label)
     : null
   const standIn = hasMenu ? h('span', { class: 'reserve-menu' }, [h('span'), h('span'), h('span')]) : null
+  const searchAction = headerSearchOn(site)
   const barUtility = hamburger && hasMenu ? utilityLink(site, bag, 'bar', '-1') : null
   return h(
     'div',
@@ -2439,6 +2451,7 @@ function reserveBar(site: SiteRenderContext, bag: Collector): VNode {
       h('div', { class: 'site-header-inner' }, [
         h('a', { class: 'site-title', href: '/', tabindex: '-1' }, logoOrName(site, bag, { dark: site.header?.doc.appearance === 'dark' })),
         hamburger ? standIn : reserveNav(site, bag),
+        ...(searchAction ? [searchFormNode(searchAction, 'reserve')] : []),
         barUtility,
         ctaNode,
         hamburger ? null : standIn,
@@ -2520,11 +2533,13 @@ function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNo
   // Two copies, one hidden by UTILITY_CSS: the drawer below 1024, the bar from 1024 up.
   const barUtility = menuStyleOf(site) === 'hamburger' && site.menus[menuKey] ? utilityLink(site, bag, 'bar') : null
   const mobileNav = renderMobileNav(site, bag)
+  const searchAction = headerSearchOn(site)
 
   const headerNode = withPartGlass('SiteHeader', site, bag, h('header', { class: headerClass(menuStyleOf(site), site.header?.doc.appearance, overHero, seeThrough) }, [
     h('div', { class: 'site-header-inner' }, [
       h('a', { class: 'site-title', href: '/' }, logoOrName(site, bag, { dark: site.header?.doc.appearance === 'dark' })),
       renderNav(site, bag),
+      ...(searchAction ? [searchFormNode(searchAction, 'bar')] : []),
       ...(barUtility ? [barUtility] : []),
       headerCta
         ? h('a', { class: 'cta-btn', href: headerCta.href }, header?.doc.cta?.icon === 'heart' ? [heartIcon(), h('span', headerCta.label)] : headerCta.label)
@@ -2866,6 +2881,7 @@ export function shellOptionCss(site: SiteRenderContext): string {
   const overHero = !!site.header?.doc.overHero
   if (site.header?.doc.cta?.icon === 'heart') extra += HEART_CSS
   if (site.header?.doc.utility) extra += UTILITY_CSS
+  if (headerSearchOn(site)) extra += SEARCH_CHROME_CSS
   if (columns) extra += FOOTER_COLUMNS_CSS
   if (overHero) extra += OVER_HERO_CSS
   const banner = site.banner
@@ -2981,6 +2997,7 @@ export async function renderPageHtml(input: {
   const faqColumnsCss = onPage.some((block) => block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) ? FAQ_COLUMNS_CSS : ''
   const pricingCss = onPage.some((block) => block.type === 'Pricing') ? PRICING_CSS : ''
   const columnsCss = onPage.some((block) => block.type === 'Columns') ? COLUMNS_CSS : ''
+  const searchCss = onPage.some((block) => block.type === 'Search') ? SEARCH_CSS : ''
   const pluginCss = emitPluginCss(doc, site) + emitComponentCss(doc, site)
   const heroSizeCss = onPage.some((block) => block.type === 'Hero' && heroSizeClass(block.props as Record<string, unknown>)) ? HERO_SIZE_CSS : ''
   const app = createSSRApp(
@@ -2991,7 +3008,7 @@ export async function renderPageHtml(input: {
   )
   const body = await renderToString(app)
   // Built after the body so the photos actually drawn decide the focal-point rules.
-  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + heroCoverCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + pricingCss + columnsCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + onPage.map((block) => emitSectionCss(block, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
+  const css = (site.themeCss ?? THEME_CSS) + shellOptionCss(site) + carouselCss + videoHeroCss + thermometerCss + pickerCss + donateCss + rhythmCss + contactCss + spaceCss + buttonRowCss + quoteCss + logoCloudCss + emitThemeCss(site.brand) + heroLayoutCss + heroCoverCss + primitivesCss + cardLayoutCss + darkCss + statsLayoutCss + teamCss + testimonialsCss + timelineCss + ctaLayoutCss + galleryLayoutCss + textImageCss + faqColumnsCss + pricingCss + columnsCss + searchCss + (bag.needsGlassJs ? GLASS_STEP_ASIDE_CSS : '') + heroSizeCss + emitSiteCss(site.brand) + pluginCss + [...bag.glassPlugins].map((type) => GLASS_PLUGIN_STEP_ASIDE_CSS[type] ?? '').join('') + onPage.map((block) => emitSectionCss(block, site)).join('') + focalCss(bag) + (builtInConsentBanner(site.tracking) ? CONSENT_CSS : '')
   if (css.toLowerCase().includes('</')) throw new CssRejected(1, 1, 'The generated CSS was rejected.')
   if (Buffer.byteLength(css, 'utf8') > STYLE_MAX_BYTES) throw new CssRejected(1, 1, `This page CSS is over the ${STYLE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
   const headHtml = !site.preview && site.customCode?.headHtml?.trim() ? site.customCode.headHtml : ''
@@ -3033,7 +3050,7 @@ export async function renderPageHtml(input: {
 <body>
   ${body}
   ${bag.needsEmbedJs ? '<script type="module" src="/embed.js"></script>' : ''}
-  ${analytics ? '<script src="/analytics.js" defer></script>' : ''}${bag.needsHeaderJs ? '\n  <script src="/header.js" defer></script>' : ''}${bag.needsHeroJs ? '\n  <script src="/hero.js" defer></script>' : ''}${bag.needsThermometerJs ? '\n  <script src="/thermometer.js" defer></script>' : ''}${bag.needsGlassJs ? '\n  <script type="module" src="/glass.js"></script>' : ''}${pluginScriptTags(doc, site)}
+  ${analytics ? '<script src="/analytics.js" defer></script>' : ''}${bag.needsHeaderJs ? '\n  <script src="/header.js" defer></script>' : ''}${bag.needsSearchJs ? '\n  <script src="/search.js" defer></script>' : ''}${bag.needsHeroJs ? '\n  <script src="/hero.js" defer></script>' : ''}${bag.needsThermometerJs ? '\n  <script src="/thermometer.js" defer></script>' : ''}${bag.needsGlassJs ? '\n  <script type="module" src="/glass.js"></script>' : ''}${pluginScriptTags(doc, site)}
 </body>
 </html>
 `
@@ -3118,6 +3135,20 @@ function publishedPageTitle(ctx: ServiceCtx, versionId: string, fallback: string
 }
 
 /** Load the site shell, live pages, media and embeds needed to render a release. */
+export function searchTargetOf(ctx: ServiceCtx, manifest: ReleaseManifest): string | null {
+  const row = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
+  if (!row || !readSettings(row.settings).search.enabled) return null
+  const found: { path: string; blocks: unknown }[] = []
+  for (const entry of Object.values(manifest.pages)) {
+    try {
+      found.push({ path: entry.path, blocks: loadPageDoc(ctx, entry.versionId).blocks })
+    } catch {
+      // A version that cannot be read is not a results page.
+    }
+  }
+  return searchTargetPath(found)
+}
+
 export function loadSiteRenderContext(ctx: ServiceCtx, manifest: ReleaseManifest, previous?: ReleaseManifest | null): SiteRenderContext {
   const siteRow = ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()!
   const settings = readSettings(siteRow.settings)
@@ -3207,6 +3238,7 @@ export function loadSiteRenderContext(ctx: ServiceCtx, manifest: ReleaseManifest
     pluginBlocks: pluginRuntimesFor(ctx.siteId),
     componentCss: manifest.componentCss ?? {},
     glass: glassRenderConfig(settings.glass?.enabled === true, manifest.componentGlass ?? {}),
+    ...(settings.search.enabled ? { search: { enabled: true as const, targetPath: searchTargetOf(ctx, manifest) } } : {}),
   }
 }
 
