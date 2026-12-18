@@ -10,7 +10,7 @@ import type Database from 'better-sqlite3'
 import { openDb, type Db, type DbHandle } from '../db/client'
 import type { MigrateOptions, MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
-import { openInstallDb, syncInstallFromSite } from './multisite/phase1'
+import { adoptSessionAuthority, openInstallDb, syncInstallFromSite } from './multisite/phase1'
 import { adoptSiteTokens } from './agent/token-store'
 
 const links = new WeakMap<object, Database.Database>()
@@ -87,6 +87,14 @@ export function openSiteWithInstall(
   const installPath = opts.installPath ?? defaultInstallPath(sitePath)
   const install = opts.install ?? openInstallDb(installPath)
   const handle = openDb(sitePath, migrations, migrateWithInstall(install))
+  // Sessions move once, before the row sync, so a password already in install.db is not what this copy decides.
+  if (!opts.skipSessions) {
+    try {
+      adoptSessionAuthority(handle.sqlite, install)
+    } catch (err) {
+      console.error(JSON.stringify({ level: 'error', msg: 'session copy into install.db stopped before marking it the authority', error: err instanceof Error ? err.message : String(err) }))
+    }
+  }
   syncLegacySite(handle.sqlite, install, { skipSessions: opts.skipSessions })
   linkInstall(handle.db, install)
   return { ...handle, install, installPath }

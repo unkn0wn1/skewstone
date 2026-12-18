@@ -1,10 +1,9 @@
 // Multisite phase 1 (ADR 0021, docs/multisite-scoping.md): copy today's single site into install.db.
 //
-// The site file is only read. Its users become identities (same id) and memberships, its row becomes site #1 on its
-// legacy paths, its primary domain becomes the active primary domain, and its sessions and open invite or reset
-// tokens are copied by hash so nobody is signed out. Until phase 2 the site file stays the authority: nothing reads
-// install.db yet, and each run re-mirrors the site file, so running it again with no change in the site changes
-// nothing. Turning the switch off (SITEBUILDER_INSTALL_DB unset) leaves the old single-site path exactly as before.
+// The site file is only read. Its row becomes site #1, and its primary domain becomes the active primary domain.
+// An identity that already has a password or a two-factor blob is left alone (install.db wins). A site row that is
+// already v2 stays v2. Sessions and unused invite or reset tokens move once, in adoptSessionAuthority: insert or
+// ignore, and nothing in install.db is deleted because the site file lacks it.
 import { domainToASCII } from 'node:url'
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
@@ -88,6 +87,76 @@ function prune(db: Database.Database, table: string, key: string, keep: Set<stri
   return gone.length
 }
 
+/** A memory database or a read-only handle has nothing to truncate. */
+function checkpoint(db: Database.Database): void {
+  try {
+    db.pragma('wal_checkpoint(TRUNCATE)')
+  } catch {
+    // Leave the handle as it is.
+  }
+}
+
+export interface SessionAuthorityResult {
+  /** True when this call wrote `sessions_authority`. Later calls see the key and do nothing. */
+  copied: boolean
+  sessions: number
+  authTokens: number
+}
+
+/**
+ * One-time copy of site-file sessions and unused invite or reset tokens into install.db.
+ * Insert or ignore. Does not delete install rows the site file lacks. Writes `install_settings.sessions_authority`
+ * once the copy is done. A site file with no site yet (before setup) returns without writing the key.
+ * A person in the site file with no identity and no role column stops the copy: there is no role to give them.
+ */
+export function adoptSessionAuthority(site: Database.Database, install: Database.Database, now: () => Date = () => new Date()): SessionAuthorityResult {
+  const key = install.prepare("SELECT value FROM install_settings WHERE key = 'sessions_authority'").pluck().get() as string | undefined
+  if (key === 'install') return { copied: false, sessions: 0, authTokens: 0 }
+  const count = (site.prepare('SELECT count(*) AS n FROM sites').get() as { n: number }).n
+  if (count !== 1) return { copied: false, sessions: 0, authTokens: 0 }
+  checkpoint(site)
+  checkpoint(install)
+  const siteId = String((site.prepare('SELECT id FROM sites ORDER BY created_at, id').get() as { id: string }).id)
+  const userCols = new Set((site.prepare("SELECT name FROM pragma_table_info('users')").all() as { name: string }[]).map((c) => c.name))
+  const hasRoles = userCols.has('role') && userCols.has('is_operator')
+  const users = site.prepare('SELECT id, email FROM users WHERE site_id = ? ORDER BY created_at, id').all(siteId) as Row[]
+  const known = new Set((install.prepare('SELECT id FROM identities').all() as { id: string }[]).map((r) => r.id))
+  const missing = users.filter((u) => !known.has(String(u.id)))
+  const sessions = site.prepare('SELECT s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.site_id = ? ORDER BY s.id').all(siteId) as Row[]
+  const tokens = site.prepare('SELECT id, user_id, purpose, created_at, expires_at, used_at FROM auth_tokens WHERE site_id = ? AND used_at IS NULL ORDER BY id').all(siteId) as Row[]
+  // Tokens reference sites(id). The row is written by syncInstallFromSite, which may not have run yet.
+  const siteReady = !!install.prepare('SELECT 1 FROM sites WHERE id = ?').get(siteId)
+  const copied = install.transaction(() => {
+    const insSession = install.prepare('INSERT OR IGNORE INTO sessions (id, identity_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+    let sessionCount = 0
+    for (const x of sessions) {
+      if (!known.has(String(x.user_id))) continue
+      sessionCount += insSession.run(x.id, x.user_id, x.created_at, x.last_seen_at, x.expires_at).changes
+    }
+    let tokenCount = 0
+    if (siteReady) {
+      const insToken = install.prepare('INSERT OR IGNORE INTO auth_tokens (id, identity_id, site_id, purpose, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      for (const x of tokens) {
+        if (!known.has(String(x.user_id))) continue
+        tokenCount += insToken.run(x.id, x.user_id, siteId, x.purpose, x.created_at, x.expires_at, x.used_at).changes
+      }
+    }
+    return { sessionCount, tokenCount }
+  })()
+  if (!siteReady) return { copied: false, sessions: copied.sessionCount, authTokens: 0 }
+  if (missing.length && !hasRoles) {
+    const emails = missing.map((u) => String(u.email)).join(', ')
+    throw new Error(`Site file has people install.db does not know (${emails}), and the role column is gone, so no membership was copied. Not marking install.db the session authority.`)
+  }
+  if (missing.length && hasRoles) {
+    // The role column still exists (a file that has not run migration 0013). syncInstallFromSite inserts those
+    // identities. Leave the key unset so the next start copies their sessions after that insert.
+    return { copied: false, sessions: copied.sessionCount, authTokens: copied.tokenCount }
+  }
+  install.prepare("INSERT INTO install_settings (key, value, updated_at) VALUES ('sessions_authority', 'install', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(now().toISOString())
+  return { copied: true, sessions: copied.sessionCount, authTokens: copied.tokenCount }
+}
+
 /**
  * Mirror the single site in `site` (today's sitebuilder.db, read only) into `install`. Idempotent. Throws, writing
  * nothing, when the site file has no site or more than one, or when two people would share an identity email.
@@ -103,8 +172,6 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
   const s = siteRows[0]!
   const siteId = String(s.id)
   const users = site.prepare(`SELECT id, email, name, ${hasRoles ? 'role, is_operator, ' : ''}status, password_hash, created_at, last_login_at FROM users WHERE site_id = ? ORDER BY created_at, id`).all(siteId) as Row[]
-  const sessions = site.prepare('SELECT s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.site_id = ? ORDER BY s.id').all(siteId) as Row[]
-  const tokens = site.prepare('SELECT id, user_id, purpose, created_at, expires_at, used_at FROM auth_tokens WHERE site_id = ? AND used_at IS NULL ORDER BY id').all(siteId) as Row[]
   const migrations = site.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__migrations'").get()
     ? (site.prepare('SELECT name FROM __migrations ORDER BY name DESC LIMIT 1').get() as { name: string } | undefined)?.name ?? null
     : null
@@ -124,29 +191,36 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
 
   install.transaction(() => {
     // Slug: from the name the first time, then kept (a rename later must not move links).
-    const existingSite = install.prepare('SELECT slug FROM sites WHERE id = ?').get(siteId) as { slug: string } | undefined
+    const existingSite = install.prepare('SELECT slug, storage_ref FROM sites WHERE id = ?').get(siteId) as { slug: string; storage_ref: string } | undefined
     let slug = existingSite?.slug ?? siteSlug(String(s.name))
     if (!existingSite) {
       const base = slug
       for (let n = 2; install.prepare('SELECT 1 FROM sites WHERE slug = ? UNION SELECT 1 FROM slug_tombstones WHERE slug = ?').get(slug, slug); n++) slug = `${base}-${n}`
     }
+    // A row that already moved to v2 must stay there. Forcing legacy would point the pool at the old file.
+    const storageRef = existingSite?.storage_ref === 'v2' ? 'v2' : 'legacy'
     // last_published_at is not in this row. A re-sync must not clear the time of the last live release.
-    changed.sites += upsert(install, 'sites', ['id'], { id: siteId, slug, name: String(s.name), status: 'active', storage_ref: 'legacy', created_at: s.created_at, primary_host: host })
+    changed.sites += upsert(install, 'sites', ['id'], { id: siteId, slug, name: String(s.name), status: 'active', storage_ref: storageRef, created_at: s.created_at, primary_host: host })
 
-    const known = install.prepare('SELECT 1 FROM identities WHERE id = ?')
+    const known = install.prepare('SELECT password_hash, totp FROM identities WHERE id = ?')
     for (const u of users) {
-      const isNew = !known.get(u.id)
-      const identity: Record<string, unknown> = {
-        id: u.id,
-        email: String(u.email).trim().toLowerCase(),
-        name: u.name,
-        password_hash: u.password_hash,
-        status: u.status,
-        created_at: u.created_at,
-        last_login_at: u.last_login_at,
+      const existing = known.get(u.id) as { password_hash: string | null; totp: string | null } | undefined
+      // Install wins once the person has a password or a two-factor blob. The site file is not a source for those,
+      // nor for the name, status and last sign-in that travel with them.
+      const installWins = !!existing && (!!existing.password_hash || !!existing.totp)
+      if (!installWins) {
+        const identity: Record<string, unknown> = {
+          id: u.id,
+          email: String(u.email).trim().toLowerCase(),
+          name: u.name,
+          password_hash: u.password_hash,
+          status: u.status,
+          created_at: u.created_at,
+          last_login_at: u.last_login_at,
+        }
+        if (!existing) identity.platform_operator = hasRoles && u.is_operator ? 1 : 0
+        changed.identities += upsert(install, 'identities', ['id'], identity)
       }
-      if (isNew) identity.platform_operator = hasRoles && u.is_operator ? 1 : 0
-      changed.identities += upsert(install, 'identities', ['id'], identity)
       // A role the site file holds that install.db lacks is copied in (never over an existing membership).
       if (hasRoles && u.role !== 'none') {
         changed.memberships += install
@@ -162,14 +236,9 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
     }
     changed.domains += prune(install, 'domains', 'id', new Set(domainId ? [domainId] : []), "site_id = ? AND role = 'primary' AND kind = 'custom'", [siteId])
 
-    const ids = new Set(users.map((u) => String(u.id)))
-    // In multisite mode (stage 6) install.db owns sessions, so the site file's are neither copied nor used to prune.
-    if (!opts.skipSessions) {
-      for (const x of sessions) changed.sessions += upsert(install, 'sessions', ['id'], { id: x.id, identity_id: x.user_id, created_at: x.created_at, last_seen_at: x.last_seen_at, expires_at: x.expires_at })
-      changed.sessions += prune(install, 'sessions', 'id', new Set(sessions.map((x) => String(x.id))), `identity_id IN (${[...ids].map(() => '?').join(', ') || "''"})`, [...ids])
-    }
-    for (const x of tokens) changed.auth_tokens += upsert(install, 'auth_tokens', ['id'], { id: x.id, identity_id: x.user_id, site_id: siteId, purpose: x.purpose, created_at: x.created_at, expires_at: x.expires_at, used_at: x.used_at })
-    changed.auth_tokens += prune(install, 'auth_tokens', 'id', new Set(tokens.map((x) => String(x.id))), 'site_id = ?', [siteId])
+    // Sessions and tokens are not copied here. adoptSessionAuthority does that once, and does not prune.
+    // skipSessions is still accepted so existing callers keep compiling.
+    void opts.skipSessions
 
     if (migrations) {
       // migrated_at moves only when the site's schema version does, so a re-run with no change writes nothing.

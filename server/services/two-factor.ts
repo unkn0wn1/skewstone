@@ -1,5 +1,5 @@
-// Optional per-user TOTP. The secret lives in one encrypted JSON blob on the row the login path already reads:
-// users.totp on a single-site install, identities.totp when multisite is on. Writes update both when both exist.
+// Optional per-user TOTP. The secret lives in one encrypted JSON blob. Sign-in reads identities.totp.
+// Writes still update users.totp when the person has a row there, so a rollback image can read it.
 import { and, eq } from 'drizzle-orm'
 import type Database from 'better-sqlite3'
 import { users } from '../db/schema'
@@ -41,8 +41,8 @@ function installDb(ctx: ServiceCtx): Database.Database | null {
   return useMultisite()?.install ?? maybeInstallOf(ctx)
 }
 
-export function activeStore(): Store {
-  return useMultisite() ? 'identity' : 'user'
+export function activeStore(ctx: ServiceCtx): Store {
+  return useMultisite() || maybeInstallOf(ctx) ? 'identity' : 'user'
 }
 
 function seal(blob: TotpBlob | null): string | null {
@@ -108,7 +108,7 @@ function emailOf(ctx: ServiceCtx, userId: string): string | null {
 }
 
 function passwordHashOf(ctx: ServiceCtx, userId: string): string | null {
-  if (activeStore() === 'identity') {
+  if (activeStore(ctx) === 'identity') {
     const install = installDb(ctx)
     const row = install?.prepare('SELECT password_hash FROM identities WHERE id = ?').get(userId) as { password_hash: string | null } | undefined
     return row?.password_hash ?? null
@@ -117,14 +117,14 @@ function passwordHashOf(ctx: ServiceCtx, userId: string): string | null {
 }
 
 export function totpStatus(ctx: ServiceCtx, userId: string): { enabled: boolean } {
-  return { enabled: !!open(readRaw(ctx, userId, activeStore()))?.secret }
+  return { enabled: !!open(readRaw(ctx, userId, activeStore(ctx)))?.secret }
 }
 
 export function startTotp(ctx: ServiceCtx, userId: string): { secret: string; uri: string } {
   if (demoMode()) throw forbidden('The demo cannot turn on two-factor sign-in.')
   const email = emailOf(ctx, userId)
   if (!email) throw notFound('That account')
-  const existing = open(readRaw(ctx, userId, activeStore()))
+  const existing = open(readRaw(ctx, userId, activeStore(ctx)))
   if (existing?.secret) throw new AppError('invalid_state', 'Two-factor sign-in is already on.')
   const secret = generateSecret()
   writeBoth(ctx, userId, seal({ pending: secret }))
@@ -133,7 +133,7 @@ export function startTotp(ctx: ServiceCtx, userId: string): { secret: string; ur
 
 export function confirmTotp(ctx: ServiceCtx, userId: string, code: string): { recoveryCodes: string[] } {
   if (demoMode()) throw forbidden('The demo cannot turn on two-factor sign-in.')
-  const blob = open(readRaw(ctx, userId, activeStore()))
+  const blob = open(readRaw(ctx, userId, activeStore(ctx)))
   if (!blob?.pending) throw new AppError('invalid_state', 'Start two-factor sign-in first.')
   const step = verifyTotp(blob.pending, code.replace(/\s/g, ''), ctx.now(), null)
   if (step == null) throw new AppError('validation_failed', 'That code is not right.', [{ path: 'code', message: 'That code is not right.' }])
@@ -160,7 +160,7 @@ function consumeCode(blob: TotpBlob, code: string, now: Date): { step: number | 
 
 export function disableTotp(ctx: ServiceCtx, userId: string, input: { password?: string; code?: string }): void {
   if (demoMode()) throw forbidden('The demo cannot change two-factor sign-in.')
-  const blob = open(readRaw(ctx, userId, activeStore()))
+  const blob = open(readRaw(ctx, userId, activeStore(ctx)))
   if (!blob?.secret && !blob?.pending) throw new AppError('invalid_state', 'Two-factor sign-in is already off.')
   if (blob?.secret) {
     const hash = passwordHashOf(ctx, userId)
@@ -196,7 +196,7 @@ export function resetTwoFactorByEmail(ctx: ServiceCtx, email: string): boolean {
 /** A signed challenge when this person must enter a code. Null when two-factor is off, or in the public demo. */
 export function twoFactorChallenge(ctx: ServiceCtx, userId: string): { twoFactorRequired: true; challenge: string } | null {
   if (demoMode()) return null
-  const store = activeStore()
+  const store = activeStore(ctx)
   const blob = open(readRaw(ctx, userId, store))
   if (!blob?.secret) return null
   const challenge = signChallenge({ id: userId, exp: ctx.now().getTime() + CHALLENGE_TTL_MS, store }, key())
@@ -205,7 +205,7 @@ export function twoFactorChallenge(ctx: ServiceCtx, userId: string): { twoFactor
 
 export function personFromChallenge(ctx: ServiceCtx, challenge: string): { id: string; email: string } {
   const parsed = readChallenge(challenge, key(), ctx.now())
-  if (!parsed || parsed.store !== activeStore()) throw new AppError('unauthenticated', 'That sign-in expired. Enter your password again.')
+  if (!parsed || parsed.store !== activeStore(ctx)) throw new AppError('unauthenticated', 'That sign-in expired. Enter your password again.')
   const email = emailOf(ctx, parsed.id)
   if (!email) throw new AppError('unauthenticated', 'That sign-in expired. Enter your password again.')
   return { id: parsed.id, email }
@@ -214,7 +214,7 @@ export function personFromChallenge(ctx: ServiceCtx, challenge: string): { id: s
 /** Check the code and consume it. Throws when it is wrong; the session is created by the caller. */
 export function acceptTotpCode(ctx: ServiceCtx, challenge: string, code: string): { id: string; email: string } {
   const who = personFromChallenge(ctx, challenge)
-  const store = activeStore()
+  const store = activeStore(ctx)
   const blob = open(readRaw(ctx, who.id, store))
   if (!blob?.secret) throw new AppError('unauthenticated', 'That sign-in expired. Enter your password again.')
   const used = consumeCode(blob, code, ctx.now())

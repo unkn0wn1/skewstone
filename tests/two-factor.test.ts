@@ -39,7 +39,7 @@ describe('two-factor sign-in', () => {
     vi.unstubAllEnvs()
   })
 
-  it('challenges from the site user when the identity row has been cleared', () => {
+  it('does not read two-factor from the site file when the identity blob is empty', () => {
     const s = setup()
     const { secret } = enable(s, s.editor.id)
     expect(identityTotp(s, s.editor.id)).toBeTruthy()
@@ -49,11 +49,10 @@ describe('two-factor sign-in', () => {
     const after = s.sqlite.prepare('SELECT last_login_at FROM users WHERE id = ?').get(s.editor.id) as { last_login_at: string | null }
     expect(after.last_login_at).toBe(before.last_login_at)
     expect(identityTotp(s, s.editor.id)).toBeNull()
-    const challenge = twoFactorChallenge(s.ctx, s.editor.id)
-    expect(challenge?.twoFactorRequired).toBe(true)
-    const next = totpCode(secret, new Date(s.clock.now().getTime() + 30_000))
-    expect(acceptTotpCode(s.ctx, challenge!.challenge, next).email).toBe('asha@example.org')
+    // The site file still holds the blob. Sign-in does not consult it.
     expect(userTotp(s, s.editor.id)).toBeTruthy()
+    expect(secret).toBeTruthy()
+    expect(twoFactorChallenge(s.ctx, s.editor.id)).toBeNull()
   })
 
   it('challenges from the identity when multisite is on and the site user row is clear', () => {
@@ -138,7 +137,7 @@ describe('two-factor sign-in', () => {
 
   it('fails closed when the ciphertext cannot be read', () => {
     const s = setup()
-    s.sqlite.prepare('UPDATE users SET totp = ? WHERE id = ?').run('not-a-secret', s.editor.id)
+    s.install.prepare('UPDATE identities SET totp = ? WHERE id = ?').run('not-a-secret', s.editor.id)
     expect(() => twoFactorChallenge(s.ctx, s.editor.id)).toThrow(AppError)
     try {
       twoFactorChallenge(s.ctx, s.editor.id)

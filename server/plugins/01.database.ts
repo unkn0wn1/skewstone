@@ -6,7 +6,7 @@ import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
 import { demoMode } from '../services/demo-mode'
 import { setDemoMigrations } from '../services/demo-sandbox'
-import { openInstallDb } from '../services/multisite/phase1'
+import { adoptSessionAuthority, openInstallDb } from '../services/multisite/phase1'
 import { defaultInstallPath, linkInstall, migrateWithInstall, syncLegacySite } from '../services/install-db'
 import { revokeInstallSessionsFor } from '../services/multisite/install-sessions'
 import { multisiteEnabled, setSessionsRevokedListener } from '../services/multisite/principal'
@@ -34,7 +34,16 @@ export default defineNitroPlugin(async () => {
   const handle = openDb(path, files, migrateWithInstall(install))
   setDbHandle(handle, path)
   console.info(JSON.stringify({ level: 'info', msg: 'database ready', path, migrations: files.length }))
-  // Site #1 is copied in on every start (once it exists); roles are copied only for people it lacks.
+  // Copy site-file sessions into install.db once, without deleting sessions the site file does not have.
+  // A person the site file has and install.db does not, with no role column left to copy, is logged and the key
+  // is left unset. The sync below still runs.
+  try {
+    const adopted = adoptSessionAuthority(handle.sqlite, install)
+    if (adopted.copied) console.info(JSON.stringify({ level: 'info', msg: 'sessions now live in install.db', path: installPath, sessions: adopted.sessions, authTokens: adopted.authTokens }))
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', msg: 'session copy into install.db stopped before marking it the authority', error: err instanceof Error ? err.message : String(err) }))
+  }
+  // Site #1's row is copied on every start (once it exists). An identity that already has a password or two-factor is not overwritten.
   try {
     if (syncLegacySite(handle.sqlite, install)) console.info(JSON.stringify({ level: 'info', msg: 'install.db synced', path: installPath }))
   } catch (err) {

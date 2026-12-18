@@ -70,6 +70,7 @@ export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: str
       .set({ name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null })
       .where(eq(users.id, prior.id))
       .run()
+    installOf(ctx).prepare('UPDATE identities SET name = ?, status = ?, password_hash = NULL, totp = NULL, last_login_at = NULL WHERE id = ?').run(input.name.trim(), status, prior.id)
     writeAccess(ctx, prior.id, { role: input.role, isOperator, status })
     const inviteToken = input.active ? undefined : createAuthToken(ctx, prior.id, 'invite', 7 * 24 * 60 * 60_000)
     const user = { ...prior, name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null, role: input.role, isOperator }
