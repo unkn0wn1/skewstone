@@ -5,7 +5,7 @@ title: Several sites
 # Several sites
 
 One Skewstone install can hold more than one site. It is off by default; whoever runs the server turns it on (see
-[Hosting and install](/guide/hosting)). A single-site install works exactly as before.
+[Install anywhere](/guide/hosting)). A single-site install works exactly as before.
 
 ## What changes for you
 

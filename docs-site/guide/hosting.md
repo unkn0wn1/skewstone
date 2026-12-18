@@ -1,24 +1,71 @@
 ---
-title: Hosting and install
+title: Install anywhere
 ---
 
-# Hosting and install
+# Install anywhere
 
-An install runs one site unless you switch multisite on (below). Production is a builder process (the API, the editor, and the job worker) and nginx for the published files. Docker Compose is the supported install. See `deploy/` in the repository.
+Skewstone runs on a Linux host you control. Proxmox, a VPS or a home server is just a Linux host.
 
-Cloudflare in front is recommended (fast cache, purge on publish, and Cloudflare Access on the builder hostname), but not required. To run on any server with automatic HTTPS instead, follow [Deploy on a $6 VPS in 10 minutes](/guide/vps). Without Access, people can turn on [two-factor sign-in](/guide/two-factor). The public demo does not ask for a code.
+## What you need
 
-Backups, restores, and the Access setup for a normal install are in `docs/16-operations.md` in the repository.
+- Docker. That is the supported install. Node 22 is for development, and for `deploy/install.sh`, which writes the environment file and then starts Compose. Node with systemd and no Docker is not supported. `deploy/systemd.md` describes that layout; there is no unit file and CI does not run it.
+- One directory for the database, media, published files, backups and `.env`. `deploy/quickstart.sh` uses `/srv/skewstone` (override with `--dir`). The paths are `SITEBUILDER_DATA_DIR`, `SITEBUILDER_MEDIA_HOST_DIR`, `SITEBUILDER_SITE_DIR` and `SITEBUILDER_BACKUP_HOST_DIR` in `deploy/env.example`.
+- Two hostnames, both pointing at the server: the public site (`PUBLIC_HOST`, for example `example.org`) and the builder (`BUILDER_HOST`, for example `builder.example.org`). `PREVIEW_HOST` is optional and can stay unset. Preview links are served on the builder host.
 
-## Several sites on one install
+## Compose with the bundled Caddy
 
-Multisite is off by default. When it is on, one install holds many sites: each site has its own database, media and
-published files, and one sign-in works on all of them with a role on each. See [Several sites](/guide/multisite) for
-what that looks like in the builder. For the person running the server, the install needs:
+The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` starts three containers: the builder, nginx and Caddy. Caddy obtains certificates for the two hostnames. Ports 80 and 443 must reach the server. nginx stays on loopback (`SITEBUILDER_HTTP_PORT=127.0.0.1:8080`) and `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf` so the builder sees the visitor address rather than Caddy.
 
-- the flags `SITEBUILDER_INSTALL_DB` and `SITEBUILDER_MULTISITE=1`, and optionally `SITEBUILDER_SITES_ROOT_DOMAIN` for built-in addresses such as `<slug>.example.org`;
-- nginx on the builder host passing `/s/<slug>/` to the builder, and a generated edge file (`sites.conf`) that gives each live hostname its own server block. Create the `<data>/edge` folder and generate the file once (`npm run edge-config`); after that the builder keeps it in step with the list of sites (a couple of seconds after start, every 10 seconds, and straight after a site is created). Set `SITEBUILDER_EDGE_SYNC=0` to stop that. nginx reloads the file only after `nginx -t` passes;
-- `variables_hash_bucket_size 128;` and `variables_hash_max_size 4096;` in nginx's `http` block (the shipped template has them), or `nginx -t` fails once the first extra site exists;
-- for built-in addresses behind a Cloudflare Tunnel, a proxied wildcard DNS record and a matching wildcard ingress rule.
+`deploy/install.sh` is the same Compose stack. It needs Node on the host only to run the installer.
 
-The checklist, with a rollback for every step, is `docs/how-to/multisite-go-live.md` in the repository.
+## Your own nginx, Caddy or Traefik
+
+`deploy/nginx.conf.template` is the origin nginx. It serves the public site from the current release and reverse-proxies the builder to port 3000.
+
+A proxy in front (Caddy, Traefik or another nginx) terminates TLS and must:
+
+- send `X-Forwarded-Proto` (`https` when the visitor used HTTPS). The shipped config sends `Strict-Transport-Security` only when that value, or nginx's own scheme, is `https`;
+- send the visitor address in `X-Forwarded-For`;
+- allow request bodies up to 500 MB, which is `client_max_body_size` on the builder server;
+- forward `Upgrade` and `Connection` on the builder hostname.
+
+On the builder hostname the shipped nginx then replaces `X-Forwarded-For` with the address it sees (`$remote_addr`) and clears `CF-Connecting-IP` before the request reaches the app. Sign-in limits use that address. Appending to `X-Forwarded-For`, or trusting `CF-Connecting-IP` in the app, is not what this build does.
+
+Which real-IP file nginx loads:
+
+- Cloudflare in front of nginx: the default `deploy/cloudflare-real-ip.conf` (Cloudflare's ranges, header `CF-Connecting-IP`), on the builder server only.
+- Caddy or another proxy on a private network in front of nginx: `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf`. That file (`deploy/proxy-real-ip.conf`) trusts private ranges and reads `X-Forwarded-For`.
+
+Paths:
+
+- Public site: `/` is the current release. `/media/` is served from the media renditions directory. HTML is `Cache-Control: public, max-age=0, s-maxage=86400`. Responses 404 and 410 are `no-store`.
+- Builder: `/` and, on a multisite install, `/s/<slug>/`. `/_nuxt/` is hashed and may be cached for a long time. Builder HTML and the API are `private, no-store`.
+- Preview links: a 43-character `/s/<secret>` on the builder host. GET and HEAD only. Cookies and `Authorization` are stripped.
+- Agent gateway: `/agent/` on the builder host.
+
+## Cloudflare
+
+Optional. You can use Caddy instead, as the VPS guide does.
+
+Cloudflare does not cache HTML by default. `s-maxage=86400` on published pages does nothing until you add a Cache Rule that caches everything for the site hostname.
+
+The builder hostname stays uncached. A cached builder page is a stale shell.
+
+Publish purges by cache tag. Each HTML response carries `Cache-Tag`. Tags are per site (`<site id>:<tag>`), so one site's purge does not clear another site on the same zone. A page publish purges that page's tag. A header, footer, menu or theme change purges `shell`. The purge runs only when both are set:
+
+- `SITEBUILDER_CLOUDFLARE_ZONE_ID`
+- a token, either `SITEBUILDER_CLOUDFLARE_TOKEN` or the `cloudflare_token` secret saved in Settings
+
+If either is missing, publish still succeeds and the purge is skipped. Tag purge is available on every Cloudflare plan, including Free. A demo install uses `SITEBUILDER_DEMO_CF_ZONE_ID` and `SITEBUILDER_DEMO_CF_TOKEN` instead of the pair above (`server/services/cloudflare.ts`).
+
+Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/*` on the builder hostname. Add a WAF skip rule for `/agent/*` and `/.well-known/*` on the builder host so those checks do not run there.
+
+Cloudflare Access on the builder is optional. Without it, people sign in with a password and can turn on [two-factor sign-in](/guide/two-factor).
+
+## Node without Docker
+
+Node with systemd and no Docker is not supported. Use Compose.
+
+## Several sites
+
+Multisite is off until `SITEBUILDER_MULTISITE=1`. Built-in addresses such as `<slug>.example.org` need `SITEBUILDER_SITES_ROOT_DOMAIN`. See [Several sites](/guide/multisite). The operator checklist is `docs/how-to/multisite-go-live.md` in the repository.

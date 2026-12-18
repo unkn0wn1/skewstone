@@ -37,7 +37,7 @@ interface Row {
   storage_ref: StorageRef
 }
 
-/** Resolve a raw `Host` header value to a site, or null. `rootDomain` is the built-in address root (skewstone.com). */
+/** Resolve a raw `Host` header value to a site, or null. `rootDomain` is the built-in address root. */
 export function resolveHost(install: Database.Database, rawHost: string | null | undefined, opts: { rootDomain?: string | null } = {}): HostMatch | null {
   if (!rawHost) return null
   const host = normaliseHostname(rawHost)

@@ -9,8 +9,8 @@ config and its deploy script are in the maintainers' private ops repository.
 `SITEBUILDER_DEMO_MODE=1` turns a builder into a public demo:
 
 - One shared, published sign-in (`demo@skewstone.com` / `skewstone-demo`; public on purpose).
-- The demo is a whole multisite install with two sites: Riverside Community Pantry (riverside.skewstone.com) and
-  Lumenvale Group, a corporate site with a news section (demo.skewstone.com). The demo person is the install's
+- The demo is a whole multisite install with two sites: Riverside Community Pantry (`SITEBUILDER_DEMO_RIVERSIDE_HOST`) and
+  Lumenvale Group, a corporate site with a news section (`SITEBUILDER_DEMO_CORPORATE_HOST`). The demo person is the install's
   operator, so both sites are in the site switcher.
 - Each visitor gets their own sandbox: a file copy of the whole golden install (install.db, both sites' databases,
   media and published sites). Reset, or two
@@ -19,6 +19,21 @@ config and its deploy script are in the maintainers' private ops repository.
   indexing. The agent gateway answers only on the private door (below).
 - Sign-in is behind Cloudflare Turnstile. The demo refuses to start without `SITEBUILDER_TURNSTILE_SECRET_KEY`
   (`SITEBUILDER_TURNSTILE_DISABLED=1` is for local development only).
+
+## Hostnames
+
+There is no built-in domain. If any of these is missing, the builder refuses to start and `npm run demo:golden` refuses
+to build. The same values have to be set for both, because the golden snapshot stores the hostnames.
+
+| Variable | Meaning |
+| --- | --- |
+| `SITEBUILDER_SITES_ROOT_DOMAIN` | Parent domain. A built-in address is `<slug>.<this>`. The session cookie is set on `.<this>` when the request host is that domain or a subdomain of it. |
+| `SITEBUILDER_ORIGIN` | Builder origin. Links in the golden snapshot point here. |
+| `SITEBUILDER_DEMO_RIVERSIDE_HOST` | Public hostname of the Riverside site. It is not the site slug. |
+| `SITEBUILDER_DEMO_CORPORATE_HOST` | Public hostname of the Lumenvale site. It is a custom domain: the label is a reserved slug, so it is not `<slug>.<root>`. |
+
+A demo publish purges Cloudflare only when `SITEBUILDER_DEMO_CF_ZONE_ID` and `SITEBUILDER_DEMO_CF_TOKEN` are both set.
+Otherwise the purge is skipped.
 
 ## Rebuild the golden snapshot
 

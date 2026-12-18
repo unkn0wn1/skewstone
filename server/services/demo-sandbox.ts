@@ -26,6 +26,7 @@ import type { MigrationFile } from '../db/migrate'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
 import { sites } from '../db/schema'
 import type Database from 'better-sqlite3'
+import { cookieDomainForHost } from './demo-hosts'
 import { AppError } from './errors'
 import { linkInstall, migrateWithInstall, syncLegacySite } from './install-db'
 import { openInstallDb } from './multisite/phase1'
@@ -534,9 +535,7 @@ export function runDemoSweep(opts: { now?: number; onWait?: () => void; waitMs?:
 }
 
 export function cookieDomain(hostHeader: string | undefined): string | undefined {
-  const host = (hostHeader ?? '').split(':')[0]!.trim().toLowerCase()
-  if (host === 'skewstone.com' || host.endsWith('.skewstone.com')) return '.skewstone.com'
-  return undefined
+  return cookieDomainForHost(hostHeader)
 }
 
 const loginFails = new Map<string, { count: number; lockedUntil: number }>()

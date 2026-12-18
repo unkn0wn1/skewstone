@@ -13,7 +13,7 @@
 - Quickest path, no Node or Cloudflare needed: `sudo ./deploy/quickstart.sh --site example.org --builder builder.example.org --email you@example.org`. It prepares `/srv/skewstone`, writes `.env`, starts builder, nginx and Caddy, and seeds the first admin. Walkthrough: `docs-site/guide/vps.md`.
 - An install script (`deploy/install.sh --dir /srv/sitebuilder`, needs Node on the host) creates the data, media and site folders, writes an environment file and a secret key, then prints the `docker compose` command to build and start the containers. If you use Cloudflare, fill in the Access audience and zone id in `.env` before starting; Access goes only on the builder hostname. Without Access, people sign in with their password and can turn on two-factor sign-in.
 - Back up `SITEBUILDER_SECRET_KEY` separately, at install. It is not included in site backups.
-- A plain systemd install is documented in `deploy/systemd.md` for people who prefer it, but is not the tested path.
+- Node with systemd and no Docker is not supported. `deploy/systemd.md` describes that layout; there is no unit file and CI does not run it.
 
 
 ## Background jobs

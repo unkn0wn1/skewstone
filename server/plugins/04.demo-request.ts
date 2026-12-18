@@ -6,7 +6,7 @@ import { defineNitroPlugin, useStorage } from 'nitropack/runtime'
 import type { MigrationFile } from '../db/migrate'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
 import { AppError } from '../services/errors'
-import { demoMode } from '../services/demo-mode'
+import { assertDemoConfigured, demoMode } from '../services/demo-mode'
 import {
   DEMO_COOKIE,
   DEMO_IDLE_MS,
@@ -25,7 +25,7 @@ import { DEMO_DOOR_PER_MINUTE, isDemoAgentRequest, sandboxIdFromToken } from '..
 import { bearerToken } from '../utils/agent'
 import { clientIp } from '../utils/client-ip'
 import { hit } from '../utils/rate-limit'
-import { assertDemoTurnstileConfigured, turnstileDisabled, verifyTurnstileRequest } from '../services/turnstile'
+import { turnstileDisabled, verifyTurnstileRequest } from '../services/turnstile'
 
 const SKIP = new Set(['/api/health', '/api/v1/health', '/favicon.ico', '/robots.txt'])
 
@@ -129,7 +129,7 @@ async function agentDoor(event: H3Event, path: string, previous: (event: H3Event
 
 export default defineNitroPlugin((nitro) => {
   if (!demoMode()) return
-  assertDemoTurnstileConfigured()
+  assertDemoConfigured()
   const previous = nitro.h3App.handler
   nitro.h3App.handler = async (event) => {
     setResponseHeader(event, 'X-Robots-Tag', 'noindex, nofollow')

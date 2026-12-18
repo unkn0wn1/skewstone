@@ -26,7 +26,7 @@ export default defineConfig({
           { text: 'Tracking and consent', link: '/guide/tracking-and-consent' },
           { text: 'Plugins', link: '/guide/plugins' },
           { text: 'Several sites', link: '/guide/multisite' },
-          { text: 'Hosting and install', link: '/guide/hosting' },
+          { text: 'Install anywhere', link: '/guide/hosting' },
           { text: 'Deploy on a $6 VPS', link: '/guide/vps' },
           { text: 'Two-factor sign-in', link: '/guide/two-factor' },
         ],

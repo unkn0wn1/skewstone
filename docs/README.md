@@ -59,7 +59,7 @@ links keep working. Each opens with a status line; "Draft" means the direction i
 | [05-image-pipeline.md](05-image-pipeline.md) | Uploads, resizing, srcset, crops |
 | [06-setup-wizard.md](06-setup-wizard.md) | Brand, shell and menus, allowed templates |
 | [07-ai-agent.md](07-ai-agent.md) | The in-app assistant and its guardrails |
-| [08-hosting.md](08-hosting.md) | nginx, Cloudflare, publishing, site rollback |
+| [08-hosting.md](08-hosting.md) | Install anywhere: nginx, Cloudflare, publishing, site rollback |
 | [09-roadmap.md](09-roadmap.md) | Phases and progress |
 | [10-essentials.md](10-essentials.md) | CMS feature inventory with priorities (to discuss) |
 | [11-theming.md](11-theming.md) | Themes: switching the whole site's look |

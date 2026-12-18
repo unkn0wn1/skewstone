@@ -16,6 +16,7 @@ import { createUser, setSecret } from '../server/services/auth'
 import { purgeTags, setPurgeHttp } from '../server/services/cloudflare'
 import { DEMO_EMAIL } from '../shared/demo'
 import { buildDemoGolden } from '../server/services/demo-golden'
+import { stubDemoFixtureHosts } from './demo-host-env'
 import { demoMutationRefusal } from '../server/services/demo-locks'
 import { openInstallDb } from '../server/services/multisite/phase1'
 import {
@@ -269,7 +270,8 @@ describe('demo sandboxes', () => {
     })
   })
 
-  it('sets the cookie domain only for skewstone.com hosts', () => {
+  it('sets the cookie domain only for hosts under the configured root', () => {
+    vi.stubEnv('SITEBUILDER_SITES_ROOT_DOMAIN', 'skewstone.com')
     expect(cookieDomain('demo-admin.skewstone.com')).toBe('.skewstone.com')
     expect(cookieDomain('skewstone.com:443')).toBe('.skewstone.com')
     expect(cookieDomain('127.0.0.1:3020')).toBeUndefined()
@@ -385,6 +387,7 @@ describe('demo locks', () => {
 
 describe('riverside golden', () => {
   it('builds the fictional pantry snapshot', async () => {
+    stubDemoFixtureHosts()
     const root = scratch()
     useRoot(root)
     const golden = await buildDemoGolden(root, { readOnly: true })

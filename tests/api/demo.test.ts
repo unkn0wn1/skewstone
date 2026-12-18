@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'
 import { buildDemoGolden } from '../../server/services/demo-golden'
+import { DEMO_SERVER_HOSTS, withDemoFixtureHosts } from '../demo-host-env'
 import { ADMIN_EMAIL, PASSWORD, startServer, type TestServer } from './server'
 
 const PASS_SECRET = '1x0000000000000000000000000000000AA'
@@ -114,8 +115,9 @@ describe('demo mode over HTTP', () => {
     goldenRoot = join(tmpdir(), `sb-demo-http-${process.pid}`)
     rmTree(goldenRoot)
     roots.push(goldenRoot)
-    await buildDemoGolden(goldenRoot, { readOnly: true })
+    await withDemoFixtureHosts(() => buildDemoGolden(goldenRoot, { readOnly: true }))
     const env = {
+      ...DEMO_SERVER_HOSTS,
       SITEBUILDER_DEMO_MODE: '1',
       SITEBUILDER_AGENT_GATEWAY: '1',
       SITEBUILDER_DEMO_LOGIN_MAX_FAILS: '3',

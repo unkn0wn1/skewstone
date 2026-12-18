@@ -16,4 +16,4 @@ nginx serves the live release. Cloudflare sits in front and is purged by cache t
 
 Nothing reaches the public site without that publish step. An agent's drafts stay drafts until it (or a person) publishes them.
 
-Next: [Hosting and install](/guide/hosting).
+Next: [Install anywhere](/guide/hosting).
