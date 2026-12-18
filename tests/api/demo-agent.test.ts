@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'
 import { buildDemoGolden } from '../../server/services/demo-golden'
+import { DEMO_SERVER_HOSTS, withDemoFixtureHosts } from '../demo-host-env'
 import { startServer, type TestServer } from './server'
 
 const PASS_SECRET = '1x0000000000000000000000000000000AA'
@@ -95,10 +96,11 @@ describe('demo agent door', () => {
     stub = await startVerifyStub()
     rmTree(root)
     rmTree(closedRoot)
-    await buildDemoGolden(root, { readOnly: true })
+    await withDemoFixtureHosts(() => buildDemoGolden(root, { readOnly: true }))
     mkdirSync(closedRoot, { recursive: true })
     spawnSync('cp', ['-a', join(root, 'golden'), join(closedRoot, 'golden')], { encoding: 'utf8' })
     const env = {
+      ...DEMO_SERVER_HOSTS,
       SITEBUILDER_DEMO_MODE: '1',
       SITEBUILDER_AGENT_GATEWAY: '1',
       SITEBUILDER_TURNSTILE_SITE_KEY: '1x00000000000000000000AA',

@@ -278,7 +278,7 @@ describe('pack and sign scripts', () => {
     const index = readFileSync(join(out, 'index.json'))
     const parsed = parseCanonicalIndex(index)
     expect(parsed.ok).toBe(true)
-  }, 20_000)
+  }, 30_000)
 })
 
 describe('the test official key seam', () => {

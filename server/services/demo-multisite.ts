@@ -3,6 +3,7 @@
 // of it, so the visitor gets a private multisite install: sign-in, roles, the site switcher and every site are theirs
 // alone. This opens that install for a sandbox; useMultisite() returns it while a request runs in the sandbox.
 import { createDefaultRegistry } from '../../shared/blocks/registry'
+import { demoRootDomain } from './demo-hosts'
 import { demoMigrationFiles, type Sandbox } from './demo-sandbox'
 import type { Multisite } from './multisite/state'
 import { SitePool } from './site-pool'
@@ -26,6 +27,6 @@ export function ensureSandboxMultisite(sandbox: Sandbox): Multisite | null {
       return legacy
     },
   })
-  sandbox.multisite = { install, pool, dataRoot: sandbox.root, legacySiteId: sandbox.siteId, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? 'skewstone.com' }
+  sandbox.multisite = { install, pool, dataRoot: sandbox.root, legacySiteId: sandbox.siteId, rootDomain: demoRootDomain() }
   return sandbox.multisite
 }

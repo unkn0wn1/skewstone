@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import { getRequestHeader, readBody, type H3Event } from 'h3'
 import { clientIp } from '../utils/client-ip'
+import { assertDemoHostsConfigured } from './demo-hosts'
 
 const REAL_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
@@ -28,12 +29,13 @@ export function turnstileDisabled(): boolean {
 
 export function assertDemoTurnstileConfigured(): void {
   if (process.env.SITEBUILDER_DEMO_MODE !== '1') return
-  if (turnstileDisabled()) return
-  if (!process.env.SITEBUILDER_TURNSTILE_SECRET_KEY?.trim()) {
+  if (!turnstileDisabled() && !process.env.SITEBUILDER_TURNSTILE_SECRET_KEY?.trim()) {
     throw new Error(
       'Demo mode requires SITEBUILDER_TURNSTILE_SECRET_KEY. Set SITEBUILDER_TURNSTILE_DISABLED=1 only for local development. The secret lives in the host .env (mode 600), not in the repo.',
     )
   }
+  // Hostnames are checked here so demo-mode.ts stays free of imports. auth.ts imports it on every seed.
+  assertDemoHostsConfigured()
 }
 
 function loopbackUrl(raw: string): boolean {

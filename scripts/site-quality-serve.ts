@@ -31,6 +31,11 @@ async function publishSites(root: string, kits: readonly SiteKit[]): Promise<Map
   const { buildDemoGolden } = await import('../server/services/demo-golden')
   const { publishKitSnapshot } = await import('./publish-kit')
   console.log('building the seeded demo')
+  // A local publish for Lighthouse, not the public demo. The snapshot refuses to build without hostnames.
+  process.env.SITEBUILDER_SITES_ROOT_DOMAIN ??= 'example.org'
+  process.env.SITEBUILDER_DEMO_RIVERSIDE_HOST ??= 'riverside.example.org'
+  process.env.SITEBUILDER_DEMO_CORPORATE_HOST ??= 'demo.example.org'
+  process.env.SITEBUILDER_ORIGIN ??= 'https://builder.example.org'
   const golden = await buildDemoGolden(root, { readOnly: true })
   const corporate = soleDirectory(join(golden, 'sites'))
   const dirs = new Map<string, ServedDir>()

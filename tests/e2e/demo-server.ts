@@ -5,6 +5,7 @@ import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildDemoGolden } from '../../server/services/demo-golden'
+import { DEMO_SERVER_HOSTS, withDemoFixtureHosts } from '../demo-host-env'
 import { startServer, type TestServer } from '../api/server'
 
 const PASS_SECRET = '1x0000000000000000000000000000000AA'
@@ -39,9 +40,10 @@ function startVerifyStub(): Promise<{ url: string; close(): Promise<void> }> {
 export async function startDemoServer(): Promise<DemoServer> {
   const root = mkdtempSync(join(tmpdir(), 'sb-e2e-demo-'))
   const stub = await startVerifyStub()
-  await buildDemoGolden(root, { readOnly: true })
+  await withDemoFixtureHosts(() => buildDemoGolden(root, { readOnly: true }))
   const server = await startServer(
     {
+      ...DEMO_SERVER_HOSTS,
       SITEBUILDER_DEMO_MODE: '1',
       SITEBUILDER_AGENT_GATEWAY: '0',
       SITEBUILDER_DEMO_ROOT: root,

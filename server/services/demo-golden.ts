@@ -1,9 +1,9 @@
 // Build the immutable public-demo snapshot: a whole multisite install. Site #1 is the Riverside Community Pantry (in
 // the classic sandbox layout: sitebuilder.db, media, site), install.db holds the demo person and the site list, and
 // the second site, Lumenvale Group (a corporate site with a news section), lives under sites/<id>/ with
-// demo.skewstone.com as its confirmed primary address. Each visitor's sandbox is a copy of all of it, and the demo
-// person is the install's operator there, so both sites appear in the switcher. Content: the riverside and
-// lumenvale site kits, applied directly.
+// SITEBUILDER_DEMO_CORPORATE_HOST as its confirmed primary address. Each visitor's sandbox is a copy of all of it,
+// and the demo person is the install's operator there, so both sites appear in the switcher. Content: the riverside
+// and lumenvale site kits, applied directly. Hostnames come from the environment (demo-hosts.ts).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
@@ -14,6 +14,7 @@ import { loadMigrationsFromDir } from '../db/migrations-fs'
 import { createUser } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
 import { CORPORATE_NAME, CORPORATE_SLUG } from './demo-corporate'
+import { assertDemoHostsConfigured, demoAdminOrigin, demoCorporateHost, demoRiversideHost, demoRootDomain } from './demo-hosts'
 import { assertCurrentLink, chmodGoldenReadOnly, writeGoldenChecksum } from './demo-sandbox'
 import { RIVERSIDE_NAME } from './demo-riverside'
 import { applyKit } from './kits/apply'
@@ -25,11 +26,6 @@ import { provisionSite } from './multisite/sites'
 import { setMultisite, useMultisite } from './multisite/state'
 import { createSite } from './site'
 import { SitePool } from './site-pool'
-
-export const DEMO_ROOT_DOMAIN = 'skewstone.com'
-export const DEMO_RIVERSIDE_HOST = 'riverside.skewstone.com'
-export const DEMO_CORPORATE_HOST = 'demo.skewstone.com'
-export const DEMO_ADMIN_ORIGIN = 'https://demo-admin.skewstone.com'
 
 export interface DemoGoldenHost {
   host: string
@@ -55,7 +51,12 @@ function dropWal(path: string) {
 
 export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boolean; now?: () => Date } = {}): Promise<string> {
   if (process.env.SITEBUILDER_DEMO_MODE === '1') throw new Error('Build the golden snapshot with SITEBUILDER_DEMO_MODE unset.')
+  assertDemoHostsConfigured()
   if (useMultisite()) throw new Error('Build the golden snapshot in its own process, not inside a running install.')
+  const rootDomain = demoRootDomain()
+  const riversideHost = demoRiversideHost()
+  const corporateHost = demoCorporateHost()
+  const adminOrigin = demoAdminOrigin()
   const now = opts.now ?? (() => new Date())
   const golden = join(demoRoot, 'golden')
   rmSync(golden, { recursive: true, force: true })
@@ -77,7 +78,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
     { db: handle.db, registry, now },
     {
       name: RIVERSIDE_NAME,
-      primaryDomain: DEMO_RIVERSIDE_HOST,
+      primaryDomain: riversideHost,
       settings: { seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } },
     },
   )
@@ -87,20 +88,20 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
   syncInstallFromSite(handle.sqlite, install, { now, skipSessions: true })
   const pool = new SitePool({ cap: 4, dataRoot: golden, migrations: loadMigrationsFromDir, install, legacy: () => null })
   // Publishing reads each site's address from install.db.
-  setMultisite({ install, pool, dataRoot: golden, legacySiteId: siteId, rootDomain: DEMO_ROOT_DOMAIN })
+  setMultisite({ install, pool, dataRoot: golden, legacySiteId: siteId, rootDomain })
   let corporateId: string
   try {
     const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
-    await applyKit(SITE_KITS.riverside, ctx, actor, { mediaDir, siteRoot, adminUrl: `${DEMO_ADMIN_ORIGIN}/pages` })
+    await applyKit(SITE_KITS.riverside, ctx, actor, { mediaDir, siteRoot, adminUrl: `${adminOrigin}/pages` })
 
-    // Site #2: Lumenvale Group, at demo.skewstone.com (a custom address: "demo" is a reserved slug).
-    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: user.id, rootDomain: DEMO_ROOT_DOMAIN, starterTemplates: false }, { now })
+    // Site #2: Lumenvale Group. The configured hostname is a custom domain and becomes the confirmed primary.
+    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: user.id, rootDomain, starterTemplates: false }, { now })
     corporateId = created.siteId
-    const domain = addCustomDomain(install, corporateId, DEMO_CORPORATE_HOST, { now })
+    const domain = addCustomDomain(install, corporateId, corporateHost, { now })
     confirmDomain(install, corporateId, domain.id, { now })
     const rt = pool.get({ id: corporateId, slug: created.slug, storageRef: 'v2', status: 'active' })
     const paths = v2SitePaths(golden, corporateId)
-    await applyKit(SITE_KITS.lumenvale, rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root, adminUrl: `${DEMO_ADMIN_ORIGIN}/s/${CORPORATE_SLUG}/pages`, buildDate: now() })
+    await applyKit(SITE_KITS.lumenvale, rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root, adminUrl: `${adminOrigin}/s/${CORPORATE_SLUG}/pages`, buildDate: now() })
   } finally {
     setMultisite(null)
   }
@@ -116,9 +117,9 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
 
   const corporateDir = `sites/${corporateId}`
   const maps = demoHostMaps([
-    { host: DEMO_RIVERSIDE_HOST, siteDir: 'site', mediaDir: 'media' },
-    { host: DEMO_CORPORATE_HOST, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
-    { host: `${CORPORATE_SLUG}.${DEMO_ROOT_DOMAIN}`, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
+    { host: riversideHost, siteDir: 'site', mediaDir: 'media' },
+    { host: corporateHost, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
+    { host: `${CORPORATE_SLUG}.${rootDomain}`, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
   ])
   writeFileSync(join(golden, 'nginx-site.map'), maps.site)
   writeFileSync(join(golden, 'nginx-media.map'), maps.media)

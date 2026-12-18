@@ -1,6 +1,6 @@
-# systemd install (not the tested path)
+# systemd install (not supported)
 
-Docker Compose is the supported install ([ADR 0007](../docs/decisions/0007-single-site-install.md)). This note is for people who prefer to run the builder and nginx as host services.
+Docker Compose is the supported install ([ADR 0007](../docs/decisions/0007-single-site-install.md)). Node with systemd and no Docker is not supported. There is no unit file in this repository, and CI does not start the builder this way. The steps below are what that layout would need. They are not a production install.
 
 1. Install Node 22, nginx, and (for production) unattended-upgrades.
 2. Create a `sitebuilder` user and `/srv/sitebuilder/{data,media,site}`.

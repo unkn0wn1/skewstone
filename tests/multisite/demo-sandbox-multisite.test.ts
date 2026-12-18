@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openSiteWithInstall } from '../../server/services/install-db'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { createUser } from '../../server/services/auth'
@@ -58,6 +58,10 @@ function slugsIn(sandbox: Sandbox, userId: string): string[] {
 }
 
 describe('whole-install demo sandboxes', () => {
+  beforeEach(() => {
+    vi.stubEnv('SITEBUILDER_SITES_ROOT_DOMAIN', 'skewstone.com')
+  })
+
   it('gives each visitor their own install with both sites, and the demo person is operator there', () => {
     const { userId } = multisiteGolden()
     const minted = openOrMint(null)

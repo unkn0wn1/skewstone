@@ -1,24 +1,30 @@
-# Hosting
+# Install anywhere
 
-Draft. The public site should be boringly simple to host.
+Draft. Skewstone runs on a Linux host you control. The public walkthrough is [docs-site/guide/hosting.md](../docs-site/guide/hosting.md). The quickstart is [docs-site/guide/vps.md](../docs-site/guide/vps.md).
+
+An install needs Docker (the supported path), one directory for the database, media, published files, backups and `.env`, and two hostnames: the public site (`PUBLIC_HOST`) and the builder (`BUILDER_HOST`). Node 22 runs `deploy/install.sh` and local development. Node with systemd and no Docker is not supported (`deploy/systemd.md`). A VPS or a home server is just a Linux host.
+
+Compose with the bundled Caddy is `deploy/quickstart.sh`. Your own nginx, Caddy or Traefik in front of the shipped nginx must send `X-Forwarded-Proto` and `X-Forwarded-For`, allow 500 MB bodies, and forward `Upgrade` on the builder hostname. See `deploy/nginx.conf.template` and `deploy/proxy-real-ip.conf`.
 
 ## Reference stack
 
 ```
-Visitor -> Cloudflare or Caddy (recommended) -> nginx -> static HTML on disk
+Visitor -> Cloudflare or Caddy (optional TLS) -> nginx -> static HTML on disk
 ```
 
 - **nginx** serves the generated HTML, CSS, JS and media from disk, with gzip. Media renditions use a long immutable cache. `/embed.js`, `/header.js`, and `/analytics.js` are not hashed; their cache times are in [Cache headers](#cache-headers-starting-point) below.
-- **Cloudflare** in front is recommended: edge cache, TLS and protection, with purge by cache tag when zone and token are set. It is not required. **Caddy** can terminate TLS instead ([docs-site/guide/vps.md](../docs-site/guide/vps.md)).
+- **Cloudflare** in front is optional: edge cache, TLS and protection, with purge by cache tag when zone and token are set. **Caddy** can terminate TLS instead ([docs-site/guide/vps.md](../docs-site/guide/vps.md)).
 - **No Varnish.** See below.
 
-The builder (Nuxt app, Nitro API and job worker) runs on the same server as nginx, in its own container, behind its own hostname and login. Cloudflare Access is recommended when Cloudflare is used; installs without Access can use optional two-factor sign-in ([ADR 0007](decisions/0007-single-site-install.md)). Install is by Docker Compose ([16-operations.md](16-operations.md#install)).
+The builder (Nuxt app, Nitro API and job worker) runs on the same server as nginx, in its own container, behind its own hostname and login. Cloudflare Access is optional when Cloudflare is used; installs without Access can use optional two-factor sign-in ([ADR 0007](decisions/0007-single-site-install.md)). Install is by Docker Compose ([16-operations.md](16-operations.md#install)).
 
-The public site and the builder both listen on port 80. The shipped nginx config has no client certificate check and no IP allow list. The builder server uses Cloudflare's `set_real_ip_from` ranges and `CF-Connecting-IP` (`deploy/cloudflare-real-ip.conf`), then the proxy overwrites `X-Forwarded-For` with `$remote_addr` and clears `CF-Connecting-IP` before the request reaches the app. Sign-in limits and agent IP allow-lists use the last `X-Forwarded-For` entry. Anyone who runs without that nginx must overwrite `X-Forwarded-For` the same way. Appending, or trusting `CF-Connecting-IP` in the app, is not what this build does.
+The public site and the builder both listen on port 80. The shipped nginx config has no client certificate check and no IP allow list. The builder server uses Cloudflare's `set_real_ip_from` ranges and `CF-Connecting-IP` (`deploy/cloudflare-real-ip.conf`) when that file is mounted, then the proxy overwrites `X-Forwarded-For` with `$remote_addr` and clears `CF-Connecting-IP` before the request reaches the app. Behind Caddy, mount `deploy/proxy-real-ip.conf` instead (`SITEBUILDER_REAL_IP_CONF`). Sign-in limits and agent IP allow-lists use the last `X-Forwarded-For` entry. Anyone who runs without that nginx must overwrite `X-Forwarded-For` the same way. Appending, or trusting `CF-Connecting-IP` in the app, is not what this build does.
 
-HTML is `public, max-age=0, s-maxage=86400`, except 404 and 410, which are `no-store`.
+HTML is `public, max-age=0, s-maxage=86400`, except 404 and 410, which are `no-store`. Cloudflare does not cache HTML by default, so `s-maxage=86400` does nothing until a Cache Rule caches everything for the site hostname. The builder hostname stays uncached: builder HTML and the API are `private, no-store`.
 
-**Operator checklist:** firewall the host's ports 80 and 443 so only Cloudflare's published ranges can connect. Authenticated Origin Pulls need TLS on the origin. This config does not terminate TLS and does not check a client certificate. See [15-security.md](15-security.md#the-origin-server).
+Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/*` on the builder hostname. Add a WAF skip rule for `/agent/*` and `/.well-known/*` on the builder host.
+
+**Operator checklist:** when Cloudflare is the only door, firewall the host's ports 80 and 443 so only Cloudflare's published ranges can connect. Authenticated Origin Pulls need TLS on the origin. This config does not terminate TLS and does not check a client certificate. See [15-security.md](15-security.md#the-origin-server). A Caddy install leaves 80 and 443 open to the internet; Caddy is the TLS terminator.
 
 ## Why Cloudflare is recommended
 
@@ -73,11 +79,11 @@ An admin can switch `current` back to any kept release. The database pointers ar
 
 ## Server
 
-One small VPS (for example OVH or Hetzner) is enough for most organisations: nginx, the builder, SQLite and media on local disk, automatic security updates, monitoring and off-site backups (database plus media originals). 2 vCPU and 4 GB of RAM is comfortable, because the speed checks run headless Chromium. Anyone running it can hand this to a hosting partner as a simple ops contract, using the Operator role ([ADR 0007](decisions/0007-single-site-install.md), [16-operations.md](16-operations.md)).
+One small Linux host is enough for most organisations: nginx, the builder, SQLite and media on local disk, automatic security updates, monitoring and off-site backups (database plus media originals). 2 vCPU and 4 GB of RAM is comfortable, because the speed checks run headless Chromium. Anyone running it can hand this to a hosting partner as a simple ops contract, using the Operator role ([ADR 0007](decisions/0007-single-site-install.md), [16-operations.md](16-operations.md)). Node with systemd and no Docker is not supported.
 
 ## Several sites on one install
 
-With multisite on ([16-operations.md](16-operations.md#multisite)), the same builder, worker and nginx serve more than one site. The builder host proxies `/s/<slug>/` to the builder as well as `/`. Each site publishes into its own `<data>/sites/<id>/current`, and a generated `sites.conf` (kept in step by the builder once `<data>/edge` exists, or from `npm run edge-config`; off with `SITEBUILDER_EDGE_SYNC=0`) gives each live hostname its own nginx server block and an empty 404 for unknown hosts. Cache tags are per site (`<site id>:<tag>`), so one site's purge never clears another's. A built-in address `<slug>.<root>` needs a proxied wildcard DNS record (for example `*.skewstone.com`) and, behind a Cloudflare Tunnel, a matching wildcard ingress rule. nginx also needs `variables_hash_bucket_size 128` and `variables_hash_max_size 4096` once edge sites exist (the shipped template has them). The step-by-step list is [how-to/multisite-go-live.md](how-to/multisite-go-live.md).
+With multisite on ([16-operations.md](16-operations.md#multisite)), the same builder, worker and nginx serve more than one site. The builder host proxies `/s/<slug>/` to the builder as well as `/`. Each site publishes into its own `<data>/sites/<id>/current`, and a generated `sites.conf` (kept in step by the builder once `<data>/edge` exists, or from `npm run edge-config`; off with `SITEBUILDER_EDGE_SYNC=0`) gives each live hostname its own nginx server block and an empty 404 for unknown hosts. Cache tags are per site (`<site id>:<tag>`), so one site's purge never clears another's. A built-in address `<slug>.<root>` needs a proxied wildcard DNS record (for example `*.example.org`) and, behind a Cloudflare Tunnel, a matching wildcard ingress rule. nginx also needs `variables_hash_bucket_size 128` and `variables_hash_max_size 4096` once edge sites exist (the shipped template has them). The step-by-step list is [how-to/multisite-go-live.md](how-to/multisite-go-live.md).
 
 ## Decided
 
