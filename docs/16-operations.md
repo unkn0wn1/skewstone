@@ -63,7 +63,7 @@ Outbound email is needed for invites, password resets and operational notices, s
 ## Monitoring
 
 - `GET /api/v1/health` for uptime checks (any external monitor).
-- Settings > System (operators): builder version, disk space, database size, job queue, last publish, last backup, Cloudflare token check.
+- Settings > System (operators): builder version, disk space, database size, job queue, last publish, last backup, Cloudflare token check. The version is `package.json`, plus the build commit when the image was stamped with one.
 - Alerts by email to operators: backup failed, disk over 85 per cent, a job failed after all retries, Cloudflare token rejected.
 - Structured JSON logs to stdout (Docker collects them). Errors carry a reference id that is also shown to the user.
 

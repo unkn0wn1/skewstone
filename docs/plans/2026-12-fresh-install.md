@@ -26,8 +26,11 @@ succeeded. `GET /api/health` inside the builder was OK. Two things blocked a str
 The guide checks out `git describe --tags --abbrev=0`. On this date that tag is v0.3.0. The trial continued on
 `main`. Cutting v0.3.1 makes that tag current, so the guide's checkout line stays.
 
+3. **Settings › System showed `unknown`.** The screen read `npm_package_version`. The container starts with `node`, so npm never sets that variable. It now uses the same version as the upgrade stamp: `package.json`, plus the build commit when the image has one.
+
 Left alone: the `--email` flag is the first admin, and Caddy's ACME account has no contact. The guide assumes
-`ssh root@`; a sudo user has to re-login before `docker` works without `sudo`. Neither blocked the root path.
+`ssh root@`; a sudo user has to re-login before `docker` works without `sudo`. Neither blocked the root path. The
+seeded Home page refuses to publish until it has a Hero; a new page published and the public site served it.
 
 ## Fix
 

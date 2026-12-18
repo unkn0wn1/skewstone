@@ -17,6 +17,7 @@ import {
   startBackup,
   updateBackupSettings,
 } from '../site-admin'
+import { runningAppVersion } from '../app-version'
 import { systemPaths, systemStatus } from '../system'
 import { dbPath } from '../../utils/state'
 import type { Principal } from './principal'
@@ -144,6 +145,6 @@ export const GuiSite = {
     jobStatus(ctx, principal.actor, input.job_id),
   getSystem: (ctx: ServiceCtx, principal: Principal) => {
     need(principal, 'system.read', 'read system status')
-    return systemStatus(ctx, { version: process.env.npm_package_version ?? 'unknown', ...systemPaths(ctx, dbPath) })
+    return systemStatus(ctx, { version: runningAppVersion(), ...systemPaths(ctx, dbPath) })
   },
 }
