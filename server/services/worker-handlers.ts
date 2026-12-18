@@ -1,4 +1,5 @@
 // Job handlers for one site, and the multisite drain across sites (ADR 0009, ADR 0025 stage 6). Used by the worker plugin.
+import type { ServiceCtx } from './context'
 import { createBackupHandler } from './backup'
 import { createPurgeCacheHandler } from './cloudflare'
 import { createWebhookHandler } from './agent/webhook'
@@ -8,11 +9,14 @@ import { createMediaRenditionsHandler } from './media'
 import { createPublishHandler } from './publish'
 import { createFileReleaseWriter } from './release'
 import { runJobsOnce, type JobHandlers } from './jobs'
-import type { Multisite } from './multisite/state'
+import { useMultisite, type Multisite } from './multisite/state'
 import { activeSites } from './site-pool'
 import type { SiteRuntime } from './site-runtime'
-import { mediaDir, siteRoot } from '../utils/state'
+import { mediaDir, siteRoot, tryDefaultRuntime } from '../utils/state'
 import { appVersion, backupScope } from '../utils/backup-scope'
+import { runningAppVersion } from './app-version'
+import { demoMode } from './demo-mode'
+import { queueUpgradeRerendersOnStart } from './upgrade-rerender'
 
 const skipped = (what: string) => ({ run: () => ({ skipped: `${what} is not built yet` }) })
 
@@ -37,6 +41,29 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
   backup: createBackupHandler({ legacy: () => backupScope()?.legacy ?? null, dataRoot: () => backupScope()?.dataRoot ?? '', appVersion }),
   bin_cleanup: skipped('Bin clean-up'),
   }
+}
+
+/**
+ * Queue one upgrade re-render per active site whose live release was rendered by another app version.
+ * Called once, on the worker's first tick, after the database plugin has finished (that tail does not yield).
+ * The public demo returns immediately: sandboxes are copies of the golden snapshot.
+ */
+export function queueUpgradeRerendersFromProcess(): number {
+  if (demoMode()) return 0
+  const runtime = tryDefaultRuntime()
+  const ms = useMultisite()
+  const others: ServiceCtx[] = []
+  if (ms) {
+    for (const site of activeSites(ms.install)) {
+      if (runtime && site.id === runtime.siteId) continue
+      try {
+        others.push(ms.pool.get(site).ctx())
+      } catch (error) {
+        console.error(JSON.stringify({ level: 'error', msg: 'upgrade re-render', siteId: site.id, error: error instanceof Error ? error.message : String(error) }))
+      }
+    }
+  }
+  return queueUpgradeRerendersOnStart({ version: runningAppVersion(), legacy: runtime?.ctx() ?? null, others })
 }
 
 /** Run queued jobs for every active v2 site. Exported for tests. */

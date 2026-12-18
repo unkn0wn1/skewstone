@@ -130,6 +130,7 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
       const base = slug
       for (let n = 2; install.prepare('SELECT 1 FROM sites WHERE slug = ? UNION SELECT 1 FROM slug_tombstones WHERE slug = ?').get(slug, slug); n++) slug = `${base}-${n}`
     }
+    // last_published_at is not in this row. A re-sync must not clear the time of the last live release.
     changed.sites += upsert(install, 'sites', ['id'], { id: siteId, slug, name: String(s.name), status: 'active', storage_ref: 'legacy', created_at: s.created_at, primary_host: host })
 
     const known = install.prepare('SELECT 1 FROM identities WHERE id = ?')

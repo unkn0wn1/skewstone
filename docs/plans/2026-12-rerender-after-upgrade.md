@@ -39,3 +39,12 @@ upgrade re-renders every live site in the background, and how to see it finished
 - A start with a changed version queues one rebuild per site with a live release; a second start queues none.
 - The rebuilt release has the same pages and the new version stamp; drafts stay drafts.
 - `last_published_at` is set after publish and after rollback.
+
+## Decisions
+
+- The rendered-with stamp lives on the release manifest (`renderedWith`). Publish and a full re-render stamp the version the job was given, or the version that runs the job. A rollback copies the target release's stamp, because those files were not rendered again. The next start re-renders when that stamp differs, using the live page versions the rollback restored.
+- The version is `package.json`, plus `+` and a 7–40 hex commit from `SITEBUILDER_BUILD_COMMIT` or `git rev-parse HEAD`. A commit variable that is set but not a sha is ignored, and git is not consulted. System status still reports `npm_package_version`; that is a separate gap.
+- `last_published_at` is written whenever any release becomes live: a publish, a rebuild, a page or part taken offline, and a rollback. A rollback counts as a publish.
+- The public demo does not queue these jobs. The golden snapshot and visitor sandboxes stay as copied.
+- The worker queues the jobs once, on its first tick, after the database is open. It does not wait for the renders, and it does not queue again until the next start. `SITEBUILDER_WORKER=0` queues nothing.
+- The audit row is the existing system action `site.rebuilt`, with reason `upgrade`, written when the job runs.

@@ -289,6 +289,11 @@ export interface ReleaseManifest {
   componentGlass?: Record<string, ComponentGlass>
   /** The site's glass toggle when this release was made, put back on rollback (ADR 0027). Missing before this field. */
   glass?: { enabled: boolean }
+  /**
+   * The app version that rendered this release's files (package.json, plus the build commit when the process had one).
+   * Missing on releases made before upgrade re-renders. A rollback copies the target release's value.
+   */
+  renderedWith?: string
 }
 
 export interface PinnedPluginSettings {

@@ -7,7 +7,7 @@ import { ensureSandboxPlugins } from '../services/plugins/load'
 import { ensureSandboxMultisite } from '../services/demo-multisite'
 import { runJobsOnce, type JobHandlers } from '../services/jobs'
 import { useMultisite } from '../services/multisite/state'
-import { buildHandlers, drainOtherSites } from '../services/worker-handlers'
+import { buildHandlers, drainOtherSites, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
 import { tryDefaultRuntime, useServiceCtx } from '../utils/state'
 
 export default defineNitroPlugin((nitro) => {
@@ -52,8 +52,11 @@ export default defineNitroPlugin((nitro) => {
     return
   }
   // Built on the first tick, after the database plugin has opened the database (plugins are not awaited).
+  // The upgrade re-render is queued once on that tick. The database plugin's tail does not yield, so multisite is
+  // already wired. A failed rebuild stays failed until the next start; this loop does not queue it again.
   let handlers: JobHandlers | null = null
   const siteHandlers = new Map<string, JobHandlers>()
+  let upgradesQueued = false
   let busy = false
   const timer = setInterval(async () => {
     if (busy) return
@@ -63,6 +66,10 @@ export default defineNitroPlugin((nitro) => {
       if (!runtime) throw new Error('This builder has not been set up yet.')
       const ctx = runtime.ctx()
       handlers ??= buildHandlers(runtime)
+      if (!upgradesQueued) {
+        upgradesQueued = true
+        queueUpgradeRerendersFromProcess()
+      }
       // One install-wide backup a day, queued on site #1 (ADR 0028).
       ensureBackupScheduled(ctx)
       while (await runJobsOnce(ctx, handlers)) {}

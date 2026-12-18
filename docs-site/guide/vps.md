@@ -44,7 +44,7 @@ Back up `SITEBUILDER_SECRET_KEY` from `/srv/skewstone/.env` somewhere other than
 
 - **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Set the Access values in `.env` and restart; see the hosting page.
 - **Backups** go to `/srv/skewstone/backups` (Settings › Backups). Copying them off the server is up to you.
-- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run the quickstart again. It keeps your `.env` and data and rebuilds the image.
+- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run the quickstart again. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
 - **Logs:** `docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https logs -f builder`.
 - **Locked out of two-factor?** `docker compose ... exec builder npm run reset-2fa -- you@example.org`.
 - **Email** (invites, password resets) needs Google Workspace connected in Settings, or invite links can be copied by hand.

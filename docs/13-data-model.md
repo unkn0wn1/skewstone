@@ -8,7 +8,7 @@
 - **Ids** are prefixed, sortable random strings (for example `pg_01JD...` for a page, `ver_...` for a version). The prefix makes ids readable in logs and stops one kind of id being used as another.
 - **Timestamps** are ISO 8601 text in UTC. The GUI shows them in the user's time zone.
 - **JSON** columns hold documents (page content, settings, manifests) as text.
-- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; the first site keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` and their `domains`. Identities carry the same optional `totp` column as `users`. Multisite sign-in reads that one; a single-site install reads `users.totp`. The tables below describe a site's own file.
+- **Every table has `site_id`** except `sites` itself. With multisite on ([ADR 0021](decisions/0021-multisite.md), stages 1 to 6 built), each site has its own database file (`sites/<id>/site.db`; the first site keeps its original `sitebuilder.db`), so isolation comes from the file, not from a `WHERE` clause. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` (including `last_published_at`, set when a release becomes live) and their `domains`. Identities carry the same optional `totp` column as `users`. Multisite sign-in reads that one; a single-site install reads `users.totp`. The tables below describe a site's own file.
 - Soft delete (`deleted_at`) for anything that goes to the bin.
 
 ## Entities
@@ -61,7 +61,7 @@ erDiagram
 | `media_crops` | Approved crops: ratio key, breakpoint key (`all` in v1), rectangle in original pixels, who approved |
 | `embeds` | Registered donation forms and other embeds by name: provider and config (for example a Virtuous form id) |
 | `redirects` | From path, to path, 301 or 302, source (`manual`, `slug_change`, `unpublish`) |
-| `releases` | Each publish or rollback: state, kind, manifest (exact version ids, bundle id), who, review, self-approved, error |
+| `releases` | Each publish or rollback: state, kind, manifest (exact version ids, bundle id, and `renderedWith`, the app version that rendered the files), who, review, self-approved, error. `renderedWith` is missing on older releases. A rollback copies the target release's value |
 | `jobs` | Background work: kind, payload, state, run at, attempts, lease, last error, result ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)) |
 | `audit_events` | Who did what to which target, with details. [ADR 0038](decisions/0038-audit-log.md) (proposed) is the record of what this table is for; the columns here are what is stored today |
 | `ai_sessions` | One AI task: user, task type, target type and id, state (`active`, `parked`, `ended`), model, token and cost totals |
