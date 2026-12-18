@@ -59,8 +59,8 @@ describe('one sign-in for every site', () => {
     const c = await signedIn()
     const me = await c.get('/auth/me')
     expect(me.status).toBe(200)
-    // The short address is their landing site (canal), not the first site, which they cannot open.
-    expect(me.body.user).toMatchObject({ id, email: EMAIL, role: 'publisher', isOperator: false })
+    // The short address is the oldest site they can open (Harbour), not the first site, which they cannot open.
+    expect(me.body.user).toMatchObject({ id, email: EMAIL, role: 'designer', isOperator: false })
     expect(me.body.sites.map((s: { slug: string; role: string }) => [s.slug, s.role])).toEqual([['canal', 'publisher'], ['harbour', 'designer']])
     const sites = await c.get('/sites')
     expect(sites.status).toBe(200)
@@ -70,9 +70,9 @@ describe('one sign-in for every site', () => {
   it('starts them on the site of the domain they came in on, else their first site', async () => {
     expect((await meFromHost('harbour.skewstone.com')).landing).toBe('harbour')
     expect((await meFromHost('canal.skewstone.com')).landing).toBe('canal')
-    // A domain that is not theirs (Depot) or not a site at all falls back to the first site they can open.
-    expect((await meFromHost('depot.skewstone.com')).landing).toBe('canal')
-    expect((await meFromHost('unknown.example.net')).landing).toBe('canal')
+    // A domain that is not theirs (Depot) or not a site at all falls back to the oldest site they can open.
+    expect((await meFromHost('depot.skewstone.com')).landing).toBe('harbour')
+    expect((await meFromHost('unknown.example.net')).landing).toBe('harbour')
   })
 
   it('lets them work on a site they belong to as the role they hold there', async () => {

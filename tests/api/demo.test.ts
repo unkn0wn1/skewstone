@@ -323,7 +323,12 @@ describe('demo mode over HTTP', () => {
     ]
     for (const v of visitors) expect((await v.jar.req('POST', '/api/v1/auth/login', loginBody(), { forwardedFor: v.ip })).status).toBe(200)
     expect(visitors[0]!.jar.cookies.get('sb_demo')).not.toBe(visitors[1]!.jar.cookies.get('sb_demo'))
-    const publishedHtml = (id: string, path: string) => readFileSync(join(goldenRoot, 'sandboxes', id, 'site', 'current', path, 'index.html'), 'utf8')
+    const publishedHtml = (id: string, path: string) => {
+      const sites = join(goldenRoot, 'sandboxes', id, 'sites')
+      const file = readdirSync(sites).map((name) => join(sites, name, 'current', path, 'index.html')).find((candidate) => existsSync(candidate))
+      if (!file) throw new Error(`no published ${path} under ${sites}`)
+      return readFileSync(file, 'utf8')
+    }
     for (const v of visitors) {
       const opts = { origin: null, forwardedFor: v.ip }
       const list = await v.jar.req('GET', '/api/v1/pages', undefined, opts)

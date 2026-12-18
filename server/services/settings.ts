@@ -44,14 +44,14 @@ export function getSettings(ctx: ServiceCtx): {
 
 export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: SettingsPatch) {
   if (!can(actor, 'settings.manage')) throw forbidden()
-  if (useMultisite() && patch.primaryDomain !== undefined) {
-    throw new AppError('invalid_state', "Set this site's address on the Domains screen.")
-  }
   if (demoMode()) {
     if (patch.primaryDomain !== undefined) throw new AppError('forbidden', 'The demo cannot change the public hostname.')
     if (patch.seo && ('allowIndexing' in patch.seo || 'robotsTxt' in patch.seo)) throw new AppError('forbidden', 'The demo cannot change indexing.')
     if (patch.mail) throw new AppError('forbidden', 'The demo cannot change mail settings.')
     if (patch.ai) throw new AppError('forbidden', 'The demo cannot change AI settings.')
+  }
+  if (useMultisite() && patch.primaryDomain !== undefined) {
+    throw new AppError('invalid_state', "Set this site's address on the Domains screen.")
   }
   return inTx(ctx, () => {
     const site = ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()!

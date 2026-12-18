@@ -38,7 +38,7 @@ export default defineNitroPlugin(async () => {
     console.error(JSON.stringify({ level: 'error', msg: 'v2 move failed; not serving', error: err instanceof Error ? err.message : String(err) }))
     process.exit(1)
   }
-  const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(installPath)
+  const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(legacyPath)
   // A fresh install has no sitebuilder.db. Opening a missing path would create an empty one.
   const choice = legacyPath === ':memory:' ? null : databaseToOpen(install, legacyPath)
   if (legacyPath === ':memory:' || (choice && existsSync(choice.path) && isSqliteFile(choice.path))) {
