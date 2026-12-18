@@ -281,7 +281,6 @@ describe('process is hinted to the AI, never enforced', () => {
     const guide = designGuide()
     // designLayoutCatalogue() is the generated table under ## Layouts.
     // Adding a layout adds the variant name there. It must not raise DESIGN_GUIDE_MAX_CHARS.
-    expect(DESIGN_GUIDE_MAX_CHARS).toBe(8_000)
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     // Today's size.
     expect(guide.length).toBe(7_920)

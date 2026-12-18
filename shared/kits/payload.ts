@@ -1,24 +1,11 @@
 // Turn a kit into the short list and the write-op payloads a caller sends.
 // This module does not read files and does not write. @key stays until the caller supplies ids.
 import { defaultBrandDoc } from '../brand'
+import { GET_SITE_KIT_MAX_BYTES, KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES } from '../budgets'
 import { expandKitPages, type KitPage } from './expand'
 import type { SiteKit } from './schema'
 
-/**
- * The list reply, JSON, must stay under this. It is what an agent keeps in context.
- * 4,211 is that reply once Riverside's summary carries Haven's fonts and shape
- * and Lumenvale's summary carries Ledger's.
- */
-export const LIST_SITE_KITS_MAX_BYTES = 4211
-
-/**
- * One get_site_kit reply, JSON, for either part. Pictures are a manifest, not file bytes.
- * 16 KB does not fit Riverside's create_pages bodies (about 18 KB). 20 KB still rejects a reply that carries the files.
- */
-export const GET_SITE_KIT_MAX_BYTES = 20 * 1024
-
-/** create_pages accepts at most this many pages. Shared here so a kit batch cannot drift from that cap. */
-export const KIT_PAGE_BATCH = 12
+export { GET_SITE_KIT_MAX_BYTES, KIT_PAGE_BATCH, LIST_SITE_KITS_MAX_BYTES }
 
 const PAGE_REF = /^[a-z0-9_-]{1,30}$/
 

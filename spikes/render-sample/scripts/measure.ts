@@ -1,14 +1,15 @@
-// Measure the rendered sample against the budgets in docs/17-testing-and-budgets.md.
+// Measure the rendered sample against the budgets in shared/budgets.ts.
 import { gzipSync } from 'node:zlib'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { CSS_GZIP_MAX_BYTES, HERO_AVIF_640_MAX_BYTES, HTML_GZIP_MAX_BYTES, JS_INTERACTIVE_GZIP_MAX_BYTES } from '../../../shared/budgets.ts'
 import { outDir, renderPage, writeRelease } from '../src/render.ts'
 
 const budgets = {
-  htmlGzip: 50 * 1024,
-  cssGzip: 30 * 1024,
-  jsOurGzip: 20 * 1024,
-  heroAvif640: 120 * 1024,
+  htmlGzip: HTML_GZIP_MAX_BYTES,
+  cssGzip: CSS_GZIP_MAX_BYTES,
+  jsOurGzip: JS_INTERACTIVE_GZIP_MAX_BYTES,
+  heroAvif640: HERO_AVIF_640_MAX_BYTES,
   fonts: 0,
   jsWithoutInteractive: 0,
 }

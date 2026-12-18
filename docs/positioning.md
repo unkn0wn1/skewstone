@@ -41,7 +41,7 @@ Sections, layouts, pages, brand, and features such as forms and donations. A con
 
 New section types, plugins, site CSS, and new kits. Checks hold the work to accessibility, speed, security and validity.
 
-**Today.** A plugin is a manifest, logic-less templates, CSS and optional same-origin scripts. The server does not run the package ([docs/plugins.md](plugins.md), [ADR 0020](decisions/0020-plugins.md)). An editor, or their token, can `scaffold_plugin`, `validate_plugin` and `install_plugin`. Unsigned is trust `self`. Scripts wait for `trust_scripts`. Plugin CSS is scoped and capped at 32 KiB (`shared/plugins/limits.ts`). The agent install accepts at most 32 text files and 512 KiB. A new kit is a file under `shared/kits/`, checked by `tests/kits/site-kits.test.ts`: schema, `validatePageDoc`, brand contrast, header, footer, and the page CSS cap. Site CSS is brand `customCss`, 131,072 bytes.
+**Today.** A plugin is a manifest, logic-less templates, CSS and optional same-origin scripts. The server does not run the package ([docs/plugins.md](plugins.md), [ADR 0020](decisions/0020-plugins.md)). An editor, or their token, can `scaffold_plugin`, `validate_plugin` and `install_plugin`. Unsigned is trust `self`. Scripts wait for `trust_scripts`. Plugin CSS is scoped and capped at `PLUGIN_CSS_MAX_BYTES` (`shared/budgets.ts`). The agent install accepts at most 32 text files and 512 KiB. A new kit is a file under `shared/kits/`, checked by `tests/kits/site-kits.test.ts`: schema, `validatePageDoc`, brand contrast, header, footer, and the page CSS cap. Site CSS is brand `customCss`, `SITE_CSS_MAX_BYTES`.
 
 **Missing.** No kit without a release, no private kit, no signed sharing. A template cannot carry a script, a style attribute or an event handler. `fetch_url` is a never-tool (`shared/ai-tasks.ts`: `run_code`, `fetch_url`, `send_email`, `write_html`), for a person as well as the assistant ([docs/12-ai-harness.md](12-ai-harness.md)).
 
@@ -57,7 +57,7 @@ This is what makes the power safe.
 
 **Static HTML.** nginx serves files built at publish ([ADR 0003](decisions/0003-static-output.md)). Forms, maps and sign-ups are embeds or small islands. A quiet page ships no JavaScript (docs/17). Plugin scripts and `glass.js` stay off until turned on.
 
-**Bounded context.** A 256k window, and a normal connection stays inside 128k (`shared/agent/context-budget.ts`, [docs/agent-gateway.md](agent-gateway.md)). `tools/list` is five names.
+**Bounded context.** `MIN_CONTEXT_TOKENS` is the window we design for, and a normal connection stays inside `AGENT_LOAD_BUDGET_TOKENS` (`shared/budgets.ts`, [docs/agent-gateway.md](agent-gateway.md)). `tools/list` is five names.
 
 ## Personality and site voice
 
@@ -71,20 +71,20 @@ Site voice is a short house style for published words: spelling, plain English, 
 
 ## What should loosen
 
-`shared/css/limits.ts` keeps our own sheets lean. `STYLE_MAX_BYTES` is their sum, 400,124, and that is the published style-block cap (docs/17). Right for shell, theme, block, chrome, focal and shape. Wrong as a cap on the owner.
+`shared/budgets.ts` keeps our own sheets lean. `STYLE_MAX_BYTES` is their sum, and that is the published style-block cap (docs/17). Right for shell, theme, block, chrome, focal and shape. Wrong as a cap on the owner.
 
 Author CSS, checked on save and again at render (`shared/css/sanitize.ts`):
 
 | Surface | Where | Cap | Scope |
 | --- | --- | --- | --- |
-| Site | `customCss` on the brand, `edit_brand` then `publish_brand` | 131,072 bytes | Not prefixed. `@layer`, `@scope`, `@page`, and `@font-face` only for an uploaded `.woff2` |
-| One type | `set_component_style` | 16,384 per type, 32,768 on a page | `[data-sb-type]` |
-| One plugin | `set_plugin_css` | 32,768 | That plugin's blocks |
-| One section | `set_block_css` | 32,768 | Prefixed with the section id at render |
+| Site | `customCss` on the brand, `edit_brand` then `publish_brand` | `SITE_CSS_MAX_BYTES` | Not prefixed. `@layer`, `@scope`, `@page`, and `@font-face` only for an uploaded `.woff2` |
+| One type | `set_component_style` | `COMPONENT_CSS_MAX_BYTES` per type, `COMPONENT_CSS_PAGE_MAX_BYTES` on a page | `[data-sb-type]` |
+| One plugin | `set_plugin_css` | `PLUGIN_CSS_MAX_BYTES` | That plugin's blocks |
+| One section | `set_block_css` | `SECTION_CSS_MAX_BYTES` | Prefixed with the section id at render |
 
-`MAX_RULES` (1,000) applies. Specificity does not. `@import`, `javascript:`, `expression()` and `</style>` are refused everywhere. Section, type and plugin CSS cannot use `@font-face` or `@layer`. Section CSS follows `page.edit` (publisher and up). Brand CSS follows `brand.edit` (editor and up): [ADR 0019](decisions/0019-custom-css.md) as amended by ADR 0005. [ADR 0027](decisions/0027-liquid-glass-per-site.md) still says the sanitiser rejects `@layer`. Site CSS may use it. The code wins.
+`MAX_RULES` applies. Specificity does not. `@import`, `javascript:`, `expression()` and `</style>` are refused everywhere. Section, type and plugin CSS cannot use `@font-face` or `@layer`. Section CSS follows `page.edit` (publisher and up). Brand CSS follows `brand.edit` (editor and up): [ADR 0019](decisions/0019-custom-css.md) as amended by ADR 0005. [ADR 0027](decisions/0027-liquid-glass-per-site.md) still says the sanitiser rejects `@layer`. Site CSS may use it. The code wins.
 
-Keep the sanitiser. Stop refusing author CSS for length, rule count or specificity. Keep the allowances for our sheets, and stop reserving an author slot inside `STYLE_MAX_BYTES`. At publish, measure the page. The speed advisor already warns, names the cause, and the owner can publish anyway (docs/17). Contrast and the other accessibility stops stay, overridable with a logged reason. ADR 0005 says the server does not decide whether a change is wise. `sitebuilder://guide/design` is under its 8,000 character cap (docs/17). It states the live caps (site CSS 131,072 bytes, one section 32,768, the page style block 400,124). It has to keep stating those figures, or the model quotes an older site cap of 32 KB as a design rule.
+Keep the sanitiser. Stop refusing author CSS for length, rule count or specificity. Keep the allowances for our sheets, and stop reserving an author slot inside `STYLE_MAX_BYTES`. At publish, measure the page. The speed advisor already warns, names the cause, and the owner can publish anyway (docs/17). Contrast and the other accessibility stops stay, overridable with a logged reason. ADR 0005 says the server does not decide whether a change is wise. `sitebuilder://guide/design` stays inside `DESIGN_GUIDE_MAX_CHARS` (docs/17). It states the live caps from `shared/budgets.ts`. It has to keep stating those figures, or the model quotes an older site cap as a design rule.
 
 Open: should a huge sheet default to "warn", or to "stop the publish" under Settings › Checks? Warn matches today. Stop is a new gate.
 
@@ -102,7 +102,7 @@ Open: which role may author a kit. Editor matches brand and plugins. Operator ma
 
 ### 2. Custom section types. Size S.
 
-This path exists. `scaffold_plugin`, `validate_plugin` and `install_plugin` already declare a section as data, and unsigned is fine on that install. Still tight: the 32,768 byte CSS cap, the 32-file / 512 KiB agent install, and logic-less templates. Loosen the CSS cap with the change above. Keep templates logic-less. A script is already `scripts` plus `trust_scripts` (ADR 0020, 7 December 2026).
+This path exists. `scaffold_plugin`, `validate_plugin` and `install_plugin` already declare a section as data, and unsigned is fine on that install. Still tight: the `PLUGIN_CSS_MAX_BYTES` CSS cap, the 32-file / 512 KiB agent install, and logic-less templates. Loosen the CSS cap with the change above. Keep templates logic-less. A script is already `scripts` plus `trust_scripts` (ADR 0020, 7 December 2026).
 
 ### 3. Site CSS with real power. Size M.
 

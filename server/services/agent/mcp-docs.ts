@@ -9,8 +9,8 @@ import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONT_MAX, HOSTED_FONTS } fr
 import { SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS } from '../../../shared/theme-css'
 import { ERROR_CATALOG, OPERATIONS, ZERO_DOUBT_RULES } from './operations'
 
-/** Hard cap for sitebuilder://guide/design. Adding a layout must not raise this. */
-export const DESIGN_GUIDE_MAX_CHARS = 8_000
+/** Hard cap for sitebuilder://guide/design. The number lives in shared/budgets.ts. Adding a layout must not raise it. */
+export { DESIGN_GUIDE_MAX_CHARS } from '../../../shared/budgets'
 
 export const SERVER_NAME = 'sitebuilder'
 export const SERVER_TITLE = 'Skewstone'

@@ -1,12 +1,9 @@
 // How published words should sound. A short content rule for every agent, not the assistant's personality.
 // Stored on site settings (siteVoice). Null means no house style has been written.
-// The character cap is the outside-agent budget line (shared/agent/context-budget.ts).
+// The character cap and the characters-per-token figure live in shared/budgets.ts.
+import { CHARS_PER_TOKEN, SITE_VOICE_MAX_CHARS } from './budgets'
 
-/** Same 3-characters-a-token figure as shared/agent/context-budget.ts. Duplicated so the two files do not import each other. */
-const CHARS_PER_TOKEN = 3
-
-/** Hard cap on the house style the owner writes. The framing line is extra and is counted in the budget. */
-export const SITE_VOICE_MAX_CHARS = 1_500
+export { SITE_VOICE_MAX_CHARS }
 
 /**
  * Prefixed to whatever the owner wrote, and to the unset sentence.

@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultRegistry } from '../shared/blocks/registry'
+import { MAX_RULES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES } from '../shared/css/limits'
 import { CssRejected, sanitizeCss } from '../shared/css/sanitize'
 import { emptyPageDoc, migratePageDoc, validatePageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
 
 const MARKER = 'MARKER9f3c'
 const registry = createDefaultRegistry()
+const cssPiece = 'a{color:red}'
+
+function repeatsPast(bytes: number): string {
+  return cssPiece.repeat(Math.ceil((bytes + 1) / cssPiece.length))
+}
 
 function reject(css: string, scope: 'section' | 'site' = 'section') {
   try {
@@ -86,29 +92,30 @@ describe('CSS sanitiser rejections', () => {
       const emitted = sanitizeCss('& { outline: 3px solid #b5471d; }', { scope: 'section', sectionId: 'b_hero1', mode: 'emit' })
       expect(emitted).toContain('data-sb-css')
       expect(emitted).toMatch(/outline:3px solid #b5471d/i)
-      expect(() => sanitizeCss('a{color:red}'.repeat(2800), { scope: 'section', sectionId: 'b_hero1', mode: 'check' })).toThrow(/32,768/)
+      expect(() => sanitizeCss(repeatsPast(SECTION_CSS_MAX_BYTES), { scope: 'section', sectionId: 'b_hero1', mode: 'check' })).toThrow(SECTION_CSS_MAX_BYTES.toLocaleString('en-GB'))
     } finally {
       globalThis.Buffer = saved
     }
   })
 
-  it('rejects a section over 32,768 bytes and a site sheet over 131,072 bytes', () => {
-    const section = `/* ${MARKER} */` + 'a{color:red}'.repeat(2800)
-    expect(Buffer.byteLength(section, 'utf8')).toBeGreaterThan(32768)
-    expect(reject(section).message).toContain('32,768')
-    const site = `/* ${MARKER} */` + 'a{color:red}'.repeat(11000)
-    expect(Buffer.byteLength(site, 'utf8')).toBeGreaterThan(131072)
-    expect(reject(site, 'site').message).toContain('131,072')
-    const mid = `a{${'color:red;'.repeat(4000)}}`
-    expect(Buffer.byteLength(mid, 'utf8')).toBeGreaterThan(32768)
-    expect(Buffer.byteLength(mid, 'utf8')).toBeLessThanOrEqual(131072)
+  it('rejects a section over its byte cap and a site sheet over its byte cap', () => {
+    const section = `/* ${MARKER} */` + repeatsPast(SECTION_CSS_MAX_BYTES)
+    expect(Buffer.byteLength(section, 'utf8')).toBeGreaterThan(SECTION_CSS_MAX_BYTES)
+    expect(reject(section).message).toContain(SECTION_CSS_MAX_BYTES.toLocaleString('en-GB'))
+    const site = `/* ${MARKER} */` + repeatsPast(SITE_CSS_MAX_BYTES)
+    expect(Buffer.byteLength(site, 'utf8')).toBeGreaterThan(SITE_CSS_MAX_BYTES)
+    expect(reject(site, 'site').message).toContain(SITE_CSS_MAX_BYTES.toLocaleString('en-GB'))
+    const decl = 'color:red;'
+    const mid = `a{${decl.repeat(Math.ceil((SECTION_CSS_MAX_BYTES + 1) / decl.length))}}`
+    expect(Buffer.byteLength(mid, 'utf8')).toBeGreaterThan(SECTION_CSS_MAX_BYTES)
+    expect(Buffer.byteLength(mid, 'utf8')).toBeLessThanOrEqual(SITE_CSS_MAX_BYTES)
     expect(sanitizeCss(mid, { scope: 'site', mode: 'check' })).toBe(mid)
   })
 
-  it('rejects 1001 rules and allows 1000 (site-wide, where the byte cap leaves room)', () => {
+  it('rejects one rule over the cap and allows a stylesheet at the cap (site-wide, where the byte cap leaves room)', () => {
     const one = '.a{color:red}'
-    expect(reject(Array.from({ length: 1001 }, () => `${one}/*x*/`).join(''), 'site').message).toContain('1000')
-    allow(Array.from({ length: 1000 }, () => one).join(''), 'site')
+    expect(reject(Array.from({ length: MAX_RULES + 1 }, () => `${one}/*x*/`).join(''), 'site').message).toContain(String(MAX_RULES))
+    allow(Array.from({ length: MAX_RULES }, () => one).join(''), 'site')
   })
 
   it('allows ordinary CSS, including scroll-behavior, and still fails closed on a comment', () => {

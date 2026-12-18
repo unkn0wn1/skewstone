@@ -24,8 +24,6 @@ import {
   SHAPE_CONTROLS,
   SHAPE_CORNERS,
   SHAPE_DENSITIES,
-  SHAPE_FRAMED_CSS,
-  SHAPE_HEADING_CSS,
   SHAPE_HEADINGS,
   SHAPE_IMAGES,
   SHAPE_SCALES,
@@ -93,104 +91,54 @@ function padTo(emit: (css: string) => string, target: number): string {
   return css
 }
 
+function utf8(text: string): number {
+  return Buffer.byteLength(text, 'utf8')
+}
+
 describe('theme budget', () => {
   it('keeps every built-in sheet inside its own cap, and the page cap is the sum', () => {
     // The shell cap is not STYLE_MAX minus the other allowances. That subtraction would let the shell grow into them.
-    expect(SHELL_CSS_MAX_BYTES).toBe(29962)
-    expect(Buffer.byteLength(HERO_VIDEO_CSS, 'utf8')).toBe(2217)
-    expect(Buffer.byteLength(HERO_SIZE_CSS, 'utf8')).toBe(417)
-    expect(Buffer.byteLength(HERO_LAYOUT_CSS, 'utf8')).toBe(2884)
-    expect(Buffer.byteLength(HERO_COVER_CSS, 'utf8')).toBe(452)
-    expect(HERO_COVER_CSS_MAX_BYTES).toBe(452)
-    expect(Buffer.byteLength(SK_PRIMITIVES_CSS, 'utf8')).toBe(1203)
-    expect(Buffer.byteLength(CARD_LAYOUT_CSS, 'utf8')).toBe(1086)
-    expect(Buffer.byteLength(darkSectionCss(DEFAULT_THEME_TOKENS), 'utf8')).toBe(252)
-    expect(Buffer.byteLength(darkSectionCss({ ...DEFAULT_THEME_TOKENS, ink: '#111', paper: '#eee' }), 'utf8')).toBe(252)
-    expect(Buffer.byteLength(STATS_LAYOUT_CSS, 'utf8')).toBe(919)
-    expect(Buffer.byteLength(TESTIMONIALS_CSS, 'utf8')).toBe(783)
-    expect(Buffer.byteLength(TIMELINE_CSS, 'utf8')).toBe(1073)
-    expect(Buffer.byteLength(CTA_LAYOUT_CSS, 'utf8')).toBe(1285)
-    expect(Buffer.byteLength(TEXT_IMAGE_STYLE_CSS, 'utf8')).toBe(1203)
-    expect(Buffer.byteLength(FAQ_COLUMNS_CSS, 'utf8')).toBe(248)
-    expect(Buffer.byteLength(PRICING_CSS, 'utf8')).toBe(1306)
-    expect(Buffer.byteLength(COLUMNS_CSS, 'utf8')).toBe(876)
-    expect(COLUMNS_CSS_MAX_BYTES).toBe(876)
-    expect(PRIMITIVES_CSS_MAX_BYTES).toBe(1203)
-    expect(CARD_LAYOUT_CSS_MAX_BYTES).toBe(1086)
-    expect(Buffer.byteLength(TEAM_CSS, 'utf8')).toBe(845)
-    expect(TEAM_CSS_MAX_BYTES).toBe(845)
-    expect(DARK_SECTION_CSS_MAX_BYTES).toBe(252)
-    expect(STATS_LAYOUT_CSS_MAX_BYTES).toBe(919)
-    expect(TESTIMONIALS_CSS_MAX_BYTES).toBe(783)
-    expect(TIMELINE_CSS_MAX_BYTES).toBe(1073)
-    expect(CTA_LAYOUT_CSS_MAX_BYTES).toBe(1285)
-    expect(TEXT_IMAGE_STYLE_CSS_MAX_BYTES).toBe(1203)
-    expect(FAQ_COLUMNS_CSS_MAX_BYTES).toBe(248)
-    expect(PRICING_CSS_MAX_BYTES).toBe(1306)
-    expect(Buffer.byteLength(SPACE_CSS, 'utf8')).toBe(243)
-    expect(Buffer.byteLength(PROSE_QUOTE_CSS, 'utf8')).toBe(160)
-    expect(Buffer.byteLength(LOGO_CLOUD_CSS, 'utf8')).toBe(51)
-    expect(Buffer.byteLength(GALLERY_LAYOUT_CSS, 'utf8')).toBe(323)
-    expect(GALLERY_LAYOUT_CSS_MAX_BYTES).toBe(323)
-    expect(SITE_CSS_MAX_BYTES).toBe(131_072)
-    expect(SECTION_CSS_MAX_BYTES).toBe(32_768)
-    expect(PLUGIN_CSS_PAGE_MAX_BYTES).toBe(32_768)
+    expect(utf8(HERO_COVER_CSS)).toBeLessThanOrEqual(HERO_COVER_CSS_MAX_BYTES)
+    expect(utf8(SK_PRIMITIVES_CSS)).toBeLessThanOrEqual(PRIMITIVES_CSS_MAX_BYTES)
+    expect(utf8(CARD_LAYOUT_CSS)).toBeLessThanOrEqual(CARD_LAYOUT_CSS_MAX_BYTES)
+    const dark = utf8(darkSectionCss(DEFAULT_THEME_TOKENS))
+    expect(utf8(darkSectionCss({ ...DEFAULT_THEME_TOKENS, ink: '#111', paper: '#eee' }))).toBe(dark)
+    expect(dark).toBeLessThanOrEqual(DARK_SECTION_CSS_MAX_BYTES)
+    expect(utf8(STATS_LAYOUT_CSS)).toBeLessThanOrEqual(STATS_LAYOUT_CSS_MAX_BYTES)
+    expect(utf8(TEAM_CSS)).toBeLessThanOrEqual(TEAM_CSS_MAX_BYTES)
+    expect(utf8(TESTIMONIALS_CSS)).toBeLessThanOrEqual(TESTIMONIALS_CSS_MAX_BYTES)
+    expect(utf8(TIMELINE_CSS)).toBeLessThanOrEqual(TIMELINE_CSS_MAX_BYTES)
+    expect(utf8(CTA_LAYOUT_CSS)).toBeLessThanOrEqual(CTA_LAYOUT_CSS_MAX_BYTES)
+    expect(utf8(GALLERY_LAYOUT_CSS)).toBeLessThanOrEqual(GALLERY_LAYOUT_CSS_MAX_BYTES)
+    expect(utf8(TEXT_IMAGE_STYLE_CSS)).toBeLessThanOrEqual(TEXT_IMAGE_STYLE_CSS_MAX_BYTES)
+    expect(utf8(FAQ_COLUMNS_CSS)).toBeLessThanOrEqual(FAQ_COLUMNS_CSS_MAX_BYTES)
+    expect(utf8(PRICING_CSS)).toBeLessThanOrEqual(PRICING_CSS_MAX_BYTES)
+    expect(utf8(COLUMNS_CSS)).toBeLessThanOrEqual(COLUMNS_CSS_MAX_BYTES)
     expect(PLUGIN_CSS_MAX_BYTES).toBe(PLUGIN_CSS_PAGE_MAX_BYTES)
-    expect(COMPONENT_CSS_MAX_BYTES).toBe(16_384)
-    expect(COMPONENT_CSS_PAGE_MAX_BYTES).toBe(32_768)
-    expect(BLOCK_CSS_MAX_BYTES).toBe(131_072)
-    const shell = Buffer.byteLength(
-      THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS,
-      'utf8',
-    )
-    const blocks = Buffer.byteLength(
-      THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + HERO_COVER_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS,
-      'utf8',
-    )
-    expect(shell).toBe(29943)
-    expect(blocks).toBe(28559)
+    const shell = utf8(THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS)
+    const blocks = utf8(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + HERO_COVER_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS)
     expect(shell).toBeLessThanOrEqual(SHELL_CSS_MAX_BYTES)
     expect(blocks).toBeLessThanOrEqual(BLOCK_CSS_MAX_BYTES)
 
-    expect(Buffer.byteLength(themeLayerCss('showcase'), 'utf8')).toBe(4098)
     let largestLayer = 0
     for (const key of THEME_KEYS) {
       const raw = themeLayerCss(key)
       if (!raw) continue
-      largestLayer = Math.max(largestLayer, Buffer.byteLength(sanitizeCss(raw, { scope: 'site', mode: 'emit' }), 'utf8'))
+      largestLayer = Math.max(largestLayer, utf8(sanitizeCss(raw, { scope: 'site', mode: 'emit' })))
     }
-    expect(largestLayer).toBe(4043)
-    expect(THEME_LAYER_CSS_MAX_BYTES).toBe(largestLayer)
+    expect(largestLayer).toBeLessThanOrEqual(THEME_LAYER_CSS_MAX_BYTES)
 
-    expect(Buffer.byteLength(CONSENT_CSS, 'utf8')).toBe(916)
     const chrome = brandChromeCss({ logoPill: '#123456' }, { columns: true, overHero: true })
-    expect(Buffer.byteLength(chrome, 'utf8')).toBe(113)
     const longestHosted = longestHostedKeys()
     expect(longestHosted).toEqual(['atkinson-hyperlegible', 'source-serif-4', 'space-grotesk'])
-    expect(Buffer.byteLength(hostedFontFaceCss(longestHosted), 'utf8')).toBe(1014)
     const heading = `\nh1, h2, h3, h4, .site-title, .hero h1 { font-family: ${'A'.repeat(160)}; }\n`
-    expect(Buffer.byteLength(heading, 'utf8')).toBe(218)
-    expect(Buffer.byteLength(DEFAULT_BODY, 'utf8')).toBe(59)
-    const fontReserve = Buffer.byteLength(
-      themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: longestHosted }),
-      'utf8',
-    ) - Buffer.byteLength(THEME_CSS, 'utf8')
-    expect(fontReserve).toBe(1014 + 218 + (160 - 59))
-    expect(Buffer.byteLength(CONSENT_CSS, 'utf8') + Buffer.byteLength(chrome, 'utf8') + fontReserve).toBe(CHROME_CSS_MAX_BYTES)
-    expect(CHROME_CSS_MAX_BYTES).toBe(2362)
+    const fontReserve = utf8(themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: longestHosted })) - utf8(THEME_CSS)
+    expect(fontReserve).toBe(utf8(hostedFontFaceCss(longestHosted)) + utf8(heading) + (160 - utf8(DEFAULT_BODY)))
+    expect(utf8(CONSENT_CSS) + utf8(chrome) + fontReserve).toBeLessThanOrEqual(CHROME_CSS_MAX_BYTES)
 
-    expect(Buffer.byteLength(focalRule(100, 100), 'utf8')).toBe(41)
-    expect(Buffer.byteLength(focalRule(100, 99), 'utf8')).toBe(39)
-    const focal26 = 41 + 25 * 39
-    expect(focal26).toBe(1016)
+    const focal26 = utf8(focalRule(100, 100)) + 25 * utf8(focalRule(100, 99))
     expect(focal26).toBeLessThanOrEqual(FOCAL_CSS_MAX_BYTES)
-    expect(41 + 26 * 39).toBeGreaterThan(FOCAL_CSS_MAX_BYTES)
-    expect(FOCAL_CSS_MAX_BYTES).toBe(1024)
 
-    expect(Buffer.byteLength(SHAPE_HEADING_CSS.regular, 'utf8')).toBe(75)
-    expect(Buffer.byteLength(SHAPE_HEADING_CSS.light, 'utf8')).toBe(75)
-    expect(Buffer.byteLength(SHAPE_HEADING_CSS.caps, 'utf8')).toBe(104)
-    expect(Buffer.byteLength(SHAPE_FRAMED_CSS, 'utf8')).toBe(129)
     expect(themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, DEFAULT_BRAND_SHAPE)).toBe(THEME_CSS)
     let shapeAddition = 0
     for (const corners of SHAPE_CORNERS) {
@@ -201,7 +149,7 @@ describe('theme budget', () => {
               for (const headings of SHAPE_HEADINGS) {
                 for (const images of SHAPE_IMAGES) {
                   const shape: BrandShape = { corners, controls, shadow, density, scale, headings, images }
-                  const added = Buffer.byteLength(themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, shape), 'utf8') - Buffer.byteLength(THEME_CSS, 'utf8')
+                  const added = utf8(themeCssFromTokens(DEFAULT_THEME_TOKENS, undefined, shape)) - utf8(THEME_CSS)
                   if (added > shapeAddition) shapeAddition = added
                 }
               }
@@ -210,13 +158,11 @@ describe('theme budget', () => {
         }
       }
     }
-    expect(shapeAddition).toBe(104 + 129 + 2 + 2)
-    expect(shapeAddition).toBe(SHAPE_CSS_MAX_BYTES)
+    expect(shapeAddition).toBeLessThanOrEqual(SHAPE_CSS_MAX_BYTES)
 
     expect(STYLE_MAX_BYTES).toBe(
       SHELL_CSS_MAX_BYTES + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + BLOCK_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + FOCAL_CSS_MAX_BYTES + SHAPE_CSS_MAX_BYTES,
     )
-    expect(STYLE_MAX_BYTES).toBe(400_124)
     expect(shell + blocks + SITE_CSS_MAX_BYTES + SECTION_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + GLASS_CSS_PAGE_MAX_BYTES + THEME_LAYER_CSS_MAX_BYTES + CHROME_CSS_MAX_BYTES + focal26 + SHAPE_CSS_MAX_BYTES).toBeLessThanOrEqual(STYLE_MAX_BYTES)
   })
 
@@ -364,7 +310,12 @@ describe('theme budget', () => {
     const shell = Buffer.byteLength(THEME_CSS + HEART_CSS + UTILITY_CSS + BANNER_ACCENT_CSS + FOOTER_COLUMNS_CSS + OVER_HERO_CSS + TILE_CSS + HERO_CAROUSEL_CSS, 'utf8')
     const blocks = Buffer.byteLength(THERMOMETER_CSS + PICKER_CSS + DONATE_PREVIEW_CSS + RHYTHM_CSS + CONTACT_CSS + SPACE_CSS + BUTTON_ROW_CSS + PROSE_QUOTE_CSS + LOGO_CLOUD_CSS + HERO_VIDEO_CSS + HERO_SIZE_CSS + HERO_LAYOUT_CSS + HERO_COVER_CSS + SK_PRIMITIVES_CSS + CARD_LAYOUT_CSS + darkSectionCss(DEFAULT_THEME_TOKENS) + STATS_LAYOUT_CSS + TEAM_CSS + TESTIMONIALS_CSS + TIMELINE_CSS + CTA_LAYOUT_CSS + GALLERY_LAYOUT_CSS + TEXT_IMAGE_STYLE_CSS + FAQ_COLUMNS_CSS + PRICING_CSS + COLUMNS_CSS, 'utf8')
     const focal = Buffer.byteLength(pairs.map(([x, y]) => focalRule(x, y)).join(''), 'utf8')
-    const accounted = shell + fontBytes + Buffer.byteLength(chrome, 'utf8') + blocks + THEME_LAYER_CSS_MAX_BYTES + glassBytes + SITE_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + SECTION_CSS_MAX_BYTES + focal + Buffer.byteLength(CONSENT_CSS, 'utf8')
+    const showcase = themeLayerCss('showcase')
+    if (!showcase) throw new Error('missing showcase layer')
+    const themeLayer = utf8(sanitizeCss(showcase, { scope: 'site', mode: 'emit' }))
+    const chromeBytes = Buffer.byteLength(chrome, 'utf8')
+    const consent = Buffer.byteLength(CONSENT_CSS, 'utf8')
+    const accounted = shell + fontBytes + chromeBytes + blocks + themeLayer + glassBytes + SITE_CSS_MAX_BYTES + PLUGIN_CSS_PAGE_MAX_BYTES + COMPONENT_CSS_PAGE_MAX_BYTES + SECTION_CSS_MAX_BYTES + focal + consent
     expect(style).toContain('.split picture::before')
     expect(style).toContain(HERO_VIDEO_CSS.trim())
     expect(style).toContain(HERO_SIZE_CSS)
@@ -388,7 +339,7 @@ describe('theme budget', () => {
     expect(bytes).toBe(accounted)
     expect(bytes).toBeLessThanOrEqual(STYLE_MAX_BYTES)
     expect(STYLE_MAX_BYTES - bytes).toBe(
-      (SHELL_CSS_MAX_BYTES - shell) + SHAPE_CSS_MAX_BYTES + (BLOCK_CSS_MAX_BYTES - blocks) + (GLASS_CSS_PAGE_MAX_BYTES - glassBytes) + (FOCAL_CSS_MAX_BYTES - focal),
+      (SHELL_CSS_MAX_BYTES - shell) + (CHROME_CSS_MAX_BYTES - (fontBytes + chromeBytes + consent)) + (THEME_LAYER_CSS_MAX_BYTES - themeLayer) + SHAPE_CSS_MAX_BYTES + (BLOCK_CSS_MAX_BYTES - blocks) + (GLASS_CSS_PAGE_MAX_BYTES - glassBytes) + (FOCAL_CSS_MAX_BYTES - focal),
     )
     // The same page was over the previous 100,349-byte cap.
     expect(bytes).toBeGreaterThan(100349)

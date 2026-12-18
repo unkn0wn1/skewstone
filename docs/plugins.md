@@ -67,7 +67,7 @@ Computed fields are a closed set: `percent`, `svg-scale`, `money`, `add`, `subtr
 
 ## CSS
 
-Plugin CSS is checked by the same sanitiser as site CSS. No `@import`, no `url(` except a site media path or a small data image, no `expression`, no `javascript:`. Class and element selectors are scoped to the block when the page is drawn. The page keeps a 32,768 byte reserve for plugin CSS, so one plugin CSS file stays 32,768 bytes: a larger sheet would pass the archive and then fail when the page is drawn. See [11-theming.md](11-theming.md).
+Plugin CSS is checked by the same sanitiser as site CSS. No `@import`, no `url(` except a site media path or a small data image, no `expression`, no `javascript:`. Class and element selectors are scoped to the block when the page is drawn. The page keeps a `PLUGIN_CSS_PAGE_MAX_BYTES` reserve for plugin CSS, so one plugin CSS file stays `PLUGIN_CSS_MAX_BYTES` (`shared/budgets.ts`): a larger sheet would pass the archive and then fail when the page is drawn. See [11-theming.md](11-theming.md).
 
 A package may have 32 blocks and 128 files. The archive stays 1 MiB gzip and 2 MiB inflated. One file stays 256 KiB, except the tighter caps on `plugin.json`, templates and CSS. The agent install tool still accepts at most 32 text files and 512 KiB.
 

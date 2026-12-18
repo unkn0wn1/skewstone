@@ -104,7 +104,7 @@ Per-op inverses, in `applyOps`:
 
 `list_components` is registered in `server/services/agent/operations.ts`. Its summary lists `ratio`, `gap`, `stack`, `columns` and `background`. It does not inline the schema of every child type. The `ai` guide says children are added with `add_component` and `column`.
 
-No new static guide and no new recipe. The guide text rides `list_components`, which is a tool result. The 128k load (`AGENT_LOAD_BUDGET_TOKENS` in `shared/agent/context-budget.ts`) is untouched. `get_page` and `list_components` stay outside that load. The agent never receives a second copy of a child.
+No new static guide and no new recipe. The guide text rides `list_components`, which is a tool result. The static load (`AGENT_LOAD_BUDGET_TOKENS` in `shared/budgets.ts`) is untouched. `get_page` and `list_components` stay outside that load. The agent never receives a second copy of a child.
 
 `diffPages` (`shared/diff.ts`) reports a child as added, removed, changed or moved, not as a changed `columns` prop on the parent. A move between columns carries the column indexes. `emitComponentCss` and the glass tint walk (`server/services/render.ts`) include nested types, or a Team inside a column would publish without its CSS.
 

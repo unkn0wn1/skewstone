@@ -176,7 +176,7 @@ curl -s -X POST https://builder.example.org/agent/v1/edits/remove-link -H "Autho
 
 ### Tool groups
 
-To keep a model's context small, MCP `tools/list` is the core discovery set: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool`. A task then calls `list_ops` for names, `describe_op` for one schema, or `load_tools` for at most 8 names it is about to call. Counts are at 3 characters a token, in `shared/agent/context-budget.ts`, and the measured sizes are in the table below. The names below are labels on this reference and on `list_ops` (`group`). They are not registered at connect time. No client config in [how-to/connect-mcp.md](how-to/connect-mcp.md), [tutorials/first-page-with-mcp.md](tutorials/first-page-with-mcp.md) or the docs site puts a `tools` query on the address:
+To keep a model's context small, MCP `tools/list` is the core discovery set: `get_site`, `list_ops`, `describe_op`, plus `load_tools` and `call_tool`. A task then calls `list_ops` for names, `describe_op` for one schema, or `load_tools` for at most 8 names it is about to call. Counts use `CHARS_PER_TOKEN` in `shared/budgets.ts`. The budgets are in [How much an AI has to load](#how-much-an-ai-has-to-load). The names below are labels on this reference and on `list_ops` (`group`). They are not registered at connect time. No client config in [how-to/connect-mcp.md](how-to/connect-mcp.md), [tutorials/first-page-with-mcp.md](tutorials/first-page-with-mcp.md) or the docs site puts a `tools` query on the address:
 
 | Group | What it has |
 | --- | --- |
@@ -297,22 +297,22 @@ Per-token limits can be changed when the token is made or edited. When a limit i
 
 ### How much an AI has to load
 
-We design for models with at least 256k tokens of context, and keep everything a normal connection loads inside 128k tokens, so the other half is free for the conversation. That is the server instructions, the default tools/list, one `load_tools` reply (at most 8 schemas), the guides and recipes, the token's rules, behaviours and site voice. The assistant personality (`soul.md`) is not part of this load. The split lives in `shared/agent/context-budget.ts` and `tests/agent-mcp.test.ts` checks the real text against it. Characters are counted at 3 a token, which overcounts English and is about right for JSON.
+We design for models with at least `MIN_CONTEXT_TOKENS` of context, and keep everything a normal connection loads inside `AGENT_LOAD_BUDGET_TOKENS`, so the other half is free for the conversation. That is the server instructions, the default tools/list, one `load_tools` reply (at most 8 schemas), the guides and recipes, the token's rules, behaviours and site voice. The assistant personality (`soul.md`) is not part of this load. The split lives in `shared/budgets.ts` and `tests/agent-mcp.test.ts` checks the real text against it. `CHARS_PER_TOKEN` turns a token budget into characters. It overcounts English and is about right for JSON.
 
-| Item | Budget (tokens) | Today |
-| --- | --- | --- |
-| Server instructions | 2,000 | capped in `tests/agent-mcp.test.ts` |
-| Default tools/list (core discovery) | 8,000 | capped in `tests/agent-mcp.test.ts` |
-| On-demand working set (largest `load_tools` reply, 8 schemas) | 18,000 | capped in `tests/agent-mcp.test.ts` |
-| Guides and recipes | 18,000 | capped in `tests/agent-mcp.test.ts` |
-| Rules (`get_site` with a token's rules) | 10,000 | rules are refused on save above 18,000 characters. The check uses the short unset site voice |
-| Behaviours | 8,000 | not built; reserved |
-| Site voice | 541 | at most 1,621 characters (1,500 of house style plus the framing line) |
-| Headroom | 63,459 | unallocated. The old 13,000-token personality line moved here, less site voice |
+| Item | Constant in `shared/budgets.ts` |
+| --- | --- |
+| Server instructions | `AGENT_BUDGET_TOKENS.serverInstructions` |
+| Default tools/list (core discovery) | `AGENT_BUDGET_TOKENS.defaultToolList` |
+| On-demand working set (largest `load_tools` reply, 8 schemas) | `AGENT_BUDGET_TOKENS.workingSet` |
+| Guides and recipes | `AGENT_BUDGET_TOKENS.guides` |
+| Rules (`get_site` with a token's rules) | `AGENT_BUDGET_TOKENS.rules`. Saved rules are refused above `AGENT_RULES_MAX_CHARS`. The check uses the short unset site voice |
+| Behaviours | `AGENT_BUDGET_TOKENS.behaviours`. Not built; reserved |
+| Site voice | `AGENT_BUDGET_TOKENS.siteVoice`. The house style itself is `SITE_VOICE_MAX_CHARS`, before the framing line |
+| Headroom | `AGENT_BUDGET_TOKENS.headroom`. Unallocated, so one line can grow |
 
 A `?tools=` query is not in the table. Any value is refused, including `all` and a group name (`content`, `site_admin`, `design`, `plugins`, `site_ops`). Claude Code, Cursor, ChatGPT, claude.ai and Grok connect with no query ([how-to/connect-mcp.md](how-to/connect-mcp.md)). Those clients can only call tools from `tools/list`, and `call_tool` is in that list. `list_ops` still takes an optional `group` to filter the name index. That filter is not connect-time registration.
 
-Some clients cut text shorter than this. Claude Code keeps 2,048 characters of each tool description and of the server instructions, and Codex keeps about 1,000 bytes of a tool description for plugin-installed servers. So every tool description stays within 2,048 characters, its first line (what the tool is and does) within 1,000 bytes, and the server instructions open with a short ESSENTIALS block that stands alone within 2,048 characters. The full instructions are also the resource `sitebuilder://guide/instructions`.
+Some clients cut text shorter than this. Claude Code keeps `TOOL_DESCRIPTION_MAX_CHARS` of each tool description and of the server instructions, and Codex keeps about `TOOL_SUMMARY_MAX_BYTES` of a tool description for plugin-installed servers. So every tool description stays within `TOOL_DESCRIPTION_MAX_CHARS`, its first line (what the tool is and does) within `TOOL_SUMMARY_MAX_BYTES`, and the server instructions open with a short ESSENTIALS block that stands alone within `SERVER_INSTRUCTIONS_ESSENTIALS_MAX_CHARS`. The full instructions are also the resource `sitebuilder://guide/instructions`. The constants are in `shared/budgets.ts`.
 
 ## How text and links are found
 

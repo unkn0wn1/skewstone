@@ -57,7 +57,7 @@ Decided by Spencer (2 Dec 2026, 18:34 BKK). This updates the previous evening am
 
 ## Update (2026-12-17): author CSS caps
 
-The Decision's 8 KB section cap and 32 KB site cap are the sizes from 22 November 2026. The live caps, counted as UTF-8 in `shared/css/limits.ts`, are 32,768 bytes for one section (`SECTION_CSS_MAX_BYTES`) and 131,072 bytes for site `customCss` (`SITE_CSS_MAX_BYTES`). One section type is 16,384 bytes, and a page may carry 32,768 of that. One plugin CSS file and the page's plugin CSS are each 32,768 bytes. The published style block is the sum of the named allowances, 400,124 bytes (`STYLE_MAX_BYTES`). The sanitiser and the save checks use these constants.
+The Decision's 8 KB section cap and 32 KB site cap are the sizes from 22 November 2026. The live caps are the constants in `shared/budgets.ts` (`SECTION_CSS_MAX_BYTES`, `SITE_CSS_MAX_BYTES`, `COMPONENT_CSS_MAX_BYTES`, `COMPONENT_CSS_PAGE_MAX_BYTES`, `PLUGIN_CSS_MAX_BYTES`, `PLUGIN_CSS_PAGE_MAX_BYTES`, `STYLE_MAX_BYTES`). [17-testing-and-budgets.md](../17-testing-and-budgets.md) names each one. The sanitiser and the save checks use these constants.
 
 ## Amendment, 18 December 2026: section CSS is a designer right
 
