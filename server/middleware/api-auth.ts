@@ -7,7 +7,7 @@ import { dropMirroredSession, getSessionUser, sessionInstall, touchMirroredSessi
 import { currentSandbox } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
 import { AppError } from '../services/errors'
-import { installSessionIdentity } from '../services/multisite/install-sessions'
+import { installSessionDetail } from '../services/multisite/install-sessions'
 import { principalOnSite, resolveActor } from '../services/multisite/principal'
 import { ensurePerson } from '../services/multisite/sites'
 import { useMultisite } from '../services/multisite/state'
@@ -70,11 +70,13 @@ function attachActor(event: H3Event, token: string, hidden?: () => ReturnType<Ap
     if (actor) event.context.actor = actor
     return
   }
-  const identity = installSessionIdentity(install, token)
-  if (!identity) {
+  const detail = installSessionDetail(install, token)
+  if (!detail) {
     dropMirroredSession(ctx, token)
     return hidden?.()
   }
+  const identity = detail.identity
+  event.context.sessionLastSiteId = detail.lastSiteId
   touchMirroredSession(ctx, token)
   if (!ms) {
     const actor = resolveActor(ctx, { id: identity.id })

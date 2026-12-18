@@ -1,6 +1,5 @@
-// Multisite stage 6 (ADR 0021 "one login"): with SITEBUILDER_MULTISITE=1 sign-in checks install.db identities and the
-// session lives in install.db, so one cookie works on every site the person belongs to. The cookie value is a random
-// token; only its sha256 is stored, as in the single-site path.
+// One sign-in for the install. The session lives in install.db, so one cookie works on every site the person belongs
+// to. The cookie value is a random token; only its sha256 is stored. last_site_id is the site this session last opened.
 import { randomBytes } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { SESSION_IDLE_MS, SESSION_MAX_MS, sha256, verifyPassword } from '../auth'
@@ -33,12 +32,14 @@ export function createInstallSession(install: Database.Database, identityId: str
   return { token, expiresAt }
 }
 
-/** The identity behind a session cookie, or null. Expired and idle sessions are deleted. */
-export function installSessionIdentity(install: Database.Database, token: string | undefined, now = new Date()): InstallIdentity | null {
+export interface InstallSessionDetail { identity: InstallIdentity; lastSiteId: string | null }
+
+/** The identity and last opened site behind a session cookie, or null. Expired and idle sessions are deleted. */
+export function installSessionDetail(install: Database.Database, token: string | undefined, now = new Date()): InstallSessionDetail | null {
   if (!token) return null
   const id = sha256(token)
-  const s = install.prepare('SELECT identity_id, last_seen_at, expires_at FROM sessions WHERE id = ?').get(id) as
-    | { identity_id: string; last_seen_at: string; expires_at: string }
+  const s = install.prepare('SELECT identity_id, last_seen_at, expires_at, last_site_id FROM sessions WHERE id = ?').get(id) as
+    | { identity_id: string; last_seen_at: string; expires_at: string; last_site_id: string | null }
     | undefined
   if (!s) return null
   const t = now.getTime()
@@ -49,7 +50,17 @@ export function installSessionIdentity(install: Database.Database, token: string
   const identity = row(install, 'id = ?', s.identity_id)
   if (!identity || identity.status !== 'active') return null
   if (t - Date.parse(s.last_seen_at) > 5 * 60_000) install.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(now.toISOString(), id)
-  return identity
+  return { identity, lastSiteId: s.last_site_id }
+}
+
+/** The identity behind a session cookie, or null. Expired and idle sessions are deleted. */
+export function installSessionIdentity(install: Database.Database, token: string | undefined, now = new Date()): InstallIdentity | null {
+  return installSessionDetail(install, token, now)?.identity ?? null
+}
+
+/** Remember which site this session opened. No-op when the row is missing or already points there. */
+export function rememberLastSite(install: Database.Database, token: string, siteId: string): void {
+  install.prepare('UPDATE sessions SET last_site_id = ? WHERE id = ? AND last_site_id IS NOT ?').run(siteId, sha256(token), siteId)
 }
 
 export function revokeInstallSession(install: Database.Database, token: string): void {

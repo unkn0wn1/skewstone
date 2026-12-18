@@ -51,7 +51,7 @@ export default defineNitroPlugin(async () => {
   }
   // After the sync, so token owners are identities when the site file's tokens move into install.db (ADR 0031).
   linkInstall(handle.db, install)
-  // Multisite stage 6: several sites, one sign-in. Off unless SITEBUILDER_MULTISITE=1.
+  // The pool starts once a site exists. SITEBUILDER_MULTISITE is ignored.
   if (multisiteEnabled() && path !== ':memory:') {
     const siteId = legacySiteId(handle.db)
     if (siteId) {
@@ -66,9 +66,7 @@ export default defineNitroPlugin(async () => {
       })
       setMultisite({ install, pool, dataRoot, legacySiteId: siteId, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
       setSessionsRevokedListener((userId) => revokeInstallSessionsFor(install, userId))
-      console.info(JSON.stringify({ level: 'info', msg: 'multisite on (stage 6): sessions in install.db, sites under /s/<slug>', dataRoot }))
-    } else {
-      console.error(JSON.stringify({ level: 'error', msg: 'SITEBUILDER_MULTISITE is set but there is no site yet; multisite stays off until setup' }))
+      console.info(JSON.stringify({ level: 'info', msg: 'site pool on: short addresses follow the session, sites under /s/<slug>', dataRoot }))
     }
   }
 })

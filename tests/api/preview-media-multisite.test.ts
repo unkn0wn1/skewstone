@@ -54,7 +54,8 @@ beforeAll(async () => {
   const sites = await m.op.get('/sites')
   firstSlug = sites.body.sites.map((s: { slug: string }) => s.slug).find((s: string) => s !== 'harbour')!
   harbour = await upload(m.op, '/s/harbour', '#c33')
-  first = await upload(m.op, '', '#36c')
+  // Name the first site. A short address would be Harbour, the site this session just opened.
+  first = await upload(m.op, `/s/${firstSlug}`, '#36c')
   const invited = await inviteToHarbour(m, 'harbour-editor@example.org', 'designer')
   expect((await acceptInvite(m, invited.token)).status).toBe(200)
   harbourEditor = new Client(m.server.baseUrl)
@@ -103,7 +104,8 @@ describe('preview media on a second site', () => {
   it('hides a site\'s preview media from someone with no role there', async () => {
     expect((await harbourEditor.get(`/s/harbour/preview/media/${harbour.name}`)).status).toBe(200)
     expect((await harbourEditor.get(`/s/${firstSlug}/preview/media/${first.name}`)).status).toBe(404)
-    expect((await harbourEditor.get(`/preview/media/${first.name}`)).status).toBe(401)
+    // The short address is Harbour, the only site they can open, so the first site's file is not there.
+    expect((await harbourEditor.get(`/preview/media/${first.name}`)).status).toBe(404)
   })
 
   it('needs a session, and keeps the filename checks', async () => {

@@ -1,5 +1,5 @@
-// Multisite stage 6 (ADR 0025): process-wide multisite wiring, set once at start-up when SITEBUILDER_MULTISITE=1.
-// Null on a single-site install, so every multisite path is skipped there.
+// Process-wide multisite wiring, set once at start-up when a site exists. Null before setup, and in demo mode
+// outside a sandbox. SITEBUILDER_MULTISITE is ignored.
 import type Database from 'better-sqlite3'
 import type { SitePool } from '../site-pool'
 import { currentSandbox } from '../demo-sandbox'

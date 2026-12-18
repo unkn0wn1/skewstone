@@ -2,12 +2,19 @@
 import { currentSiteSlug } from './site-scope'
 
 /**
- * The MCP address for the site the builder is showing: /agent/s/<slug>/mcp. Site #1 has no slug in its builder URL, so
- * on a multisite install its slug comes from the site list (`legacySlug`); a single-site install keeps /agent/mcp.
+ * The MCP address the builder shows. One site keeps /agent/mcp. Several sites name the site in the page, or the
+ * first site when the page has no slug (`slugWhenPlain`). /agent/s/<slug>/mcp is the address to give a connector.
  */
-export function mcpUrl(origin: string, pathname: string, legacySlug: string | null = null): string {
-  const slug = currentSiteSlug(pathname) ?? legacySlug
+export function mcpUrl(origin: string, pathname: string, slugWhenPlain: string | null = null): string {
+  const slug = currentSiteSlug(pathname) ?? slugWhenPlain
   return `${origin}${slug ? `/agent/s/${slug}/mcp` : '/agent/mcp'}`
+}
+
+/** The slug to pass as `slugWhenPlain`: none on one site. Several sites use the page's last site, else the first site. */
+export function snippetSiteSlug(pathname: string, sites: { slug: string; legacy: boolean }[], alias: string | null = null): string | null {
+  if (currentSiteSlug(pathname) || sites.length < 2) return null
+  if (alias && sites.some((s) => s.slug === alias)) return alias
+  return sites.find((s) => s.legacy)?.slug ?? sites[0]?.slug ?? null
 }
 
 /** One line for Claude Code. The secret is only ever in memory and on screen, once. */

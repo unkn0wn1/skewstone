@@ -1,0 +1,1 @@
+- **Short addresses follow the site you last opened.** An install with one site keeps `/pages`, `/api/v1` and `/agent/mcp`. With several sites, a signed-in browser returns to the last site it opened, and a connector token for one site can still use `/agent/mcp`. A token for several sites is told to use `/agent/s/<slug>/mcp`. The `SITEBUILDER_MULTISITE` setting is ignored.

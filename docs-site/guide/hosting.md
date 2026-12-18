@@ -68,4 +68,4 @@ Node with systemd and no Docker is not supported. Use Compose.
 
 ## Several sites
 
-Multisite is off until `SITEBUILDER_MULTISITE=1`. Built-in addresses such as `<slug>.example.org` need `SITEBUILDER_SITES_ROOT_DOMAIN`. See [Several sites](/guide/multisite). The operator checklist is `docs/how-to/multisite-go-live.md` in the repository.
+The site pool starts once a site exists. `SITEBUILDER_MULTISITE` is ignored. Built-in addresses such as `<slug>.example.org` need `SITEBUILDER_SITES_ROOT_DOMAIN`. See [Several sites](/guide/multisite). The operator checklist is `docs/how-to/multisite-go-live.md` in the repository.

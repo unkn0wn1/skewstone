@@ -2,6 +2,7 @@
 // Create a site (multisite, platform operators only). The API is POST /api/v1/sites, the create_site operation.
 import SettingsNav from '../../components/settings/SettingsNav.vue'
 import NewSiteForm from '../../components/sites/NewSiteForm.vue'
+import { siteHomePath } from '../../utils/site-switcher'
 
 definePageMeta({ layout: 'builder' })
 const { sites, load } = useSession()
@@ -22,8 +23,8 @@ const capabilities = useCapabilities()
       <NewSiteForm @created="load()" />
       <h2 class="m-0 mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Your sites</h2>
       <ul class="m-0 list-none space-y-1 p-0 text-sm">
-        <li v-for="s in sites" :key="s.id"><a :href="s.legacy ? '/pages' : `/s/${s.slug}/pages`">{{ s.name }}</a> <code class="text-xs text-gray-500">{{ s.slug }}</code></li>
-        <li v-if="!sites.length" class="text-gray-500">Multisite is not switched on for this builder.</li>
+        <li v-for="s in sites" :key="s.id"><a :href="siteHomePath(sites.length, s)">{{ s.name }}</a> <code class="text-xs text-gray-500">{{ s.slug }}</code></li>
+        <li v-if="!sites.length" class="text-gray-500">No sites yet.</li>
       </ul>
     </template>
   </div>

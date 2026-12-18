@@ -373,11 +373,6 @@
       "count": 1
     }
   },
-  "server/middleware/00.agent-aliases.ts": {
-    "boundaries/element-types": {
-      "count": 2
-    }
-  },
   "server/middleware/00.demo-locks.ts": {
     "boundaries/element-types": {
       "count": 2

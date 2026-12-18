@@ -59,7 +59,8 @@ describe('one sign-in for every site', () => {
     const c = await signedIn()
     const me = await c.get('/auth/me')
     expect(me.status).toBe(200)
-    expect(me.body.user).toMatchObject({ id, email: EMAIL, role: 'none', isOperator: false })
+    // The short address is their landing site (canal), not the first site, which they cannot open.
+    expect(me.body.user).toMatchObject({ id, email: EMAIL, role: 'publisher', isOperator: false })
     expect(me.body.sites.map((s: { slug: string; role: string }) => [s.slug, s.role])).toEqual([['canal', 'publisher'], ['harbour', 'designer']])
     const sites = await c.get('/sites')
     expect(sites.status).toBe(200)
@@ -84,10 +85,10 @@ describe('one sign-in for every site', () => {
 
   it('still refuses them the first site and a site they do not belong to', async () => {
     const c = await signedIn()
-    // The first site: no actor, so a signed-out answer. Their session reads (/auth/me, /sites) are the only exception.
-    expect([401, 403]).toContain((await c.get('/users')).status)
-    expect([401, 403]).toContain((await c.get('/pages')).status)
-    // Another site they are not a member of is hidden, as if it did not exist.
+    const first = ((await m.op.get('/sites')).body.sites as { slug: string; legacy: boolean }[]).find((s) => s.legacy)!.slug
+    // The short address is the landing site they can open. The first site, named in the address, stays hidden.
+    expect((await c.get('/pages')).status).toBe(200)
+    expect((await c.get(`/s/${first}/pages`)).status).toBe(404)
     expect((await c.get('/s/depot/users')).status).toBe(404)
     expect((await c.get('/s/depot/pages')).status).toBe(404)
   })

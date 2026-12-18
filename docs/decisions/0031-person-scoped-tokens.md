@@ -37,8 +37,8 @@ The site file keeps a stub row in its own `agent_tokens` for each token used the
 
 | Door | Site |
 | --- | --- |
-| `/agent/mcp`, `/agent/v1/…` | the only site, with multisite off. With multisite on, a 410 naming `/agent/s/<slug>/…` for site #1 (ADR 0021 phase 7) |
-| `/agent/s/<slug>/mcp`, `/agent/s/<slug>/v1/…` | that site (multisite on) |
+| `/agent/mcp`, `/agent/v1/…` | the only site. With several sites: a token whose `site_ids` lists exactly one site uses that site. A token for several sites, or no token, is a 410 naming `/agent/s/<slug>/mcp`. A browser session uses the last site it opened. |
+| `/agent/s/<slug>/mcp`, `/agent/s/<slug>/v1/…` | that site. This is the address to give a connector. |
 
 This is the same rule the builder uses (`/api/v1/s/<slug>/…`), and the same router already does it (`server/services/multisite/route.ts`). An unknown slug is a 404 before sign-in. A request with no token or a wrong one gets 401 on a site that exists, so the 403s below tell a signed-in person nothing a stranger could not already learn.
 

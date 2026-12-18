@@ -1,14 +1,13 @@
 <script setup lang="ts">
 // AI access for one person: their tokens (metadata only), issue, regenerate and revoke. A token acts as the person,
 // with their role on this site. The secret shows once, with the MCP setup line.
-import { claudeSnippet, mcpUrl } from '../../utils/ai-access'
+import { claudeSnippet, mcpUrl, snippetSiteSlug } from '../../utils/ai-access'
 import type { AiAccessToken } from '../../composables/useAiAccess'
 
 const props = defineProps<{ userId: string; userName: string }>()
 const { tokens, secret, error, busy, issue, load, regenerate: regenerateToken, revoke: revokeToken } = useAiAccess(() => props.userId)
-const { sites } = useSession()
-const legacySlug = computed(() => sites.value.find((s) => s.legacy)?.slug ?? null)
-const url = computed(() => (import.meta.client ? mcpUrl(window.location.origin, window.location.pathname, legacySlug.value) : ''))
+const { sites, alias } = useSession()
+const url = computed(() => (import.meta.client ? mcpUrl(window.location.origin, window.location.pathname, snippetSiteSlug(window.location.pathname, sites.value, alias.value)) : ''))
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never')
 
 const regenerate = (t: AiAccessToken) => confirm(`Make a new secret for "${t.name}"? The old one stops working at once.`) && regenerateToken(t)

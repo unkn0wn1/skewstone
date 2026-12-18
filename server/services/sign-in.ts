@@ -53,6 +53,8 @@ export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPer
     const { token, expiresAt } = createSession(ctx, person.id)
     setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
     install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action) VALUES (?, ?, ?, 'auth.login')`).run(ctx.now().toISOString(), person.id, ctx.siteId)
+    // The site's own audit log is what Settings shows. A person with no role on this site is recorded only on the install.
+    if (actor) audit(ctx, actor, 'auth.login')
     return { user: { id: person.id, name: person.name, email: person.email, role: actor?.role ?? 'none', isOperator: actor?.isOperator ?? false } }
   }
   if (install) {

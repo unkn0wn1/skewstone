@@ -4,17 +4,31 @@
 import type { H3Event } from 'h3'
 import { getRequestHeader } from 'h3'
 import { siteBySlug } from '../site-pool'
-import { useMultisite } from './state'
+import { installSessionDetail, rememberLastSite } from './install-sessions'
+import { principalOnSite } from './principal'
+import { useMultisite, type Multisite } from './state'
 
 const SITE_ROUTE = /^\/(api\/v1|agent)\/s\/([a-z0-9-]{1,48})(\/[^?]*)?(\?.*)?$/
-const BUILDER_SITE_PAGE = /^\/s\/[a-z0-9-]{1,48}(\/|\?|$)/
+const BUILDER_SITE_PAGE = /^\/s\/([a-z0-9-]{1,48})(\/|\?|$)/
 
 function rewrite(event: H3Event, path: string): void {
   ;(event as unknown as { _path: string })._path = path
   event.node.req.url = path
 }
 
-export function routeSiteRequest(event: H3Event): void {
+/** Opening a site by its address remembers it on this session. A token is not a session, and a preview link is not an open. */
+function remember(ms: Multisite, siteId: string, sessionToken: string | null): void {
+  if (!sessionToken) return
+  try {
+    const detail = installSessionDetail(ms.install, sessionToken)
+    if (!detail || !principalOnSite(ms.install, detail.identity.id, siteId)) return
+    rememberLastSite(ms.install, sessionToken, siteId)
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', msg: 'could not remember the last site', error: err instanceof Error ? err.message : String(err) }))
+  }
+}
+
+export function routeSiteRequest(event: H3Event, sessionToken: string | null = null): void {
   const ms = useMultisite()
   if (!ms) return
   const path = event.node.req.url ?? '/'
@@ -27,10 +41,16 @@ export function routeSiteRequest(event: H3Event): void {
     }
     event.context.site = ms.pool.get(site)
     event.context.siteRoute = { slug: site.slug, siteId: site.id }
+    remember(ms, site.id, sessionToken)
     rewrite(event, `/${m[1]}${m[3] ?? ''}${m[4] ?? ''}`)
     return
   }
   // The builder page for another site is the same single-page app. Preview links share the /s/ prefix but only on
   // the preview host, which nginx marks; there the preview route answers as before.
-  if (BUILDER_SITE_PAGE.test(path) && getRequestHeader(event, 'x-skewstone-surface') !== 'preview') rewrite(event, '/pages')
+  const page = BUILDER_SITE_PAGE.exec(path)
+  if (page && getRequestHeader(event, 'x-skewstone-surface') !== 'preview') {
+    const site = siteBySlug(ms.install, page[1]!)
+    if (site) remember(ms, site.id, sessionToken)
+    rewrite(event, '/pages')
+  }
 }

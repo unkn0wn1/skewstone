@@ -92,14 +92,15 @@ describe('whole-install demo sandboxes', () => {
     expect(existsSync(join(a.sandbox.root, 'sites'))).toBe(true)
   })
 
-  it('a golden without install.db gives a single-site sandbox, which gets its own install.db', () => {
+  it('a golden without install.db still comes back as a multisite install once the legacy site is copied', () => {
     const { root } = multisiteGolden()
     rmSync(join(root, 'golden', 'install.db'))
     writeGoldenChecksum(join(root, 'golden'))
     const minted = openOrMint(null)
     if (!minted.ok) throw new Error('demo full')
-    expect(ensureSandboxMultisite(minted.sandbox)).toBeNull()
+    const ms = ensureSandboxMultisite(minted.sandbox)
+    expect(ms?.legacySiteId).toBe(minted.sandbox.siteId)
     expect(existsSync(join(minted.sandbox.root, 'install.db'))).toBe(true)
-    expect(runInSandbox(minted.sandbox, () => useMultisite())).toBeNull()
+    expect(runInSandbox(minted.sandbox, () => useMultisite()?.legacySiteId)).toBe(minted.sandbox.siteId)
   })
 })

@@ -9,12 +9,11 @@ import type { Multisite } from './multisite/state'
 import { SitePool } from './site-pool'
 import { SiteRuntime } from './site-runtime'
 
-/** Open (once) the install a sandbox carries. Returns null for a single-site sandbox. */
+/** Open (once) the install a sandbox carries. Returns null only when install.db has no site. A legacy-only sandbox is still a multisite install, so demo sign-in has a session to write. */
 export function ensureSandboxMultisite(sandbox: Sandbox): Multisite | null {
   if (sandbox.multisite !== undefined) return sandbox.multisite
-  // Every sandbox has an install.db; only one copied from a multisite golden holds sites beyond site #1.
   const install = sandbox.install
-  if (!install.prepare("SELECT 1 FROM sites WHERE storage_ref <> 'legacy' LIMIT 1").get()) return (sandbox.multisite = null)
+  if (!install.prepare('SELECT 1 FROM sites LIMIT 1').get()) return (sandbox.multisite = null)
   const legacy = new SiteRuntime(sandbox.siteId, { db: sandbox.dbPath, media: sandbox.mediaPath, root: sandbox.sitePath }, sandbox.handle, createDefaultRegistry())
   const pool = new SitePool({
     cap: 4,

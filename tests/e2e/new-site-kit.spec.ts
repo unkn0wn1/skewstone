@@ -30,9 +30,13 @@ test('New site offers a kit', async ({ page }) => {
   await lumenvale.getByRole('radio').check()
   await page.getByRole('checkbox', { name: 'Include the starter pages' }).uncheck()
   await page.getByLabel('Site name').fill('Harbour Trust')
-  const posted = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith('/sites'))
+  // Answer the create call here so the shared server does not gain a site.
+  await page.route('**/api/v1/sites', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const body = route.request().postDataJSON() as { name: string; kit: string; content: boolean }
+    expect(body).toMatchObject({ name: 'Harbour Trust', kit: 'lumenvale', content: false })
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ siteId: 'site_e2e', slug: 'harbour-trust' }) })
+  })
   await page.getByRole('button', { name: 'Create site' }).click()
-  const body = (await posted).postDataJSON() as { name: string; kit: string; content: boolean }
-  expect(body).toMatchObject({ name: 'Harbour Trust', kit: 'lumenvale', content: false })
-  await expect(page.getByTestId('create-site-error')).toContainText('Multisite is not switched on')
+  await expect(page.getByTestId('site-created')).toContainText('Site created')
 })

@@ -31,26 +31,32 @@ export function useSession() {
   const capabilities = useState<Capabilities>('session-capabilities', () => [])
   const loaded = useState('session-loaded', () => false)
   const landing = useState<string | null>('session-landing', () => null)
+  // The site a short address opens for this session (last site, else landing).
+  const alias = useState<string | null>('session-alias', () => null)
   // Set by the server when the person is signed in but on no site yet.
   const noSitesMessage = useState<string | null>('session-no-sites', () => null)
 
-  /** Where a signed-in person starts: the landing site the server chose (this domain's site, else their first). Site #1 is plain /pages. */
+  /** Where a signed-in person starts. One site, or the first site, is /pages. Any other site is /s/<slug>/pages. */
   function homePath(): string {
     if (noSitesMessage.value) return '/no-sites'
-    const start = sites.value.find((s) => s.slug === landing.value)
+    if (sites.value.length < 2) return '/pages'
+    const start = sites.value.find((s) => s.slug === (alias.value ?? landing.value))
     return !start || start.legacy ? '/pages' : `/s/${start.slug}/pages`
   }
 
   async function load() {
     try {
-      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null; noSitesMessage?: string | null; capabilities: Capabilities }>('/auth/me')
+      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null; alias?: string | null; noSitesMessage?: string | null; capabilities: Capabilities }>('/auth/me')
       user.value = data.user
       site.value = data.site
       sites.value = data.sites ?? []
       capabilities.value = data.capabilities
       landing.value = data.landing ?? null
+      alias.value = data.alias ?? null
       noSitesMessage.value = data.noSitesMessage ?? null
-      setDefaultSiteSlug(sites.value.find((s) => s.legacy)?.slug ?? null)
+      // One site keeps plain /api/v1. Several sites pin the short address to the site this session opens.
+      const pin = sites.value.length > 1 ? (sites.value.find((s) => s.slug === alias.value)?.slug ?? sites.value.find((s) => s.legacy)?.slug ?? null) : null
+      setDefaultSiteSlug(pin)
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) throw error
       user.value = null
@@ -72,19 +78,15 @@ export function useSession() {
       return { twoFactorRequired: true as const, challenge: data.challenge }
     }
     if (!data.user) throw new ApiError(500, 'internal', 'Sign-in did not return an account.')
-    user.value = data.user
-    if (data.site) site.value = data.site
-    else await load()
-    loaded.value = true
+    // Load /auth/me so the short address, the switcher and the pinned API site match this session.
+    await load()
     return { twoFactorRequired: false as const, user: data.user }
   }
 
   async function loginTotp(challenge: string, code: string) {
     const data = await api<{ user: SessionUser; site?: SessionSite }>('/auth/login/totp', { method: 'POST', body: { challenge, code } })
     user.value = data.user
-    if (data.site) site.value = data.site
-    else await load()
-    loaded.value = true
+    await load()
   }
 
   async function logout() {
@@ -95,5 +97,5 @@ export function useSession() {
     await navigateTo('/login')
   }
 
-  return { user, site, sites, capabilities, loaded, load, login, loginTotp, logout, homePath, noSitesMessage }
+  return { user, site, sites, capabilities, loaded, load, login, loginTotp, logout, homePath, noSitesMessage, landing, alias }
 }

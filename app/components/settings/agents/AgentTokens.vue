@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { describeRule, tokenWorksOn, when, type AgentTokenItem } from '../../../utils/agents'
-import { mcpUrl } from '../../../utils/ai-access'
+import { mcpUrl, snippetSiteSlug } from '../../../utils/ai-access'
 import TokenForm from './TokenForm.vue'
 
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
@@ -17,9 +17,9 @@ const newSecret = ref('')
 
 const labels = computed(() => Object.fromEntries(actions.value.map((a) => [a.key, a.label])))
 const origin = computed(() => agentOrigin.value ?? (import.meta.client ? window.location.origin : ''))
-const { sites, user } = useSession()
-// The site-scoped MCP address (/agent/s/<slug>/mcp) on a multisite install; /agent/mcp on a single-site one.
-const mcpAddress = computed(() => (import.meta.client ? mcpUrl(origin.value, window.location.pathname, sites.value.find((s) => s.legacy)?.slug ?? null) : `${origin.value}/agent/mcp`))
+const { sites, user, alias } = useSession()
+// Several sites: /agent/s/<slug>/mcp. One site: /agent/mcp.
+const mcpAddress = computed(() => (import.meta.client ? mcpUrl(origin.value, window.location.pathname, snippetSiteSlug(window.location.pathname, sites.value, alias.value)) : `${origin.value}/agent/mcp`))
 const ordered = computed(() => [...tokens.value].sort((a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked')))
 
 async function setAllPaused(paused: boolean) {

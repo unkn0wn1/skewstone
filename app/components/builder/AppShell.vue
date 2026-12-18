@@ -2,20 +2,26 @@
 // The builder shell (docs/19-admin-redesign.md): a fixed sidebar on large screens, a sheet on phones, and an icon rail
 // for the full-width editors.
 import { currentSiteSlug, stripSite } from '../../utils/site-scope'
+import { showSiteSwitcher, siteHomePath } from '../../utils/site-switcher'
 import { SETTINGS_AREAS } from '../../utils/settings-areas'
 import type { IconName } from '../ui/Icon.vue'
 
 const props = defineProps<{ editor?: boolean }>()
 
 const route = useRoute()
-const { user, site, sites, logout } = useSession()
+const { user, site, sites, alias, landing, logout } = useSession()
 const capabilities = useCapabilities()
-// Multisite stage 6: switch site with a full load, so every cached list belongs to the site being shown.
+// Switch site with a full load, so every cached list belongs to the site being shown.
 const currentSlug = computed(() => currentSiteSlug(route.path))
-const currentSiteId = computed(() => sites.value.find((s) => (currentSlug.value ? s.slug === currentSlug.value : s.legacy))?.id ?? '')
+const currentSiteId = computed(() => {
+  if (currentSlug.value) return sites.value.find((s) => s.slug === currentSlug.value)?.id ?? ''
+  if (!showSiteSwitcher(sites.value.length)) return sites.value[0]?.id ?? ''
+  const slug = alias.value ?? landing.value
+  return sites.value.find((s) => s.slug === slug)?.id ?? sites.value.find((s) => s.legacy)?.id ?? ''
+})
 function switchSite(event: Event) {
   const next = sites.value.find((s) => s.id === (event.target as HTMLSelectElement).value)
-  if (next) window.location.assign(next.legacy ? '/pages' : `/s/${next.slug}/pages`)
+  if (next) window.location.assign(siteHomePath(sites.value.length, next))
 }
 const { status: demoStatus, load: loadDemo } = useDemoStatus()
 // Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
@@ -115,7 +121,7 @@ const rail = computed(() => !!props.editor)
           {{ (site?.name ?? 'S').slice(0, 1) }}
         </NuxtLink>
         <div class="min-w-0 flex-1" :class="rail ? 'lg:hidden' : ''">
-          <p v-if="sites.length < 2" class="m-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{{ site?.name ?? 'Site' }}</p>
+          <p v-if="!showSiteSwitcher(sites.length)" class="m-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{{ site?.name ?? 'Site' }}</p>
           <select v-else :value="currentSiteId" aria-label="Switch site" class="w-full truncate rounded-md border-0 bg-transparent p-0 text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-blue-500 dark:text-white" @change="switchSite">
             <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>

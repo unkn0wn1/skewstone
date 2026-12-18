@@ -142,7 +142,7 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
   })
 })
 
-describe('single-site install', () => {
+describe('no site pool', () => {
   it('list_sites is empty and create_site is not set up, for a session and a token alike', async () => {
     setMultisite(null)
     const { secret } = createAgentToken(A, host, { name: 'Host' })
