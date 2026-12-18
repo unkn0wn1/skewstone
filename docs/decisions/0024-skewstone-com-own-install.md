@@ -47,6 +47,6 @@ install, built from `main`.
 
 ## Go-live (3 Dec 2026)
 
-The install runs on the same host as the internal builder (`deploy/skewstone-www/`). `publish-marketing.sh` copies its published release and media
+The install runs on the same host as the internal builder (its scripts are in the maintainers' private ops repository). `publish-marketing.sh` copies its published release and media
 renditions to `/srv/skewstone/marketing` on the public edge, which already serves skewstone.com, so no
 Cloudflare or DNS change was needed. The old hand-written page in `site/marketing/` was retired.

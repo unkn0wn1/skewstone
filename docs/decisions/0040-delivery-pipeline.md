@@ -20,7 +20,7 @@ Spencer wants coding standards, anti-patterns and accepted decisions to hold bef
 
 `authorise()` is not a function. Rights are `can()` and `requireCan()`, called from services and from a few allowlisted routes. `operationRight()` in `server/services/agent/discovery.ts` returns `page.edit` or `page.read` when an operation has no explicit right, so a new operation does not fail the build.
 
-The content installs are not disposable. skewstone.com is its own install (`deploy/skewstone-www`, ADR 0024). `deploy/skewstone-www/publish-marketing.sh` copies the published HTML to the public host. ADR 0025 stage 7, which imports that install onto the multisite install, is still planned. The multisite install is live at stage 6. `deploy/skewstone-www/deploy.sh` backs up the database, builds an image tagged with the commit, recreates the stack and polls health. It does not run Playwright, it does not check MCP, and it does not roll back on a failed health check. `docs/how-to/deploy-and-rollback.md` says a failed migration means starting the previous image against the backup taken first.
+The content installs are not disposable. skewstone.com is its own install (ADR 0024; its scripts are in the maintainers' private ops repository). Its `publish-marketing.sh` copies the published HTML to the public host. ADR 0025 stage 7, which imports that install onto the multisite install, is still planned. The multisite install is live at stage 6. Its `deploy.sh` backs up the database, builds an image tagged with the commit, recreates the stack and polls health. It does not run Playwright, it does not check MCP, and it does not roll back on a failed health check. `docs/how-to/deploy-and-rollback.md` says a failed migration means starting the previous image against the backup taken first.
 
 Migrations `0013_access_in_install.sql` and `0016_changes_table.sql` drop columns and a table after copying the data. The previous release's code cannot read the database those migrations leave behind. Rollback across those versions already depends on the backup.
 
@@ -90,7 +90,7 @@ Counted on `main` at `959300b`, after [0039](0039-core-operations-layer.md) land
 
 | ADR | Check |
 | --- | --- |
-| 0002 | `tests/skewstone-nginx.test.ts` asserts the shipped nginx config does not contain `varnish`. The Cloudflare half was relaxed to a recommendation and has no check. |
+| 0002 | `tests/nginx-config.test.ts` asserts no file under `deploy/` mentions `varnish`. The Cloudflare half was relaxed to a recommendation and has no check. |
 | 0007 | `tests/operator-grant.test.ts` and `tests/permissions.test.ts` cover the operator flag. The one-site half is superseded by ADR 0021. |
 | 0010 | `defineBlock` (`shared/blocks/define.ts`) plus the block sample tests. |
 | 0018 | `tests/api-v1-thin-adapters.test.ts`. Slice: `server/api/v1` only. |
@@ -140,7 +140,7 @@ The live protection rule was not readable from this repository's token (the bran
 
 ### No self-hosted runner
 
-GitHub Actions stays on GitHub-hosted runners. A self-hosted runner on the Proxmox host is rejected. The repository is public, so a pull request from a fork can run untrusted code on that runner. GitHub's own documentation warns against self-hosted runners for public repositories. That host also runs a paying client's production container. This record does not name the client, a hostname, a container id or an address.
+GitHub Actions stays on GitHub-hosted runners. A self-hosted runner on the project's own host is rejected. The repository is public, so a pull request from a fork can run untrusted code on that runner. GitHub's own documentation warns against self-hosted runners for public repositories.
 
 ### Staging
 
@@ -154,7 +154,7 @@ On every green push to `main` it does a clean install, creates a site from the `
 
 The result is a commit status on that commit.
 
-**Pull.** A timer on the container polls for the latest `main` commit whose CI checks are green, then deploys it. The pattern for a timer on a container is `deploy/skewstone/skewstone-demo-sweep.timer`. GitHub holds no deploy key and no tailnet access. Nothing on the container is exposed inbound. The repository is public, so the clone needs no credential.
+**Pull.** A timer on the container polls for the latest `main` commit whose CI checks are green, then deploys it. The pattern for a timer on a container is the demo sweep timer (in the maintainers' private ops repository). GitHub holds no deploy key and no tailnet access. Nothing on the container is exposed inbound. The repository is public, so the clone needs no credential.
 
 The status report uses a token that lives only on the container. It is a fine-grained personal access token for this repository only, with permission to write commit statuses and to read check runs, and nothing else. No contents write, no workflows, no administration.
 
@@ -173,7 +173,7 @@ An upgrade of a content install:
 
 It starts manual. The script deploys only when Spencer runs it. It becomes automatic after staging has passed **three** consecutive tagged releases with a clean run (install, e2e, axe, MCP smoke) and the CI upgrade test below has passed for each of those releases. A failed release restarts the count. Spencer flips the switch. The default is off.
 
-`deploy/skewstone-www/publish-marketing.sh` stays the copy of published HTML to the public host. An upgrade of the builder does not by itself publish that copy.
+The www install's `publish-marketing.sh` stays the copy of published HTML to the public host. An upgrade of the builder does not by itself publish that copy.
 
 ADR 0025 stage 7 does not fix a slug. It says the import chooses one. Spencer's name for the site is `skewstone`. This record does not choose the slug.
 
@@ -202,7 +202,7 @@ The live pages are not in the repository, so this record cannot say whether the 
 ## Rejected
 
 - **Hooks as the only gate, or hooks as optional.** A hook does not run when someone passes `--no-verify`, and it does not run in a checkout that never installed it. CI is the gate. Husky is still required, so the failure happens before the pull request.
-- **A self-hosted runner on the Proxmox host.** A public repository plus a fork pull request can run untrusted code on that network. The host runs a paying client's production container.
+- **A self-hosted runner on the project's own host.** A public repository plus a fork pull request can run untrusted code on that network.
 - **GitHub Actions deploying over Tailscale or SSH.** That puts a deploy credential and a path onto the private network in GitHub's hands. The container pulls. GitHub holds neither a deploy key nor tailnet access.
 - **Rebuilding a content install from empty on each green main.** Those databases are real content. Staging is the empty container.
 - **dependency-cruiser, or a second copy of a rule inside an ESLint plugin.** The repository's gates are scripts and vitest walks. One script per check keeps the hook and CI on the same command.

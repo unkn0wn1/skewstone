@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,6 +41,15 @@ function edgeCacheMapBody(): string {
 describe('nginx config', () => {
   it('keeps deploy/nginx.conf identical to the template', () => {
     expect(readFileSync(shippedPath, 'utf8')).toBe(template)
+  })
+
+  it('mentions Varnish nowhere under deploy/ (ADR 0041)', () => {
+    const files = readdirSync(join(root, 'deploy'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    expect(files.length).toBeGreaterThan(0)
+    for (const entry of files) {
+      const path = join(entry.parentPath, entry.name)
+      expect(readFileSync(path, 'utf8').toLowerCase(), path).not.toContain('varnish')
+    }
   })
 
   it('trusts Cloudflare real IP on the builder only, then overwrites X-Forwarded-For', () => {

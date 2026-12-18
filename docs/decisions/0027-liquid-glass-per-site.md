@@ -95,7 +95,7 @@ The default tint comes from the theme's own variables, not a new palette: `--acc
 
 ### 6. Size, loading and CSP
 
-- `glass.js` and `glass.css` are written into the release only when a page references them, exactly like `header.js` (`needsGlassJs` on the collector, a `src="/glass.js"` check in `release.ts`, `writeNew`). Two `location =` blocks go into `deploy/nginx.conf.template` (and the test in `tests/skewstone-nginx.test.ts`).
+- `glass.js` and `glass.css` are written into the release only when a page references them, exactly like `header.js` (`needsGlassJs` on the collector, a `src="/glass.js"` check in `release.ts`, `writeNew`). Two `location =` blocks go into `deploy/nginx.conf.template` (and the test in `tests/nginx-config.test.ts`).
 - The page loads a tiny `<script defer src="/glass.js">` loader (a few KB, not measured yet). It decides on the fallbacks above, then pulls the engine chunk when the first hooked element nears the viewport, using `requestIdleCallback` and `IntersectionObserver`. Pages without a hooked element in view never fetch the 30 KB.
 - **CSP: no change.** Same-origin script and CSS files fit the existing `'self'` entries. Glass needs no `blob:`, worker, `eval` or extra origin, and `img-src data:` is already allowed. Two things must hold: nothing creates a `<style>` tag or sets a `style` attribute through markup (CSSOM only), and the engine is checked for this in the spike. `buildCsp` stays the one place that decides the policy.
 

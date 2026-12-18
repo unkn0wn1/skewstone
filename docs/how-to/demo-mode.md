@@ -1,8 +1,8 @@
 # How to run and maintain the public demo
 
 **Type:** how-to. Decisions: [ADR 0020 addendum](../decisions/0020-addendum-public-demo.md) (sandboxes) and
-[ADR 0023](../decisions/0023-demo-agent-door.md) (private agent door). Host layout and the exact nginx/Compose files:
-[deploy/skewstone/README.md](../../deploy/skewstone/README.md).
+[ADR 0023](../decisions/0023-demo-agent-door.md) (private agent door). The project's own demo host, its nginx
+config and its deploy script are in the maintainers' private ops repository.
 
 ## What demo mode is
 
@@ -24,21 +24,18 @@
 
 The golden snapshot is what every new sandbox starts from (pages, brand, plugins, media).
 
-```bash
-docker compose -f deploy/skewstone/docker-compose.yml exec -T builder npm run demo:golden
-```
+Run it in the demo builder, for example `docker compose exec -T builder npm run demo:golden`.
 
-For a release, use `deploy/skewstone/deploy-demo.sh <tag>` instead: it rebuilds the golden in the new image, with
-backups and a rollback. It reads `/srv/skewstone/plugins` on this host (Proxmox CT 117) and installs every index
-entry. That path is not the public catalogue (`plugins.skewstone.com` on CT 119, `/srv/skewstone-public/plugins`).
-Update both before this rebuild ([plugins-and-signing](plugins-and-signing.md)). Do a manual rebuild after a plugin
-release (so new visitors get the new version) or a change to the demo's starting content.
-Back up the current golden directory first. Existing sandboxes keep their copy until they reset.
+The build installs every entry of the signed catalogue copy in `SITEBUILDER_PLUGIN_REPO_DIR`, so publish the plugins
+there first ([plugins-and-signing](plugins-and-signing.md)). Rebuild after a plugin release (so new visitors get the
+new version) or a change to the demo's starting content. Back up the current golden directory first. Existing
+sandboxes keep their copy until they reset.
 
 ## The hourly sweep
 
-`skewstone-demo-sweep.timer` runs `npm run demo:sweep` hourly. A live builder closes expired sandboxes itself; if
-its heartbeat is stale, the sweep deletes them.
+Run `npm run demo:sweep` in the builder once an hour, for example from a systemd timer or cron running
+`docker compose exec -T builder npm run demo:sweep`. A live builder closes expired sandboxes itself; if its heartbeat
+is stale, the sweep deletes them.
 
 ## The private agent door
 

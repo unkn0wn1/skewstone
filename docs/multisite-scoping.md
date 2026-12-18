@@ -83,7 +83,7 @@ Decided 2 Dec 2026: plugins are unique to each site. There is no install-level s
 | `server/services/publish.ts` and `server/services/cloudflare.ts` | Cache tags carry the site prefix. Purge uses the install's zone and token (Cloudflare for SaaS on one Skewstone zone, decided 2 Dec 2026). Dual-purge old and new tags during the switch. |
 | `server/services/release.ts`, `render.ts` (`writeSiteFiles`) | Map files stay path-keyed. Add the tag prefix to `cache-tags.map`. |
 | `deploy/nginx.conf.template`, `deploy/nginx-entrypoint.sh`, `deploy/docker-compose.yml`, `deploy/install.sh`, `deploy/env.example` | Include `edge/sites.conf`. Watch generated files. Mount the sites tree read-only. New env: built-in root domain (`skewstone.com`). `PUBLIC_HOST` stays as the site #1 compatibility server name until phase 7. |
-| `deploy/skewstone/nginx.conf`, `README.md`, `cloudflared-ingress.example.yml` | Not changed by this work. The Skewstone edge adds the built-in wildcard host (`*.skewstone.com`) in phase 4. Creating the wildcard DNS record still needs Spencer's explicit OK at the time and is not done by this work. Out of scope for the ADR to edit. |
+| The project's demo edge config (now in the maintainers' private ops repository) | Not changed by this work. The Skewstone edge adds the built-in wildcard host (`*.skewstone.com`) in phase 4. Creating the wildcard DNS record still needs Spencer's explicit OK at the time and is not done by this work. Out of scope for the ADR to edit. |
 | `server/services/system.ts` | Show per-site health and the install's sites. |
 | `app/pages/settings/general.vue`, `app/components/builder/AppShell.vue`, `app/pages/settings/seo.vue`, `app/pages/settings/agents/changes/[id].vue` | Primary domain field replaced by a link to Domains. |
 
@@ -105,7 +105,7 @@ Decided 2 Dec 2026: plugins are unique to each site. There is no install-level s
 | --- | --- |
 | `server/services/demo-golden.ts`, `scripts/demo-golden.ts`, `scripts/regen-golden.ts` | Build the golden snapshot from the Riverside site template through `createSiteFromTemplate`. |
 | `server/services/demo-sandbox.ts`, `server/plugins/04.demo-request.ts`, `server/middleware/00.demo-locks.ts`, `server/services/demo-locks.ts` | A sandbox is an ephemeral site directory. The handler replacement goes away once context is explicit. Keep the layout the nginx demo block reads (`sandboxes/<id>/{site,media}`). |
-| `deploy/skewstone/nginx.conf` | Unchanged if the layout is kept. Document the dependency. |
+| The project's demo nginx config (now in the maintainers' private ops repository) | Unchanged if the layout is kept. Document the dependency. |
 | `tests/demo-sandbox.test.ts`, `tests/api/demo.test.ts`, `tests/e2e/demo.spec.ts` | Keep green throughout. |
 
 ### Contract (phase 7)
@@ -180,4 +180,4 @@ Also add a static guard (a test that greps, run in CI): no `getOnlySite` outside
 
 ## Docs that will go stale
 
-`docs/02-architecture.md` (lines about one site per install), `docs/04-gui.md` (roles and the operator), `docs/08-hosting.md`, `docs/13-data-model.md` ("every table has `site_id`", one site per install), `docs/15-security.md`, `docs/16-operations.md`, `docs/open-questions.md`, `docs/09-roadmap.md` (multi-site listed as later), `docs/agent-gateway.md`, `docs/agent-gateway-plan.md`, `docs/README.md`, the generated agent docs, and `deploy/skewstone/README.md`. Update each in the phase that makes it untrue.
+`docs/02-architecture.md` (lines about one site per install), `docs/04-gui.md` (roles and the operator), `docs/08-hosting.md`, `docs/13-data-model.md` ("every table has `site_id`", one site per install), `docs/15-security.md`, `docs/16-operations.md`, `docs/open-questions.md`, `docs/09-roadmap.md` (multi-site listed as later), `docs/agent-gateway.md`, `docs/agent-gateway-plan.md`, `docs/README.md`, the generated agent docs, and the demo host's README (now in the maintainers' private ops repository). Update each in the phase that makes it untrue.

@@ -8,20 +8,6 @@ An install runs one site unless you switch multisite on (below). Production is a
 
 Cloudflare in front is recommended (fast cache, purge on publish, and Cloudflare Access on the builder hostname), but not required. To run on any server with automatic HTTPS instead, follow [Deploy on a $6 VPS in 10 minutes](/guide/vps). Without Access, people can turn on [two-factor sign-in](/guide/two-factor). The public demo does not ask for a code.
 
-The Skewstone public hosts, when you use the bundle in `deploy/skewstone/`, are:
-
-| Host | What it serves |
-| --- | --- |
-| `skewstone.com` | Marketing page |
-| `docs.skewstone.com` | These docs |
-| `plugins.skewstone.com` | Plugin package files |
-| `demo.skewstone.com` | The published demo site |
-| `demo-admin.skewstone.com` | The demo builder |
-
-`www.skewstone.com` redirects to `https://skewstone.com`. The same files also answer on the preview ports in that bundle, so a private host header still works.
-
-The public demo is the builder with demo mode on. Each visitor gets a separate copy of the database, media, and published files. Marketing, docs, and the plugin files are ordinary static sites and do not run that process.
-
 Backups, restores, and the Access setup for a normal install are in `docs/16-operations.md` in the repository.
 
 ## Several sites on one install

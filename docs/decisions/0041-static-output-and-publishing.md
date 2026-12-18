@@ -18,7 +18,7 @@ There is no approver queue. Whoever may edit a thing may publish it. That rule l
 
 ## Today and target
 
-**Today.** Changed pages, hard-links and the symlink are in `server/services/publish.ts` and `server/services/release.ts`. The bundle is hand-written (`server/services/render.ts`). Renditions are made at upload (`server/services/media.ts`). `tests/skewstone-nginx.test.ts` covers the nginx config. Alt text is not required at upload. A page that uses a photo with no alt text, and that is not marked decorative, cannot publish.
+**Today.** Changed pages, hard-links and the symlink are in `server/services/publish.ts` and `server/services/release.ts`. The bundle is hand-written (`server/services/render.ts`). Renditions are made at upload (`server/services/media.ts`). `tests/nginx-config.test.ts` covers the nginx config and checks that nothing under `deploy/` mentions Varnish. Alt text is not required at upload. A page that uses a photo with no alt text, and that is not marked decorative, cannot publish.
 
 **Target.** The same publishing rules. There is no Vite compile step to add. Alt text is required where an image is used, not at upload ([0042](0042-one-core-and-ai-parity.md) section 8, item 1).
 
