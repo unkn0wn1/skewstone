@@ -147,4 +147,97 @@ describe('usePublishing', () => {
     expect(screen.saved.value).toBe('')
     expect(screen.rollbackReason.value).toBe('broken release')
   })
+
+  const rebuildConfirm = 'Rebuild the live site from the pages that are already published? Drafts stay as they are. Roll back undoes it.'
+  const rebuilt: ReleaseItem = { ...release, id: 'rel_2', kind: 'full_render' }
+
+  it('does not ask or post a rebuild until the reason has five characters', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const screen = usePublishing(() => false)
+    await screen.rebuild()
+    screen.rebuildReason.value = 'nope'
+    await screen.rebuild()
+    screen.rebuildReason.value = '  ab  '
+    await screen.rebuild()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(apiMock).not.toHaveBeenCalled()
+  })
+
+  it('does not post when the person cancels the rebuild', async () => {
+    vi.stubGlobal('confirm', () => false)
+    const screen = usePublishing(() => false)
+    screen.rebuildReason.value = 'keep the live pages'
+    await screen.rebuild()
+    expect(apiMock).not.toHaveBeenCalled()
+    expect(screen.rebuilding.value).toBe(false)
+    expect(screen.saved.value).toBe('')
+    expect(screen.rebuildReason.value).toBe('keep the live pages')
+  })
+
+  it('queues a rebuild and shows the new release when the list updates', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    const screen = usePublishing(() => false)
+    screen.releases.value = [release]
+    screen.rebuildReason.value = '  renderer change  '
+    apiMock.mockResolvedValueOnce({ rebuilding: true }).mockResolvedValueOnce({ items: [rebuilt, { ...release, state: 'superseded' }] })
+    await screen.rebuild()
+    expect(confirm).toHaveBeenCalledWith(rebuildConfirm)
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/releases/rebuild', { method: 'POST', body: { reason: 'renderer change' } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/releases')
+    expect(screen.saved.value).toBe('The live site was re-rendered. The new release is in the list. Roll back undoes it.')
+    expect(screen.rebuildReason.value).toBe('')
+    expect(screen.rebuilding.value).toBe(false)
+    expect(screen.releases.value[0]).toEqual(rebuilt)
+  })
+
+  it('says a rebuild is already waiting and still refreshes the list', async () => {
+    vi.stubGlobal('confirm', () => true)
+    const screen = usePublishing(() => true)
+    screen.rebuildReason.value = 'again please'
+    apiMock.mockResolvedValueOnce({ rebuilding: false }).mockResolvedValueOnce({ items: [release] }).mockResolvedValueOnce({ items: [auditItem] })
+    await screen.rebuild()
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/releases/rebuild', { method: 'POST', body: { reason: 'again please' } })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/releases')
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/audit?pageSize=20')
+    expect(screen.saved.value).toBe('A rebuild is already waiting. The new release appears in this list when it is ready.')
+    expect(screen.audit.value).toEqual([auditItem])
+  })
+
+  it('says the rebuild is queued when the new release is not ready yet', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('confirm', () => true)
+      const screen = usePublishing(() => false)
+      screen.releases.value = [release]
+      screen.rebuildReason.value = 'still rendering'
+      apiMock.mockResolvedValueOnce({ rebuilding: true })
+      for (let i = 0; i < 8; i++) apiMock.mockResolvedValueOnce({ items: [release] })
+      const done = screen.rebuild()
+      await vi.runAllTimersAsync()
+      await done
+      expect(screen.saved.value).toBe('Rebuild queued. The new release appears in this list when it is ready. Roll back undoes it.')
+      expect(screen.releases.value).toEqual([release])
+      expect(screen.rebuilding.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows the server message when a rebuild is refused, and keeps the reason', async () => {
+    vi.stubGlobal('confirm', () => true)
+    const screen = usePublishing(() => false)
+    screen.rebuildReason.value = 'nothing is live'
+    apiMock.mockRejectedValueOnce(new ApiError(409, 'invalid_state', 'This site has never been published, so there is nothing to re-render.'))
+    await screen.rebuild()
+    expect(screen.error.value).toBe('This site has never been published, so there is nothing to re-render.')
+    expect(screen.saved.value).toBe('')
+    expect(screen.rebuildReason.value).toBe('nothing is live')
+    expect(screen.rebuilding.value).toBe(false)
+
+    apiMock.mockRejectedValueOnce(new Error('offline'))
+    await screen.rebuild()
+    expect(screen.error.value).toBe('Could not rebuild the site.')
+  })
 })

@@ -27,7 +27,7 @@
    changed.
 4. **Check health:** `GET /api/v1/health` answers, and one published page loads.
 
-On start the builder runs migrations. Live pages stay as published until the next publish, or until an admin calls `rebuild_site`.
+On start the builder runs migrations. Live pages stay as published until the next publish, or until an admin rebuilds the live site from **Settings, Publishing** (`rebuild_site`).
 
 ## Roll back the code
 
@@ -42,7 +42,7 @@ If the new version ran migrations, restore the database copy first (stop the bui
 ## Roll back the published site
 
 Publishing makes a new release folder and flips the `current` symlink. An admin can switch back to any kept release
-in **Settings, Publishing** (the releases list). One page can go back to an earlier version from its history. See [08-hosting.md, Site rollback](../08-hosting.md#site-rollback).
+in **Settings, Publishing** (the releases list). The same screen has **Rebuild site**: it re-renders the pages that are already live into a new release, and does not publish drafts. Roll back undoes that too. One page can go back to an earlier version from its history. See [08-hosting.md, Site rollback](../08-hosting.md#site-rollback).
 
 ## Restore from a backup
 

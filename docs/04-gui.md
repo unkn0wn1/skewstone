@@ -95,7 +95,7 @@ flowchart TD
 | Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. On a site other than the first, a brand-new person gets a one-time link (7 days) instead of an email. The operator flag is set through the API by an operator only, on the first site | Admin |
 | Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin | Platform operator |
-| Publishing (history) | Recent releases, activity and emergency rollback | Anyone who can read releases |
+| Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Admin or operator |
 | System | Version, disk, queue and recent job failures | Operator |
 
@@ -210,6 +210,7 @@ There is no approval step. If you can edit it, you can publish it ([ADR 0005](de
 2. The publish is **pinned to that version**. Editing a page while it is being published is refused until it is live.
 3. The status label stays on Publishing while the job runs. The brand, page, page type and site part screens keep reading that record every few hundred milliseconds until it leaves Publishing (Live, or the state it had before if the publish failed). They stop after 30 seconds. If it is still Publishing then, the screen says to refresh instead of leaving that label up until you reload.
 4. **Publish history** (the old Approvals screen) is the record: who published what, when, how (a person, the assistant or an agent token), the note, the changes and the checks. It is read-only.
+5. **Settings, Publishing** lists recent releases. An admin can **Rebuild site** there: it re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Use it after an upgrade, or when the live site looks out of date. Roll back undoes it. The same action is `rebuild_site` for an agent.
 
 Page states and transitions are defined once in [13-data-model.md](13-data-model.md#page-workflow-states).
 

@@ -10,6 +10,8 @@ Because nothing stops a publish except access, responsibility sits with the pers
 
 Publishing writes static HTML into a new release and points the live site at that release. The previous release stays, so an admin can roll back.
 
+An admin can also rebuild the live site from **Settings, Publishing**. That re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Use it after an upgrade, or when the live site looks out of date. Roll back undoes it.
+
 nginx serves the live release. Cloudflare sits in front and is purged by cache tag when a page is published. There is no second cache between Cloudflare and nginx.
 
 Nothing reaches the public site without that publish step. An agent's drafts stay drafts until it (or a person) publishes them.

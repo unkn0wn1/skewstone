@@ -297,6 +297,12 @@ test('page types and the rest of settings', async ({ page }) => {
   await expect(page.getByText('Access is the only rule.', { exact: false })).toBeVisible()
   await page.screenshot({ path: shot('settings-workflow.png'), fullPage: true })
 
+  await page.goto('/settings/publishing')
+  await expect(page.getByRole('heading', { name: 'Rebuild site' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('This does not publish drafts. Roll back undoes it.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Rebuild site' })).toBeVisible()
+  await page.screenshot({ path: shot('settings-publishing.png'), fullPage: true })
+
   await page.goto('/settings/integrations')
   await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('heading', { name: 'Cloudflare' })).toBeVisible()

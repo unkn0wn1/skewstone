@@ -8,9 +8,10 @@ definePageMeta({ layout: 'builder' })
 
 const capabilities = useCapabilities()
 const canRollback = computed(() => capabilities.can('site.rollback'))
+const canRebuild = canRollback
 const canAudit = computed(() => capabilities.can('audit.read'))
 const canGlass = computed(() => capabilities.can('glass.manage'))
-const { loading, error, saved, releases, audit, rollbackId, rollbackReason, rolling, load, rollback } = usePublishing(() => !!canAudit.value)
+const { loading, error, saved, releases, audit, rollbackId, rollbackReason, rolling, rebuildReason, rebuilding, load, rollback, rebuild } = usePublishing(() => !!canAudit.value)
 
 const kindLabel: Record<ReleaseItem['kind'], string> = {
   publish: 'Publish',
@@ -34,6 +35,14 @@ onMounted(load)
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading…</p>
     <div v-else class="space-y-10">
       <GlassToggle v-if="canGlass" />
+      <section v-if="canRebuild" class="max-w-2xl rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+        <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Rebuild site</h2>
+        <p class="m-0 mb-3 text-sm text-gray-700 dark:text-gray-300">After an upgrade, or when the live site looks out of date, rebuild it from the pages that are already live. This does not publish drafts. Roll back undoes it.</p>
+        <form class="space-y-3" @submit.prevent="rebuild">
+          <FwbInput v-model="rebuildReason" label="Reason" />
+          <FwbButton type="submit" :disabled="rebuilding || rebuildReason.trim().length < 5">{{ rebuilding ? 'Rebuilding…' : 'Rebuild site' }}</FwbButton>
+        </form>
+      </section>
       <section>
         <h2 class="mb-3 text-lg font-semibold text-gray-900 dark:text-gray-100">Releases</h2>
         <p v-if="!releases.length" class="text-sm text-gray-500 dark:text-gray-400">No releases yet.</p>
