@@ -24,12 +24,12 @@ import type { PluginBlockRuntime } from './plugins/runtime'
 import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
-import { sites } from '../db/schema'
 import type Database from 'better-sqlite3'
 import { cookieDomainForHost } from './demo-hosts'
 import { AppError } from './errors'
-import { linkInstall, migrateWithInstall, syncLegacySite } from './install-db'
+import { linkInstall, migrateWithInstall } from './install-db'
 import { openInstallDb } from './multisite/phase1'
+import { v2SitePaths } from './multisite/site-paths'
 import type { Multisite } from './multisite/state'
 
 export const DEMO_COOKIE = 'sb_demo'
@@ -39,6 +39,9 @@ const LRU_PROTECT_MS = 10 * 60 * 1000
 const LOGIN_LOCK_MS = 15 * 60 * 1000
 const ID_RE = /^[a-f0-9]{32}$/
 
+/** Bump when the golden layout changes so an old sandbox cookie is thrown away. */
+export const SANDBOX_LAYOUT = 2
+
 export interface SandboxMeta {
   id: string
   createdAt: string
@@ -46,6 +49,7 @@ export interface SandboxMeta {
   expiresAt: string
   lastReset: string | null
   siteId: string
+  layout?: number
 }
 
 /** Plugin blocks for one sandbox. Filled in by plugins/load.ts; demo-sandbox.ts only carries it. */
@@ -126,7 +130,7 @@ function maxSandboxes(): number {
 }
 
 export function assertGoldenReady() {
-  const db = join(goldenPath(), 'sitebuilder.db')
+  const db = join(goldenPath(), 'install.db')
   const sum = join(goldenPath(), 'checksum.txt')
   if (!existsSync(db) || !existsSync(sum)) {
     throw new AppError('not_set_up', 'Demo golden snapshot is missing. Run npm run demo:golden.')
@@ -152,6 +156,7 @@ function metaOf(id: string): SandboxMeta | null {
 }
 
 export function isExpired(meta: SandboxMeta, now = Date.now()): boolean {
+  if (meta.layout !== SANDBOX_LAYOUT) return true
   const seen = Date.parse(meta.lastSeen)
   if (!Number.isFinite(seen)) return true
   return now - seen >= DEMO_IDLE_MS
@@ -170,24 +175,40 @@ function chmodTreeWritable(root: string) {
   walk(root)
 }
 
-export function assertCurrentLink(dest: string) {
-  const current = join(dest, 'site', 'current')
+function assertOneCurrent(siteDir: string) {
+  const current = join(siteDir, 'current')
   let linkStat: ReturnType<typeof lstatSync>
   try {
     linkStat = lstatSync(current)
   } catch {
-    throw new AppError('not_set_up', 'Golden site/current must be a relative symlink.')
+    throw new AppError('not_set_up', 'Each demo site current link must be a relative symlink.')
   }
-  if (!linkStat.isSymbolicLink()) throw new AppError('not_set_up', 'Golden site/current must be a relative symlink.')
+  if (!linkStat.isSymbolicLink()) throw new AppError('not_set_up', 'Each demo site current link must be a relative symlink.')
   const link = readlinkSync(current)
   if (link.startsWith('/') || link.split(/[/\\]/).includes('..')) {
-    throw new AppError('not_set_up', 'Golden site/current must stay inside the sandbox.')
+    throw new AppError('not_set_up', 'Each demo site current link must stay inside that site.')
   }
   const resolved = realpathSync(current)
-  const siteReal = realpathSync(join(dest, 'site'))
+  const siteReal = realpathSync(siteDir)
   if (resolved !== siteReal && !resolved.startsWith(siteReal + sep)) {
-    throw new AppError('not_set_up', 'Golden site/current points outside the sandbox.')
+    throw new AppError('not_set_up', 'A demo site current link points outside that site.')
   }
+}
+
+export function assertCurrentLink(dest: string) {
+  const sitesDir = join(dest, 'sites')
+  if (existsSync(sitesDir)) {
+    const dirs = readdirSync(sitesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    if (!dirs.length) throw new AppError('not_set_up', 'The demo golden has no sites.')
+    for (const entry of dirs) assertOneCurrent(join(sitesDir, entry.name))
+    return
+  }
+  // A kit snapshot still publishes one classic site directory. The golden does not.
+  if (existsSync(join(dest, 'site'))) {
+    assertOneCurrent(join(dest, 'site'))
+    return
+  }
+  throw new AppError('not_set_up', 'The demo golden has no sites directory.')
 }
 
 // Node's cpSync rewrites a relative symlink as an absolute path. Put the original
@@ -247,26 +268,18 @@ function closeHandle(sandbox: Sandbox) {
 function openSandbox(id: string, root: string): Sandbox {
   const existing = open.get(id)
   if (existing) return existing
-  // A multisite golden brings its install.db; a single-site one gets one here, copied from the sandbox's site file.
   const install = openInstallDb(join(root, 'install.db'))
-  let handle: DbHandle
-  try {
-    handle = openDb(join(root, 'sitebuilder.db'), migrationsFiles(), migrateWithInstall(install))
-  } catch (err) {
-    install.close()
-    throw err
-  }
-  const site = handle.db.select({ id: sites.id }).from(sites).get()
+  const site = install.prepare("SELECT id FROM sites WHERE status = 'active' ORDER BY created_at, id LIMIT 1").get() as { id: string } | undefined
   if (!site) {
-    handle.sqlite.close()
     install.close()
     throw new AppError('not_set_up', 'This demo sandbox has no site.')
   }
+  const paths = v2SitePaths(root, site.id)
+  let handle: DbHandle
   try {
-    syncLegacySite(handle.sqlite, install, { skipSessions: true })
+    handle = openDb(paths.db, migrationsFiles(), migrateWithInstall(install))
   } catch (err) {
     install.close()
-    handle.sqlite.close()
     throw err
   }
   linkInstall(handle.db, install)
@@ -274,9 +287,9 @@ function openSandbox(id: string, root: string): Sandbox {
   const sandbox: Sandbox = {
     id,
     root,
-    dbPath: join(root, 'sitebuilder.db'),
-    mediaPath: join(root, 'media'),
-    sitePath: join(root, 'site'),
+    dbPath: paths.db,
+    mediaPath: paths.media,
+    sitePath: paths.root,
     handle,
     install,
     siteId: site.id,
@@ -342,6 +355,7 @@ function freshMeta(id: string, now: number, createdAt: string, lastReset: string
     expiresAt: new Date(now + DEMO_IDLE_MS).toISOString(),
     lastReset,
     siteId: '',
+    layout: SANDBOX_LAYOUT,
   }
 }
 
@@ -351,7 +365,12 @@ export type MintResult = { ok: true; sandbox: Sandbox; minted: boolean } | { ok:
 export function openExisting(cookieId: string | null): Sandbox | null {
   if (!cookieId || !ID_RE.test(cookieId)) return null
   const root = join(sandboxesPath(), cookieId)
-  if (!existsSync(join(root, 'sitebuilder.db'))) return null
+  if (!existsSync(join(root, 'install.db'))) return null
+  const meta = metaOf(cookieId)
+  if (!meta || meta.layout !== SANDBOX_LAYOUT) {
+    evictSandbox(cookieId)
+    return null
+  }
   return openSandbox(cookieId, root)
 }
 

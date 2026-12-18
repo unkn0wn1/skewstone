@@ -7,18 +7,18 @@ import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { users } from '../../server/db/schema'
-import { openSiteWithInstall } from '../../server/services/install-db'
+import { hashPassword } from '../../server/services/auth'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import { createUser } from '../../server/services/auth'
 import { guiPrincipal, invoke } from '../../server/services/agent/operations'
 import { closeDemoSandboxes, openOrMint, runInSandbox, writeGoldenChecksum } from '../../server/services/demo-sandbox'
-import { legacySitePaths, mediaDirOf } from '../../server/services/multisite/site-paths'
+import { openInstallDb } from '../../server/services/multisite/phase1'
+import { legacySitePaths, mediaDirOf, v2SitePaths } from '../../server/services/multisite/site-paths'
+import { provisionSite } from '../../server/services/multisite/sites'
+import { setMultisite } from '../../server/services/multisite/state'
 import { createPage } from '../../server/services/pages'
-import { STARTER_TEMPLATES } from '../../server/services/seed-data'
-import { createSite } from '../../server/services/site'
-import { createTemplate } from '../../server/services/templates'
+import { SitePool } from '../../server/services/site-pool'
 import { mediaDir, useServiceCtx } from '../../server/utils/state'
-import { createDefaultRegistry } from '../../shared/blocks/registry'
+import { newId } from '../../shared/ids'
 import { setup } from '../helpers'
 
 const REASON = 'The owner asked for this.'
@@ -40,25 +40,26 @@ function rmTree(dir: string) {
 /** A one-page golden, enough to mint a sandbox. The full charity snapshot is a separate test. */
 function writeTinyGolden(root: string) {
   const golden = join(root, 'golden')
-  mkdirSync(join(golden, 'media'), { recursive: true })
-  mkdirSync(join(golden, 'site', 'releases', 'rel1'), { recursive: true })
-  writeFileSync(join(golden, 'site', 'releases', 'rel1', 'index.html'), '<title>Tiny</title>\n')
-  symlinkSync(join('releases', 'rel1'), join(golden, 'site', 'current'))
-  const { db, sqlite, install } = openSiteWithInstall(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
-  const registry = createDefaultRegistry()
+  mkdirSync(golden, { recursive: true })
   const now = () => new Date('2026-11-24T00:00:00Z')
-  const siteId = createSite({ db, registry, now }, { name: 'Tiny pantry' })
-  const ctx = { db, siteId, registry, now }
-  const { user } = createUser(ctx, { email: 'tiny@example.org', name: 'Tiny', role: 'admin', password: 'a-long-test-password' })
-  for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) createTemplate(ctx, key, rules, user.id)
-  createPage(ctx, { id: user.id, role: 'admin', isOperator: false }, { title: 'Fresh food', template: 'standard', slug: 'home' })
+  const install = openInstallDb(join(golden, 'install.db'))
+  const userId = newId('user', now().getTime())
+  install.prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, 'Tiny', ?, 'active', 0, ?, NULL)").run(userId, 'tiny@example.org', hashPassword('a-long-test-password'), now().toISOString())
+  const pool = new SitePool({ cap: 2, dataRoot: golden, migrations: loadMigrationsFromDir, install, opened: () => null })
+  setMultisite({ install, pool, dataRoot: golden, rootDomain: null })
+  const made = provisionSite(install, pool, golden, { name: 'Tiny pantry', slug: 'tiny', adminIdentityId: userId }, { now })
+  const paths = v2SitePaths(golden, made.siteId)
+  const rt = pool.get({ id: made.siteId, slug: made.slug, storageRef: 'v2', status: 'active' })
+  createPage(rt.ctx(now), { id: userId, role: 'admin', isOperator: false }, { title: 'Fresh food', template: 'standard', slug: 'home' })
+  mkdirSync(join(paths.root, 'releases', 'rel1'), { recursive: true })
+  writeFileSync(join(paths.root, 'releases', 'rel1', 'index.html'), '<title>Tiny</title>\n')
+  symlinkSync(join('releases', 'rel1'), join(paths.root, 'current'))
+  rt.handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+  pool.closeAll()
   install.pragma('wal_checkpoint(TRUNCATE)')
   install.close()
+  setMultisite(null)
   for (const end of ['-wal', '-shm']) rmSync(join(golden, `install.db${end}`), { force: true })
-  sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  sqlite.close()
-  rmSync(join(golden, 'sitebuilder.db-wal'), { force: true })
-  rmSync(join(golden, 'sitebuilder.db-shm'), { force: true })
   writeGoldenChecksum(golden)
 }
 

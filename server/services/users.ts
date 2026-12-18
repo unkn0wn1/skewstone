@@ -107,18 +107,28 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
   checkOperatorOnly(patch.role ?? current.role, patch.isOperator ?? current.isOperator)
   refuseRoleOnOperator(current, patch)
   refuseLastOperatorCleared(ctx, id, current, patch)
-  // Multisite: on any site but #1, a membership change goes through updateMembership (the site row only mirrors status).
+  // The operator flag is an install write from any site. A role or a status still belongs to this site.
   const ms = useMultisite()
-  if (ms && ctx.siteId !== ms.legacySiteId) {
-    if (changesOperator) throw new AppError('invalid_state', 'Operators are set on site #1.')
-    if (patch.role === NO_CONTENT_ROLE) throw new AppError('validation_failed', 'Pick a site role.', [{ path: 'role', message: 'Pick a site role.' }])
-    updateMembership(ms.install, ctx.siteId, id, { role: patch.role as Exclude<Role, 'none'> | undefined, status: patch.status }, ctx.now())
+  if (ms) {
+    if ((patch.role && patch.role !== NO_CONTENT_ROLE) || patch.status) {
+      updateMembership(ms.install, ctx.siteId, id, { role: patch.role && patch.role !== NO_CONTENT_ROLE ? patch.role : undefined, status: patch.status }, ctx.now())
+    }
+    if (changesOperator) {
+      const { status: _status, role: _role, ...flag } = patch
+      writeAccess(ctx, id, flag)
+    }
+  } else {
+    writeAccess(ctx, id, patch)
   }
   // ADR 0036: clearing the operator flag, or setting status back to active, does not resume a paused token.
   if (patch.status) ctx.db.update(users).set({ status: patch.status }).where(eq(users.id, id)).run()
-  if (!(ms && ctx.siteId !== ms.legacySiteId)) writeAccess(ctx, id, patch)
-  // On another site, deactivating removes this site's access only, so the person stays signed in to their other sites.
-  if (patch.status === 'deactivated' && !(ms && ctx.siteId !== ms.legacySiteId)) revokeAllSessions(ctx, id)
+  // Deactivating on one site leaves the person signed in where they still have a role.
+  if (patch.status === 'deactivated') {
+    const elsewhere = ms
+      ? ms.install.prepare("SELECT 1 FROM memberships WHERE identity_id = ? AND site_id != ? AND status = 'active'").get(id, ctx.siteId)
+      : null
+    if (!elsewhere) revokeAllSessions(ctx, id)
+  }
   // Clearing the operator flag together with a role is one change, so it is one audit row, holding both before and after.
   if (changesOperator && patch.isOperator === false && patch.role !== undefined) {
     audit(ctx, actor, 'user.operator_cleared', { type: 'user', id }, {

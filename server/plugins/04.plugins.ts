@@ -2,7 +2,7 @@
 import { defineNitroPlugin } from 'nitropack/runtime'
 import { AppError } from '../services/errors'
 import { bootPlugins } from '../services/plugins/load'
-import { getDbHandle } from '../utils/state'
+import { pluginDatabase } from '../utils/state'
 
 export default defineNitroPlugin((nitro) => {
   if (import.meta.prerender) return
@@ -10,7 +10,8 @@ export default defineNitroPlugin((nitro) => {
   const timer = setInterval(() => {
     if (started) return
     try {
-      const { db } = getDbHandle()
+      const db = pluginDatabase()
+      if (!db) return
       started = true
       clearInterval(timer)
       void bootPlugins(db).catch(() => {

@@ -1,16 +1,16 @@
 // The move of site #1 into sites/<id>/: copy, verify, flip, and the boots that must not open the old file.
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import { installSources, runBackup } from '../../server/services/backup'
+import { runBackup, type BackupSource } from '../../server/services/backup'
 import { restoreBackup } from '../../server/services/backup-restore'
 import { enqueueJob, runJobsOnce } from '../../server/services/jobs'
 import { openProcessDatabase, syncLegacySite } from '../../server/services/install-db'
 import { renderPublicSiteConf } from '../../server/services/multisite/edge'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import {
   isSqliteFile,
   jobLanes,
@@ -71,6 +71,11 @@ function ctx(f: SiteFixture, env: NodeJS.ProcessEnv, hooks?: MoveContext['hooks'
   return { install: f.install, legacyDb: f.path, env, now: () => new Date('2026-12-18T10:00:00Z'), hooks }
 }
 
+function legacySource(f: SiteFixture, paths: ReturnType<typeof legacySitePaths>): BackupSource[] {
+  const row = f.install.prepare('SELECT id, slug, name, status FROM sites WHERE id = ?').get(f.ctx.siteId) as { id: string; slug: string; name: string; status: string }
+  return [{ ...row, storageRef: 'legacy', paths }]
+}
+
 function storageRef(f: SiteFixture, id: string): string {
   return String(f.install.prepare('SELECT storage_ref FROM sites WHERE id = ?').pluck().get(id))
 }
@@ -102,7 +107,9 @@ describe('move site #1 into the v2 layout', () => {
     expect(second.copied).toBe(false)
     expect(statSync(v2).ino).toBe(ino)
     expect(backups(f.dir)).toHaveLength(1)
-    expect(sha(f.path)).toBe(before)
+    expect(before).toMatch(/^[0-9a-f]{64}$/)
+    expect(existsSync(f.path)).toBe(false)
+    expect(existsSync(markerPath(f.path))).toBe(true)
   })
 
   it('opens the v2 file on the next start and serves the same pages', async () => {
@@ -116,7 +123,7 @@ describe('move site #1 into the v2 layout', () => {
       const pages = opened.handle.sqlite.prepare('SELECT title FROM pages ORDER BY id').pluck().all()
       expect(pages).toEqual(['Give food'])
       expect(readFileSync(join(opened.paths.root, 'current', 'index.html'), 'utf8')).toContain('Give food')
-      syncInstallFromSite(opened.handle.sqlite, f.install)
+      importClassicSite(opened.handle.sqlite, f.install)
       expect(storageRef(f, id)).toBe('v2')
     } finally {
       opened.handle.sqlite.close()
@@ -210,9 +217,23 @@ describe('move site #1 into the v2 layout', () => {
     const { f, env } = prepare()
     await moveLegacySite(ctx(f, env))
     const ino = statSync(join(f.dir, 'sites', f.ctx.siteId, 'site.db')).ino
+    expect(existsSync(f.path)).toBe(true)
     const again = await moveLegacySite(ctx(f, env))
     expect(again.copied).toBe(false)
     expect(statSync(join(f.dir, 'sites', f.ctx.siteId, 'site.db')).ino).toBe(ino)
+    expect(existsSync(f.path)).toBe(false)
+    expect(existsSync(join(f.dir, 'install.db'))).toBe(true)
+    expect(existsSync(join(f.dir, 'sites', f.ctx.siteId, 'site.db'))).toBe(true)
+  })
+
+  it('leaves the old database when it no longer matches the copy, and removes it only after a second good start', async () => {
+    const { f, env } = prepare()
+    await moveLegacySite(ctx(f, env))
+    const bytes = readFileSync(f.path)
+    bytes[0] = bytes[0]! ^ 0xff
+    writeFileSync(f.path, bytes)
+    await moveLegacySite(ctx(f, env))
+    expect(existsSync(f.path)).toBe(true)
   })
 
   it('restores a pre-move backup onto the old paths, then the next move is v2 again', async () => {
@@ -222,7 +243,7 @@ describe('move site #1 into the v2 layout', () => {
     const legacy = legacySitePaths(f.path)
     await runBackup({
       install: f.install,
-      sources: installSources(f.install, { siteId: id, paths: legacy }, f.dir),
+      sources: legacySource(f, legacy),
       dir: backupRoot,
       appVersion: 'test',
       secretKey: null,
@@ -263,7 +284,7 @@ describe('move site #1 into the v2 layout', () => {
     const legacy = legacySitePaths(f.path)
     await runBackup({
       install: f.install,
-      sources: installSources(f.install, { siteId: id, paths: legacy }, f.dir),
+      sources: legacySource(f, legacy),
       dir: backupRoot,
       appVersion: 'test',
       secretKey: null,
@@ -313,6 +334,24 @@ describe('move site #1 into the v2 layout', () => {
       expect(jobLanes()).toBeUndefined()
       expect(await runJobsOnce(ctx, { publish: { run: () => ({ ok: true }) } })).toBe(1)
       expect(handle.sqlite.prepare('SELECT state FROM jobs WHERE id = ?').pluck().get(job)).toBe('done')
+    } finally {
+      handle.sqlite.close()
+    }
+  })
+
+  it('a classic data directory still moves, and the same password signs in on the new file', async () => {
+    const { f, env } = prepare()
+    const id = f.ctx.siteId
+    await moveLegacySite(ctx(f, env))
+    const { openDb } = await import('../../server/db/client')
+    const { linkInstall } = await import('../../server/services/install-db')
+    const { findPerson } = await import('../../server/services/sign-in')
+    const { PASSWORD } = await import('./fixture')
+    const handle = openDb(join(f.dir, 'sites', id, 'site.db'), loadMigrationsFromDir())
+    try {
+      linkInstall(handle.db, f.install)
+      const person = findPerson({ db: handle.db, siteId: id, registry: f.ctx.registry, now: () => new Date() }, f.people.admin.email, PASSWORD)
+      expect(person?.id).toBe(f.people.admin.id)
     } finally {
       handle.sqlite.close()
     }

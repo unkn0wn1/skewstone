@@ -16,6 +16,12 @@ let registry: BlockRegistry = createDefaultRegistry()
 let path = ':memory:'
 
 let openedPaths: SitePaths | null = null
+let onlySite: (() => SiteRuntime | null) | null = null
+
+/** The boot plugin registers this so a process with no site file of its own can still serve its one site. */
+export function setOnlySiteLookup(next: (() => SiteRuntime | null) | null): void {
+  onlySite = next
+}
 
 export function setDbHandle(h: DbHandle, dbFile: string, paths?: SitePaths) {
   handle = h
@@ -25,8 +31,11 @@ export function setDbHandle(h: DbHandle, dbFile: string, paths?: SitePaths) {
   defaultRuntime = null
 }
 
-/** The process default site, or null if the database is not open or has no site yet. */
-export function tryDefaultRuntime(): SiteRuntime | null {
+/**
+ * The site file this process opened itself, or null. Does not ask the pool, so the pool can call it
+ * without opening the same file twice.
+ */
+export function processRuntime(): SiteRuntime | null {
   if (defaultRuntime) return defaultRuntime
   if (!handle) return null
   // A moved site is opened on its v2 paths. runtimeFromHandle would still apply the legacy env paths.
@@ -39,6 +48,16 @@ export function tryDefaultRuntime(): SiteRuntime | null {
   }
   if (rt) defaultRuntime = rt
   return rt
+}
+
+/** The process site, or the only site in the pool when this process did not open a site file. */
+export function tryDefaultRuntime(): SiteRuntime | null {
+  return processRuntime() ?? onlySite?.() ?? null
+}
+
+/** A site database for plugin boot: the process file, or the only pooled site. */
+export function pluginDatabase() {
+  return tryDefaultRuntime()?.handle.db ?? null
 }
 
 function requireDefaultRuntime(): SiteRuntime {
@@ -71,11 +90,16 @@ export function siteRoot(): string {
   return (defaultRuntime?.paths ?? openedPaths ?? legacySitePaths(path)).root
 }
 
-/** Set a site's registry. Without a site id, or for the default site, it is also the process default (site #1). */
+/** Set a site's registry. Without a site id, or for the default site, it is also the process default. */
 export function setBlockRegistry(next: BlockRegistry, siteId?: string) {
-  if (siteId && defaultRuntime && siteId !== defaultRuntime.siteId) return
+  const pooled = onlySite?.() ?? null
+  if (siteId && defaultRuntime && siteId !== defaultRuntime.siteId) {
+    if (pooled && siteId === pooled.siteId) pooled.registry = next
+    return
+  }
   registry = next
   if (defaultRuntime) defaultRuntime.registry = next
+  if (pooled && (!siteId || siteId === pooled.siteId)) pooled.registry = next
 }
 
 export function getBlockRegistry(): BlockRegistry {

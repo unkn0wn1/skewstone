@@ -12,7 +12,7 @@ import { authenticateAgent, createAgentToken, setAgentsPaused } from '../../serv
 import { enqueueJob, type JobHandlers } from '../../server/services/jobs'
 import { checkInstallLogin, createInstallSession, installSessionIdentity } from '../../server/services/multisite/install-sessions'
 import { linkInstall } from '../../server/services/install-db'
-import { openInstallDb, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../../server/services/multisite/phase1'
 import { setSessionsRevokedListener } from '../../server/services/multisite/principal'
 import { addMember, provisionSite, sitesFor, sweepStuckProvisioning } from '../../server/services/multisite/sites'
 import { setMultisite } from '../../server/services/multisite/state'
@@ -48,12 +48,12 @@ const env = { ...process.env }
 beforeEach(() => {
   f = singleSiteFixture()
   install = f.install
-  syncInstallFromSite(f.handle.sqlite, install)
+  importClassicSite(f.handle.sqlite, install)
   Object.assign(process.env, { SITEBUILDER_INSTALL_DB: join(f.dir, 'install.db'), SITEBUILDER_ROLES_FROM_INSTALL: '1', SITEBUILDER_MULTISITE: '1', SITEBUILDER_ORIGIN: ORIGIN })
   setDbHandle(f.handle, f.path)
   legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media'), releases: join(f.dir, 'releases'), current: join(f.dir, 'current') } as never, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
-  setMultisite({ install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: 'skewstone.com' })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
+  setMultisite({ install, pool, dataRoot: f.dir, rootDomain: 'skewstone.com' })
   setSessionsRevokedListener((id) => revokeInstallSessionsFor(install, id))
 })
 
@@ -208,7 +208,7 @@ describe('worker and releases (gates 6, 9 and 10)', () => {
     enqueueJob(rtC.ctx(), 'bin_cleanup', {})
     const boom = new Proxy({}, { get: () => { throw new Error('site A is broken') } }) as JobHandlers
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await drainOtherSites({ install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: null }, new Map([[a.siteId, boom]]))
+    await drainOtherSites({ install, pool, dataRoot: f.dir, rootDomain: null }, new Map([[a.siteId, boom]]))
     errors.mockRestore()
     const state = (rt: SiteRuntime) => rt.handle.sqlite.prepare("SELECT state FROM jobs WHERE kind = 'bin_cleanup'").pluck().get()
     expect(state(rtC)).toBe('done')
@@ -237,7 +237,7 @@ describe('worker and releases (gates 6, 9 and 10)', () => {
 
 describe('site pool', () => {
   it('evicts the least recently used site over the cap but keeps one with queued jobs', () => {
-    const small = new SitePool({ cap: 1, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy, hasPendingJobs: (rt) => !!rt.handle.sqlite.prepare("SELECT 1 FROM jobs WHERE state = 'queued'").get() })
+    const small = new SitePool({ cap: 1, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy, hasPendingJobs: (rt) => !!rt.handle.sqlite.prepare("SELECT 1 FROM jobs WHERE state = 'queued'").get() })
     const one = small.get({ id: 'site_poolaaa1', slug: 'p1', storageRef: 'v2', status: 'active' })
     createSite(one.ctx(), { id: 'site_poolaaa1', name: 'P1' })
     enqueueJob(one.ctx(), 'bin_cleanup', {})

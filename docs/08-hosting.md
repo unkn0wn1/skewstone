@@ -60,7 +60,7 @@ From [ADR 0004](decisions/0004-incremental-publish.md) and [ADR 0005](decisions/
   data/       (SQLite database)
 ```
 
-On a current install the first site is copied on start into `<data>/sites/<id>/` (its database, media, releases and `current`). The tree above is the pre-move layout, and those files stay on disk. nginx serves the public site from `edge/public-site.conf`, which names the new `current` and media. Until that file exists it serves the pre-move paths.
+A new install creates its first site under `<data>/sites/<id>/` (its database, media, releases and `current`) and does not write `sitebuilder.db`. An install that still has the pre-move file is copied there on start. The tree above is that pre-move layout. After a second start has checked the new file, the old database, media and releases are removed. nginx serves the public site from `edge/public-site.conf`, which names the new `current` and media. Until that file exists it serves the pre-move paths.
 
 ### Cloudflare purge: plans and limits
 
@@ -85,7 +85,7 @@ One small Linux host is enough for most organisations: nginx, the builder, SQLit
 
 ## Several sites on one install
 
-With multisite on ([16-operations.md](16-operations.md#multisite)), the same builder, worker and nginx serve more than one site. The builder host proxies `/s/<slug>/` to the builder as well as `/`. The first site moves into `<data>/sites/<id>/` on start, and every site publishes into its own `<data>/sites/<id>/current`, and a generated `sites.conf` (kept in step by the builder once `<data>/edge` exists, or from `npm run edge-config`; off with `SITEBUILDER_EDGE_SYNC=0`) gives each live hostname its own nginx server block and an empty 404 for unknown hosts. Cache tags are per site (`<site id>:<tag>`), so one site's purge never clears another's. A built-in address `<slug>.<root>` needs a proxied wildcard DNS record (for example `*.example.org`) and, behind a Cloudflare Tunnel, a matching wildcard ingress rule. nginx also needs `variables_hash_bucket_size 128` and `variables_hash_max_size 4096` once edge sites exist (the shipped template has them). The step-by-step list is [how-to/multisite-go-live.md](how-to/multisite-go-live.md).
+With multisite on ([16-operations.md](16-operations.md#multisite)), the same builder, worker and nginx serve more than one site. The builder host proxies `/s/<slug>/` to the builder as well as `/`. Every site, including the first, publishes into its own `<data>/sites/<id>/current`, and a generated `sites.conf` (kept in step by the builder once `<data>/edge` exists, or from `npm run edge-config`; off with `SITEBUILDER_EDGE_SYNC=0`) gives each live hostname its own nginx server block and an empty 404 for unknown hosts. Cache tags are per site (`<site id>:<tag>`), so one site's purge never clears another's. A built-in address `<slug>.<root>` needs a proxied wildcard DNS record (for example `*.example.org`) and, behind a Cloudflare Tunnel, a matching wildcard ingress rule. nginx also needs `variables_hash_bucket_size 128` and `variables_hash_max_size 4096` once edge sites exist (the shipped template has them). The step-by-step list is [how-to/multisite-go-live.md](how-to/multisite-go-live.md).
 
 ## Decided
 

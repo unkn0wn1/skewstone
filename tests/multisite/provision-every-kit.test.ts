@@ -10,7 +10,7 @@ import { pages } from '../../server/db/schema'
 import * as kitsApply from '../../server/services/kits/apply'
 import * as publishNow from '../../server/services/publish-now'
 import { AppError } from '../../server/services/errors'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { v2SitePaths } from '../../server/services/multisite/site-paths'
 import { provisionFromKit } from '../../server/services/multisite/site-templates'
 import { SitePool } from '../../server/services/site-pool'
@@ -31,9 +31,9 @@ beforeEach(() => {
   process.chdir(mkdtempSync(join(tmpdir(), 'sb-kit-cwd-')))
   target = singleSiteFixture()
   install = target.install
-  syncInstallFromSite(target.handle.sqlite, install)
+  importClassicSite(target.handle.sqlite, install)
   const legacy = new SiteRuntime(target.ctx.siteId, { root: target.dir, db: target.path, media: join(target.dir, 'media') }, target.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 12, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
+  pool = new SitePool({ cap: 12, dataRoot: target.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
 })
 
 afterEach(() => {

@@ -1,30 +1,25 @@
-// Build the immutable public-demo snapshot: a whole multisite install. Site #1 is the Riverside Community Pantry (in
-// the classic sandbox layout: sitebuilder.db, media, site), install.db holds the demo person and the site list, and
-// the second site, Lumenvale Group (a corporate site with a news section), lives under sites/<id>/ with
-// SITEBUILDER_DEMO_CORPORATE_HOST as its confirmed primary address. Each visitor's sandbox is a copy of all of it,
-// and the demo person is the install's operator there, so both sites appear in the switcher. Content: the riverside
-// and lumenvale site kits, applied directly. Hostnames come from the environment (demo-hosts.ts).
+// Build the immutable public-demo snapshot: a whole multisite install. Riverside and Lumenvale both live under
+// sites/<id>/, install.db holds the demo person and the site list, and each site's confirmed address comes from the
+// environment (demo-hosts.ts). Each visitor's sandbox is a copy of all of it, and the demo person is the install's
+// operator there, so both sites appear in the switcher. Content: the riverside and lumenvale site kits, applied directly.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createDefaultRegistry } from '../../shared/blocks/registry'
+import { newId } from '../../shared/ids'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../shared/demo'
 import { SITE_KITS } from '../../shared/kits'
-import { openDb, type DbHandle } from '../db/client'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
-import { createUser } from './auth'
-import type { ActingAs, ServiceCtx } from './context'
+import { hashPassword } from './auth'
+import type { ActingAs } from './context'
 import { CORPORATE_NAME, CORPORATE_SLUG } from './demo-corporate'
 import { assertDemoHostsConfigured, demoAdminOrigin, demoCorporateHost, demoRiversideHost, demoRootDomain } from './demo-hosts'
 import { assertCurrentLink, chmodGoldenReadOnly, writeGoldenChecksum } from './demo-sandbox'
 import { RIVERSIDE_NAME } from './demo-riverside'
 import { applyKit } from './kits/apply'
 import { addCustomDomain, confirmDomain } from './multisite/domains'
-import { linkInstall } from './install-db'
-import { openInstallDb, syncInstallFromSite } from './multisite/phase1'
+import { openInstallDb, siteSlug } from './multisite/phase1'
 import { v2SitePaths } from './multisite/site-paths'
 import { provisionSite } from './multisite/sites'
 import { setMultisite, useMultisite } from './multisite/state'
-import { createSite } from './site'
 import { SitePool } from './site-pool'
 
 export interface DemoGoldenHost {
@@ -61,63 +56,55 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
   const golden = join(demoRoot, 'golden')
   rmSync(golden, { recursive: true, force: true })
   mkdirSync(golden, { recursive: true })
-  const mediaDir = join(golden, 'media')
-  const siteRoot = join(golden, 'site')
-  mkdirSync(mediaDir, { recursive: true })
-  mkdirSync(siteRoot, { recursive: true })
 
-  // Site #1: Riverside, with the demo person as its admin and the install's operator.
-  const dbPath = join(golden, 'sitebuilder.db')
-  const handle: DbHandle = openDb(dbPath, loadMigrationsFromDir())
-  // install.db: identities, memberships and site #1, copied from the site file; people's access is written there.
   const installPath = join(golden, 'install.db')
   const install = openInstallDb(installPath)
-  linkInstall(handle.db, install)
-  const registry = createDefaultRegistry()
-  const siteId = createSite(
-    { db: handle.db, registry, now },
-    {
-      name: RIVERSIDE_NAME,
-      primaryDomain: riversideHost,
-      settings: { seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } },
-    },
-  )
-  const ctx: ServiceCtx = { db: handle.db, siteId, registry, now, paths: { db: dbPath, media: mediaDir, root: siteRoot } }
-  const { user } = createUser(ctx, { email: DEMO_EMAIL, name: 'Demo team', role: 'admin', isOperator: true, password: DEMO_PASSWORD })
-
-  syncInstallFromSite(handle.sqlite, install, { now, skipSessions: true })
-  const pool = new SitePool({ cap: 4, dataRoot: golden, migrations: loadMigrationsFromDir, install, legacy: () => null })
-  // Publishing reads each site's address from install.db.
-  setMultisite({ install, pool, dataRoot: golden, legacySiteId: siteId, rootDomain })
-  let corporateId: string
+  const pool = new SitePool({ cap: 4, dataRoot: golden, migrations: loadMigrationsFromDir, install, opened: () => null })
+  setMultisite({ install, pool, dataRoot: golden, rootDomain })
+  const userId = newId('user', now().getTime())
+  install
+    .prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, 'Demo team', ?, 'active', 1, ?, NULL)")
+    .run(userId, DEMO_EMAIL, hashPassword(DEMO_PASSWORD), now().toISOString())
+  const riversideSlug = siteSlug(RIVERSIDE_NAME)
+  let riversideId = ''
+  let corporateId = ''
   try {
-    const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
-    await applyKit(SITE_KITS.riverside, ctx, actor, { mediaDir, siteRoot, adminUrl: `${adminOrigin}/pages` })
+    const actor: ActingAs = { id: userId, role: 'admin', isOperator: true }
+    const first = provisionSite(install, pool, golden, { name: RIVERSIDE_NAME, slug: riversideSlug, adminIdentityId: userId, rootDomain, starterTemplates: false }, { now })
+    riversideId = first.siteId
+    const riversideDomain = addCustomDomain(install, riversideId, riversideHost, { now })
+    confirmDomain(install, riversideId, riversideDomain.id, { now })
+    const riversidePaths = v2SitePaths(golden, riversideId)
+    const riversideRt = pool.get({ id: riversideId, slug: riversideSlug, storageRef: 'v2', status: 'active' })
+    riversideRt.handle.sqlite.prepare('UPDATE sites SET settings = ? WHERE id = ?').run(JSON.stringify({ seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } }), riversideId)
+    await applyKit(SITE_KITS.riverside, riversideRt.ctx(now), actor, { mediaDir: riversidePaths.media, siteRoot: riversidePaths.root, adminUrl: `${adminOrigin}/pages`, buildDate: now() })
 
-    // Site #2: Lumenvale Group. The configured hostname is a custom domain and becomes the confirmed primary.
-    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: user.id, rootDomain, starterTemplates: false }, { now })
+    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: userId, rootDomain, starterTemplates: false }, { now })
     corporateId = created.siteId
     const domain = addCustomDomain(install, corporateId, corporateHost, { now })
     confirmDomain(install, corporateId, domain.id, { now })
-    const rt = pool.get({ id: corporateId, slug: created.slug, storageRef: 'v2', status: 'active' })
     const paths = v2SitePaths(golden, corporateId)
+    const rt = pool.get({ id: corporateId, slug: created.slug, storageRef: 'v2', status: 'active' })
     await applyKit(SITE_KITS.lumenvale, rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root, adminUrl: `${adminOrigin}/s/${CORPORATE_SLUG}/pages`, buildDate: now() })
   } finally {
     setMultisite(null)
   }
 
+  for (const id of [riversideId, corporateId]) {
+    pool.get({ id, slug: '', storageRef: 'v2', status: 'active' }).handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+  }
   install.pragma('wal_checkpoint(TRUNCATE)')
+  pool.closeAll()
   install.close()
+  for (const id of [riversideId, corporateId]) dropWal(join(v2SitePaths(golden, id).root, 'site.db'))
   dropWal(installPath)
-  dropWal(join(v2SitePaths(golden, corporateId).root, 'site.db'))
-  handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  handle.sqlite.close()
-  dropWal(dbPath)
   assertCurrentLink(golden)
 
+  const riversideDir = `sites/${riversideId}`
   const corporateDir = `sites/${corporateId}`
   const maps = demoHostMaps([
-    { host: riversideHost, siteDir: 'site', mediaDir: 'media' },
+    { host: riversideHost, siteDir: riversideDir, mediaDir: `${riversideDir}/media` },
+    { host: `${riversideSlug}.${rootDomain}`, siteDir: riversideDir, mediaDir: `${riversideDir}/media` },
     { host: corporateHost, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
     { host: `${CORPORATE_SLUG}.${rootDomain}`, siteDir: corporateDir, mediaDir: `${corporateDir}/media` },
   ])

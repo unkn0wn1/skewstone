@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Serve a published Skewstone release the way nginx does: HTML from site/current,
-// media from media/renditions at /media/. Used by the published-site quality CI job.
+// Serve a published Skewstone release the way nginx does: HTML from the release's current
+// directory, media from its renditions at /media/. Used by the published-site quality CI job.
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize, resolve, sep } from 'node:path'

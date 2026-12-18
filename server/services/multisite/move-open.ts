@@ -14,6 +14,8 @@ export interface LayoutMoved {
   root: string
   backup: string
   sourceSha: string
+  /** How many starts have seen a good integrity check since the move. The old files go on the second. */
+  verifiedStarts?: number
 }
 
 export interface LegacyRow { id: string; slug: string; status: string }

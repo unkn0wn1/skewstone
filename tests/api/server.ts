@@ -98,14 +98,21 @@ export function lastEmail(outbox: string, to: string): { to: string; subject: st
 
 export const tokenFrom = (text: string) => /#token=([A-Za-z0-9_-]+)/.exec(text)?.[1] ?? ''
 
-/** The database the process is serving. After the move that is sites/<id>/site.db, named by the marker. */
+/** The database the process is serving. A fresh install is sites/<id>/site.db. A moved install names the file in the marker. */
 export function liveSiteDb(dir: string): string {
   const marker = join(dir, 'sitebuilder.db.moved')
   if (existsSync(marker)) {
     const target = readFileSync(marker, 'utf8').trim()
     if (target) return target
   }
-  return join(dir, 'sitebuilder.db')
+  const classic = join(dir, 'sitebuilder.db')
+  if (existsSync(classic)) return classic
+  const sitesDir = join(dir, 'sites')
+  if (existsSync(sitesDir)) {
+    const hit = readdirSync(sitesDir).map((name) => join(sitesDir, name, 'site.db')).find((path) => existsSync(path))
+    if (hit) return hit
+  }
+  return classic
 }
 
 /** Where this server's live release is written. */

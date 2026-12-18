@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { guiPrincipal, invoke } from '../server/services/agent/operations'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
-import { openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
 import { principalOnSite } from '../server/services/multisite/principal'
 import { addMember, provisionSite } from '../server/services/multisite/sites'
 import { setMultisite } from '../server/services/multisite/state'
@@ -24,10 +24,10 @@ let pool: SitePool
 beforeEach(() => {
   f = singleSiteFixture()
   install = f.install
-  syncInstallFromSite(f.handle.sqlite, install)
+  importClassicSite(f.handle.sqlite, install)
   const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media') }, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, legacy: () => legacy })
-  setMultisite({ install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: 'skewstone.com' })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install, opened: () => legacy })
+  setMultisite({ install, pool, dataRoot: f.dir, rootDomain: 'skewstone.com' })
 })
 afterEach(() => {
   setMultisite(null)

@@ -44,11 +44,11 @@ if (cmd === 'create') {
   }
   const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(installPath)
   const install = openInstallDb(installPath)
-  const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, legacy: () => null })
+  const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, opened: () => null })
   try {
     // Publishing reads the site's address from install.db, so the kit's first release has the right canonical links.
     const legacy = install.prepare("SELECT id FROM sites WHERE storage_ref = 'legacy'").get() as { id: string } | undefined
-    setMultisite({ install, pool, dataRoot, legacySiteId: legacy?.id ?? '', rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
+    setMultisite({ install, pool, dataRoot, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     const who = install.prepare("SELECT id FROM identities WHERE lower(email) = ? AND status = 'active'").get(email) as { id: string } | undefined
     if (!who) throw new Error('No active account with that email on this install.')
     const r = await provisionFromKit(install, pool, dataRoot, { kit, slug, name: arg('--name'), content: hasFlag('--no-content') ? false : undefined, adminIdentityId: who.id, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
@@ -70,7 +70,7 @@ const sourceKey = keyText ? secretKeyFromEnv(keyText) : null
 const targetKey = process.env.SITEBUILDER_SECRET_KEY ? secretKeyFromEnv(process.env.SITEBUILDER_SECRET_KEY) : null
 const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(installPath)
 const install = openInstallDb(installPath)
-const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, legacy: () => null })
+const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, opened: () => null })
 try {
   const r = importSite(install, pool, dataRoot, {
     from: { db, media: join(from, 'media'), site: join(from, 'site') },

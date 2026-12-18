@@ -1,8 +1,8 @@
 // Move site #1 from the legacy paths into sites/<id>/ on process start, before that file is opened for serving.
 // The old database, media and releases stay on disk. A sibling sitebuilder.db.moved names the new file.
 // The process never opens that marker, or the old file, once storage_ref is v2.
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { stagePublicSiteInclude } from './edge'
 import {
@@ -100,7 +100,8 @@ function flipStorage(install: Database.Database, siteId: string, layout: LayoutM
       if (ref !== 'v2') throw new Error(`Site ${siteId} did not flip to v2 (storage_ref is ${String(ref)}).`)
       return 'already' as const
     }
-    install.prepare('INSERT INTO install_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').run(LAYOUT_KEY, JSON.stringify(layout), now)
+    const stored = { ...layout, verifiedStarts: layout.verifiedStarts ?? 1 }
+    install.prepare('INSERT INTO install_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').run(LAYOUT_KEY, JSON.stringify(stored), now)
     return 'flipped' as const
   })()
 }
@@ -171,13 +172,93 @@ function finishOrFresh(ctx: MoveContext, env: NodeJS.ProcessEnv, dataRoot: strin
   if (layout?.siteId) {
     const paths = v2SitePaths(dataRoot, layout.siteId)
     assertV2Healthy(paths.db, layout.siteId)
-    finishMoved(ctx, dataRoot, layout)
+    const passes = noteVerifiedStart(ctx.install, layout)
+    finishMoved(ctx, dataRoot, { ...layout, verifiedStarts: passes })
+    if (passes >= 2) retireLegacyFiles(layout, dataRoot)
     const choice = databaseToOpen(ctx.install, ctx.legacyDb, env)
     return { openPath: choice.path, paths: choice.paths, copied: false, siteId: layout.siteId }
   }
-  markPublicSiteReady()
+  ensureV2PublicInclude(ctx.install, dataRoot, env)
   const choice = databaseToOpen(ctx.install, ctx.legacyDb, env)
   return { openPath: choice.path, paths: choice.paths, copied: false, siteId: null }
+}
+
+function noteVerifiedStart(install: Database.Database, layout: LayoutMoved): number {
+  const next = (layout.verifiedStarts ?? 0) + 1
+  const value = JSON.stringify({ ...layout, verifiedStarts: next })
+  install.prepare('UPDATE install_settings SET value = ?, updated_at = ? WHERE key = ?').run(value, new Date().toISOString(), LAYOUT_KEY)
+  return next
+}
+
+/** Write the public-site include for the only v2 site, so a fresh install is not left on the pre-move paths. */
+export function ensureV2PublicInclude(install: Database.Database, dataRoot: string, env: NodeJS.ProcessEnv): void {
+  const rows = install.prepare("SELECT id FROM sites WHERE status = 'active' AND storage_ref = 'v2' ORDER BY created_at, id").all() as { id: string }[]
+  if (rows.length !== 1 || !isSafeSiteId(rows[0]!.id)) {
+    markPublicSiteReady()
+    return
+  }
+  const staged = stagePublicSiteInclude(edgeDirOf(dataRoot, env), publicPaths(rows[0]!.id, env))
+  if (!staged.unchanged) renameSync(staged.tmp, staged.final)
+  markPublicSiteReady()
+}
+
+function inside(path: string, parent: string): boolean {
+  const rel = relative(resolve(parent), resolve(path))
+  return rel === '' || (!rel.startsWith('..') && !rel.startsWith('/'))
+}
+
+function retireLegacyFiles(layout: LayoutMoved, dataRoot: string): void {
+  const v2 = v2SitePaths(dataRoot, layout.siteId)
+  const keep = [dataRoot, v2.root]
+  if (layout.db && existsSync(layout.db) && isSqliteFile(layout.db) && !inside(layout.db, v2.root)) {
+    if (layout.sourceSha && sha256File(layout.db) !== layout.sourceSha) {
+      log('v2 move: old database differs from the copy, leaving it', { path: layout.db })
+    } else {
+      rmSync(layout.db, { force: true })
+      for (const suffix of ['-wal', '-shm']) rmSync(layout.db + suffix, { force: true })
+      log('v2 move: removed old database', { path: layout.db })
+    }
+  }
+  retireDir(layout.media, keep)
+  const sameRoot = layout.root && inside(layout.root, dataRoot) && inside(dataRoot, layout.root)
+  if (sameRoot) {
+    retireDir(join(layout.root, 'releases'), keep)
+    const current = join(layout.root, 'current')
+    if (safeLink(current)) rmSync(current, { force: true })
+  } else {
+    retireDir(layout.root, keep)
+  }
+}
+
+function safeLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+function retireDir(dir: string, keep: string[]): void {
+  if (!dir || !existsSync(dir)) return
+  let real = dir
+  try {
+    real = realpathSync(dir)
+  } catch {
+    return
+  }
+  for (const parent of keep) {
+    if (!parent || !existsSync(parent)) continue
+    let parentReal = parent
+    try {
+      parentReal = realpathSync(parent)
+    } catch {
+      continue
+    }
+    // Do not delete the data root, the v2 tree, or a directory that contains either.
+    if (real === parentReal || inside(parentReal, real)) return
+  }
+  rmSync(real, { recursive: true, force: true })
+  log('v2 move: removed old files', { path: real })
 }
 
 function moveOne(ctx: MoveContext, env: NodeJS.ProcessEnv, now: () => Date, dataRoot: string, row: LegacyRow): MoveResult {

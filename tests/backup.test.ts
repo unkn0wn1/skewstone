@@ -10,6 +10,7 @@ import { INSTALL_MIGRATIONS } from '../server/db/install-migrations'
 import { decryptSecret, getSecret, secretKeyFromEnv, setSecret, type SecretName } from '../server/services/auth'
 import {
   backupBanner,
+  backupHome,
   backupsToDelete,
   createBackupHandler,
   ensureBackupScheduled,
@@ -25,9 +26,10 @@ import {
 import { backupDirName, keyFingerprint, sealManifest, verifyBackup, type BackupManifest } from '../server/services/backup-format'
 import { restoreBackup } from '../server/services/backup-restore'
 import { runJobsOnce } from '../server/services/jobs'
-import { openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
+import { openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
 import { provisionSite } from '../server/services/multisite/sites'
 import { setMultisite } from '../server/services/multisite/state'
+import { v2SitePaths } from '../server/services/multisite/site-paths'
 import { SitePool } from '../server/services/site-pool'
 import { SiteRuntime } from '../server/services/site-runtime'
 import { setDbHandle } from '../server/utils/state'
@@ -48,13 +50,13 @@ const env = { ...process.env }
 
 beforeEach(() => {
   f = singleSiteFixture()
-  syncInstallFromSite(f.handle.sqlite, f.install)
+  importClassicSite(f.handle.sqlite, f.install)
   Object.assign(process.env, { SITEBUILDER_INSTALL_DB: join(f.dir, 'install.db'), SITEBUILDER_ROLES_FROM_INSTALL: '1', SITEBUILDER_SECRET_KEY: SECRET.toString('base64') })
   delete process.env.SITEBUILDER_BACKUP_DIR
   setDbHandle(f.handle, f.path)
   legacy = new SiteRuntime(f.ctx.siteId, { root: join(f.dir, 'site'), db: f.path, media: join(f.dir, 'media') } as never, f.handle, createDefaultRegistry())
-  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, legacy: () => legacy })
-  setMultisite({ install: f.install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: null })
+  pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, opened: () => legacy })
+  setMultisite({ install: f.install, pool, dataRoot: f.dir, rootDomain: null })
   alphaId = provisionSite(f.install, pool, f.dir, { name: 'Site alpha', slug: 'alpha', adminIdentityId: f.people.host.id }).siteId
   // Media originals for both sites, and a saved secret on site #1.
   mkdirSync(join(f.dir, 'media', 'originals'), { recursive: true })
@@ -63,6 +65,12 @@ beforeEach(() => {
   mkdirSync(join(alpha.paths.media, 'originals'), { recursive: true })
   writeFileSync(join(alpha.paths.media, 'originals', 'med_alpha.jpg'), 'alpha-bytes')
   setSecret(f.ctx, SECRET, 'cloudflare_token' as SecretName, 'cf-test-value', f.people.admin.id)
+  const first = v2SitePaths(f.dir, f.ctx.siteId)
+  mkdirSync(first.root, { recursive: true })
+  f.handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+  cpSync(f.path, first.db)
+  cpSync(join(f.dir, 'media'), first.media, { recursive: true })
+  f.install.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(f.ctx.siteId)
   out = mkdtempSync(join(tmpdir(), 'sb-backup-out-'))
   backups = join(out, 'backups')
   saveBackupSettings(f.install, { dir: backups }, { forbidden: [f.dir] })
@@ -79,7 +87,7 @@ let clock = Date.parse('2026-12-06T02:00:00Z')
 const tick = () => new Date((clock += 1000))
 
 function input(extra: Partial<PerformInput> = {}): PerformInput {
-  return { install: f.install, legacy: { siteId: f.ctx.siteId, paths: legacy.paths, sqlite: f.handle.sqlite }, dataRoot: f.dir, appVersion: '0.0.0-test', trigger: 'manual', now: tick, minFreeMargin: 0, ...extra }
+  return { install: f.install, dataRoot: f.dir, appVersion: '0.0.0-test', trigger: 'manual', now: tick, minFreeMargin: 0, ...extra }
 }
 
 async function backup(extra: Partial<PerformInput> = {}) {
@@ -110,7 +118,8 @@ describe('a backup run', () => {
     expect(paths).toContain(`sites/${alphaId}/site.db`)
     expect(paths).toContain(`sites/${f.ctx.siteId}/media/originals/med_hero.png`)
     expect(paths).toContain(`sites/${alphaId}/media/originals/med_alpha.jpg`)
-    expect(m.sites.find((s) => s.storageRef === 'legacy')!.secretsCount).toBe(1)
+    expect(m.sites.every((s) => s.storageRef === 'v2')).toBe(true)
+    expect(m.sites.find((s) => s.id === f.ctx.siteId)!.secretsCount).toBe(1)
     expect(m.secretKeyFingerprint).toBe(keyFingerprint(SECRET, 'secrets'))
     // SHA256SUMS is in sha256sum -c format and includes the manifest.
     const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8')
@@ -153,21 +162,26 @@ describe('a backup run', () => {
     saveBackupSettings(f.install, { dir: null })
     writeFileSync(join(out, 'blocker'), 'x')
     f.install.prepare("INSERT OR REPLACE INTO install_settings (key, value, updated_at) VALUES ('backup.dir', ?, 'now')").run(join(out, 'blocker', 'backups'))
-    const handler = createBackupHandler({ legacy: () => input().legacy, dataRoot: () => f.dir, appVersion: () => 't' })
-    expect(ensureBackupScheduled(f.ctx)).toBeTruthy()
-    expect(ensureBackupScheduled(f.ctx)).toBeNull()
-    f.handle.sqlite.prepare("UPDATE jobs SET run_at = '2000-01-01T00:00:00.000Z' WHERE kind = 'backup'").run()
-    expect(await runJobsOnce(f.ctx, { backup: handler }, ['light'])).toBe(1)
-    const job = f.handle.sqlite.prepare("SELECT state, last_error AS err FROM jobs WHERE kind = 'backup'").get() as { state: string; err: string }
+    const handler = createBackupHandler({ dataRoot: () => f.dir, appVersion: () => 't' })
+    const home = pool.get(backupHome(f.install)!)
+    expect(ensureBackupScheduled(home.ctx())).toBeTruthy()
+    expect(ensureBackupScheduled(home.ctx())).toBeNull()
+    home.handle.sqlite.prepare("UPDATE jobs SET run_at = '2000-01-01T00:00:00.000Z' WHERE kind = 'backup'").run()
+    expect(await runJobsOnce(home.ctx(), { backup: handler }, ['light'])).toBe(1)
+    const job = home.handle.sqlite.prepare("SELECT state, last_error AS err FROM jobs WHERE kind = 'backup'").get() as { state: string; err: string }
     expect(job.state).toBe('failed')
     expect(job.err).toMatch(/Backup failed/)
-    expect(Number(f.handle.sqlite.prepare("SELECT count(*) FROM notifications WHERE kind = 'backup_failed'").pluck().get())).toBeGreaterThan(0)
+    expect(Number(home.handle.sqlite.prepare("SELECT count(*) FROM notifications WHERE kind = 'backup_failed'").pluck().get())).toBeGreaterThan(0)
   })
 
-  it('a backup job on another site is a no-op (backups run install-wide from site #1)', async () => {
-    const handler = createBackupHandler({ legacy: () => input().legacy, dataRoot: () => f.dir, appVersion: () => 't' })
+  it('runs the backup job when every site is v2, and a job on the other site does nothing', async () => {
+    const handler = createBackupHandler({ dataRoot: () => f.dir, appVersion: () => 't' })
+    const home = backupHome(f.install)!
     const alpha = pool.get({ id: alphaId, slug: 'alpha', storageRef: 'v2', status: 'active' })
-    expect(await handler.run(alpha.ctx(), { payload: {} } as never)).toEqual({ skipped: 'Backups run install-wide from site #1.' })
+    const other = home.id === alphaId ? f.ctx : alpha.ctx()
+    expect(await handler.run(other, { payload: {} } as never)).toEqual({ skipped: 'Backups run once for the whole install.' })
+    const ran = await handler.run(pool.get(home).ctx(), { payload: { reason: 'schedule' } } as never)
+    expect(ran).toMatchObject({ state: 'ok' })
   })
 })
 
@@ -201,12 +215,13 @@ describe('settings and the backup key', () => {
     expect(second.fingerprint).not.toBe(fingerprint)
   })
 
-  it('needs backups.manage, and on a multisite install site #1 or the operator flag', () => {
+  it('needs backups.manage, and an operator when the install has more than one site', () => {
     const alpha = pool.get({ id: alphaId, slug: 'alpha', storageRef: 'v2', status: 'active' })
-    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'designer', isOperator: false }, f.ctx.siteId)).toThrow()
-    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'admin', isOperator: false }, f.ctx.siteId)).not.toThrow()
-    expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: false }, f.ctx.siteId)).toThrow()
-    expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: true }, f.ctx.siteId)).not.toThrow()
+    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'designer', isOperator: false })).toThrow()
+    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'admin', isOperator: false })).toThrow()
+    expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: false })).toThrow()
+    expect(() => requireBackupRight(alpha.ctx(), { id: 'u', role: 'admin', isOperator: true })).not.toThrow()
+    expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'admin', isOperator: true })).not.toThrow()
   })
 })
 
@@ -293,15 +308,15 @@ describe('restore into a fresh install (two sites)', () => {
     } finally {
       install.close()
     }
-    const legacyDb = new Database(targets.legacy.db, { readonly: true })
-    const secretRow = legacyDb.prepare("SELECT ciphertext FROM secrets WHERE name = 'cloudflare_token'").pluck().get() as string | undefined
-    legacyDb.close()
+    const firstDb = new Database(join(targets.dataRoot, 'sites', f.ctx.siteId, 'site.db'), { readonly: true })
+    const secretRow = firstDb.prepare("SELECT ciphertext FROM secrets WHERE name = 'cloudflare_token'").pluck().get() as string | undefined
+    firstDb.close()
     if (opts.secretsKept) expect(decryptSecret(SECRET, secretRow!)).toBe('cf-test-value')
     else expect(secretRow).toBeUndefined()
     const alphaDb = new Database(join(targets.dataRoot, 'sites', alphaId, 'site.db'), { readonly: true })
     expect(alphaDb.prepare('SELECT name FROM sites').pluck().get()).toBe('Site alpha')
     alphaDb.close()
-    expect(readFileSync(join(targets.legacy.media, 'originals', 'med_hero.png'), 'utf8')).toBe('hero-bytes')
+    expect(readFileSync(join(targets.dataRoot, 'sites', f.ctx.siteId, 'media', 'originals', 'med_hero.png'), 'utf8')).toBe('hero-bytes')
     expect(readFileSync(join(targets.dataRoot, 'sites', alphaId, 'media', 'originals', 'med_alpha.jpg'), 'utf8')).toBe('alpha-bytes')
   }
 
@@ -312,7 +327,7 @@ describe('restore into a fresh install (two sites)', () => {
     expect(r.sites).toHaveLength(2)
     expect(r.sites.every((s) => s.pages !== null)).toBe(true)
     await check(targets, { secretsKept: true })
-    expect(existsSync(join(targets.legacy.root, 'current'))).toBe(true)
+    expect(existsSync(join(targets.dataRoot, 'sites', f.ctx.siteId, 'current'))).toBe(true)
     // A second restore onto the same place needs --force and moves the data aside.
     await expect(restoreBackup({ dir, targets, siteMigrations: loadMigrationsFromDir(), secretKey: SECRET, render: false })).rejects.toThrow(/--force/)
     const again = await restoreBackup({ dir, targets, siteMigrations: loadMigrationsFromDir(), secretKey: SECRET, render: false, force: true })

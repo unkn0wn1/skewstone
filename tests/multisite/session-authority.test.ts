@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { acceptInvite, createUser, hashPassword } from '../../server/services/auth'
 import { findPerson } from '../../server/services/sign-in'
 import { createInstallSession, installSessionIdentity } from '../../server/services/multisite/install-sessions'
-import { adoptSessionAuthority, syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { adoptSessionAuthority, importClassicSite } from '../../server/services/multisite/phase1'
 import { PASSWORD, singleSiteFixture, type SiteFixture } from './fixture'
 
 const NOW = () => new Date('2026-12-02T10:00:00Z')
 
 function boot(f: SiteFixture) {
   const adopted = adoptSessionAuthority(f.handle.sqlite, f.install, NOW)
-  syncInstallFromSite(f.handle.sqlite, f.install, { now: NOW })
+  importClassicSite(f.handle.sqlite, f.install, { now: NOW })
   return adopted
 }
 
@@ -70,7 +70,7 @@ describe('install.db is the session and password authority', () => {
     const f = singleSiteFixture()
     try {
       f.install.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(f.ctx.siteId)
-      syncInstallFromSite(f.handle.sqlite, f.install, { now: NOW })
+      importClassicSite(f.handle.sqlite, f.install, { now: NOW })
       expect(f.install.prepare('SELECT storage_ref FROM sites WHERE id = ?').pluck().get(f.ctx.siteId)).toBe('v2')
     } finally {
       f.close()

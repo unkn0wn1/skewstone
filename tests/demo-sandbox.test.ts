@@ -1,18 +1,17 @@
 // Public demo sandboxes, locks, and the Riverside golden snapshot.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDefaultRegistry } from '../shared/blocks/registry'
 import { openDb } from '../server/db/client'
-import { openSiteWithInstall } from '../server/services/install-db'
+import { newId } from '../shared/ids'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { media, pages } from '../server/db/schema'
 import { testAiConnection } from '../server/services/ai-loop'
-import { createUser, setSecret } from '../server/services/auth'
+import { hashPassword, setSecret } from '../server/services/auth'
 import { purgeTags, setPurgeHttp } from '../server/services/cloudflare'
 import { DEMO_EMAIL } from '../shared/demo'
 import { buildDemoGolden } from '../server/services/demo-golden'
@@ -46,10 +45,11 @@ import { AppError } from '../server/services/errors'
 import type { Job } from '../server/services/jobs'
 import { uploadMedia } from '../server/services/media'
 import { createPage } from '../server/services/pages'
-import { STARTER_TEMPLATES } from '../server/services/seed-data'
+import { setMultisite } from '../server/services/multisite/state'
+import { v2SitePaths } from '../server/services/multisite/site-paths'
+import { provisionSite } from '../server/services/multisite/sites'
+import { SitePool } from '../server/services/site-pool'
 import { updateSettings } from '../server/services/settings'
-import { createSite } from '../server/services/site'
-import { createTemplate } from '../server/services/templates'
 import { agentGatewayEnabled } from '../server/utils/agent'
 import { dbPath, getDbHandle, mediaDir } from '../server/utils/state'
 import { setup } from './helpers'
@@ -76,26 +76,26 @@ function useRoot(root: string) {
 /** A file-backed golden with one page. The full charity snapshot is a separate test. */
 function writeTinyGolden(root: string): string {
   const golden = join(root, 'golden')
-  mkdirSync(join(golden, 'media'), { recursive: true })
-  mkdirSync(join(golden, 'site', 'releases', 'rel1'), { recursive: true })
-  writeFileSync(join(golden, 'site', 'releases', 'rel1', 'index.html'), '<title>Tiny</title>\n')
-  symlinkSync(join('releases', 'rel1'), join(golden, 'site', 'current'))
-  const { db, sqlite, install } = openSiteWithInstall(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
-  const registry = createDefaultRegistry()
+  mkdirSync(golden, { recursive: true })
   const now = () => new Date('2026-11-24T00:00:00Z')
-  const siteId = createSite({ db, registry, now }, { name: 'Tiny pantry' })
-  const ctx = { db, siteId, registry, now }
-  const { user } = createUser(ctx, { email: 'tiny@example.org', name: 'Tiny', role: 'admin', password: 'a-long-test-password' })
-  for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) createTemplate(ctx, key, rules, user.id)
-  const actor = { id: user.id, role: user.role as 'admin', isOperator: false }
-  createPage(ctx, actor, { title: 'Fresh food for Riverside', template: 'standard', slug: 'home' })
+  const install = openInstallDb(join(golden, 'install.db'))
+  const userId = newId('user', now().getTime())
+  install.prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, 'Tiny', ?, 'active', 0, ?, NULL)").run(userId, 'tiny@example.org', hashPassword('a-long-test-password'), now().toISOString())
+  const pool = new SitePool({ cap: 2, dataRoot: golden, migrations: loadMigrationsFromDir, install, opened: () => null })
+  setMultisite({ install, pool, dataRoot: golden, rootDomain: null })
+  const made = provisionSite(install, pool, golden, { name: 'Tiny pantry', slug: 'tiny', adminIdentityId: userId }, { now })
+  const paths = v2SitePaths(golden, made.siteId)
+  const rt = pool.get({ id: made.siteId, slug: made.slug, storageRef: 'v2', status: 'active' })
+  createPage(rt.ctx(now), { id: userId, role: 'admin', isOperator: false }, { title: 'Fresh food for Riverside', template: 'standard', slug: 'home' })
+  mkdirSync(join(paths.root, 'releases', 'rel1'), { recursive: true })
+  writeFileSync(join(paths.root, 'releases', 'rel1', 'index.html'), '<title>Tiny</title>\n')
+  symlinkSync(join('releases', 'rel1'), join(paths.root, 'current'))
+  rt.handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+  pool.closeAll()
   install.pragma('wal_checkpoint(TRUNCATE)')
   install.close()
+  setMultisite(null)
   for (const end of ['-wal', '-shm']) rmSync(join(golden, `install.db${end}`), { force: true })
-  sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  sqlite.close()
-  rmSync(join(golden, 'sitebuilder.db-wal'), { force: true })
-  rmSync(join(golden, 'sitebuilder.db-shm'), { force: true })
   writeGoldenChecksum(golden)
   return golden
 }
@@ -169,15 +169,16 @@ describe('demo sandboxes', () => {
     writeFileSync(join(golden, 'checksum.txt'), 'nope\n')
     expect(() => runDemoSweep()).toThrow(/Golden checksum mismatch/)
     expect(existsSync(minted.sandbox.root)).toBe(true)
-    expect(existsSync(join(golden, 'sitebuilder.db'))).toBe(true)
+    expect(existsSync(join(golden, 'install.db'))).toBe(true)
   })
 
   it('hashes a symlink as its target text', () => {
     const root = scratch()
     const golden = writeTinyGolden(root)
     const linkHash = createHash('sha256').update('releases/rel1').digest('hex')
-    expect(computeChecksum(golden)).toContain(`${linkHash}  site/current\n`)
-    expect(readlinkSync(join(golden, 'site', 'current'))).toBe(join('releases', 'rel1'))
+    const siteId = readdirSync(join(golden, 'sites'))[0]!
+    expect(computeChecksum(golden)).toContain(`${linkHash}  sites/${siteId}/current\n`)
+    expect(readlinkSync(join(golden, 'sites', siteId, 'current'))).toBe(join('releases', 'rel1'))
   })
 
   it('deletes an idle sandbox itself when the server heartbeat is stale', () => {
@@ -392,19 +393,25 @@ describe('riverside golden', () => {
     useRoot(root)
     const golden = await buildDemoGolden(root, { readOnly: true })
     verifyGoldenChecksum()
-    expect(readlinkSync(join(golden, 'site', 'current')).startsWith('releases/')).toBe(true)
-    const dbStat = spawnSync('stat', ['-c', '%a', join(golden, 'sitebuilder.db')], { encoding: 'utf8' })
+    expect(existsSync(join(golden, 'sitebuilder.db'))).toBe(false)
+    spawnSync('chmod', ['u+w', golden, join(golden, 'install.db')])
+    const installFirst = openInstallDb(join(golden, 'install.db'))
+    const riverside = installFirst.prepare("SELECT id FROM sites WHERE slug = 'riverside-community-pantry'").get() as { id: string }
+    installFirst.close()
+    const riversideDir = join(golden, 'sites', riverside.id)
+    expect(readlinkSync(join(riversideDir, 'current')).startsWith('releases/')).toBe(true)
+    const dbStat = spawnSync('stat', ['-c', '%a', join(riversideDir, 'site.db')], { encoding: 'utf8' })
     expect(dbStat.stdout.trim()).toBe('444')
     spawnSync('chmod', ['-R', 'u+w', golden])
-    const { db, sqlite } = openDb(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
+    const { db, sqlite } = openDb(join(riversideDir, 'site.db'), loadMigrationsFromDir())
     const home = db.select({ title: pages.title, slug: pages.slug }).from(pages).where(eq(pages.slug, '')).get()
     expect(home).toMatchObject({ title: 'Fresh food for Riverside', slug: '' })
     const photos = db.select({ alt: media.alt }).from(media).all()
     expect(photos.length).toBe(14)
     expect(photos.every((photo) => (photo.alt ?? '').length > 0)).toBe(true)
     sqlite.close()
-    const release = readlinkSync(join(golden, 'site', 'current'))
-    const html = readFileSync(join(golden, 'site', release, 'index.html'), 'utf8')
+    const release = readlinkSync(join(riversideDir, 'current'))
+    const html = readFileSync(join(riversideDir, release, 'index.html'), 'utf8')
     expect(html).toContain('Fresh food for Riverside')
     expect(html).toContain('18 Harbour Lane')
     expect(html.toLowerCase()).not.toContain('hope for street')
@@ -415,7 +422,7 @@ describe('riverside golden', () => {
     expect(html).toContain('tel:')
     expect(html).toContain('https://demo-admin.skewstone.com/')
     for (const page of ['index.html', 'about/index.html', 'get-food/index.html', 'give-food/index.html', 'stories/index.html']) {
-      const body = readFileSync(join(golden, 'site', release, page), 'utf8')
+      const body = readFileSync(join(riversideDir, release, page), 'utf8')
       expect(body.match(/<h1[\s>]/g)?.length, page).toBe(1)
       expect(body, page).toMatch(/<meta name="description" content="[^"]{40,}"/)
     }
@@ -423,26 +430,29 @@ describe('riverside golden', () => {
 
     // The whole install: the demo person is operator, Lumenvale is the second site at demo.skewstone.com.
     const install = openInstallDb(join(golden, 'install.db'))
-    const rows = install.prepare("SELECT id, slug, storage_ref AS ref, primary_host AS host FROM sites WHERE status = 'active' ORDER BY storage_ref").all() as { id: string; slug: string; ref: string; host: string }[]
+    const rows = install.prepare("SELECT id, slug, storage_ref AS ref, primary_host AS host FROM sites WHERE status = 'active' ORDER BY slug").all() as { id: string; slug: string; ref: string; host: string }[]
     expect(rows.map((r) => [r.slug, r.ref, r.host])).toEqual([
-      ['riverside-community-pantry', 'legacy', 'riverside.skewstone.com'],
       ['lumenvale', 'v2', 'demo.skewstone.com'],
+      ['riverside-community-pantry', 'v2', 'riverside.skewstone.com'],
     ])
+    expect(install.prepare("SELECT count(*) FROM sites WHERE storage_ref = 'legacy'").pluck().get()).toBe(0)
     const demoPerson = install.prepare('SELECT id, platform_operator FROM identities WHERE email = ?').get(DEMO_EMAIL) as { id: string; platform_operator: number }
     expect(demoPerson.platform_operator).toBe(1)
-    const hosts = install.prepare("SELECT hostname, kind, role FROM domains WHERE site_id = ? AND status = 'active' ORDER BY hostname").all(rows[1]!.id)
+    const lumenvale = rows.find((r) => r.slug === 'lumenvale')!
+    const hosts = install.prepare("SELECT hostname, kind, role FROM domains WHERE site_id = ? AND status = 'active' ORDER BY hostname").all(lumenvale.id)
     expect(hosts).toEqual([
       { hostname: 'demo.skewstone.com', kind: 'custom', role: 'primary' },
       { hostname: 'lumenvale.skewstone.com', kind: 'builtin', role: 'redirect' },
     ])
     install.close()
-    const corpDir = join(golden, 'sites', rows[1]!.id)
+    const corpDir = join(golden, 'sites', lumenvale.id)
     const corpHtml = readFileSync(join(corpDir, readlinkSync(join(corpDir, 'current')), 'news', 'index.html'), 'utf8')
     expect(corpHtml).toContain('<link rel="canonical" href="https://demo.skewstone.com/news')
     expect(corpHtml).toContain('https://demo-admin.skewstone.com/s/lumenvale/pages')
     expect(readFileSync(join(golden, 'nginx-site.map'), 'utf8')).toBe(
-      `riverside.skewstone.com site;\ndemo.skewstone.com sites/${rows[1]!.id};\nlumenvale.skewstone.com sites/${rows[1]!.id};\n`,
+      `riverside.skewstone.com sites/${riverside.id};\nriverside-community-pantry.skewstone.com sites/${riverside.id};\ndemo.skewstone.com sites/${lumenvale.id};\nlumenvale.skewstone.com sites/${lumenvale.id};\n`,
     )
-    expect(readFileSync(join(golden, 'nginx-media.map'), 'utf8')).toContain(`demo.skewstone.com sites/${rows[1]!.id}/media;`)
+    expect(readFileSync(join(golden, 'nginx-media.map'), 'utf8')).toContain(`demo.skewstone.com sites/${lumenvale.id}/media;`)
+    expect(readFileSync(join(golden, 'nginx-media.map'), 'utf8')).toContain(`riverside.skewstone.com sites/${riverside.id}/media;`)
   }, 300_000)
 })

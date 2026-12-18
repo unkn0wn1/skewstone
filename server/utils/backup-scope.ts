@@ -1,22 +1,21 @@
-// What one install-wide backup covers in this process: install.db, site #1 (the legacy site file) and, on a multisite
-// install, every v2 site under the data root.
+// What one install-wide backup covers in this process: install.db and every site under the data root.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { appRoot } from '../../shared/app-root'
+import type Database from 'better-sqlite3'
 import { maybeInstallOf } from '../services/install-db'
 import { useMultisite } from '../services/multisite/state'
-import type { PerformInput } from '../services/backup'
-import type { ServiceCtx } from '../services/context'
 import { tryDefaultRuntime } from './state'
 
-export function backupScope(): (Pick<PerformInput, 'install' | 'legacy' | 'dataRoot'> & { legacyCtx: ServiceCtx; legacySiteId: string }) | null {
+export function backupScope(): { install: Database.Database; dataRoot: string } | null {
+  const ms = useMultisite()
+  if (ms) return { install: ms.install, dataRoot: ms.dataRoot }
   const rt = tryDefaultRuntime()
   if (!rt) return null
   const install = maybeInstallOf(rt.ctx())
   if (!install) return null
-  const ms = useMultisite()
-  const dataRoot = ms?.dataRoot ?? process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(install.name)
-  return { install, legacy: { siteId: rt.siteId, paths: rt.paths, sqlite: rt.handle.sqlite }, dataRoot, legacyCtx: rt.ctx(), legacySiteId: rt.siteId }
+  const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(install.name)
+  return { install, dataRoot }
 }
 
 let version: string | null = null

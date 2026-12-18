@@ -1,6 +1,5 @@
 // The job worker loop, inside the builder process (ADR 0009). Off with SITEBUILDER_WORKER=0.
 import { defineNitroPlugin } from 'nitropack/runtime'
-import { ensureBackupScheduled } from '../services/backup'
 import { applyEvictRequest, evictIdle, openSandboxes, reopenSandboxes, runInSandbox, writeHeartbeat } from '../services/demo-sandbox'
 import { demoMode } from '../services/demo-mode'
 import { ensureSandboxPlugins } from '../services/plugins/load'
@@ -62,23 +61,26 @@ export default defineNitroPlugin((nitro) => {
     if (busy) return
     busy = true
     try {
-      const runtime = tryDefaultRuntime()
-      if (!runtime) throw new Error('This builder has not been set up yet.')
-      const ctx = runtime.ctx()
-      handlers ??= buildHandlers(runtime)
+      const ms = useMultisite()
+      if (!ms) {
+        const runtime = tryDefaultRuntime()
+        if (!runtime) throw new Error('This builder has not been set up yet.')
+        handlers ??= buildHandlers(runtime)
+        if (!upgradesQueued) {
+          upgradesQueued = true
+          queueUpgradeRerendersFromProcess()
+        }
+        while (await runJobsOnce(runtime.ctx(), handlers, jobLanes())) {}
+        return
+      }
       if (!upgradesQueued) {
         upgradesQueued = true
         queueUpgradeRerendersFromProcess()
       }
-      // One install-wide backup a day, queued on site #1 (ADR 0028).
-      ensureBackupScheduled(ctx)
       // Publish stays queued until the public-site include is in place. A flip without that include
-      // would write the new tree while nginx still serves the old one.
-      const lanes = jobLanes()
-      while (await runJobsOnce(ctx, handlers, lanes)) {}
-      // Multisite stage 6: drain every other active site too. One site's failure never stops the others.
-      const ms = useMultisite()
-      if (ms) await drainOtherSites(ms, siteHandlers, lanes)
+      // would write the new tree while nginx still serves the old one. Every active site is drained,
+      // including the one that used to be site #1, and the daily backup is queued from the install.
+      await drainOtherSites(ms, siteHandlers, jobLanes())
     } catch (error) {
       if (!(error instanceof Error && error.message.includes('not been set up'))) console.error(JSON.stringify({ level: 'error', msg: 'worker', error: String(error) }))
     } finally {

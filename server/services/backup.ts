@@ -14,6 +14,8 @@ import { enqueueJob, type JobHandler } from './jobs'
 import { maybeInstallOf } from './install-db'
 import { mediaPaths } from './media'
 import { v2SitePaths, type SitePaths } from './multisite/site-paths'
+import { useMultisite } from './multisite/state'
+import { activeSites, type PoolSite } from './site-pool'
 import { notify } from './notify'
 import { accessOf } from './people-access'
 import { users, jobs } from '../db/schema'
@@ -176,19 +178,10 @@ export interface BackupSource {
   sqlite?: Database.Database
 }
 
-/** Every site in install.db that is not deleted, with its paths. The legacy site uses the given paths. */
-export function installSources(install: Database.Database, legacy: { siteId: string; paths: SitePaths; sqlite?: Database.Database } | null, dataRoot: string): BackupSource[] {
+/** Every site in install.db that is not deleted. Each one lives at sites/<id>/. */
+export function installSources(install: Database.Database, dataRoot: string): BackupSource[] {
   const rows = install.prepare("SELECT id, slug, name, status, storage_ref AS storageRef FROM sites WHERE status != 'deleted' ORDER BY created_at, id").all() as { id: string; slug: string; name: string; status: string; storageRef: 'legacy' | 'v2' }[]
-  const out: BackupSource[] = []
-  for (const r of rows) {
-    if (r.storageRef === 'legacy') {
-      if (!legacy || legacy.siteId !== r.id) continue
-      out.push({ ...r, paths: legacy.paths, sqlite: legacy.sqlite })
-    } else {
-      out.push({ ...r, paths: v2SitePaths(dataRoot, r.id) })
-    }
-  }
-  return out
+  return rows.map((r) => ({ ...r, storageRef: 'v2' as const, paths: v2SitePaths(dataRoot, r.id) }))
 }
 
 export interface RunBackupInput {
@@ -437,7 +430,6 @@ export function listRuns(install: Database.Database, limit = 20): BackupRun[] {
 
 export interface PerformInput {
   install: Database.Database
-  legacy: { siteId: string; paths: SitePaths; sqlite?: Database.Database } | null
   dataRoot: string
   appVersion: string
   trigger: 'schedule' | 'manual' | 'cli'
@@ -470,7 +462,7 @@ export async function performInstallBackup(input: PerformInput): Promise<BackupR
       secretKey = null
     }
     const backupKey = settings.encrypting ? storedBackupKey(install, secretKey) : null
-    const sources = installSources(install, input.legacy, input.dataRoot)
+    const sources = installSources(install, input.dataRoot)
     const forbidden = [input.dataRoot, ...sources.flatMap((s) => [dirname(s.paths.db), s.paths.media, s.paths.root])]
     const result = await runBackup({ install, sources, dir: settings.effectiveDir, appVersion: input.appVersion, secretKey, backupKey, forbidden: [...new Set(forbidden)], now, minFreeMargin: input.minFreeMargin })
     pruneBackups(normalize(resolve(settings.effectiveDir)), now())
@@ -506,30 +498,53 @@ export function backupStatus(install: Database.Database, env: NodeJS.ProcessEnv 
 // ---------------------------------------------------------------- jobs and permissions
 
 /**
- * May this person see and change the install's backups? `backups.manage` (admins and operators), and on a multisite
- * install only from site #1 or as an operator, because a backup holds every site.
+ * May this person see and change the install's backups? `backups.manage` (admins and operators).
+ * A backup holds every site, so when the install has more than one site only an operator may run it,
+ * from whichever site they have open.
  */
-export function requireBackupRight(ctx: ServiceCtx, actor: ActingAs, legacySiteId: string | null) {
+export function requireBackupRight(ctx: ServiceCtx, actor: ActingAs) {
   if (!can(actor, 'backups.manage')) throw forbidden()
-  if (legacySiteId && ctx.siteId !== legacySiteId && !actor.isOperator) throw forbidden()
+  const ms = useMultisite()
+  if (!ms || actor.isOperator) return
+  const n = ms.install.prepare("SELECT count(*) AS n FROM sites WHERE status = 'active'").get() as { n: number }
+  if (n.n > 1) throw forbidden()
 }
 
-export function requestBackup(ctx: ServiceCtx, actor: ActingAs, opts: { legacyCtx?: ServiceCtx | null; legacySiteId?: string | null } = {}): { jobId: string } {
-  requireBackupRight(ctx, actor, opts.legacySiteId ?? null)
-  const target = opts.legacyCtx ?? ctx
-  return { jobId: enqueueJob(target, 'backup', { reason: 'manual' }, { createdBy: actor.id, maxAttempts: 1 }) }
+/** The site whose job table holds the one install-wide backup job: the lowest site id, which does not change when sites are renamed. */
+export function backupHome(install: Database.Database): PoolSite | null {
+  return [...activeSites(install)].sort((a, b) => a.id.localeCompare(b.id))[0] ?? null
 }
 
-/** If no backup job is queued and none ran in the last 20 hours, queue one (site #1's job table drives the install). */
-export function ensureBackupScheduled(ctx: ServiceCtx, now = ctx.now()): string | null {
-  if (demoMode()) return null
+export function requestBackup(ctx: ServiceCtx, actor: ActingAs): { jobId: string } {
+  requireBackupRight(ctx, actor)
+  return { jobId: enqueueJob(backupContext(ctx), 'backup', { reason: 'manual' }, { createdBy: actor.id, maxAttempts: 1 }) }
+}
+
+function backupContext(ctx: ServiceCtx): ServiceCtx {
+  const ms = useMultisite()
+  const home = ms ? backupHome(ms.install) : null
+  if (!ms || !home) return ctx
+  return ms.pool.get(home).ctx()
+}
+
+function backupRecently(ctx: ServiceCtx, now: Date): boolean {
   const queued = ctx.db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.kind, 'backup'), eq(jobs.state, 'queued'))).get()
-  if (queued) return null
+  if (queued) return true
   const last = ctx.db.select({ finishedAt: jobs.finishedAt, state: jobs.state, createdAt: jobs.createdAt }).from(jobs).where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.kind, 'backup'))).orderBy(desc(jobs.createdAt)).get()
-  if (last?.state === 'running') return null
+  if (last?.state === 'running') return true
   const lastAt = last?.finishedAt ?? last?.createdAt
-  if (lastAt && now.getTime() - Date.parse(lastAt) < 20 * 3600_000) return null
-  return enqueueJob(ctx, 'backup', { reason: 'schedule' }, { runAt: now, maxAttempts: 1 })
+  return !!lastAt && now.getTime() - Date.parse(lastAt) < 20 * 3600_000
+}
+
+/**
+ * If no backup job is queued on any open site and none ran in the last 20 hours, queue one.
+ * The job is inserted on the install's backup home, which the worker drains with every other site.
+ */
+export function ensureBackupScheduled(ctx: ServiceCtx, now = ctx.now(), others: ServiceCtx[] = []): string | null {
+  if (demoMode()) return null
+  const target = backupContext(ctx)
+  if ([target, ctx, ...others].some((c) => c.siteId && backupRecently(c, now))) return null
+  return enqueueJob(target, 'backup', { reason: 'schedule' }, { runAt: now, maxAttempts: 1 })
 }
 
 export function operatorsToNotify(ctx: ServiceCtx): string[] {
@@ -546,18 +561,20 @@ export function operatorsToNotify(ctx: ServiceCtx): string[] {
 }
 
 /**
- * The `backup` job. On site #1 it backs up the whole install; on any other site it does nothing (old queued jobs from
- * per-site backups drain harmlessly). A failed or skipped run makes the job fail too and notifies admins and operators.
+ * The `backup` job. It backs up the whole install from the backup home site. A stray job on another site
+ * does nothing, so an old per-site job drains without a second copy. A failed or skipped run makes the job
+ * fail too and notifies admins and operators.
  */
-export function createBackupHandler(opts: { legacy: () => { siteId: string; paths: SitePaths; sqlite?: Database.Database } | null; dataRoot: () => string; appVersion: () => string }): JobHandler {
+export function createBackupHandler(opts: { dataRoot: () => string; appVersion: () => string }): JobHandler {
   return {
     async run(ctx, job) {
       if (demoMode()) return { skipped: 'Backups are off on the public demo.' }
-      const legacy = opts.legacy()
-      if (!legacy || legacy.siteId !== ctx.siteId) return { skipped: 'Backups run install-wide from site #1.' }
-      const install = maybeInstallOf(ctx)
+      const ms = useMultisite()
+      const home = ms ? backupHome(ms.install) : null
+      if (home && ctx.siteId !== home.id) return { skipped: 'Backups run once for the whole install.' }
+      const install = ms?.install ?? maybeInstallOf(ctx)
       if (!install) throw new Error('This site has no install database, so it cannot be backed up.')
-      const run = await performInstallBackup({ install, legacy, dataRoot: opts.dataRoot(), appVersion: opts.appVersion(), trigger: (job.payload as { reason?: string }).reason === 'manual' ? 'manual' : 'schedule' })
+      const run = await performInstallBackup({ install, dataRoot: ms?.dataRoot || opts.dataRoot(), appVersion: opts.appVersion(), trigger: (job.payload as { reason?: string }).reason === 'manual' ? 'manual' : 'schedule' })
       if (run.state !== 'ok') throw new Error(`Backup ${run.state}: ${run.reason ?? ''}`.trim())
       return { runId: run.id, state: run.state, path: run.path, bytes: run.bytes }
     },

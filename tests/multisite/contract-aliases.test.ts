@@ -7,7 +7,7 @@ import { sha256 } from '../../server/services/auth'
 import { createAgentToken } from '../../server/services/agent/tokens'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { createInstallSession } from '../../server/services/multisite/install-sessions'
-import { syncInstallFromSite } from '../../server/services/multisite/phase1'
+import { importClassicSite } from '../../server/services/multisite/phase1'
 import { routeSiteRequest } from '../../server/services/multisite/route'
 import { resolveShortAddress, type ShortFacts } from '../../server/services/multisite/short-address'
 import { addMember, provisionSite, removeMember } from '../../server/services/multisite/sites'
@@ -46,13 +46,13 @@ describe('short addresses', () => {
 
   function boot(second: boolean) {
     f = singleSiteFixture()
-    syncInstallFromSite(f.handle.sqlite, f.install)
+    importClassicSite(f.handle.sqlite, f.install)
     setDbHandle(f.handle, f.path)
     const legacy = new SiteRuntime(f.ctx.siteId, { root: f.dir, db: f.path, media: join(f.dir, 'media'), releases: join(f.dir, 'releases'), current: join(f.dir, 'current') } as never, f.handle, createDefaultRegistry())
-    const pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, legacy: () => legacy })
+    const pool = new SitePool({ cap: 8, dataRoot: f.dir, migrations: loadMigrationsFromDir, install: f.install, opened: () => legacy })
     const harbour = second ? provisionSite(f.install, pool, f.dir, { name: 'Harbour', slug: 'harbour', adminIdentityId: f.people.host.id }) : null
     const slug = (f.install.prepare('SELECT slug FROM sites WHERE id = ?').get(f.ctx.siteId) as { slug: string }).slug
-    setMultisite({ install: f.install, pool, dataRoot: f.dir, legacySiteId: f.ctx.siteId, rootDomain: null })
+    setMultisite({ install: f.install, pool, dataRoot: f.dir, rootDomain: null })
     return { harbour, slug, pool }
   }
 
@@ -153,7 +153,7 @@ describe('short addresses', () => {
     routeSiteRequest(preview.event, session.token)
     const left = f.install.prepare('SELECT last_site_id FROM sessions WHERE id = ?').get(sha256(session.token)) as { last_site_id: string | null }
     expect(left.last_site_id).toBeNull()
-    expect(useMultisite()?.legacySiteId).toBe(f.ctx.siteId)
+    expect(useMultisite()?.pool).toBeTruthy()
   })
 })
 

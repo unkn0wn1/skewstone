@@ -13,7 +13,6 @@ import { secretKeyFromEnv, setSecret, USER_SECRET_NAMES } from './auth'
 import { backupStatus, generateBackupKeySetting, readBackupSettings, requestBackup, requireBackupRight, saveBackupSettings } from './backup'
 import { maybeInstallOf } from './install-db'
 import { backupScope } from '../utils/backup-scope'
-import { legacySitePaths } from './multisite/site-paths'
 import { dirname } from 'node:path'
 import type { ActingAs, ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
@@ -70,12 +69,16 @@ function inviteLink(token: string | undefined): string | undefined {
  */
 export function inviteAndNotify(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }) {
   requireRight(actor, 'users.manage')
-  // Multisite: on any site but #1, people live in install.db, so the invite does too (services/multisite/invites.ts).
-  // There is no per-site mail path for those yet, so the admin gets the one-time link to pass on.
+  // One invite path. The token is in install.db. Mail goes out when this site has a mailer; otherwise the
+  // caller gets the one-time link.
   const ms = useMultisite()
-  if (ms && ctx.siteId !== ms.legacySiteId) {
+  if (ms) {
     const r = inviteToSite(ms.install, ms.pool, ctx, actor, input)
-    return { user: r.user, existing: r.existing, inviteUrl: inviteLink(r.inviteToken) }
+    const person = { id: r.user.id, email: r.user.email, name: r.user.name, role: r.user.role, status: r.user.status }
+    if (input.active || r.existing || !r.inviteToken) return { user: person, existing: r.existing }
+    if (!resolveMailer(ctx)) return { user: person, existing: false as const, inviteUrl: inviteLink(r.inviteToken), emailConfigured: false as const }
+    enqueueJob(ctx, 'send_email', { kind: 'invite', userId: person.id }, { createdBy: actor.id })
+    return { user: person, existing: false as const }
   }
   const { user, inviteToken } = inviteUser(ctx, actor, input)
   const person = { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status }
@@ -139,7 +142,7 @@ export function listNotificationsFor(ctx: ServiceCtx, actor: ActingAs) {
 // install, from site #1 or as an operator). Tokens act with their owner's rights.
 function backupInstall(ctx: ServiceCtx, actor: ActingAs) {
   const scope = backupScope()
-  requireBackupRight(ctx, actor, useMultisite()?.legacySiteId ?? null)
+  requireBackupRight(ctx, actor)
   const install = scope?.install ?? maybeInstallOf(ctx)
   if (!install) throw new AppError('not_set_up', 'This builder has no install database yet.')
   return { install, scope }
@@ -153,7 +156,7 @@ export async function listBackups(ctx: ServiceCtx, actor: ActingAs) {
 export function startBackup(ctx: ServiceCtx, actor: ActingAs) {
   backupInstall(ctx, actor)
   const scope = backupScope()
-  return requestBackup(ctx, actor, { legacyCtx: scope?.legacyCtx ?? ctx, legacySiteId: useMultisite()?.legacySiteId ?? null })
+  return requestBackup(ctx, actor)
 }
 
 /** Prior backup folder / encrypt flags for snapshot undo (ADR 0029). Rights checked on the write that records them. */
@@ -168,8 +171,8 @@ export function backupSettingsSnapshot(ctx: ServiceCtx): { dir: string | null; e
 export function updateBackupSettings(ctx: ServiceCtx, actor: ActingAs, patch: { dir?: string | null; encrypt?: boolean }) {
   const { install, scope } = backupInstall(ctx, actor)
   const before = readBackupSettings(install)
-  const legacy = scope?.legacy?.paths ?? (ctx.paths ? ctx.paths : legacySitePaths(install.name))
-  const forbidden = [...new Set([scope?.dataRoot ?? dirname(install.name), dirname(legacy.db), legacy.media, legacy.root])]
+  const root = scope?.dataRoot ?? dirname(install.name)
+  const forbidden = [...new Set([root, dirname(install.name), ...(ctx.paths ? [ctx.paths.media, ctx.paths.root] : [])])]
   const after = saveBackupSettings(install, patch, { forbidden, now: ctx.now() })
   audit(ctx, actor, 'backup.settings_changed', { type: 'install', id: 'backups' }, { dir: [before.dir, after.dir], encrypt: [before.encrypt, after.encrypt] })
   return backupStatus(install)

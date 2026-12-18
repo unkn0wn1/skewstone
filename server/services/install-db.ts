@@ -10,7 +10,7 @@ import type Database from 'better-sqlite3'
 import { openDb, type Db, type DbHandle } from '../db/client'
 import type { MigrateOptions, MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
-import { adoptSessionAuthority, openInstallDb, syncInstallFromSite } from './multisite/phase1'
+import { adoptSessionAuthority, importClassicSite, openInstallDb } from './multisite/phase1'
 import { databaseToOpen, isSqliteFile } from './multisite/move-open'
 import { adoptSiteTokens } from './agent/token-store'
 
@@ -49,7 +49,7 @@ export function defaultInstallPath(sitePath: string, env: NodeJS.ProcessEnv = pr
 export function syncLegacySite(siteSqlite: Database.Database, install: Database.Database, opts: { skipSessions?: boolean; now?: () => Date } = {}): boolean {
   const count = (siteSqlite.prepare('SELECT count(*) AS n FROM sites').get() as { n: number }).n
   if (count !== 1) return false
-  syncInstallFromSite(siteSqlite, install, opts)
+  importClassicSite(siteSqlite, install, opts)
   return true
 }
 
@@ -100,7 +100,7 @@ export function backupBeforePeopleStubDrop(install: Database.Database, now: () =
     if (key === 'install') return
     const count = (site.prepare('SELECT count(*) AS n FROM sites').get() as { n: number }).n
     if (count !== 1) throw new Error('Cannot move sign-in to install.db: the site file does not hold exactly one site.')
-    syncInstallFromSite(site, install, { skipSessions: true, now })
+    importClassicSite(site, install, { skipSessions: true, now })
     adoptSessionAuthority(site, install, now)
   }
 }

@@ -77,9 +77,6 @@
   "scripts/backup.ts": {
     "boundaries/element-types": {
       "count": 9
-    },
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "scripts/demo-golden.ts": {
@@ -405,7 +402,7 @@
   },
   "server/plugins/02.worker.ts": {
     "boundaries/element-types": {
-      "count": 9
+      "count": 8
     }
   },
   "server/plugins/03.builder-csp.ts": {
@@ -927,9 +924,6 @@
   },
   "server/services/demo-golden.ts": {
     "boundaries/element-types": {
-      "count": 2
-    },
-    "no-restricted-imports": {
       "count": 1
     }
   },
@@ -940,13 +934,13 @@
   },
   "server/services/demo-sandbox.ts": {
     "boundaries/element-types": {
-      "count": 5
+      "count": 4
     },
     "max-lines": {
       "count": 1
     },
     "no-restricted-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "server/services/draft-preview.ts": {
@@ -1533,7 +1527,7 @@
   },
   "server/utils/backup-scope.ts": {
     "boundaries/element-types": {
-      "count": 4
+      "count": 2
     }
   },
   "server/utils/state.ts": {

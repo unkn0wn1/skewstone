@@ -17,9 +17,9 @@ import { secretKeyFromEnv } from '../server/services/auth'
 import { backupStatus, performInstallBackup, saveBackupSettings } from '../server/services/backup'
 import { parseBackupKey, verifyBackup } from '../server/services/backup-format'
 import { readBackupKeyFile, restoreBackup } from '../server/services/backup-restore'
-import { defaultInstallPath, openSiteWithInstall } from '../server/services/install-db'
+import { defaultInstallPath } from '../server/services/install-db'
 import { legacySitePaths } from '../server/services/multisite/site-paths'
-import { sites } from '../server/db/schema'
+import { openInstallDb } from '../server/services/multisite/phase1'
 
 const [cmd, ...rest] = process.argv.slice(2)
 const flag = (name: string) => rest.includes(name)
@@ -56,19 +56,16 @@ function backupKey(): Buffer | null {
 }
 
 function openLive() {
-  const handle = openSiteWithInstall(dbPath, loadMigrationsFromDir(), { installPath, skipSessions: true })
-  const site = handle.db.select({ id: sites.id }).from(sites).get()
-  return { handle, siteId: site?.id ?? null }
+  return openInstallDb(installPath)
 }
 
 const human = (n: number | null) => (n === null ? '?' : n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`)
 
 switch (cmd) {
   case 'run': {
-    const { handle, siteId } = openLive()
+    const install = openLive()
     const run = await performInstallBackup({
-      install: handle.install,
-      legacy: siteId ? { siteId, paths: legacySitePaths(dbPath), sqlite: handle.sqlite } : null,
+      install,
       dataRoot,
       appVersion: version,
       trigger: 'cli',
@@ -77,8 +74,8 @@ switch (cmd) {
     process.exit(run.state === 'ok' ? 0 : 1)
   }
   case 'status': {
-    const { handle } = openLive()
-    const s = backupStatus(handle.install)
+    const install = openLive()
+    const s = backupStatus(install)
     console.log(`Folder: ${s.settings.effectiveDir}${s.settings.dir ? '' : ' (default)'}`)
     console.log(`Encryption: ${s.settings.encrypting ? `on (key ${s.settings.keyFingerprint})` : s.settings.encrypt ? 'ticked, but no key generated (off)' : 'off'}`)
     if (s.banner) console.log(`Warning: ${s.banner.message}`)
@@ -90,9 +87,8 @@ switch (cmd) {
       console.error('Usage: backup.ts set-dir <absolute folder> (or "default")')
       process.exit(2)
     }
-    const { handle } = openLive()
-    const paths = legacySitePaths(dbPath)
-    const s = saveBackupSettings(handle.install, { dir: positional === 'default' ? null : positional }, { forbidden: [dataRoot, dirname(dbPath), paths.media, paths.root] })
+    const install = openLive()
+    const s = saveBackupSettings(install, { dir: positional === 'default' ? null : positional }, { forbidden: [dataRoot, dirname(installPath)] })
     console.log(`Backups will be written to ${s.effectiveDir}.`)
     break
   }
