@@ -1,1 +1,0 @@
-- **Delivery pipeline.** ADR 0040 (proposed) records CI as the gate, Husky as the required local run of the same checks, a staging install that pulls a green main, and upgrades of the content installs with a backup and a rollback. The running app is unchanged.

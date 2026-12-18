@@ -1,1 +1,0 @@
-- **Media upload.** The media library and a token send one body for `upload_media`, including `reason`. The library fills the reason: "Uploaded <filename> in the media library". After a photo finishes processing it appears in the library; undo bins it.

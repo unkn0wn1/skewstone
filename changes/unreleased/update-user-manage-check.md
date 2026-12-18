@@ -1,1 +1,0 @@
-- **Changing a person's role or status needs an admin, on every door.** `update_user` checks `users.manage` in the user service, so the builder, REST and MCP all refuse a publisher or an editor. A role cannot be set above the caller's own level, and only an operator can change the operator flag.

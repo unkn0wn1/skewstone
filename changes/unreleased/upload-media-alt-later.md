@@ -1,1 +1,0 @@
-- **Upload alt text.** A token `upload_media` call accepts a photo with no alt text. Alt can be sent on the upload or added later with `set_alt_text`. A page that uses a photo with no alt text, and that is not decorative, still cannot publish.

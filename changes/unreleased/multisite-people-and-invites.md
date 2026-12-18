@@ -1,1 +1,0 @@
-- **Multisite invites, sign-in times and no-mail invites.** A person who accepts an invite to a second site is now active on that site's Users screen and can be given an AI token. The Users screen shows the real last sign-in on a multisite install. Inviting on an install that cannot send email now returns the one-time link and says no email was sent, instead of promising one.

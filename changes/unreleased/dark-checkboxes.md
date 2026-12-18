@@ -1,1 +1,0 @@
-- **Dark mode checkboxes are readable.** Unchecked boxes have a dark fill and a grey border, checked boxes are blue with a white tick, keyboard focus shows a blue outline, and disabled boxes are faded with a dashed border. Light mode is unchanged.

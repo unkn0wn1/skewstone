@@ -1,1 +1,0 @@
-- **Undoing an undo puts the change back.** `undo_page_op` takes `op_id` and a reason. The page editor sends "Undone in the page editor". Undoing that undo re-applies the change, with the same conflict check. The call stays GUI-only.

@@ -1,1 +1,0 @@
-- **Page op history is a registered read.** `list_page_ops` lists draft ops since a revision. It stays GUI-only. A person without access to pages is refused, and a token still cannot call it.

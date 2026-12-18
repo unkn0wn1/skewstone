@@ -1,1 +1,0 @@
-- **Cover hero copy.** A cover hero draws the eyebrow and the second button on a photo, a video and a carousel. A check warns when a cover stores a tone, or when a split or text hero stores a mode, video, poster or slides.

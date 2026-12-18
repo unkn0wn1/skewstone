@@ -1,1 +1,0 @@
-- **A preview link can use the builder address.** A 43-character `/s/<secret>` on the builder host is served without cookies or an authorization header. A site address under `/s/<slug>/` stays a normal builder page. A new link uses `SITEBUILDER_PREVIEW_ORIGIN` when that is set, and the builder origin otherwise.

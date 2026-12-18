@@ -1,1 +1,0 @@
-- **Page edit tools accept a column.** A section can be added, moved or edited inside a Columns section, and those edits undo. A page with more than one Columns section names which one. The block is not available yet.

@@ -1,1 +1,0 @@
-- **Alt suggestions are reads.** `suggest_media_alt` and `suggest_media_alt_batch` are read operations. A read-only token may ask for a suggestion. The call can cost money and stores no site content. The library sends a reason, the same as the other media operations.

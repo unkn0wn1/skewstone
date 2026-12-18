@@ -1,1 +1,0 @@
-- **The site name once in a home title.** When a page's title (or its search title) is the site name, the published `<title>` is the site name alone, not `Studio Halden | Studio Halden`. Every other page still follows the site's title pattern.

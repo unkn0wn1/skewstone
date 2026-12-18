@@ -1,1 +1,0 @@
-- **Site voice.** How published words should sound is a site setting (Settings, Site voice), at most 1,500 characters. Every agent reads it as `get_site.site_voice` and `sitebuilder://site-voice`. `soul.md` stays with the built-in assistant and the page planner. Outside agents no longer receive it, and a custom personality is not copied into the new field.

@@ -25,8 +25,8 @@ const HEADING_RE = /^(?=.{1,24}$)[A-Za-z0-9][A-Za-z0-9 &-]*[A-Za-z0-9]$|^[A-Za-z
 export const HEADING_MIN_CORE = '0.1.1'
 /**
  * Plain links, presence sections on image, link, rich text and number, and several class
- * bindings in one attribute. Released 0.3.0 cannot render them. This checkout may still
- * report 0.3.0 until the next release; a range that starts at this version is accepted here.
+ * bindings in one attribute. Released 0.3.0 cannot render them. While package.json is
+ * still behind this version, a range that starts here is accepted so the package can be checked.
  */
 export const TEMPLATE_SYNTAX_MIN_CORE = '0.3.1'
 const TEMPLATE_SYNTAX_PREVIOUS = '0.3.0'
@@ -531,7 +531,7 @@ function checkHeadValue(value: string, stringSettings: Set<string>, cspOrigins: 
 
 function coreAcceptsRange(range: string): boolean {
   if (satisfiesCore(range)) return true
-  // The next release number is not in package.json yet. A package that asks for that core is for this checkout.
+  // While package.json is still behind TEMPLATE_SYNTAX_MIN_CORE, a package that asks for that core is for this checkout.
   const ahead = compareSemver(CORE_VERSION, TEMPLATE_SYNTAX_MIN_CORE)
   return ahead !== null && ahead < 0
     && satisfiesCore(range, TEMPLATE_SYNTAX_MIN_CORE)

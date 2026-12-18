@@ -1,1 +1,0 @@
-- **Dead invite links say so at once.** The invite page now checks the link when it opens (new `POST /auth/invite/check`, which does not use the link up), so a used or expired link shows its error instead of a setup form. Someone already signed in as another person is told so, with a Sign out button.

@@ -1,1 +1,0 @@
-- **Poster.** An official section for one large line, one image beside it, and up to three short facts. Layout is split or stack. Split is the default.

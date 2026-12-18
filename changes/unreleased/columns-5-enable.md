@@ -1,1 +1,0 @@
-- Columns sections are available.

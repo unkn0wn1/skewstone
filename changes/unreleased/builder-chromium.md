@@ -1,1 +1,0 @@
-- **The builder image includes Chromium.** Draft screenshots use it. The browser files live in `/ms-playwright`.

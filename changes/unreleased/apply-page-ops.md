@@ -1,1 +1,0 @@
-- **Page saves use one body.** `apply_page_ops` takes `base_revision`, the operations, and a reason. The page editor sends "Autosaved in the page editor". Undoing that save reverses the batch. The call stays GUI-only.

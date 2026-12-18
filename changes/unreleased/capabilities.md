@@ -1,1 +1,0 @@
-- **Capabilities.** Sign-in includes the actions a person holds on this site. The site-part editor uses that list, and a site part no longer carries affordances.

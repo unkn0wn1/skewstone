@@ -1,1 +1,0 @@
-- **A plugin fills a section.** A manifest may set `slot` to `section`. Leaving it out means the same. `header`, and every other slot, is refused.
