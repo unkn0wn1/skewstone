@@ -55,7 +55,7 @@ export function ensurePerson(ctx: ServiceCtx, person: { id: string; email: strin
   }
   const clash = ctx.db.select({ id: users.id }).from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.email, person.email))).get()
   if (clash) throw new AppError('conflict', 'Someone else in this site already uses that email.')
-  ctx.db.insert(users).values({ id: person.id, siteId: ctx.siteId, email: person.email, name: person.name, status: person.status, passwordHash: null, createdAt: iso(ctx.now), lastLoginAt: null }).run()
+  ctx.db.insert(users).values({ id: person.id, siteId: ctx.siteId, email: person.email, name: person.name, status: person.status, createdAt: iso(ctx.now) }).run()
 }
 
 function identity(install: Database.Database, id: string) {

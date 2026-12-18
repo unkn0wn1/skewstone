@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { newId } from '../../shared/ids'
 import type { Role } from '../../shared/roles'
-import { authTokens, secrets, sessions, users } from '../db/schema'
+import { secrets, users } from '../db/schema'
 import { enqueueJob } from './jobs'
 import { demoMode } from './demo-mode'
 import { AppError } from './errors'
@@ -12,7 +12,7 @@ import { inTx, iso, type ServiceCtx } from './context'
 import { installOf, maybeInstallOf } from './install-db'
 import { checkInstallLogin, createInstallSession, installSessionIdentity, revokeInstallSession, revokeInstallSessionsFor } from './multisite/install-sessions'
 import { writeAccess } from './people-access'
-import { notifySessionsRevoked, notifyUsersChanged } from './multisite/principal'
+import { notifySessionsRevoked } from './multisite/principal'
 
 // Passwords: scrypt from Node's crypto, no native add-on.
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 }
@@ -66,6 +66,7 @@ export function createUser(
   if (install.prepare('SELECT 1 FROM identities WHERE email = ?').get(email)) {
     throw new AppError('conflict', 'That email already belongs to someone on this install. Add them to the site from the Domains and Sites screens, or use another address.', [{ path: 'email', message: 'Already in use.' }])
   }
+  const passwordHash = input.password ? hashPassword(input.password) : null
   const user: User = {
     id: newId('user', ctx.now().getTime()),
     siteId: ctx.siteId,
@@ -73,14 +74,11 @@ export function createUser(
     name: input.name.trim(),
     // Active with no password: a headless account (an AI's owner) that can hold tokens at once and set a password later with Forgot password.
     status: input.password || input.active ? 'active' : 'invited',
-    passwordHash: input.password ? hashPassword(input.password) : null,
-    totp: null,
     createdAt: iso(ctx),
-    lastLoginAt: null,
   }
   ctx.db.insert(users).values(user).run()
-  // The password lives on the identity. The site row is the stub (and, for this version, a copy of the hash).
-  install.prepare('INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, 0, ?, NULL)').run(user.id, email, user.name, user.passwordHash, user.status, user.createdAt)
+  // The password lives on the identity. The site row is the stub.
+  install.prepare('INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, 0, ?, NULL)').run(user.id, email, user.name, passwordHash, user.status, user.createdAt)
   // Access lives in install.db.
   const access = { role: input.role, isOperator: input.isOperator ?? false }
   writeAccess(ctx, user.id, { ...access, status: user.status })
@@ -89,17 +87,13 @@ export function createUser(
 }
 
 export function createAuthToken(ctx: ServiceCtx, userId: string, purpose: 'invite' | 'reset', ttlMs: number): string {
+  const install = maybeInstallOf(ctx)
+  if (!install) throw new AppError('not_set_up', 'This site has no install database. Open it with openSiteWithInstall.')
   const raw = randomBytes(32).toString('base64url')
   const id = sha256(raw)
   const createdAt = iso(ctx)
   const expiresAt = new Date(ctx.now().getTime() + ttlMs).toISOString()
-  const install = maybeInstallOf(ctx)
-  if (install) {
-    install.prepare('INSERT INTO auth_tokens (id, identity_id, site_id, purpose, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?, NULL)').run(id, userId, ctx.siteId, purpose, createdAt, expiresAt)
-  }
-  // The site file keeps a copy so a rollback image can still open the link. Sign-in reads install.db.
-  const stub = ctx.db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get()
-  if (stub) ctx.db.insert(authTokens).values({ id, siteId: ctx.siteId, userId, purpose, createdAt, expiresAt }).onConflictDoNothing({ target: authTokens.id }).run()
+  install.prepare('INSERT INTO auth_tokens (id, identity_id, site_id, purpose, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?, NULL)').run(id, userId, ctx.siteId, purpose, createdAt, expiresAt)
   return raw
 }
 
@@ -117,36 +111,18 @@ function assertTokenUsable(token: { purpose: string; expiresAt: string; usedAt: 
 }
 
 function stampTokenUsed(ctx: ServiceCtx, raw: string): void {
-  const id = sha256(raw)
-  const now = iso(ctx)
   const install = maybeInstallOf(ctx)
-  if (install) install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now, id)
-  ctx.db.update(authTokens).set({ usedAt: now }).where(eq(authTokens.id, id)).run()
+  if (!install) return
+  install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(iso(ctx), sha256(raw))
 }
 
 export const LINK_GONE = 'This link has expired or was already used. Ask for a new one.'
 
-/** The stored token for a link, if it is still good. Throws the same "expired or used" error for unknown, used and expired. */
-function usableAuthToken(ctx: ServiceCtx, raw: string, purpose: 'invite' | 'reset') {
-  const token = ctx.db.select().from(authTokens).where(and(eq(authTokens.id, sha256(raw)), eq(authTokens.siteId, ctx.siteId))).get()
-  if (!token || token.purpose !== purpose || token.usedAt || token.expiresAt < iso(ctx)) throw new AppError('validation_failed', LINK_GONE)
-  return token
-}
-
-function useAuthToken(ctx: ServiceCtx, raw: string, purpose: 'invite' | 'reset') {
-  const token = usableAuthToken(ctx, raw, purpose)
-  ctx.db.update(authTokens).set({ usedAt: iso(ctx) }).where(eq(authTokens.id, token.id)).run()
-  return token
-}
-
 /** Check an invite link without using it, so the page can say a dead link is dead before anyone fills in a form. */
 export function checkInvite(ctx: ServiceCtx, raw: string): void {
   const installToken = installAuthToken(ctx, raw)
-  if (installToken) {
-    assertTokenUsable(installToken, 'invite', iso(ctx))
-    return
-  }
-  usableAuthToken(ctx, raw, 'invite')
+  if (!installToken) throw new AppError('validation_failed', LINK_GONE)
+  assertTokenUsable(installToken, 'invite', iso(ctx))
 }
 
 export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, password: string): User {
@@ -154,16 +130,15 @@ export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, passwor
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
   const hashed = hashPassword(password)
   const installToken = installAuthToken(ctx, raw)
+  if (!installToken) throw new AppError('validation_failed', LINK_GONE)
   const accepted = inTx(ctx, () => {
-    const userId = installToken ? installToken.identityId : useAuthToken(ctx, raw, 'invite').userId
-    if (installToken) assertTokenUsable(installToken, 'invite', iso(ctx))
+    assertTokenUsable(installToken, 'invite', iso(ctx))
     stampTokenUsed(ctx, raw)
     const install = maybeInstallOf(ctx)
-    if (install) install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashed, userId)
-    ctx.db.update(users).set({ name: name.trim(), status: 'active', passwordHash: hashed }).where(eq(users.id, userId)).run()
-    return ctx.db.select().from(users).where(eq(users.id, userId)).get()!
+    if (install) install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashed, installToken.identityId)
+    ctx.db.update(users).set({ name: name.trim(), status: 'active' }).where(eq(users.id, installToken.identityId)).run()
+    return ctx.db.select().from(users).where(eq(users.id, installToken.identityId)).get()!
   })
-  notifyUsersChanged(ctx)
   writeAccess(ctx, accepted.id, { status: 'active' })
   return accepted
 }
@@ -181,108 +156,55 @@ export function resetPassword(ctx: ServiceCtx, raw: string, password: string): v
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
   const hashed = hashPassword(password)
+  const installToken = installAuthToken(ctx, raw)
+  if (!installToken) throw new AppError('validation_failed', LINK_GONE)
   inTx(ctx, () => {
-    const installToken = installAuthToken(ctx, raw)
-    const userId = installToken ? installToken.identityId : useAuthToken(ctx, raw, 'reset').userId
-    if (installToken) assertTokenUsable(installToken, 'reset', iso(ctx))
+    assertTokenUsable(installToken, 'reset', iso(ctx))
     stampTokenUsed(ctx, raw)
     const install = maybeInstallOf(ctx)
-    if (install) install.prepare('UPDATE identities SET password_hash = ? WHERE id = ?').run(hashed, userId)
-    ctx.db.update(users).set({ passwordHash: hashed }).where(eq(users.id, userId)).run()
-    revokeAllSessions(ctx, userId)
+    if (install) install.prepare('UPDATE identities SET password_hash = ? WHERE id = ?').run(hashed, installToken.identityId)
+    revokeAllSessions(ctx, installToken.identityId)
   })
-  notifyUsersChanged(ctx)
 }
 
 /** Returns the user on success. Always does the same amount of hashing work. Does not record the sign-in. */
 export function checkLogin(ctx: ServiceCtx, email: string, password: string): User | null {
   const install = maybeInstallOf(ctx)
-  if (install) {
-    const identity = checkInstallLogin(install, email, password)
-    if (!identity) return null
-    return ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.id, identity.id))).get() ?? null
+  if (!install) {
+    verifyPassword(password, DUMMY_HASH)
+    return null
   }
-  const user = ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.email, email.trim().toLowerCase()))).get()
-  const ok = verifyPassword(password, user?.passwordHash ?? DUMMY_HASH)
-  if (!user || !ok || user.status !== 'active') return null
-  return user
+  const identity = checkInstallLogin(install, email, password)
+  if (!identity) return null
+  return ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.id, identity.id))).get() ?? null
 }
 
-/** Write the same session hash into the site file when the person has a row there. A rollback image finds it. */
 /** The install.db linked to this site, if it has one. Middleware uses this so it does not import the link map itself. */
 export function sessionInstall(ctx: ServiceCtx) {
   return maybeInstallOf(ctx)
 }
 
-export function mirrorSession(ctx: ServiceCtx, userId: string, token: string, expiresAt: string): void {
-  const stub = ctx.db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get()
-  if (!stub) return
-  const now = iso(ctx)
-  ctx.db.insert(sessions).values({ id: sha256(token), siteId: ctx.siteId, userId, createdAt: now, lastSeenAt: now, expiresAt }).onConflictDoNothing({ target: sessions.id }).run()
-}
-
-export function touchMirroredSession(ctx: ServiceCtx, token: string): void {
-  const id = sha256(token)
-  const row = ctx.db.select({ lastSeenAt: sessions.lastSeenAt }).from(sessions).where(eq(sessions.id, id)).get()
-  if (!row) return
-  if (ctx.now().getTime() - Date.parse(row.lastSeenAt) <= 5 * 60_000) return
-  ctx.db.update(sessions).set({ lastSeenAt: iso(ctx) }).where(eq(sessions.id, id)).run()
-}
-
-/** Drop the site-file copy once install.db no longer holds the session. */
-export function dropMirroredSession(ctx: ServiceCtx, token: string): void {
-  const id = sha256(token)
-  const install = maybeInstallOf(ctx)
-  if (install?.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id)) return
-  ctx.db.delete(sessions).where(eq(sessions.id, id)).run()
-}
-
 export function createSession(ctx: ServiceCtx, userId: string): { token: string; expiresAt: string } {
   const install = maybeInstallOf(ctx)
-  if (install) {
-    const created = createInstallSession(install, userId, ctx.now())
-    mirrorSession(ctx, userId, created.token, created.expiresAt)
-    return created
-  }
-  const token = randomBytes(32).toString('base64url')
-  const expiresAt = new Date(ctx.now().getTime() + SESSION_MAX_MS).toISOString()
-  ctx.db.insert(sessions).values({ id: sha256(token), siteId: ctx.siteId, userId, createdAt: iso(ctx), lastSeenAt: iso(ctx), expiresAt }).run()
-  return { token, expiresAt }
+  if (!install) throw new AppError('not_set_up', 'This site has no install database. Open it with openSiteWithInstall.')
+  return createInstallSession(install, userId, ctx.now())
 }
 
 export function getSessionUser(ctx: ServiceCtx, token: string | undefined): User | null {
   if (!token) return null
   const install = maybeInstallOf(ctx)
-  if (install) {
-    const identity = installSessionIdentity(install, token, ctx.now())
-    if (!identity) {
-      dropMirroredSession(ctx, token)
-      return null
-    }
-    touchMirroredSession(ctx, token)
-    return ctx.db.select().from(users).where(eq(users.id, identity.id)).get() ?? null
-  }
-  const row = ctx.db.select().from(sessions).where(and(eq(sessions.id, sha256(token)), eq(sessions.siteId, ctx.siteId))).get()
-  if (!row) return null
-  const now = ctx.now().getTime()
-  if (Date.parse(row.expiresAt) <= now || now - Date.parse(row.lastSeenAt) > SESSION_IDLE_MS) {
-    ctx.db.delete(sessions).where(eq(sessions.id, row.id)).run()
-    return null
-  }
-  const user = ctx.db.select().from(users).where(eq(users.id, row.userId)).get()
-  if (!user || user.status !== 'active') return null
-  if (now - Date.parse(row.lastSeenAt) > 5 * 60_000) ctx.db.update(sessions).set({ lastSeenAt: iso(ctx) }).where(eq(sessions.id, row.id)).run()
-  return user
+  if (!install) return null
+  const identity = installSessionIdentity(install, token, ctx.now())
+  if (!identity) return null
+  return ctx.db.select().from(users).where(eq(users.id, identity.id)).get() ?? null
 }
 
 export function revokeSession(ctx: ServiceCtx, token: string) {
-  ctx.db.delete(sessions).where(eq(sessions.id, sha256(token))).run()
   const install = maybeInstallOf(ctx)
   if (install) revokeInstallSession(install, token)
 }
 
 export function revokeAllSessions(ctx: ServiceCtx, userId: string) {
-  ctx.db.delete(sessions).where(eq(sessions.userId, userId)).run()
   const install = maybeInstallOf(ctx)
   if (install) revokeInstallSessionsFor(install, userId)
   notifySessionsRevoked(userId)

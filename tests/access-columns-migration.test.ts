@@ -7,7 +7,7 @@ import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openDb } from '../server/db/client'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
-import { ACCESS_DROP_MIGRATION } from '../server/db/migrate'
+import { ACCESS_DROP_MIGRATION, PEOPLE_STUB_MIGRATION } from '../server/db/migrate'
 import { openSiteWithInstall } from '../server/services/install-db'
 import { principalOnSite } from '../server/services/multisite/principal'
 import { openInstallDb, syncInstallFromSite } from '../server/services/multisite/phase1'
@@ -18,7 +18,7 @@ afterEach(() => {
 })
 
 const all = loadMigrationsFromDir()
-const before = all.filter((m) => !m.name.endsWith(ACCESS_DROP_MIGRATION))
+const before = all.filter((m) => !m.name.endsWith(ACCESS_DROP_MIGRATION) && !m.name.endsWith(PEOPLE_STUB_MIGRATION))
 
 /** A site file as v0.1.2 left it: every migration but 0013, a site and people with roles in the site file. */
 function oldInstall() {

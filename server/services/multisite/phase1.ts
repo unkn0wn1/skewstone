@@ -1,9 +1,8 @@
 // Multisite phase 1 (ADR 0021, docs/multisite-scoping.md): copy today's single site into install.db.
 //
 // The site file is only read. Its row becomes site #1, and its primary domain becomes the active primary domain.
-// An identity that already has a password or a two-factor blob is left alone (install.db wins). A site row that is
-// already v2 stays v2. Sessions and unused invite or reset tokens move once, in adoptSessionAuthority: insert or
-// ignore, and nothing in install.db is deleted because the site file lacks it.
+// An identity that already exists is left alone. A site row that is already v2 stays v2. Sessions and unused
+// invite or reset tokens move once, in adoptSessionAuthority, while the site file still has those tables.
 import { domainToASCII } from 'node:url'
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
@@ -122,8 +121,14 @@ export function adoptSessionAuthority(site: Database.Database, install: Database
   const users = site.prepare('SELECT id, email FROM users WHERE site_id = ? ORDER BY created_at, id').all(siteId) as Row[]
   const known = new Set((install.prepare('SELECT id FROM identities').all() as { id: string }[]).map((r) => r.id))
   const missing = users.filter((u) => !known.has(String(u.id)))
-  const sessions = site.prepare('SELECT s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.site_id = ? ORDER BY s.id').all(siteId) as Row[]
-  const tokens = site.prepare('SELECT id, user_id, purpose, created_at, expires_at, used_at FROM auth_tokens WHERE site_id = ? AND used_at IS NULL ORDER BY id').all(siteId) as Row[]
+  const hasSessions = !!site.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get()
+  const hasTokens = !!site.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_tokens'").get()
+  const sessions = hasSessions
+    ? (site.prepare('SELECT s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.site_id = ? ORDER BY s.id').all(siteId) as Row[])
+    : []
+  const tokens = hasTokens
+    ? (site.prepare('SELECT id, user_id, purpose, created_at, expires_at, used_at FROM auth_tokens WHERE site_id = ? AND used_at IS NULL ORDER BY id').all(siteId) as Row[])
+    : []
   // Tokens reference sites(id). The row is written by syncInstallFromSite, which may not have run yet.
   const siteReady = !!install.prepare('SELECT 1 FROM sites WHERE id = ?').get(siteId)
   const copied = install.transaction(() => {
@@ -160,18 +165,23 @@ export function adoptSessionAuthority(site: Database.Database, install: Database
 /**
  * Mirror the single site in `site` (today's sitebuilder.db, read only) into `install`. Idempotent. Throws, writing
  * nothing, when the site file has no site or more than one, or when two people would share an identity email.
+ * An identity that already exists is not updated: the site file is not a source for name, password, status or last sign-in.
  */
 export function syncInstallFromSite(site: Database.Database, install: Database.Database, opts: { now?: () => Date; skipSessions?: boolean } = {}): Phase1Result {
   // Access (role and operator flag) lives in install.db. The site file's copy, while it still has one, is read only
   // for people install.db has never seen, so a re-run never undoes a change made in install.db.
   const userCols = new Set((site.prepare("SELECT name FROM pragma_table_info('users')").all() as { name: string }[]).map((c) => c.name))
   const hasRoles = userCols.has('role') && userCols.has('is_operator')
+  const hasPassword = userCols.has('password_hash')
+  const hasLastLogin = userCols.has('last_login_at')
+  const hasTotp = userCols.has('totp')
   const now = (opts.now ?? (() => new Date()))().toISOString()
   const siteRows = site.prepare('SELECT id, name, primary_domain, created_at FROM sites ORDER BY created_at, id').all() as Row[]
   if (siteRows.length !== 1) throw new Error(`Expected exactly one site in the site database, found ${siteRows.length}.`)
   const s = siteRows[0]!
   const siteId = String(s.id)
-  const users = site.prepare(`SELECT id, email, name, ${hasRoles ? 'role, is_operator, ' : ''}status, password_hash, created_at, last_login_at FROM users WHERE site_id = ? ORDER BY created_at, id`).all(siteId) as Row[]
+  const userSelect = ['id', 'email', 'name', ...(hasRoles ? ['role', 'is_operator'] : []), 'status', 'created_at', ...(hasPassword ? ['password_hash'] : []), ...(hasLastLogin ? ['last_login_at'] : []), ...(hasTotp ? ['totp'] : [])]
+  const users = site.prepare(`SELECT ${userSelect.join(', ')} FROM users WHERE site_id = ? ORDER BY created_at, id`).all(siteId) as Row[]
   const migrations = site.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__migrations'").get()
     ? (site.prepare('SELECT name FROM __migrations ORDER BY name DESC LIMIT 1').get() as { name: string } | undefined)?.name ?? null
     : null
@@ -202,23 +212,22 @@ export function syncInstallFromSite(site: Database.Database, install: Database.D
     // last_published_at is not in this row. A re-sync must not clear the time of the last live release.
     changed.sites += upsert(install, 'sites', ['id'], { id: siteId, slug, name: String(s.name), status: 'active', storage_ref: storageRef, created_at: s.created_at, primary_host: host })
 
-    const known = install.prepare('SELECT password_hash, totp FROM identities WHERE id = ?')
+    const known = new Set((install.prepare('SELECT id FROM identities').all() as { id: string }[]).map((r) => String(r.id)))
     for (const u of users) {
-      const existing = known.get(u.id) as { password_hash: string | null; totp: string | null } | undefined
-      // Install wins once the person has a password or a two-factor blob. The site file is not a source for those,
-      // nor for the name, status and last sign-in that travel with them.
-      const installWins = !!existing && (!!existing.password_hash || !!existing.totp)
-      if (!installWins) {
+      // A person install.db already has is left alone. The site file is not a source for their name, password,
+      // status or last sign-in. A person it has never seen is inserted once (a file from before the copy).
+      if (!known.has(String(u.id))) {
         const identity: Record<string, unknown> = {
           id: u.id,
           email: String(u.email).trim().toLowerCase(),
           name: u.name,
-          password_hash: u.password_hash,
+          password_hash: hasPassword ? u.password_hash : null,
           status: u.status,
           created_at: u.created_at,
-          last_login_at: u.last_login_at,
+          last_login_at: hasLastLogin ? u.last_login_at : null,
+          platform_operator: hasRoles && u.is_operator ? 1 : 0,
         }
-        if (!existing) identity.platform_operator = hasRoles && u.is_operator ? 1 : 0
+        if (hasTotp) identity.totp = u.totp
         changed.identities += upsert(install, 'identities', ['id'], identity)
       }
       // A role the site file holds that install.db lacks is copied in (never over an existing membership).

@@ -142,7 +142,7 @@ CREATE INDEX backup_runs_started ON backup_runs (started_at);
 `,
   },
   {
-    // Optional TOTP two-factor sign-in, same ciphertext column as the site file's users.totp.
+    // Optional TOTP two-factor sign-in. The site file does not keep a copy.
     name: '0002_totp.sql',
     sql: `
 ALTER TABLE identities ADD totp text;

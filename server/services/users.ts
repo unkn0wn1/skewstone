@@ -9,7 +9,6 @@ import { createAuthToken, createUser, revokeAllSessions } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { installOf } from './install-db'
-import { notifyUsersChanged } from './multisite/principal'
 import { updateMembership } from './multisite/sites'
 import { useMultisite } from './multisite/state'
 
@@ -67,22 +66,20 @@ export function inviteUser(ctx: ServiceCtx, actor: ActingAs, input: { email: str
     const status = input.active ? ('active' as const) : ('invited' as const)
     ctx.db
       .update(users)
-      .set({ name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null })
+      .set({ name: input.name.trim(), status })
       .where(eq(users.id, prior.id))
       .run()
     installOf(ctx).prepare('UPDATE identities SET name = ?, status = ?, password_hash = NULL, totp = NULL, last_login_at = NULL WHERE id = ?').run(input.name.trim(), status, prior.id)
     writeAccess(ctx, prior.id, { role: input.role, isOperator, status })
     const inviteToken = input.active ? undefined : createAuthToken(ctx, prior.id, 'invite', 7 * 24 * 60 * 60_000)
-    const user = { ...prior, name: input.name.trim(), status, passwordHash: null, totp: null, lastLoginAt: null, role: input.role, isOperator }
+    const user = { ...prior, name: input.name.trim(), status, role: input.role, isOperator }
     audit(ctx, actor, input.active ? 'user.created' : 'user.invited', { type: 'user', id: user.id }, { role: user.role, isOperator: user.isOperator, status: user.status, reused: true })
     if (isOperator) audit(ctx, actor, 'user.operator_granted', { type: 'user', id: user.id }, { via: 'invite' })
-    notifyUsersChanged(ctx)
     return { user, inviteToken }
   }
   const created = createUser(ctx, { ...input, isOperator })
   audit(ctx, actor, input.active ? 'user.created' : 'user.invited', { type: 'user', id: created.user.id }, { role: created.user.role, isOperator: created.user.isOperator, status: created.user.status })
   if (isOperator) audit(ctx, actor, 'user.operator_granted', { type: 'user', id: created.user.id }, { via: 'invite' })
-  notifyUsersChanged(ctx)
   return created
 }
 
@@ -133,5 +130,4 @@ export function updateUser(ctx: ServiceCtx, actor: ActingAs, id: string, patch: 
     audit(ctx, actor, 'user.updated', { type: 'user', id }, patch as Record<string, unknown>)
     if (changesOperator) audit(ctx, actor, patch.isOperator ? 'user.operator_granted' : 'user.operator_cleared', { type: 'user', id }, { via: 'update' })
   }
-  notifyUsersChanged(ctx)
 }

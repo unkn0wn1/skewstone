@@ -28,10 +28,6 @@ function identityTotp(s: ReturnType<typeof setup>, userId: string): string | nul
   return (s.install.prepare('SELECT totp FROM identities WHERE id = ?').get(userId) as { totp: string | null }).totp
 }
 
-function userTotp(s: ReturnType<typeof setup>, userId: string): string | null {
-  return (s.sqlite.prepare('SELECT totp FROM users WHERE id = ?').get(userId) as { totp: string | null }).totp
-}
-
 describe('two-factor sign-in', () => {
   beforeEach(() => vi.stubEnv('SITEBUILDER_SECRET_KEY', KEY))
   afterEach(() => {
@@ -39,26 +35,20 @@ describe('two-factor sign-in', () => {
     vi.unstubAllEnvs()
   })
 
-  it('does not read two-factor from the site file when the identity blob is empty', () => {
+  it('does not challenge when the identity blob is cleared', () => {
     const s = setup()
     const { secret } = enable(s, s.editor.id)
     expect(identityTotp(s, s.editor.id)).toBeTruthy()
     s.install.prepare('UPDATE identities SET totp = NULL WHERE id = ?').run(s.editor.id)
-    const before = s.sqlite.prepare('SELECT last_login_at FROM users WHERE id = ?').get(s.editor.id) as { last_login_at: string | null }
     expect(findPerson(s.ctx, 'asha@example.org', 'a-long-test-password')?.id).toBe(s.editor.id)
-    const after = s.sqlite.prepare('SELECT last_login_at FROM users WHERE id = ?').get(s.editor.id) as { last_login_at: string | null }
-    expect(after.last_login_at).toBe(before.last_login_at)
     expect(identityTotp(s, s.editor.id)).toBeNull()
-    // The site file still holds the blob. Sign-in does not consult it.
-    expect(userTotp(s, s.editor.id)).toBeTruthy()
     expect(secret).toBeTruthy()
     expect(twoFactorChallenge(s.ctx, s.editor.id)).toBeNull()
   })
 
-  it('challenges from the identity when multisite is on and the site user row is clear', () => {
+  it('challenges from the identity when multisite is on', () => {
     const s = setup()
     const { secret } = enable(s, s.editor.id)
-    s.sqlite.prepare('UPDATE users SET totp = NULL WHERE id = ?').run(s.editor.id)
     setMultisite({
       install: s.install,
       pool: { closeAll() {} } as SitePool,
@@ -70,7 +60,6 @@ describe('two-factor sign-in', () => {
     expect(findPerson(s.ctx, 'ASHA@example.org', 'a-long-test-password')?.id).toBe(s.editor.id)
     const after = s.install.prepare('SELECT last_login_at FROM identities WHERE id = ?').get(s.editor.id) as { last_login_at: string | null }
     expect(after.last_login_at).toBe(before.last_login_at)
-    expect(userTotp(s, s.editor.id)).toBeNull()
     const challenge = twoFactorChallenge(s.ctx, s.editor.id)
     expect(challenge?.twoFactorRequired).toBe(true)
     expect(acceptTotpCode(s.ctx, challenge!.challenge, totpCode(secret, new Date(s.clock.now().getTime() + 30_000))).id).toBe(s.editor.id)
@@ -83,15 +72,14 @@ describe('two-factor sign-in', () => {
     expect(twoFactorChallenge(s.ctx, s.editor.id)).toBeNull()
     expect(() => startTotp(s.ctx, s.admin.id)).toThrow(/demo cannot turn on/)
     expect(() => disableTotp(s.ctx, s.editor.id, { password: 'a-long-test-password' })).toThrow(/demo cannot change/)
-    expect(userTotp(s, s.editor.id)).toBeTruthy()
+    expect(identityTotp(s, s.editor.id)).toBeTruthy()
   })
 
-  it('leaves identities.totp alone when the site file is mirrored', () => {
+  it('leaves identities.totp alone when the site file is synced again', () => {
     const s = setup()
     enable(s, s.editor.id)
     const kept = identityTotp(s, s.editor.id)
     expect(kept).toBeTruthy()
-    s.sqlite.prepare('UPDATE users SET totp = NULL').run()
     syncInstallFromSite(s.sqlite, s.install, { now: s.clock.now })
     expect(identityTotp(s, s.editor.id)).toBe(kept)
   })
@@ -101,7 +89,7 @@ describe('two-factor sign-in', () => {
     const { secret } = enable(s, s.editor.id)
     expect(() => disableTotp(s.ctx, s.editor.id, {})).toThrow(/password or code/)
     expect(() => disableTotp(s.ctx, s.editor.id, { password: 'not-the-password' })).toThrow(/password or code/)
-    expect(userTotp(s, s.editor.id)).toBeTruthy()
+    expect(identityTotp(s, s.editor.id)).toBeTruthy()
     disableTotp(s.ctx, s.editor.id, { password: 'a-long-test-password' })
     expect(twoFactorChallenge(s.ctx, s.editor.id)).toBeNull()
     expect(identityTotp(s, s.editor.id)).toBeNull()
@@ -109,7 +97,7 @@ describe('two-factor sign-in', () => {
     const again = enable(s, s.editor.id)
     expect(again.secret).not.toBe(secret)
     disableTotp(s.ctx, s.editor.id, { code: totpCode(again.secret, new Date(s.clock.now().getTime() + 30_000)) })
-    expect(userTotp(s, s.editor.id)).toBeNull()
+    expect(identityTotp(s, s.editor.id)).toBeNull()
   })
 
   it('audits a wrong code and does not store the code', () => {
@@ -122,13 +110,12 @@ describe('two-factor sign-in', () => {
     expect(JSON.stringify(rows[0])).not.toContain('000000')
   })
 
-  it('refuses a self reset and the CLI clears both stores', () => {
+  it('refuses a self reset and the CLI clears the identity', () => {
     const s = setup()
     enable(s, s.admin.id)
     expect(() => resetTotp(s.ctx, s.admin, s.admin.id)).toThrow(/your account/)
-    expect(userTotp(s, s.admin.id)).toBeTruthy()
+    expect(identityTotp(s, s.admin.id)).toBeTruthy()
     expect(resetTwoFactorByEmail(s.ctx, 'Spencer@example.org')).toBe(true)
-    expect(userTotp(s, s.admin.id)).toBeNull()
     expect(identityTotp(s, s.admin.id)).toBeNull()
     expect(resetTwoFactorByEmail(s.ctx, 'nobody@example.org')).toBe(false)
     const details = s.sqlite.prepare("SELECT details FROM audit_events WHERE action = 'auth.totp_reset'").all() as { details: string }[]

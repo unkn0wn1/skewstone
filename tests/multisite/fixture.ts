@@ -11,7 +11,7 @@ import { linkInstall } from '../../server/services/install-db'
 import { openInstallDb } from '../../server/services/multisite/phase1'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { users } from '../../server/db/schema'
-import { writeAccess, syncPeople } from '../../server/services/people-access'
+import { writeAccess } from '../../server/services/people-access'
 import { createAuthToken, createSession, createUser } from '../../server/services/auth'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
 import { applyPageOps, createPage } from '../../server/services/pages'
@@ -60,7 +60,6 @@ export function singleSiteFixture(opts: { primaryDomain?: string | null } = {}):
   const host = mk('noc@host.example', 'NOC', 'none', true)
   const gone = mk('old@example.org', 'Old', 'designer')
   handle.db.update(users).set({ status: 'deactivated' }).where(eq(users.id, gone.id)).run()
-  syncPeople(ctx)
   writeAccess(ctx, gone.id, { status: 'deactivated' })
   const adminActor: ActingAs = { id: admin.id, role: 'admin', isOperator: false }
   const invited = inviteUser(ctx, { ...adminActor, isOperator: true }, { email: 'new@example.org', name: 'New', role: 'publisher' }).user

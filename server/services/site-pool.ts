@@ -7,7 +7,7 @@ import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
-import { linkInstall } from './install-db'
+import { backupBeforePeopleStubDrop, linkInstall } from './install-db'
 import { v2SitePaths, type StorageRef } from './multisite/site-paths'
 import { SiteRuntime } from './site-runtime'
 
@@ -45,7 +45,10 @@ export class SitePool {
     const paths = v2SitePaths(this.opts.dataRoot, site.id)
     mkdirSync(paths.root, { recursive: true })
     // A v2 site's people rows are projections of install.db, which already holds their access: nothing to copy first.
-    const handle = openDb(paths.db, this.opts.migrations(), { beforeAccessDrop: () => {} })
+    const handle = openDb(paths.db, this.opts.migrations(), {
+      beforeAccessDrop: () => {},
+      beforePeopleStubDrop: this.opts.install ? backupBeforePeopleStubDrop(this.opts.install) : undefined,
+    })
     if (this.opts.install) linkInstall(handle.db, this.opts.install)
     const rt = new SiteRuntime(site.id, paths, handle, createDefaultRegistry())
     this.open.set(site.id, rt)

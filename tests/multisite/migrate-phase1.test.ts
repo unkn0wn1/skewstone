@@ -1,11 +1,11 @@
 // Gate test 8 (docs/multisite-scoping.md, ADR 0021): phase 1 of multisite. Today's single-site database is copied into
 // a new install.db (identities, memberships, the site, its primary domain). The site's own file is only read: its
-// tables are unchanged byte for byte, and re-running changes nothing. An identity that already has a password is not
-// overwritten, and install sessions are not deleted because the site file lacks them. The site file still holds its
-// own session rows, so the previous single-site code path can open it.
+// tables are unchanged byte for byte, and re-running changes nothing. An identity that already exists is not
+// overwritten, and install sessions are not deleted. The site file no longer holds sessions or passwords.
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import { openDb } from '../../server/db/client'
+import { linkInstall } from '../../server/services/install-db'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { checkLogin, getSessionUser } from '../../server/services/auth'
 import { getPage } from '../../server/services/pages'
@@ -46,14 +46,16 @@ describe('phase 1: install.db from a single-site database', () => {
     syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     const ids = rows(db, 'SELECT * FROM identities ORDER BY email')
     expect(ids.map((i) => i.email)).toEqual(['asha@example.org', 'kate@example.org', 'new@example.org', 'noc@host.example', 'old@example.org', 'spencer@example.org'])
-    const site = rows(f.handle.sqlite, 'SELECT id, email, password_hash AS hash, status FROM users')
+    expect(f.handle.sqlite.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'password_hash'").get()).toBeUndefined()
+    const site = rows(f.handle.sqlite, 'SELECT id, email, status FROM users')
     for (const u of site) {
       const i = ids.find((x) => x.id === u.id)!
       expect(i, u.email).toBeTruthy()
-      expect(i.email).toBe(u.email.toLowerCase())
-      expect(i.password_hash).toBe(u.hash)
+      expect(i.email).toBe(String(u.email).toLowerCase())
       expect(i.status).toBe(u.status)
       expect(i.platform_operator).toBe(u.email === 'noc@host.example' ? 1 : 0)
+      if (u.email === 'new@example.org') expect(i.password_hash).toBeNull()
+      else expect(String(i.password_hash).startsWith('scrypt$')).toBe(true)
     }
   })
 
@@ -91,12 +93,12 @@ describe('phase 1: install.db from a single-site database', () => {
     expect(rows(db, 'SELECT primary_host FROM sites')[0]!.primary_host).toBeNull()
   })
 
-  it('copies sessions (hashes only, so nobody is signed out) and open invite and reset tokens, naming the site', () => {
+  it('keeps the install session and the open invite, and the site file has neither table', () => {
     const f = fixture()
     const db = install(f)
     syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
-    const s = rows(f.handle.sqlite, 'SELECT id, user_id, expires_at FROM sessions')
-    expect(rows(db, 'SELECT id, identity_id AS user_id, expires_at FROM sessions')).toEqual(s)
+    expect(f.handle.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sessions', 'auth_tokens')").all()).toEqual([])
+    expect(rows(db, 'SELECT identity_id FROM sessions').map((r) => r.identity_id)).toContain(f.people.designer.id)
     const tokens = rows(db, 'SELECT identity_id, site_id, purpose FROM auth_tokens')
     expect(tokens).toContainEqual({ identity_id: f.people.invited.id, site_id: f.ctx.siteId, purpose: 'invite' })
   })
@@ -145,10 +147,9 @@ describe('phase 1: install.db from a single-site database', () => {
     const r = syncInstallFromSite(f.handle.sqlite, db, { now: NOW })
     expect(r.changed.memberships).toBe(0)
     expect(rows(db, 'SELECT role FROM memberships WHERE identity_id = ?', f.people.designer.id)[0]!.role).toBe('admin')
-    // Deleting the site-file sessions must not delete the install sessions. A newer site schema still moves schema_versions.
+    // The site file has no sessions to delete, and a later sync must not drop the install sessions.
     const before = rows(db, 'SELECT id FROM sessions ORDER BY id')
     expect(before.length).toBeGreaterThan(0)
-    f.handle.sqlite.prepare('DELETE FROM sessions').run()
     f.handle.sqlite.prepare('INSERT INTO __migrations (name, applied_at) VALUES (?, ?)').run('9999_later.sql', '2026-12-03T00:00:00Z')
     const later = syncInstallFromSite(f.handle.sqlite, db, { now: () => new Date('2026-12-03T10:00:00Z') })
     expect(later.changed.sessions).toBe(0)
@@ -163,6 +164,7 @@ describe('phase 1: install.db from a single-site database', () => {
     f.handle.sqlite.close()
     const reopened = openDb(f.path, loadMigrationsFromDir())
     f.handle = reopened
+    linkInstall(reopened.db, db)
     const ctx = { ...f.ctx, db: reopened.db, registry: createDefaultRegistry() }
     expect(getPage(ctx, f.pageId).page.title).toBe('Give food')
     expect(checkLogin(ctx, 'asha@example.org', PASSWORD)?.id).toBe(f.people.designer.id)

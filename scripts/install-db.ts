@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
-// Copy the single site into install.db, then copy sessions once (insert or ignore, no prune).
-// Safe to run again. An identity that already has a password or two-factor is left as it is.
+// Copy the single site into install.db. An identity that already exists is left as it is.
+// Sessions are copied only while the site file still has that table. Safe to run again.
 //
 //   npx tsx scripts/install-db.ts --site /var/lib/sitebuilder/data/sitebuilder.db --install /var/lib/sitebuilder/data/install.db
 import Database from 'better-sqlite3'

@@ -6,8 +6,9 @@
 // sessions and unused sign-in links; register the site, new identities and memberships in install.db; copy media and
 // releases; open the site (migrations run) and mark it active.
 //
-// People: an existing account keeps its password and operator flag. A new person keeps their password; a source
-// operator is NOT made a platform operator here and gets the admin role on the imported site instead.
+// People: an existing account keeps its password and operator flag. A new person keeps their password (from the
+// site file while it still has one, otherwise from the source install.db). A source operator is NOT made a platform
+// operator here and gets the admin role on the imported site instead.
 // Agent tokens live in the site file, so they come along and still work (their owner is rewritten with the person).
 import { cpSync, existsSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -141,6 +142,36 @@ function readSourceAccess(src: Database.Database, siteId: string, from: ImportSo
   return out
 }
 
+/** Password, last sign-in and two-factor from the source install, for a site file that no longer stores them. */
+function readSourceSignIn(from: ImportSource): Map<string, { password_hash: string | null; last_login_at: string | null; totp: string | null }> | null {
+  const path = sourceInstallPath(from)
+  if (!existsSync(path)) return null
+  const inst = new Database(path, { readonly: true, fileMustExist: true })
+  try {
+    const out = new Map<string, { password_hash: string | null; last_login_at: string | null; totp: string | null }>()
+    for (const r of inst.prepare('SELECT id, password_hash, last_login_at, totp FROM identities').all() as { id: string; password_hash: string | null; last_login_at: string | null; totp: string | null }[]) {
+      out.set(r.id, { password_hash: r.password_hash, last_login_at: r.last_login_at, totp: r.totp })
+    }
+    return out
+  } finally {
+    inst.close()
+  }
+}
+
+/** Fill password, last sign-in and two-factor from the source install when the site file no longer has those columns. */
+function applySourceSignIn(users: Row[], userCols: Set<string>, from: ImportSource): void {
+  if (userCols.has('password_hash') && userCols.has('last_login_at') && userCols.has('totp')) return
+  const signIn = readSourceSignIn(from)
+  if (!signIn) throw new AppError('validation_failed', `The source has no passwords in its site file, so give its install.db (looked for ${sourceInstallPath(from)}).`)
+  for (const u of users) {
+    const s = signIn.get(String(u.id))
+    if (!s) continue
+    if (!userCols.has('password_hash')) u.password_hash = s.password_hash
+    if (!userCols.has('last_login_at')) u.last_login_at = s.last_login_at
+    if (!userCols.has('totp')) u.totp = s.totp
+  }
+}
+
 export function importSite(install: Database.Database, pool: SitePool, dataRoot: string, input: ImportInput): ImportResult {
   const now = input.now ?? (() => new Date())
   const at = now().toISOString()
@@ -180,7 +211,11 @@ export function importSite(install: Database.Database, pool: SitePool, dataRoot:
     try {
       db.pragma('foreign_keys = OFF')
       const userCols = new Set((db.prepare("SELECT name FROM pragma_table_info('users')").all() as { name: string }[]).map((c) => c.name))
-      const users = db.prepare(`SELECT id, email, name, status, password_hash, created_at, last_login_at${userCols.has('totp') ? ', totp' : ''} FROM users`).all() as Row[]
+      const passwordSql = userCols.has('password_hash') ? 'password_hash' : 'NULL AS password_hash'
+      const lastLoginSql = userCols.has('last_login_at') ? 'last_login_at' : 'NULL AS last_login_at'
+      const totpSql = userCols.has('totp') ? ', totp' : ''
+      const users = db.prepare(`SELECT id, email, name, status, ${passwordSql}, created_at, ${lastLoginSql}${totpSql} FROM users`).all() as Row[]
+      applySourceSignIn(users, userCols, input.from)
       const plan: { id: string; email: string; existing: boolean; row: Row }[] = []
       db.transaction(() => {
         restoreSourceTokens(db, sourceSiteId, input.from)
@@ -222,9 +257,9 @@ export function importSite(install: Database.Database, pool: SitePool, dataRoot:
           for (const s of secrets) db.prepare('UPDATE secrets SET ciphertext = ? WHERE id = ?').run(encryptSecret(rekey.target, decryptSecret(rekey.source, s.ciphertext)), s.id)
         }
         secretCount = secrets.length
-        // install.db owns sign-in for v2 sites: the source's sessions and unused links mean nothing here.
-        db.prepare('DELETE FROM sessions').run()
-        db.prepare('DELETE FROM auth_tokens').run()
+        // install.db owns sign-in: a source that still has site-file sessions or links does not keep them.
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get()) db.prepare('DELETE FROM sessions').run()
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'auth_tokens'").get()) db.prepare('DELETE FROM auth_tokens').run()
         tokenCount = (db.prepare("SELECT count(*) AS n FROM agent_tokens WHERE status <> 'revoked'").get() as { n: number }).n
       })()
       install.transaction(() => {

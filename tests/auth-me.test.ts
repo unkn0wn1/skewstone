@@ -25,7 +25,7 @@ describe('authMe', () => {
   it('falls back when install.db has no identity and the site row is missing', () => {
     const s = setup()
     const id = 'user_00000000000000000000000099'
-    s.ctx.db.insert(users).values({ id, siteId: s.ctx.siteId, email: 'ghost@example.org', name: 'Ghost', status: 'active', passwordHash: null, totp: null, createdAt: s.clock.now().toISOString(), lastLoginAt: null }).run()
+    s.ctx.db.insert(users).values({ id, siteId: s.ctx.siteId, email: 'ghost@example.org', name: 'Ghost', status: 'active', createdAt: s.clock.now().toISOString() }).run()
     s.sqlite.pragma('foreign_keys = OFF')
     s.sqlite.prepare('DELETE FROM sites').run()
     const actor = { id, role: 'admin' as const, isOperator: true }

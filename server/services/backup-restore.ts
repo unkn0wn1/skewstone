@@ -13,7 +13,7 @@ import { media, sites } from '../db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { syncEnabledPlugins } from './plugins/load'
 import type { ServiceCtx } from './context'
-import { linkInstall, openSiteWithInstall } from './install-db'
+import { backupBeforePeopleStubDrop, linkInstall, openSiteWithInstall } from './install-db'
 import { enqueueJob, runJobsOnce } from './jobs'
 import { createMediaRenditionsHandler, mediaPaths } from './media'
 import { openInstallDb } from './multisite/phase1'
@@ -154,7 +154,7 @@ export async function restoreBackup(opts: RestoreOptions): Promise<RestoreResult
         site.storageRef === 'legacy'
           ? openSiteWithInstall(paths.db, opts.siteMigrations, { install, skipSessions: true })
           : (() => {
-              const h = openDb(paths.db, opts.siteMigrations, { beforeAccessDrop: () => {} })
+              const h = openDb(paths.db, opts.siteMigrations, { beforeAccessDrop: () => {}, beforePeopleStubDrop: backupBeforePeopleStubDrop(install) })
               linkInstall(h.db, install)
               return h
             })()
