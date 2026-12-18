@@ -24,7 +24,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { to: '/settings/plugins', label: 'Plugins', note: 'Install, turn on and remove plugins, and set a plugin\'s options and CSS.', need: 'plugin.configure', icon: 'strip' },
   { to: '/settings/agents', label: 'Agents', note: 'Let an AI assistant make changes, within limits you set. Tokens, rules, alerts and undo.', need: 'settings.manage', icon: 'sparkles' },
   { to: '/settings/users', label: 'Users', note: 'Invite people, change roles, or deactivate an account.', need: 'users.manage', icon: 'users' },
-  { to: '/settings/publishing', label: 'Publishing', note: 'Recent releases, activity, and emergency rollback.', need: 'release.read', icon: 'external' },
+  { to: '/settings/publishing', label: 'Publishing', note: 'Recent releases, rebuild the live site, and emergency rollback.', need: 'release.read', icon: 'external' },
   { to: '/settings/backups', label: 'Backups', note: 'Backup folder, encryption, recent runs and a button to back up now.', need: 'backups.manage', icon: 'copy' },
   { to: '/settings/domains', label: 'Domains', note: 'This site\'s web addresses, and the DNS records for a new one.', need: 'settings.manage', icon: 'globe' },
   { to: '/settings/sites', label: 'Sites', note: 'Create a new site on this builder. Platform operators only.', need: 'system.read', icon: 'globe' },

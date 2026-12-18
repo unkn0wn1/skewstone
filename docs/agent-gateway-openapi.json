@@ -7185,7 +7185,7 @@
       "post": {
         "operationId": "publish_page",
         "summary": "Publish one page now. Undo restores the previous live version.",
-        "description": "Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this page. The draft was edited in the builder and should go live.\nNot when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish.\nFirst: The page exists and the person asked for it to go live.\nEffect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"page_id\":\"pg_01K\",\"reason\":\"The owner asked to publish the events page.\"}",
+        "description": "Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this page. The draft was edited in the builder and should go live.\nNot when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish. Call rebuild_site to re-render live pages that already match their published versions.\nFirst: The page exists and the person asked for it to go live.\nEffect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"page_id\":\"pg_01K\",\"reason\":\"The owner asked to publish the events page.\"}",
         "tags": [
           "Decide"
         ],
@@ -12401,7 +12401,7 @@
       "post": {
         "operationId": "publish_brand",
         "summary": "Publish the brand draft, putting the new look live.",
-        "description": "Publish the brand draft, putting the new look live. Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.\nUse when: The person confirmed the brand draft should go live.\nNot when: There is no draft (edit_brand first).\nEffect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`.\nExample: {\"reason\":\"The owner approved the new colours.\"}",
+        "description": "Publish the brand draft, putting the new look live. Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.\nUse when: The person confirmed the brand draft should go live.\nNot when: There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.\nEffect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`.\nExample: {\"reason\":\"The owner approved the new colours.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -15472,6 +15472,89 @@
         },
         "x-example-input": {},
         "parameters": []
+      }
+    },
+    "/manage/releases/rebuild": {
+      "post": {
+        "operationId": "rebuild_site",
+        "summary": "Re-render every live page into a new release.",
+        "description": "Re-render every live page into a new release. Queues the same rebuild a settings save queues. The worker writes a new release from the versions that are already live. Drafts, approvals and content stay as they are.\nUse when: A server release changed how pages render and the live site should pick it up, or the live pages look stale against their published versions.\nNot when: There is a draft to publish. publish_change, publish_page and publish_brand send that.\nEffect: LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.\nWho: Draft tokens. Rule action: \"rollback_site\".\nReturns: `rebuilding` (true when this call queued the job).\nErrors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: Too many publishes. Wait the seconds it says.\nExample: {\"reason\":\"A server release changed how pages render.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`rebuilding` (true when this call queued the job).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "reason": "A server release changed how pages render."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "A server release changed how pages render."
+              }
+            }
+          }
+        }
       }
     },
     "/manage/releases/rollback": {

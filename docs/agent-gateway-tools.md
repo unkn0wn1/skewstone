@@ -183,6 +183,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`delete_media`](#delete_media) | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
 | [`add_site_part`](#add_site_part) | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
 | [`list_releases`](#list_releases) | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
+| [`rebuild_site`](#rebuild_site) | site_ops | manage | `POST /agent/v1/manage/releases/rebuild` | Re-render every live page into a new release. |
 | [`rollback_site`](#rollback_site) | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
 | [`read_audit_log`](#read_audit_log) | site_admin | read | `GET /agent/v1/manage/audit` | Read the audit log: who changed what, and whether a person, the assistant or a token did. |
 | [`list_memory`](#list_memory) | site_admin | read | `GET /agent/v1/manage/memory` | List the assistant's saved memory (site and the owner's own). |
@@ -1889,7 +1890,7 @@ Group: content. Kind: decide. REST: `POST /agent/v1/pages/{page_id}/publish`.
 ```text
 Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.
 Use when: The person asked to publish this page. The draft was edited in the builder and should go live.
-Not when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish.
+Not when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish. Call rebuild_site to re-render live pages that already match their published versions.
 First: The page exists and the person asked for it to go live.
 Effect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.
 Who: Draft tokens. Rule action: "edit_sections".
@@ -3193,7 +3194,7 @@ Group: design. Kind: manage. REST: `POST /agent/v1/manage/brand/publish`.
 ```text
 Publish the brand draft, putting the new look live. Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.
 Use when: The person confirmed the brand draft should go live.
-Not when: There is no draft (edit_brand first).
+Not when: There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.
 Effect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.
 Who: Draft tokens. Rule action: "manage_brand".
 Returns: `publishId`, `summary`, `warnings`.
@@ -3992,6 +3993,31 @@ Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
 Returns: `items`.
 Example: {}
+```
+
+## rebuild_site
+
+**Re-render every live page into a new release.**
+
+Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/releases/rebuild`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Re-render every live page into a new release. Queues the same rebuild a settings save queues. The worker writes a new release from the versions that are already live. Drafts, approvals and content stay as they are.
+Use when: A server release changed how pages render and the live site should pick it up, or the live pages look stale against their published versions.
+Not when: There is a draft to publish. publish_change, publish_page and publish_brand send that.
+Effect: LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.
+Who: Draft tokens. Rule action: "rollback_site".
+Returns: `rebuilding` (true when this call queued the job).
+Errors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: Too many publishes. Wait the seconds it says.
+Example: {"reason":"A server release changed how pages render."}
 ```
 
 ## rollback_site

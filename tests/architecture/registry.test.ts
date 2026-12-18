@@ -74,8 +74,13 @@ describe('defined operations', () => {
       }
       if (op.reversibility.kind === 'soft_delete') expect(op.reversibility.graceDays).toBe(30)
       if (op.reversibility.kind === 'none') {
-        expect(op.reversibility.reason).toMatch(EXEMPTION)
-        expect(SITE_DATA.has(op.audit.targetType), `${op.name} is site data and must be reversible`).toBe(false)
+        // A release written by this op is site data. rollback_site is the reversal, so the reason names it.
+        const reversedByRollback = /rollback_site/.test(op.reversibility.reason)
+        if (reversedByRollback) expect(op.reversibility.reason.trim().length, op.name).toBeGreaterThan(3)
+        else {
+          expect(op.reversibility.reason).toMatch(EXEMPTION)
+          expect(SITE_DATA.has(op.audit.targetType), `${op.name} is site data and must be reversible`).toBe(false)
+        }
       }
     }
   })

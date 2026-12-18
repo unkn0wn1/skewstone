@@ -27,6 +27,11 @@ type Fields<I> = {
   input: z.ZodType<I>
   right: Right
   audit: { action: string; targetType: string }
+  /**
+   * A token call also uses the publish budget: checked after authorise, counted only when the write succeeds.
+   * The same 10 an hour and 30 a day as publish_page. A session call is not a token and is not counted.
+   */
+  publishBudget?: true
   execute: (ctx: ServiceCtx, principal: Principal, input: I) => unknown
 }
 

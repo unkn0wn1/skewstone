@@ -4,7 +4,7 @@ import type { ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { requireAgentToken, type Principal } from '../agent/principal'
 import { violationGuard } from '../agent/changes'
-import { recordViolation, takeCall } from '../agent/limits'
+import { assertCanPublish, recordViolation, takeCall } from '../agent/limits'
 import { tokenRules, type SignedInAgent } from '../agent/tokens'
 import { authorise } from '../policy/authorise'
 import type { DefinedOperation } from './define'
@@ -39,12 +39,27 @@ function denyRule(label: string, action: string, name: string, ruleId: string): 
   return new AppError('rule_denied', `Rule "${label}" on this token does not allow "${action}" (${name}). Do not look for another way: tell the person.`, undefined, { ruleId, action })
 }
 
-function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks) {
+function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks, agent?: SignedInAgent) {
   authorise(principal, op, input)
+  // After the right is checked, so a refusal does not look like a used-up publish budget.
+  if (agent && op.effect !== 'read' && op.publishBudget) assertCanPublish(ctx, agent.token)
   const go = () => op.execute(ctx, principal, input)
   // The front door's snapshot wrapper must never wrap a read, even if a caller passed one.
   if (op.effect === 'read') return go()
   return hooks.aroundExecute ? hooks.aroundExecute(input, go) : go()
+}
+
+/** Count a publish only after the write succeeds. A thrown refusal, including a never-published site, is not a publish. */
+function chargePublish(ctx: ServiceCtx, agent: SignedInAgent, op: DefinedOperation<unknown>, out: unknown): unknown {
+  if (op.effect === 'read' || !op.publishBudget) return out
+  if (out instanceof Promise) {
+    return out.then((value) => {
+      takeCall(ctx, agent.token, 'publish')
+      return value
+    })
+  }
+  takeCall(ctx, agent.token, 'publish')
+  return out
 }
 
 export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, raw: unknown, hooks: Hooks): unknown {
@@ -68,7 +83,7 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
         const rule = manageDenial(tokenRules(agent.token), door.action)
         if (rule) throw denyRule(rule.label, door.action, op.name, rule.id)
       }
-      return run(ctx, principal, op, input, hooks)
+      return chargePublish(ctx, agent, op, run(ctx, principal, op, input, hooks, agent))
     })
     if (result instanceof Promise) {
       return result.then(

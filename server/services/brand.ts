@@ -133,7 +133,7 @@ export function undoBrandDraft(ctx: ServiceCtx, actor: ActingAs) {
 export function sealBrandForPublish(ctx: ServiceCtx, _actor: ActingAs) {
   const pack = getOrCreateBrand(ctx)
   if (!canPublish(pack.workflowState)) throw new AppError('invalid_state', 'This is being published. Try again in a moment.')
-  if (pack.draftVersionId === pack.publishedVersionId) throw new AppError('invalid_state', 'There are no changes to publish.')
+  if (pack.draftVersionId === pack.publishedVersionId) throw new AppError('invalid_state', 'There are no changes to publish. To re-render the live site, use Rebuild site in Settings, Publishing (rebuild_site for an agent).')
   const doc = readBrandDoc(ctx, pack)
   const checks = brandContrastChecks(doc)
   const head = getVersionRow(ctx, pack.draftVersionId!)
