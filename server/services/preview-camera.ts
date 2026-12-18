@@ -48,7 +48,7 @@ interface PreviewBrowser {
 
 interface PreviewPage {
   route(pattern: string, handler: (route: PreviewRoute) => Promise<void>): Promise<unknown>
-  goto(url: string, opts: { waitUntil: 'load'; timeout: number }): Promise<unknown>
+  goto(url: string, opts: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<unknown>
   evaluate(fn: string | (() => Promise<void>)): Promise<unknown>
   screenshot(opts: { type: 'png'; fullPage: true }): Promise<Uint8Array>
 }
@@ -65,8 +65,9 @@ export async function photographDraft(html: string, width: number, scope: Previe
   try {
     browser = await launch()
     const page = await browser.newPage({ viewport: { width, height: 720 }, deviceScaleFactor: 1 })
-    await armPreviewRoutes(page, html, scope)
-    await page.goto(`${PREVIEW_CAMERA_ORIGIN}/`, { waitUntil: 'load', timeout: 15_000 })
+    // Eager images would hold `load` open. Parse first, then wait a bounded time for the photos.
+    await armPreviewRoutes(page, prepareCaptureHtml(html), scope)
+    await page.goto(`${PREVIEW_CAMERA_ORIGIN}/`, { waitUntil: 'domcontentloaded', timeout: 15_000 })
     await page.evaluate(WAIT_FOR_PAINT)
     return Buffer.from(await page.screenshot({ type: 'png', fullPage: true }))
   } catch (error) {
@@ -80,7 +81,7 @@ export async function photographDraft(html: string, width: number, scope: Previe
 
 export function shootPreview(html: string, width: number, scope?: PreviewCameraScope): Promise<Buffer> {
   const run = camera ?? playwrightCamera
-  return run(html, width, scope)
+  return run(prepareCaptureHtml(html), width, scope)
 }
 
 async function playwrightCamera(html: string, width: number, scope?: PreviewCameraScope): Promise<Buffer> {
@@ -140,5 +141,25 @@ function answerMedia(pathname: string, scope: PreviewCameraScope): PreviewAnswer
   return { kind: 'body', contentType: file.mime, body: readPreviewMediaFile(file), headers }
 }
 
-/** Runs in the page. Decode photos and wait for the faces so the picture is not taken early. */
-const WAIT_FOR_PAINT = `Promise.all([...document.images].map((img) => img.decode?.().catch(() => undefined)).concat(document.fonts.ready)).then(() => undefined)`
+/** How long the camera waits for photos. A slow image does not fail the photograph. */
+export const CAPTURE_IMAGE_WAIT_MS = 4_000
+
+/**
+ * Make every photo start loading. A `loading="lazy"` image can still be blank when the picture is taken,
+ * because the camera does not scroll and the browser has not fetched it yet.
+ */
+export function prepareCaptureHtml(html: string): string {
+  return html.replace(/<img\b([^>]*?)>/gi, (whole, attrs: string) => {
+    if (!/\bloading\s*=\s*(["'])lazy\1/i.test(attrs)) return whole
+    return `<img${attrs.replace(/\bloading\s*=\s*(["'])lazy\1/i, 'loading="eager"')}>`
+  })
+}
+
+/** Runs in the page. Force any remaining lazy photos, then decode them, and do not wait forever. */
+export const WAIT_FOR_PAINT = `(() => {
+  const images = [...document.images]
+  for (const img of images) if (img.loading === 'lazy') img.loading = 'eager'
+  const ready = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => undefined) : undefined)))
+  const timeout = new Promise((resolve) => setTimeout(resolve, ${CAPTURE_IMAGE_WAIT_MS}))
+  return Promise.all([Promise.race([ready, timeout]), document.fonts.ready])
+})()`

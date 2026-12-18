@@ -1058,6 +1058,9 @@ function carouselVideo(slide: Record<string, unknown>, site: SiteRenderContext, 
 
 export const MISSING_PLUGIN_TEXT = 'This section belongs to a plugin that is turned off or was removed. You can remove it. Turning the plugin back on brings it back.'
 
+/** Shown where a plugin script would run. Previews do not run it. */
+export const PLUGIN_SCRIPT_PREVIEW_NOTE = 'This widget runs once the page is published.'
+
 function pluginBlockRuntime(site: SiteRenderContext, storedType: string): PluginBlockRuntime | undefined {
   if (site.pluginBlocks) return site.pluginBlocks[storedType]
   return getPluginRuntime(storedType)
@@ -1108,9 +1111,13 @@ function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Col
     },
     hooks,
   )
-  if (!runtime.css && !runtime.siteCss && !authoredCss(site.componentCss?.[block.type])) return vnode
-  if (vnode && typeof vnode.type === 'string') return cloneVNode(vnode, { 'data-sb-plugin': block.type })
-  return h('div', { 'data-sb-plugin': block.type }, [vnode])
+  let drawn = vnode
+  if (runtime.css || runtime.siteCss || authoredCss(site.componentCss?.[block.type])) {
+    drawn = vnode && typeof vnode.type === 'string' ? cloneVNode(vnode, { 'data-sb-plugin': block.type }) : h('div', { 'data-sb-plugin': block.type }, [vnode])
+  }
+  // The script stays out of a preview. The builder page shares the builder's origin, and a share link must not contact another site.
+  if (!site.preview || !runtime.scripts?.length) return drawn
+  return h('div', { 'data-plugin-preview': runtime.pluginId }, [drawn, h('p', { class: 'embed-fallback' }, PLUGIN_SCRIPT_PREVIEW_NOTE)])
 }
 
 function renderChildBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector): VNode | null {

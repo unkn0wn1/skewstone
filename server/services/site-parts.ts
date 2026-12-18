@@ -35,6 +35,23 @@ export function listSiteParts(ctx: ServiceCtx) {
     .map(({ publishedVersionId, draftVersionId, ...p }) => ({ ...p, isLive: !!publishedVersionId, hasUnpublishedChanges: !!publishedVersionId && publishedVersionId !== draftVersionId }))
 }
 
+const PART_ORDER = ['header', 'banner', 'footer', 'menu'] as const
+
+/** Site parts whose draft is not the published version, so a page preview can draw them. */
+export function unpublishedSitePartVersions(ctx: ServiceCtx): { id: string; versionId: string; name: string }[] {
+  return ctx.db
+    .select()
+    .from(siteParts)
+    .where(eq(siteParts.siteId, ctx.siteId))
+    .all()
+    .flatMap((part) => {
+      if (!part.draftVersionId || part.draftVersionId === part.publishedVersionId) return []
+      return [{ id: part.id, versionId: part.draftVersionId, name: part.kind === 'menu' ? part.label : part.kind, kind: part.kind }]
+    })
+    .sort((a, b) => PART_ORDER.indexOf(a.kind) - PART_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name))
+    .map(({ id, versionId, name }) => ({ id, versionId, name }))
+}
+
 /**
  * Create a site part with an empty starting document (setup and seeds). With live, the starting document is live
  * at once (the starter menu and footer, so a new site's first publish has them; Spencer, 21 Nov 2026).

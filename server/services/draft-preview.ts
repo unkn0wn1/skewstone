@@ -1,8 +1,8 @@
-// Builder previews drawn by the real publish renderer (Spencer, 21 Nov 2026): the editor canvas and the approval
-// preview show exactly the HTML a release would hold, with the live header, footer, menus and look, so they cannot
-// drift from the published page. The HTML is adjusted only so it works inside the builder: photos and the page
-// scripts come from signed-in builder routes, analytics and third-party scripts are left out, and sections carry
-// their block id for click to select.
+// Builder previews drawn by the real publish renderer (Spencer, 21 Nov 2026): the editor canvas, the approval
+// preview and a draft photograph show the HTML a release would hold. When the brand or a site part has a draft
+// that is not live yet, the preview uses that draft, so it can be checked before it is published. The HTML is
+// adjusted only so it works inside the builder: photos and the page scripts come from signed-in builder routes,
+// analytics and third-party scripts are left out, and sections carry their block id for click to select.
 import type { BrandDoc } from '../../shared/brand'
 import { CssRejected, cssIssueMessage } from '../../shared/css/sanitize'
 import { emptyPageDoc, migratePageDoc, type PageDoc } from '../../shared/page'
@@ -11,11 +11,12 @@ import { themeCssFromTokens } from '../../shared/theme-css'
 import { EMBED_JS, HEADER_JS, HERO_JS, THERMOMETER_JS } from '../theme/default'
 import type { ServiceCtx } from './context'
 import { AppError, notFound } from './errors'
+import { unpublishedBrand } from './brand'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { checkComponentCss, checkComponentDefaults, readComponentCss, readComponentDefaults } from './components'
 import { useMultisite } from './multisite/state'
 import { loadPageDoc, loadSiteRenderContext, renderPageHtml, type SiteRenderContext } from './render'
-import { requireSitePart } from './site-parts'
+import { requireSitePart, unpublishedSitePartVersions } from './site-parts'
 
 export const PREVIEW_MEDIA_PREFIX = '/api/v1/preview/media/'
 export const PREVIEW_ASSET_PREFIX = '/api/v1/preview/assets/'
@@ -66,10 +67,20 @@ export interface ChangePreviewOverlay {
   siteParts: Record<string, string>
 }
 
-export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc; overlay?: ChangePreviewOverlay } = {}) {
+export interface DraftPreviewRender {
+  html: string
+  /** The brand draft differs from the published brand. */
+  draftBrand: boolean
+  /** Unpublished site parts drawn on this page, in a stable order. */
+  draftSiteParts: string[]
+}
+
+export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc; overlay?: ChangePreviewOverlay } = {}): Promise<DraftPreviewRender> {
   const doc: PageDoc = migratePageDoc(raw, ctx.registry)
   const manifest = structuredClone(currentRelease(ctx)?.manifest ?? EMPTY_MANIFEST)
-  // A change is published together. Its other page drafts count as live, and its draft header, footer, banner and menus replace the published ones.
+  const drafts = unpublishedSitePartVersions(ctx)
+  for (const part of drafts) manifest.siteParts[part.id] = part.versionId
+  // A change is published together. Its other page drafts count as live, and its versions replace the drafts above.
   if (opts.overlay) {
     for (const [id, entry] of Object.entries(opts.overlay.pages)) manifest.pages[id] = { versionId: entry.versionId, path: entry.path }
     for (const [id, versionId] of Object.entries(opts.overlay.siteParts)) manifest.siteParts[id] = versionId
@@ -80,13 +91,19 @@ export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { 
   // The document drawn is the draft passed in, the same as a preview that is not part of a change.
   manifest.pages[pageId] = { versionId: 'ver_preview', path }
   const site = loadSiteRenderContext(ctx, manifest)
-  // A page draft keeps the published brand (the release). A brand photograph passes the unpublished brand.
+  // A passed brand wins (a brand photograph). Otherwise the unpublished brand, when there is one.
+  const draftBrand = unpublishedBrand(ctx)
   if (opts.brand) applyBrand(site, opts.brand)
+  else if (draftBrand) applyBrand(site, draftBrand)
   site.preview = true
   site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
   const rendered = await renderPreviewPage({ doc, pageId, versionId: 'ver_preview', path, site })
-  return { html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)) }
+  return {
+    html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)),
+    draftBrand: draftBrand !== null,
+    draftSiteParts: drafts.map((part) => part.name),
+  }
 }
 
 /**
@@ -174,6 +191,7 @@ export function previewHtml(html: string, csp: string, mediaPrefix = PREVIEW_MED
     .replace(/(["'(\s,])\/media\//g, `$1${mediaPrefix}`)
     .replace(/src="\/(embed|header|hero|thermometer)\.js"/g, (_m, name: string) => `src="${PREVIEW_ASSET_PREFIX}${name}.js"`)
     .replace(/<script src="\/analytics\.js"[^>]*><\/script>/g, '')
+    // Plugin scripts stay out: this page shares the builder's origin, and the script's origins would be able to read it.
     .replace(/<script src="\/plugins\/[a-z][a-z0-9-]{1,31}\/[^"]+\.js" defer><\/script>/g, '')
     .replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, `<meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, '&quot;')}">`)
 }

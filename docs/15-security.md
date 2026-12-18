@@ -94,7 +94,8 @@ public side), and the preview server block in `deploy/nginx.conf.template`.
   `Authorization` and `Cf-Access-Jwt-Assertion` removed, `Set-Cookie` hidden, and `X-Skewstone-Surface: preview` set.
   The app answers `/s/` only with that mark, and Access is skipped only for those requests. The builder host answers a 43-character `/s/<secret>` the same way: cookies and authorization are dropped, and the mark is `preview`. A shorter `/s/<slug>/` is a normal builder page, so a site address is not a preview link ([ADR 0022](decisions/0022-preview-links.md)).
 - **What a link reaches:** the pinned pages drawn by the publish renderer, photos those pages use, hosted fonts, and our
-  header, hero and thermometer scripts. Not `embed.js`, analytics or any third-party script. Iframes and the donation
+  header, hero and thermometer scripts. Not `embed.js`, analytics, plugin scripts or any third-party script. A plugin
+  section that needs a script shows a note that the widget runs once the page is published. Iframes and the donation
   form become placeholders. Links to pages outside the share go to the live site in a new tab.
 - **Headers:** `Content-Security-Policy` with `default-src 'none'`, `script-src 'self'`, `connect-src 'none'`,
   `frame-src 'none'`, `form-action 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`; `Cache-Control: private,

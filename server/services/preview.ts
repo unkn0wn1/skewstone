@@ -8,7 +8,7 @@ import { emptyPageDoc } from '../../shared/page'
 import { pages, templates } from '../db/schema'
 import type { ServiceCtx } from './context'
 import { getOrCreateBrand, readBrandDoc } from './brand'
-import { previewMediaPrefix, renderDraftPreview, type ChangePreviewOverlay } from './draft-preview'
+import { previewMediaPrefix, renderDraftPreview, type ChangePreviewOverlay, type DraftPreviewRender } from './draft-preview'
 import { AppError } from './errors'
 import { shootPreview, type PreviewCameraScope } from './preview-camera'
 import { mediaDirOf } from './multisite/site-paths'
@@ -76,13 +76,13 @@ export async function renderSessionPreview(
   opts: { filesDir?: string; overlay?: ChangePreviewOverlay } = {},
 ): Promise<PreviewResult> {
   const widths = parsePreviewWidths(args)
-  const html = await previewHtml(ctx, session, opts.overlay)
+  const rendered = await previewHtml(ctx, session, opts.overlay)
   const scope = cameraScope(ctx)
   const outDir = opts.filesDir
   if (outDir) mkdirSync(outDir, { recursive: true })
   const images: PreviewImage[] = []
   for (const width of widths) {
-    const png = await shootPreview(html, width, scope)
+    const png = await shootPreview(rendered.html, width, scope)
     const buf = await sharp(png).webp({ quality: 80, effort: 3 }).toBuffer()
     const meta = await sharp(buf).metadata()
     const image: PreviewImage = { width, height: meta.height ?? Math.round(width * 0.75), mime: 'image/webp', bytes: buf.length, data: buf.toString('base64') }
@@ -95,7 +95,7 @@ export async function renderSessionPreview(
   }
   return {
     kind: 'render',
-    note: previewNote(session.targetType),
+    note: previewNote(session.targetType, rendered),
     images,
   }
 }
@@ -104,31 +104,48 @@ function cameraScope(ctx: ServiceCtx): PreviewCameraScope {
   return { mediaDir: mediaDirOf(ctx), mediaPrefix: previewMediaPrefix(ctx) }
 }
 
-function previewNote(targetType: PreviewSession['targetType']): string {
-  if (targetType === 'page') return 'Photograph of the draft, from the publish renderer. Not the published page.'
-  if (targetType === 'brand') return 'Photograph of a page drawn with the draft brand, from the publish renderer. Not the published look.'
+function previewNote(targetType: PreviewSession['targetType'], look: Pick<DraftPreviewRender, 'draftBrand' | 'draftSiteParts'>): string {
+  if (targetType === 'page') return `Photograph of the draft, from the publish renderer. Not the published page.${draftLookSentence(look)}`
+  if (targetType === 'brand') return `Photograph of a page drawn with the draft brand, from the publish renderer. Not the published look.${draftLookSentence(look, true)}`
   return 'Photograph of this target. It is not a page, so the picture is the summary, not a laid-out page.'
 }
 
-async function previewHtml(ctx: ServiceCtx, session: PreviewSession, overlay?: ChangePreviewOverlay): Promise<string> {
+function draftLookSentence(look: Pick<DraftPreviewRender, 'draftBrand' | 'draftSiteParts'>, brandAlreadySaid = false): string {
+  const bits: string[] = []
+  if (look.draftBrand && !brandAlreadySaid) bits.push('the draft brand')
+  for (const name of look.draftSiteParts) bits.push(`the draft ${name}`)
+  if (!bits.length) return ''
+  return ` It uses ${englishList(bits)}, which ${bits.length === 1 ? 'is' : 'are'} not live yet.`
+}
+
+function englishList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? ''
+  if (items.length === 2) return `${items[0]} and ${items[1]}`
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+async function previewHtml(ctx: ServiceCtx, session: PreviewSession, overlay?: ChangePreviewOverlay): Promise<DraftPreviewRender> {
   if (session.targetType === 'page') {
     const { page, doc } = getPage(ctx, session.targetId)
-    const rendered = await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, overlay })
-    return rendered.html
+    return renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, overlay })
   }
   if (session.targetType === 'brand') return brandPreviewHtml(ctx)
   const { title, lines } = previewCopy(ctx, session)
   const body = lines.map((line) => `<p>${escapeXml(line)}</p>`).join('')
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title></head><body><h1>${escapeXml(title)}</h1>${body}</body></html>`
+  return {
+    html: `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeXml(title)}</title></head><body><h1>${escapeXml(title)}</h1>${body}</body></html>`,
+    draftBrand: false,
+    draftSiteParts: [],
+  }
 }
 
 /** The home page, else the first page, drawn with the unpublished brand. An empty page still shows that brand. */
-async function brandPreviewHtml(ctx: ServiceCtx): Promise<string> {
+async function brandPreviewHtml(ctx: ServiceCtx): Promise<DraftPreviewRender> {
   const brand = readBrandDoc(ctx, getOrCreateBrand(ctx))
   const page = pageForBrand(ctx)
-  if (!page) return (await renderDraftPreview(ctx, emptyPageDoc('Home'), { path: '/', brand })).html
+  if (!page) return renderDraftPreview(ctx, emptyPageDoc('Home'), { path: '/', brand })
   const { doc } = getPage(ctx, page.id)
-  return (await renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, brand })).html
+  return renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, brand })
 }
 
 function pageForBrand(ctx: ServiceCtx): { id: string; path: string } | null {
