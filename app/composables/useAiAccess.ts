@@ -10,6 +10,8 @@ export interface AiAccessToken {
   createdAt: string
   lastUsedAt: string | null
   expiresAt: string | null
+  kind?: 'bearer' | 'oauth'
+  redirectHost?: string | null
 }
 
 export function useAiAccess(userId: () => string) {

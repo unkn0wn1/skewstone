@@ -79,7 +79,7 @@ onMounted(async () => {
   } catch {
     demo.value = false
   }
-  if (user.value) await navigateTo(homePath())
+  if (user.value) await navigateTo(safeNext(route.query.next) ?? homePath())
 })
 
 function usePasswordStep() {
