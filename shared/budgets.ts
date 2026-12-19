@@ -180,7 +180,7 @@ export const AGENT_BUDGET_TOKENS = {
 export const DEFAULT_TOOL_LIST_TOKENS = AGENT_BUDGET_TOKENS.defaultToolList
 
 /** Soft target for list_ops JSON. A tool result, not part of the static load. */
-export const LIST_OPS_TOKENS = 6_100
+export const LIST_OPS_TOKENS = 6_200
 
 /** Claude Code cuts a tool description and the server instructions at this many characters. */
 export const TOOL_DESCRIPTION_MAX_CHARS = 2048
