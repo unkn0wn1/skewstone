@@ -41,6 +41,9 @@ export const HERO_AVIF_640_MAX_BYTES = 120 * 1024
 
 // --- CSS caps. STYLE_MAX_BYTES is the sum of the page-cap rows, not a second guess. ---
 
+/** Darkest ink on the default cover scrim, as a percent. axe does not judge text on a photograph. */
+export const COVER_SCRIM_MIN_INK_PCT = 55
+
 /** Shell sheets when this cap was last set. */
 const SHELL_CSS_BYTES = 29_943
 export const SHELL_CSS_MAX_BYTES = sheetHeadroom(SHELL_CSS_BYTES)
@@ -54,7 +57,7 @@ export const SECTION_CSS_MAX_BYTES = 32_768
 const PRIMITIVES_CSS_BYTES = 1_203
 export const PRIMITIVES_CSS_MAX_BYTES = sheetHeadroom(PRIMITIVES_CSS_BYTES)
 /** Card layouts when this cap was last set. Inside the block allowance. */
-const CARD_LAYOUT_CSS_BYTES = 1_086
+const CARD_LAYOUT_CSS_BYTES = 1_204
 export const CARD_LAYOUT_CSS_MAX_BYTES = sheetHeadroom(CARD_LAYOUT_CSS_BYTES)
 /** Dark-section sheet when this cap was last set. Same size for every brand. Inside the block allowance. */
 const DARK_SECTION_CSS_BYTES = 252

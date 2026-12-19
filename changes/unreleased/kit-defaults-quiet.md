@@ -1,0 +1,1 @@
+- **Quieter covers and overlay cards.** A cover photograph stays visible above the words, overlay cards no longer hide the picture under a flat slab, and a new Lumenvale site opens its inner pages the way Ledger does.

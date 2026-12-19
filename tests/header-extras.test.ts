@@ -2,6 +2,8 @@ import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { HEADER_JS, THEME_CSS, renderPageHtml, styleHash, type RenderedPage, type SiteRenderContext } from '../server/services/render'
 import { defaultBrandDoc } from '../shared/brand'
+import { COVER_SCRIM_MIN_INK_PCT } from '../shared/budgets'
+import { themeLayerCss } from '../shared/themes'
 import { BUNDLE_ID, OVER_HERO_CSS, TILE_CSS, themeCssFromTokens } from '../shared/theme-css'
 import type { MediaCatalogEntry } from '../server/services/render'
 import { defaultSitePartDoc, type HeaderDoc, type MenuDoc } from '../shared/site-parts'
@@ -64,7 +66,7 @@ describe('see-through header', () => {
     expect(on.csp).toContain(`style-src 'self' ${styleHash(styleOf(on.html))}`)
     expect(on.csp).toContain("script-src 'self'")
     expect(on.csp).not.toMatch(/script-src 'self' https?:/)
-    expect(OVER_HERO_CSS).toContain('linear-gradient(to bottom, color-mix(in srgb, var(--ink) 72%, transparent), color-mix(in srgb, var(--ink) 0%, transparent))')
+    expect(OVER_HERO_CSS).toContain('linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent), color-mix(in srgb, var(--ink) 0%, transparent))')
     expect(OVER_HERO_CSS).toContain('text-shadow:0 1px 2px color-mix(in srgb,var(--ink) 62%,transparent),0 0 12px #0006')
     expect(OVER_HERO_CSS).toContain('.site-header-over.js-over:not(.is-solid) .cta-btn{border:2px solid color-mix(in srgb, var(--paper) 90%, transparent);box-shadow:0 4px 14px color-mix(in srgb, var(--ink) 20%, transparent);text-shadow:0 1px 2px #0007;}')
     expect(OVER_HERO_CSS).toContain('.site-header-over.js-over:has(details[open]) .cta-btn{border-color:transparent;box-shadow:none;text-shadow:none;}')
@@ -90,7 +92,12 @@ describe('see-through header', () => {
     expect(THEME_CSS).not.toMatch(/\.hero \{[^}]*padding/)
     expect(THEME_CSS).toMatch(/\.hero-media, \.hero-video, \.hero-media img \{\s*position: absolute;\s*inset: 0;/)
     expect(THEME_CSS).toMatch(/\.hero h1 \{ font-size: var\(--fs-display\); line-height: 1\.05; letter-spacing: -0\.01em; margin: 0 0 0\.5rem; max-width: 16ch; \}/)
-    expect(THEME_CSS).toContain('linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 22%, transparent) 24%, transparent 42%)')
+    expect(THEME_CSS).toContain('linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 55%, transparent) 20%, transparent 38%)')
+    const coverRule = THEME_CSS.match(/\.hero::after \{[^}]+\}/)?.[0] ?? ''
+    const coverStops = [...coverRule.matchAll(/var\(--ink\)\s+(\d+)%/g)].map((match) => Number(match[1]))
+    expect(coverStops.length).toBeGreaterThan(0)
+    expect(Math.max(...coverStops)).toBeGreaterThanOrEqual(COVER_SCRIM_MIN_INK_PCT)
+    expect(themeLayerCss('showcase')).toContain('.hero::after{background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 74%,transparent),color-mix(in srgb,var(--ink) 40%,transparent) 44%,transparent 78%),linear-gradient(to top,color-mix(in srgb,var(--ink) 58%,transparent),transparent 46%),linear-gradient(to bottom,color-mix(in srgb,var(--ink) 56%,transparent),transparent 26%)}')
     expect(THEME_CSS).not.toContain('linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent)')
     expect(on.deps.bundleId).toBe(BUNDLE_ID)
 
@@ -182,7 +189,7 @@ describe('see-through header', () => {
     const inkPage = await render({ header: headerOn, brand: ink, themeCss: inkCss })
     expect(styleOf(inkPage.html)).toBe(inkCss + OVER_HERO_CSS)
     expect(inkCss).toContain('--ink: #102030')
-    expect(OVER_HERO_CSS).toContain('color-mix(in srgb, var(--ink) 72%, transparent)')
+    expect(OVER_HERO_CSS).toContain('color-mix(in srgb, var(--ink) 34%, transparent)')
     expect(styleOf(inkPage.html)).toContain('.site-header-dark.site-header-over.js-over:not(.is-solid) .site-title { background: transparent;')
     expect(styleOf(inkPage.html)).not.toContain('.ft-logo { background: var(--paper); }')
     expect(styleOf(inkPage.html)).not.toContain('#112233')
