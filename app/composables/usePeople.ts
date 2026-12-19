@@ -61,12 +61,14 @@ export function usePeople(scope: 'install' | 'site' = 'install') {
   const inviteRole = ref<Role>('designer')
   const inviteSiteId = ref('')
   const inviteLink = ref('')
+  const siteFilter = ref('')
 
   async function load() {
     loading.value = true
     error.value = ''
     try {
-      const listed = await api<{ people: PersonItem[]; sites: PeopleSite[] }>(scope === 'site' ? siteListPath() : '/install/people')
+      const installPath = siteFilter.value ? `/install/people?site_id=${encodeURIComponent(siteFilter.value)}` : '/install/people'
+      const listed = await api<{ people: PersonItem[]; sites: PeopleSite[] }>(scope === 'site' ? siteListPath() : installPath)
       people.value = listed.people
       sites.value = listed.sites
       if (!inviteSiteId.value && listed.sites[0]) inviteSiteId.value = listed.sites[0].id
@@ -122,7 +124,7 @@ export function usePeople(scope: 'install' | 'site' = 'install') {
   }, 'Could not reset two-factor sign-in.')
 
   return {
-    loading, error, saved, people, sites, inviting, inviteName, inviteEmail, inviteRole, inviteSiteId, inviteLink,
+    loading, error, saved, people, sites, inviting, inviteName, inviteEmail, inviteRole, inviteSiteId, inviteLink, siteFilter,
     load, invite, patch, deactivate, reactivate, resetTotp,
   }
 }

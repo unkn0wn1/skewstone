@@ -1,6 +1,6 @@
 // PR 2: list_people cut-down, membership disable, last operator, invite sameness, pinned tokens.
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { guiPrincipal, invoke } from '../server/services/agent/operations'
 import { authenticateAgent, createAgentToken } from '../server/services/agent/tokens'
@@ -14,6 +14,8 @@ import { inviteAndNotify } from '../server/services/site-admin'
 import { SitePool } from '../server/services/site-pool'
 import { SiteRuntime } from '../server/services/site-runtime'
 import { createDefaultRegistry } from '../shared/blocks/registry'
+import { confirmTotp, startTotp } from '../server/services/two-factor'
+import { totpCode } from '../server/services/totp'
 import { callOperation, code } from './agent-helpers'
 import { singleSiteFixture, type SiteFixture } from './multisite/fixture'
 
@@ -49,6 +51,52 @@ function err(fn: () => unknown): AppError {
   }
   throw new Error('expected a refusal')
 }
+
+describe('get_person', () => {
+  it('lets an operator read one person, and hides site B from the admin of A', () => {
+    const host = as(f.people.host.id, 'none', true)
+    const admin = as(f.people.admin.id, 'admin')
+    const all = invoke(f.ctx, guiPrincipal(host), 'get_person', { identity_id: f.people.designer.id }) as { person: { id: string; memberships: { siteId: string }[] } }
+    expect(all.person.id).toBe(f.people.designer.id)
+    expect(all.person.memberships.some((m) => m.siteId === harbourId)).toBe(true)
+    const cut = invoke(f.ctx, guiPrincipal(admin), 'get_person', { identity_id: f.people.designer.id }) as { person: { memberships: { siteId: string }[] } }
+    expect(cut.person.memberships.some((m) => m.siteId === harbourId)).toBe(false)
+    expect(cut.person.memberships.some((m) => m.siteId === f.ctx.siteId)).toBe(true)
+  })
+
+  it('hides a person the site admin cannot see, and cuts a pinned token', () => {
+    const host = as(f.people.host.id, 'none', true)
+    const admin = as(f.people.admin.id, 'admin')
+    const harbourOnly = inviteAndNotify(f.ctx, host, { email: 'harbour-only-get@example.org', name: 'Harbour Only', role: 'designer', site_id: harbourId }) as { user: { id: string } }
+    expect(err(() => invoke(f.ctx, guiPrincipal(admin), 'get_person', { identity_id: harbourOnly.user.id })).code).toBe('not_found')
+    const made = createAgentToken(f.ctx, host, { name: 'Door only', access: 'draft', siteIds: [f.ctx.siteId] })
+    const agent = authenticateAgent(f.ctx, made.secret, null)
+    const got = callOperation(f.ctx, agent, 'get_person', { identity_id: f.people.designer.id }) as { person: { memberships: { siteId: string }[] } }
+    expect(got.person.memberships.every((m) => m.siteId === f.ctx.siteId)).toBe(true)
+  })
+
+  it('lists a site the person is not on, and offers reset two-factor only when it is on', () => {
+    const host = as(f.people.host.id, 'none', true)
+    const publisher = invoke(f.ctx, guiPrincipal(host), 'get_person', { identity_id: f.people.publisher.id }) as {
+      person: { totpEnabled: boolean; memberships: { siteId: string }[]; affordances: { resetTotp: boolean } }
+      sites: { id: string }[]
+    }
+    expect(publisher.sites.some((site) => site.id === harbourId)).toBe(true)
+    expect(publisher.person.memberships.some((row) => row.siteId === harbourId)).toBe(false)
+    expect(publisher.person.totpEnabled).toBe(false)
+    expect(publisher.person.affordances.resetTotp).toBe(false)
+
+    vi.stubEnv('SITEBUILDER_SECRET_KEY', Buffer.alloc(32, 7).toString('base64'))
+    const started = startTotp(f.ctx, f.people.publisher.id)
+    confirmTotp(f.ctx, f.people.publisher.id, totpCode(started.secret, f.ctx.now()))
+    const withTotp = invoke(f.ctx, guiPrincipal(host), 'get_person', { identity_id: f.people.publisher.id }) as {
+      person: { totpEnabled: boolean; affordances: { resetTotp: boolean } }
+    }
+    expect(withTotp.person.totpEnabled).toBe(true)
+    expect(withTotp.person.affordances.resetTotp).toBe(true)
+    vi.unstubAllEnvs()
+  })
+})
 
 describe('list_people', () => {
   it('lets an operator see both sites, and hides site B from the admin of A', () => {

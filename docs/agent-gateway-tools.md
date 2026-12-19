@@ -213,6 +213,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | [`install_plugin_archive`](#install_plugin_archive) | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | [`list_people`](#list_people) | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
+| [`get_person`](#get_person) | site_admin | read | `GET /agent/v1/manage/people/get` | One person, cut to the sites you may see. |
 | [`update_membership`](#update_membership) | site_admin | manage | `POST /agent/v1/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
 | [`deactivate_account`](#deactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
 | [`reactivate_account`](#reactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
@@ -4727,6 +4728,31 @@ Effect: Reads. Changes nothing.
 Who: Read-only tokens too.
 Returns: `people` and `sites`.
 Example: {}
+```
+
+## get_person
+
+**One person, cut to the sites you may see.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/people/get`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `identity_id` | string (max 80 chars) | yes | The person id from list_people. |
+
+### Description sent to the AI
+
+```text
+One person, cut to the sites you may see. Same cut as list_people. A person you cannot see is not found.
+Use when: You have a person id and need their memberships.
+Not when: You need the whole directory (list_people).
+First: list_people
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `person` and `sites`.
+Example: {"identity_id":"usr_01K"}
 ```
 
 ## update_membership

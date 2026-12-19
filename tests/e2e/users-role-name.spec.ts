@@ -36,19 +36,16 @@ test('each role select is named for its person', async ({ page }) => {
 
   await page.goto('/global/people')
   await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('link', { name, exact: true }).click()
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 20_000 })
 
-  const listed = (await apiJson(page, 'GET', '/api/v1/install/people')) as { people: { name: string }[] }
-  const counts = new Map<string, number>()
-  for (const item of listed.people) {
-    const label = `Role for ${item.name}`
-    counts.set(label, (counts.get(label) ?? 0) + 1)
+  const listed = (await apiJson(page, 'GET', '/api/v1/install/people')) as { people: { id: string; name: string }[]; sites: { name: string }[] }
+  const person = listed.people.find((item) => item.name === name)
+  expect(person).toBeTruthy()
+  const got = (await apiJson(page, 'GET', `/api/v1/install/people/${person!.id}`)) as { person: { memberships: { name: string }[] } }
+  for (const row of got.person.memberships) {
+    await expect(page.getByRole('combobox', { name: `Role on ${row.name}`, exact: true })).toBeVisible()
   }
-  expect(counts.get(`Role for ${name}`)).toBe(1)
-
-  await expect(page.getByRole('combobox', { name: `Role for ${name}`, exact: true })).toBeVisible({ timeout: 20_000 })
-  for (const [label, count] of counts) {
-    await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveCount(count)
-  }
-  await expect(page.getByRole('combobox', { name: 'Role', exact: true })).toHaveCount(1)
-  await expect(page.getByRole('combobox')).toHaveCount(listed.people.length + 2)
+  await expect(page.getByRole('combobox', { name: `Role on ${got.person.memberships[0]!.name}`, exact: true })).toHaveValue('publisher')
+  await expect(page.getByTestId('membership-status').first()).toHaveText('Active')
 })

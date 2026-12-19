@@ -75,7 +75,7 @@ test('settings users', async ({ page }) => {
   await check(page, 'settings-users')
   await page.goto('/global/people')
   await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('table select').first()).toBeVisible()
+  await expect(page.getByPlaceholder('Search name or email')).toBeVisible()
   await check(page, 'global-people')
 })
 

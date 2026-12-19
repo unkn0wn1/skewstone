@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **190** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -179,6 +179,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **190** tools
 | `update_backup_settings` | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | `install_plugin_archive` | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | `list_people` | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
+| `get_person` | site_admin | read | `GET /agent/v1/manage/people/get` | One person, cut to the sites you may see. |
 | `update_membership` | site_admin | manage | `POST /agent/v1/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
 | `deactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
 | `reactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |

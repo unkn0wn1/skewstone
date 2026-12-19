@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **190** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -179,6 +179,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **190** o
 | `POST` | `/manage/backups/settings` | Update the backup folder and encryption. |
 | `POST` | `/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | `GET` | `/manage/people` | List people across the sites you may see. |
+| `GET` | `/manage/people/get` | One person, cut to the sites you may see. |
 | `POST` | `/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
 | `POST` | `/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
 | `POST` | `/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |

@@ -360,9 +360,7 @@ function toolsGuide(): string {
   // pushed the guide budget over when the tool list grew (page briefs, 12 Dec 2026).
   const rows = OPERATIONS.map((o) => `- ${o.name} (${o.level})`)
   return `# Tools
-${rows.join('\n')}
-
-Use get_site.`
+${rows.join('\n')}`
 }
 
 function untrustedGuide(): string {
@@ -389,7 +387,7 @@ ${ERROR_CATALOG.map((e) => `## ${e.code} (HTTP ${e.http})\nMeaning: ${e.meaning}
 
 function overviewGuide(): string {
   return `# Overview: read this once
-You act as the token's owner. The owner decides how much you may do (role plus deny rules).
+You act as the token's owner. The owner decides what you may do (role plus deny rules).
 
 THE LOOP
 1. get_site: what am I allowed to do? design on that reply is the draft look. Read sitebuilder://guide/design before you build or restyle.

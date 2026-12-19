@@ -24,6 +24,35 @@ test('operator opens Global from the shell, and old Settings addresses redirect'
   await expect(page.getByRole('heading', { name: 'System', level: 1 })).toBeVisible()
 })
 
+test('operator opens a person from the Global people list', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+
+  await page.goto('/global/people')
+  await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByPlaceholder('Search name or email')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add a person' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send invite' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add a person' }).click()
+  await expect(page.getByRole('button', { name: 'Send invite' })).toBeVisible()
+  await expect(page.getByLabel('Name')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  const first = page.locator('table tbody a').first()
+  const name = (await first.textContent())?.trim() ?? ''
+  expect(name.length).toBeGreaterThan(0)
+  await first.click()
+  await expect(page).toHaveURL(/\/global\/people\/[^/]+$/)
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Sites' })).toBeVisible()
+  await expect(page.getByTestId('membership-status').first()).toHaveText(/Active|Invited|Disabled/)
+  await expect(page.getByTestId('membership-status').first()).not.toHaveText(/Publisher|Designer|Admin/)
+  await page.getByRole('link', { name: 'People' }).first().click()
+  await expect(page).toHaveURL(/\/global\/people$/)
+})
+
 test('operator opens Global, Sign-in', async ({ page }) => {
   await page.goto('/login')
   await page.getByLabel('Email').fill(email)
