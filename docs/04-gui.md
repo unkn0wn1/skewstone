@@ -77,7 +77,7 @@ flowchart TD
 | **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Designers and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Designers and up |
 | **Settings** | See below | Admins (Plugins: designers and up) |
-| **Global** | Sites, System, Backups, People, Tokens and Mail for the whole install. The left rail shows Global when the person is an operator | Operator |
+| **Global** | Sites, System, Backups, People, Tokens, Mail and Sign-in for the whole install. The left rail shows Global when the person is an operator | Operator |
 
 **Settings sections** (the grid on Settings; each person sees the areas their role allows):
 
@@ -97,7 +97,7 @@ flowchart TD
 | Users | A site admin sees people on sites they administer. They invite, change a role at or below their own, and disable someone on this site. They cannot change their own role, touch an operator, or reset two-factor for someone who also belongs to a site they do not administer. **AI access** sits beside each person. An operator opening this page gets a link to Global, People | Admin |
 | Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
 
-**Global** (`/global`) is for operators. Sites, System, Backups, People, Tokens and Mail live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
+**Global** (`/global`) is for operators. Sites, System, Backups, People, Tokens, Mail and Sign-in live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
 
 | Screen | Contents | Who |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ flowchart TD
 | People | Everyone on the install, one row per person: name, email, site count, operator badge, two-factor, status, last sign-in. Search and filters sit above the list. Add a person opens the invite form. Open a person for their sites, membership changes, the operator flag, two-factor reset, deactivate or reactivate, tokens, and recent activity on the site you have open | Operator |
 | Tokens | Bearer tokens and app connections across sites. Pause or revoke one token. An app connection shows its client name and redirect domain, and cannot be rotated. Pause all agents stays on each site's Agents screen | Operator |
 | Mail | The install mailer: Google client, from address, reply-to, connect, test send. A site with no mailer of its own sends through this one | Operator |
+| Sign-in | Company OpenID Connect providers: display name, issuer, client id, write-only secret, scopes, allowed email domains, create-accounts, trust-email, enabled. Test discovery. Required-SSO domains are stored here; password refusal ships later. The callback URL is `{SITEBUILDER_ORIGIN}/api/v1/auth/oidc/callback`. Password remains available | Operator |
 
 Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.

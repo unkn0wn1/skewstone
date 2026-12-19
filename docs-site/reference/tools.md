@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **184** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -188,6 +188,13 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **184** tools
 | `update_install_mail` | site_admin | manage | `POST /agent/v1/manage/install/mail/update` | Operator only: change the install mailer. |
 | `send_install_mail_test` | site_admin | manage | `POST /agent/v1/manage/install/mail/test` | Operator only: test the install mailer. |
 | `start_install_mail_connect` | site_admin | manage | `POST /agent/v1/manage/install/mail/google/start` | Operator only: connect Google for the install mailer. |
+| `list_oidc_providers` | site_admin | read | `GET /agent/v1/manage/install/oidc` | Operator only: company sign-in providers. |
+| `get_oidc_provider` | site_admin | read | `GET /agent/v1/manage/install/oidc/{provider_id}` | Operator only: one company sign-in provider. |
+| `create_oidc_provider` | site_admin | manage | `POST /agent/v1/manage/install/oidc/create` | Operator only: add a company sign-in provider. |
+| `update_oidc_provider` | site_admin | manage | `POST /agent/v1/manage/install/oidc/{provider_id}/update` | Operator only: change a company sign-in provider. |
+| `delete_oidc_provider` | site_admin | manage | `POST /agent/v1/manage/install/oidc/{provider_id}/delete` | Operator only: delete a company sign-in provider. |
+| `set_oidc_required_domains` | site_admin | manage | `POST /agent/v1/manage/install/oidc/required-domains` | Operator only: domains that must use company sign-in. |
+| `test_oidc_provider` | site_admin | read | `POST /agent/v1/manage/install/oidc/test` | Operator only: test OpenID Connect discovery. |
 | `schedule_page_publish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | `schedule_page_unpublish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | `cancel_page_schedule` | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |

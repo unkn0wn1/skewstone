@@ -222,6 +222,13 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`update_install_mail`](#update_install_mail) | site_admin | manage | `POST /agent/v1/manage/install/mail/update` | Operator only: change the install mailer. |
 | [`send_install_mail_test`](#send_install_mail_test) | site_admin | manage | `POST /agent/v1/manage/install/mail/test` | Operator only: test the install mailer. |
 | [`start_install_mail_connect`](#start_install_mail_connect) | site_admin | manage | `POST /agent/v1/manage/install/mail/google/start` | Operator only: connect Google for the install mailer. |
+| [`list_oidc_providers`](#list_oidc_providers) | site_admin | read | `GET /agent/v1/manage/install/oidc` | Operator only: company sign-in providers. |
+| [`get_oidc_provider`](#get_oidc_provider) | site_admin | read | `GET /agent/v1/manage/install/oidc/{provider_id}` | Operator only: one company sign-in provider. |
+| [`create_oidc_provider`](#create_oidc_provider) | site_admin | manage | `POST /agent/v1/manage/install/oidc/create` | Operator only: add a company sign-in provider. |
+| [`update_oidc_provider`](#update_oidc_provider) | site_admin | manage | `POST /agent/v1/manage/install/oidc/{provider_id}/update` | Operator only: change a company sign-in provider. |
+| [`delete_oidc_provider`](#delete_oidc_provider) | site_admin | manage | `POST /agent/v1/manage/install/oidc/{provider_id}/delete` | Operator only: delete a company sign-in provider. |
+| [`set_oidc_required_domains`](#set_oidc_required_domains) | site_admin | manage | `POST /agent/v1/manage/install/oidc/required-domains` | Operator only: domains that must use company sign-in. |
+| [`test_oidc_provider`](#test_oidc_provider) | site_admin | read | `POST /agent/v1/manage/install/oidc/test` | Operator only: test OpenID Connect discovery. |
 | [`schedule_page_publish`](#schedule_page_publish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | [`schedule_page_unpublish`](#schedule_page_unpublish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | [`cancel_page_schedule`](#cancel_page_schedule) | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
@@ -4954,6 +4961,199 @@ Effect: Nothing changes until a person completes the sign-in.
 Who: Draft tokens. Rule action: "operator".
 Returns: `url` for the person to open.
 Example: {"reason":"The owner asked to connect Google for the install."}
+```
+
+## list_oidc_providers
+
+**Operator only: company sign-in providers.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/install/oidc`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Operator only: company sign-in providers. Display name, issuer, client id, domains, switches. Secrets stay hidden. A pinned token cannot.
+Use when: An operator asks how company sign-in is set up.
+Not when: A person signing in. That is the browser login page.
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `providers`, `requiredDomains`, `callbackUrl`, `originSet`.
+Example: {}
+```
+
+## get_oidc_provider
+
+**Operator only: one company sign-in provider.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/install/oidc/{provider_id}`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider_id` | string (max 80 chars) | yes | The provider id from list_oidc_providers. |
+
+### Description sent to the AI
+
+```text
+Operator only: one company sign-in provider. The same fields as the list, for one id. The secret stays hidden. A pinned token cannot.
+Use when: An operator asks about one provider.
+Not when: The full list: list_oidc_providers.
+First: list_oidc_providers
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: One provider, with `clientSecretSet`.
+Example: {"provider_id":"oidc_01K"}
+```
+
+## create_oidc_provider
+
+**Operator only: add a company sign-in provider.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/oidc/create`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `display_name` | string (max 80 chars) | yes | The name on the login button. |
+| `issuer` | string (max 500 chars) | yes | The OpenID Connect issuer URL. |
+| `client_id` | string (max 200 chars) | yes | The client id registered at the issuer. |
+| `client_secret` | string (max 4000 chars) | yes | The client secret. Write-only. Never returned. |
+| `scopes` | string (max 200 chars) | no | Space-separated scopes. Default: openid email profile. |
+| `allowed_domains` | array | yes | Email domains this issuer may vouch for. At least one. |
+| `create_accounts` | boolean | no | Allow this provider to create an account with no sites. Default off. |
+| `trust_email` | boolean | no | Accept an email in an allowed domain when email_verified is missing. Default off. |
+| `enabled` | boolean | no | Whether the provider is offered. Default on. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: add a company sign-in provider. Runs discovery, stores the write-only secret, requires an allowed domain. A pinned token cannot.
+Use when: An operator asked to add Google, Entra, Okta or another issuer.
+Not when: Changing a saved provider: update_oidc_provider.
+First: list_oidc_providers
+Effect: LIVE. Saved at once. Nobody can sign in with it until the login button ships.
+Who: Draft tokens. Rule action: "operator".
+Returns: The saved provider, with `clientSecretSet`.
+Example: {"display_name":"Company","issuer":"https://login.example.org/realms/staff","client_id":"skewstone","client_secret":"secret","allowed_domains":["example.org"],"reason":"The owner asked to add company sign-in."}
+```
+
+## update_oidc_provider
+
+**Operator only: change a company sign-in provider.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/oidc/{provider_id}/update`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider_id` | string (max 80 chars) | yes | The provider id from list_oidc_providers. |
+| `display_name` | string (max 80 chars) | no | The name on the login button. |
+| `issuer` | string (max 500 chars) | no | The OpenID Connect issuer URL. A change runs discovery again. |
+| `client_id` | string (max 200 chars) | no | The client id registered at the issuer. |
+| `client_secret` | string (max 4000 chars) | no | Write-only. Leave out to keep the saved secret. |
+| `scopes` | string (max 200 chars) | no | Space-separated scopes. Must include openid. |
+| `allowed_domains` | array | no | Email domains this issuer may vouch for. At least one. |
+| `create_accounts` | boolean | no | Allow this provider to create an account with no sites. |
+| `trust_email` | boolean | no | Accept an email in an allowed domain when email_verified is missing. |
+| `enabled` | boolean | no | Whether the provider is offered. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: change a company sign-in provider. Omitted secret is kept. A new issuer runs discovery again. A pinned token cannot.
+Use when: An operator asked to change a saved provider.
+Not when: Adding a provider: create_oidc_provider.
+First: get_oidc_provider
+Effect: LIVE. Saved at once.
+Who: Draft tokens. Rule action: "operator".
+Returns: The saved provider, with `clientSecretSet`.
+Example: {"provider_id":"oidc_01K","enabled":false,"reason":"The owner asked to disable this provider."}
+```
+
+## delete_oidc_provider
+
+**Operator only: delete a company sign-in provider.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/oidc/{provider_id}/delete`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider_id` | string (max 80 chars) | yes | The provider id from list_oidc_providers. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: delete a company sign-in provider. Removes the provider, its secret and its links. People keep their accounts. Disable is safer.
+Use when: An operator asked to remove a provider for good.
+Not when: Turn it off: update_oidc_provider with enabled false.
+First: list_oidc_providers
+Effect: LIVE. The provider is gone.
+Who: Draft tokens. Rule action: "operator".
+Returns: `deleted`, `id`.
+Example: {"provider_id":"oidc_01K","reason":"The owner asked to remove this provider."}
+```
+
+## set_oidc_required_domains
+
+**Operator only: domains that must use company sign-in.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/oidc/required-domains`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `domains` | array | yes | Email domains that cannot use a password. Empty clears the list. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: domains that must use company sign-in. Stores the list. Password refusal for those domains ships later. Operators keep a password.
+Use when: An operator asked to require company sign-in for a domain.
+Not when: Allowed domains on one provider: update_oidc_provider.
+First: list_oidc_providers
+Effect: LIVE. The list is saved. Password rules do not change yet.
+Who: Draft tokens. Rule action: "operator".
+Returns: `requiredDomains`.
+Example: {"domains":["example.org"],"reason":"The owner asked to require company sign-in for example.org."}
+```
+
+## test_oidc_provider
+
+**Operator only: test OpenID Connect discovery.**
+
+Group: site_admin. Kind: read. REST: `POST /agent/v1/manage/install/oidc/test`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `provider_id` | string (max 80 chars) | no | A saved provider. Leave out to test an issuer URL. |
+| `issuer` | string (max 500 chars) | no | Issuer URL to test before saving. |
+
+### Description sent to the AI
+
+```text
+Operator only: test OpenID Connect discovery. Fetches the discovery document. Reports the issuer and the authorization host. Does not sign anyone in.
+Use when: An operator wants to check an issuer before or after saving.
+Not when: Saving a provider: create_oidc_provider already runs discovery.
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `issuer`, `authorizationHost`, `requireHd`, `entraTenant`.
+Example: {"issuer":"https://login.example.org/realms/staff"}
 ```
 
 ## schedule_page_publish

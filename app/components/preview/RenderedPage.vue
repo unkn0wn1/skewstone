@@ -8,7 +8,8 @@ import { mediaVersion } from '../../utils/media'
 import { shouldInjectLiveCss } from '#shared/css/live'
 import { darkSectionCss } from '#shared/theme-css'
 import { scopedButtonRowCss, scopedCardLayoutCss, scopedContactCss, scopedCtaLayoutCss, scopedDarkSectionCss, scopedDonatePreviewCss, scopedFaqColumnsCss, scopedGalleryLayoutCss, scopedHeroCarouselCss, scopedHeroLayoutCss, scopedLogoCloudCss, scopedPickerCss, scopedPricingCss, scopedPrimitivesCss, scopedRhythmCss, scopedSpaceCss, scopedStatsLayoutCss, scopedTeamCss, scopedTestimonialsCss, scopedTextImageStyleCss, scopedThermometerCss, scopedTimelineCss } from '../../utils/theme-css'
-import { DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
+import { DEVICE_HEIGHTS, DEVICE_WIDTHS, type Device } from '../../utils/page-editor'
+import { pinPreviewViewportUnits } from '../../utils/preview-viewport'
 
 export type BlockMark = 'added' | 'changed' | 'issue'
 
@@ -48,6 +49,7 @@ const available = ref(1280)
 const { error, render: postPreview } = useRenderedPage()
 const ready = ref(false)
 const width = computed(() => DEVICE_WIDTHS[props.device])
+const viewportHeight = computed(() => DEVICE_HEIGHTS[props.device])
 const scale = computed(() => canvasScale(Math.max(available.value - props.gutter, 160), width.value))
 const height = computed(() => heights[front.value]!)
 
@@ -101,6 +103,7 @@ async function applyLiveCss(doc: Document | null) {
   style.setAttribute('data-sb-preview-css', '')
   style.textContent = emitted
   if (!style.parentNode) doc.head.appendChild(style)
+  pinPreviewViewportUnits(doc, viewportHeight.value)
 }
 
 function measureHost() {
@@ -264,6 +267,7 @@ function onLoad(i: number) {
   const style = doc.createElement('style')
   style.textContent = STYLE
   doc.head.appendChild(style)
+  pinPreviewViewportUnits(doc, viewportHeight.value)
   doc.documentElement.classList.toggle('sb-selectable', props.selectable)
   // Links and forms would load builder pages inside the frame. A click on a section selects it.
   doc.addEventListener(
@@ -279,7 +283,10 @@ function onLoad(i: number) {
   doc.addEventListener('submit', (e) => e.preventDefault(), true)
   applyMarks(doc)
   shownCss = frameCss[i] ?? new Map()
-  void applyLiveCss(doc)
+  void applyLiveCss(doc).then(() => {
+    pinPreviewViewportUnits(doc, viewportHeight.value)
+    heights[i] = Math.max(200, doc.documentElement.scrollHeight)
+  })
   const size = () => {
     heights[i] = Math.max(200, doc.documentElement.scrollHeight)
   }
@@ -317,15 +324,22 @@ defineExpose({ scrollToBlock, scrollToSelector, frameDocument })
 watch(() => [props.doc, props.payload], () => schedule(), { deep: true })
 watch(() => [props.pageId, props.path, mediaVersion.value], () => schedule(0))
 watch(() => [props.selectedId, props.marks], () => applyMarks(docOf(front.value)), { deep: true })
-watch(() => props.liveCss, () => void applyLiveCss(docOf(front.value)), { deep: true })
+watch(() => props.liveCss, () => {
+  const doc = docOf(front.value)
+  void applyLiveCss(doc).then(() => {
+    if (doc) pinPreviewViewportUnits(doc, viewportHeight.value)
+  })
+}, { deep: true })
 watch(
   () => props.selectedId,
   (id) => id && nextTick(() => scrollToBlock(id)),
 )
-watch(width, () =>
+watch([width, viewportHeight], () =>
   nextTick(() => {
     const doc = docOf(front.value)
-    if (doc) heights[front.value] = Math.max(200, doc.documentElement.scrollHeight)
+    if (!doc) return
+    pinPreviewViewportUnits(doc, viewportHeight.value)
+    heights[front.value] = Math.max(200, doc.documentElement.scrollHeight)
   }),
 )
 

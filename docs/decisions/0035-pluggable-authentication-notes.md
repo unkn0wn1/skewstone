@@ -1,6 +1,6 @@
 # 0035 companion: pluggable authentication (design notes only)
 
-- **Status:** Design notes. Nothing is decided to build. Companion to [ADR 0035](0035-one-policy-path-and-one-account-per-person.md).
+- **Status:** Design notes. Companion to [ADR 0035](0035-one-policy-path-and-one-account-per-person.md). Company sign-in is being built as a relying party; see [the OpenID Connect plan](../plans/2026-12-oidc-sign-in.md). The MCP-authorization-server sketch below is not that feature.
 - **Date:** 2026-12-14. Cross-references updated 2026-12-15: token expiry and the promotion pause are [0036](0036-agent-token-lifecycle.md), mail is [0037](0037-mail-per-site.md), and a site admin may invite as in 0035.
 - **Scope:** how an external identity provider (Auth0, or generic OIDC or SAML) could slot into the model in 0035.
 

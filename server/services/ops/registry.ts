@@ -28,6 +28,13 @@ import { sendInstallMailTestOp } from './install/send_install_mail_test'
 import { startInstallMailConnectOp } from './install/start_install_mail_connect'
 import { finishInstallMailConnectOp } from './install/finish_install_mail_connect'
 import { getPersonOp } from './people/get_person'
+import { listOidcProvidersOp } from './install/list_oidc_providers'
+import { getOidcProviderOp } from './install/get_oidc_provider'
+import { createOidcProviderOp } from './install/create_oidc_provider'
+import { updateOidcProviderOp } from './install/update_oidc_provider'
+import { deleteOidcProviderOp } from './install/delete_oidc_provider'
+import { setOidcRequiredDomainsOp } from './install/set_oidc_required_domains'
+import { testOidcProviderOp } from './install/test_oidc_provider'
 import { listPeopleOp } from './people/list_people'
 import { updateMembershipOp } from './people/update_membership'
 import { deactivateAccountOp } from './people/deactivate_account'
@@ -36,7 +43,7 @@ import { listAllTokensOp } from './people/list_all_tokens'
 import { resetUserTotpOp } from './people/reset_user_totp'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listPeopleOp, getPersonOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp, checkPluginEndpoint]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listOidcProvidersOp, getOidcProviderOp, createOidcProviderOp, updateOidcProviderOp, deleteOidcProviderOp, setOidcRequiredDomainsOp, testOidcProviderOp, listPeopleOp, getPersonOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp, checkPluginEndpoint]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 
