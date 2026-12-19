@@ -1978,6 +1978,10 @@ bindDefinedAdmin('deactivate_account')
 bindDefinedAdmin('reactivate_account')
 bindDefinedAdmin('list_all_tokens')
 bindDefinedAdmin('reset_user_totp')
+bindDefinedAdmin('get_install_mail')
+bindDefinedAdmin('update_install_mail')
+bindDefinedAdmin('send_install_mail_test')
+bindDefinedAdmin('start_install_mail_connect')
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
 gui('restore_page_from_bin', GuiContent.restorePageFromBin as Operation['runGui'], GuiContentI.restorePageFromBin)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
@@ -2015,6 +2019,30 @@ gui('rollback_site', GuiMisc.rollbackSite as Operation['runGui'], GuiMiscI.rollb
 const GUI_ONLY_EFFECT = 'Builder GUI only (session cookie). Not available to agent tokens.'
 
 export const GUI_ONLY_OPERATIONS: Operation[] = [
+  op({
+    name: 'finish_install_mail_connect',
+    level: 'manage',
+    method: 'POST',
+    path: '/gui/install/mail/google/finish',
+    input: definedOperation('finish_install_mail_connect')!.input,
+    surfaces: ['gui'],
+    allowGui: true,
+    undo: exemptUndo('Stores a credential from Google OAuth.'),
+    run: () => {
+      throw new AppError('internal', 'finish_install_mail_connect is GUI-only.')
+    },
+    runGui: (ctx, principal, input) => definedOperation('finish_install_mail_connect')!.execute(ctx, principal, input),
+    doc: {
+      summary: 'Finish the install mailer Google sign-in.',
+      what: 'Called by the Google callback. A person does not call this.',
+      useWhen: ['The Google callback returns.'],
+      dontUseWhen: ['You want to start the connection.'],
+      before: [],
+      effect: 'Stores the Google grant in install.db. ' + GUI_ONLY_EFFECT,
+      returns: '`email`.',
+      example: { input: {}, note: 'The callback finished sign-in.' },
+    },
+  }),
   op({
     name: 'apply_page_ops',
     level: 'draft',

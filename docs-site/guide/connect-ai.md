@@ -161,7 +161,9 @@ stored, so if it is lost you regenerate the token (the old secret stops working 
 can also revoke it there. The token acts as its person, with their role on the site: it can never do more than that
 role allows, and it stops if they are deactivated. **Settings, Agents** shows what each token has done, and is where an
 admin sets rules, limits and an expiry, or pauses a token. An operator can also open **Global, Tokens** to see bearer
-tokens and app connections across sites, and pause or revoke one token there.
+tokens and app connections across sites, and pause or revoke one token there. The install mailer is **Global, Mail**,
+and the same work is `get_install_mail`, `update_install_mail` and `send_install_mail_test`. A token limited to named
+sites cannot change it.
 
 ### Token access
 

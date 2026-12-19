@@ -7,7 +7,7 @@ const capabilities = useCapabilities()
 
 <template>
   <div class="sb-page">
-    <UiPageHeader title="Global" description="Install-wide screens for operators. Sites, System, Backups, People and Tokens live here." />
+        <UiPageHeader title="Global" description="Install-wide screens for operators. Sites, System, Backups, People, Tokens and Mail live here." />
     <p v-if="!capabilities.can('system.read')" class="text-gray-600 dark:text-gray-400">Only an operator can do that.</p>
     <UiCardGrid v-else>
       <UiCard v-for="section in GLOBAL_AREAS" :key="section.to" :to="section.to">

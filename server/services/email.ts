@@ -13,6 +13,7 @@ import type { ActingAs, ServiceCtx } from './context'
 import { demoMode } from './demo-mode'
 import { AppError, forbidden } from './errors'
 import { gmailMailer } from './gmail'
+import { fallbackInstallMailer, installGmailMailer } from './install-mail'
 import type { JobHandler } from './jobs'
 
 export interface EmailMessage {
@@ -20,6 +21,7 @@ export interface EmailMessage {
   subject: string
   text: string
   from?: string
+  replyTo?: string
 }
 
 /** The mail-transport seam. Gmail is the v1 implementation; SMTP or Postmark can be plugged in later. */
@@ -56,6 +58,8 @@ export function resolveMailer(ctx: ServiceCtx): Mailer | null {
   if (process.env.SITEBUILDER_MAIL_OUTBOX) return outboxMailer(process.env.SITEBUILDER_MAIL_OUTBOX)
   const gmail = gmailMailer(ctx)
   if (gmail) return gmail
+  const install = installGmailMailer(ctx)
+  if (install) return fallbackInstallMailer(ctx, install)
   if (process.env.NODE_ENV !== 'production') return outboxMailer(defaultOutboxDir())
   return null
 }

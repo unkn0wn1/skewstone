@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **178** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **182** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -182,6 +182,10 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **178** tools
 | `deactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
 | `reactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
 | `list_all_tokens` | site_admin | read | `GET /agent/v1/manage/tokens/all` | Operator only: tokens across sites, including app connections. |
+| `get_install_mail` | site_admin | read | `GET /agent/v1/manage/install/mail` | Operator only: the install mailer. |
+| `update_install_mail` | site_admin | manage | `POST /agent/v1/manage/install/mail/update` | Operator only: change the install mailer. |
+| `send_install_mail_test` | site_admin | manage | `POST /agent/v1/manage/install/mail/test` | Operator only: test the install mailer. |
+| `start_install_mail_connect` | site_admin | manage | `POST /agent/v1/manage/install/mail/google/start` | Operator only: connect Google for the install mailer. |
 | `schedule_page_publish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | `schedule_page_unpublish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | `cancel_page_schedule` | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |

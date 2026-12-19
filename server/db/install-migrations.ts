@@ -309,4 +309,15 @@ ALTER TABLE memberships ADD disabled_by text;
 ALTER TABLE memberships ADD disabled_at text;
 `,
   },
+  {
+    // Install mailer secrets (ADR 0037). Ciphertext is AES-256-GCM with SITEBUILDER_SECRET_KEY.
+    // Non-secret mail fields stay in install_settings.
+    name: '0010_install_secrets.sql',
+    sql: `
+CREATE TABLE install_secrets (
+  name text PRIMARY KEY NOT NULL,
+  ciphertext text NOT NULL
+);
+`,
+  },
 ]

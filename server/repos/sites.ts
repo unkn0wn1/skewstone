@@ -10,3 +10,7 @@ export function findSiteName(db: Db, siteId: string): { name: string } | undefin
 export function findSiteSettings(db: Db, siteId: string): unknown {
   return db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, siteId)).get()?.settings ?? {}
 }
+
+export function writeSiteSettings(db: Db, siteId: string, settings: Record<string, unknown>): void {
+  db.update(sites).set({ settings }).where(eq(sites.id, siteId)).run()
+}

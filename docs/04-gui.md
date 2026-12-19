@@ -77,7 +77,7 @@ flowchart TD
 | **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Designers and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Designers and up |
 | **Settings** | See below | Admins (Plugins: designers and up) |
-| **Global** | Sites, System, Backups, People and Tokens for the whole install. The left rail shows Global when the person is an operator | Operator |
+| **Global** | Sites, System, Backups, People, Tokens and Mail for the whole install. The left rail shows Global when the person is an operator | Operator |
 
 **Settings sections** (the grid on Settings; each person sees the areas their role allows):
 
@@ -85,7 +85,7 @@ flowchart TD
 | --- | --- | --- |
 | General | Site name, primary domain, title pattern, site time zone, favicon override | Admin |
 | Publishing (rules) | The publishing rule (anyone who can edit a thing can publish it, the assistant and agents too), releases, rollback and the audit log | Admin |
-| Integrations | Cloudflare zone and token; email (Google Workspace) | Admin or operator |
+| Integrations | Cloudflare zone and token; email (Google Workspace). The mail section names the mailer in use: this site, or the install mailer | Admin or operator |
 | AI | Provider, model and key, caps, and a test call | Admin |
 | AI personality | How the built-in assistant talks to you. Outside agents do not read it | Admin |
 | Site voice | How published words should sound: spelling, terms, and words to avoid. Every agent reads it | Admin |
@@ -97,7 +97,7 @@ flowchart TD
 | Users | A site admin sees people on sites they administer. They invite, change a role at or below their own, and disable someone on this site. They cannot change their own role, touch an operator, or reset two-factor for someone who also belongs to a site they do not administer. **AI access** sits beside each person. An operator opening this page gets a link to Global, People | Admin |
 | Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
 
-**Global** (`/global`) is for operators. Sites, System, Backups, People and Tokens live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
+**Global** (`/global`) is for operators. Sites, System, Backups, People, Tokens and Mail live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
 
 | Screen | Contents | Who |
 | --- | --- | --- |
@@ -106,6 +106,7 @@ flowchart TD
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Operator |
 | People | Everyone on the install. Status, last sign-in, two-factor, operator badge, and one cell per site: None, Publisher, Designer, Admin, or Disabled. Invite, change a membership, set the operator flag, disable on one site, deactivate or reactivate the account, reset two-factor | Operator |
 | Tokens | Bearer tokens and app connections across sites. Pause or revoke one token. An app connection shows its client name and redirect domain, and cannot be rotated. Pause all agents stays on each site's Agents screen | Operator |
+| Mail | The install mailer: Google client, from address, reply-to, connect, test send. A site with no mailer of its own sends through this one | Operator |
 
 Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.
