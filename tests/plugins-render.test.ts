@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { previewCsp } from '../server/services/draft-preview'
+import { SHARE_CSP } from '../server/services/preview-share'
 import { BUNDLE_ID, MISSING_PLUGIN_TEXT, THEME_CSS, renderPageHtml, type SiteRenderContext } from '../server/services/render'
 import { PLUGIN_RENDER_UNSAFE, judgePluginHtml, testRenderPlugin } from '../server/services/plugins/render-check'
 import { clearPluginRuntimes, type PluginBlockRuntime } from '../server/services/plugins/runtime'
@@ -469,5 +471,32 @@ describe('plugin install render check', () => {
     expect(capped.path).toBe('(render)')
     expect(capped.message).toBe("This page's plugin CSS is over the limit.")
     expect(capped.message).not.toContain('#112233')
+  })
+
+  it('stamps a backend address only on a published page that draws the block', async () => {
+    const block = runtime('<section class="total">Raised</section>', [], {
+      endpointFields: [{ name: 'total', key: 'totalUrl' }],
+      settings: { totalUrl: 'https://proxy.example/a&b' },
+    })
+    const doc = emptyPageDoc('Total')
+    doc.blocks = [{ id: 'b_total001', type: 'hello-note/Note', v: 1, props: {} }]
+    const rendered = await render(doc, { pluginBlocks: { 'hello-note/Note': block } })
+    expect(rendered.html).toContain('data-endpoint-total="https://proxy.example/a&amp;b"')
+    expect(directive(rendered.csp, 'connect-src')).toBe("connect-src 'self' https://proxy.example")
+    const plain = await render(emptyPageDoc('Plain'), { pluginBlocks: { 'hello-note/Note': block } })
+    expect(plain.html).not.toContain('data-endpoint-total')
+    expect(plain.csp).not.toContain('https://proxy.example')
+    const preview = await render(doc, { pluginBlocks: { 'hello-note/Note': block }, preview: true })
+    expect(preview.html).not.toContain('data-endpoint-total')
+    expect(preview.csp).not.toContain('https://proxy.example')
+    expect(previewCsp(preview.csp)).toContain("connect-src 'none'")
+    expect(SHARE_CSP).toContain("connect-src 'none'")
+    const local = runtime('<section class="total">Raised</section>', [], {
+      endpointFields: [{ name: 'total', key: 'totalUrl' }],
+      settings: { totalUrl: '/raised' },
+    })
+    const pathPage = await render(doc, { pluginBlocks: { 'hello-note/Note': local } })
+    expect(pathPage.html).toContain('data-endpoint-total="/raised"')
+    expect(directive(pathPage.csp, 'connect-src')).toBe("connect-src 'self'")
   })
 })

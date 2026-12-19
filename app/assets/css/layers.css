@@ -1,0 +1,6 @@
+/* Production cascade: Tailwind's properties/theme/base, then Flowbite, then components
+   and utilities. Vite's dev client injects the showcase Liquid Glass CSS first; that
+   sheet names `utilities` before Flowbite, so Flowbite's reset then beats `lg:pl-60`.
+   Nested Flowbite layers keep the order from `flowbite-vue/index.css` inside `flowbite`.
+   The same statement is also in `app.head` so it still runs first after Vite reorders. */
+@layer properties, theme, base, flowbite, components, utilities;

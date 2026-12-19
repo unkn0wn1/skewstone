@@ -362,7 +362,7 @@ function toolsGuide(): string {
   return `# Tools
 ${rows.join('\n')}
 
-Start with get_site.`
+Use get_site.`
 }
 
 function untrustedGuide(): string {

@@ -2,6 +2,8 @@ import { reactive, ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { apiBase } from '../utils/site-scope'
 import type { SettingsPayload } from '../utils/settings'
+import type { PluginEndpoint } from '../../shared/plugins/endpoint'
+import { savePluginDraft, type EndpointHold } from './plugin-settings-save'
 
 export interface PluginsOrigin {
   directive: string
@@ -10,7 +12,8 @@ export interface PluginsOrigin {
 
 export interface PluginsSetting {
   key: string
-  type: 'string' | 'number' | 'boolean' | 'enum'
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint'
+  endpoint?: string
   options?: string[]
   value: unknown
 }
@@ -26,6 +29,7 @@ export interface PluginsRow {
   scripts: string[]
   status: 'enabled' | 'disabled' | 'pending_owner'
   settings: PluginsSetting[]
+  endpoints?: PluginEndpoint[]
   blockTypes: string[]
   css: string
 }
@@ -90,6 +94,7 @@ interface PluginsState {
   choiceSaving: Ref<boolean>
   trustHold: Ref<PluginsInstallHold | null>
   originHold: Ref<PluginsInstallHold | null>
+  endpointHold: Ref<EndpointHold | null>
 }
 
 function issuesFrom(err: unknown): PluginsIssue[] {
@@ -292,17 +297,18 @@ async function runAction(state: PluginsState, id: string, action: 'enable' | 'di
   await saveCard(state, id, () => api(`/plugins/${id}/${action === 'uninstall' ? '' : action}`.replace(/\/$/, ''), { method }), 'Saved.')
 }
 
-async function saveSettings(state: PluginsState, plugin: PluginsRow) {
-  const body: Record<string, unknown> = {}
-  for (const field of plugin.settings) {
-    if (field.type === 'boolean') body[field.key] = checked(state, plugin.id, field.key)
-    else if (field.type === 'number') {
-      const raw = textValue(state, plugin.id, field.key).trim()
-      if (raw === '') continue
-      body[field.key] = Number(raw)
-    } else body[field.key] = textValue(state, plugin.id, field.key)
-  }
-  await saveCard(state, plugin.id, () => api(`/plugins/${plugin.id}/settings`, { method: 'PUT', body }), 'Settings saved.')
+async function saveSettings(state: PluginsState, plugin: PluginsRow, confirmOrigins = false) {
+  await savePluginDraft({
+    plugin,
+    confirmOrigins,
+    text: (id, key) => textValue(state, id, key),
+    checked: (id, key) => checked(state, id, key),
+    setErrors: (issues) => { state.cardErrors.value = { ...state.cardErrors.value, [plugin.id]: issues } },
+    setNotice: (text) => { state.notice.value = text },
+    setBusy: (busy) => { state.busy.value = busy },
+    setHold: (hold) => { state.endpointHold.value = hold },
+    reload: () => loadList(state),
+  })
 }
 
 async function saveCss(state: PluginsState, plugin: PluginsRow) {
@@ -356,6 +362,7 @@ function createPluginsState(): PluginsState {
     choiceSaving: ref(false),
     trustHold: ref<PluginsInstallHold | null>(null),
     originHold: ref<PluginsInstallHold | null>(null),
+    endpointHold: ref<EndpointHold | null>(null),
   }
 }
 
@@ -372,7 +379,7 @@ export function usePlugins() {
     run: (id: string, action: 'enable' | 'disable' | 'approve' | 'reject' | 'uninstall') => runAction(state, id, action),
     textValue: (id: string, key: string) => textValue(state, id, key),
     checked: (id: string, key: string) => checked(state, id, key),
-    saveSettings: (plugin: PluginsRow) => saveSettings(state, plugin),
+    saveSettings: (plugin: PluginsRow, confirmOrigins = false) => saveSettings(state, plugin, confirmOrigins),
     saveCss: (plugin: PluginsRow) => saveCss(state, plugin),
     removeData: (pluginId: string, errorKey: string) => removeData(state, pluginId, errorKey),
     confirmTrust: () => confirmTrust(state),

@@ -168,6 +168,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`set_plugin_enabled`](#set_plugin_enabled) | plugins | manage | `POST /agent/v1/manage/plugins/enabled` | Turn a plugin on or off. |
 | [`remove_plugin`](#remove_plugin) | plugins | manage | `POST /agent/v1/manage/plugins/remove` | Uninstall a plugin. Its stored settings are kept until removed. |
 | [`save_plugin_settings`](#save_plugin_settings) | plugins | manage | `POST /agent/v1/manage/plugins/settings` | Save a plugin's settings. |
+| [`check_plugin_endpoint`](#check_plugin_endpoint) | plugins | read | `POST /agent/v1/manage/plugins/check-endpoint` | Check a plugin backend reply. |
 | [`set_plugin_css`](#set_plugin_css) | plugins | manage | `POST /agent/v1/manage/plugins/css` | Save the site's own CSS for a plugin's blocks. |
 | [`set_component_style`](#set_component_style) | design | manage | `POST /agent/v1/manage/components/style` | Style a section type site-wide, or set its defaults for new sections. |
 | [`remove_plugin_data`](#remove_plugin_data) | plugins | manage | `POST /agent/v1/manage/plugins/remove-data` | Delete the leftover data of an uninstalled plugin. |
@@ -3398,8 +3399,8 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins they ask for and settings fields, plus old proposals waiting for a decision.
-Use when: Before changing a plugin.
+List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision.
+Use when: Before changing a plugin, or before writing the backend a block calls.
 Not when: You want the plugin store (list_plugin_repository).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
@@ -3604,18 +3605,45 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/settings`.
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
 | `settings` | object | yes | Setting values by key, as listed in list_plugins. |
+| `confirm_origins` | boolean | no | True once the person agrees to a new https address this save would let the published page call. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Save a plugin's settings. Validates and saves setting values for one plugin. Public pages that use it are rebuilt.
+Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.
 Use when: The person asked to change a plugin setting.
 Not when: The setting is not in list_plugins for that plugin.
-Effect: LIVE. Public pages are rebuilt.
+Effect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.
 Who: Draft tokens. Rule action: "manage_plugins".
-Returns: The saved settings.
+Returns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status "needs_origin_confirm" with the origins an admin must allow. Do not report that change as live.
 Example: {"plugin_id":"acme-note","settings":{"greeting":"Hello"},"reason":"The owner asked to change the greeting."}
+```
+
+## check_plugin_endpoint
+
+**Check a plugin backend reply.**
+
+Group: plugins. Kind: read. REST: `POST /agent/v1/manage/plugins/check-endpoint`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `plugin_id` | string | yes | The plugin id (like "acme-note") from list_plugins. |
+| `name` | string | yes | The backend name from that plugin's endpoints. |
+| `body` | object | yes | The JSON object you fetched from the saved address. This tool does not fetch it, and it has no URL field. |
+
+### Description sent to the AI
+
+```text
+Check a plugin backend reply. Checks JSON you already fetched against one endpoints contract from list_plugins. Call the saved address yourself, omit credentials, and do not follow a redirect. This tool does not fetch.
+Use when: You have a reply from the saved address and want to know if it matches the contract.
+Not when: You want this tool to call the address. It will not.
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `{ ok: true }` or `{ ok: false, issues }`.
+Example: {"plugin_id":"acme-note","name":"total","body":{"raised":1200}}
 ```
 
 ## set_plugin_css
