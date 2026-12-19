@@ -12,6 +12,8 @@ import { blockRegistry, editorRegistry, newSectionProps, pluginSample } from './
 import { blockIdForPath, copiedSection } from './columns-outline'
 
 export const DEVICE_WIDTHS = { desktop: 1280, tablet: 768, mobile: 390 } as const
+/** Viewport height the canvas uses when it pins vh units. The frame is as tall as the page, so 100vh cannot mean the frame. */
+export const DEVICE_HEIGHTS = { desktop: 800, tablet: 1024, mobile: 844 } as const
 export type Device = keyof typeof DEVICE_WIDTHS
 export type LeftTab = 'assistant' | 'add' | 'outline'
 export type InspectorTab = 'section' | 'page' | 'history'
