@@ -1,0 +1,1 @@
+- **App connections cannot mint tokens.** An AI app connected with OAuth cannot make or rotate a bearer token, so Disconnect takes the app's access away. Ordinary bearer tokens can still mint. An app connection may pause or narrow another token, and cannot widen, extend or resume one.

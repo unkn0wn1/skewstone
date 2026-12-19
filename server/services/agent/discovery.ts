@@ -4,6 +4,7 @@ import { can, type Action } from '../../../shared/roles'
 import { isManageAction, manageDenial, type AgentAction, type AgentRule, type ManageAction } from '../../../shared/agent/rules'
 import { CORE_MCP_TOOL_NAMES, MANAGE_ACTION_GROUP, type ToolGroup } from '../../../shared/agent/toolsets'
 import { tokenRules, type SignedInAgent } from './tokens'
+import { appConnectionCannotMint } from '../oauth/token-rules'
 import type { Operation, OperationLevel } from './operations'
 import type { ActingAs } from '../context'
 
@@ -136,6 +137,7 @@ export function toolGroupOf(o: Operation): ToolGroup {
  * Scoped page denies are not applied here — listing stays available; invoke still enforces them.
  */
 export function canCallOperation(agent: SignedInAgent, o: Operation): boolean {
+  if (appConnectionCannotMint(agent.token) && (o.name === 'create_token' || o.name === 'rotate_token')) return false
   if (o.level !== 'read' && agent.token.access !== 'draft') return false
   const right = operationRight(o)
   if (right !== null && !can(agent.actor, right)) return false

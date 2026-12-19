@@ -12,6 +12,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { currentSandbox } from '../demo-sandbox'
 import { installOf } from '../install-db'
+import { refuseAppConnectionMint } from '../oauth/token-rules'
 import { decideTokenExpiry } from './token-expiry'
 import { createAgentToken, ownerIsOperator, requireAgentToken, requireCallerCovers, requireCanActAs, requireOverReach, requireTokenAdmin, tokenReach, tokenSummary, TOKEN_PREFIX } from './tokens'
 import { setToken, tokenById, tokensOnSite } from './token-store'
@@ -40,6 +41,7 @@ export function issueUserToken(ctx: ServiceCtx, actor: ActingAs, userId: string,
 
 /** New secret for the same token: the old one stops at once; name, access, rules and limits stay. */
 export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
+  refuseAppConnectionMint(actor.agent ? tokenById(installOf(ctx), actor.agent.tokenId) : null)
   const token = requireAgentToken(ctx, id)
   if (token.kind === 'oauth') throw new AppError('invalid_state', 'This is an app connection. Disconnect it and connect the app again.')
   requireTokenAdmin(actor, token)

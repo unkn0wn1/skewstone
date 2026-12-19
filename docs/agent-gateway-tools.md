@@ -2999,9 +2999,9 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/update`.
 ### Description sent to the AI
 
 ```text
-Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.
+Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. An app connection may pause or narrow another token, and cannot widen, extend or resume one. A token change cannot be undone; it is recorded in the audit log.
 Use when: The person asked to narrow, widen, rename, pause or resume a token.
-Not when: You want to change your own limits. Ask the person to do it in Settings, Agents.
+Not when: You want to change your own limits. Ask the person to do it in Settings, Agents. An app connection cannot widen, extend or resume another token.
 Effect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_tokens".
 Returns: The token summary.
@@ -3028,9 +3028,9 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/create`.
 ### Description sent to the AI
 
 ```text
-Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token.
+Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token. An app connection cannot make tokens.
 Use when: The person asked for a token for themselves, a colleague or another AI.
-Not when: You want a new secret for an existing token (rotate_token).
+Not when: You are an app connection (make one in Settings, Agents), or you want a new secret for an existing token (rotate_token).
 Effect: LIVE. Works at once. Hand the secret over once; do not repeat it.
 Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `token` (summary, including expiresAt) and `secret` (shown once).
@@ -3053,9 +3053,9 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/tokens/rotate`.
 ### Description sent to the AI
 
 ```text
-Give a token a new secret. The old secret stops at once. Returns the new one once. Everything else about the token stays. Rotating your own ends this connection.
+Give a token a new secret. The old secret stops at once. Returns the new one once. Everything else about the token stays. Rotating your own ends this connection. An app connection cannot rotate tokens.
 Use when: The person asked to rotate a token, or its secret leaked.
-Not when: You want to cut a token off for good (revoke_token).
+Not when: You are an app connection (make one in Settings, Agents), or you want to cut a token off for good (revoke_token).
 Effect: LIVE. The old secret stops at once.
 Who: Draft tokens. Rule action: "manage_tokens".
 Returns: `token` (summary) and `secret` (shown once).
