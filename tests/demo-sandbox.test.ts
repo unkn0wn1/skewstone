@@ -286,6 +286,8 @@ describe('demo locks', () => {
     vi.stubEnv('SITEBUILDER_AGENT_GATEWAY', '1')
     vi.stubEnv('SITEBUILDER_DEMO_MODE', '1')
     expect(agentGatewayEnabled()).toBe(false)
+    vi.stubEnv('SITEBUILDER_AGENT_GATEWAY', '')
+    expect(agentGatewayEnabled()).toBe(false)
     vi.stubEnv('SITEBUILDER_DEMO_MODE', '')
     expect(agentGatewayEnabled()).toBe(true)
   })

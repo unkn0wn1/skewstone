@@ -119,7 +119,7 @@ describe('demo mode over HTTP', () => {
     const env = {
       ...DEMO_SERVER_HOSTS,
       SITEBUILDER_DEMO_MODE: '1',
-      SITEBUILDER_AGENT_GATEWAY: '1',
+      SITEBUILDER_AGENT_GATEWAY: undefined,
       SITEBUILDER_DEMO_LOGIN_MAX_FAILS: '3',
       SITEBUILDER_DOCS_URL: 'https://docs.skewstone.com',
       SITEBUILDER_TURNSTILE_SITE_KEY: SITE_KEY,
@@ -198,6 +198,7 @@ describe('demo mode over HTTP', () => {
     expect(sandboxIds(goldenRoot)).toEqual(before)
     const gateway = await fetch(`${demo.baseUrl}/agent/v1/site`)
     expect(gateway.status).toBe(404)
+    expect((await fetch(`${demo.baseUrl}/agent/mcp`, { method: 'POST', body: '{}' })).status).toBe(404)
     expect(sandboxIds(goldenRoot)).toEqual(before)
   })
 

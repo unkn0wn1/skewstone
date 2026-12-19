@@ -40,6 +40,8 @@ hostnames would hand an unauthenticated internet a way to mint work against the 
   (sign-up, cost caps per address, and moderation of what agents publish).
 - Each sandbox now loads its own plugin blocks from its own database (gap D1), which the door relies on too.
 
+19 Dec 2026. The gateway flag is on unless `SITEBUILDER_AGENT_GATEWAY=0`. D1 is unchanged: in demo mode the door still answers only on `SITEBUILDER_DEMO_AGENT_HOST`, and every public hostname still gets 404.
+
 ## Threat model (summary)
 
 | Threat | Control |

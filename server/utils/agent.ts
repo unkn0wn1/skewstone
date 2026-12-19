@@ -5,16 +5,17 @@ import { clientIp } from './client-ip'
 import type { ServiceCtx } from '../services/context'
 import { AppError } from '../services/errors'
 import { authenticateAgent, type SignedInAgent } from '../services/agent/tokens'
+import { agentGatewayFlag } from '../../shared/agent-gateway-flag'
 import { issuerOrigin, mcpPath, wwwAuthenticate } from '../../shared/oauth'
 import { hit } from './rate-limit'
 import { demoAgentConfigured, isDemoAgentRequest } from '../services/demo-agent'
 
 /**
- * Is the gateway on for this request? Normal installs: SITEBUILDER_AGENT_GATEWAY=1. The public demo: only on the
+ * Is the gateway on for this request? Normal installs: on unless SITEBUILDER_AGENT_GATEWAY=0. The public demo: only on the
  * private listener (ADR 0023); every public hostname gets 404. Without an event this says whether a door exists at all.
  */
 export function agentGatewayEnabled(event?: H3Event): boolean {
-  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '1') return false
+  if (!agentGatewayFlag()) return false
   if (process.env.SITEBUILDER_DEMO_MODE !== '1') return true
   if (!event) return demoAgentConfigured()
   return isDemoAgentRequest(getRequestHeader(event, 'host'))

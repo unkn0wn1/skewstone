@@ -2,13 +2,16 @@
 // Health checks are exempt so the container's own health probe works.
 import { defineEventHandler, getRequestHeader, setResponseHeader, setResponseStatus } from 'h3'
 import { accessConfigFromEnv, createAccessVerifier } from '../services/access'
+import { agentGatewayFlag } from '../../shared/agent-gateway-flag'
 
 const config = accessConfigFromEnv(process.env)
 const verify = config ? createAccessVerifier(config) : null
 const EXEMPT = new Set(['/api/health', '/api/v1/health'])
-// Cloudflare Access cannot sign in an AI connector. With SITEBUILDER_AGENT_ACCESS=bypass the /agent/ paths skip the Access
-// check here and rely on the bearer token alone. Do the same in Cloudflare: a Bypass policy for /agent/*. See ADR 0007 and docs/agent-gateway.md.
-const AGENT_BYPASS = process.env.SITEBUILDER_AGENT_ACCESS === 'bypass' && process.env.SITEBUILDER_AGENT_GATEWAY === '1'
+// Cloudflare Access cannot sign in an AI connector. With SITEBUILDER_AGENT_ACCESS=bypass the /agent/ and OAuth paths skip
+// the Access check here and rely on the bearer token or OAuth connection alone. Bypass has no effect unless the gateway
+// is on (unset or 1). It does not skip Access on builder pages or /api/. Do the same in Cloudflare: a Bypass policy for
+// /agent/*, /oauth/* and /.well-known/*. See ADR 0007 and docs/agent-gateway.md.
+const agentBypass = () => process.env.SITEBUILDER_AGENT_ACCESS === 'bypass' && agentGatewayFlag()
 const isAgentPath = (path: string) => path === '/agent' || path.startsWith('/agent/')
 const isOAuthPath = (path: string) => path.startsWith('/.well-known/oauth-protected-resource') || path === '/.well-known/oauth-authorization-server' || path.startsWith('/oauth/')
 // Preview links (G12) live on their own hostname with no Access in front. nginx marks those requests and only lets /s/
@@ -18,7 +21,7 @@ const isPreviewRequest = (path: string, surface: string | undefined) => surface 
 export default defineEventHandler(async (event) => {
   if (process.env.SITEBUILDER_DEMO_MODE === '1') return
   const path = event.path.split('?')[0]!
-  if (!verify || EXEMPT.has(path) || (AGENT_BYPASS && (isAgentPath(path) || isOAuthPath(path))) || isPreviewRequest(path, getRequestHeader(event, 'x-skewstone-surface'))) return
+  if (!verify || EXEMPT.has(path) || (agentBypass() && (isAgentPath(path) || isOAuthPath(path))) || isPreviewRequest(path, getRequestHeader(event, 'x-skewstone-surface'))) return
   const result = await verify(getRequestHeader(event, 'cf-access-jwt-assertion'))
   if (result.ok) {
     event.context.accessEmail = result.email

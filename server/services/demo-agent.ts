@@ -2,6 +2,7 @@
 // private listener: requests whose Host is SITEBUILDER_DEMO_AGENT_HOST, which only the tailnet-only nginx
 // server sets. A demo token names its sandbox, so the gateway opens that visitor's copy and nothing else.
 // This module does not import state.ts or auth.ts.
+import { agentGatewayFlag } from '../../shared/agent-gateway-flag'
 import { demoMode } from './demo-mode'
 
 /** Demo tokens are `sbt_d<sandbox id>_<secret>`. The sandbox id is the 32-hex cookie id. */
@@ -15,7 +16,7 @@ export const DEMO_DOOR_PER_MINUTE = 600
 
 /** The Host the private listener sets, lower case, or null when the demo has no agent door. */
 export function demoAgentHost(): string | null {
-  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '1') return null
+  if (!agentGatewayFlag()) return null
   const host = process.env.SITEBUILDER_DEMO_AGENT_HOST?.trim().toLowerCase()
   return host || null
 }

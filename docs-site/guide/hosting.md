@@ -41,7 +41,7 @@ Paths:
 - Public site: `/` is the current release. `/media/` is served from the media renditions directory. HTML is `Cache-Control: public, max-age=0, s-maxage=86400`. Responses 404 and 410 are `no-store`.
 - Builder: `/` and, on a multisite install, `/s/<slug>/`. `/_nuxt/` is hashed and may be cached for a long time. Builder HTML and the API are `private, no-store`.
 - Preview links: a 43-character `/s/<secret>` on the builder host. GET and HEAD only. Cookies and `Authorization` are stripped.
-- Agent gateway: `/agent/` on the builder host.
+- Agent gateway: `/agent/` on the builder host. On by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. Every call still needs a token or an OAuth connection.
 
 ## Cloudflare
 

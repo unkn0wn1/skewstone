@@ -51,7 +51,7 @@ test('settings, media library and inspector crop', async ({ page }) => {
   await docsShot(page, 'ai-personality.png')
 
   // An agent edit keeps the British spelling sentence and adds one line. Skip when the gateway is off.
-  if (process.env.SITEBUILDER_AGENT_GATEWAY === '1') {
+  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '0') {
     const origin = new URL(page.url()).origin
     const current = await personality.inputValue()
     const unique = 'The shop volunteers answer the phone in a calm voice.'
@@ -125,7 +125,7 @@ test('settings, media library and inspector crop', async ({ page }) => {
 
   // Same gateway guard as the personality proposal above. No extra sign-in.
   // Publish a plain page first so the review diff is a change to an existing section, which is what shows the CSS lines.
-  if (process.env.SITEBUILDER_AGENT_GATEWAY === '1') {
+  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '0') {
     const origin = new URL(page.url()).origin
     const stamp = `${Date.now().toString(36)}${test.info().parallelIndex}`
     const title = `CSS review ${stamp}`

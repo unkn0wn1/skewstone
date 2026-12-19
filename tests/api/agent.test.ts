@@ -49,9 +49,17 @@ afterAll(async () => {
   await server?.stop()
 })
 
-describe('the gateway is off unless switched on', () => {
-  it('answers 404 on a default install', async () => {
-    const off = await startServer({}, { seed: true })
+describe('the gateway is on by default', () => {
+  it('answers 401 without a token when the flag is unset, and 404 when it is 0', async () => {
+    const on = await startServer({ SITEBUILDER_AGENT_GATEWAY: undefined }, { seed: true })
+    try {
+      const rest = await fetch(`${on.baseUrl}/agent/v1/site`, { headers: { authorization: 'Bearer sbt_x' } })
+      expect(rest.status).toBe(401)
+      expect((await fetch(`${on.baseUrl}/agent/mcp`, { method: 'POST', body: '{}' })).status).toBe(401)
+    } finally {
+      await on.stop()
+    }
+    const off = await startServer({ SITEBUILDER_AGENT_GATEWAY: '0' }, { seed: true })
     try {
       const r = await fetch(`${off.baseUrl}/agent/v1/site`, { headers: { authorization: 'Bearer sbt_x' } })
       expect(r.status).toBe(404)
@@ -290,7 +298,7 @@ describe('switching it off', () => {
 
 describe('Cloudflare Access', () => {
   it('blocks /agent/ at the app by default, and lets the token decide when bypass is configured', async () => {
-    const access = { SITEBUILDER_ACCESS_AUD: 'test-aud', SITEBUILDER_ACCESS_TEAM_DOMAIN: 'example-team', SITEBUILDER_AGENT_GATEWAY: '1' }
+    const access = { SITEBUILDER_ACCESS_AUD: 'test-aud', SITEBUILDER_ACCESS_TEAM_DOMAIN: 'example-team', SITEBUILDER_AGENT_GATEWAY: undefined }
     const locked = await startServer(access)
     try {
       expect((await fetch(`${locked.baseUrl}/agent/v1/site`, { headers: { authorization: 'Bearer sbt_x' } })).status).toBe(403)
@@ -301,11 +309,21 @@ describe('Cloudflare Access', () => {
     try {
       expect((await fetch(`${bypass.baseUrl}/agent/v1/site`, { headers: { authorization: 'Bearer sbt_x' } })).status).toBe(401)
       expect((await fetch(`${bypass.baseUrl}/agent/v1/openapi.json`)).status).toBe(200)
-      // The builder itself stays behind Access.
+      expect((await fetch(`${bypass.baseUrl}/agent/mcp`, { method: 'POST', body: '{}' })).status).toBe(401)
+      expect((await fetch(`${bypass.baseUrl}/oauth/authorize`)).status).not.toBe(403)
+      // The builder itself stays behind Access. Bypass is only /agent/, /oauth/ and the OAuth well-known paths.
       expect((await fetch(`${bypass.baseUrl}/api/v1/pages`)).status).toBe(403)
       expect((await fetch(`${bypass.baseUrl}/`)).status).toBe(403)
     } finally {
       await bypass.stop()
+    }
+    const bypassOff = await startServer({ ...access, SITEBUILDER_AGENT_GATEWAY: '0', SITEBUILDER_AGENT_ACCESS: 'bypass' })
+    try {
+      // Bypass still requires the gateway to be on. With the gateway off, Access still covers /agent/.
+      expect((await fetch(`${bypassOff.baseUrl}/agent/v1/site`, { headers: { authorization: 'Bearer sbt_x' } })).status).toBe(403)
+      expect((await fetch(`${bypassOff.baseUrl}/api/v1/pages`)).status).toBe(403)
+    } finally {
+      await bypassOff.stop()
     }
   })
 })

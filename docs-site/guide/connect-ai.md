@@ -10,9 +10,9 @@ AI connected to it can read your site, draft pages and changes, preview them, an
 ChatGPT, claude.ai, Grok and Cursor can connect with OAuth. You paste the site's MCP address, sign in on this builder,
 and allow the app. Developer tools and scripts can still send a bearer token.
 
-## 1. Switch it on
+## 1. The gateway is on by default
 
-Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404. On a Docker Compose install, add that line to the install's `.env` and recreate the builder (`docker compose --env-file … -f deploy/docker-compose.yml up -d`). A plain `restart` does not reload `.env`.
+The agent gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. The routes then answer 404. Every call still needs a token or an OAuth connection. After editing `.env`, recreate the builder (`docker compose ... up -d`); a plain `restart` does not reload `.env`.
 
 OAuth also needs `SITEBUILDER_ORIGIN`: the public `https` address of this builder, with no path. `http://localhost` and
 `http://127.0.0.1` work on a development machine. Until that address is set, bearer tokens still work and app
@@ -204,7 +204,7 @@ connection acts for, including Custom HTML when that site setting is on.
 
 ## Troubleshooting
 
-**The app says it cannot connect.** Check that the gateway is on (`SITEBUILDER_AGENT_GATEWAY=1`) and that
+**The app says it cannot connect.** Check that the gateway is on (the default; `SITEBUILDER_AGENT_GATEWAY=0` turns it off) and that
 `SITEBUILDER_ORIGIN` is the public `https` address of this builder. The MCP address must be `https`. If a proxy or
 Cloudflare sits in front, allow `/agent/`, `/oauth/` and `/.well-known/` through any bot check. On Cloudflare, follow
 [Put Cloudflare in front](/guide/cloudflare). Bot Fight Mode cannot be skipped by a rule.

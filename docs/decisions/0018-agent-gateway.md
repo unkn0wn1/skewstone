@@ -40,6 +40,8 @@ Three things made this a decision rather than a feature:
 
 **Off by default.** The routes answer 404 unless `SITEBUILDER_AGENT_GATEWAY=1`. The gateway never reads cookies and never accepts a browser session; the admin screens' API (`/api/v1/agent/*`) is the other way round and only accepts a signed-in admin.
 
+19 Dec 2026. The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. Unset or `1` is on. Tokens, OAuth, demo-mode Host checks and the Access bypass rule are unchanged.
+
 **Cloudflare Access.** The agent paths live under `/agent/`. Access cannot sign in a connector, so either give that path a Bypass policy in Cloudflare (a second Access application for `<builder host>/agent` with a Bypass, Everyone policy; the more specific application wins) and set `SITEBUILDER_AGENT_ACCESS=bypass` so the in-app Access check also lets `/agent/` through, or serve the gateway on its own hostname. The bearer token, the rules, the rate limits and the audit log are then the only protection for that path, which is why they are strict. Details are in [agent-gateway.md](../agent-gateway.md#cloudflare-access).
 
 **Documentation for the AI is part of the interface.** Each tool carries a description with what it does, when to use it, when not to, preconditions, whether the effect is draft or live, who is permitted, what it returns and how its errors are recovered from. Every input field has a description and the examples are validated by tests. The MCP server also sends server instructions and offers resources (guides) and prompts (step-by-step recipes). A test fails if the generated reference in `docs/` is stale.

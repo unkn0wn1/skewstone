@@ -7,17 +7,10 @@ accepts a URL and an `Authorization` header works).
 By the end you will have connected a chat AI to your site, asked it for a page, checked the draft and published it.
 Skewstone is AI-first: the chat does the building, the admin screens are there to check and adjust.
 
-## 1. Switch the agent gateway on
+## 1. Check the agent gateway is on
 
-On the server, in the install's `.env`:
-
-```
-SITEBUILDER_AGENT_GATEWAY=1
-```
-
-Recreate the builder so it reloads `.env` (`docker compose up -d`). A plain restart does not pick up a new
-variable. Check it answers: `curl -s https://<builder>/agent/v1/site` should return `401` (a token is needed),
-not `404`.
+The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. Check it answers: `curl -s https://<builder>/agent/v1/site` should
+return `401` (a token is needed), not `404`.
 
 If the builder is behind Cloudflare Access, the AI cannot sign in through Access. Open just `/agent/` first:
 [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access). If the builder is on a private
@@ -75,7 +68,7 @@ The AI calls `publish_change`. The page is static HTML on your server within sec
 
 ## What you learned
 
-- The gateway is off until you switch it on; a token is the only way in, and it acts as its owner.
+- The gateway is on by default; a token is the only way in, and it acts as its owner. Set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off.
 - Every edit is a draft inside a change; publishing is a separate, explicit step.
 - The AI builds only from your page types, blocks and brand.
 
