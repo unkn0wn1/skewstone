@@ -1,0 +1,1 @@
+- **Company sign-in.** The login page can sign a person in with an enabled OpenID Connect provider. The first visit links a matching account; later visits use the provider subject. The callback is bound to the browser that started sign-in.

@@ -5038,7 +5038,7 @@ Operator only: add a company sign-in provider. Runs discovery, stores the write-
 Use when: An operator asked to add Google, Entra, Okta or another issuer.
 Not when: Changing a saved provider: update_oidc_provider.
 First: list_oidc_providers
-Effect: LIVE. Saved at once. Nobody can sign in with it until the login button ships.
+Effect: LIVE. Saved at once. An enabled provider shows a login button.
 Who: Draft tokens. Rule action: "operator".
 Returns: The saved provider, with `clientSecretSet`.
 Example: {"display_name":"Company","issuer":"https://login.example.org/realms/staff","client_id":"skewstone","client_secret":"secret","allowed_domains":["example.org"],"reason":"The owner asked to add company sign-in."}

@@ -16,7 +16,7 @@ import { useMultisite, type Multisite } from './state'
 
 const API = /^\/api\/v1(\/|$)/
 // These do not name a site. Login, the demo checks and the Google mail return stay on the process default site.
-const SITE_FREE = /^\/api\/v1\/(?:auth\/(?:login|logout|invite|password)(?:\/|$)|demo\/|health(?:\/|$)|settings\/mail\/google\/callback(?:\/|$)|install\/mail\/google\/callback(?:\/|$))/
+const SITE_FREE = /^\/api\/v1\/(?:auth\/(?:login|logout|invite|password|oidc)(?:\/|$)|demo\/|health(?:\/|$)|settings\/mail\/google\/callback(?:\/|$)|install\/mail\/google\/callback(?:\/|$))/
 
 export interface ShortFacts {
   path: string

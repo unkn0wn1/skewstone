@@ -29,7 +29,7 @@ onMounted(() => {
     </GlobalNav>
     <p v-if="!capabilities.can('system.read')" class="text-gray-600 dark:text-gray-400">Only an operator can do that.</p>
     <template v-else>
-      <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Company sign-in with OpenID Connect. Password remains the default. Saving a provider does not add a login button yet.</p>
+      <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Company sign-in with OpenID Connect. Password remains the default. An enabled provider shows a button on the login page.</p>
       <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading…</p>
       <div v-else class="max-w-2xl space-y-8">
         <FwbAlert v-if="error" type="danger">{{ error }}</FwbAlert>

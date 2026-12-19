@@ -1,19 +1,23 @@
 // Fetch an OpenID Connect discovery document through net-guard. No permission checks.
-import { demoMode } from '../demo-mode'
 import { AppError } from '../errors'
-import { BlockedDestination, checkPublicUrl, defaultResolver, followSafely, readCapped, type Resolver } from '../net-guard'
+import { BlockedDestination, checkPublicUrl, followSafely, readCapped } from '../net-guard'
+import { assertOidcUrl, oidcAllowPrivate, oidcHttp, setOidcHttpDeps } from './http'
+
+export { oidcAllowPrivate }
 
 export const GOOGLE_ISSUER = 'https://accounts.google.com'
 const CACHE_MS = 5 * 60_000
 const MAX_BYTES = 64 * 1024
 const ENTRA_HOSTS = new Set(['login.microsoftonline.com', 'login.microsoftonline.us', 'login.partner.microsoftonline.cn', 'login.chinacloudapi.cn'])
 const ENTRA_MULTI = new Set(['common', 'organizations', 'consumers'])
+const ENTRA_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface DiscoveryDoc {
   issuer: string
   authorizationEndpoint: string
   tokenEndpoint: string
   jwksUri: string
+  tokenEndpointAuthMethods: string[]
 }
 
 export interface DiscoveryResult {
@@ -22,25 +26,18 @@ export interface DiscoveryResult {
   authorizationHost: string
   tokenEndpoint: string
   jwksUri: string
+  tokenEndpointAuthMethods: string[]
   entraTenant: string | null
   requireHd: boolean
 }
 
 type FetchLike = typeof fetch
 
-let fetchImpl: FetchLike = fetch
-let resolveImpl: Resolver = defaultResolver
 const cache = new Map<string, { at: number; doc: DiscoveryDoc }>()
 
-export function setOidcDiscoveryDeps(deps: { fetch?: FetchLike; resolve?: Resolver } | undefined): void {
-  fetchImpl = deps?.fetch ?? fetch
-  resolveImpl = deps?.resolve ?? defaultResolver
+export function setOidcDiscoveryDeps(deps: { fetch?: FetchLike; resolve?: import('../net-guard').Resolver } | undefined): void {
+  setOidcHttpDeps(deps)
   cache.clear()
-}
-
-export function oidcAllowPrivate(): boolean {
-  if (demoMode()) return false
-  return process.env.SITEBUILDER_OIDC_ALLOW_PRIVATE === '1'
 }
 
 export function normaliseIssuer(raw: string): string {
@@ -83,6 +80,34 @@ function discoveryUrl(issuer: string): string {
   return `${normaliseIssuer(issuer)}/.well-known/openid-configuration`
 }
 
+function entraHost(issuer: string): string | null {
+  try {
+    const host = new URL(issuer).hostname.toLowerCase()
+    return ENTRA_HOSTS.has(host) ? host : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Entra returns a GUID issuer when the operator typed a domain-named tenant.
+ * The GUID comes from Microsoft's discovery document for that tenant, so it is the issuer ID tokens will carry.
+ */
+function entraDomainMapsToGuid(configured: string, discovered: string): boolean {
+  const configuredTenant = entraTenantOf(configured)
+  const discoveredTenant = entraTenantOf(discovered)
+  if (!configuredTenant || !discoveredTenant) return false
+  if (ENTRA_GUID.test(configuredTenant) || !ENTRA_GUID.test(discoveredTenant)) return false
+  return entraHost(configured) === entraHost(discovered)
+}
+
+function issuerMismatchMessage(configured: string, discovered: string): string {
+  if (entraTenantOf(configured) && !ENTRA_GUID.test(entraTenantOf(configured) ?? '') && entraHost(configured)) {
+    return `Microsoft returned the tenant ID issuer ${discovered}. Save the provider with that tenant ID in the issuer URL, for example https://login.microsoftonline.com/<tenant-id>/v2.0.`
+  }
+  return 'The discovery document names a different issuer than the one you entered.'
+}
+
 function asDoc(body: unknown, configured: string): DiscoveryDoc {
   if (!body || typeof body !== 'object') throw new AppError('validation_failed', 'The issuer did not return an OpenID Connect discovery document.')
   const row = body as Record<string, unknown>
@@ -93,19 +118,24 @@ function asDoc(body: unknown, configured: string): DiscoveryDoc {
   if (!issuer || !authorizationEndpoint || !tokenEndpoint || !jwksUri) {
     throw new AppError('validation_failed', 'The discovery document is missing the issuer, authorization endpoint, token endpoint or JWKS address.')
   }
-  if (normaliseIssuer(issuer) !== normaliseIssuer(configured) && issuer !== configured) {
-    throw new AppError('validation_failed', 'The discovery document names a different issuer than the one you entered.')
+  const same = normaliseIssuer(issuer) === normaliseIssuer(configured) || issuer === configured
+  if (!same && !entraDomainMapsToGuid(configured, issuer)) {
+    throw new AppError('validation_failed', issuerMismatchMessage(configured, issuer))
   }
   refuseMultiTenantIssuer(issuer)
-  return { issuer, authorizationEndpoint, tokenEndpoint, jwksUri }
+  const methods = Array.isArray(row.token_endpoint_auth_methods_supported)
+    ? row.token_endpoint_auth_methods_supported.filter((item): item is string => typeof item === 'string')
+    : []
+  return { issuer, authorizationEndpoint, tokenEndpoint, jwksUri, tokenEndpointAuthMethods: methods }
 }
 
 async function fetchDoc(issuer: string): Promise<DiscoveryDoc> {
   const allowPrivate = oidcAllowPrivate()
+  const { fetch: fetchImpl, resolve } = oidcHttp()
   const start = checkPublicUrl(discoveryUrl(issuer), { allowHttp: allowPrivate, field: 'issuer', example: 'https://login.example.org/realms/staff' })
   let fetched: Awaited<ReturnType<typeof followSafely>>
   try {
-    fetched = await followSafely(start, { fetch: fetchImpl, resolve: resolveImpl, allowPrivate, timeoutMs: 10_000, headers: { accept: 'application/json' } })
+    fetched = await followSafely(start, { fetch: fetchImpl, resolve, allowPrivate, timeoutMs: 10_000, headers: { accept: 'application/json' } })
   } catch (error) {
     if (error instanceof BlockedDestination) throw new AppError('validation_failed', error.message)
     if (error instanceof AppError) throw error
@@ -119,7 +149,11 @@ async function fetchDoc(issuer: string): Promise<DiscoveryDoc> {
   } catch {
     throw new AppError('validation_failed', 'The issuer did not return an OpenID Connect discovery document.')
   }
-  return asDoc(parsed, issuer)
+  const doc = asDoc(parsed, issuer)
+  await assertOidcUrl(doc.authorizationEndpoint, 'authorization_endpoint')
+  await assertOidcUrl(doc.tokenEndpoint, 'token_endpoint')
+  await assertOidcUrl(doc.jwksUri, 'jwks_uri')
+  return doc
 }
 
 export async function discoverIssuer(issuer: string): Promise<DiscoveryResult> {
@@ -142,6 +176,7 @@ export async function discoverIssuer(issuer: string): Promise<DiscoveryResult> {
     authorizationHost,
     tokenEndpoint: doc.tokenEndpoint,
     jwksUri: doc.jwksUri,
+    tokenEndpointAuthMethods: doc.tokenEndpointAuthMethods,
     entraTenant: entraTenantOf(doc.issuer) ?? entraTenantOf(configured),
     requireHd: isGoogleIssuer(doc.issuer) || isGoogleIssuer(configured),
   }

@@ -20,4 +20,6 @@ On a fresh install, `npm run seed` creates `.data/install.db` for user accounts 
 
 The public demo, when it is running, is a separate copy of the builder at `https://demo-admin.skewstone.com`. The sign-in on that host is published on the marketing page. It is not the password for your own install.
 
+Company OpenID Connect sign-in is described in [Company sign-in](/guide/sign-in).
+
 Next: [Connect an AI by MCP](/guide/connect-ai), then the [Editing overview](/guide/editing).

@@ -136,8 +136,15 @@ export function getOidcProvider(ctx: ServiceCtx, id: string): OidcProviderView {
 }
 
 function applyDiscovery(row: OidcProviderRow, found: DiscoveryResult): void {
+  row.issuer = found.issuer
   row.entraTenant = found.entraTenant
   row.requireHd = found.requireHd
+}
+
+function refuseTrustEmail(trustEmail: boolean, entraTenant: string | null): void {
+  if (trustEmail && !entraTenant) {
+    throw new AppError('validation_failed', 'Trust email is only for a single-tenant Microsoft issuer.', [{ path: 'trust_email', message: 'Only for a single-tenant Microsoft issuer.' }])
+  }
 }
 
 export async function createOidcProvider(ctx: ServiceCtx, actor: ActingAs, input: Required<Pick<OidcWrite, 'displayName' | 'issuer' | 'clientId' | 'clientSecret' | 'allowedDomains'>> & OidcWrite): Promise<OidcProviderView> {
@@ -149,7 +156,7 @@ export async function createOidcProvider(ctx: ServiceCtx, actor: ActingAs, input
   const row: OidcProviderRow = {
     id: newId('oidcProvider', ctx.now().getTime()),
     displayName: input.displayName.trim(),
-    issuer: input.issuer.trim(),
+    issuer: found.issuer,
     clientId: input.clientId.trim(),
     scopes: cleanScopes(input.scopes),
     allowedDomains: domains,
@@ -163,6 +170,7 @@ export async function createOidcProvider(ctx: ServiceCtx, actor: ActingAs, input
   }
   if (!row.displayName) throw new AppError('validation_failed', 'Enter a display name.', [{ path: 'display_name', message: 'Required.' }])
   if (!row.clientId) throw new AppError('validation_failed', 'Enter the client id.', [{ path: 'client_id', message: 'Required.' }])
+  refuseTrustEmail(row.trustEmail, row.entraTenant)
   insertOidcProvider(installOf(ctx), row)
   writeInstallSecret(installOf(ctx), secretName(row.id), encryptSecret(key, input.clientSecret))
   audit(ctx, actor, 'oidc.provider_created', { type: 'install', id: row.id }, { displayName: row.displayName, issuer: row.issuer, requireHd: row.requireHd, entraTenant: row.entraTenant })
@@ -182,11 +190,11 @@ export async function updateOidcProvider(ctx: ServiceCtx, actor: ActingAs, id: s
   if (input.trustEmail !== undefined) next.trustEmail = input.trustEmail
   if (input.enabled !== undefined) next.enabled = input.enabled
   if (input.issuer !== undefined && input.issuer.trim() !== current.issuer) {
-    next.issuer = input.issuer.trim()
-    applyDiscovery(next, await discoverIssuer(next.issuer))
+    applyDiscovery(next, await discoverIssuer(input.issuer.trim()))
   }
   if (!next.displayName) throw new AppError('validation_failed', 'Enter a display name.', [{ path: 'display_name', message: 'Required.' }])
   if (!next.clientId) throw new AppError('validation_failed', 'Enter the client id.', [{ path: 'client_id', message: 'Required.' }])
+  refuseTrustEmail(next.trustEmail, next.entraTenant)
   next.updatedAt = ctx.now().toISOString()
   updateOidcProviderRow(installOf(ctx), next)
   if (input.clientSecret) writeInstallSecret(installOf(ctx), secretName(id), encryptSecret(secretKey(), input.clientSecret))

@@ -107,7 +107,7 @@ flowchart TD
 | People | Everyone on the install, one row per person: name, email, site count, operator badge, two-factor, status, last sign-in. Search and filters sit above the list. Add a person opens the invite form. Open a person for their sites, membership changes, the operator flag, two-factor reset, deactivate or reactivate, tokens, and recent activity on the site you have open | Operator |
 | Tokens | Bearer tokens and app connections across sites. Pause or revoke one token. An app connection shows its client name and redirect domain, and cannot be rotated. Pause all agents stays on each site's Agents screen | Operator |
 | Mail | The install mailer: Google client, from address, reply-to, connect, test send. A site with no mailer of its own sends through this one | Operator |
-| Sign-in | Company OpenID Connect providers: display name, issuer, client id, write-only secret, scopes, allowed email domains, create-accounts, trust-email, enabled. Test discovery. Required-SSO domains are stored here; password refusal ships later. The callback URL is `{SITEBUILDER_ORIGIN}/api/v1/auth/oidc/callback`. Password remains available | Operator |
+| Sign-in | Company OpenID Connect providers: display name, issuer, client id, write-only secret, scopes, allowed email domains, create-accounts, trust-email, enabled. Test discovery. Required-SSO domains are stored here; password refusal ships later. The callback URL is `{SITEBUILDER_ORIGIN}/api/v1/auth/oidc/callback`. The login page shows a button per enabled provider. Password remains available | Operator |
 
 Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.

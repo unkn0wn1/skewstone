@@ -14,7 +14,7 @@ Two-factor sign-in is optional. Each person turns it on for their own account. T
 4. Enter the 6-digit code the app shows.
 5. Save the eight recovery codes. They are shown once. Each code works a single time, instead of an app code.
 
-The secret is stored encrypted. The next sign-in asks for the password, then the code.
+The secret is stored encrypted. The next password sign-in asks for the password, then the code. Company OpenID Connect sign-in uses the provider's MFA and does not ask for a Skewstone code.
 
 ## Turn it off
 

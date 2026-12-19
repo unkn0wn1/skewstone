@@ -2,7 +2,7 @@
 // API at /api/v1/s/<slug>/…. Contract step: once the session has loaded on a multisite install, site #1's calls use
 // its slug too (`setDefaultSiteSlug`). Sign-in and the demo checks are never site-scoped.
 const SITE_PATH = /^\/s\/([a-z0-9-]{1,48})(?=\/|$)/
-const GLOBAL_API = /^\/(auth\/(login|logout|invite|password)|demo\/|sites$|install\/)/
+const GLOBAL_API = /^\/(auth\/(login|logout|invite|password|oidc)|demo\/|sites$|install\/)/
 
 export function currentSiteSlug(pathname?: string): string | null {
   const path = pathname ?? (typeof window === 'undefined' ? '' : window.location.pathname)

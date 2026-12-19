@@ -30,6 +30,7 @@ export default defineConfig({
           { text: 'Put Cloudflare in front', link: '/guide/cloudflare' },
           { text: 'Deploy on a $6 VPS', link: '/guide/vps' },
           { text: 'Two-factor sign-in', link: '/guide/two-factor' },
+          { text: 'Company sign-in', link: '/guide/sign-in' },
         ],
       },
       {

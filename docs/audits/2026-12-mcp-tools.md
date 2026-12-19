@@ -51,10 +51,14 @@ Held back, not parity gaps:
 
 - `apply_page_ops`, `undo_page_op`, `list_page_ops`: Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write.
 - `finish_install_mail_connect`: Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db.
+- `list_oidc_login_providers`, `start_oidc_sign_in`, `finish_oidc_sign_in`: Company OpenID Connect browser sign-in. A token cannot complete a person's login.
 
 | name | level | action | undo | summary | note |
 | --- | --- | --- | --- | --- | --- |
 | `finish_install_mail_connect` | manage | `—` | exempt | Finish the install mailer Google sign-in. | Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db. |
+| `list_oidc_login_providers` | read | `—` | — | Enabled company sign-in buttons. | Company OpenID Connect browser sign-in. A token cannot complete a person's login. |
+| `start_oidc_sign_in` | manage | `—` | exempt | Start company sign-in. | Company OpenID Connect browser sign-in. A token cannot complete a person's login. |
+| `finish_oidc_sign_in` | manage | `—` | exempt | Finish company sign-in. | Company OpenID Connect browser sign-in. A token cannot complete a person's login. |
 | `apply_page_ops` | draft | `edit_sections` | draft | Apply a batch of page draft operations (OT) from the builder. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
 | `undo_page_op` | draft | `edit_sections` | draft | Undo one page draft operation by id. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
 | `list_page_ops` | read | `—` | — | List page draft ops since a revision. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
@@ -274,7 +278,7 @@ Held back, not parity gaps:
 | --- | ---: |
 | OPERATIONS (MCP/REST) | 191 |
 | ADMIN_OPERATIONS (subset) | 115 |
-| GUI_ONLY_OPERATIONS | 4 |
+| GUI_ONLY_OPERATIONS | 7 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

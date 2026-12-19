@@ -189,7 +189,7 @@ Show the callback URL the operator must register at the IdP: `{SITEBUILDER_ORIGI
 
 `identity_links`: as above. Foreign key to `identities` and to `oidc_providers`.
 
-`oidc_transactions`: state (unguessable), provider id, nonce, PKCE verifier, `next` path, optional invite token hash, created at, expires at (10 minutes). Single use.
+`oidc_transactions`: state (unguessable), provider id, nonce, PKCE verifier, `next` path, optional invite token hash, SHA-256 of the browser binder, created at, expires at (10 minutes). Single use.
 
 Install settings: `oidc.required_domains` JSON list.
 
@@ -199,13 +199,13 @@ Discovery cache: in memory, keyed by issuer, a few minutes. One process.
 
 ### Flow
 
-1. Browser opens `GET /api/v1/auth/oidc/start?provider=<id>&next=<path>`. Rate-limit by IP. `next` is stored only if `safeNext` accepts it. Create the transaction. Redirect to the provider authorization endpoint with `code`, PKCE S256, `state`, `nonce`, `scope` (default `openid email profile`), `redirect_uri`.
+1. Browser opens `GET /api/v1/auth/oidc/start?provider=<id>&next=<path>`. Rate-limit by IP. `next` is stored only if `safeNext` accepts it. Create the transaction, set `sb_oidc_tx` to a random binder, store only the binder's SHA-256. Redirect to the provider authorization endpoint with `code`, PKCE S256, `state`, `nonce`, `scope` (default `openid email profile`), `redirect_uri`.
 2. Provider redirects to the callback with `code` and `state`, or `error`.
 3. Look up `state`. Missing, expired or reused: redirect to `/login` with a plain error. Do not say which check failed in detail that helps an attacker.
 4. Token POST with the verifier and the client secret. Validate the ID token. Apply the linking rules. Open the session with the existing `openSession`. Redirect to stored `next`, else the person's home, else `/no-sites`.
 5. Consume the transaction in the same write as the session.
 
-Start and callback are GET navigations. They are not subject to the `/api/v1` Origin check, which applies to writes (`server/middleware/api-auth.ts:32-37`). CSRF on the callback is `state` plus the server-side transaction, not Origin.
+Start and callback are GET navigations. They are not subject to the `/api/v1` Origin check, which applies to writes (`server/middleware/api-auth.ts:32-37`). CSRF on the callback is `state` plus the server-side transaction, plus a `SameSite=Lax` binder cookie whose hash is stored on that transaction, not Origin. The session cookie stays Strict; Lax is required so the IdP redirect still sends the binder.
 
 ### Operations
 
@@ -244,7 +244,7 @@ No new role. Policy does not learn about issuers. Linking is authentication, the
 | Account takeover via unverified email, or a provider that lets users set any email | Required allowed domains. Default require `email_verified`. Trust flag never applies outside those domains. Empty domain list refused. |
 | Linking the wrong person | After the first link, `(issuer, subject)` wins. Email match only inside that provider's domains. A match to a different identity is refused. |
 | Open redirect via `next=` | Store only a `safeNext` path (`safe-next.ts:2-3`). Callback redirects only to that path or to the person's home. |
-| CSRF on the callback | Unguessable `state`, server-side transaction, single use, 10 minutes. PKCE binds the code. |
+| CSRF on the callback | Unguessable `state`, server-side transaction, single use, 10 minutes. PKCE binds the code. A random binder is set as `sb_oidc_tx` (`HttpOnly`, `SameSite=Lax`, path of the callback) and only its SHA-256 is stored. The callback refuses a missing or mismatched binder, then clears the cookie. |
 | Issuer mix-up with several providers | Transaction names the provider. ID token `iss` must equal that provider's issuer. `aud` must equal that provider's client id. A token from provider A cannot finish a transaction started for provider B. |
 | Clock skew | 60 seconds on `exp` and `iat`. |
 | Secret handling | Client secret write-only, encrypted in `install_secrets`. Never logged, never returned by list, never put in audit details. `SITEBUILDER_SECRET_KEY` required to save a provider. |
@@ -368,7 +368,7 @@ Each PR updates the docs it changes.
 
 - **Empty allowed domains.** First-link by email becomes takeover. The create form requires a domain. The test is the gate.
 - **Entra without `email`.** Sign-in fails until the optional claim is added, or the trust flag is on. The guide says so. Do not silently use `preferred_username`.
-- **`SameSite=Strict`.** Storing PKCE in a Strict cookie drops it on the callback. The transaction table is the gate.
+- **`SameSite=Strict`.** Storing PKCE in a Strict cookie drops it on the callback. The transaction table is the gate. The binder cookie is Lax, scoped to the callback path, so the IdP return still carries it and another site cannot complete the login.
 - **`SITE_FREE` forgotten.** Two-site install, callback 401. The two-site test is the gate.
 - **Private IdP and `net-guard`.** Production stays closed. The development switch is off by default and refused in demo.
 - **Required SSO with no operator password.** Document break-glass. Do not let the last operator turn off their own password path without a remaining operator who can still use a password. Recommend: refuse a required-domain list that covers every operator email unless at least one operator still has a password hash. That is a lockout check, not an approval gate.

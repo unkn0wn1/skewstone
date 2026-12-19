@@ -75,7 +75,7 @@ export const OIDC_OPERATIONS = [
       useWhen: ['An operator asked to add Google, Entra, Okta or another issuer.'],
       dontUseWhen: ['Changing a saved provider: update_oidc_provider.'],
       before: ['list_oidc_providers'],
-      effect: 'LIVE. Saved at once. Nobody can sign in with it until the login button ships.',
+      effect: 'LIVE. Saved at once. An enabled provider shows a login button.',
       returns: 'The saved provider, with `clientSecretSet`.',
       example: { input: { display_name: 'Company', issuer: 'https://login.example.org/realms/staff', client_id: 'skewstone', client_secret: 'secret', allowed_domains: ['example.org'], reason: 'The owner asked to add company sign-in.' }, note: 'The owner asked for this.' },
     },

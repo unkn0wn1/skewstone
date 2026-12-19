@@ -365,4 +365,11 @@ CREATE TABLE oidc_transactions (
 );
 `,
   },
+  {
+    // Bind the OIDC callback to the browser that started sign-in. Only the SHA-256 of the cookie is stored.
+    name: '0012_oidc_binder.sql',
+    sql: `
+ALTER TABLE oidc_transactions ADD COLUMN binder_hash text;
+`,
+  },
 ]

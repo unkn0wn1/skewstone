@@ -22,6 +22,10 @@ const HELD_GROUPS: { names: string[]; reason: string }[] = [
     names: ['finish_install_mail_connect'],
     reason: 'Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db.',
   },
+  {
+    names: ['list_oidc_login_providers', 'start_oidc_sign_in', 'finish_oidc_sign_in'],
+    reason: 'Company OpenID Connect browser sign-in. A token cannot complete a person\'s login.',
+  },
 ]
 
 const GUI_BEGIN = '<!-- gui-only:begin -->'
