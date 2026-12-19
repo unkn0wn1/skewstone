@@ -1,13 +1,13 @@
-// The MCP tools audit's generated sections come from the registries. A hand edit drifts; this fails until the script is re-run.
+// The MCP tools audit is generated from the registries (scripts/audit-mcp-tools.ts). These check the generated sections.
 import { describe, expect, it } from 'vitest'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { CHAT_ONLY_OPERATIONS, GUI_ONLY_OPERATIONS, OPERATIONS } from '../server/services/agent/operations'
 import { blankAudit, patchAudit } from '../scripts/audit-mcp-tools'
 
 describe('MCP tools audit', () => {
-  it('matches the registries (run npx tsx scripts/audit-mcp-tools.ts)', () => {
+  it('regenerating the audit is stable', () => {
     const doc = patchAudit(blankAudit())
-    expect(patchAudit(doc), 'generated MCP tools audit is stale').toBe(doc)
+    expect(patchAudit(doc), 'regenerating the audit changed it').toBe(doc)
   })
 
   it('counts the four registries', () => {
