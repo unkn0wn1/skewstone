@@ -9,7 +9,7 @@ Let an AI assistant read this site and change it, safely. It can fix a phone num
 
 ## The short version
 
-1. The AI connects with a **token** made for a person (you, or an admin on your behalf, under Your account or Settings, Users). The token acts **as its owner**, with exactly the owner's access: whatever the owner can see and edit, the AI can draft and publish. No more, and (unless you add a deny rule) no less.
+1. The AI connects as a person. ChatGPT, claude.ai, Grok and Cursor can use **OAuth**: the person signs in on this builder and allows the app. Developer tools and scripts still use a **bearer token** made for a person (you, or an admin on your behalf, under Your account or Settings, Users). Either credential acts **as that person**, with exactly their access: whatever they can see and edit, the AI can draft and publish. No more, and (unless you add a deny rule) no less. The public steps are [Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html).
 2. Every edit it makes is saved as a **draft inside a change**. The live site does not move.
 3. It asks for a **preview**: exactly what differs.
 4. It then **publishes**. There is no approver, no review queue and no "ask a person" outcome. The API enforces access and nothing else.
@@ -28,7 +28,7 @@ It is off by default. The routes answer 404 until you set:
 | `SITEBUILDER_AGENT_ACCESS=bypass` | Make the app's own Cloudflare Access check skip `/agent/`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` and `/oauth/`. Only needed if the builder is behind Access. See below. |
 | `SITEBUILDER_AGENT_ALLOWED_ORIGINS` | Optional comma list. If set, a browser request from any other origin is refused. Servers and command-line tools send no origin and are not affected. |
 
-The agent door never uses cookies and never accepts a browser login. Only a bearer token works. The OAuth consent page is a normal builder page and uses the session cookie.
+The agent door never uses cookies and never accepts a browser login. It accepts a bearer token (`sbt_`) or an OAuth access token (`sbo_`). The OAuth consent page is a normal builder page and uses the session cookie.
 
 ### Cloudflare Access
 
@@ -143,7 +143,9 @@ Each tool declares its action, so "take this link down" is `remove_link` even wh
 
 ## Connect a client
 
-The MCP address is `https://<host>/agent/mcp` and the token goes in an `Authorization: Bearer sbt_...` header. The address to give a connector for one named site is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`). With one site, `/agent/mcp` is that site. With several sites, `/agent/mcp` is that site only for a token limited to exactly one site. A token for several sites, or for every site the person can open, gets `410` and the message names `/agent/s/<slug>/mcp`. A call with no token gets the same `410`. The setup line in the builder already has the right address for the site you are on.
+OAuth is built. ChatGPT, claude.ai, Grok and Cursor paste the MCP address, then the person signs in on this builder. The steps for each app are in the public guide: [Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html). Cursor was tried end to end on 19 December 2026. ChatGPT, claude.ai and Grok have not been tried against a real install yet.
+
+The MCP address is `https://<host>/agent/mcp`. A bearer token goes in an `Authorization: Bearer sbt_...` header. An OAuth connection sends its own access token. The address to give a connector for one named site is `https://<host>/agent/s/<slug>/mcp` (REST: `/agent/s/<slug>/v1`). With one site, `/agent/mcp` is that site. With several sites, `/agent/mcp` is that site only for a token limited to exactly one site. A token for several sites, or for every site the person can open, gets `410` and the message names `/agent/s/<slug>/mcp`. A call with no token gets the same `410`. The setup line in the builder already has the right address for the site you are on.
 
 **Claude Code**
 
@@ -165,7 +167,7 @@ claude mcp add --transport http sitebuilder-local http://localhost:3000/agent/mc
 { "mcpServers": { "sitebuilder": { "url": "https://builder.example.org/agent/mcp", "headers": { "Authorization": "Bearer sbt_..." } } } }
 ```
 
-**claude.ai, ChatGPT and Grok.** Settings › Agents shows the address, a switch for this site, and the connected apps. Paste the site's MCP address. With one site that is `https://<builder>/agent/mcp`. With several sites use `https://<builder>/agent/s/<slug>/mcp`. The app sends the person to this builder to sign in (including two-factor) and to allow the connection. The consent page shows the name the app chose for itself and the real redirect host. Access is read only, or read and edit. There is no separate publish switch: publishing follows the person's role on that site. The connection lasts 30 days. Bearer tokens (`sbt_`) stay for clients that can send a header. OAuth is off until `SITEBUILDER_AGENT_GATEWAY=1` and `SITEBUILDER_ORIGIN` are both set. A 401 from a site address carries `WWW-Authenticate` with `resource_metadata`. A multi-site `/agent/mcp` with no single-site credential is still 410 and has no challenge.
+**claude.ai, ChatGPT, Grok and Cursor (OAuth).** Settings › Agents shows the address, a switch for this site, and the connected apps. Paste the site's MCP address. With one site that is `https://<builder>/agent/mcp`. With several sites use `https://<builder>/agent/s/<slug>/mcp`. The app sends the person to this builder to sign in (including two-factor) and to allow the connection. The consent page shows the name the app chose for itself and the real redirect host. Access is read only, or read and edit. There is no separate publish switch: publishing follows the person's role on that site. One connection covers every site the person can open. The address picks the site a call talks to. The connection lasts 30 days. Bearer tokens (`sbt_`) stay for clients that can send a header. OAuth is off until `SITEBUILDER_AGENT_GATEWAY=1` and `SITEBUILDER_ORIGIN` are both set. A 401 from a site address carries `WWW-Authenticate` with `resource_metadata`. A multi-site `/agent/mcp` with no single-site credential is still 410 and has no challenge. The public steps, including the vendor help for each app, are [Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html).
 
 **MCP Inspector** (to read exactly what an AI sees): `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter the URL and the header.
 
@@ -340,8 +342,9 @@ Some clients cut text shorter than this. Claude Code keeps `TOOL_DESCRIPTION_MAX
 | --- | --- |
 | `404 not_found` on `/agent/...` | The gateway is off. Set `SITEBUILDER_AGENT_GATEWAY=1`. |
 | An Access sign-in page or `403 Sign in through Cloudflare Access first` | Access is blocking `/agent/`. See [Cloudflare Access](#cloudflare-access). |
-| `401 unauthenticated` | Token missing, wrong, expired or revoked, or its owner is deactivated. |
-| `403 agent_paused` | The token was paused (by an admin, or after 3 blocked attempts) or all agents are paused. |
+| `401 unauthenticated` | Token missing, wrong, expired or revoked, or its owner is deactivated. An OAuth app that has not signed in yet gets this, with `WWW-Authenticate` pointing at the metadata. |
+| `403 agent_paused` | The token was paused (by an admin, or after 3 blocked attempts) or all agents are paused. App connections switched off for this site use the same pause shape. Refresh then returns `temporarily_unavailable`. |
+| A Cloudflare challenge page on `/agent/`, `/oauth/` or `/.well-known/` | A bot check is blocking the app. See [how-to/cloudflare.md](how-to/cloudflare.md). |
 | `403 forbidden` | The token is read-only, the call came from an address not on its list, the token's owner has no access to this site, or the token is limited to other sites. That last message says the owner can add the site in Settings → Agents, or mint a token for it. |
 | `403 rule_denied` | A deny rule forbids it. See the message. |
 | `invalid_state` on `publish_change` | The change was already published, discarded or undone. |
@@ -364,4 +367,4 @@ Against a demo site first, with a `drafts` token:
 
 ## What is not built yet
 
-A click-through of ChatGPT, claude.ai and Grok against a real origin. The protocol is in place. The guide for those three screens waits until that pass, because Grok's redirect host is not in xAI's docs. Company single sign-on is a separate, later piece.
+A click-through of ChatGPT, claude.ai and Grok against a real origin. Cursor was tried on 19 December 2026. The protocol and the public guide are in place. Company single sign-on is a separate, later piece.
