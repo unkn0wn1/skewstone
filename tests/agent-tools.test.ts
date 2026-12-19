@@ -208,6 +208,15 @@ describe('sections, details, pages, menus and banner', () => {
     expect(await code(() => call(w, 'add_component', { path: '/events', type: 'NoSuchType', props: {}, reason: REASON }))).toBe('validation_failed')
   })
 
+  it('sets a page date and tags, and reads them back from the draft', async () => {
+    const w = await world()
+    const saved = call(w, 'set_page_details', { path: '/events', date: '2026-12-19', tags: ['Winter', 'open-day'], hide_from_lists: true, reason: REASON })
+    expect(saved.result.listing).toEqual({ date: '2026-12-19', tags: ['winter', 'open-day'], hideFromLists: true })
+    expect(call(w, 'get_page', { path: '/events' }).page.listing).toEqual(saved.result.listing)
+    expect(await code(() => call(w, 'set_page_details', { path: '/events', date: '2026-02-31', reason: REASON }))).toBe('validation_failed')
+    expect(await code(() => call(w, 'set_page_details', { path: '/events', tags: ['winter', 'winter'], reason: REASON }))).toBe('validation_failed')
+  })
+
   it('keeps a one-page title, and names the scope once a change covers more than one page or part', async () => {
     const w = await world()
     const first = call(w, 'set_page_details', { path: '/events', seo_description: 'Winter events.', reason: REASON })

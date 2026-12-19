@@ -52,6 +52,7 @@ function pageDoc(kit: SiteKit, registry: ReturnType<typeof createDefaultRegistry
     schemaVersion: 1,
     title: page.title,
     seo: { title: null, description: page.seo.description, image: null, canonical: null, noindex: false },
+    listing: { date: null, tags: [], hideFromLists: false },
     blocks: sections.map((section, index) => {
       const def = registry.get(section.type)
       return { id: `b_${String(index + 1).padStart(8, '0')}`, type: section.type, v: def?.version ?? 1, props: section.props }

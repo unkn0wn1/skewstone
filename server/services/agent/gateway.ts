@@ -406,6 +406,7 @@ export function getPageFor(ctx: ServiceCtx, input: In<typeof S.getPageInput>) {
       has_unpublished_changes: !!page.publishedVersionId && page.draftVersionId !== page.publishedVersionId,
       draft_revision: revision,
       seo: doc.seo,
+      listing: doc.listing,
       allowed_section_types: template.rules?.allowedBlocks ?? null,
     },
     sections: agentSections(doc.blocks).map((section) => sectionView(ctx, section, paths)),
@@ -913,6 +914,9 @@ export function pageDetailOps(
     noindex?: boolean
     image?: string | null
     canonical?: string | null
+    date?: string | null
+    tags?: string[]
+    hideFromLists?: boolean
   },
 ): Op[] {
   if (typeof input.image === 'string') {
@@ -944,6 +948,14 @@ export function pageDetailOps(
       ...(input.canonical !== undefined ? { canonical: input.canonical } : {}),
     })
   }
+  if (input.date !== undefined || input.tags !== undefined || input.hideFromLists !== undefined) {
+    ops.push({
+      op: 'set_listing',
+      ...(input.date !== undefined ? { date: input.date } : {}),
+      ...(input.tags !== undefined ? { tags: input.tags } : {}),
+      ...(input.hideFromLists !== undefined ? { hideFromLists: input.hideFromLists } : {}),
+    })
+  }
   if (!ops.length) throw new AppError('validation_failed', 'Give at least one thing to change.')
   return ops
 }
@@ -952,7 +964,7 @@ export function setPageDetails(ctx: ServiceCtx, agent: SignedInAgent, input: In<
   const page = resolvePage(ctx, { page_id: input.pageId, path: input.path })
   const ops = pageDetailOps(ctx, input)
   const done = runInChange(ctx, agent, { changeId: input.changeId, title: `Change details of ${page.title}`, reason: input.reason }, (h) => h.editPage(page.id, 'edit_page_details', ops))
-  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, title: done.result.doc.title, path: done.result.meta.path, seo: done.result.doc.seo } }
+  return { ...editView(ctx, agent, done.change), result: { page_id: page.id, title: done.result.doc.title, path: done.result.meta.path, seo: done.result.doc.seo, listing: done.result.doc.listing } }
 }
 
 export function createPageFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.createPageInput>) {

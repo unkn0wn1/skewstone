@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { applyOps, OpError, touchesConflict, type DraftState } from '../shared/ops'
-import { emptyPageDoc } from '../shared/page'
+import { emptyPageDoc, migratePageDoc } from '../shared/page'
 import { auditEvents } from '../server/db/schema'
 import { AppError } from '../server/services/errors'
 import { applyPageOps, createPage, getPage, undoOp } from '../server/services/pages'
@@ -27,6 +27,7 @@ describe('operations', () => {
       { op: 'remove_block' as const, blockId: b1!.id },
       { op: 'set_meta' as const, title: 'New', slug: 'new' },
       { op: 'set_seo' as const, description: 'Desc', noindex: true },
+      { op: 'set_listing' as const, date: '2026-12-19', tags: ['Winter', 'open-day'], hideFromLists: true },
     ]
     let state = a.state
     for (const step of steps) {
@@ -44,6 +45,24 @@ describe('operations', () => {
     expect(touchesConflict(['block:b_1.heading'], ['block:b_1.*'])).toEqual(['block:b_1.*'])
     expect(touchesConflict(['order:b_1'], ['order:b_1'])).toEqual([])
     expect(touchesConflict(['block:b_2.x'], ['block:b_1.*'])).toEqual([])
+  })
+
+  it('stores a date and tags on the draft, and an old page without them still reads', () => {
+    const start: DraftState = { doc: emptyPageDoc('Page'), meta: { slug: 'page', parentId: null } }
+    expect(start.doc.listing).toEqual({ date: null, tags: [], hideFromLists: false })
+    const listed = applyOps(start, [{ op: 'set_listing', date: '2026-12-19', tags: ['winter'], hideFromLists: true }], ctx)
+    expect(listed.state.doc.listing).toEqual({ date: '2026-12-19', tags: ['winter'], hideFromLists: true })
+    expect(listed.applied[0]!.touches).toEqual(['listing.date', 'listing.tags', 'listing.hideFromLists'])
+    const old = migratePageDoc({ schemaVersion: 1, title: 'Old', seo: {}, blocks: [] }, registry)
+    expect(old.listing).toEqual({ date: null, tags: [], hideFromLists: false })
+    expect(migratePageDoc({ schemaVersion: 1, title: 'Old', seo: {}, listing: { date: null, tags: ['Winter'], hideFromLists: false }, blocks: [] }, registry).listing.tags).toEqual(['winter'])
+    expect(() => migratePageDoc({ schemaVersion: 1, title: 'Old', seo: {}, listing: { date: '2026-02-31', tags: [], hideFromLists: false }, blocks: [] }, registry)).toThrow(/real day/)
+
+    const s = setup()
+    const { page } = createPage(s.ctx, s.editor, { title: 'News post', template: 'standard' })
+    applyPageOps(s.ctx, s.editor, page.id, 0, [{ op: 'set_listing', date: '2026-12-19', tags: ['Winter'], hideFromLists: true }])
+    expect(getPage(s.ctx, page.id).doc.listing).toEqual({ date: '2026-12-19', tags: ['winter'], hideFromLists: true })
+    expect(() => applyPageOps(s.ctx, s.editor, page.id, getPage(s.ctx, page.id).revision, [{ op: 'set_listing', tags: ['winter', 'winter'] }])).toThrow(/twice/)
   })
 
   it('rejects ops on missing sections with a clear message', () => {

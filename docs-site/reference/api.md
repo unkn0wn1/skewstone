@@ -41,7 +41,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** o
 | `POST` | `/edits/add-component` | Add a section to a page. |
 | `POST` | `/edits/remove-component` | Remove one section from a page. |
 | `POST` | `/edits/move-component` | Move a section up or down a page. |
-| `POST` | `/edits/page-details` | Change a page's title, address, parent, or search settings. |
+| `POST` | `/edits/page-details` | Change a page's title, address, parent, search settings, date or tags. |
 | `POST` | `/edits/create-page` | Create a new page as a draft. |
 | `POST` | `/edits/create-pages` | Build several new pages (and menu entries) as one draft change. |
 | `POST` | `/edits/menu/remove-item` | Remove an item from a menu. |

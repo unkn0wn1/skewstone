@@ -1,0 +1,1 @@
+- **Page date, tags and hide from lists.** A page can carry a date, up to eight tags, and a choice to stay out of folder lists. The page tab also sets the social image.

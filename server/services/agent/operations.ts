@@ -901,9 +901,9 @@ export const OPERATIONS: Operation[] = [
     runChat: Chat.chatSetPageDetails,
     run: (ctx, agent, input) => G.setPageDetails(ctx, agent, input),
     doc: {
-      summary: 'Change a page\'s title, address, parent, or search settings.',
-      what: 'Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, and whether search engines may list the page.',
-      useWhen: ['The title or search description needs updating.', 'A page address must change (a redirect is added on publish).', 'The page should sit under another page, or move to the top level.', 'The social image or canonical URL should change.'],
+      summary: 'Change a page\'s title, address, parent, search settings, date or tags.',
+      what: 'Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, whether search engines may list the page, the page date, the tags, and whether folder lists hide the page.',
+      useWhen: ['The title or search description needs updating.', 'A page address must change (a redirect is added on publish).', 'The page should sit under another page, or move to the top level.', 'The social image or canonical URL should change.', 'A page list should sort or filter this page by date or tag, or leave it out of folder lists.'],
       dontUseWhen: ['Changing the words inside the page: edit_text.'],
       before: ['Changing an address breaks links by hand-typed address elsewhere; run find_links first.', 'list_pages for a parent id. list_media for a social image.'],
       effect: DRAFT_EFFECT('Changes the details.'),

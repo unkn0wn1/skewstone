@@ -7,6 +7,8 @@ import { eachBlock } from '#shared/blocks/walk'
 import CssEditor from '../css/CssEditor.vue'
 import ColumnsInspector from './ColumnsInspector.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
+import MediaPickerModal from '../media/MediaPickerModal.vue'
+import type { MediaItem } from '../../utils/media'
 
 const props = withDefaults(defineProps<{ editor: PageEditor; issues?: FieldIssue[] }>(), { issues: () => [] })
 
@@ -29,6 +31,26 @@ const tabs: { id: InspectorTab; label: string }[] = [
 ]
 
 const { versions, versionError, versionName, savingVersion, loadVersions, saveVersion, restore } = usePageVersions(() => props.editor)
+
+const showSocial = ref(false)
+const tagsText = ref('')
+watch(
+  () => props.editor.doc.listing?.tags.join(', ') ?? '',
+  (value) => {
+    tagsText.value = value
+  },
+  { immediate: true },
+)
+
+function commitTags() {
+  const tags = tagsText.value.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean)
+  props.editor.setListing({ tags })
+}
+
+function onSocial(item: MediaItem) {
+  showSocial.value = false
+  props.editor.setSeo({ image: item.id })
+}
 
 const kindLabel: Record<string, string> = {
   created: 'Created',
@@ -135,9 +157,40 @@ function selectedPath(): string {
         <p class="text-sm text-gray-500 dark:text-gray-400">Page type: {{ editor.templateLabel }}</p>
         <FwbInput :model-value="editor.doc.seo.title ?? ''" label="Search title" @update:model-value="editor.setSeo({ title: String($event) || null })" />
         <FwbTextarea :model-value="editor.doc.seo.description ?? ''" label="Search description" @update:model-value="editor.setSeo({ description: String($event) || null })" />
+        <div>
+          <p class="mb-1 text-sm font-medium text-gray-900 dark:text-gray-100">Social image</p>
+          <p class="mb-2 text-sm text-gray-500 dark:text-gray-400">{{ editor.doc.seo.image ? 'An image is set.' : 'No image yet. Shares use the site default.' }}</p>
+          <div class="flex flex-wrap gap-2">
+            <FwbButton color="light" size="sm" type="button" @click="showSocial = true">{{ editor.doc.seo.image ? 'Change image' : 'Choose image' }}</FwbButton>
+            <FwbButton v-if="editor.doc.seo.image" color="light" size="sm" type="button" @click="editor.setSeo({ image: null })">Remove</FwbButton>
+          </div>
+        </div>
         <label class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
           <input type="checkbox" :checked="editor.doc.seo.noindex" @change="editor.setSeo({ noindex: ($event.target as HTMLInputElement).checked })">
           Hide from search engines
+        </label>
+        <label class="flex flex-col gap-1 text-sm text-gray-800 dark:text-gray-200">
+          Date
+          <input
+            type="date"
+            class="rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+            :value="editor.doc.listing?.date ?? ''"
+            @change="editor.setListing({ date: ($event.target as HTMLInputElement).value || null })"
+          >
+        </label>
+        <label class="flex flex-col gap-1 text-sm text-gray-800 dark:text-gray-200">
+          Tags
+          <input
+            v-model="tagsText"
+            type="text"
+            class="rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+            placeholder="news, open-day"
+            @change="commitTags"
+          >
+        </label>
+        <label class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
+          <input type="checkbox" :checked="editor.doc.listing?.hideFromLists ?? false" @change="editor.setListing({ hideFromLists: ($event.target as HTMLInputElement).checked })">
+          Hide from lists
         </label>
       </div>
 
@@ -160,5 +213,6 @@ function selectedPath(): string {
         </ol>
       </div>
     </div>
+    <MediaPickerModal v-if="showSocial" :selected-id="editor.doc.seo.image" @close="showSocial = false" @pick="onSocial" />
   </aside>
 </template>
