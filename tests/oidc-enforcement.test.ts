@@ -9,7 +9,7 @@ import { createUser, requestPasswordReset } from '../server/services/auth'
 import type { ActingAs } from '../server/services/context'
 import { setOidcDiscoveryDeps } from '../server/services/oidc/discovery'
 import { REQUIRED_SSO_INVITE, REQUIRED_SSO_LOGIN, invitePasswordAllowed, refuseInvitePassword, refusePasswordLogin } from '../server/services/oidc/required'
-import { findPerson } from '../server/services/sign-in'
+import { findPerson, passwordSignIn } from '../server/services/sign-in'
 import { setup } from './helpers'
 
 const KEY = randomBytes(32).toString('base64')
@@ -201,6 +201,11 @@ describe('oidc enforcement', () => {
     expect(() => refusePasswordLogin(s.ctx, 'nobody@example.org')).toThrow(REQUIRED_SSO_LOGIN)
     expect(() => refusePasswordLogin(s.ctx, 'spencer@example.org')).not.toThrow()
     expect(findPerson(s.ctx, 'spencer@example.org', 'a-long-test-password')?.id).toBe(s.admin.id)
+    expect(passwordSignIn(s.ctx, 'spencer@example.org', 'a-long-test-password')?.id).toBe(s.admin.id)
+    // A wrong operator password reads the same as a non-operator, so the reply does not reveal operators.
+    expect(() => passwordSignIn(s.ctx, 'spencer@example.org', 'wrong-password-here')).toThrow(REQUIRED_SSO_LOGIN)
+    expect(() => passwordSignIn(s.ctx, 'pat@example.org', 'wrong-password-here')).toThrow(REQUIRED_SSO_LOGIN)
+    expect(() => passwordSignIn(s.ctx, 'nobody@example.org', 'wrong-password-here')).toThrow(REQUIRED_SSO_LOGIN)
 
     const before = s.ctx.db.select().from(jobs).where(eq(jobs.kind, 'send_email')).all()
     requestPasswordReset(s.ctx, 'pat@example.org')

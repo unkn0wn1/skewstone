@@ -51,6 +51,10 @@ function auditRefusal(ctx: ServiceCtx, action: string, email: string): void {
   })
 }
 
+export function inRequiredDomain(ctx: ServiceCtx, email: string): boolean {
+  return domainRequired(readRequiredDomains(ctx), email)
+}
+
 /** Operators keep a password path. Everyone else in a required domain cannot use a password. */
 export function passwordAllowedForEmail(ctx: ServiceCtx, email: string): boolean {
   if (!domainRequired(readRequiredDomains(ctx), email)) return true

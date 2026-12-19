@@ -13,7 +13,7 @@ import { checkInstallLogin } from './multisite/install-sessions'
 import { principalOnSite } from './multisite/principal'
 import { useMultisite } from './multisite/state'
 import { checkLogin } from './auth'
-import { refusePasswordLogin } from './oidc/required'
+import { inRequiredDomain, REQUIRED_SSO_LOGIN, refusePasswordLogin } from './oidc/required'
 import { SESSION_COOKIE, secureCookies } from '../utils/api'
 
 export interface SignedInPerson {
@@ -31,9 +31,12 @@ export function personName(ctx: ServiceCtx, id: string): string {
   return row.name
 }
 
+/** In a required-SSO domain every failure reads the same, so the reply does not show which addresses are operators. */
 export function passwordSignIn(ctx: ServiceCtx, email: string, password: string): SignedInPerson | null {
+  const person = findPerson(ctx, email, password)
   refusePasswordLogin(ctx, email)
-  return findPerson(ctx, email, password)
+  if (!person && inRequiredDomain(ctx, email)) throw new AppError('unauthenticated', REQUIRED_SSO_LOGIN)
+  return person
 }
 
 export function findPerson(ctx: ServiceCtx, email: string, password: string): SignedInPerson | null {
