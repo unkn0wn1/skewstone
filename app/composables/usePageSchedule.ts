@@ -6,7 +6,7 @@ import { api, ApiError } from '../utils/api'
 export interface PageScheduleRow {
   schedule_id: string
   kind: string
-  page_id: string
+  page_id: string | null
   at: string
   at_utc: string
   timezone: string
