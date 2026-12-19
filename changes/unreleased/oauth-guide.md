@@ -1,0 +1,1 @@
+- **Guide: connect an AI app.** The connect guide now walks through OAuth: copy the MCP address from Settings › Agents, sign in, and allow the app. Cursor was tried against a real install. ChatGPT, claude.ai and Grok follow each vendor's current help and are marked as not yet tested with Skewstone.
