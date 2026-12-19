@@ -27,6 +27,16 @@ describe('search index', () => {
     expect(tokenize('  ')).toEqual([])
   })
 
+  it('finds dogs when the visitor types dog', () => {
+    const index = {
+      v: 1 as const,
+      pages: [{ path: '/dogs', title: 'Dogs', description: '', text: '' }],
+    }
+    expect(rankSearch(index, 'dog').map((hit) => hit.path)).toEqual(['/dogs'])
+    expect(rankSearch(index, 'dgo')).toEqual([])
+    expect(rankSearch(index, 'puppy')).toEqual([])
+  })
+
   it('ranks a title above a description and returns nothing for an empty query or an unknown index', () => {
     const index = {
       v: 1 as const,

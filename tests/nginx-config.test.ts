@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { PERMISSIONS_POLICY } from '../server/services/multisite/edge'
+import { PERMISSIONS_POLICY, renderPublicSiteConf } from '../server/services/multisite/edge'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const templatePath = join(root, 'deploy/nginx.conf.template')
@@ -81,24 +81,29 @@ describe('nginx config', () => {
   })
 
   it('gives embed.js, header.js, hero.js and thermometer.js a short shell cache and no page CSP', () => {
-    const block = (path: string) => {
+    const generated = renderPublicSiteConf({ current: '/var/lib/sitebuilder/site/current', media: '/var/lib/sitebuilder/media' })
+    const block = (source: string, path: string) => {
       const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const matches = [...full.matchAll(new RegExp(`location = ${escaped} \\{([^}]*)\\}`, 'g'))]
+      const matches = [...source.matchAll(new RegExp(`location = ${escaped} \\{([^}]*)\\}`, 'g'))]
       expect(matches, `location = ${path}`).toHaveLength(1)
       return matches[0]![1]!
     }
-    for (const path of ['/embed.js', '/header.js', '/hero.js', '/thermometer.js', '/glass.js', '/glass-engine.js', '/glass.css']) {
-      const body = block(path)
-      expect(body).toContain('add_header Cache-Tag $cache_tags always;')
-      expect(body).toContain('add_header Cache-Control "public, max-age=300, s-maxage=3600" always;')
-      expect(body).not.toContain('immutable')
-      expect(body).not.toContain('Content-Security-Policy')
-      expect(body).not.toContain('$edge_cache_control')
+    const shell = ['/embed.js', '/header.js', '/hero.js', '/thermometer.js', '/glass.js', '/glass-engine.js', '/glass.css', '/search.js', '/search/index.json']
+    for (const source of [full, publicSite, generated]) {
+      for (const path of shell) {
+        const body = block(source, path)
+        expect(body).toContain('add_header Cache-Tag $cache_tags always;')
+        expect(body).toContain('add_header Cache-Control "public, max-age=300, s-maxage=3600" always;')
+        expect(body).not.toContain('immutable')
+        expect(body).not.toContain('Content-Security-Policy')
+        expect(body).not.toContain('$edge_cache_control')
+      }
+      expect(block(source, '/search/index.json')).toContain('default_type application/json;')
+      const analytics = block(source, '/analytics.js')
+      expect(analytics).toContain('add_header Cache-Tag $cache_tags always;')
+      expect(analytics).toContain('add_header Cache-Control "public, max-age=0, s-maxage=3600" always;')
+      expect(analytics).not.toContain('Content-Security-Policy')
     }
-    const analytics = block('/analytics.js')
-    expect(analytics).toContain('add_header Cache-Tag $cache_tags always;')
-    expect(analytics).toContain('add_header Cache-Control "public, max-age=0, s-maxage=3600" always;')
-    expect(analytics).not.toContain('Content-Security-Policy')
   })
 
   it('takes every Cache-Tag from the release map, so the tags carry the site prefix the purge uses', () => {
@@ -140,7 +145,7 @@ describe('nginx config', () => {
       }
       throw new Error(`unclosed ${marker}`)
     }
-    const scripts = ['location = /embed.js {', 'location = /header.js {', 'location = /hero.js {', 'location = /thermometer.js {', 'location = /glass.js {', 'location = /glass-engine.js {', 'location = /glass.css {', 'location = /analytics.js {']
+    const scripts = ['location = /embed.js {', 'location = /header.js {', 'location = /search.js {', 'location = /search/index.json {', 'location = /hero.js {', 'location = /thermometer.js {', 'location = /glass.js {', 'location = /glass-engine.js {', 'location = /glass.css {', 'location = /analytics.js {']
     const media = ['location ~* ^/media/(.+\\.svg)$ {', 'location ~* ^/media/(.+\\.(?:pdf|docx|xlsx|pptx|odt|csv|txt))$ {', 'location /media/ {']
     for (const marker of [...scripts, ...media]) {
       const body = locationBody(marker)

@@ -104,6 +104,25 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), idle-detection=(), xr-spatial-tracking=()" always;
   }
 
+  location = /search.js {
+    add_header Cache-Tag $cache_tags always;
+    add_header Cache-Control "public, max-age=300, s-maxage=3600" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security $strict_transport_security always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), idle-detection=(), xr-spatial-tracking=()" always;
+  }
+
+  location = /search/index.json {
+    default_type application/json;
+    add_header Cache-Tag $cache_tags always;
+    add_header Cache-Control "public, max-age=300, s-maxage=3600" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security $strict_transport_security always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), idle-detection=(), xr-spatial-tracking=()" always;
+  }
+
   location = /hero.js {
     add_header Cache-Tag $cache_tags always;
     add_header Cache-Control "public, max-age=300, s-maxage=3600" always;

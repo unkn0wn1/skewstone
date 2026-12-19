@@ -61,7 +61,7 @@ onMounted(load)
         </div>
         <div class="mb-4">
           <FwbToggle v-model="siteSearch" label="Let visitors search this site" />
-          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">The index is rewritten whenever you publish. It lists published pages only. Add a Search section to a page and publish it. Turning this on does not create that page. A word and its plural are not the same search.</p>
+          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">The index is rewritten whenever you publish. It lists published pages only. Add a Search section to a page and publish it. Turning this on does not create that page. It finds words that contain what the visitor typed. It does not understand spelling mistakes or synonyms.</p>
           <p v-if="searchNotice" class="mt-2 text-sm text-gray-700 dark:text-gray-300">{{ searchNotice }}</p>
         </div>
         <div class="mb-6">

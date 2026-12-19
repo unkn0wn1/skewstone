@@ -49,7 +49,7 @@ Pagefind (npm `pagefind`) is a Rust binary with a Node API. The image could run 
 - `JS_STATIC_MAX_BYTES` is 0 (`shared/budgets.ts`). A script on every page breaks the published-site budgets. Pagefind's UI on every page would do that. Our script is on the results page only. The header control is a normal form and needs no script.
 - No new native dependency, no architecture matrix, no change to `deploy/Dockerfile`.
 
-The index is not an inverted index. The browser lowercases, splits on letters and numbers (the same idea as `wordList` in `shared/agent/content.ts`), and scores a few hundred records. Title matches weigh more than description, description more than body. No stemming. "dog" does not find "dogs". That is acceptable for v1 and is named in Risks.
+The index is not an inverted index. The browser lowercases, splits on letters and numbers (the same idea as `wordList` in `shared/agent/content.ts`), and scores a few hundred records. Title matches weigh more than description, description more than body. A match is the typed word inside the page text, so "dog" finds "dogs". It does not understand spelling mistakes or synonyms.
 
 ## Scope
 
@@ -347,7 +347,7 @@ No new Lighthouse URL.
 - **Stale Cloudflare index.** Forgetting the `search` purge tag means visitors see old hits for up to `s-maxage`. The publish test has to assert the tag, not only the file.
 - **Hard-link leftovers.** `hardLinkCopy` keeps the previous index when a later release turns search off. Unlink must be explicit, including `search.js`.
 - **Size cliff.** At the cap, publish fails closed. A large site cannot turn search on until someone excludes pages or the cap is raised. That is preferable to a silent partial index.
-- **No stemming.** Visitors will miss obvious plurals. Document it in the SEO screen help text in one sentence. Do not hide it.
+- **Substring match.** "dog" finds "dogs", because the ranker looks for the typed word inside the page text. "dogs" does not find a page that only says "dog". Spelling mistakes and synonyms do not match. The SEO screen help text says so.
 - **Custom HTML pages are invisible to search.** Deliberate. The help text on the section can say structured sections are what search reads.
 - **`search.js` is not content-hashed.** A bugfix in the script needs a publish or rebuild to reach `current`, then the `search` or `shell` purge. Same trade-off as `header.js`.
 - **Ranking quality.** Title-weighted term overlap will surface odd hits. Acceptable for v1. Do not add a second ranking library.
