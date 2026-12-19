@@ -5,16 +5,18 @@
 #   [--dir /srv/skewstone]  install folder (data, media, site, backups, .env)
 #   [--tls internal]        Caddy signs the certificates (a private name, such as .test)
 #   [--no-up]               prepare the folder and .env only
+#   [--build]               build the image from this checkout instead of pulling GHCR
 # When .env already exists, --site, --builder and --email can be omitted. They are read from that file.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIR=/srv/skewstone SITE="" BUILDER="" EMAIL="" UP=1 TLS=""
+DIR=/srv/skewstone SITE="" BUILDER="" EMAIL="" UP=1 TLS="" BUILD=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) DIR="$2"; shift 2 ;;
     --site) SITE="$2"; shift 2 ;;
     --builder) BUILDER="$2"; shift 2 ;;
     --email) EMAIL="$2"; shift 2 ;;
+    --build) BUILD=1; shift ;;
     --tls)
       if [ "${2:-}" != internal ]; then
         echo "Unknown --tls value: ${2:-<missing>} (the only value is internal)" >&2
@@ -39,7 +41,7 @@ if [ -z "$SITE" ]; then SITE=$(env_value PUBLIC_HOST "$ENV"); fi
 if [ -z "$BUILDER" ]; then BUILDER=$(env_value BUILDER_HOST "$ENV"); fi
 if [ -z "$EMAIL" ]; then EMAIL=$(env_value SEED_ADMIN_EMAIL "$ENV"); fi
 if [ -z "$SITE" ] || [ -z "$BUILDER" ] || [ -z "$EMAIL" ]; then
-  echo "Usage: sudo $0 --site example.org --builder builder.example.org --email you@example.org [--dir /srv/skewstone] [--tls internal]" >&2
+  echo "Usage: sudo $0 --site example.org --builder builder.example.org --email you@example.org [--dir /srv/skewstone] [--tls internal] [--build]" >&2
   exit 2
 fi
 command -v docker >/dev/null || { echo "Install Docker first: https://docs.docker.com/engine/install/" >&2; exit 1; }
@@ -102,13 +104,34 @@ else
 fi
 [ "$UP" = 1 ] || exit 0
 
-# The image has no .git directory. The commit is what makes an upgrade re-render when package.json did not change.
-if COMMIT=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null); then
-  export SITEBUILDER_BUILD_COMMIT="$COMMIT"
+# Image tags match package.json (0.3.1), not the git tag (v0.3.1).
+if [ -z "${SITEBUILDER_IMAGE:-}" ]; then
+  VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
+  if [ "$BUILD" = 1 ]; then
+    export SITEBUILDER_IMAGE=sitebuilder:local
+  else
+    export SITEBUILDER_IMAGE="ghcr.io/unkn0wn1/skewstone:${VERSION}"
+  fi
 fi
 
 COMPOSE=(docker compose --env-file "$ENV" -f "$ROOT/deploy/docker-compose.yml" --profile https)
-"${COMPOSE[@]}" up -d --build
+if [ "$BUILD" = 0 ] && ! "${COMPOSE[@]}" pull builder; then
+  # A checkout of main can be ahead of the last published image, or the package may not be public yet.
+  echo "Could not pull $SITEBUILDER_IMAGE. Building it from this checkout instead (needs about 3 GB of memory or swap)." >&2
+  BUILD=1
+  export SITEBUILDER_IMAGE=sitebuilder:local
+fi
+if [ "$BUILD" = 1 ]; then
+  # The image has no .git directory. The commit is what makes an upgrade re-render when package.json did not change.
+  if COMMIT=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null); then
+    export SITEBUILDER_BUILD_COMMIT="$COMMIT"
+  fi
+  COMPOSE+=(-f "$ROOT/deploy/docker-compose.build.yml")
+  "${COMPOSE[@]}" up -d --build
+else
+  "${COMPOSE[@]}" pull
+  "${COMPOSE[@]}" up -d
+fi
 echo "Waiting for the builder..."
 for _ in $(seq 1 90); do
   "${COMPOSE[@]}" exec -T builder node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null && break

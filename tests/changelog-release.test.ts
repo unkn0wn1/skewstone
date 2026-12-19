@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { listFragments } from '../scripts/changelog-release'
+import { listFragments, pinComposeImage } from '../scripts/changelog-release'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const fragmentDir = 'changes/unreleased'
@@ -92,6 +92,21 @@ describe('changelog-release', () => {
       expect(readFileSync(changelog, 'utf8')).toBe(before)
       expect(statSync(changelog).mtimeMs).toBe(mtime)
       expect(before.includes('## v9.9.9')).toBe(false)
+    })
+  })
+
+  it('pins the Compose default image to the release version', () => {
+    withDir({}, (dir) => {
+      mkdirSync(join(dir, 'deploy'), { recursive: true })
+      writeFileSync(
+        join(dir, 'deploy/docker-compose.yml'),
+        '    image: ${SITEBUILDER_IMAGE:-ghcr.io/unkn0wn1/skewstone:0.3.1}\n',
+      )
+      expect(pinComposeImage(dir, '0.4.0')).toBe(true)
+      expect(readFileSync(join(dir, 'deploy/docker-compose.yml'), 'utf8')).toContain(
+        'ghcr.io/unkn0wn1/skewstone:0.4.0',
+      )
+      expect(pinComposeImage(dir, '0.4.0')).toBe(false)
     })
   })
 

@@ -12,7 +12,9 @@ import { pathToFileURL } from 'node:url'
 
 export const FRAGMENT_DIR = 'changes/unreleased'
 const CHANGELOG = 'CHANGELOG.md'
+const COMPOSE = 'deploy/docker-compose.yml'
 const SKIP = new Set(['README.md'])
+const COMPOSE_IMAGE = /ghcr\.io\/unkn0wn1\/skewstone:\d+\.\d+\.\d+/
 
 export function compareFragmentNames(a: string, b: string): number {
   if (a < b) return -1
@@ -86,6 +88,18 @@ export function foldChangelog(markdown: string, bodies: readonly string[], versi
   return markdown.slice(0, next) + section + markdown.slice(next)
 }
 
+/** Pin the default Compose image to this release. Image tags have no leading v. */
+export function pinComposeImage(root: string, version: string): boolean {
+  const path = join(root, COMPOSE)
+  if (!existsSync(path)) return false
+  const original = readFileSync(path, 'utf8')
+  if (!COMPOSE_IMAGE.test(original)) throw new Error(`${COMPOSE} has no ghcr.io/unkn0wn1/skewstone:X.Y.Z default`)
+  const next = original.replace(COMPOSE_IMAGE, `ghcr.io/unkn0wn1/skewstone:${version}`)
+  if (next === original) return false
+  writeFileSync(path, next)
+  return true
+}
+
 export function releaseChangelog(root: string, version: string, date: string): { files: string[]; changed: boolean } {
   const changelogPath = join(root, CHANGELOG)
   const dir = join(root, FRAGMENT_DIR)
@@ -114,9 +128,12 @@ function main(): void {
   const result = releaseChangelog(process.cwd(), version, date)
   if (!result.changed) {
     console.log(`no fragments in ${FRAGMENT_DIR}; CHANGELOG.md unchanged`)
-    return
+  } else {
+    console.log(`folded ${result.files.map((name) => `${FRAGMENT_DIR}/${name}`).join(', ')} into ${versionHeading(version, date)}`)
   }
-  console.log(`folded ${result.files.map((name) => `${FRAGMENT_DIR}/${name}`).join(', ')} into ${versionHeading(version, date)}`)
+  if (pinComposeImage(process.cwd(), version)) {
+    console.log(`pinned ${COMPOSE} to ghcr.io/unkn0wn1/skewstone:${version}`)
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

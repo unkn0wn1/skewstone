@@ -163,7 +163,7 @@ export function installInstructions(prepared: PreparedInstall): string {
     `  1. Edit ${prepared.envPath}. Optional: Cloudflare Access (SITEBUILDER_ACCESS_TEAM_DOMAIN and SITEBUILDER_ACCESS_AUD) and the zone id.`,
     '  2. Point the public hostname and the builder hostname at this server (through Cloudflare, or add --profile https below for Caddy).',
     `  3. Make the data, media, site and backup folders writable by the builder (uid 1000): sudo chown -R 1000:1000 ${prepared.dataDir} ${prepared.mediaDir} ${prepared.siteDir} ${prepared.backupDir} && sudo chmod 700 ${prepared.backupDir}`,
-    `  4. From the repo: docker compose --env-file ${prepared.envPath} -f ${relCompose} up -d --build`,
+    `  4. From the repo: docker compose --env-file ${prepared.envPath} -f ${relCompose} pull && docker compose --env-file ${prepared.envPath} -f ${relCompose} up -d`,
     '  5. Seed the first admin if this is a new site:',
     `       docker compose --env-file ${prepared.envPath} -f ${relCompose} exec -T builder node --import tsx scripts/seed.ts`,
     `  6. Restart the builder so nginx picks up the new site: docker compose --env-file ${prepared.envPath} -f ${relCompose} restart builder`,

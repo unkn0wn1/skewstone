@@ -1,0 +1,12 @@
+# Build the builder from this checkout instead of pulling GHCR.
+#   SITEBUILDER_IMAGE=sitebuilder:local docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml up -d --build
+# Needs about 3 GB of RAM, or swap. A small VPS should pull the published image instead.
+services:
+  builder:
+    image: ${SITEBUILDER_IMAGE:-sitebuilder:local}
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        SITEBUILDER_BUILD_COMMIT: ${SITEBUILDER_BUILD_COMMIT:-}
