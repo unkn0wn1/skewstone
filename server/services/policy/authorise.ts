@@ -29,8 +29,14 @@ function applyTarget(principal: Principal, rule: TargetRule): void {
 export function authorise<I>(principal: Principal, op: DefinedOperation<I>, input: I, ctx?: ServiceCtx): void {
   if (op.right.kind === 'public') return
   if (op.right.kind === 'self') throw new AppError('internal', 'The self right is not implemented yet.')
+  // operator_only first: a site admin fails system.read too, and the screen quotes this sentence.
+  for (const rule of op.right.target ?? []) {
+    if (rule.kind === 'operator_only') applyTarget(principal, rule)
+  }
   if (!can(principal.actor, op.right.action)) throw forbidden(refusal(op.right.action))
   const extra = op.escalate?.(ctx, input)
   if (extra && extra !== op.right.action && !can(principal.actor, extra)) throw forbidden(refusal(extra))
-  for (const rule of op.right.target ?? []) applyTarget(principal, rule)
+  for (const rule of op.right.target ?? []) {
+    if (rule.kind !== 'operator_only') applyTarget(principal, rule)
+  }
 }

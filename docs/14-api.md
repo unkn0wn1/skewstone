@@ -69,7 +69,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | `POST /agent/tokens/:id/regenerate` | Admin, or the token's person | New secret for the same token; the old one stops at once. The secret is in the reply once. Rotating someone else's unlimited token fixes its list to the sites it reaches now, all of which you must manage. An operator's token is not fixed: it keeps following that person |
 | `DELETE /agent/tokens/:id` | Admin, or the token's person | Revoke a token. The person can always revoke their own; an admin needs management rights on every site it reaches |
 | `GET /sites` | Signed in | The sites the person can switch to (all of them for a platform operator). Empty when this process has no site pool. The same op as MCP `list_sites` |
-| `POST /sites` | Platform operator | Create a site: `{ name, slug?, kit?, content? }`. `kit` is `riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`. `riverside` and `lumenvale` are the public-demo keys. `content` defaults to true; false applies the look only (brand, site parts and per-type defaults) and leaves out menus that would point at a page. The creator becomes its first admin. This is also the Settings, Sites screen and MCP `create_site` for an operator's token. An unknown kit is `validation_failed` and the message lists the keys. Answers `not_set_up` when this process has no site pool |
+| `POST /sites` | Platform operator | Create a site: `{ name, slug?, kit?, content? }`. `kit` is `riverside`, `lumenvale`, `haven`, `ledger`, `atelier` or `gather`. `riverside` and `lumenvale` are the public-demo keys. `content` defaults to true; false applies the look only (brand, site parts and per-type defaults) and leaves out menus that would point at a page. The creator becomes its first admin. This is also the Global, Sites screen and MCP `create_site` for an operator's token. An unknown kit is `validation_failed` and the message lists the keys. Answers `not_set_up` when this process has no site pool |
 
 On MCP, `list_sites` adds `this_token_can_use` to each site, and `get_site` puts the token's reach on `you.site_scope` (every site the owner can open, or the list with id, slug and name). The builder's own list has neither. MCP `create_site` adds `this_token_can_use`, `note` and `next_steps`: creating a site does not add it to a limited token, and the note says the owner can add it in Settings → Agents or mint a token for it. The builder's own answer has none of those.
 
@@ -191,8 +191,10 @@ Builder chat tools call `invoke(chatPrincipal(...))` after the task scope check 
 | `GET /audit` | Admin | Audit log with filters |
 | `GET /notifications` | Signed in | Your latest 50 notifications |
 | `GET /health` | Anyone | Liveness (no details) |
-| `GET /system` | Operator | Version, disk, last publish, last backup, job queue |
-| `GET /backups`, `POST /backups` | Operator or admin | List recent backup jobs and stored archives, or queue a backup now |
+| `GET /system`, `GET /install/system` | Operator | Version, disk, last backup, root domain, Cloudflare zone, and one row per site (database size, job queue, last publish). `databasePath` is the data directory |
+| `GET /install/sites` | Operator | Every site, including archived: id, slug, name, status, primary host, last publish. MCP `list_install_sites` |
+| `POST /install/sites/:id/status` | Operator | Archive or restore: `{ status: "archived" \| "active", reason }`. Files stay. MCP `set_site_status` |
+| `GET /backups`, `POST /backups` | Operator | List recent backup jobs and stored archives, or queue a backup now |
 
 ## Operations format
 

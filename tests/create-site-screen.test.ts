@@ -21,7 +21,8 @@ describe('create-site screen', () => {
   it('posts to the operator-gated sites API', () => {
     const form = readFileSync('app/components/sites/NewSiteForm.vue', 'utf8')
     expect(form).toContain('site-created-drafts')
-    expect(readFileSync('app/pages/settings/sites.vue', 'utf8')).toContain('NewSiteForm')
+    expect(readFileSync('app/pages/global/sites.vue', 'utf8')).toContain('NewSiteForm')
+    expect(readFileSync('app/pages/settings/sites.vue', 'utf8')).toContain('/global/sites')
     expect(readFileSync('server/api/v1/sites/index.post.ts', 'utf8')).toContain("'create_site'")
   })
 })

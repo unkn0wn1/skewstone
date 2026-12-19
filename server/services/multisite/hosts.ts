@@ -10,7 +10,7 @@ import type { StorageRef } from './site-paths'
 /** Names that can never be a site slug, so `<name>.<root>` never reaches a site. */
 export const RESERVED_SITE_SLUGS: ReadonlySet<string> = new Set([
   'www', 'api', 'app', 'admin', 'builder', 'install', 'operator', 'demo', 'docs', 'help', 'status', 'mail', 'smtp',
-  'cdn', 'static', 'assets', 'media', 'preview', 'agent', 'mcp', 'auth', 'login', 'sso', 'test', 's',
+  'cdn', 'static', 'assets', 'media', 'preview', 'agent', 'mcp', 'auth', 'login', 'sso', 'test', 's', 'global',
 ])
 
 export function isReservedSiteSlug(slug: string): boolean {

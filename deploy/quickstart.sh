@@ -44,8 +44,10 @@ if [ -z "$SITE" ] || [ -z "$BUILDER" ] || [ -z "$EMAIL" ]; then
 fi
 command -v docker >/dev/null || { echo "Install Docker first: https://docs.docker.com/engine/install/" >&2; exit 1; }
 
-mkdir -p "$DIR"/data "$DIR"/media/originals "$DIR"/media/renditions "$DIR"/site/releases/.bootstrap "$DIR"/backups
+mkdir -p "$DIR"/data/sites "$DIR"/data/edge "$DIR"/media/originals "$DIR"/media/renditions "$DIR"/site/releases/.bootstrap "$DIR"/backups
 # nginx mounts the site folder read-only, so the empty first release must exist before it starts.
+# nginx also mounts data/sites and data/edge. If those directories are missing, Docker creates them as root
+# and the builder (uid 1000) cannot write the first site or the public-site include.
 for f in redirects.map redirect-status.map cache-tags.map csp.map; do touch "$DIR/site/releases/.bootstrap/$f"; done
 [ -e "$DIR/site/current" ] || ln -s releases/.bootstrap "$DIR/site/current"
 # The builder runs as uid 1000 (node).
@@ -87,7 +89,7 @@ SITEBUILDER_HTTP_PORT=127.0.0.1:8080
 SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf
 SEED_ADMIN_EMAIL=$EMAIL
 $CADDY_LINE
-# Agent gateway (MCP). On by default; set SITEBUILDER_AGENT_GATEWAY=0 to turn it off.
+# Agent gateway (MCP). On by default; set SITEBUILDER_AGENT_GATEWAY=0 to turn it off. Recreate the builder after changing it.
 # SITEBUILDER_AGENT_GATEWAY=0
 # Optional: Cloudflare Access in front of the builder (recommended if you use Cloudflare).
 # SITEBUILDER_ACCESS_TEAM_DOMAIN=

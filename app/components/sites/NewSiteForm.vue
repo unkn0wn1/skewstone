@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// New site. The same create_site operation as Settings, Sites.
+// New site. The same create_site operation as Global, Sites.
 // Kit cards are read from SITE_KITS. list_site_kits is a separate change and is not used here.
 import KitPicker from './KitPicker.vue'
 

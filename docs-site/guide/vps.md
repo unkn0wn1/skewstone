@@ -13,7 +13,7 @@ This puts Skewstone on one small server with automatic HTTPS. You need no Cloudf
   - the public site, for example `example.org`
   - the builder, for example `builder.example.org`
 - Ports 80 and 443 open.
-- Public names, if you want Let's Encrypt. A private trial (a `.test` name in `/etc/hosts`) is below, and needs `--tls internal`.
+- Public names, if you want Let's Encrypt. A private trial (a `.test` name, or `site.localhost` and `builder.localhost`, in `/etc/hosts`) is below, and needs `--tls internal`. Some machines do not resolve `*.localhost` until those names are in `/etc/hosts`.
 
 ## 1. Install Docker and get the code (3 minutes)
 
@@ -55,14 +55,14 @@ Add `caddy-root.crt` to the trust store on the machine you browse from. `curl --
 
 1. Open `https://builder.example.org` and sign in with your email and the printed password.
 2. Change the password, then turn on **two-factor sign-in** on Your account (the menu under your name) with any authenticator app. Save the recovery codes.
-3. Build a page and press Publish. It appears at `https://example.org`.
+3. Open the draft Home page, change the words, and press Publish. A Home page needs a Hero section; seed already puts a text Hero on it. The page appears at `https://example.org`. Until Home is published, the public site answers 403.
 
 ## Good to know
 
-- **MCP is on by default.** Connect an AI at `https://builder.example.org/agent/mcp`. Set `SITEBUILDER_AGENT_GATEWAY=0` in `.env` and restart to turn the gateway off. See [Connect an AI by MCP](/guide/connect-ai).
-- **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Follow [Put Cloudflare in front](/guide/cloudflare). Set the Access values in `.env` and restart.
-- **Backups** go to `/srv/skewstone/backups` (Settings › Backups). Copying them off the server is up to you.
-- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run `sudo ./deploy/quickstart.sh` again from that checkout. With an existing `.env` you can omit `--site`, `--builder` and `--email`. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
+- **MCP is on by default.** Connect an AI at `https://builder.example.org/agent/mcp`. Set `SITEBUILDER_AGENT_GATEWAY=0` in `.env` and recreate the builder (`docker compose ... up -d`) to turn the gateway off. See [Connect an AI by MCP](/guide/connect-ai).
+- **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Follow [Put Cloudflare in front](/guide/cloudflare). Set the Access values in `.env` and recreate the builder (`docker compose ... up -d`). A plain `restart` does not reload `.env`.
+- **Backups** go to `/srv/skewstone/backups` (Global › Backups). Only an operator can run them. Copying them off the server is up to you.
+- **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run `sudo ./deploy/quickstart.sh` again from that checkout. With an existing `.env` you can omit `--site`, `--builder` and `--email`. It keeps your `.env` and data and rebuilds the image. From v0.3.1 the first start of this release copies the site into `sites/<id>/`. The first start also re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
 - **Logs:** `docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https logs -f builder`.
 - **Locked out of two-factor?** `docker compose ... exec builder npm run reset-2fa -- you@example.org`.
 - **Email** (invites, password resets) needs Google Workspace connected in Settings, or invite links can be copied by hand.

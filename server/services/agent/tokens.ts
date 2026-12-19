@@ -25,7 +25,7 @@ import { installOf, maybeInstallOf } from '../install-db'
 import { tokenAffordances } from '../policy/affordances'
 import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
-import { capOAuthUpdate, connectionFields } from '../oauth/token-rules'
+import { capOAuthUpdate, connectionFields, refuseAppConnectionMint, refuseAppConnectionWiden } from '../oauth/token-rules'
 import { refuseAppConnections, resolveBearer } from '../oauth/access'
 
 export type { AgentTokenRow }
@@ -33,14 +33,9 @@ export { TOKEN_DEFAULT_EXPIRY_DAYS } from './token-expiry'
 
 export const TOKEN_PREFIX = 'sbt_'
 
-export interface RateLimits {
-  readPerMinute: number
-  writePerMinute: number
-  publishPerHour: number
-  publishPerDay: number
-}
+import { DEFAULT_LIMITS, type RateLimits } from './token-limits'
 
-export const DEFAULT_LIMITS: RateLimits = { readPerMinute: 120, writePerMinute: 30, publishPerHour: 10, publishPerDay: 30 }
+export { DEFAULT_LIMITS, type RateLimits }
 
 export const limitsSchema = z
   .object({
@@ -69,7 +64,19 @@ export const tokenInputSchema = z
   })
   .strict()
 
-export const tokenPatchSchema = tokenInputSchema.omit({ ownerUserId: true }).partial().extend({ status: z.enum(['active', 'paused']).optional() }).strict()
+export const tokenPatchSchema = z
+  .object({
+    name: z.string().trim().min(1, { message: 'Give the token a name, for example "Claude Code, privacy policy".' }).max(80).optional(),
+    access: z.enum(['read', 'draft']).optional(),
+    rules: z.array(z.unknown()).max(50).optional(),
+    expiresAt: z.iso.datetime().nullable().optional(),
+    expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
+    ipAllow: z.array(z.string().trim().min(1).max(64)).max(20).nullable().optional(),
+    limits: limitsSchema.optional(),
+    siteIds: z.array(z.string().trim().min(1).max(80)).min(1).max(50).nullable().optional(),
+    status: z.enum(['active', 'paused']).optional(),
+  })
+  .strict()
 
 export type TokenInput = z.input<typeof tokenInputSchema>
 export type TokenPatch = z.input<typeof tokenPatchSchema>
@@ -221,8 +228,7 @@ export function requireCallerCovers(ctx: ServiceCtx, actor: ActingAs, list: stri
 }
 
 export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInput) {
-  // A person may make tokens for themselves (the token inherits their role); admins make them for someone else.
-  // A token minting a token needs the same admin right, and the secret comes back to it once (Spencer, 7 Dec 2026).
+  // A person may make tokens for themselves; admins make them for someone else. A minting token needs the same admin right.
   const forOther = typeof (raw as { ownerUserId?: unknown })?.ownerUserId === 'string' && (raw as { ownerUserId: string }).ownerUserId !== actor.id
   if (forOther || actor.agent) requireManager(actor)
   const parsed = tokenInputSchema.safeParse(raw)
@@ -233,6 +239,7 @@ export function createAgentToken(ctx: ServiceCtx, actor: ActingAs, raw: TokenInp
   const install = installOf(ctx)
   const ownerUserId = input.ownerUserId ?? actor.id
   const caller = callingToken(ctx, actor)
+  refuseAppConnectionMint(caller)
   const owner = ownerUserId !== actor.id ? identityOf(install, ownerUserId) : undefined
   const ownerIsOperator = owner?.platform_operator === 1
   // A token for someone else is limited to this site: the maker sees the secret. An operator's token follows that
@@ -342,7 +349,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   requireCallerCovers(ctx, actor, token.siteIds)
   if (siteIds !== undefined) requireCallerCovers(ctx, actor, siteIds)
   // One gate for invoke and snapshot undo (actor.agent is set when a token calls either path).
-  // Look at what the caller sent, not the parsed patch: the schema fills in defaults.
+  // Look at what the caller sent, not fields the caller left out.
   if (actor.agent?.tokenId === id) {
     const widened = SELF_LOCKED.filter((k) => (raw as Record<string, unknown>)[k] !== undefined)
     if (widened.length || (raw as Record<string, unknown>).status === 'active') {
@@ -350,11 +357,11 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
     }
   }
   const set: Partial<AgentTokenRow> = {}
-  if (patch.name !== undefined) set.name = patch.name
-  if (patch.access !== undefined) set.access = patch.access
-  if (patch.rules !== undefined) set.rules = parseRules(patch.rules)
-  const sandbox = currentSandbox()
   const sent = raw as Record<string, unknown>
+  if (sent.name !== undefined) set.name = patch.name
+  if (sent.access !== undefined) set.access = patch.access
+  if (sent.rules !== undefined) set.rules = parseRules(patch.rules ?? [])
+  const sandbox = currentSandbox()
   if (sent.expiresAt !== undefined || sent.expiresInDays !== undefined) {
     const choice: { expiresAt?: string | null; expiresInDays?: number | null } = {}
     if (sent.expiresAt !== undefined) choice.expiresAt = patch.expiresAt
@@ -362,14 +369,15 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
     const decided = decideTokenExpiry(ctx.now(), choice).expiresAt
     set.expiresAt = sandbox ? clampDemoExpiry(decided, ctx.now()) : decided
   }
-  if (patch.ipAllow !== undefined) {
+  if (sent.ipAllow !== undefined) {
     checkIpList(patch.ipAllow)
     set.ipAllow = patch.ipAllow
   }
-  if (patch.limits !== undefined) set.limits = sandbox ? clampDemoLimits(patch.limits) : (patch.limits as Record<string, number>)
-  if (siteIds !== undefined) set.siteIds = siteIds
-  capOAuthUpdate(token, patch, set)
-  if (patch.status !== undefined) {
+  if (sent.limits !== undefined) set.limits = sandbox ? clampDemoLimits(patch.limits) : (patch.limits as Record<string, number>)
+  if (sent.siteIds !== undefined) set.siteIds = siteIds
+  capOAuthUpdate(token, { siteIds: sent.siteIds }, set)
+  refuseAppConnectionWiden(callingToken(ctx, actor), token, { ...set, ...(typeof sent.status === 'string' ? { status: sent.status as AgentTokenRow['status'] } : {}) })
+  if (sent.status !== undefined) {
     set.status = patch.status
     set.pausedReason = patch.status === 'paused' ? `Paused by an admin at ${iso(ctx)}.` : null
   }

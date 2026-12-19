@@ -140,4 +140,17 @@ describe('90-day agent token expiry', () => {
     expect(row?.pausedReason).toBeTruthy()
     expect(await code(() => authenticateAgent(s.ctx, made.secret, null))).toBe('agent_paused')
   })
+
+  it('pausing and resuming a read-only token keeps its access and deny rules', () => {
+    const s = setup()
+    const { user } = createUser(s.ctx, { email: 'keep-access@example.org', name: 'Keeper', role: 'admin', isOperator: true, password: 'a-long-test-password' })
+    const admin = { id: user.id, role: 'admin' as const, isOperator: true }
+    const rules = [{ label: 'No operator tools', actions: ['operator'], result: 'deny' }]
+    const made = invoke(s.ctx, guiPrincipal(admin), 'create_token', { name: 'Reader', access: 'read', rules }) as { token: { id: string } }
+    updateAgentToken(s.ctx, admin, made.token.id, { status: 'paused' })
+    updateAgentToken(s.ctx, admin, made.token.id, { status: 'active' })
+    const row = tokenById(installOf(s.ctx), made.token.id)
+    expect(row?.access).toBe('read')
+    expect(row?.rules).toHaveLength(1)
+  })
 })

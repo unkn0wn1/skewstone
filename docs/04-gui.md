@@ -76,7 +76,8 @@ flowchart TD
 | **Brand and Design** 🤖 | Brand pack, including shape (corners, shadow, spacing, type scale, headings and photos), contrast checks, favicon from logo, optional logo for dark backgrounds, re-run wizard steps, Design tab for themes, custom CSS for the whole site ([11-theming.md](11-theming.md)), and Start from a kit (loads a kit's look into the draft) | Designers and up |
 | **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Designers and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Designers and up |
-| **Settings** | See below | Admins (Plugins: designers and up; System: operators) |
+| **Settings** | See below | Admins (Plugins: designers and up) |
+| **Global** | Sites, System and Backups for the whole install. The left rail shows Global when the person is an operator | Operator |
 
 **Settings sections** (the grid on Settings; each person sees the areas their role allows):
 
@@ -94,10 +95,15 @@ flowchart TD
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Designer and up |
 | Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | Invite people, change roles, deactivate; **AI access** beside each person. A brand-new person is emailed when this site can send mail, and otherwise the screen shows a one-time link (7 days). The operator flag is an install setting an operator can change from any site | Admin |
-| Sites | Create a new site on this builder: a kit (with a preview of its colours) or an empty site, a name and an optional address name. The creator becomes its first admin | Platform operator |
 | Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
-| Backups | Stored backups and a button to make one now (a portable export is still to come) | Admin or operator |
-| System | Version, disk, queue and recent job failures | Operator |
+
+**Global** (`/global`) is for operators. Sites, System and Backups moved here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
+
+| Screen | Contents | Who |
+| --- | --- | --- |
+| Sites | Every site: name, slug, status, primary host, last publish. Create a site (kit or empty). Archive a site or put it back. Files stay | Operator |
+| System | Version, Node, uptime, memory, disk of the data directory. One row per site: database size, queued jobs, recent failures, last publish. Last backup. Root domain and Cloudflare zone, read-only | Operator |
+| Backups | Stored backups and a button to make one now (a portable export is still to come) | Operator |
 
 Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.
@@ -423,7 +429,7 @@ The builder itself meets **WCAG 2.2 AA**: everything works by keyboard, focus is
 | Role | Edits and publishes |
 | --- | --- |
 | **Operator** | A flag, combined with any role or none. Everything, on every site, plus System, backups, upgrades and integrations. |
-| **Admin** | Settings (site name, domain, integrations, AI keys, tracking, SEO and indexing, security, agent tokens, users, backups, emergency rollback, the audit log) and everything below. |
+| **Admin** | Settings (site name, domain, integrations, AI keys, tracking, SEO and indexing, security, agent tokens, users, emergency rollback, the audit log) and everything below. |
 | **Designer** | The look of site parts (header, menu tiles, banner colour, footer layout); Brand and Design (including the logo and site-wide CSS); section CSS (`block.css`); plugins (install, settings and CSS); page types; forms and embeds; deleting media; publish history; and everything below. |
 | **Publisher** | Pages: create, edit, publish, take offline, delete to the bin and restore. Site-part content (`sitePart.content`): menu items (add, remove, reorder, rename), banner text, link and on/off, and footer words and contact details. Media upload. Share preview. The assistant on pages. |
 
@@ -460,7 +466,7 @@ needed no migration and keep working.
 
 One install holds many sites and one sign-in works for all of them, with a role on each ([16-operations.md](16-operations.md#multisite), [ADR 0021](decisions/0021-multisite.md)). With one site, the builder stays at the plain paths (`/pages`, `/settings`, ...). With several sites, a signed-in browser's plain paths are the last site that session opened, or the landing site, and each site is also at `/s/<slug>/` (for example `/s/harbour/pages`). Opening a site there remembers it. The **site switcher** stays hidden until you can open two sites. It lists the sites you belong to (a platform operator sees all of them) and reloads the builder on the other site, so nothing cached from one site shows on another. Someone who is not a member of a site gets a 404 there.
 
-A platform operator creates a site from **Settings, Sites** (or `POST /api/v1/sites`): a kit or an empty site, a name, an optional address name, and they become its first admin. `content` false takes the look only. Admins invite people from **Settings, Users**. The invite is one path on every site: the token is stored in `install.db`, mail goes out when the site has a mailer, and otherwise the admin is shown a one-time link (`/invite#token=…`) valid for 7 days. Someone who already has an account is added and can sign in and open that site at once. An operator can grant the operator flag from any site.
+A platform operator creates a site from **Global, Sites** (or `POST /api/v1/sites`): a kit or an empty site, a name, an optional address name, and they become its first admin. `content` false takes the look only. Admins invite people from **Settings, Users**. The invite is one path on every site: the token is stored in `install.db`, mail goes out when the site has a mailer, and otherwise the admin is shown a one-time link (`/invite#token=…`) valid for 7 days. Someone who already has an account is added and can sign in and open that site at once. An operator can grant the operator flag from any site.
 
 **Settings, Domains** lists the site's addresses. Every site uses this screen. Settings, General shows the primary host and does not change it. A site admin can add a custom hostname; the screen shows the DNS records to create (a CNAME, or an ALIAS / flattened CNAME for a bare domain, pointing at the built-in address, and a TXT record at `_skewstone.<hostname>`). A platform operator checks those records and puts the address live, or marks it failed. A live custom address can be made the primary; a custom address that is not the live primary can be removed. Cloudflare for SaaS is not built yet.
 

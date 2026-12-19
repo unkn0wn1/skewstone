@@ -9255,7 +9255,7 @@
       "post": {
         "operationId": "create_site",
         "summary": "Operator only: create a new site, empty or from a kit.",
-        "description": "Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
+        "description": "Operator only: create a new site, empty or from a kit. As Global, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.\nUse when: An operator asked for a new site, or for one that starts from a kit.\nNot when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).\nEffect: LIVE. The site exists at once. Not undoable.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.\nErrors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.\nExample: {\"name\":\"Harbour Trust\",\"kit\":\"lumenvale\",\"reason\":\"The owner asked for a Lumenvale site for the Harbour Trust.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11417,7 +11417,7 @@
       "post": {
         "operationId": "update_token",
         "summary": "Change another agent token: name, access, deny rules, limits, expiry, pause or resume.",
-        "description": "Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.\nUse when: The person asked to narrow, widen, rename, pause or resume a token.\nNot when: You want to change your own limits. Ask the person to do it in Settings, Agents.\nEffect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: The token summary.\nExample: {\"token_id\":\"agt_01K...\",\"status\":\"paused\",\"reason\":\"The owner asked to pause the drafting token.\"}",
+        "description": "Change another agent token: name, access, deny rules, limits, expiry, pause or resume. Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner's limits), but you can pause yourself. An app connection may pause or narrow another token, and cannot widen, extend or resume one. A token change cannot be undone; it is recorded in the audit log.\nUse when: The person asked to narrow, widen, rename, pause or resume a token.\nNot when: You want to change your own limits. Ask the person to do it in Settings, Agents. An app connection cannot widen, extend or resume another token.\nEffect: LIVE. Applies at once. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: The token summary.\nExample: {\"token_id\":\"agt_01K...\",\"status\":\"paused\",\"reason\":\"The owner asked to pause the drafting token.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11777,7 +11777,7 @@
       "post": {
         "operationId": "create_token",
         "summary": "Make an agent token for a user (or your own owner). Returns the secret once.",
-        "description": "Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token.\nUse when: The person asked for a token for themselves, a colleague or another AI.\nNot when: You want a new secret for an existing token (rotate_token).\nEffect: LIVE. Works at once. Hand the secret over once; do not repeat it.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary, including expiresAt) and `secret` (shown once).\nExample: {\"name\":\"Sam's AI\",\"owner_user_id\":\"usr_01K...\",\"expires_in_days\":90,\"reason\":\"The owner asked for a token for Sam's assistant.\"}",
+        "description": "Make an agent token for a user (or your own owner). Returns the secret once. Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for 90 days; null means it does not expire. Narrow it after with update_token. An app connection cannot make tokens.\nUse when: The person asked for a token for themselves, a colleague or another AI.\nNot when: You are an app connection (make one in Settings, Agents), or you want a new secret for an existing token (rotate_token).\nEffect: LIVE. Works at once. Hand the secret over once; do not repeat it.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary, including expiresAt) and `secret` (shown once).\nExample: {\"name\":\"Sam's AI\",\"owner_user_id\":\"usr_01K...\",\"expires_in_days\":90,\"reason\":\"The owner asked for a token for Sam's assistant.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -11920,7 +11920,7 @@
       "post": {
         "operationId": "rotate_token",
         "summary": "Give a token a new secret. The old secret stops at once. Returns the new one once.",
-        "description": "Give a token a new secret. The old secret stops at once. Returns the new one once. Everything else about the token stays. Rotating your own ends this connection.\nUse when: The person asked to rotate a token, or its secret leaked.\nNot when: You want to cut a token off for good (revoke_token).\nEffect: LIVE. The old secret stops at once.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary) and `secret` (shown once).\nExample: {\"token_id\":\"agt_01K...\",\"reason\":\"The owner thinks the old secret leaked.\"}",
+        "description": "Give a token a new secret. The old secret stops at once. Returns the new one once. Everything else about the token stays. Rotating your own ends this connection. An app connection cannot rotate tokens.\nUse when: The person asked to rotate a token, or its secret leaked.\nNot when: You are an app connection (make one in Settings, Agents), or you want to cut a token off for good (revoke_token).\nEffect: LIVE. The old secret stops at once.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `token` (summary) and `secret` (shown once).\nExample: {\"token_id\":\"agt_01K...\",\"reason\":\"The owner thinks the old secret leaked.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -16175,11 +16175,11 @@
         }
       }
     },
-    "/manage/system": {
+    "/manage/install/sites": {
       "get": {
-        "operationId": "get_system_status",
-        "summary": "Operator only: server version, disk, database, last publish, last backup and job queue.",
-        "description": "Operator only: server version, disk, database, last publish, last backup and job queue. The same status the operator screen shows.\nUse when: The owner is an operator and asks how the server is doing.\nNot when: The owner is not an operator (it refuses).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: Version, disk, database size, last release and backup, job queue.\nExample: {}",
+        "operationId": "list_install_sites",
+        "summary": "Operator only: every site on this install, including archived, with host and last publish.",
+        "description": "Operator only: every site on this install, including archived, with host and last publish. The Global, Sites list. Includes archived sites. list_sites stays the switcher and leaves archived sites out. A token limited to named sites sees only those sites.\nUse when: An operator asks which sites exist, whether one is archived, or when a site last went live.\nNot when: The switcher list of sites the person can open (list_sites). Creating a site (create_site).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `sites` (id, slug, name, status, primaryHost, lastPublishedAt).\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -16190,7 +16190,167 @@
         ],
         "responses": {
           "200": {
-            "description": "Version, disk, database size, last release and backup, job queue.",
+            "description": "`sites` (id, slug, name, status, primaryHost, lastPublishedAt).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/install/sites/status": {
+      "post": {
+        "operationId": "set_site_status",
+        "summary": "Operator only: archive a site or put it back. Files are kept.",
+        "description": "Operator only: archive a site or put it back. Files are kept. Sets sites.status to archived or active. The public host stops resolving when archived, and returns when restored. Memberships and tokens stay. The last active site cannot be archived. A token limited to named sites may change only those sites.\nUse when: An operator asked to take a site offline without deleting it, or to put an archived site back.\nNot when: Deleting a site. Creating a site (create_site).\nEffect: LIVE. The edge config is rewritten in the same call. Not undoable through undo_change.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The site row: id, slug, name, status, primaryHost, lastPublishedAt.\nExample: {\"site_id\":\"site_01K\",\"status\":\"archived\",\"reason\":\"The owner asked to take this site offline.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The site row: id, slug, name, status, primaryHost, lastPublishedAt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "site_id": "site_01K",
+          "status": "archived",
+          "reason": "The owner asked to take this site offline."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "site_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The site id from list_install_sites.",
+                    "examples": [
+                      "site_01K"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "archived"
+                    ],
+                    "description": "archived takes the site off the public host and the switcher. active puts it back."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "site_id",
+                  "status",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "site_id": "site_01K",
+                "status": "archived",
+                "reason": "The owner asked to take this site offline."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/system": {
+      "get": {
+        "operationId": "get_system_status",
+        "summary": "Operator only: server version, disk, last backup, and one row per site.",
+        "description": "Operator only: server version, disk, last backup, and one row per site. The same status Global, System shows. databasePath is the data directory this process is using, not one site's database file. Per-site database size, job queue, recent failures and last publish are in sites. A token limited to named sites sees only those site rows.\nUse when: The owner is an operator and asks how the server is doing.\nNot when: The owner is not an operator (it refuses).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17300,7 +17460,7 @@
       "post": {
         "operationId": "update_backup_settings",
         "summary": "Update the backup folder and encryption.",
-        "description": "Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.\nUse when: The person asked to change where backups go, or whether they are encrypted.\nNot when: You want a backup now: create_backup. You want a new key: create_backup_key.\nEffect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.\nWho: Draft tokens. Rule action: \"manage_backups\".\nReturns: The backup status.\nExample: {\"encrypt\":true,\"reason\":\"The owner asked for encrypted backups.\"}",
+        "description": "Update the backup folder and encryption. Saves install-wide backup settings. The same save as Global, Backups.\nUse when: The person asked to change where backups go, or whether they are encrypted.\nNot when: You want a backup now: create_backup. You want a new key: create_backup_key.\nEffect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.\nWho: Draft tokens. Rule action: \"manage_backups\".\nReturns: The backup status.\nExample: {\"encrypt\":true,\"reason\":\"The owner asked for encrypted backups.\"}",
         "tags": [
           "Manage the site"
         ],

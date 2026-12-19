@@ -63,9 +63,9 @@ See [docs/02-architecture.md](docs/02-architecture.md).
 
 ## Getting started
 
-Needs Node 22 or newer.
+Needs Node 24. Node 22.22.3 or newer also runs the app.
 
-Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)).
+Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)). A private trial can use `--tls internal` and names in `/etc/hosts`. The walkthrough is [Install anywhere](docs-site/guide/hosting.md).
 
 ```bash
 npm install
@@ -99,7 +99,7 @@ Server settings (environment variables, none are committed):
 | `SITEBUILDER_ORIGIN` | The builder's public origin, for the CSRF check, if the proxy headers are not reliable. |
 | `SITEBUILDER_WORKER` | Set to `0` to stop the in-process job worker. |
 | `SITEBUILDER_INSECURE_COOKIES` | Set to `1` to allow session cookies over plain HTTP in production (local testing only). |
-| `SITEBUILDER_BACKUP_DIR` | Backup folder inside the builder when none is set in Settings › Backups (default `/opt/skewstone/backups`). See [docs/how-to/backup-and-restore.md](docs/how-to/backup-and-restore.md). |
+| `SITEBUILDER_BACKUP_DIR` | Backup folder inside the builder when none is set in Global › Backups (default `/opt/skewstone/backups`). See [docs/how-to/backup-and-restore.md](docs/how-to/backup-and-restore.md). |
 | `SITEBUILDER_BACKUP_HOST_DIR` | Docker Compose: the host folder mounted at `/opt/skewstone/backups`. |
 | `SITEBUILDER_AGENT_GATEWAY` | Agent gateway (MCP and REST). On by default; set `0` to turn it off. Every call still needs a token or an OAuth connection. |
 | `SITEBUILDER_ENABLE_XAI_OAUTH` | Set to `1` to offer Sign in with xAI in Settings > AI. Off by default. See [ADR 0016](docs/decisions/0016-xai-oauth.md). |

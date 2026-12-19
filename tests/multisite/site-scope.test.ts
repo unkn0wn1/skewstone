@@ -16,7 +16,7 @@ describe('site scope in the builder', () => {
   it('scopes API calls to the shown site, except sign-in, the demo checks and the site list', () => {
     expect(apiBase('/pages', '/s/harbour/pages')).toBe('/api/v1/s/harbour')
     expect(apiBase('/auth/me', '/s/harbour/pages')).toBe('/api/v1/s/harbour')
-    for (const p of ['/auth/login', '/auth/logout', '/auth/invite/accept', '/auth/password/reset', '/demo/status', '/sites']) expect(apiBase(p, '/s/harbour/pages')).toBe('/api/v1')
+    for (const p of ['/auth/login', '/auth/logout', '/auth/invite/accept', '/auth/password/reset', '/demo/status', '/sites', '/install/sites', '/install/system']) expect(apiBase(p, '/s/harbour/pages')).toBe('/api/v1')
     expect(apiBase('/pages', '/pages')).toBe('/api/v1')
   })
 

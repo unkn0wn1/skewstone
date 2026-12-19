@@ -5,6 +5,7 @@
 //
 // Tokens act with their owner's full rights, minting included (Spencer, 7 Dec 2026): an admin or operator token can
 // create_token and rotate_token, and gets the new secret back once, never above its own rights (services/agent/tokens.ts).
+// An app connection cannot make or rotate tokens (Spencer, 19 Dec 2026). Ordinary bearer tokens keep minting.
 // Not here, on purpose: restoring a backup (an offline command-line step for people too: `npm run backup -- restore`).
 import { z } from 'zod'
 import { CHANGE_STATUSES } from '../../../shared/changes'
@@ -34,7 +35,6 @@ import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, T
 import { usableOn } from './token-store'
 import { regenerateAgentToken } from './user-tokens'
 import { setWebhook, webhookView } from './webhook'
-import { runningAppVersion } from '../app-version'
 import { getBrand, listBrandVersions } from '../brand'
 import { publishBrand, publishTemplate } from '../publish-now'
 import { createTemplateDraft, editTemplate, getTemplate, listTemplates } from '../templates'
@@ -56,7 +56,6 @@ import { addMemory, deleteMemory, listMemory, MEMORY_MAX_CHARS } from '../memory
 import { sendTestEmail } from '../email'
 import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
-import { systemStatus } from '../system'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { contentField, kitField } from '../multisite/kit-fields'
 import { createSiteAs, listSitesFor, type CreatedSite } from '../multisite/site-admin'
@@ -454,7 +453,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Provisions a new site; not reversible via undo_change. Deleting the site is the undo.'),
     run: (_ctx, agent, input) => createSiteForToken(agent, input),
     summary: 'Operator only: create a new site, empty or from a kit.',
-    what: 'As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.',
+    what: 'As Global, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.',
     use: 'An operator asked for a new site, or for one that starts from a kit.', not: 'The owner is not an operator (it refuses). An existing site (there is no kit write for one).',
     effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.',
     example: { name: 'Harbour Trust', kit: 'lumenvale', reason: 'The owner asked for a Lumenvale site for the Harbour Trust.' },
@@ -728,8 +727,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status, siteIds: i.site_ids }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
-    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.',
-    use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
+    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. An app connection may pause or narrow another token, and cannot widen, extend or resume one. A token change cannot be undone; it is recorded in the audit log.',
+    use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents. An app connection cannot widen, extend or resume another token.',
     effect: 'LIVE. Applies at once.', returns: 'The token summary.', hint: HINT_SECURITY, example: { token_id: 'agt_01K...', status: 'paused', reason: 'The owner asked to pause the drafting token.' },
   }),
   m({
@@ -747,8 +746,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
         ...(i.site_ids !== undefined ? { siteIds: i.site_ids } : {}),
       }),
     summary: 'Make an agent token for a user (or your own owner). Returns the secret once.',
-    what: `Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for ${TOKEN_DEFAULT_EXPIRY_DAYS} days; null means it does not expire. Narrow it after with update_token.`,
-    use: 'The person asked for a token for themselves, a colleague or another AI.', not: 'You want a new secret for an existing token (rotate_token).',
+    what: `Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for ${TOKEN_DEFAULT_EXPIRY_DAYS} days; null means it does not expire. Narrow it after with update_token. An app connection cannot make tokens.`,
+    use: 'The person asked for a token for themselves, a colleague or another AI.', not: 'You are an app connection (make one in Settings, Agents), or you want a new secret for an existing token (rotate_token).',
     effect: 'LIVE. Works at once.', returns: '`token` (summary, including expiresAt) and `secret` (shown once).',
     hint: ' Hand the secret over once; do not repeat it.',
     example: { name: 'Sam\'s AI', owner_user_id: 'usr_01K...', expires_in_days: 90, reason: 'The owner asked for a token for Sam\'s assistant.' },
@@ -759,8 +758,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Security: old secret is invalidated immediately and cannot be restored.'),
     run: (ctx, agent, input) => regenerateAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Give a token a new secret. The old secret stops at once. Returns the new one once.',
-    what: 'Everything else about the token stays. Rotating your own ends this connection.',
-    use: 'The person asked to rotate a token, or its secret leaked.', not: 'You want to cut a token off for good (revoke_token).',
+    what: 'Everything else about the token stays. Rotating your own ends this connection. An app connection cannot rotate tokens.',
+    use: 'The person asked to rotate a token, or its secret leaked.', not: 'You are an app connection (make one in Settings, Agents), or you want to cut a token off for good (revoke_token).',
     effect: 'LIVE. The old secret stops at once.', returns: '`token` (summary) and `secret` (shown once).',
     example: { token_id: 'agt_01K...', reason: 'The owner thinks the old secret leaked.' },
   }),
@@ -1176,16 +1175,41 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   // ------------------------------------------------------------------ operator
   m({
-    name: 'get_system_status', action: 'operator', read: true, path: '/manage/system', input: none,
-    run: async (ctx, agent) => {
-      need(agent, 'system.read', 'read system status (operators only)')
-      const { dbPath } = await import('../../utils/state')
-      const { dirname } = await import('node:path')
-      const path = dbPath()
-      return systemStatus(ctx, { version: runningAppVersion(), dbPath: path, dataDir: path === ':memory:' ? '.' : dirname(path) })
+    name: 'list_install_sites', action: 'operator', read: true, path: '/manage/install/sites', input: none,
+    run: () => {
+      throw new Error('list_install_sites runs through defineOperation.')
     },
-    summary: 'Operator only: server version, disk, database, last publish, last backup and job queue.', what: 'The same status the operator screen shows.', use: 'The owner is an operator and asks how the server is doing.', not: 'The owner is not an operator (it refuses).',
-    returns: 'Version, disk, database size, last release and backup, job queue.', example: {},
+    summary: 'Operator only: every site on this install, including archived, with host and last publish.',
+    what: 'The Global, Sites list. Includes archived sites. list_sites stays the switcher and leaves archived sites out. A token limited to named sites sees only those sites.',
+    use: 'An operator asks which sites exist, whether one is archived, or when a site last went live.', not: 'The switcher list of sites the person can open (list_sites). Creating a site (create_site).',
+    returns: '`sites` (id, slug, name, status, primaryHost, lastPublishedAt).', example: {},
+  }),
+  m({
+    name: 'set_site_status', action: 'operator', path: '/manage/install/sites/status', input: z.object({
+      site_id: z.string().trim().min(1).max(80).meta({ description: 'The site id from list_install_sites.', examples: ['site_01K'] }),
+      status: z.enum(['active', 'archived']).meta({ description: 'archived takes the site off the public host and the switcher. active puts it back.' }),
+      reason,
+    }).strict(),
+    undo: exemptUndo('Archive keeps the files. Restore with status active.'),
+    run: () => {
+      throw new Error('set_site_status runs through defineOperation.')
+    },
+    summary: 'Operator only: archive a site or put it back. Files are kept.',
+    what: 'Sets sites.status to archived or active. The public host stops resolving when archived, and returns when restored. Memberships and tokens stay. The last active site cannot be archived. A token limited to named sites may change only those sites.',
+    use: 'An operator asked to take a site offline without deleting it, or to put an archived site back.', not: 'Deleting a site. Creating a site (create_site).',
+    effect: 'LIVE. The edge config is rewritten in the same call. Not undoable through undo_change.',
+    returns: 'The site row: id, slug, name, status, primaryHost, lastPublishedAt.',
+    example: { site_id: 'site_01K', status: 'archived', reason: 'The owner asked to take this site offline.' },
+  }),
+  m({
+    name: 'get_system_status', action: 'operator', read: true, path: '/manage/system', input: none,
+    run: () => {
+      throw new Error('get_system_status runs through defineOperation.')
+    },
+    summary: 'Operator only: server version, disk, last backup, and one row per site.',
+    what: 'The same status Global, System shows. databasePath is the data directory this process is using, not one site\'s database file. Per-site database size, job queue, recent failures and last publish are in sites. A token limited to named sites sees only those site rows.',
+    use: 'The owner is an operator and asks how the server is doing.', not: 'The owner is not an operator (it refuses).',
+    returns: 'Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.', example: {},
   }),
   m({
     name: 'list_backups', action: 'manage_backups', read: true, path: '/manage/backups', input: none,
@@ -1352,7 +1376,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       reason,
     }).strict(),
     run: (ctx, agent, input) => GuiSite.backupSettings(ctx, agentPrincipal(agent, 'rest'), { dir: input.dir, encrypt: input.encrypt }),
-    summary: 'Update the backup folder and encryption.', what: 'Saves install-wide backup settings. The same save as Settings, Backups.',
+    summary: 'Update the backup folder and encryption.', what: 'Saves install-wide backup settings. The same save as Global, Backups.',
     use: 'The person asked to change where backups go, or whether they are encrypted.', not: 'You want a backup now: create_backup. You want a new key: create_backup_key.',
     effect: 'LIVE. Settings change at once. Undo restores the previous folder and encryption flag.', returns: 'The backup status.',
     example: { encrypt: true, reason: 'The owner asked for encrypted backups.' },

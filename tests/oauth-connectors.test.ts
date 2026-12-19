@@ -14,7 +14,7 @@ import { linkInstall } from '../server/services/install-db'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { sites } from '../server/db/schema'
 import type { ServiceCtx } from '../server/services/context'
-import { invoke } from '../server/services/agent/operations'
+import { invoke, agentPrincipal, OPERATIONS } from '../server/services/agent/operations'
 import { guiPrincipal } from '../server/services/agent/principal'
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, updateAgentToken } from '../server/services/agent/tokens'
@@ -22,6 +22,8 @@ import { tokenById } from '../server/services/agent/token-store'
 import { regenerateAgentToken } from '../server/services/agent/user-tokens'
 import { setAgentsPaused } from '../server/services/agent/tokens'
 import { createAgentToken } from '../server/services/agent/tokens'
+import { listOpsFor } from '../server/services/agent/discovery'
+import { AppError } from '../server/services/errors'
 import { writeAppConnections } from '../server/repos/agent-settings'
 import { writeAccess } from '../server/services/people-access'
 import { issuerOrigin, wwwAuthenticate } from '../shared/oauth'
@@ -335,6 +337,67 @@ describe('OAuth connectors', () => {
     expect(authenticateAgent(s.ctx, bearer.secret, null).token.kind).not.toBe('oauth')
     const row = tokenById(s.install, bearer.token.id)
     expect(row?.status).toBe('active')
+  })
+
+  const REASON = 'The owner asked to manage tokens.'
+
+  function thrown(fn: () => unknown): AppError {
+    try {
+      fn()
+    } catch (error) {
+      if (error instanceof AppError) return error
+      throw error
+    }
+    throw new Error('expected a refusal')
+  }
+
+  it('refuses create_token and rotate_token for an app connection, and a bearer token still can', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    s.ctx.agentResource = flow.resource
+    const oauth = authenticateAgent(s.ctx, String(flow.tokens.access_token), null)
+    const principal = agentPrincipal(oauth, 'mcp')
+    const created = thrown(() => invoke(s.ctx, principal, 'create_token', { name: 'Left behind', reason: REASON }))
+    expect(created).toMatchObject({ code: 'forbidden', message: 'An app connection cannot make or rotate tokens. Make one in Settings, Agents.' })
+    const other = createAgentToken(s.ctx, s.admin, { name: 'Laptop', access: 'draft', rules: [] })
+    const rotated = thrown(() => invoke(s.ctx, principal, 'rotate_token', { token_id: other.token.id, reason: REASON }))
+    expect(rotated).toMatchObject({ code: 'forbidden', message: 'An app connection cannot make or rotate tokens. Make one in Settings, Agents.' })
+    expect(tokenById(s.install, oauth.token.id)?.status).toBe('active')
+    const names = listOpsFor(oauth, OPERATIONS).ops.map((o) => o.name)
+    expect(names).not.toContain('create_token')
+    expect(names).not.toContain('rotate_token')
+    expect(names).toContain('update_token')
+    const bearer = authenticateAgent(s.ctx, other.secret, null)
+    const minted = invoke(s.ctx, agentPrincipal(bearer, 'mcp'), 'create_token', { name: 'From bearer', reason: REASON }) as { secret: string }
+    expect(minted.secret).toMatch(/^sbt_/)
+    const again = invoke(s.ctx, agentPrincipal(bearer, 'mcp'), 'rotate_token', { token_id: other.token.id, reason: REASON }) as { secret: string }
+    expect(again.secret).toMatch(/^sbt_/)
+  })
+
+  it('counts an app connection mint refusal as a blocked attempt', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    s.ctx.agentResource = flow.resource
+    const oauth = authenticateAgent(s.ctx, String(flow.tokens.access_token), null)
+    const principal = agentPrincipal(oauth, 'mcp')
+    for (let n = 0; n < 3; n++) expect(thrown(() => invoke(s.ctx, principal, 'create_token', { name: 'Nope', reason: REASON })).code).toBe('forbidden')
+    expect(tokenById(s.install, oauth.token.id)?.status).toBe('paused')
+  })
+
+  it('lets an app connection pause another token and refuses widening, extending or resuming one', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    s.ctx.agentResource = flow.resource
+    const oauth = authenticateAgent(s.ctx, String(flow.tokens.access_token), null)
+    const principal = agentPrincipal(oauth, 'mcp')
+    const other = createAgentToken(s.ctx, s.admin, { name: 'Laptop', access: 'read', rules: [], expiresInDays: 7 })
+    expect(thrown(() => invoke(s.ctx, principal, 'update_token', { token_id: other.token.id, access: 'draft', reason: REASON })).code).toBe('forbidden')
+    expect(thrown(() => invoke(s.ctx, principal, 'update_token', { token_id: other.token.id, expires_at: new Date(s.clock.now().getTime() + 60 * 24 * 60 * 60 * 1000).toISOString(), reason: REASON })).code).toBe('forbidden')
+    invoke(s.ctx, principal, 'update_token', { token_id: other.token.id, status: 'paused', reason: REASON })
+    expect(tokenById(s.install, other.token.id)).toMatchObject({ status: 'paused', access: 'read' })
+    expect(thrown(() => invoke(s.ctx, principal, 'update_token', { token_id: other.token.id, status: 'active', reason: REASON })).code).toBe('forbidden')
+    invoke(s.ctx, principal, 'revoke_token', { token_id: other.token.id, reason: REASON })
+    expect(tokenById(s.install, other.token.id)?.status).toBe('revoked')
   })
 
   it('refuses rotate_token for an app connection and names the app on get_site', async () => {

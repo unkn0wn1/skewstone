@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
 const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
 
-test('Settings › Backups: set the folder, back up, see ok; the key is shown once', async ({ page, context }) => {
+test('Global › Backups: set the folder, back up, see ok; the key is shown once', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/login')
   await page.getByLabel('Email').fill(email)
@@ -15,6 +15,7 @@ test('Settings › Backups: set the folder, back up, see ok; the key is shown on
   await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
 
   await page.goto('/settings/backups')
+  await expect(page).toHaveURL(/\/global\/backups/)
   await expect(page.getByRole('heading', { name: 'Backups', level: 1 })).toBeVisible()
   const dir = process.env.E2E_BACKUP_DIR ?? join(mkdtempSync(join(tmpdir(), 'sb-e2e-backups-')), 'b')
   await page.getByLabel('Backup folder on the server').fill(dir)

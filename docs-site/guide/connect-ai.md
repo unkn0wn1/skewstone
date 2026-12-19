@@ -12,7 +12,7 @@ and allow the app. Developer tools and scripts can still send a bearer token.
 
 ## 1. The gateway is on by default
 
-The agent gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. The routes then answer 404. Every call still needs a token or an OAuth connection.
+The agent gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. The routes then answer 404. Every call still needs a token or an OAuth connection. After editing `.env`, recreate the builder (`docker compose ... up -d`); a plain `restart` does not reload `.env`.
 
 OAuth also needs `SITEBUILDER_ORIGIN`: the public `https` address of this builder, with no path. `http://localhost` and
 `http://127.0.0.1` work on a development machine. Until that address is set, bearer tokens still work and app

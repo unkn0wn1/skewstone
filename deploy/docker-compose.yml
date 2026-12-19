@@ -3,6 +3,19 @@
 name: sitebuilder
 
 services:
+  # nginx bind-mounts data/sites and data/edge. Compose starts nginx milliseconds after the builder, and dockerd
+  # creates a missing bind-mount source as root at that moment, seconds before Node can mkdir. A previous failed
+  # start can also leave those dirs owned by root; mkdir is then a no-op. This one-shot runs as root first, using
+  # the nginx image the stack already pulls, and chowns the two directories (not their contents) to uid 1000.
+  prepare:
+    image: nginx:1.27-alpine
+    user: "0:0"
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command: ["mkdir -p /data/sites /data/edge && chown 1000:1000 /data/sites /data/edge"]
+    volumes:
+      - ${SITEBUILDER_DATA_DIR}:/data
+
   builder:
     image: ${SITEBUILDER_IMAGE:-sitebuilder:local}
     build:
@@ -10,6 +23,9 @@ services:
       dockerfile: deploy/Dockerfile
       args:
         SITEBUILDER_BUILD_COMMIT: ${SITEBUILDER_BUILD_COMMIT:-}
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
     env_file:
       - ${SITEBUILDER_ENV_FILE:-../.env}
     environment:
@@ -33,7 +49,10 @@ services:
   nginx:
     image: nginx:1.27-alpine
     depends_on:
-      - builder
+      prepare:
+        condition: service_completed_successfully
+      builder:
+        condition: service_started
     ports:
       - "${SITEBUILDER_HTTP_PORT:-80}:80"
     environment:

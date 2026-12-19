@@ -20,4 +20,9 @@ describe('SITEBUILDER_AGENT_GATEWAY', () => {
     expect(agentGatewayFlag()).toBe(false)
     expect(agentGatewayEnabled()).toBe(false)
   })
+
+  it('reads the usual ways of saying off', () => {
+    for (const value of ['0', 'false', 'FALSE', 'off', 'No', ' 0 ']) expect(agentGatewayFlag({ SITEBUILDER_AGENT_GATEWAY: value })).toBe(false)
+    for (const value of ['1', 'true', 'on', '']) expect(agentGatewayFlag({ SITEBUILDER_AGENT_GATEWAY: value })).toBe(true)
+  })
 })

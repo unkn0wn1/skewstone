@@ -119,6 +119,9 @@ export function prepareInstallDir(opts: InstallOptions): PreparedInstall {
   const layout = installLayout(opts.dir)
   if (!isAbsolute(layout.root)) throw new Error('The install directory must be an absolute path.')
   mkdirSync(layout.dataDir, { recursive: true })
+  // nginx mounts these read-only. Create them now so Docker does not create them as root.
+  mkdirSync(join(layout.dataDir, 'sites'), { recursive: true })
+  mkdirSync(join(layout.dataDir, 'edge'), { recursive: true })
   mkdirSync(layout.mediaDir, { recursive: true })
   mkdirSync(join(layout.mediaDir, 'originals'), { recursive: true })
   mkdirSync(join(layout.mediaDir, 'renditions'), { recursive: true })
@@ -159,10 +162,11 @@ export function installInstructions(prepared: PreparedInstall): string {
     'Next:',
     `  1. Edit ${prepared.envPath}. Optional: Cloudflare Access (SITEBUILDER_ACCESS_TEAM_DOMAIN and SITEBUILDER_ACCESS_AUD) and the zone id.`,
     '  2. Point the public hostname and the builder hostname at this server (through Cloudflare, or add --profile https below for Caddy).',
-    `  3. From the repo: docker compose --env-file ${prepared.envPath} -f ${relCompose} up -d --build`,
-    `  4. Make the backup folder writable by the builder only: sudo chown 1000:1000 ${prepared.backupDir} && sudo chmod 700 ${prepared.backupDir}`,
-    '  5. Seed the first admin if this is a new site (from the repo):',
-    `       SITEBUILDER_DB_PATH=${prepared.dataDir}/sitebuilder.db npm run seed`,
+    `  3. Make the data, media, site and backup folders writable by the builder (uid 1000): sudo chown -R 1000:1000 ${prepared.dataDir} ${prepared.mediaDir} ${prepared.siteDir} ${prepared.backupDir} && sudo chmod 700 ${prepared.backupDir}`,
+    `  4. From the repo: docker compose --env-file ${prepared.envPath} -f ${relCompose} up -d --build`,
+    '  5. Seed the first admin if this is a new site:',
+    `       docker compose --env-file ${prepared.envPath} -f ${relCompose} exec -T builder node --import tsx scripts/seed.ts`,
+    `  6. Restart the builder so nginx picks up the new site: docker compose --env-file ${prepared.envPath} -f ${relCompose} restart builder`,
     '',
   ].join('\n')
 }
