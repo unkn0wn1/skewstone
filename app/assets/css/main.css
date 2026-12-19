@@ -2,7 +2,7 @@
    it beat every Tailwind utility (`.hidden`/`.grid` overrode `sm:inline`, `lg:hidden`…). It goes in its own layer
    between Tailwind's base and utilities: it still beats the reset, and our utilities win over it.
    A Vite plugin rewrites its prefers-color-scheme dark utilities to `.dark`. */
-@layer theme, base, flowbite, components, utilities;
+@layer properties, theme, base, flowbite, components, utilities;
 @import "tailwindcss";
 @import "flowbite-vue/index.css" layer(flowbite);
 /* Generate the utilities flowbite-vue's components use, so they sort correctly against ours (`p-0` then `py-2.5`). */

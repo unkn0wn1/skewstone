@@ -28,7 +28,7 @@ export default defineNuxtConfig({
       }
     },
   },
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/layers.css', '~/assets/css/main.css'],
   app: {
     head: {
       htmlAttrs: {
@@ -36,6 +36,13 @@ export default defineNuxtConfig({
       },
       title: 'Skewstone',
       script: [{ innerHTML: THEME_BOOTSTRAP_SCRIPT, tagPosition: 'head' }],
+      // Vite's client moves page CSS (including the showcase Liquid Glass sheet) ahead of the
+      // `css` array. Register the cascade first so utilities still beat Flowbite's reset.
+      style: [{
+        key: 'cascade-layers',
+        innerHTML: '@layer properties, theme, base, flowbite, components, utilities;',
+        tagPriority: -1000,
+      }],
     },
   },
   vite: {
