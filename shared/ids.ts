@@ -38,6 +38,7 @@ export const ID_PREFIXES = {
   domain: 'dom',
   backupRun: 'bkp',
   schedule: 'sch',
+  oidcProvider: 'oidc',
 } as const
 
 export type IdKind = keyof typeof ID_PREFIXES

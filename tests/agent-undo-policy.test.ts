@@ -50,7 +50,7 @@ describe('undo policy on the registry (ADR 0029)', () => {
   it('counts draft, snapshot and exempt writes', () => {
     const counts = { draft: 0, snapshot: 0, exempt: 0 }
     for (const o of mutating(allRegisteredOperations())) counts[o.undo.kind] += 1
-    expect(counts).toEqual({ draft: 35, snapshot: 40, exempt: 39 })
+    expect(counts).toEqual({ draft: 35, snapshot: 40, exempt: 43 })
   })
 
   it('keeps permanent exemptions free of TODO(0029)', () => {

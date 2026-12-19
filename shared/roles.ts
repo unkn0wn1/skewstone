@@ -88,6 +88,8 @@ const ACTIONS = {
 
 const OPERATOR_ACTIONS = {
   'system.read': { admin: false },
+  /** Install-wide writes (OIDC providers, required-SSO domains). Operator only. */
+  'system.write': { admin: false },
   'backups.manage': { admin: false },
   'secrets.write': { admin: true },
   'site.create': { admin: false },

@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `183` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `190` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -252,6 +252,13 @@ Held back, not parity gaps:
 | `update_install_mail` | site_admin | manage | `operator` | exempt | yes | — |
 | `send_install_mail_test` | site_admin | manage | `operator` | exempt | yes | — |
 | `start_install_mail_connect` | site_admin | manage | `operator` | exempt | yes | — |
+| `list_oidc_providers` | site_admin | read | `operator` | — | yes | — |
+| `get_oidc_provider` | site_admin | read | `operator` | — | yes | — |
+| `create_oidc_provider` | site_admin | manage | `operator` | exempt | yes | — |
+| `update_oidc_provider` | site_admin | manage | `operator` | exempt | yes | — |
+| `delete_oidc_provider` | site_admin | manage | `operator` | exempt | yes | — |
+| `set_oidc_required_domains` | site_admin | manage | `operator` | exempt | yes | — |
+| `test_oidc_provider` | site_admin | read | `operator` | — | yes | — |
 | `schedule_page_publish` | content | decide | `edit_sections` | snapshot | no | — |
 | `schedule_page_unpublish` | content | decide | `manage_pages` | snapshot | no | — |
 | `cancel_page_schedule` | content | decide | `edit_sections` | snapshot | no | — |
@@ -264,8 +271,8 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 183 |
-| ADMIN_OPERATIONS (subset) | 107 |
+| OPERATIONS (MCP/REST) | 190 |
+| ADMIN_OPERATIONS (subset) | 114 |
 | GUI_ONLY_OPERATIONS | 4 |
 | CHAT_ONLY_OPERATIONS | 4 |
 

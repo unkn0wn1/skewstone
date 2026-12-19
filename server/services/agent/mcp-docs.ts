@@ -362,8 +362,7 @@ function toolsGuide(): string {
   return `# Tools
 ${rows.join('\n')}
 
-Order: get_site, find a page, edit, preview_change, publish_change, get_change.
-Schemas: list_ops, describe_op, load_tools for 8, then call_tool or the named tool.`
+Use get_site.`
 }
 
 function untrustedGuide(): string {
@@ -390,7 +389,7 @@ ${ERROR_CATALOG.map((e) => `## ${e.code} (HTTP ${e.http})\nMeaning: ${e.meaning}
 
 function overviewGuide(): string {
   return `# Overview: read this once
-You can read this Skewstone site and change it as the token's owner. The owner decides how much you may do on your own (role plus deny rules).
+You act as the token's owner. The owner decides how much you may do (role plus deny rules).
 
 THE LOOP
 1. get_site: what am I allowed to do? design on that reply is the draft look. Read sitebuilder://guide/design before you build or restyle.

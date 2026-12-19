@@ -320,4 +320,49 @@ CREATE TABLE install_secrets (
 );
 `,
   },
+  {
+    // Company sign-in (OpenID Connect). Provider rows and the client secret name live here.
+    // identity_links and oidc_transactions are created now so PR 2 does not need another migration.
+    name: '0011_oidc.sql',
+    sql: `
+CREATE TABLE oidc_providers (
+  id text PRIMARY KEY NOT NULL,
+  display_name text NOT NULL,
+  issuer text NOT NULL,
+  client_id text NOT NULL,
+  scopes text NOT NULL,
+  allowed_domains text NOT NULL,
+  create_accounts integer NOT NULL DEFAULT 0,
+  trust_email integer NOT NULL DEFAULT 0,
+  enabled integer NOT NULL DEFAULT 1,
+  entra_tenant text,
+  require_hd integer NOT NULL DEFAULT 0,
+  created_at text NOT NULL,
+  updated_at text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE identity_links (
+  identity_id text NOT NULL REFERENCES identities(id),
+  provider_id text NOT NULL REFERENCES oidc_providers(id),
+  issuer text NOT NULL,
+  subject text NOT NULL,
+  email_at_link text NOT NULL,
+  linked_at text NOT NULL,
+  PRIMARY KEY (identity_id, provider_id)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX identity_links_issuer_subject ON identity_links (issuer, subject);
+--> statement-breakpoint
+CREATE TABLE oidc_transactions (
+  state text PRIMARY KEY NOT NULL,
+  provider_id text NOT NULL REFERENCES oidc_providers(id),
+  nonce text NOT NULL,
+  pkce_verifier text NOT NULL,
+  next_path text,
+  invite_token_hash text,
+  created_at text NOT NULL,
+  expires_at text NOT NULL
+);
+`,
+  },
 ]

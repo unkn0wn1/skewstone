@@ -23,3 +23,15 @@ test('operator opens Global from the shell, and old Settings addresses redirect'
   await expect(page).toHaveURL(/\/global\/system/)
   await expect(page.getByRole('heading', { name: 'System', level: 1 })).toBeVisible()
 })
+
+test('operator opens Global, Sign-in', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+
+  await page.goto('/global/sign-in')
+  await expect(page.getByRole('heading', { name: 'Sign-in', level: 1 })).toBeVisible()
+  await expect(page.getByText('Company sign-in with OpenID Connect')).toBeVisible()
+})

@@ -1,0 +1,1 @@
+- **Company sign-in providers.** An operator can save OpenID Connect providers in Global, Sign-in. The login button is not in this change.
