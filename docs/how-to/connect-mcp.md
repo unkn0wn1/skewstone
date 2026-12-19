@@ -7,7 +7,8 @@
 ## Before you start
 
 - The agent gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off (the routes then answer `404`).
-- A token for yourself from **Your account** (click your name in the left rail, AI access, Issue a token). An admin can
+- For OAuth, also `SITEBUILDER_ORIGIN`: the public `https` address of this builder, with no path.
+- For a bearer token: make one for yourself from **Your account** (click your name in the left rail, AI access, Issue a token). An admin can
   make one for you from **Settings, Users, AI access**. You can also use `npm run agent-token -- create --name ... --preset drafts`.
   It starts `sbt_`, acts as its person with their role on this site, and is shown **once** (only a hash is stored, so a
   lost one is regenerated, not recovered).
@@ -15,7 +16,7 @@
   With several sites, the address to give a connector is `https://<builder host>/agent/s/<slug>/mcp` (REST `/agent/s/<slug>/v1`).
   A token limited to exactly one site can also use `/agent/mcp`. A token for several sites gets `410` there and the
   message names the per-site address. Your token works on every site you can open, with your role there. On a site you
-  cannot open it gets `403`. The setup line in the builder shows the right address.
+  cannot open it gets `403`. Settings › Agents, **Connect an AI app**, copies the right address for the site you are on.
 
 ## Claude Code
 
@@ -30,18 +31,19 @@ claude mcp add --transport http skewstone https://<builder host>/agent/mcp \
 { "mcpServers": { "skewstone": { "url": "https://<builder host>/agent/mcp", "headers": { "Authorization": "Bearer sbt_..." } } } }
 ```
 
-## ChatGPT, claude.ai and Grok on the web
+## ChatGPT, claude.ai, Grok and Cursor on the web
 
-These connector screens run in the provider's cloud and mostly expect OAuth, which Skewstone does not offer yet
-(bearer tokens only, [ADR 0018](../decisions/0018-agent-gateway.md)). Where a connector screen lets you send a fixed
-`Authorization` header, use it. Two consequences:
+These apps connect with OAuth. Copy the MCP address from **Settings › Agents**, paste it into the app, then sign in
+on this builder and allow the connection. The public steps are
+[Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html). Cursor was tried on 19 December 2026.
+ChatGPT, claude.ai and Grok have not been tried against a real install yet.
 
-- The builder must be reachable from the public internet on `/agent/` (for example a Cloudflare Access bypass on
-  that one path: [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access)). Behind Cloudflare,
-  also skip bot checks on `/agent/`, `/oauth/` and `/.well-known/oauth-`
-  ([how-to/cloudflare.md](cloudflare.md)).
-- A builder that is only on a private network (a tailnet) cannot be reached by a web connector. Use a desktop or
-  command-line client on a machine on that network.
+The builder must be reachable from the public internet on `/agent/`, `/oauth/` and `/.well-known/` (for example a
+Cloudflare Access bypass on those paths: [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access)).
+Behind Cloudflare, also skip bot checks on those paths ([how-to/cloudflare.md](cloudflare.md)).
+
+A builder that is only on a private network (a tailnet) cannot be reached by a web connector. Use a desktop or
+command-line client on a machine on that network.
 
 ## Private installs: a tailnet door
 
