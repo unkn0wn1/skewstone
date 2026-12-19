@@ -1,0 +1,1 @@
+- **Docker image uses Node 24.** The builder image now runs the same Node version as CI.

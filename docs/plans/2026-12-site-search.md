@@ -41,7 +41,7 @@ HTML is `lang="en"` with that string written in the template (`server/services/r
 
 **Our own index.** A JSON file written at publish, and a small script that runs only on a page that has a Search section.
 
-Pagefind (npm `pagefind`) is a Rust binary with a Node API. The image could run it: `deploy/Dockerfile` is `node:22-bookworm-slim` (glibc), and the published-site quality job is Ubuntu, so the linux binary would load. That is not why it is rejected.
+Pagefind (npm `pagefind`) is a Rust binary with a Node API. The image could run it: `deploy/Dockerfile` is `node:24-bookworm-slim` (glibc), and the published-site quality job is Ubuntu, so the linux binary would load. That is not why it is rejected.
 
 - Its browser half is WebAssembly. A strict CSP has to allow `wasm-unsafe-eval`. `buildCsp` emits `script-src 'self'` plus the origins that page actually uses, and `connect-src 'self'` (`server/services/render.ts` `buildCsp`). We would be adding a directive no other island needs. `header.js`, `hero.js`, and `thermometer.js` are plain scripts.
 - Pagefind reads the HTML files. The header, footer, and menu are on every page (`renderShell`). Their words would rank on every result unless we marked the chrome `data-pagefind-ignore`. The page document already knows what a visitor reads: `TEXT_KEYS` and `textLeaves` in `shared/agent/content.ts`. Index that. Chrome stays out because it is not in the page body.
