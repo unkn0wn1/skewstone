@@ -41,7 +41,7 @@ export const HERO_AVIF_640_MAX_BYTES = 120 * 1024
 
 // --- CSS caps. STYLE_MAX_BYTES is the sum of the page-cap rows, not a second guess. ---
 
-/** Darkest ink on the default cover scrim, as a percent. axe does not judge text on a photograph. */
+/** Ink at the top edge of the cover text block, as a percent. axe does not judge text on a photograph. */
 export const COVER_SCRIM_MIN_INK_PCT = 55
 
 /** Shell sheets when this cap was last set. */

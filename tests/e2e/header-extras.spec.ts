@@ -384,3 +384,68 @@ test('hamburger utility link is shown once, in the drawer on a phone and in the 
   await expect(page.getByRole('link', { name: 'Report an animal' })).toHaveClass('util util-bar')
   expect(await shown()).toEqual(['util util-bar'])
 })
+
+async function coverScrimFit(page: Page) {
+  return page.evaluate(() => {
+    const inner = document.querySelector('.hero-inner')
+    const heading = inner?.querySelector('h1')
+    const line = inner?.querySelector('p')
+    const button = inner?.querySelector('.btn, .cta-btn')
+    if (!inner || !heading) return null
+    const before = getComputedStyle(inner, '::before')
+    const box = inner.getBoundingClientRect()
+    const scrim = {
+      top: box.top + parseFloat(before.top),
+      bottom: box.bottom - parseFloat(before.bottom),
+      left: box.left + parseFloat(before.left) - parseFloat(before.width) / 2,
+      width: parseFloat(before.width),
+    }
+    const covers = (el: Element | null | undefined) => {
+      if (!el) return true
+      const r = el.getBoundingClientRect()
+      return r.top >= scrim.top - 0.5 && r.bottom <= scrim.bottom + 0.5 && r.left >= scrim.left - 1 && r.right <= scrim.left + scrim.width + 1
+    }
+    return {
+      headingCovered: covers(heading),
+      lineCovered: covers(line),
+      buttonCovered: covers(button),
+      textTopAtFloor: Math.abs((box.top - scrim.top) - 4 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)) <= 1,
+      fullWidth: scrim.width >= document.documentElement.clientWidth - 1,
+    }
+  })
+}
+
+test('cover scrim covers the heading at 1440 and 390, including a three-line heading', async ({ page }) => {
+  await show(page, 'hero', 'run')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await coverScrimFit(page)).toEqual({
+    headingCovered: true,
+    lineCovered: true,
+    buttonCovered: true,
+    textTopAtFloor: true,
+    fullWidth: true,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await coverScrimFit(page)).toEqual({
+    headingCovered: true,
+    lineCovered: true,
+    buttonCovered: true,
+    textTopAtFloor: true,
+    fullWidth: true,
+  })
+  await page.locator('.hero-inner h1').evaluate((el) => {
+    el.textContent = 'Fresh food for every neighbour this winter'
+  })
+  const lines = await page.locator('.hero-inner h1').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return Math.round(el.getBoundingClientRect().height / parseFloat(style.lineHeight))
+  })
+  expect(lines).toBeGreaterThanOrEqual(3)
+  expect(await coverScrimFit(page)).toEqual({
+    headingCovered: true,
+    lineCovered: true,
+    buttonCovered: true,
+    textTopAtFloor: true,
+    fullWidth: true,
+  })
+})

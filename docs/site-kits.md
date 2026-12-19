@@ -40,8 +40,9 @@ draws, so an overlay default passes that check. Ledger sets the layouts its page
 with its own shape.
 
 The default theme leaves the site title as type, with no pill behind it. The menu button is a 44px control with
-three bars and no filled circle. A cover hero darkens the band behind the words to at least `COVER_SCRIM_MIN_INK_PCT`
-ink, and a light fade sits on the see-through header. The rest of the photograph stays clear. Overlay cards fade
+three bars and no filled circle. A cover hero keeps at least `COVER_SCRIM_MIN_INK_PCT` ink from the top of the
+text block down through the heading, the line and the button, and fades out in the 4rem above that block. A light
+fade sits on the see-through header. The rest of the photograph stays clear. Overlay cards fade
 from that photograph into ink of at least 75 percent behind the words. A brand that sets `logoPill` still paints
 that pill on a see-through header, and the text on it stays the ink colour. The showcase theme keeps its heavier
 scrim.
