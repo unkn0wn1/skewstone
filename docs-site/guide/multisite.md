@@ -23,7 +23,11 @@ One Skewstone install can hold more than one site. The pool starts once a site e
 
 **Settings, Domains** lists this site's addresses. **Settings, General** shows the primary host and does not change it. An admin can add a custom hostname. The screen shows the DNS records to create: a CNAME pointing at the site's built-in address (or an ALIAS / flattened CNAME for a bare domain such as `example.org`), and a TXT record at `_skewstone.<hostname>` that proves the domain is yours. The new address stays waiting for DNS until a platform operator checks those records and puts it live, or marks it failed. An admin can make a live address the primary (the others redirect) or remove a custom address that is not the live primary.
 
-Built-in addresses such as `<slug>.example.org` already work when the wildcard DNS and edge config are in place.
+A second site gets its public address from DNS and the edge, not from a new server. Point that site's hostname (the built-in `<slug>.example.org`, or a custom domain) at the same machine as the first site. The builder writes `sites.conf`; the shipped nginx loads it, so the new host is served after nginx reloads.
+
+With the bundled Caddy, `deploy/Caddyfile` only names `PUBLIC_HOST`, `BUILDER_HOST` and `PREVIEW_HOST`. Caddy will not obtain a certificate for a later site until that hostname is added to the Caddyfile and the Caddy container is recreated, or TLS is terminated somewhere else (Cloudflare, or a wildcard certificate for `*.example.org`). `--tls internal` still only signs the names in the Caddyfile. There is no ask endpoint for on-demand certificates yet.
+
+Built-in addresses such as `<slug>.example.org` work at nginx when the wildcard DNS and edge config are in place. HTTPS for those names still needs a certificate that covers them.
 
 ## Not available yet
 

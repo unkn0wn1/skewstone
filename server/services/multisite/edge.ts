@@ -6,8 +6,9 @@
 // path and query. An unknown or odd Host gets an empty 404 from a default server and never another site's files.
 //
 // Legacy sites (site #1) are left out by default: they keep the existing PUBLIC_HOST server block in
-// deploy/nginx.conf.template until stage 8. Nothing here is wired into the shipped nginx config yet; an install opts in
-// by including the generated file. Pure: the caller writes the text (writeEdgeConfig does it atomically).
+// deploy/nginx.conf.template. After the move, site #1 is v2 and would otherwise get a second server_name for
+// PUBLIC_HOST; skipHosts drops PUBLIC_HOST, BUILDER_HOST and PREVIEW_HOST so those names stay on the template.
+// Pure: the caller writes the text (writeEdgeConfig does it atomically).
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type Database from 'better-sqlite3'
@@ -22,12 +23,35 @@ export interface EdgeOptions {
   legacy?: { siteRoot: string; mediaDir: string }
   /** Listen directive, for tests that run nginx -t off port 80. */
   listen?: string
+  /** Hostnames already served by the template (PUBLIC_HOST, BUILDER_HOST, PREVIEW_HOST). */
+  skipHosts?: readonly string[]
 }
 
 interface SiteRow { id: string; slug: string; storage_ref: 'legacy' | 'v2' }
 interface DomainRow { hostname: string; role: 'primary' | 'redirect' }
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
+
+/** Included as sites-edge/00-*.conf. Hash sizes live in the template so this file can stay a comment. */
+export const MAP_HASH_CONF = `# Multisite edge map-hash include. Hash sizes are in deploy/nginx.conf.template.
+`
+
+function skipHostSet(hosts: readonly string[] | undefined): Set<string> {
+  const skip = new Set<string>()
+  for (const raw of hosts ?? []) {
+    const host = raw.trim().toLowerCase()
+    if (HOST.test(host)) skip.add(host)
+  }
+  return skip
+}
+
+function writeIfChanged(path: string, text: string): boolean {
+  if (existsSync(path) && readFileSync(path, 'utf8') === text) return false
+  const tmp = `${path}.tmp-${process.pid}`
+  writeFileSync(tmp, text)
+  renameSync(tmp, path)
+  return true
+}
 
 // HSTS (the map is in deploy/nginx.conf.template) and a deny-by-default Permissions-Policy. Locations that set their own
 // add_header drop the server-level ones, so these go in every location as well.
@@ -138,6 +162,7 @@ server {
 /** The generated sites.conf text. Deterministic: same install.db rows, same text. */
 export function renderSitesConf(install: Database.Database, opts: EdgeOptions): string {
   const listen = opts.listen ?? '80'
+  const skip = skipHostSet(opts.skipHosts)
   const sites = install
     .prepare(`SELECT id, slug, storage_ref FROM sites WHERE status = 'active' ORDER BY id`)
     .all() as SiteRow[]
@@ -151,10 +176,22 @@ export function renderSitesConf(install: Database.Database, opts: EdgeOptions): 
     const valid = domains.filter((d) => HOST.test(d.hostname))
     const primary = valid.find((d) => d.role === 'primary')?.hostname
     if (!primary) continue
-    const redirects = valid.filter((d) => d.role === 'redirect').map((d) => d.hostname)
+    const redirects = valid.filter((d) => d.role === 'redirect' && !skip.has(d.hostname)).map((d) => d.hostname)
     const paths = site.storage_ref === 'legacy'
       ? { root: opts.legacy?.siteRoot ?? '/var/lib/sitebuilder/site', media: opts.legacy?.mediaDir ?? '/var/lib/sitebuilder/media' }
       : { root: join(opts.sitesRoot, site.id), media: join(opts.sitesRoot, site.id, 'media') }
+    // PUBLIC_HOST already has the public-site server. Keep redirect hosts that are not reserved.
+    if (skip.has(primary)) {
+      if (redirects.length) {
+        blocks.push(`# Site ${site.slug} (${site.id}): primary ${primary} is served by the public-site block.
+server {
+  listen ${listen};
+  server_name ${redirects.join(' ')};
+  return 301 https://${primary}$request_uri;
+}`)
+      }
+      continue
+    }
     blocks.push(siteBlock(site, primary, redirects, paths, listen))
   }
   const fallback = `# Unknown or unverified host: an empty 404, never another site's files.
@@ -166,15 +203,12 @@ server {
   return `# Generated from install.db by server/services/multisite/edge.ts. Do not edit; it is rewritten.\n\n${[...blocks, fallback].join('\n\n')}\n`
 }
 
-/** Write sites.conf into `dir` if it changed (temp file then rename). Returns true when it wrote. */
+/** Write sites.conf and 00-map-hash.conf into `dir` if either changed (temp file then rename). Returns true when it wrote. */
 export function writeEdgeConfig(install: Database.Database, dir: string, opts: EdgeOptions): boolean {
-  const path = join(dir, 'sites.conf')
-  const text = renderSitesConf(install, opts)
-  if (existsSync(path) && readFileSync(path, 'utf8') === text) return false
-  const tmp = `${path}.tmp-${process.pid}`
-  writeFileSync(tmp, text)
-  renameSync(tmp, path)
-  return true
+  mkdirSync(dir, { recursive: true })
+  const sitesWrote = writeIfChanged(join(dir, 'sites.conf'), renderSitesConf(install, opts))
+  const hashWrote = writeIfChanged(join(dir, '00-map-hash.conf'), MAP_HASH_CONF)
+  return sitesWrote || hashWrote
 }
 
 export { renderPublicSiteConf, type PublicSiteConf }

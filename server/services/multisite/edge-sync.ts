@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import { writeEdgeConfig } from './edge'
 import type { Multisite } from './state'
 
-type EdgeEnv = { SITEBUILDER_EDGE_SYNC?: string; SITEBUILDER_EDGE_DIR?: string; SITEBUILDER_EDGE_SITES_ROOT?: string; [k: string]: string | undefined }
+type EdgeEnv = { SITEBUILDER_EDGE_SYNC?: string; SITEBUILDER_EDGE_DIR?: string; SITEBUILDER_EDGE_SITES_ROOT?: string; PUBLIC_HOST?: string; BUILDER_HOST?: string; PREVIEW_HOST?: string; [k: string]: string | undefined }
+
+/** Hostnames the nginx template already serves, so sites.conf does not declare them again. */
+export function edgeSkipHosts(env: EdgeEnv = process.env): string[] {
+  return [env.PUBLIC_HOST, env.BUILDER_HOST, env.PREVIEW_HOST].filter((h): h is string => !!h && h !== '_')
+}
 
 /** Where to write, or null when edge sync is off for this install. */
 export function edgeTarget(ms: Pick<Multisite, 'dataRoot'>, env: EdgeEnv = process.env): { dir: string; sitesRoot: string } | null {
@@ -23,7 +28,7 @@ export function syncEdgeConfig(ms: Pick<Multisite, 'install' | 'dataRoot'>, env:
   const target = edgeTarget(ms, env)
   if (!target) return false
   try {
-    const wrote = writeEdgeConfig(ms.install, target.dir, { sitesRoot: target.sitesRoot })
+    const wrote = writeEdgeConfig(ms.install, target.dir, { sitesRoot: target.sitesRoot, skipHosts: edgeSkipHosts(env) })
     if (wrote) console.log(JSON.stringify({ level: 'info', msg: 'edge config rewritten', path: join(target.dir, 'sites.conf') }))
     return wrote
   } catch (err) {

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import { addCustomDomain, confirmDomain, ensureBuiltinDomain, failDomain, listDomains, removeDomain, setPrimaryDomain } from '../../server/services/multisite/domains'
-import { PERMISSIONS_POLICY, renderSitesConf, writeEdgeConfig } from '../../server/services/multisite/edge'
+import { MAP_HASH_CONF, PERMISSIONS_POLICY, renderSitesConf, writeEdgeConfig } from '../../server/services/multisite/edge'
 import { resolveHost } from '../../server/services/multisite/hosts'
 import { openInstallDb } from '../../server/services/multisite/phase1'
 
@@ -158,6 +158,17 @@ describe('gate test 6 (edge half): generated nginx config', () => {
     expect(writeEdgeConfig(db, dir, { sitesRoot: '/srv/sites' })).toBe(true)
     expect(writeEdgeConfig(db, dir, { sitesRoot: '/srv/sites' })).toBe(false)
     expect(readFileSync(join(dir, 'sites.conf'), 'utf8')).toContain('www.alpha.org')
+    expect(readFileSync(join(dir, '00-map-hash.conf'), 'utf8')).toBe(MAP_HASH_CONF)
+  })
+
+  it('leaves PUBLIC_HOST on the public-site block and still serves that site’s other hosts', () => {
+    const db = twoSites()
+    db.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(L)
+    const conf = renderSitesConf(db, { sitesRoot: '/srv/sites', skipHosts: ['legacy-one.skewstone.com', 'www.alpha.org'] })
+    expect(conf).not.toContain('server_name www.alpha.org;')
+    expect(conf).toContain('server_name alpha.skewstone.com;')
+    expect(conf).toContain('return 301 https://www.alpha.org$request_uri;')
+    expect(conf).not.toContain('legacy-one')
   })
 
   it.skipIf(!existsSync('/usr/sbin/nginx'))('nginx -t accepts the generated config', () => {
