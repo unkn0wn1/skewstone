@@ -12,6 +12,7 @@ This puts Skewstone on one small server with automatic HTTPS. You need no Cloudf
 - A domain, with two names pointing at the server's IP address (A records, and AAAA if it has IPv6):
   - the public site, for example `example.org`
   - the builder, for example `builder.example.org`
+- A later site needs its own hostname on that same IP (for example `harbour.example.org`, or a custom domain). nginx will serve it once DNS points here. The bundled Caddyfile only lists the first site, the builder and the preview host, so add the new name to `deploy/Caddyfile` and recreate Caddy, or put Cloudflare (or a wildcard certificate) in front. See [Several sites](/guide/multisite).
 - Ports 80 and 443 open.
 - Public names, if you want Let's Encrypt. A private trial (a `.test` name, or `site.localhost` and `builder.localhost`, in `/etc/hosts`) is below, and needs `--tls internal`. Some machines do not resolve `*.localhost` until those names are in `/etc/hosts`.
 

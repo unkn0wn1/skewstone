@@ -160,6 +160,16 @@ describe('gate test 6 (edge half): generated nginx config', () => {
     expect(readFileSync(join(dir, 'sites.conf'), 'utf8')).toContain('www.alpha.org')
   })
 
+  it('leaves PUBLIC_HOST on the public-site block and still serves that site’s other hosts', () => {
+    const db = twoSites()
+    db.prepare("UPDATE sites SET storage_ref = 'v2' WHERE id = ?").run(L)
+    const conf = renderSitesConf(db, { sitesRoot: '/srv/sites', skipHosts: ['legacy-one.skewstone.com', 'www.alpha.org'] })
+    expect(conf).not.toContain('server_name www.alpha.org;')
+    expect(conf).toContain('server_name alpha.skewstone.com;')
+    expect(conf).toContain('return 301 https://www.alpha.org$request_uri;')
+    expect(conf).not.toContain('legacy-one')
+  })
+
   it.skipIf(!existsSync('/usr/sbin/nginx'))('nginx -t accepts the generated config', () => {
     const db = twoSites()
     const dir = mkdtempSync(join(tmpdir(), 'sb-edge-nginx-'))

@@ -68,4 +68,4 @@ Node with systemd and no Docker is not supported. Use Compose.
 
 ## Several sites
 
-The site pool starts once a site exists. `SITEBUILDER_MULTISITE` is ignored. Built-in addresses such as `<slug>.example.org` need `SITEBUILDER_SITES_ROOT_DOMAIN`. See [Several sites](/guide/multisite). The operator checklist is `docs/how-to/multisite-go-live.md` in the repository.
+The site pool starts once a site exists. `SITEBUILDER_MULTISITE` is ignored. Built-in addresses such as `<slug>.example.org` need `SITEBUILDER_SITES_ROOT_DOMAIN`. Point each extra site's hostname at this same server. The shipped nginx loads the generated edge config. The bundled Caddyfile only lists `PUBLIC_HOST`, `BUILDER_HOST` and `PREVIEW_HOST`, so a later hostname needs a Caddyfile edit, Cloudflare, or a wildcard certificate. See [Several sites](/guide/multisite). The operator checklist is `docs/how-to/multisite-go-live.md` in the repository.

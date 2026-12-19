@@ -48,6 +48,7 @@ describe('edge sync', () => {
     expect(entry).toMatch(/\[ "\$edge" != "\$prev_edge" \]/)
     expect(entry).toMatch(/if ! nginx -t; then[\s\S]*not reloading/)
     expect(readFileSync('deploy/nginx.conf.template', 'utf8')).toContain('variables_hash_bucket_size 128;')
+    expect(readFileSync('deploy/nginx.conf.template', 'utf8')).toContain('include /etc/nginx/sites-edge/sites*.conf;')
   })
 })
 
