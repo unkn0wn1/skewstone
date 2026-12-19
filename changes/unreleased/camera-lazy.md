@@ -1,0 +1,1 @@
+- **Draft photographs.** A full-page picture waits until photos below the fold have loaded and decoded, so a lazy `decoding="async"` image is not left blank.
