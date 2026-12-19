@@ -195,10 +195,12 @@ describe('card layouts', () => {
     expect(CARD_LAYOUT_CSS).toContain(':where(.cards-overlay)')
     expect(CARD_LAYOUT_CSS).toContain(':where(.cards-rows)')
 
-    const scrim = CARD_LAYOUT_CSS.split('\n').find((line) => line.includes(':where(.cards-overlay) .card-body{'))
+    const scrim = CARD_LAYOUT_CSS.split('\n').find((line) => line.includes(':where(.cards-overlay) .card-body{') && line.includes('linear-gradient'))
     expect(scrim).toBeTruthy()
+    expect(scrim).toContain('linear-gradient(to top,')
     const mixes = [...scrim!.matchAll(/var\(--ink\)\s+(\d+)%/g)]
     expect(mixes.length).toBeGreaterThan(0)
+    expect(Math.max(...mixes.map((mix) => Number(mix[1])))).toBeGreaterThanOrEqual(75)
     for (const mix of mixes) expect(Number(mix[1])).toBeGreaterThanOrEqual(75)
   })
 

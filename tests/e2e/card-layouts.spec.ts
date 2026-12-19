@@ -94,14 +94,16 @@ test('card layouts pass axe on both themes and the columns hold', async ({ page 
     const overlay = browserHtml(await renderHtml('overlay', '2', theme))
     await page.setContent(overlay, { waitUntil: 'load' })
     const ink = await page.locator('.cards-overlay .card-body').first().evaluate((el) => {
-      const style = getComputedStyle(el)
       const text = getComputedStyle(el.querySelector('h3')!).color
-      return { background: style.backgroundColor, text }
+      const css = [...document.querySelectorAll('style')].map((style) => style.textContent ?? '').join('\n')
+      const rule = css.split('\n').find((line) => line.includes(':where(.cards-overlay) .card-body{') && line.includes('linear-gradient')) ?? ''
+      const mixes = [...rule.matchAll(/var\(--ink\)\s+(\d+)%/g)].map((match) => Number(match[1]))
+      return { text, image: getComputedStyle(el).backgroundImage, mixes }
     })
     expect(ink.text).toBe('rgb(255, 255, 255)')
-    const alpha = ink.background.match(/rgba?\([^)]+,\s*([\d.]+)\)\s*$/)
-    if (alpha) expect(Number(alpha[1])).toBeGreaterThanOrEqual(0.75)
-    else expect(ink.background).not.toBe('rgba(0, 0, 0, 0)')
+    expect(ink.image).toContain('linear-gradient')
+    expect(ink.mixes.length).toBeGreaterThan(0)
+    for (const mix of ink.mixes) expect(mix).toBeGreaterThanOrEqual(75)
   }
 })
 

@@ -195,7 +195,7 @@ test('see-through header and mega tiles, from renderer HTML, with no sign-in', a
   expect(await headerLook(page)).toEqual({ over: true, jsOver: true, solid: false, fixed: false, sticky: true, gradient: true, paper: false })
   const scrim = await page.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundImage)
   expect(scrim).toContain('linear-gradient')
-  expect(scrim).toMatch(/0\.72|72%/)
+  expect(scrim).toMatch(/0\.34|34%/)
   await page.locator('header nav details').first().locator('summary').click()
   await expect.poll(async () => page.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor)).toBe(PAPER)
   await page.locator('header nav details').first().locator('summary').click()

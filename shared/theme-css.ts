@@ -320,7 +320,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; }
 .hero-carousel { min-height:clamp(22rem, 100vh, 52rem);min-height:clamp(22rem, 100svh, 52rem);overflow:hidden;}
 .hero-media, .hero-video, .hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.hero::after { content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 22%, transparent) 24%, transparent 42%);}
+.hero::after { content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top, color-mix(in srgb, var(--ink) 58%, transparent) 0%, color-mix(in srgb, var(--ink) 55%, transparent) 20%, transparent 38%);}
 .hero-inner { width:min(100% - 2 * var(--space), var(--max));margin:0 auto 8vh;}
 .hero h1 { font-size: var(--fs-display); line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 0.5rem; max-width: 16ch; }
 .hero p { max-width:36ch;margin:0 0 1.25rem;color:color-mix(in srgb, white 80%, var(--highlight));}
@@ -496,7 +496,7 @@ export const FOOTER_COLUMNS_CSS = `
  *  copy stays at the end of a min(70vh, 36rem) row. No leading hero: the header stays solid and in flow.
  *  Layout does not read --sb-header-h or --strip. /header.js may still set them. */
 export const OVER_HERO_CSS = `
-header.site-header-over.js-over { position:sticky;top:0;z-index:50;align-self:start;background:linear-gradient(to bottom, color-mix(in srgb, var(--ink) 72%, transparent), color-mix(in srgb, var(--ink) 0%, transparent));border-bottom:0;transition:background-color .25s, box-shadow .25s;}
+header.site-header-over.js-over { position:sticky;top:0;z-index:50;align-self:start;background:linear-gradient(to bottom, color-mix(in srgb, var(--ink) 34%, transparent), color-mix(in srgb, var(--ink) 0%, transparent));border-bottom:0;transition:background-color .25s, box-shadow .25s;}
 .site-header-over.js-over.is-solid{background:var(--paper);box-shadow:0 .25rem 1rem color-mix(in srgb, var(--ink) 18%, transparent);}
 .site-header-dark.site-header-over.js-over.is-solid{background:var(--ink);}
 .site-header-over.js-over:not(.is-solid) .nav a,
@@ -909,7 +909,7 @@ export const CARD_LAYOUT_CSS = `
 :where(.cards-overlay) .card{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:18rem;color:#fff}
 :where(.cards-overlay) .card picture{position:absolute;inset:0;aspect-ratio:auto}
 :where(.cards-overlay) .card img{width:100%;height:100%;object-fit:cover}
-:where(.cards-overlay) .card-body{position:relative;z-index:1;background:color-mix(in srgb, var(--ink) 82%, transparent)}
+:where(.cards-overlay) .card-body{position:relative;z-index:1;padding-top:5.5rem;background:linear-gradient(to top, color-mix(in srgb, var(--ink) 82%, transparent) 0%, color-mix(in srgb, var(--ink) 75%, transparent) 68%, transparent 100%)}
 :where(.cards-overlay) .card-body p{color:#fff}
 :where(.cards-overlay) .btn-link{color:#fff}
 :where(.cards-overlay) :where(.btn-link):focus-visible{outline-color:#fff}

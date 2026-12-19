@@ -158,6 +158,7 @@ export const lumenvale = {
             type: 'Stats',
             props: {
               heading: 'Lumenvale at a glance',
+              layout: 'plain',
               items: [
                 { value: '14,200', label: 'people across six countries' },
                 { value: '310', label: 'projects in delivery' },
@@ -170,6 +171,7 @@ export const lumenvale = {
             type: 'CardGrid',
             props: {
               heading: 'Four businesses, one way of working',
+              layout: 'plain',
               cards: [
                 { title: 'Energy Systems', text: 'Heat networks, grid connections and storage for cities that want to use the energy they already make.', image: shot('energy'), link: { label: 'Energy Systems', href: '/services' } },
                 { title: 'Smart Logistics', text: 'Rail-connected hubs and electric last-mile fleets that take freight off the road.', image: shot('logistics'), link: { label: 'Smart Logistics', href: '/services' } },
@@ -187,8 +189,8 @@ export const lumenvale = {
               layout: 'image-left',
             },
           },
-          { type: 'CardGrid', props: { heading: 'Latest news', cards: newsCards(3), background: 'card' } },
-          { type: 'CallToAction', props: { heading: 'Planning something big?', text: 'Tell us about your project and a delivery lead will be in touch within two working days.', button: { label: 'Contact us', href: '/contact' }, tone: 'accent' } },
+          { type: 'CardGrid', props: { heading: 'Latest news', layout: 'plain', cards: newsCards(3), background: 'card' } },
+          { type: 'CallToAction', props: { heading: 'Planning something big?', text: 'Tell us about your project and a delivery lead will be in touch within two working days.', button: { label: 'Contact us', href: '/contact' }, layout: 'split', tone: 'accent' } },
         ],
       },
       {
@@ -198,7 +200,7 @@ export const lumenvale = {
         pageType: 'standard',
         seo: { description: 'Who we are, how we work and the people who lead Lumenvale Group.' },
         sections: [
-          { type: 'Hero', props: { heading: 'About Lumenvale', subheading: 'From a riverside bridge works to an infrastructure group in six countries.', image: shot('people'), tone: 'primary', mode: 'image', size: 'medium' } },
+          { type: 'Hero', props: { heading: 'About Lumenvale', subheading: 'From a riverside bridge works to an infrastructure group in six countries.', image: shot('people'), layout: 'split', tone: 'primary' } },
           { type: 'RichText', props: { content: textDoc(['Lumenvale began in 1958 as a small works building footbridges. Today our four businesses design, build and operate the systems cities depend on.', 'We are owned by our employees and a long-term infrastructure trust, which lets us take the long view on every project.']) } },
           { type: 'Quote', props: { text: 'Our job is to make the things nobody notices work beautifully for fifty years.', attribution: 'Margit Ellstrom, Chief Executive' } },
           {
@@ -223,7 +225,7 @@ export const lumenvale = {
         pageType: 'standard',
         seo: { description: 'Energy systems, smart logistics, water and environment, and digital infrastructure.' },
         sections: [
-          { type: 'Hero', props: { heading: 'What we do', subheading: 'Four businesses that plan, build and run the infrastructure of everyday life.', image: shot('hero'), tone: 'primary', mode: 'image', size: 'medium' } },
+          { type: 'Hero', props: { heading: 'What we do', subheading: 'Four businesses that plan, build and run the infrastructure of everyday life.', image: shot('hero'), layout: 'split', tone: 'primary' } },
           { type: 'TextAndImage', props: { heading: 'Energy Systems', content: textDoc(['District heat networks, grid connections, battery storage and the controls that tie them together.']), image: shot('energy'), layout: 'image-right' } },
           { type: 'TextAndImage', props: { heading: 'Smart Logistics', content: textDoc(['Rail-connected logistics hubs, electric fleet depots and the slot-booking software that keeps them flowing.']), image: shot('logistics'), layout: 'image-left' } },
           { type: 'TextAndImage', props: { heading: 'Water & Environment', content: textDoc(['Treatment works, smart metering and leakage programmes, from first survey to long-term operation.']), image: shot('water'), layout: 'image-right' } },
@@ -238,8 +240,8 @@ export const lumenvale = {
         pageType: 'standard',
         seo: { description: 'News and announcements from Lumenvale Group.' },
         sections: [
-          { type: 'Hero', props: { heading: 'News', subheading: 'Projects, people and announcements from across Lumenvale.', image: shot('logistics'), tone: 'primary', mode: 'image', size: 'short' } },
-          { type: 'CardGrid', props: { heading: 'Latest stories', cards: newsCards() } },
+          { type: 'Hero', props: { heading: 'News', subheading: 'Projects, people and announcements from across Lumenvale.', layout: 'text', tone: 'primary', size: 'short' } },
+          { type: 'CardGrid', props: { heading: 'Latest stories', layout: 'plain', cards: newsCards() } },
         ],
       },
       {
@@ -249,7 +251,7 @@ export const lumenvale = {
         pageType: 'standard',
         seo: { description: 'Contact Lumenvale Group: offices, press and careers.' },
         sections: [
-          { type: 'Hero', props: { heading: 'Contact us', subheading: 'New projects, press, careers or anything else.', image: shot('water'), tone: 'primary', mode: 'image', size: 'short' } },
+          { type: 'Hero', props: { heading: 'Contact us', subheading: 'New projects, press, careers or anything else.', layout: 'text', tone: 'primary', size: 'short' } },
           {
             type: 'CardGrid',
             props: {
