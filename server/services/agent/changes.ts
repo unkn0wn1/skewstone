@@ -219,12 +219,12 @@ export function publishOwnedChangeOr(
     ? { actor: principal.actor, token: requireAgentToken(ctx, principal).token, sessionId: null }
     : { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }
   const sent = sendAuthoredChange(ctx, author, open, how)
-  const sub = sent.subs.find((s) => s.type === target.type && s.id === target.id)
+  const sub = sent.subs.find((s) => s.type === target.type && s.id === target.id) ?? sent.subs[0]
   if (!sub) throw new AppError('internal', 'Publishing the change did not publish this target.')
   return { publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings }
 }
 
-function pageHasPendingDraft(ctx: ServiceCtx, page: typeof pages.$inferSelect): boolean {
+export function pageHasPendingDraft(ctx: ServiceCtx, page: { draftVersionId: string | null; publishedVersionId: string | null; publishedPath: string | null; path: string }): boolean {
   if (!page.draftVersionId) return false
   if (!page.publishedVersionId) return true
   if (page.publishedPath && page.path !== page.publishedPath) return true

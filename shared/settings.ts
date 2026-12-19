@@ -1,6 +1,7 @@
 // Site settings stored on the sites row. One schema so reads, writes and the GUI agree.
 // See docs/04-gui.md (Settings) and ADR 0011 (named tracking integrations).
 import { z } from 'zod'
+import { isIanaZone } from './zoned-time'
 import { DEFAULT_XAI_MODEL, normaliseAiSettings } from './ai-models'
 import { cloneDraft } from './clone'
 import { SITE_VOICE_MAX_CHARS } from './site-voice'
@@ -192,6 +193,14 @@ export const siteSettingsSchema = z
      * Changed through PUT /settings/site-voice, not PATCH /settings.
      */
     siteVoice: z.string().max(SITE_VOICE_MAX_CHARS).nullable().default(null),
+    /** IANA zone for scheduled publish. Instants stay UTC. Old rows with no key read as UTC. */
+    timezone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .default('UTC')
+      .refine((zone) => isIanaZone(zone), 'Use an IANA time zone name, like Europe/London.'),
     mail: z
       .object({
         from: z.string().trim().toLowerCase().max(254).nullable().default(null),
@@ -234,6 +243,7 @@ export const settingsPatchObject = z
     name: z.string().trim().min(1).max(100).optional(),
     primaryDomain: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]{3,253}$/, 'Just the domain, like example.org.').nullable().optional(),
     titlePattern: z.string().trim().max(80).optional(),
+    timezone: z.string().trim().min(1).max(80).refine((zone) => isIanaZone(zone), 'Use an IANA time zone name, like Europe/London.').optional(),
     allowedEmbedProviders: z.array(z.enum(EMBED_PROVIDER_KEYS)).optional(),
     tracking: trackingSchema.partial().optional(),
     choices: choicesSchema.optional(),

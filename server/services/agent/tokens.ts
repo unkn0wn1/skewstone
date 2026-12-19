@@ -14,6 +14,7 @@ import { principalOnSite } from '../multisite/principal'
 import { ensurePerson, sitesFor } from '../multisite/sites'
 import { sites } from '../../db/schema'
 import { audit } from '../audit'
+import { cancelPendingForToken } from '../schedules/schedule'
 import { sha256 } from '../auth'
 import { iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
@@ -386,6 +387,9 @@ export function revokeAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
     requireCallerCovers(ctx, actor, token.siteIds)
   }
   if (token.status === 'revoked') return tokenSummary(token, ctx.now())
+  // Schedules live in each site file and the token lives in install.db, so these are sequential transactions.
+  // Fire time skips a revoked token that a site file did not hear about.
+  cancelPendingForToken(ctx, id, actor)
   setToken(installOf(ctx), id, { status: 'revoked', revokedAt: iso(ctx) })
   audit(ctx, actor, 'agent.token.revoked', { type: 'agent_token', id }, { name: token.name })
   return tokenSummary(requireAgentToken(ctx, id), ctx.now())

@@ -11,6 +11,7 @@ export function useGeneralSettings(_isDemo: () => boolean) {
   const name = ref('')
   const primaryDomain = ref('')
   const titlePattern = ref('{page} | {site}')
+  const timezone = ref('UTC')
   const maxVideoMb = ref(VIDEO_MB_DEFAULT)
   const maxDocumentMb = ref(DOCUMENT_MB_DEFAULT)
 
@@ -22,6 +23,7 @@ export function useGeneralSettings(_isDemo: () => boolean) {
       name.value = data.name
       primaryDomain.value = data.primaryDomain ?? ''
       titlePattern.value = data.settings.titlePattern
+      timezone.value = data.settings.timezone || 'UTC'
       const limits = mediaUploadLimits(data.settings.choices)
       maxVideoMb.value = limits.maxVideoMb
       maxDocumentMb.value = limits.maxDocumentMb
@@ -42,6 +44,7 @@ export function useGeneralSettings(_isDemo: () => boolean) {
         body: {
           name: name.value.trim(),
           titlePattern: titlePattern.value.trim() || '{page} | {site}',
+          timezone: timezone.value.trim() || 'UTC',
           choices: { maxVideoMb: Number(maxVideoMb.value), maxDocumentMb: Number(maxDocumentMb.value) },
         },
       })
@@ -53,5 +56,5 @@ export function useGeneralSettings(_isDemo: () => boolean) {
     }
   }
 
-  return { loading, saving, error, saved, name, primaryDomain, titlePattern, maxVideoMb, maxDocumentMb, load, save }
+  return { loading, saving, error, saved, name, primaryDomain, titlePattern, timezone, maxVideoMb, maxDocumentMb, load, save }
 }

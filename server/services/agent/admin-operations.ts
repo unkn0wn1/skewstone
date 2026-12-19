@@ -129,7 +129,7 @@ const mcpTemplateRulesSchema = mcpSnakeSchema(templateRulesSchema) as z.ZodType<
 
 const I = {
   getSettings: none,
-  updateSettings: z.object({ patch: mcpSettingsPatchSchema.meta({ description: 'Any subset of: name, primary_domain (like example.org), title_pattern, allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.' }), reason }).strict(),
+  updateSettings: z.object({ patch: mcpSettingsPatchSchema.meta({ description: 'Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.' }), reason }).strict(),
   writeSecret: z.object({ name: z.enum(USER_SECRET_NAMES), value: z.string().min(1).max(4000).meta({ description: 'The new secret value. It is stored encrypted and can never be read back.' }), reason }).strict(),
   setAgentAlerts: z.object({ url: z.string().max(500).nullable().meta({ description: 'The https address that receives alerts, or null to turn alerts off.' }), events: z.array(z.enum(['published', 'blocked', 'token_paused'])).max(3), secret: z.string().min(8).max(200).nullable().optional().meta({ description: 'Signing secret (write-only). A string sets it, null removes it, leave out to keep it.' }), reason }).strict(),
   sendTestEmail: z.object({ to: z.string().trim().toLowerCase().max(254).optional().meta({ description: 'Where to send it. Default: the owner\'s own address.' }), reason }).strict(),
@@ -407,8 +407,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'update_settings', action: 'manage_settings', path: '/manage/settings/update', input: I.updateSettings,
     undo: updateSettingsUndo,
     run: (ctx, agent, input) => updateSettings(ctx, actorOf(agent), input.patch),
-    summary: 'Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail.',
-    what: 'Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). A change that affects public pages queues a site rebuild.',
+    summary: 'Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail.',
+    what: 'Applies a partial settings change, the same as the Settings screens. Nested patch fields are snake_case (`primary_domain` is the public domain). `timezone` is the IANA zone scheduled publish uses (default UTC). A change that affects public pages queues a site rebuild. A zone change does not.',
     use: 'The person asked to change the site name, domain, tracking ids, indexing, robots.txt, AI or mail settings.', not: 'Secrets (use write_secret), the AI personality (update_soul), site voice (update_site_voice), agent alerts (set_agent_alerts).',
     effect: 'LIVE. Saved at once; a rebuild is queued if public pages change.', returns: 'The settings as get_settings returns them, plus `rebuilding`.',
     hint: HINT_SECURITY,     example: { patch: { seo: { allow_indexing: true } }, reason: 'The owner asked to let search engines index the site.' },
@@ -677,7 +677,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'invite_user', action: 'manage_users', path: '/manage/users/invite', input: I.inviteUser,
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
-    summary: 'Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on.',
+    summary: 'Invite a person and give them a role.',
     what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.',
     use: 'The person asked to add someone to the site.', not: 'You want to change an existing user (update_user).',
     effect: 'LIVE. The account exists at once and an email is queued, unless the install cannot send mail.', returns: '`user` (id, email, name, role, status), plus `inviteUrl` when the link is shown to the admin, and `emailConfigured: false` when the install cannot send mail.', hint: HINT_SECURITY,
@@ -1378,6 +1378,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     example: { archive_base64: 'H4sIAAAAAAAA', reason: 'The owner gave you this plugin archive.' },
   }),
 ]
+
+// Re-exported so the front door can spread these without a new domain import.
+export { SCHEDULE_OPERATIONS } from './schedule-operations'
 
 function HINT_DELETE_REDIRECT(): string {
   return ' Not enforced, just good practice: say which address will stop forwarding and let the person confirm.'

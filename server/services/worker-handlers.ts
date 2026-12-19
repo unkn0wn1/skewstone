@@ -7,6 +7,7 @@ import { createMediaImportHandler } from './agent/media'
 import { createEmailHandler, resolveMailer } from './email'
 import { createMediaRenditionsHandler } from './media'
 import { createPublishHandler } from './publish'
+import { createFireScheduleHandler } from './schedules/fire'
 import { createFileReleaseWriter } from './release'
 import { runJobsOnce, type JobHandlers, type Lane } from './jobs'
 import { useMultisite, type Multisite } from './multisite/state'
@@ -43,6 +44,7 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
   // Install-wide. The handler runs the copy from the backup home site and skips a stray job on any other site.
   backup: createBackupHandler({ dataRoot: () => useMultisite()?.dataRoot ?? '', appVersion }),
   bin_cleanup: skipped('Bin clean-up'),
+  fire_schedule: createFireScheduleHandler(),
   }
 }
 

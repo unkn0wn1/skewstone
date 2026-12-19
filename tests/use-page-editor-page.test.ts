@@ -45,9 +45,9 @@ const noteBlock: PluginCatalogBlock = {
   fields: [],
 }
 
-const fromServer = { takeOffline: false, delete: true, deleteHint: null }
-const afterQuiet = { takeOffline: true, delete: false, deleteHint: 'Take it offline first.' }
-const stale = { takeOffline: false, delete: false, deleteHint: 'Keep this.' }
+const fromServer = { takeOffline: false, delete: true, deleteHint: null, schedulePublish: true, scheduleUnpublish: false, cancelPublishSchedule: true, cancelUnpublishSchedule: true }
+const afterQuiet = { takeOffline: true, delete: false, deleteHint: 'Take it offline first.', schedulePublish: true, scheduleUnpublish: true, cancelPublishSchedule: true, cancelUnpublishSchedule: true }
+const stale = { takeOffline: false, delete: false, deleteHint: 'Keep this.', schedulePublish: false, scheduleUnpublish: false, cancelPublishSchedule: false, cancelUnpublishSchedule: false }
 
 function payload(over: { page?: Partial<PageEditorPagePayload['page']>; doc?: PageDoc; revision?: number; rules?: TemplateRules | null; sampleContent?: FieldIssue[]; affordances?: PageEditorPagePayload['affordances'] } = {}): PageEditorPagePayload {
   return {

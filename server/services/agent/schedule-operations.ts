@@ -1,0 +1,101 @@
+// Legacy doors for the schedule tools. invoke() runs the defined operations; these rows feed MCP, REST and docs.
+import { AppError } from '../errors'
+import { cancelScheduleInput, listSchedulesInput, schedulePublishInput, scheduleUnpublishInput } from '../schedules/inputs'
+import { cancelScheduleUndo, scheduleCreateUndo } from '../schedules/undo'
+
+const gone = (name: string) => () => {
+  throw new AppError('internal', `${name} runs through its defined operation.`)
+}
+
+export const SCHEDULE_OPERATIONS = [
+  {
+    name: 'schedule_page_publish',
+    level: 'decide' as const,
+    action: 'edit_sections' as const,
+    group: 'content' as const,
+    method: 'POST' as const,
+    path: '/pages/{page_id}/schedule-publish',
+    input: schedulePublishInput,
+    allowGui: true,
+    run: gone('schedule_page_publish'),
+    runGui: gone('schedule_page_publish'),
+    undo: scheduleCreateUndo,
+    doc: {
+      summary: 'Set a time for a page to go live.',
+      what: 'at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable, and the later draft is what goes live. If it sits in your one open content change, that whole change goes live. publish_page is now. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.',
+      useWhen: ['The person named a time for the page to go live.'],
+      dontUseWhen: ['They want it live now: publish_page.', 'They want it offline later: schedule_page_unpublish.'],
+      before: ['get_page for page_id.', 'list_page_schedules for the site time zone.'],
+      effect: 'Nothing goes live now. A job at that time queues a normal publish.',
+      returns: '`schedule` (schedule_id, at, at_utc, timezone, folded, status, edited_since, note) and `replaced_id` when a pending publish was replaced.',
+      example: { input: { page_id: 'pg_01K', at: '2026-12-21T09:00', reason: 'The owner asked for Monday at 9.' }, note: 'Site-local time.' },
+    },
+  },
+  {
+    name: 'schedule_page_unpublish',
+    level: 'decide' as const,
+    action: 'manage_pages' as const,
+    group: 'content' as const,
+    method: 'POST' as const,
+    path: '/pages/{page_id}/schedule-unpublish',
+    input: scheduleUnpublishInput,
+    allowGui: true,
+    run: gone('schedule_page_unpublish'),
+    runGui: gone('schedule_page_unpublish'),
+    undo: scheduleCreateUndo,
+    doc: {
+      summary: 'Set a time for a page to go offline.',
+      what: 'at is site-local YYYY-MM-DDTHH:mm, not UTC. The page stays editable until then. unpublish_page is now. redirect_to is optional. Revoking this token cancels its pending schedules. A paused token, or pause-all, waits 15 minutes. Undo while it is scheduled cancels it. Undo after it has run is refused.',
+      useWhen: ['The person named a time for the page to come offline.'],
+      dontUseWhen: ['They want it offline now: unpublish_page.', 'They want it to go live: schedule_page_publish.'],
+      before: ['get_page for page_id. The page must already be live.'],
+      effect: 'The page stays live now. A job at that time queues a normal unpublish.',
+      returns: '`schedule` and `replaced_id` when a pending unpublish was replaced.',
+      example: { input: { page_id: 'pg_01K', at: '2026-12-21T18:00', redirect_to: '/news', reason: 'The appeal ends Friday evening.' }, note: 'Site-local time.' },
+    },
+  },
+  {
+    name: 'cancel_page_schedule',
+    level: 'decide' as const,
+    action: 'edit_sections' as const,
+    group: 'content' as const,
+    method: 'POST' as const,
+    path: '/schedules/{schedule_id}/cancel',
+    input: cancelScheduleInput,
+    allowGui: true,
+    run: gone('cancel_page_schedule'),
+    runGui: gone('cancel_page_schedule'),
+    undo: cancelScheduleUndo,
+    doc: {
+      summary: 'Cancel a pending page schedule.',
+      what: 'The page is left as it is. Undo puts the schedule back when the time is still ahead and that page has no other schedule of the same kind.',
+      useWhen: ['The person no longer wants the page to change at that time.'],
+      dontUseWhen: ['It already ran: unpublish_page, or undo the publish.', 'You want a different time: schedule it again. That replaces the pending one.'],
+      before: ['list_page_schedules for schedule_id.'],
+      effect: 'The pending job will not publish or unpublish.',
+      returns: 'The schedule, with status cancelled.',
+      example: { input: { schedule_id: 'sch_01K', reason: 'The owner moved the launch.' }, note: 'Leaves the page as it is.' },
+    },
+  },
+  {
+    name: 'list_page_schedules',
+    level: 'read' as const,
+    group: 'content' as const,
+    method: 'GET' as const,
+    path: '/pages/{page_id}/schedules',
+    input: listSchedulesInput,
+    allowGui: true,
+    run: gone('list_page_schedules'),
+    runGui: gone('list_page_schedules'),
+    doc: {
+      summary: 'List a page\'s schedules and time zone.',
+      what: 'at is the wall time in the current site zone. at_utc is the stored instant. edited_since is true when the draft changed after scheduling. The later draft is what will go live.',
+      useWhen: ['You need the site time zone before scheduling.', 'You need a schedule_id to cancel.', 'The person asked what is waiting on this page.'],
+      dontUseWhen: ['You want every page on the site. Call it per page.'],
+      before: ['get_page for page_id.'],
+      effect: 'Nothing changes. Safe to call at any time.',
+      returns: '`timezone` and `schedules` (schedule_id, kind, page_id, at, at_utc, timezone, folded, status, edited_since, note).',
+      example: { input: { page_id: 'pg_01K' }, note: 'Pending and recent rows.' },
+    },
+  },
+]

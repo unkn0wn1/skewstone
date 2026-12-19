@@ -6,7 +6,7 @@
 
 - **SQLite** in v1 through Drizzle, written to be portable to Postgres later.
 - **Ids** are prefixed, sortable random strings (for example `pg_01JD...` for a page, `ver_...` for a version). The prefix makes ids readable in logs and stops one kind of id being used as another.
-- **Timestamps** are ISO 8601 text in UTC. The GUI shows them in the user's time zone.
+- **Timestamps** are ISO 8601 text in UTC. The GUI shows them in the user's time zone. A scheduled publish stores that UTC instant. The wall time is read in the site time zone (`settings.timezone`, default UTC). Changing the zone later does not move a stored instant.
 - **JSON** columns hold documents (page content, settings, manifests) as text.
 - **Every table has `site_id`** except `sites` itself. Each site has its own database file at `sites/<id>/site.db` ([ADR 0021](decisions/0021-multisite.md)), so isolation comes from the file, not from a `WHERE` clause. `SITEBUILDER_DB_PATH` (default `.data/sitebuilder.db`) is the data-root hint and the pre-move file. A new install does not write it. An older install's first site is copied to `sites/<id>/site.db` on start, and a later start removes the old file. A small `install.db` holds the people (`identities`), their roles per site (`memberships`), sessions, invite and reset tokens, passwords, two-factor and last sign-in, AI tokens (`agent_tokens`, [ADR 0031](decisions/0031-person-scoped-tokens.md)), the directory of `sites` (including `last_published_at`, set when a release becomes live) and their `domains`. The site file's `users` row is a stub (`id`, `site_id`, `email`, `name`, `status`) so foreign keys still resolve. It has no password, two-factor, last sign-in, sessions or invite tokens. The tables below describe a site's own file.
 - Soft delete (`deleted_at`) for anything that goes to the bin.
@@ -141,6 +141,12 @@ Rules:
 - Publishing seals the current draft as a version and records a publish row pinned to it.
 - The page cannot be edited while the publish is running, so what is published is what the person saw.
 - The publish job publishes exactly that version, even if a newer draft exists by then.
+
+## Schedules
+
+- A `schedules` row is a future publish or unpublish of one page. `page_id` and `draft_revision` are required for those two kinds and nullable so a later site-wide listing rebuild can omit the page. `run_at` is UTC. `kind` is plain text (`publish_page` or `unpublish_page`) so a later nightly listing rebuild can add a kind without a table rewrite.
+- One pending row of each kind per page. Replacing one marks the old row `replaced`. Binning the page cancels its pending rows. A revoked agent token cancels the pending rows it created.
+- The wake-up is a `fire_schedule` job. It queues an ordinary publish or unpublish. It does not seal the page when the schedule is created.
 
 ## Releases
 

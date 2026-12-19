@@ -294,7 +294,7 @@ export const releases = sqliteTable('releases', {
   finishedAt: text('finished_at'),
 })
 
-export const JOB_KINDS = ['publish', 'render_preview', 'media_renditions', 'run_checks', 'send_email', 'backup', 'purge_cache', 'bin_cleanup', 'agent_webhook', 'agent_media_import'] as const
+export const JOB_KINDS = ['publish', 'render_preview', 'media_renditions', 'run_checks', 'send_email', 'backup', 'purge_cache', 'bin_cleanup', 'agent_webhook', 'agent_media_import', 'fire_schedule'] as const
 export type JobKind = (typeof JOB_KINDS)[number]
 
 export const jobs = sqliteTable(
@@ -317,6 +317,33 @@ export const jobs = sqliteTable(
     finishedAt: text('finished_at'),
   },
   (t) => [index('jobs_lane_state_run_at').on(t.lane, t.state, t.runAt)],
+)
+
+/** A future publish or unpublish. `kind` is plain text so a later listing rebuild can add a value without a rewrite. */
+export const schedules = sqliteTable(
+  'schedules',
+  {
+    id: id(),
+    siteId: siteId(),
+    kind: text('kind').notNull(),
+    pageId: text('page_id'),
+    runAt: text('run_at').notNull(),
+    status: text('status').notNull(),
+    jobId: text('job_id'),
+    createdBy: text('created_by').notNull(),
+    tokenId: text('token_id'),
+    note: text('note'),
+    overrideReason: text('override_reason'),
+    redirectTo: text('redirect_to'),
+    draftRevision: integer('draft_revision'),
+    result: json<Record<string, unknown>>('result'),
+    createdAt: createdAt(),
+    finishedAt: text('finished_at'),
+  },
+  (t) => [
+    index('schedules_site_status_run_at').on(t.siteId, t.status, t.runAt),
+    uniqueIndex('schedules_one_pending').on(t.siteId, t.pageId, t.kind).where(sql`${t.status} = 'scheduled'`),
+  ],
 )
 
 export const auditEvents = sqliteTable(

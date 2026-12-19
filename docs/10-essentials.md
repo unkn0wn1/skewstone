@@ -80,7 +80,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 | Publish | Publish: build, atomic deploy, Cloudflare purge, with progress. Anyone who can edit a thing can publish it, as a person, the assistant or an agent token | must | Page editor, Publish history |
 | Unpublish | Take a page offline (with optional redirect) | must | Pages list, page editor menu |
 | Publish rights | Access is the only rule: if you can edit it you can publish it, with no approver, no separate publish permission, no self-approval setting and no difference between a person, the assistant and an agent token (ADR 0005, amended 2 Dec 2026, second amendment). Roles decide what you can edit. | must | Settings > Users |
-| Scheduled publish | Publish or unpublish at a set date and time | nice | Page editor |
+| Scheduled publish | Publish or unpublish a page at a set time, in the site time zone. The page stays editable until then. The same actions are in the page editor and for an agent | must | Page editor, agent tools |
 | Concurrent editing | Show who else is editing; conflicts only on the same field, resolved by the person (no locks) | must | Page editor |
 | Autosave | Every change saved within a second, with offline buffering | must | Page editor |
 

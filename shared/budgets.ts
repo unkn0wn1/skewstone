@@ -180,7 +180,7 @@ export const AGENT_BUDGET_TOKENS = {
 export const DEFAULT_TOOL_LIST_TOKENS = AGENT_BUDGET_TOKENS.defaultToolList
 
 /** Soft target for list_ops JSON. A tool result, not part of the static load. */
-export const LIST_OPS_TOKENS = 6_100
+export const LIST_OPS_TOKENS = 6_200
 
 /** Claude Code cuts a tool description and the server instructions at this many characters. */
 export const TOOL_DESCRIPTION_MAX_CHARS = 2048
@@ -206,3 +206,13 @@ export const PAGE_LIST_CARD_MAX = 24
 export const PAGE_LIST_DEFAULT_LIMIT = 6
 /** Pins on one Page list. */
 export const PAGE_LIST_PIN_MAX = 12
+/** A schedule has to be at least this far ahead. "Now" is publish_page / unpublish_page. */
+export const SCHEDULE_MIN_LEAD_MS = 60_000
+/** A schedule cannot be more than about a year ahead. */
+export const SCHEDULE_MAX_LEAD_MS = 366 * 24 * 60 * 60 * 1000
+/** Pending publish and unpublish rows, per site. */
+export const PENDING_SCHEDULES_PER_SITE = 200
+/** Page is being published, or the token's publish budget is spent. */
+export const SCHEDULE_DEFER_SHORT_MS = 30_000
+/** Site is not active, or the token (or every token) is paused. */
+export const SCHEDULE_DEFER_LONG_MS = 15 * 60_000

@@ -89,6 +89,10 @@ On MCP, `list_sites` adds `this_token_can_use` to each site, and `get_site` puts
 | `POST /pages/:id/versions/:versionId/restore` | Publisher+ | Copy an old version into a new draft snapshot |
 | `POST /pages/:id/publish` (and `/submit`, kept as an alias) | Publisher+ (whoever may edit the page) | Publish the current draft: `{ note? }`. Seals a version, records the publish with `via`, queues a job. Runs blocking checks first |
 | `POST /pages/:id/unpublish` | Publisher+ (same right as editing) | Take offline: `{ redirectTo? }`. Queues a publish |
+| `POST /pages/:id/schedule-publish` | Publisher+ (`page.edit`) | `{ at, note?, overrideReason? }`. `at` is `YYYY-MM-DDTHH:mm` in the site time zone. Nothing goes live until then |
+| `POST /pages/:id/schedule-unpublish` | Publisher+ (`page.unpublish`) | `{ at, redirectTo?, note? }` for a live page |
+| `GET /pages/:id/schedules` | Anyone who can read the page | Pending and recent schedules, plus `timezone` |
+| `POST /schedules/:scheduleId/cancel` | The same right as the schedule | Cancel a schedule that has not run |
 | `DELETE /pages/:id` | Publisher+ | Move to the bin. Live pages must be unpublished first |
 | `GET /pages/bin` | Publisher+ | Pages in the bin (`list_pages` with `deleted: true`) |
 | `POST /pages/:id/restore` | Publisher+ | Undo the `delete_page` snapshot for that page (same as admin undo). Conflicts if the path is taken or the bin row was purged. |

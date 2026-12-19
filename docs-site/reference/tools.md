@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **171** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools
 | `rename_menu_item` | content | draft | `POST /agent/v1/edits/menu/rename-item` | Change the words on a menu item. |
 | `set_menu_item_tile` | content | draft | `POST /agent/v1/edits/menu/set-tile` | Set or clear a photo tile on a mega-menu sub-item. |
 | `set_banner` | content | draft | `POST /agent/v1/edits/banner` | Show, change or hide the site-wide banner. |
-| `set_header` | content | draft | `POST /agent/v1/edits/header` | Change the header: its button (Donate, Give), the heart, the small link, see-through, style, colours (light or dark) and menu. |
+| `set_header` | content | draft | `POST /agent/v1/edits/header` | Change the header button, the small link, style, colours or menu. |
 | `set_footer` | content | draft | `POST /agent/v1/edits/footer` | Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. |
 | `list_media` | content | read | `GET /agent/v1/media` | List photos, videos, documents and fonts in the media library, newest first. |
 | `get_media` | content | read | `GET /agent/v1/media/{media_id}` | Read one library file: its metadata, crops and which pages use it. |
@@ -81,7 +81,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools
 | `create_preview_link` | content | draft | `POST /agent/v1/preview-links/create` | Create a preview link. |
 | `revoke_preview_link` | content | draft | `POST /agent/v1/preview-links/revoke` | Revoke one preview link. |
 | `get_settings` | site_admin | read | `GET /agent/v1/manage/settings` | Read the site settings: name, domain, tracking, SEO, AI and mail setup. |
-| `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, tracking, SEO, AI, mail. |
+| `update_settings` | site_admin | manage | `POST /agent/v1/manage/settings/update` | Change site settings: name, public domain, title pattern, time zone, tracking, SEO, AI, mail. |
 | `list_domains` | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `change_domain` | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
@@ -106,7 +106,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools
 | `disconnect_google_mail` | site_admin | manage | `POST /agent/v1/manage/mail/google/disconnect` | Disconnect the Google Workspace mail connection. |
 | `disconnect_xai_login` | site_admin | manage | `POST /agent/v1/manage/ai/xai/disconnect` | Disconnect the xAI sign-in used by the builder assistant. |
 | `list_users` | site_admin | read | `GET /agent/v1/manage/users` | List the people who can sign in, with their role and status. |
-| `invite_user` | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. They get an invite email, or with `active: true` are active at once. When the install cannot send mail, the reply carries the invite link to pass on. |
+| `invite_user` | site_admin | manage | `POST /agent/v1/manage/users/invite` | Invite a person and give them a role. |
 | `update_user` | site_admin | manage | `POST /agent/v1/manage/users/update` | Change a user's role, operator flag or active status. |
 | `reset_user_totp` | site_admin | manage | `POST /agent/v1/manage/users/reset-totp` | Reset a user's two-factor sign-in. |
 | `list_tokens` | site_admin | read | `GET /agent/v1/manage/tokens` | List the agent tokens: name, access, rules, status. Never the secrets. |
@@ -175,5 +175,9 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools
 | `list_ai_models` | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
 | `update_backup_settings` | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | `install_plugin_archive` | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| `schedule_page_publish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
+| `schedule_page_unpublish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
+| `cancel_page_schedule` | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
+| `list_page_schedules` | content | read | `GET /agent/v1/pages/{page_id}/schedules` | List a page's schedules and time zone. |
 
 Field-by-field descriptions stay in the repository source. This page is regenerated by `npm --prefix docs-site run build`.

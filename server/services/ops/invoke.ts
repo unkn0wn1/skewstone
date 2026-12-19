@@ -1,5 +1,6 @@
 // The new path. Legacy invoke() is still the only front door and delegates here.
 import { isManageAction, manageDenial } from '../../../shared/agent/rules'
+import { contentDenialUnscoped } from '../agent/discovery'
 import type { ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { requireAgentToken, type Principal } from '../agent/principal'
@@ -81,6 +82,10 @@ export function invokeDefined(ctx: ServiceCtx, principal: Principal, op: Defined
       takeCall(ctx, agent.token, op.effect === 'read' ? 'read' : 'write')
       if (door?.action && isManageAction(door.action)) {
         const rule = manageDenial(tokenRules(agent.token), door.action)
+        if (rule) throw denyRule(rule.label, door.action, op.name, rule.id)
+      }
+      if (door?.action === 'edit_sections') {
+        const rule = contentDenialUnscoped(tokenRules(agent.token), 'edit_sections')
         if (rule) throw denyRule(rule.label, door.action, op.name, rule.id)
       }
       return chargePublish(ctx, agent, op, run(ctx, principal, op, input, hooks, agent))

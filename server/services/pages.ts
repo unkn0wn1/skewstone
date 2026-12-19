@@ -14,6 +14,7 @@ import { audit } from './audit'
 import { actorKey, inTx, iso, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { enqueueJob } from './jobs'
+import { cancelPendingForPage } from './schedules/schedule'
 import { sitePartsLinkingTo } from './site-parts'
 import { enforcedTemplateRules, getTemplateRules } from './templates'
 import { sampleContentForPage } from './kits/sample-check'
@@ -451,6 +452,7 @@ export function binPage(ctx: ServiceCtx, actor: ActingAs, pageId: string, opts: 
   const linkedFrom = sitePartsLinkingTo(ctx, pageId)
   if (linkedFrom.length) throw new AppError('invalid_state', `The ${linkedFrom.join(' and ')} link${linkedFrom.length > 1 ? '' : 's'} to this page. Remove the link first.`)
   return inTx(ctx, () => {
+    cancelPendingForPage(ctx, pageId, actor, 'page_binned')
     const now = iso(ctx)
     if (page.publishedVersionId) {
       // Same DB outcome as the unpublish job, then soft-delete; rebuild via the unpublish publish job.
