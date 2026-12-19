@@ -31,7 +31,7 @@ Paste that address into the app. The address picks the site a call talks to.
 ## 3. Connect an AI app
 
 The app sends you to this builder. Sign in, including two-factor if you use it. Then read the consent page and choose
-**Allow**.
+**Allow**. Company sign-in uses the same builder session the consent page reads, so a person who signed in with a company provider can allow the app the same way.
 
 The page says "This app calls itself …". The name is chosen by the app. Anyone can call their app "ChatGPT". The large
 line is the real redirect domain. Check that domain before you allow the connection. For Cursor that domain is

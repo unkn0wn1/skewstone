@@ -1,4 +1,4 @@
-// Domains that must use company sign-in. Enforcement ships later. A pinned token cannot write.
+// Domains that must use company sign-in. A pinned token cannot write.
 import { z } from 'zod'
 import { reason } from '../../agent/schemas'
 import { setOidcRequiredDomains } from '../../oidc/providers'

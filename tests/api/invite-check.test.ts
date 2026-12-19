@@ -19,7 +19,7 @@ afterAll(async () => {
 describe('checking an invite link', () => {
   it('says an install.db invite (another site) is valid, without using it up, then refuses it once accepted', async () => {
     const { token } = await inviteToHarbour(m, 'check-harbour@example.org', 'designer')
-    expect((await check(token)).body).toEqual({ valid: true })
+    expect((await check(token)).body).toEqual({ valid: true, passwordAllowed: true })
     expect((await check(token)).status).toBe(200)
     expect((await acceptInvite(m, token)).status).toBe(200)
     const after = await check(token)
@@ -38,7 +38,7 @@ describe('checking an invite link', () => {
         token = tokenFrom(lastEmail(m.server.outbox, 'check-first@example.org').text)
       } catch {}
     }
-    expect((await check(token)).body).toEqual({ valid: true })
+    expect((await check(token)).body).toEqual({ valid: true, passwordAllowed: true })
     expect((await acceptInvite(m, token)).status).toBe(200)
     expect((await check(token)).status).toBe(400)
   })

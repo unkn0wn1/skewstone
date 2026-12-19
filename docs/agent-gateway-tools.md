@@ -5121,11 +5121,11 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/oidc/requi
 ### Description sent to the AI
 
 ```text
-Operator only: domains that must use company sign-in. Stores the list. Password refusal for those domains ships later. Operators keep a password.
+Operator only: domains that must use company sign-in. People in these domains cannot use a password. Operators keep a password. Refused if no operator could still sign in with a password.
 Use when: An operator asked to require company sign-in for a domain.
 Not when: Allowed domains on one provider: update_oidc_provider.
 First: list_oidc_providers
-Effect: LIVE. The list is saved. Password rules do not change yet.
+Effect: LIVE. Password sign-in, invite-password and reset refuse those domains, except operators.
 Who: Draft tokens. Rule action: "operator".
 Returns: `requiredDomains`.
 Example: {"domains":["example.org"],"reason":"The owner asked to require company sign-in for example.org."}

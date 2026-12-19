@@ -25,3 +25,7 @@ export function insertIdentityLink(install: Database.Database, row: IdentityLink
     row.identityId, row.providerId, row.issuer, row.subject, row.emailAtLink, row.linkedAt,
   )
 }
+
+export function listIdentityLinksFor(install: Database.Database, identityId: string): IdentityLinkRow[] {
+  return install.prepare(`${SELECT} WHERE identity_id = ?`).all(identityId) as IdentityLinkRow[]
+}

@@ -13,6 +13,7 @@ import { installOf, maybeInstallOf } from './install-db'
 import { checkInstallLogin, createInstallSession, installSessionIdentity, revokeInstallSession, revokeInstallSessionsFor } from './multisite/install-sessions'
 import { writeAccess } from './people-access'
 import { notifySessionsRevoked } from './multisite/principal'
+import { refuseInvitePassword, refusePasswordResetToken, skipPasswordReset } from './oidc/required'
 
 // Passwords: scrypt from Node's crypto, no native add-on.
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 }
@@ -126,6 +127,7 @@ export function checkInvite(ctx: ServiceCtx, raw: string): void {
 }
 
 export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, password: string): User {
+  refuseInvitePassword(ctx, raw)
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
   const hashed = hashPassword(password)
@@ -148,6 +150,7 @@ export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, passwor
  * so it can't be used to find out who has an account. The email job mints the link.
  */
 export function requestPasswordReset(ctx: ServiceCtx, email: string): void {
+  if (skipPasswordReset(ctx, email)) return
   const user = ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.email, email.trim().toLowerCase()))).get()
   if (user && user.status === 'active') enqueueJob(ctx, 'send_email', { kind: 'reset', userId: user.id })
 }
@@ -158,6 +161,7 @@ export function resetPassword(ctx: ServiceCtx, raw: string, password: string): v
   const hashed = hashPassword(password)
   const installToken = installAuthToken(ctx, raw)
   if (!installToken) throw new AppError('validation_failed', LINK_GONE)
+  refusePasswordResetToken(ctx, installToken.identityId)
   inTx(ctx, () => {
     assertTokenUsable(installToken, 'reset', iso(ctx))
     stampTokenUsed(ctx, raw)

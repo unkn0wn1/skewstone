@@ -73,7 +73,7 @@ onMounted(() => {
         </div>
         <div class="space-y-3">
           <h2 class="m-0 text-lg font-semibold text-gray-900 dark:text-gray-100">Domains that must use company sign-in</h2>
-          <p class="m-0 text-sm text-gray-600 dark:text-gray-400">Operators can still use a password. Password refusal for these domains ships later.</p>
+          <p class="m-0 text-sm text-gray-600 dark:text-gray-400">People in these domains cannot use a password, invite-password, or password reset. Operators can still use a password. At least one operator must keep a password they know.</p>
           <FwbInput v-model="requiredDomains" label="Required domains" placeholder="example.org" autocomplete="off" />
           <FwbButton :disabled="saving" @click="saveRequired">Save required domains</FwbButton>
         </div>

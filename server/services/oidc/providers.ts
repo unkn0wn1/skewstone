@@ -10,6 +10,7 @@ import { deleteInstallSecret, hasInstallSecret, readInstallSecret, writeInstallS
 import { readInstallSetting, writeInstallSetting } from '../../repos/install-settings'
 import { deleteOidcProviderRow, findOidcProvider, insertOidcProvider, listOidcProviders, updateOidcProviderRow, type OidcProviderRow } from '../../repos/oidc-providers'
 import { discoverIssuer, type DiscoveryResult } from './discovery'
+import { assertProviderKeepsSignIn, assertRequiredDomainsSafe } from './required'
 
 const REQUIRED_KEY = 'oidc.required_domains'
 const DEFAULT_SCOPES = 'openid email profile'
@@ -189,6 +190,7 @@ export async function updateOidcProvider(ctx: ServiceCtx, actor: ActingAs, id: s
   if (input.createAccounts !== undefined) next.createAccounts = input.createAccounts
   if (input.trustEmail !== undefined) next.trustEmail = input.trustEmail
   if (input.enabled !== undefined) next.enabled = input.enabled
+  if (current.enabled && next.enabled === false) assertProviderKeepsSignIn(ctx, id, 'disable')
   if (input.issuer !== undefined && input.issuer.trim() !== current.issuer) {
     applyDiscovery(next, await discoverIssuer(input.issuer.trim()))
   }
@@ -206,6 +208,7 @@ export function deleteOidcProvider(ctx: ServiceCtx, actor: ActingAs, id: string)
   refuseDemoWrite()
   const current = findOidcProvider(installOf(ctx), id)
   if (!current) throw new AppError('not_found', 'There is no sign-in provider with that id.')
+  assertProviderKeepsSignIn(ctx, id, 'delete')
   deleteOidcProviderRow(installOf(ctx), id)
   deleteInstallSecret(installOf(ctx), secretName(id))
   audit(ctx, actor, 'oidc.provider_deleted', { type: 'install', id }, { displayName: current.displayName, issuer: current.issuer })
@@ -215,6 +218,7 @@ export function deleteOidcProvider(ctx: ServiceCtx, actor: ActingAs, id: string)
 export function setOidcRequiredDomains(ctx: ServiceCtx, actor: ActingAs, domains: string[]): { requiredDomains: string[] } {
   refuseDemoWrite()
   const cleaned = cleanDomains(domains, false)
+  assertRequiredDomainsSafe(ctx, cleaned)
   writeInstallSetting(installOf(ctx), REQUIRED_KEY, JSON.stringify(cleaned), ctx.now())
   audit(ctx, actor, 'oidc.required_domains_set', { type: 'install', id: 'oidc' }, { domains: cleaned })
   return { requiredDomains: cleaned }

@@ -11,7 +11,7 @@ export default defineApi(async (event, ctx) => {
   const input = await parseBody(event, schema)
   // Every invite token lives in install.db. Accepting it turns the membership on and refreshes the site stub.
   const ms = useMultisite()
-  const onSite = ms ? acceptSiteInvite(ms.install, input.token, input.name, input.password, ctx.now()) : null
+  const onSite = ms ? acceptSiteInvite(ms.install, input.token, input.name, input.password, ctx.now(), ctx) : null
   if (ms && onSite) {
     // The site's own copy of the person (shown on its Users screen, needed to mint tokens) must now say active.
     refreshPerson(ms.install, ms.pool, onSite.id, ctx.now)
