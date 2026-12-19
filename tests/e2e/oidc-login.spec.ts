@@ -1,5 +1,7 @@
 // The login page shows a company sign-in button when an operator has enabled a provider.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { join } from 'node:path'
 import { expect, test } from 'playwright/test'
 
 const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
@@ -127,17 +129,30 @@ test('invite page shows provider buttons when a provider is enabled', async ({ p
       expect(created.ok(), await created.text()).toBeTruthy()
     }
 
+    const invitee = `invitee-${Date.now()}@example.org`
     const invited = await page.request.post(`${origin}/api/v1/users`, {
       headers: { origin },
-      data: { email: 'invitee@example.org', name: 'Invitee', role: 'publisher', reason: 'The owner asked to invite someone.' },
+      data: { email: invitee, name: 'Invitee', role: 'publisher' },
     })
     expect(invited.ok(), await invited.text()).toBeTruthy()
     const body = await invited.json() as { inviteUrl?: string }
-    expect(body.inviteUrl).toBeTruthy()
-    const token = new URL(body.inviteUrl!, origin).hash.replace(/^#token=/, '')
+    let token = body.inviteUrl ? new URL(body.inviteUrl, origin).hash.replace(/^#token=/, '') : ''
+    const dir = process.env.SITEBUILDER_MAIL_OUTBOX ?? '.data/e2e/outbox'
+    for (let i = 0; i < 50 && !token; i++) {
+      await page.waitForTimeout(200)
+      if (!existsSync(dir)) continue
+      const mails = readdirSync(dir)
+        .sort()
+        .map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as { to: string; text: string })
+        .filter((mail) => mail.to === invitee)
+      const last = mails[mails.length - 1]
+      token = last ? (/#token=([A-Za-z0-9_-]+)/.exec(last.text)?.[1] ?? '') : ''
+    }
+    expect(token).not.toBe('')
     await page.goto(`/invite#token=${token}`)
-    await expect(page.getByRole('link', { name: 'Sign in with Company' })).toBeVisible({ timeout: 10_000 })
-    const href = await page.getByRole('link', { name: 'Sign in with Company' }).getAttribute('href')
+    const inviteButton = page.getByRole('link', { name: 'Sign in with Company' }).first()
+    await expect(inviteButton).toBeVisible({ timeout: 10_000 })
+    const href = await inviteButton.getAttribute('href')
     expect(href).toContain('invite=')
   } finally {
     await issuer.close()
