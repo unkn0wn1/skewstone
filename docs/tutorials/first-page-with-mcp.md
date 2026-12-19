@@ -15,8 +15,9 @@ On the server, in the install's `.env`:
 SITEBUILDER_AGENT_GATEWAY=1
 ```
 
-Restart the builder (`docker compose up -d`). Check it answers: `curl -s https://<builder>/agent/v1/site` should
-return `401` (a token is needed), not `404`.
+Recreate the builder so it reloads `.env` (`docker compose up -d`). A plain restart does not pick up a new
+variable. Check it answers: `curl -s https://<builder>/agent/v1/site` should return `401` (a token is needed),
+not `404`.
 
 If the builder is behind Cloudflare Access, the AI cannot sign in through Access. Open just `/agent/` first:
 [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access). If the builder is on a private

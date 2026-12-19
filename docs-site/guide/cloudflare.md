@@ -90,7 +90,7 @@ Since April 2025, purge by tag is available on every Cloudflare plan, including 
 
 1. Copy the **Zone ID** from the domain **Overview** page, in the **API** section at the bottom ([Find zone ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)).
 2. Create an API token ([Create API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)): profile icon > **Settings**, then **API tokens** > **Create token** > **Start from scratch**. Give it **Zone** > **Cache Purge** on this zone only ([permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)). Copy the secret once.
-3. Put the zone id in the install `.env` as `SITEBUILDER_CLOUDFLARE_ZONE_ID` and restart the builder.
+3. Put the zone id in the install `.env` as `SITEBUILDER_CLOUDFLARE_ZONE_ID` and recreate the builder (`docker compose up -d`). A plain `restart` does not reload `.env`.
 4. Store the token as either:
    - `SITEBUILDER_CLOUDFLARE_TOKEN` in `.env`, or
    - the `cloudflare_token` secret in **Settings, Integrations**.

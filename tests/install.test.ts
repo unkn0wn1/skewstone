@@ -22,6 +22,8 @@ describe('Compose install', () => {
     })
     expect(prepared.created).toBe(true)
     expect(existsSync(join(root, 'data'))).toBe(true)
+    expect(existsSync(join(root, 'data', 'sites'))).toBe(true)
+    expect(existsSync(join(root, 'data', 'edge'))).toBe(true)
     expect(existsSync(join(root, 'media', 'originals'))).toBe(true)
     expect(existsSync(join(root, 'site', 'releases'))).toBe(true)
     expect(existsSync(join(root, 'site', 'current', 'redirects.map'))).toBe(true)
