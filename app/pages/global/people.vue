@@ -64,7 +64,7 @@ onMounted(() => {
         <div class="w-40"><FwbSelect :model-value="inviteRole" label="Role" :options="roleOptions" @update:model-value="inviteRole = String($event) as Role" /></div>
         <div class="w-48">
           <label class="mb-1 block text-sm text-gray-700 dark:text-gray-300">Site</label>
-          <select v-model="inviteSiteId" class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+          <select v-model="inviteSiteId" aria-label="Site" class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
             <option v-for="site in sites" :key="site.id" :value="site.id">{{ site.name }}</option>
           </select>
         </div>
@@ -97,6 +97,7 @@ onMounted(() => {
               <td v-for="site in sites" :key="site.id" class="py-2 pr-3">
                 <select
                   class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800"
+                  :aria-label="`Role for ${person.name}`"
                   :value="cell(person, site.id)?.status === 'removed' ? 'removed' : (cell(person, site.id)?.role ?? 'none')"
                   :disabled="!person.affordances.changeRole && cell(person, site.id)?.status !== 'removed'"
                   @change="setRole(person, site.id, ($event.target as HTMLSelectElement).value)"

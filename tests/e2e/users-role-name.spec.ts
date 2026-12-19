@@ -34,12 +34,12 @@ test('each role select is named for its person', async ({ page }) => {
     active: true,
   })
 
-  await page.goto('/settings/users')
-  await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible({ timeout: 20_000 })
+  await page.goto('/global/people')
+  await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
 
-  const listed = (await apiJson(page, 'GET', '/api/v1/users')) as { items: { name: string }[] }
+  const listed = (await apiJson(page, 'GET', '/api/v1/install/people')) as { people: { name: string }[] }
   const counts = new Map<string, number>()
-  for (const item of listed.items) {
+  for (const item of listed.people) {
     const label = `Role for ${item.name}`
     counts.set(label, (counts.get(label) ?? 0) + 1)
   }
@@ -50,5 +50,5 @@ test('each role select is named for its person', async ({ page }) => {
     await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveCount(count)
   }
   await expect(page.getByRole('combobox', { name: 'Role', exact: true })).toHaveCount(1)
-  await expect(page.getByRole('combobox')).toHaveCount(listed.items.length + 1)
+  await expect(page.getByRole('combobox')).toHaveCount(listed.people.length + 2)
 })

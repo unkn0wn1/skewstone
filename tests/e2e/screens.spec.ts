@@ -311,8 +311,12 @@ test('page types and the rest of settings', async ({ page }) => {
 
   await page.goto('/settings/users')
   await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('button', { name: 'Send invite' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Global, People' })).toBeVisible()
   await page.screenshot({ path: shot('settings-users.png'), fullPage: true })
+  await page.goto('/global/people')
+  await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Send invite' })).toBeVisible()
+  await page.screenshot({ path: shot('global-people.png'), fullPage: true })
 
   // Same sign-in as the screenshots above. This is the last test in the file, so nothing later in it
   // reads the workflow switch. The workflow screenshot already happened. Leave self-approval on:
