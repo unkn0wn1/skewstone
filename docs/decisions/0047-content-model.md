@@ -39,7 +39,7 @@ The page `blocks` list stays flat. A Columns section is one entry. Its children 
 
 The page document stays `schemaVersion` 1 (`CURRENT_PAGE_SCHEMA_VERSION` in `shared/page.ts`). A version rises only when old content would fail. A new block type does not fail old pages, so there is no Columns step in `PAGE_DOC_MIGRATIONS`.
 
-19 Dec 2026. Page lists store a date, tags and hide-from-lists on the page document. Each has a default, so an old page still parses and the schema version stays 1.
+19 Dec 2026. Page lists store a date, tags and hide-from-lists on the page document. Each has a default, so an old page still parses and the schema version stays 1. The list itself is the Page list section, also at version 1.
 
 ```ts
 {

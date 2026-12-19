@@ -6,6 +6,7 @@ import type { LiveCss } from '#shared/css/buffer'
 import { eachBlock } from '#shared/blocks/walk'
 import CssEditor from '../css/CssEditor.vue'
 import ColumnsInspector from './ColumnsInspector.vue'
+import PageListInspector from './PageListInspector.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
 import MediaPickerModal from '../media/MediaPickerModal.vue'
 import type { MediaItem } from '../../utils/media'
@@ -120,6 +121,7 @@ function selectedPath(): string {
       <p v-if="editor.inspectorTab === 'section' && !editor.selected" class="text-sm text-gray-500 dark:text-gray-400">Select a section to edit its fields.</p>
       <div v-else-if="editor.inspectorTab === 'section' && editor.selected">
         <ColumnsInspector v-if="editor.selected.type === 'Columns'" :section="editor.selected.props" @patch="onColumnsPatch" />
+        <PageListInspector v-else-if="editor.selected.type === 'PageList'" :section="editor.selected.props" @update:model-value="onProps" />
         <EditorSectionFields
           v-else
           :type="editor.selected.type"

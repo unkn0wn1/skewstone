@@ -14,6 +14,7 @@ export function blockPropFields(def: { props: object; sample?: unknown }): PropF
   return propFields(def.props, def.sample)
 }
 import { defineBlock as declareBlock, embedId, imageRef, linkRef, mediaId, sectionBackground, text, tone, type BlockDefinition, type BlockTier } from './define'
+import { pageListPropsSchema } from '../page-lists'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
 import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, PRICING_LAYOUTS, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
@@ -432,6 +433,32 @@ export const CardGrid = defineBlock({
   headingProps: ['heading'],
   // The photo is the shared sample image, so a layout default such as overlay still passes when it is laid over this sample.
   sample: { cards: [{ title: 'Adopt', text: 'Give a rescued animal a home.', image: sampleImage }] },
+})
+
+export const PageList = defineBlock({
+  type: 'PageList',
+  version: 1,
+  label: 'Page list',
+  category: 'Lists',
+  tier: 'core',
+  ai: {
+    purpose: 'A list of pages from a folder, a page type, or a hand-picked set. The cards are the pages, filled in when the page is published.',
+    useWhen: 'The person wants the latest posts, upcoming events, or a chosen set that stays in step with those pages.',
+    pairsWith: ['Hero', 'CallToAction'],
+    avoidWhen: 'The cards are not pages. Use Cards when the words are written on the block itself.',
+    fields: 'optional heading. source is a folder path, a page type, or chosen page ids. sort is newest, oldest, title, or manual (chosen pages only). limit is 1 to 24, default 6. optional tag for a folder or a page type. pins come first, each with an optional until date. upcoming keeps events on or after today. seeAll is an optional link. layout is cards, plain, overlay or rows. columns is 2, 3 or 4.',
+    good: {
+      note: 'The latest pages under /news.',
+      props: { heading: 'Latest', source: { kind: 'folder', path: '/news' }, sort: 'newest' },
+    },
+    bad: {
+      note: 'Hand-written cards that copy a page title. Those drift. Use Cards only when the words are not a page.',
+      props: { heading: 'Latest', source: { kind: 'folder', path: '/news' }, sort: 'newest' },
+    },
+  },
+  props: pageListPropsSchema,
+  headingProps: ['heading'],
+  sample: { heading: 'Latest', source: { kind: 'folder', path: '/' }, sort: 'newest' },
 })
 
 export const CallToAction = defineBlock({
@@ -1526,7 +1553,7 @@ export const Pricing = defineBlock({
   },
 })
 
-const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing, columnsBlock]
+const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, PageList, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing, columnsBlock]
 
 /** A new block sets `tier: 'core'` (it stays in the library, the Add panel and the agent catalogue, and off the all-blocks golden page so the fixture stays byte-identical). `starter` is only for a block whose sample belongs on that page, and these lists are that field. */
 export const STARTER_BLOCKS = LIBRARY.filter((block) => block.tier === 'starter')

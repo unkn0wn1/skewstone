@@ -53,13 +53,14 @@ import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/b
 import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { blocksOnPage, renderColumnsBlock } from './render-columns'
 import { themeLayerCss } from '../../shared/themes'
-import { embeds, media, mediaCrops, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
+import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
 import { widthsFor } from './media'
 import { builtInConsentBanner, FATHOM_SCRIPT_ORIGIN, readSettings, trackingNeedsConsent, trackingScriptHosts, trackingUsesGoogle, type SiteSettings, type TrackingScript } from '../../shared/settings'
 import { renderRobotsTxt } from '../../shared/robots'
 import { customHtmlSources } from './custom-html'
 import { aliasesFromRedirects, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
+import { pageListPropsSchema, queryPageList, type PageListEntry } from '../../shared/page-lists'
 
 export { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS }
 
@@ -167,6 +168,10 @@ export interface SiteRenderContext {
   themeCss?: string
   menus: Record<string, { id: string; doc: MenuDoc }>
   pagesById: Record<string, { path: string; title: string }>
+  /** Published pages a Page list can show. Built once per render pass, and only when a page has a list. */
+  pageCatalog?: PageListEntry[]
+  /** The page being drawn, so a list can leave itself out. */
+  renderingPageId?: string
   /** Former paths of pages that have moved, so stored hrefs still resolve to the live address. */
   pathAliases?: Map<string, string>
   media: Record<string, MediaCatalogEntry>
@@ -438,6 +443,49 @@ function textImageStyleName(props: Record<string, unknown>): TextImageStyleName 
 /** True when a Text and image section uses bleed or overlap. `contained`, and a missing style, do not. */
 function textImageUsesStyleSheet(props: Record<string, unknown>): boolean {
   return textImageStyleName(props) !== 'contained'
+}
+
+/** Cards and a Page list share this markup. `titleIsLink` makes the title the link and draws no button. */
+function cardSectionChildren(props: Record<string, unknown>, cards: CardFields[], site: SiteRenderContext, bag: Collector, titleIsLink: boolean): Array<VNode | null> {
+  const layout = cardLayoutName(props)
+  const columns = cardColumnCount(props)
+  const linkClass = layout === 'overlay' || layout === 'rows' ? 'btn-link' : 'btn'
+  const sizes = layout === 'rows' ? CARD_ROW_SIZES : columns === '2' ? HALF_SIZES : columns === '4' ? CARD_COL4_SIZES : GRID_SIZES
+  const articles = cards.map((card) => {
+    const label = cardLabelText(card)
+    const titleText = card.title ?? ''
+    const title = titleIsLink && card.link ? h('h3', [h('a', { href: resolvedHref(card.link.href, bag) }, titleText)]) : h('h3', titleText)
+    const labelNode = label ? h('p', { class: 'eyebrow card-label' }, label) : null
+    const head = layout === 'rows' && labelNode ? h('div', { class: 'sk-head' }, [title, labelNode]) : null
+    const button = titleIsLink ? null : linkButton(card.link, bag, linkClass)
+    const body = head
+      ? [head, card.text ? h('p', card.text) : null, button]
+      : [labelNode, title, card.text ? h('p', card.text) : null, button].filter((node, index) => index > 0 || node)
+    return h('article', { class: layout === 'plain' ? 'card sk-flat' : layout === 'rows' ? (card.image ? 'card sk-bare sk-rules cards-row-photo' : 'card sk-bare sk-rules') : 'card' }, [
+      pictureVNode(card.image, site, bag, { slot: { width: 640, height: 480 }, sizes, ...(layout === 'rows' ? { class: 'sk-r43' } : {}) }),
+      h('div', { class: 'card-body' }, body),
+    ])
+  })
+  return [
+    props.heading ? h('h2', String(props.heading)) : null,
+    articles.length ? h('div', { class: cardGridClass(props) }, articles) : null,
+  ]
+}
+
+/** Props the card CSS predicates understand. A Page list stores no cards array. */
+function pageListMeasured(block: StoredBlock, site: SiteRenderContext, pageId: string, now: Date): Record<string, unknown> {
+  const parsed = pageListPropsSchema.safeParse(block.props)
+  if (!parsed.success) return { layout: 'cards', cards: [] }
+  const cards = queryPageList(parsed.data, site.pageCatalog ?? [], pageId, { instant: now, timeZone: 'UTC' })
+  return {
+    layout: parsed.data.layout,
+    ...(parsed.data.columns ? { columns: parsed.data.columns } : {}),
+    cards: cards.map((card) => ({
+      ...(card.label ? { label: card.label } : {}),
+      ...(card.imageId ? { image: { media: card.imageId } } : {}),
+      link: { href: card.href, label: card.title },
+    })),
+  }
 }
 
 function cardGridClass(props: Record<string, unknown>): string {
@@ -1227,30 +1275,24 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
     }
     case 'CardGrid': {
       const layout = cardLayoutName(p)
-      const columns = cardColumnCount(p)
-      const cards = cardItems(p)
-      const linkClass = layout === 'overlay' || layout === 'rows' ? 'btn-link' : 'btn'
-      const sizes = layout === 'rows' ? CARD_ROW_SIZES : columns === '2' ? HALF_SIZES : columns === '4' ? CARD_COL4_SIZES : GRID_SIZES
-      return wrapSection([
-        p.heading ? h('h2', String(p.heading)) : null,
-        h(
-          'div',
-          { class: cardGridClass(p) },
-          cards.map((card) => {
-            const label = cardLabelText(card)
-            const title = h('h3', card.title ?? '')
-            const labelNode = label ? h('p', { class: 'eyebrow card-label' }, label) : null
-            const head = layout === 'rows' && labelNode ? h('div', { class: 'sk-head' }, [title, labelNode]) : null
-            const body = head
-              ? [head, card.text ? h('p', card.text) : null, linkButton(card.link, bag, linkClass)]
-              : [labelNode, title, card.text ? h('p', card.text) : null, linkButton(card.link, bag, linkClass)].filter((node, index) => index > 0 || node)
-            return h('article', { class: layout === 'plain' ? 'card sk-flat' : layout === 'rows' ? (card.image ? 'card sk-bare sk-rules cards-row-photo' : 'card sk-bare sk-rules') : 'card' }, [
-              pictureVNode(card.image, site, bag, { slot: { width: 640, height: 480 }, sizes, ...(layout === 'rows' ? { class: 'sk-r43' } : {}) }),
-              h('div', { class: 'card-body' }, body),
-            ])
-          }),
-        ),
-      ], p, ` layout-${layout}`)
+      return wrapSection(cardSectionChildren(p, cardItems(p), site, bag, false), p, ` layout-${layout}`)
+    }
+    case 'PageList': {
+      const parsed = pageListPropsSchema.safeParse(p)
+      if (!parsed.success) return null
+      const props = parsed.data
+      const found = queryPageList(props, site.pageCatalog ?? [], site.renderingPageId ?? '', { instant: bag.now, timeZone: 'UTC' })
+      const cards: CardFields[] = found.map((card) => ({
+        title: card.title,
+        ...(card.label ? { label: card.label } : {}),
+        ...(card.text ? { text: card.text } : {}),
+        ...(card.imageId ? { image: { media: card.imageId } } : {}),
+        link: { label: card.title.slice(0, 40) || card.href, href: card.href },
+      }))
+      const measured = { layout: props.layout, ...(props.columns ? { columns: props.columns } : {}), ...(props.heading ? { heading: props.heading } : {}), cards }
+      const children = cardSectionChildren(measured, cards, site, bag, true)
+      if (props.seeAll) children.push(linkButton(props.seeAll, bag))
+      return wrapSection(children, p, ` layout-${props.layout}`)
     }
     case 'CallToAction': {
       const toneClass = `tone-${String(p.tone ?? 'accent')}`
@@ -2910,6 +2952,7 @@ export async function renderPageHtml(input: {
 }): Promise<RenderedPage> {
   const bag = newCollector(input.site, input.now ?? new Date())
   bag.pagePath = input.path
+  input.site.renderingPageId = input.pageId
   const { doc, site } = input
   const onPage = blocksOnPage(doc.blocks)
   const carouselCss = onPage.some((block) => heroCarouselActive(block as StoredBlock)) ? HERO_CAROUSEL_CSS : ''
@@ -2925,8 +2968,8 @@ export async function renderPageHtml(input: {
   const logoCloudCss = onPage.some((block) => block.type === 'LogoCloud') ? LOGO_CLOUD_CSS : ''
   const heroLayoutCss = onPage.some((block) => block.type === 'Hero' && heroComposition(block.props as Record<string, unknown>) !== 'cover') ? HERO_LAYOUT_CSS : ''
   const heroCoverCss = onPage.some((block) => coverHeroCopy(block as StoredBlock)) ? HERO_COVER_CSS : ''
-  const primitivesCss = onPage.some((block) => (block.type === 'CardGrid' && cardGridUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) || (block.type === 'Pricing' && pricingUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
-  const cardLayoutCss = onPage.some((block) => block.type === 'CardGrid' && cardGridUsesLayoutSheet(block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
+  const primitivesCss = onPage.some((block) => ((block.type === 'CardGrid' || block.type === 'PageList') && cardGridUsesPrimitives(block.type === 'PageList' ? pageListMeasured(block as StoredBlock, site, input.pageId, bag.now) : block.props as Record<string, unknown>)) || (block.type === 'Team' && teamUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Testimonials' && testimonialsNeedPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Timeline' && timelineUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'CallToAction' && ctaUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'Gallery' && galleryUsesPrimitives(block.props as Record<string, unknown>)) || (block.type === 'TextAndImage' && textImageStyleName(block.props as Record<string, unknown>) === 'overlap') || (block.type === 'FAQ' && faqUsesColumns(block.props as Record<string, unknown>)) || (block.type === 'Pricing' && pricingUsesPrimitives(block.props as Record<string, unknown>))) ? SK_PRIMITIVES_CSS : ''
+  const cardLayoutCss = onPage.some((block) => (block.type === 'CardGrid' || block.type === 'PageList') && cardGridUsesLayoutSheet(block.type === 'PageList' ? pageListMeasured(block as StoredBlock, site, input.pageId, bag.now) : block.props as Record<string, unknown>)) ? CARD_LAYOUT_CSS : ''
   const darkCss = onPage.some((block) => block.props.background === 'dark') ? darkSectionCss(site.brand?.tokens ?? DEFAULT_THEME_TOKENS) : ''
   const statsLayoutCss = onPage.some((block) => block.type === 'Stats' && statsUsesLayoutSheet(block.props as Record<string, unknown>)) ? STATS_LAYOUT_CSS : ''
   const teamCss = onPage.some((block) => block.type === 'Team') ? TEAM_CSS : ''
@@ -3182,6 +3225,40 @@ function loadPart<T>(ctx: ServiceCtx, manifest: ReleaseManifest, kind: SitePartK
   return { id: part.id, doc: migrateSitePartDoc(kind, raw) as T }
 }
 
+/** Published pages for a Page list. The page type is read from the row because it is not stored on the version. */
+export function loadPageListCatalog(ctx: ServiceCtx, manifest: ReleaseManifest): PageListEntry[] {
+  const entries: PageListEntry[] = []
+  for (const [id, entry] of Object.entries(manifest.pages)) {
+    if (!entry.versionId || entry.versionId === 'ver_preview') continue
+    let doc: PageDoc
+    try {
+      doc = loadPageDoc(ctx, entry.versionId)
+    } catch {
+      continue
+    }
+    const template = ctx.db.select({ template: pages.template }).from(pages).where(eq(pages.id, id)).get()?.template ?? ''
+    entries.push({
+      id,
+      path: entry.path,
+      pageType: template,
+      title: doc.title,
+      description: doc.seo.description,
+      imageId: doc.seo.image,
+      date: doc.listing.date,
+      tags: doc.listing.tags,
+      hideFromLists: doc.listing.hideFromLists,
+      noindex: doc.seo.noindex,
+    })
+  }
+  return entries
+}
+
+export function attachPageCatalog(ctx: ServiceCtx, manifest: ReleaseManifest, site: SiteRenderContext, blocks: readonly StoredBlock[]) {
+  if (site.pageCatalog) return
+  if (!blocksOnPage(blocks).some((block) => block.type === 'PageList')) return
+  site.pageCatalog = loadPageListCatalog(ctx, manifest)
+}
+
 export function loadPageDoc(ctx: ServiceCtx, versionId: string): PageDoc {
   const row = ctx.db.select().from(versions).where(eq(versions.id, versionId)).get()
   if (!row) throw new Error(`Version ${versionId} is missing; cannot render the release.`)
@@ -3193,6 +3270,7 @@ export async function renderManifestPage(ctx: ServiceCtx, manifest: ReleaseManif
   if (!entry) throw new Error(`Page ${pageId} is not in this release.`)
   const doc = loadPageDoc(ctx, entry.versionId)
   const renderSite = site ?? loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, renderSite, doc.blocks)
   return renderPageHtml({ doc, pageId, versionId: entry.versionId, path: entry.path, site: renderSite })
 }
 
