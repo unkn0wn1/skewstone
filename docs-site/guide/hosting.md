@@ -8,15 +8,15 @@ Skewstone runs on a Linux host you control. Proxmox, a VPS or a home server is j
 
 ## What you need
 
-- Docker. That is the supported install. Compose pulls `ghcr.io/unkn0wn1/skewstone:<version>` (linux/amd64 and linux/arm64). A running builder used about 70 MB at idle and about 220 MB with Chromium open; leave about 1 GB for the server. Building from source needs about 3 GB, or swap. Node 24 is for development, and for `deploy/install.sh`, which writes the environment file and then starts Compose. Node with systemd and no Docker is not supported. `deploy/systemd.md` describes that layout; there is no unit file and CI does not run it.
+- Docker. That is the supported install. From v0.4.0, Compose pulls `ghcr.io/unkn0wn1/skewstone:<version>` (linux/amd64 and linux/arm64). No earlier release published that image. Until v0.4.0 is tagged, the latest release (v0.3.1) builds from the checkout, and a checkout of the default branch tries the image named in `package.json` and builds if that pull fails. `--build` always builds from source. A running builder used about 70 MB at idle and about 220 MB with Chromium open; leave about 1 GB for the server. Building from source needs about 3 GB, or swap. Node 24 is for development, and for `deploy/install.sh`, which writes the environment file and then starts Compose. Node with systemd and no Docker is not supported. `deploy/systemd.md` describes that layout; there is no unit file and CI does not run it.
 - One directory for the database, media, published files, backups and `.env`. `deploy/quickstart.sh` uses `/srv/skewstone` (override with `--dir`). The paths are `SITEBUILDER_DATA_DIR`, `SITEBUILDER_MEDIA_HOST_DIR`, `SITEBUILDER_SITE_DIR` and `SITEBUILDER_BACKUP_HOST_DIR` in `deploy/env.example`. Compose starts a one-shot `prepare` service that creates `data/sites` and `data/edge` and gives those directories to uid 1000 before nginx mounts them.
 - Two hostnames, both pointing at the server: the public site (`PUBLIC_HOST`, for example `example.org`) and the builder (`BUILDER_HOST`, for example `builder.example.org`). `PREVIEW_HOST` is optional and can stay unset. Preview links are served on the builder host.
 
 ## Compose with the bundled Caddy
 
-The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` pulls the published builder image and starts three containers: the builder, nginx and Caddy. Caddy obtains certificates for the two hostnames. A public name gets a Let's Encrypt certificate. For a name that is not public, such as a `.test` name, pass `--tls internal` so Caddy signs the certificate itself. Ports 80 and 443 must reach the server. nginx stays on loopback (`SITEBUILDER_HTTP_PORT=127.0.0.1:8080`) and `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf` so the builder sees the visitor address rather than Caddy.
+The short path is [Deploy on a VPS](/guide/vps). `deploy/quickstart.sh` starts three containers: the builder, nginx and Caddy. From v0.4.0 it pulls the published builder image. Until that image exists, it builds from the checkout when the pull fails. Caddy obtains certificates for the two hostnames. A public name gets a Let's Encrypt certificate. For a name that is not public, such as a `.test` name, pass `--tls internal` so Caddy signs the certificate itself. Ports 80 and 443 must reach the server. nginx stays on loopback (`SITEBUILDER_HTTP_PORT=127.0.0.1:8080`) and `SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf` so the builder sees the visitor address rather than Caddy.
 
-`deploy/install.sh` is the same Compose stack. It needs Node on the host only to run the installer. After it writes `.env`, pull and start: `docker compose pull && docker compose up -d`. To build from the checkout, add `-f deploy/docker-compose.build.yml` and `--build`.
+`deploy/install.sh` is the same Compose stack. It needs Node on the host only to run the installer. After it writes `.env`, from v0.4.0 pull and start: `docker compose pull && docker compose up -d`. Until that image exists, build from the checkout: add `-f deploy/docker-compose.build.yml` and `--build`.
 
 ## Your own nginx, Caddy or Traefik
 
@@ -39,7 +39,7 @@ Which real-IP file nginx loads:
 Paths:
 
 - Public site: `/` is the current release. `/media/` is served from the media renditions directory. HTML is `Cache-Control: public, max-age=0, s-maxage=86400`. Responses 404 and 410 are `no-store`.
-- Builder: `/` and, on a multisite install, `/s/<slug>/`. `/_nuxt/` is hashed and may be cached for a long time. Builder HTML and the API are `private, no-store`.
+- Builder: `/` and, when the install has more than one site, `/s/<slug>/`. Operators also use `/global`. `/_nuxt/` is hashed and may be cached for a long time. Builder HTML and the API are `private, no-store`.
 - Preview links: a 43-character `/s/<secret>` on the builder host. GET and HEAD only. Cookies and `Authorization` are stripped.
 - Agent gateway: `/agent/` on the builder host. On by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. Every call still needs a token or an OAuth connection.
 
@@ -60,7 +60,7 @@ The token needs **Zone, Cache Purge** on that zone. If either value is missing, 
 
 Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/` on the builder hostname. The same checks break `/oauth/` token calls and `/.well-known/oauth-*` metadata. Add a WAF custom rule with action **Skip** for those paths on the builder host. Bot Fight Mode (Free plan) cannot be skipped by a rule: turn it off for that zone, or put the builder on a separate zone or hostname.
 
-Cloudflare Access on the builder is optional. Without it, people sign in with a password and can turn on [two-factor sign-in](/guide/two-factor).
+Cloudflare Access on the builder is optional. Without it, people sign in with a password, or with [company sign-in](/guide/sign-in) when an operator has added a provider, and can turn on [two-factor sign-in](/guide/two-factor).
 
 ## Node without Docker
 

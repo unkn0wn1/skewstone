@@ -22,7 +22,7 @@ On **Your account**, enter your current password or a current code, then choose 
 
 ## Reset someone else
 
-An admin resets another person's two-factor sign-in from **Settings › Users** (**Reset two-factor**). That person then signs in with a password only, and can turn it on again. Resetting your own account there is refused. Turn yours off from **Your account**.
+A site admin resets another person's two-factor sign-in from **Settings › Users** (**Reset two-factor**). An operator does the same from that person's page in **Global, People**. That person then signs in with a password only, and can turn it on again. Resetting your own account there is refused. Turn yours off from **Your account**. Company sign-in does not use this code.
 
 ## Locked out
 

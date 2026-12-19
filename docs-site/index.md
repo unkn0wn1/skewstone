@@ -13,6 +13,7 @@ Skewstone is the AI-first CMS: the AI can do everything a user can do, with the 
 - [Review and publish](/guide/review-and-publish)
 - [Plugins](/guide/plugins)
 - [Several sites](/guide/multisite)
+- [Global](/guide/global)
 - [Install anywhere](/guide/hosting)
 - [Put Cloudflare in front](/guide/cloudflare)
 - [Two-factor sign-in](/guide/two-factor)

@@ -10,9 +10,9 @@ Because nothing stops a publish except access, responsibility sits with the pers
 
 Publishing writes static HTML into a new release and points the live site at that release. The previous release stays, so an admin can roll back.
 
-An admin can also rebuild the live site from **Settings, Publishing**. The first start after an upgrade queues that rebuild for every site that already has a live release. It re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Roll back undoes it. When the upgrade rebuild has finished, the releases list shows a new Live release and Recent activity shows `site.rebuilt`.
+An admin can also rebuild the live site from **Settings, Publishing**, on the screen that lists recent releases. Settings has two items labelled Publishing: the other one explains that anyone who can edit can publish. The first start after an upgrade queues that rebuild for every site that already has a live release. It re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Roll back undoes it. When the upgrade rebuild has finished, the releases list shows a new Live release and Recent activity shows `site.rebuilt`.
 
-nginx serves the live release. Cloudflare sits in front and is purged by cache tag when a page is published. There is no second cache between Cloudflare and nginx.
+nginx serves the live release. Caddy or Cloudflare can sit in front for HTTPS. When Cloudflare is in front, publish purges by cache tag. There is no second cache between Cloudflare and nginx.
 
 Nothing reaches the public site without that publish step. An agent's drafts stay drafts until it (or a person) publishes them.
 
