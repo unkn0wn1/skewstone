@@ -62,6 +62,8 @@ onMounted(load)
       <section>
         <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Google Workspace email</h2>
         <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">Used for invites and notifications. Add the OAuth client, save, then connect the mailbox.</p>
+        <p v-if="mail?.mailerInUse" class="mb-3 text-sm text-gray-700 dark:text-gray-300">Mail in use: {{ mail.mailerInUse }}.</p>
+        <p v-if="mail?.fromRefused" class="mb-3 text-sm text-gray-700 dark:text-gray-300">Google refused this site's from address, so mail is sent from the install default and reply-to is this site's address.</p>
         <p v-if="mail" class="mb-3 text-sm text-gray-700 dark:text-gray-300">
           <template v-if="mail.googleConnected">Connected as {{ mail.googleAccount ?? 'a Google account' }}.</template>
           <template v-else-if="mail.transport === 'outbox'">This site is writing mail to a local outbox (typical in development). You can still connect Google for a real mailbox.</template>

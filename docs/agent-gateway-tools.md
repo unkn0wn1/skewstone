@@ -216,6 +216,10 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`deactivate_account`](#deactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
 | [`reactivate_account`](#reactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
 | [`list_all_tokens`](#list_all_tokens) | site_admin | read | `GET /agent/v1/manage/tokens/all` | Operator only: tokens across sites, including app connections. |
+| [`get_install_mail`](#get_install_mail) | site_admin | read | `GET /agent/v1/manage/install/mail` | Operator only: the install mailer. |
+| [`update_install_mail`](#update_install_mail) | site_admin | manage | `POST /agent/v1/manage/install/mail/update` | Operator only: change the install mailer. |
+| [`send_install_mail_test`](#send_install_mail_test) | site_admin | manage | `POST /agent/v1/manage/install/mail/test` | Operator only: test the install mailer. |
+| [`start_install_mail_connect`](#start_install_mail_connect) | site_admin | manage | `POST /agent/v1/manage/install/mail/google/start` | Operator only: connect Google for the install mailer. |
 | [`schedule_page_publish`](#schedule_page_publish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | [`schedule_page_unpublish`](#schedule_page_unpublish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | [`cancel_page_schedule`](#cancel_page_schedule) | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
@@ -4793,6 +4797,109 @@ Effect: Reads. Changes nothing.
 Who: Read-only tokens too.
 Returns: `tokens`.
 Example: {}
+```
+
+## get_install_mail
+
+**Operator only: the install mailer.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/install/mail`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Operator only: the install mailer. From, reply-to, Google account, client secret set. Secrets stay hidden. A pinned token cannot.
+Use when: An operator asks how install mail is set up.
+Not when: This site's mail (get_settings).
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.
+Example: {}
+```
+
+## update_install_mail
+
+**Operator only: change the install mailer.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/mail/update`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `from` | any | no | Default from address. Null clears it; mail then comes from the connected Google account. |
+| `reply_to` | any | no | Default reply-to. Null clears it. |
+| `google_client_id` | any | no | Google OAuth client id. Null clears it. |
+| `google_client_secret` | string (max 4000 chars) | no | Google OAuth client secret. Write-only. Leave out to keep the saved secret. |
+| `disconnect` | boolean | no | True to forget the connected Google account. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: change the install mailer. From, reply-to, client id, write-only secret, or disconnect. A pinned token cannot.
+Use when: An operator asked to change install mail.
+Not when: This site's mailer (update_settings).
+First: get_install_mail
+Effect: LIVE. Saved at once.
+Who: Draft tokens. Rule action: "operator".
+Returns: The same fields as get_install_mail.
+Example: {"from":"hello@example.org","reason":"The owner asked to set the install from address."}
+```
+
+## send_install_mail_test
+
+**Operator only: test the install mailer.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/mail/test`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `to` | string (max 254 chars) | no | Where to send it. Default: the operator's own address. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: test the install mailer. Sends the test message through the install mailer. A pinned token cannot.
+Use when: An operator wants to confirm install mail works.
+Not when: This site's mailer (send_test_email).
+First: get_install_mail
+Effect: Sends one email now.
+Who: Draft tokens. Rule action: "operator".
+Returns: `sent`, `to`.
+Example: {"reason":"The owner asked to check install mail."}
+```
+
+## start_install_mail_connect
+
+**Operator only: connect Google for the install mailer.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/mail/google/start`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: connect Google for the install mailer. Returns a Google sign-in address. The callback writes install.db. A pinned token cannot.
+Use when: An operator asked to connect Google for install mail.
+Not when: This site's Google connection (start_google_mail_connect).
+First: update_install_mail
+Effect: Nothing changes until a person completes the sign-in.
+Who: Draft tokens. Rule action: "operator".
+Returns: `url` for the person to open.
+Example: {"reason":"The owner asked to connect Google for the install."}
 ```
 
 ## schedule_page_publish

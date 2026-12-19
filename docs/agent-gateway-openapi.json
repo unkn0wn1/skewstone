@@ -18112,6 +18112,364 @@
         "parameters": []
       }
     },
+    "/manage/install/mail": {
+      "get": {
+        "operationId": "get_install_mail",
+        "summary": "Operator only: the install mailer.",
+        "description": "Operator only: the install mailer. From, reply-to, Google account, client secret set. Secrets stay hidden. A pinned token cannot.\nUse when: An operator asks how install mail is set up.\nNot when: This site's mail (get_settings).\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/install/mail/update": {
+      "post": {
+        "operationId": "update_install_mail",
+        "summary": "Operator only: change the install mailer.",
+        "description": "Operator only: change the install mailer. From, reply-to, client id, write-only secret, or disconnect. A pinned token cannot.\nUse when: An operator asked to change install mail.\nNot when: This site's mailer (update_settings).\nFirst: get_install_mail\nEffect: LIVE. Saved at once.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The same fields as get_install_mail.\nExample: {\"from\":\"hello@example.org\",\"reason\":\"The owner asked to set the install from address.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The same fields as get_install_mail.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "from": "hello@example.org",
+          "reason": "The owner asked to set the install from address."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "description": "Default from address. Null clears it; mail then comes from the connected Google account.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reply_to": {
+                    "description": "Default reply-to. Null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "google_client_id": {
+                    "description": "Google OAuth client id. Null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "google_client_secret": {
+                    "description": "Google OAuth client secret. Write-only. Leave out to keep the saved secret.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "disconnect": {
+                    "description": "True to forget the connected Google account.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "from": "hello@example.org",
+                "reason": "The owner asked to set the install from address."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/mail/test": {
+      "post": {
+        "operationId": "send_install_mail_test",
+        "summary": "Operator only: test the install mailer.",
+        "description": "Operator only: test the install mailer. Sends the test message through the install mailer. A pinned token cannot.\nUse when: An operator wants to confirm install mail works.\nNot when: This site's mailer (send_test_email).\nFirst: get_install_mail\nEffect: Sends one email now.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `sent`, `to`.\nExample: {\"reason\":\"The owner asked to check install mail.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`sent`, `to`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "reason": "The owner asked to check install mail."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "description": "Where to send it. Default: the operator's own address.",
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "The owner asked to check install mail."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/mail/google/start": {
+      "post": {
+        "operationId": "start_install_mail_connect",
+        "summary": "Operator only: connect Google for the install mailer.",
+        "description": "Operator only: connect Google for the install mailer. Returns a Google sign-in address. The callback writes install.db. A pinned token cannot.\nUse when: An operator asked to connect Google for install mail.\nNot when: This site's Google connection (start_google_mail_connect).\nFirst: update_install_mail\nEffect: Nothing changes until a person completes the sign-in.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `url` for the person to open.\nExample: {\"reason\":\"The owner asked to connect Google for the install.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`url` for the person to open.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "reason": "The owner asked to connect Google for the install."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "The owner asked to connect Google for the install."
+              }
+            }
+          }
+        }
+      }
+    },
     "/pages/{page_id}/schedule-publish": {
       "post": {
         "operationId": "schedule_page_publish",

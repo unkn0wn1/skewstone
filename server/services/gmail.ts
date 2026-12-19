@@ -43,6 +43,11 @@ export function setMailHttp(fn: MailHttp | undefined) {
   http = fn ?? defaultHttp
 }
 
+/** The HTTP hook tests replace with setMailHttp. */
+export function mailHttp(): MailHttp {
+  return http
+}
+
 export function builderOrigin(): string {
   return (process.env.SITEBUILDER_ORIGIN ?? 'http://localhost:3000').replace(/\/$/, '')
 }
@@ -221,7 +226,8 @@ export function rfc822(message: EmailMessage & { from: string }): string {
     ? message.subject
     : `=?UTF-8?B?${Buffer.from(message.subject, 'utf8').toString('base64')}?=`
   const text = message.text.replace(/\r?\n/g, '\r\n')
-  return `From: ${message.from}\r\nTo: ${message.to}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${text}\r\n`
+  const reply = message.replyTo ? `Reply-To: ${message.replyTo}\r\n` : ''
+  return `From: ${message.from}\r\n${reply}To: ${message.to}\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${text}\r\n`
 }
 
 async function refreshTokens(ctx: ServiceCtx, key: Buffer, current: GmailTokens): Promise<GmailTokens> {

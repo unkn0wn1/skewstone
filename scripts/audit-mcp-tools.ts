@@ -18,6 +18,10 @@ const HELD_GROUPS: { names: string[]; reason: string }[] = [
     names: ['apply_page_ops', 'undo_page_op', 'list_page_ops'],
     reason: 'Justified exception to ADR 0005 parity (ADR 0033): the editor\'s live page OT, whose drafts the block-edit ops also write.',
   },
+  {
+    names: ['finish_install_mail_connect'],
+    reason: 'Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db.',
+  },
 ]
 
 const GUI_BEGIN = '<!-- gui-only:begin -->'

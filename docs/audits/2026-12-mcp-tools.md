@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `178` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `182` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -50,9 +50,11 @@ Generated from `GUI_ONLY_OPERATIONS`. A name here is not on MCP. Ops that moved 
 Held back, not parity gaps:
 
 - `apply_page_ops`, `undo_page_op`, `list_page_ops`: Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write.
+- `finish_install_mail_connect`: Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db.
 
 | name | level | action | undo | summary | note |
 | --- | --- | --- | --- | --- | --- |
+| `finish_install_mail_connect` | manage | `—` | exempt | Finish the install mailer Google sign-in. | Google OAuth browser callback. Start is on MCP; the signed state finishes the grant in install.db. |
 | `apply_page_ops` | draft | `edit_sections` | draft | Apply a batch of page draft operations (OT) from the builder. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
 | `undo_page_op` | draft | `edit_sections` | draft | Undo one page draft operation by id. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
 | `list_page_ops` | read | `—` | — | List page draft ops since a revision. | Justified exception to ADR 0005 parity (ADR 0033): the editor's live page OT, whose drafts the block-edit ops also write. |
@@ -245,6 +247,10 @@ Held back, not parity gaps:
 | `deactivate_account` | site_admin | manage | `operator` | exempt | yes | — |
 | `reactivate_account` | site_admin | manage | `operator` | exempt | yes | — |
 | `list_all_tokens` | site_admin | read | `operator` | — | yes | — |
+| `get_install_mail` | site_admin | read | `operator` | — | yes | — |
+| `update_install_mail` | site_admin | manage | `operator` | exempt | yes | — |
+| `send_install_mail_test` | site_admin | manage | `operator` | exempt | yes | — |
+| `start_install_mail_connect` | site_admin | manage | `operator` | exempt | yes | — |
 | `schedule_page_publish` | content | decide | `edit_sections` | snapshot | no | — |
 | `schedule_page_unpublish` | content | decide | `manage_pages` | snapshot | no | — |
 | `cancel_page_schedule` | content | decide | `edit_sections` | snapshot | no | — |
@@ -257,9 +263,9 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 178 |
-| ADMIN_OPERATIONS (subset) | 102 |
-| GUI_ONLY_OPERATIONS | 3 |
+| OPERATIONS (MCP/REST) | 182 |
+| ADMIN_OPERATIONS (subset) | 106 |
+| GUI_ONLY_OPERATIONS | 4 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
 <!-- counts:end -->

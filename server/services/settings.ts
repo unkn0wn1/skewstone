@@ -16,13 +16,14 @@ import { useMultisite } from './multisite/state'
 import { currentRelease } from './publish'
 import { primaryHostOf } from './site-host'
 import { xaiOauthStatus } from './xai-oauth'
+import { isInstallGmailConnected, siteMailerLabel } from './install-mail'
 
 export function getSettings(ctx: ServiceCtx): {
   name: string
   primaryDomain: string | null
   settings: SiteSettings
   secretsSet: Record<string, boolean>
-  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null }
+  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null; mailerInUse: string; fromRefused: boolean }
   xaiOauth: { enabled: boolean; connected: boolean; account: string | null }
   /** Set when search is on and no published page has a Search section. */
   searchNotice?: string
@@ -31,16 +32,19 @@ export function getSettings(ctx: ServiceCtx): {
   const set = new Set(ctx.db.select({ name: secrets.name }).from(secrets).where(eq(secrets.siteId, ctx.siteId)).all().map((s) => s.name))
   const settings = readSettings(site.settings)
   const googleConnected = set.has('gmail_oauth')
+  const installConnected = isInstallGmailConnected(ctx)
   return {
     name: site.name,
     primaryDomain: useMultisite() ? primaryHostOf(ctx) : site.primaryDomain,
     settings,
     secretsSet: Object.fromEntries(USER_SECRET_NAMES.map((n) => [n, set.has(n)])),
     mail: {
-      transport: process.env.SITEBUILDER_MAIL_OUTBOX ? 'outbox' : googleConnected ? 'gmail' : process.env.NODE_ENV === 'production' ? 'none' : 'outbox',
+      transport: process.env.SITEBUILDER_MAIL_OUTBOX ? 'outbox' : googleConnected || installConnected ? 'gmail' : process.env.NODE_ENV === 'production' ? 'none' : 'outbox',
       googleConnected,
       googleAccount: settings.mail.googleAccount,
       from: settings.mail.from ?? settings.mail.googleAccount,
+      mailerInUse: siteMailerLabel(ctx, googleConnected),
+      fromRefused: settings.mail.fromRefused === true,
     },
     xaiOauth: xaiOauthStatus(ctx),
     ...(settings.search.enabled && publishedSearchMissing(ctx) ? { searchNotice: 'Site search is on, but no published page has a Search section.' } : {}),

@@ -209,6 +209,8 @@ export const siteSettingsSchema = z
         googleClientId: z.string().trim().max(200).nullable().default(null),
         /** Set only by the Google OAuth callback, not by PATCH. */
         googleAccount: z.string().trim().toLowerCase().max(254).nullable().default(null),
+        /** Set when the install mailer refused this site's from address and sent from the install default. */
+        fromRefused: z.boolean().optional(),
       })
       .strict()
       .default({ from: null, googleClientId: null, googleAccount: null }),
