@@ -18,6 +18,7 @@ const SHOWCASE_CSS = `body{font-size:18px;line-height:1.65}
 .bg-card{background:var(--surface)}
 .banner{background:var(--ink);color:color-mix(in srgb,var(--paper) 86%,transparent)}
 .banner-info a{color:var(--highlight);font-weight:600}
+.hero-inner::before{content:none}
 .hero::after{background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 74%,transparent),color-mix(in srgb,var(--ink) 40%,transparent) 44%,transparent 78%),linear-gradient(to top,color-mix(in srgb,var(--ink) 58%,transparent),transparent 46%),linear-gradient(to bottom,color-mix(in srgb,var(--ink) 56%,transparent),transparent 26%)}
 .hero p{color:#fff7ea}
 .stat-value{font-family:var(--font-serif,inherit);color:var(--accent)}

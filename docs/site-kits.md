@@ -31,16 +31,21 @@ testimonial, and an accent call to action. Pages stay Riverside's. The header st
 Haven's button points at `/give`, a page this site does not publish. The footer keeps the pantry's address. Lumenvale
 uses Ledger's brand, theme and defaults: the object in `shared/kits/lumenvale.ts` is Ledger's look, not a copy of the
 colours and layouts. Its pages, pictures, header and footer stay Lumenvale's, so a section already on the site keeps
-its own layout. Haven sets the same defaults on its own pages. Atelier sets a text hero, overlay cards in two columns,
+its own layout. A new Lumenvale site opens home with one cover, and About and What we do with a split hero. News and
+Contact open with a text hero. Home numbers and cards are plain, and the home call to action is split. Haven sets
+the same defaults on its own pages. Atelier sets a text hero, overlay cards in two columns,
 a columns gallery, a split call to action, and a testimonial strip. A default names the type's own fields and, laid
 over the type's sample, passes its schema. The Cards sample includes the same sample photo the builder preview already
 draws, so an overlay default passes that check. Ledger sets the layouts its pages use. Haven uses the default theme,
 with its own shape.
 
 The default theme leaves the site title as type, with no pill behind it. The menu button is a 44px control with
-three bars and no filled circle. A cover hero darkens only the band behind the words; the rest of the photograph
-stays clear. A brand that sets `logoPill` still paints that pill on a see-through header, and the text on it stays
-the ink colour. The showcase theme keeps its heavier scrim.
+three bars and no filled circle. A cover hero keeps at least `COVER_SCRIM_MIN_INK_PCT` ink from the top of the
+text block down through the heading, the line and the button, and fades out in the 4rem above that block. A light
+fade sits on the see-through header. The rest of the photograph stays clear. Overlay cards fade
+from that photograph into ink of at least 75 percent behind the words. A brand that sets `logoPill` still paints
+that pill on a see-through header, and the text on it stays the ink colour. The showcase theme keeps its heavier
+scrim.
 
 ## Pictures
 
