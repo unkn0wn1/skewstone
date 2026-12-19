@@ -125,7 +125,8 @@ describe('preview camera requests', () => {
 
   it('serves the prepared page and waits a bounded time for photos', async () => {
     let fulfilled = ''
-    let evaluated = ''
+    const evaluated: string[] = []
+    let viewport: { width: number; height: number } | undefined
     const html = '<html><body><img src="/a.webp" alt="A dog" loading="lazy"></body></html>'
     await photographDraft(html, 800, scope(siteDir('eager')), async () => ({
       async newPage() {
@@ -141,7 +142,11 @@ describe('preview camera requests', () => {
           },
           async goto() {},
           async evaluate(fn: unknown) {
-            evaluated = String(fn)
+            evaluated.push(String(fn))
+            return String(fn).includes('scrollHeight') ? 2400 : undefined
+          },
+          async setViewportSize(size: { width: number; height: number }) {
+            viewport = size
           },
           async screenshot() {
             return new Uint8Array([137, 80, 78, 71])
@@ -152,8 +157,13 @@ describe('preview camera requests', () => {
     }))
     expect(fulfilled).toContain('loading="eager"')
     expect(fulfilled).not.toContain('loading="lazy"')
-    expect(evaluated).toContain(String(CAPTURE_IMAGE_WAIT_MS))
-    expect(evaluated).toContain("img.loading === 'lazy'")
+    expect(viewport).toEqual({ width: 800, height: 2400 })
+    const wait = evaluated.find((fn) => fn.includes(String(CAPTURE_IMAGE_WAIT_MS)))
+    expect(wait).toBeTruthy()
+    expect(wait).toContain("img.loading = 'eager'")
+    expect(wait).toContain('img.decode()')
+    expect(wait).toContain('naturalWidth')
+    expect(wait).toContain('document.fonts.ready')
   })
 
   it('maps a browser that will not launch to invalid_state', async () => {
