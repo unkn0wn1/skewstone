@@ -43,11 +43,6 @@
       "count": 1
     }
   },
-  "app/pages/settings/users.vue": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/utils/page-editor.ts": {
     "max-lines": {
       "count": 1

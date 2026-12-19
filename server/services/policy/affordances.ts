@@ -1,4 +1,4 @@
-import type { PageAffordances, TokenAffordances, UserAffordances } from '../../../shared/capabilities'
+import type { PageAffordances, PeopleAffordances, TokenAffordances, UserAffordances } from '../../../shared/capabilities'
 import { atLeast, can, effectiveRole, ROLES, type Actor, type Role } from '../../../shared/roles'
 import type { WorkflowState } from '../../../shared/workflow'
 
@@ -49,6 +49,19 @@ export function userAffordances(actor: ActorLike, row: UserAffordanceRow & { act
 /** activeOperators: active operators across the install, the count updateUser's last-operator guard uses. */
 export function withUserAffordances<T extends UserAffordanceRow>(actor: ActorLike, items: readonly T[], activeOperators: number): Array<T & { affordances: UserAffordances }> {
   return items.map((item) => ({ ...item, affordances: userAffordances(actor, { ...item, activeOperators }) }))
+}
+
+export function peopleAffordances(actor: ActorLike, row: { id: string; isOperator: boolean; status: string; totpEnabled: boolean }, activeOperators: number, otherSite: boolean): PeopleAffordances {
+  const self = actor.id === row.id
+  const manage = managesUsers(actor)
+  return {
+    changeRole: manage && !self && !row.isOperator,
+    resetTotp: manage && !self && row.totpEnabled && !ceilingBlocksReset(actor, { ...row, role: 'admin' }) && !otherSite,
+    disable: manage && !self && !row.isOperator,
+    restore: manage && !self && !row.isOperator,
+    setOperator: actor.isOperator && !self,
+    deactivateAccount: actor.isOperator && !self && row.status === 'active' && !(row.isOperator && activeOperators < 2),
+  }
 }
 
 export interface PageAffordancePage {

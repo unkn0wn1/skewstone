@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `173` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `178` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -240,6 +240,11 @@ Held back, not parity gaps:
 | `list_ai_models` | site_admin | read | `manage_settings` | — | yes | — |
 | `update_backup_settings` | site_admin | manage | `manage_backups` | snapshot | yes | — |
 | `install_plugin_archive` | plugins | manage | `manage_plugins` | snapshot | yes | — |
+| `list_people` | site_admin | read | `manage_users` | — | no | — |
+| `update_membership` | site_admin | manage | `manage_users` | exempt | no | — |
+| `deactivate_account` | site_admin | manage | `operator` | exempt | no | — |
+| `reactivate_account` | site_admin | manage | `operator` | exempt | no | — |
+| `list_all_tokens` | site_admin | read | `operator` | — | no | — |
 | `schedule_page_publish` | content | decide | `edit_sections` | snapshot | no | — |
 | `schedule_page_unpublish` | content | decide | `manage_pages` | snapshot | no | — |
 | `cancel_page_schedule` | content | decide | `edit_sections` | snapshot | no | — |
@@ -252,7 +257,7 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 173 |
+| OPERATIONS (MCP/REST) | 178 |
 | ADMIN_OPERATIONS (subset) | 97 |
 | GUI_ONLY_OPERATIONS | 3 |
 | CHAT_ONLY_OPERATIONS | 4 |

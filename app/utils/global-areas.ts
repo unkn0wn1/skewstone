@@ -11,4 +11,6 @@ export const GLOBAL_AREAS: GlobalArea[] = [
   { to: '/global/sites', label: 'Sites', note: 'Every site on this install: address, status, last publish, create, archive.', icon: 'globe' },
   { to: '/global/system', label: 'System', note: 'Version, disk, each site\'s queue, last backup, root domain and Cloudflare zone.', icon: 'desktop' },
   { to: '/global/backups', label: 'Backups', note: 'Backup folder, encryption, recent runs and a button to back up now.', icon: 'copy' },
+  { to: '/global/people', label: 'People', note: 'Everyone on the install, their sites, the operator flag, and account deactivate.', icon: 'users' },
+  { to: '/global/tokens', label: 'Tokens', note: 'Bearer tokens and app connections across sites. Pause or revoke one token.', icon: 'sparkles' },
 ]

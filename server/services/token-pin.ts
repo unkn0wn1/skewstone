@@ -22,3 +22,8 @@ export function cutToPin<T extends { id: string }>(rows: T[], pin: string[] | nu
 export function assertSiteInPin(pin: string[] | null, siteId: string): void {
   if (pin && !pin.includes(siteId)) throw forbidden(TOKEN_PINNED)
 }
+
+/** Install-wide writes need a token that is not pinned to named sites. */
+export function assertUnpinned(pin: string[] | null): void {
+  if (pin) throw forbidden(TOKEN_PINNED)
+}

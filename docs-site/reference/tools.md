@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **173** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **178** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -177,6 +177,11 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **173** tools
 | `list_ai_models` | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
 | `update_backup_settings` | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | `install_plugin_archive` | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| `list_people` | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
+| `update_membership` | site_admin | manage | `POST /agent/v1/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
+| `deactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
+| `reactivate_account` | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
+| `list_all_tokens` | site_admin | read | `GET /agent/v1/manage/tokens/all` | Operator only: tokens across sites, including app connections. |
 | `schedule_page_publish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | `schedule_page_unpublish` | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | `cancel_page_schedule` | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |

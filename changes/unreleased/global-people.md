@@ -1,0 +1,1 @@
+- **People and tokens in Global.** Operators manage everyone and every token from `/global/people` and `/global/tokens`. A site admin keeps a cut-down Users screen. A site admin invite no longer says whether the account already existed. A token limited to named sites cannot deactivate a person or change the operator flag.

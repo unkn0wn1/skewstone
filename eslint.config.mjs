@@ -101,7 +101,7 @@ const allow = [
   { from: 'repo', allow: ['repo', 'db', 'shared'] },
   { from: 'db', allow: ['db', 'shared'] },
   { from: 'service-kernel', allow: ['service-kernel', 'shared'] },
-  { from: 'policy', allow: ['policy', 'service-kernel', 'principal', 'ops-core', 'shared'] },
+  { from: 'policy', allow: ['policy', 'repo', 'service-kernel', 'principal', 'ops-core', 'shared'] },
   { from: 'operation', allow: ['operation', 'domain', 'oauth', 'repo', 'ops-core', 'shared'] },
   { from: 'ops-core', allow: ['ops-core', 'operation', 'policy', 'domain', 'service-kernel', 'principal', 'shared'] },
   { from: 'principal', allow: ['principal', 'domain', 'service-kernel', 'db', 'shared'] },

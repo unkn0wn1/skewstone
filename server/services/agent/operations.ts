@@ -14,7 +14,7 @@ import { authorOf, violationGuard } from './changes'
 import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
-import { ADMIN_OPERATIONS, SCHEDULE_OPERATIONS } from './admin-operations'
+import { ADMIN_OPERATIONS, PEOPLE_OPERATIONS, SCHEDULE_OPERATIONS } from './admin-operations'
 import { canCallAsActor, canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
@@ -1763,6 +1763,7 @@ export const OPERATIONS: Operation[] = [
   }),
   // ------------------------------------------------------------------ site management (full equality of tools)
   ...ADMIN_OPERATIONS,
+  ...PEOPLE_OPERATIONS,
   ...SCHEDULE_OPERATIONS,
 ]
 
@@ -1956,7 +1957,7 @@ gui('delete_redirect', GuiSite.deleteRedirect as Operation['runGui'], GuiSiteI.d
 gui('create_embed', GuiSite.createEmbed as Operation['runGui'], GuiSiteI.createEmbed)
 // The admin table cannot import the registry. These entries stay manage ops; their run is the defined one.
 function bindDefinedAdmin(name: string): void {
-  const legacy = ADMIN_OPERATIONS.find((item) => item.name === name)
+  const legacy = OPERATIONS.find((item) => item.name === name)
   const defined = definedOperation(name)
   if (!legacy || !defined) throw new Error(`${name} is not registered`)
   legacy.input = defined.input
@@ -1972,6 +1973,12 @@ bindDefinedAdmin('set_app_connections')
 bindDefinedAdmin('list_install_sites')
 bindDefinedAdmin('set_site_status')
 bindDefinedAdmin('get_system_status')
+bindDefinedAdmin('list_people')
+bindDefinedAdmin('update_membership')
+bindDefinedAdmin('deactivate_account')
+bindDefinedAdmin('reactivate_account')
+bindDefinedAdmin('list_all_tokens')
+bindDefinedAdmin('reset_user_totp')
 gui('delete_page', GuiSite.deletePage as Operation['runGui'], GuiSiteI.deletePage)
 gui('restore_page_from_bin', GuiContent.restorePageFromBin as Operation['runGui'], GuiContentI.restorePageFromBin)
 gui('unpublish_page', GuiSite.unpublishPage as Operation['runGui'], GuiSiteI.unpublishPage)
