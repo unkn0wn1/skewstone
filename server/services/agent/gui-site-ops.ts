@@ -17,9 +17,7 @@ import {
   startBackup,
   updateBackupSettings,
 } from '../site-admin'
-import { runningAppVersion } from '../app-version'
-import { systemPaths, systemStatus } from '../system'
-import { dbPath } from '../../utils/state'
+import { installSystemStatus } from '../system'
 import type { Principal } from './principal'
 
 const none = z.object({}).strict()
@@ -145,6 +143,6 @@ export const GuiSite = {
     jobStatus(ctx, principal.actor, input.job_id),
   getSystem: (ctx: ServiceCtx, principal: Principal) => {
     need(principal, 'system.read', 'read system status')
-    return systemStatus(ctx, { version: runningAppVersion(), ...systemPaths(ctx, dbPath) })
+    return installSystemStatus(ctx)
   },
 }

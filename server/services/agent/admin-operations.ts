@@ -34,7 +34,6 @@ import { createAgentToken, listAgentTokens, revokeAgentToken, setAgentsPaused, T
 import { usableOn } from './token-store'
 import { regenerateAgentToken } from './user-tokens'
 import { setWebhook, webhookView } from './webhook'
-import { runningAppVersion } from '../app-version'
 import { getBrand, listBrandVersions } from '../brand'
 import { publishBrand, publishTemplate } from '../publish-now'
 import { createTemplateDraft, editTemplate, getTemplate, listTemplates } from '../templates'
@@ -56,7 +55,6 @@ import { addMemory, deleteMemory, listMemory, MEMORY_MAX_CHARS } from '../memory
 import { sendTestEmail } from '../email'
 import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
-import { systemStatus } from '../system'
 import { changeSiteDomain, listSiteDomains } from '../multisite/domain-admin'
 import { contentField, kitField } from '../multisite/kit-fields'
 import { createSiteAs, listSitesFor, type CreatedSite } from '../multisite/site-admin'
@@ -454,7 +452,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Provisions a new site; not reversible via undo_change. Deleting the site is the undo.'),
     run: (_ctx, agent, input) => createSiteForToken(agent, input),
     summary: 'Operator only: create a new site, empty or from a kit.',
-    what: 'As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.',
+    what: 'As Global, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.',
     use: 'An operator asked for a new site, or for one that starts from a kit.', not: 'The owner is not an operator (it refuses). An existing site (there is no kit write for one).',
     effect: 'LIVE. The site exists at once. Not undoable.', returns: '`siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.',
     example: { name: 'Harbour Trust', kit: 'lumenvale', reason: 'The owner asked for a Lumenvale site for the Harbour Trust.' },
@@ -1176,16 +1174,41 @@ export const ADMIN_OPERATIONS: Operation[] = [
   }),
   // ------------------------------------------------------------------ operator
   m({
-    name: 'get_system_status', action: 'operator', read: true, path: '/manage/system', input: none,
-    run: async (ctx, agent) => {
-      need(agent, 'system.read', 'read system status (operators only)')
-      const { dbPath } = await import('../../utils/state')
-      const { dirname } = await import('node:path')
-      const path = dbPath()
-      return systemStatus(ctx, { version: runningAppVersion(), dbPath: path, dataDir: path === ':memory:' ? '.' : dirname(path) })
+    name: 'list_install_sites', action: 'operator', read: true, path: '/manage/install/sites', input: none,
+    run: () => {
+      throw new Error('list_install_sites runs through defineOperation.')
     },
-    summary: 'Operator only: server version, disk, database, last publish, last backup and job queue.', what: 'The same status the operator screen shows.', use: 'The owner is an operator and asks how the server is doing.', not: 'The owner is not an operator (it refuses).',
-    returns: 'Version, disk, database size, last release and backup, job queue.', example: {},
+    summary: 'Operator only: every site on this install, including archived, with host and last publish.',
+    what: 'The Global, Sites list. Includes archived sites. list_sites stays the switcher and leaves archived sites out. A token limited to named sites sees only those sites.',
+    use: 'An operator asks which sites exist, whether one is archived, or when a site last went live.', not: 'The switcher list of sites the person can open (list_sites). Creating a site (create_site).',
+    returns: '`sites` (id, slug, name, status, primaryHost, lastPublishedAt).', example: {},
+  }),
+  m({
+    name: 'set_site_status', action: 'operator', path: '/manage/install/sites/status', input: z.object({
+      site_id: z.string().trim().min(1).max(80).meta({ description: 'The site id from list_install_sites.', examples: ['site_01K'] }),
+      status: z.enum(['active', 'archived']).meta({ description: 'archived takes the site off the public host and the switcher. active puts it back.' }),
+      reason,
+    }).strict(),
+    undo: exemptUndo('Archive keeps the files. Restore with status active.'),
+    run: () => {
+      throw new Error('set_site_status runs through defineOperation.')
+    },
+    summary: 'Operator only: archive a site or put it back. Files are kept.',
+    what: 'Sets sites.status to archived or active. The public host stops resolving when archived, and returns when restored. Memberships and tokens stay. The last active site cannot be archived. A token limited to named sites may change only those sites.',
+    use: 'An operator asked to take a site offline without deleting it, or to put an archived site back.', not: 'Deleting a site. Creating a site (create_site).',
+    effect: 'LIVE. The edge config is rewritten in the same call. Not undoable through undo_change.',
+    returns: 'The site row: id, slug, name, status, primaryHost, lastPublishedAt.',
+    example: { site_id: 'site_01K', status: 'archived', reason: 'The owner asked to take this site offline.' },
+  }),
+  m({
+    name: 'get_system_status', action: 'operator', read: true, path: '/manage/system', input: none,
+    run: () => {
+      throw new Error('get_system_status runs through defineOperation.')
+    },
+    summary: 'Operator only: server version, disk, last backup, and one row per site.',
+    what: 'The same status Global, System shows. databasePath is the data directory this process is using, not one site\'s database file. Per-site database size, job queue, recent failures and last publish are in sites. A token limited to named sites sees only those site rows.',
+    use: 'The owner is an operator and asks how the server is doing.', not: 'The owner is not an operator (it refuses).',
+    returns: 'Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.', example: {},
   }),
   m({
     name: 'list_backups', action: 'manage_backups', read: true, path: '/manage/backups', input: none,
@@ -1352,7 +1375,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       reason,
     }).strict(),
     run: (ctx, agent, input) => GuiSite.backupSettings(ctx, agentPrincipal(agent, 'rest'), { dir: input.dir, encrypt: input.encrypt }),
-    summary: 'Update the backup folder and encryption.', what: 'Saves install-wide backup settings. The same save as Settings, Backups.',
+    summary: 'Update the backup folder and encryption.', what: 'Saves install-wide backup settings. The same save as Global, Backups.',
     use: 'The person asked to change where backups go, or whether they are encrypted.', not: 'You want a backup now: create_backup. You want a new key: create_backup_key.',
     effect: 'LIVE. Settings change at once. Undo restores the previous folder and encryption flag.', returns: 'The backup status.',
     example: { encrypt: true, reason: 'The owner asked for encrypted backups.' },

@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **171** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **173** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -157,7 +157,9 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **171** tools
 | `list_memory` | site_admin | read | `GET /agent/v1/manage/memory` | List the assistant's saved memory (site and the owner's own). |
 | `add_memory` | site_admin | manage | `POST /agent/v1/manage/memory/add` | Save a short note in the assistant's memory. |
 | `delete_memory` | site_admin | manage | `POST /agent/v1/manage/memory/delete` | Delete a memory note. |
-| `get_system_status` | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
+| `list_install_sites` | site_admin | read | `GET /agent/v1/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
+| `set_site_status` | site_admin | manage | `POST /agent/v1/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
+| `get_system_status` | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
 | `list_backups` | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | `create_backup` | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
 | `create_backup_key` | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |

@@ -51,6 +51,6 @@ Rollback: roll the builder image back to the previous version. Unsetting a flag 
 - The showcase host: no change expected (confirm before going live).
 
 ## 5. Smoke test after go-live
-Sign in once, create a site as a platform operator (Settings, Sites, or `POST /api/v1/sites`), switch to it with the site
+Sign in once, create a site as a platform operator (Global, Sites, or `POST /api/v1/sites`), switch to it with the site
 switcher, add a page, publish, check `<data>/sites/<id>/current`, and check that a member of the first site only gets a 404 at
 `/api/v1/s/<slug>/pages`. Then issue an AI token limited to the new site (Your account, AI access). `/agent/s/<slug>/mcp` answers, and so does `/agent/mcp` for that token. A token that can open several sites gets `410` on `/agent/mcp`, and the message names `/agent/s/<slug>/mcp`.

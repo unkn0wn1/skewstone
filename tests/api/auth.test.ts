@@ -43,7 +43,7 @@ describe('auth over HTTP', () => {
     await admin.login(users.admin2, users.password)
     const adminCaps = (await admin.get('/auth/me')).body.capabilities as string[]
     expect(adminCaps).toContain('users.manage')
-    expect(adminCaps).toContain('backups.manage')
+    expect(adminCaps).not.toContain('backups.manage')
     expect(adminCaps).not.toContain('system.read')
 
     const operator = new Client(baseUrl)

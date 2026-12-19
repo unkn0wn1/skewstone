@@ -70,6 +70,7 @@ const groups = computed(() => {
         { to: '/sections', label: 'Sections', icon: 'list', show: capabilities.can('template.edit') },
         { to: '/templates', label: 'Page types', icon: 'templates', show: capabilities.can('template.edit') },
         { to: '/settings', label: 'Settings', icon: 'settings', show: capabilities.canAny(SETTINGS_AREAS.map((a) => a.need)) },
+        { to: '/global', label: 'Global', icon: 'globe', show: capabilities.can('system.read') },
       ],
     },
   ]
@@ -194,7 +195,7 @@ const rail = computed(() => !!props.editor)
         data-testid="backup-banner"
       >
         <span>{{ backupBanner.message }}</span>
-        <NuxtLink to="/settings/backups" class="font-medium underline">Backups</NuxtLink>
+        <NuxtLink to="/global/backups" class="font-medium underline">Backups</NuxtLink>
       </div>
       <slot />
     </main>

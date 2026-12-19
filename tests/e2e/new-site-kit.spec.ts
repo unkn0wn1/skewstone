@@ -19,6 +19,7 @@ test('New site offers a kit', async ({ page }) => {
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.goto('/settings/sites')
+  await expect(page).toHaveURL(/\/global\/sites/)
   await expect(page.getByRole('heading', { level: 2, name: 'New site' })).toBeVisible()
 
   const picker = page.getByTestId('kit-picker')

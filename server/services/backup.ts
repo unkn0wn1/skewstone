@@ -497,17 +497,9 @@ export function backupStatus(install: Database.Database, env: NodeJS.ProcessEnv 
 
 // ---------------------------------------------------------------- jobs and permissions
 
-/**
- * May this person see and change the install's backups? `backups.manage` (admins and operators).
- * A backup holds every site, so when the install has more than one site only an operator may run it,
- * from whichever site they have open.
- */
-export function requireBackupRight(ctx: ServiceCtx, actor: ActingAs) {
+/** May this person see and change the install's backups? `backups.manage` is operator-only. */
+export function requireBackupRight(_ctx: ServiceCtx, actor: ActingAs) {
   if (!can(actor, 'backups.manage')) throw forbidden()
-  const ms = useMultisite()
-  if (!ms || actor.isOperator) return
-  const n = ms.install.prepare("SELECT count(*) AS n FROM sites WHERE status = 'active'").get() as { n: number }
-  if (n.n > 1) throw forbidden()
 }
 
 /** The site whose job table holds the one install-wide backup job: the lowest site id, which does not change when sites are renamed. */
