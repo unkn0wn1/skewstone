@@ -1,6 +1,6 @@
 # Spike: editor base
 
-Prototype for the Phase 1 editor-base spike in [docs/09-roadmap.md](../../docs/09-roadmap.md). Findings and the decision are in [docs/spikes/002-editor-base.md](../../docs/spikes/002-editor-base.md) and [ADR 0014](../../docs/decisions/0014-first-party-vue-editor.md).
+Prototype for the Phase 1 editor-base spike in [docs/09-roadmap.md](../../docs/09-roadmap.md). The decision is [ADR 0014](../../docs/decisions/0014-first-party-vue-editor.md): build our own Vue editor.
 
 A small Vue app that edits our existing page document through the same `applyOps` functions the API uses: outline, canvas, device widths, inline heading edit, move up and down. It is enough to show that a first-party editor can sit on our model without Gissen or Page Composer.
 

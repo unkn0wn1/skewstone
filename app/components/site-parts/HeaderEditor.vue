@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Everything at the top of every page, in one place (docs/19-admin-redesign.md): the top strip (the banner part),
+// Everything at the top of every page, in one place (docs/04-gui.md): the top strip (the banner part),
 // which menu and its look (the only place the menu look is chosen), the button, the small link and the appearance.
 import { HEADER_STYLE_HELP, HEADER_STYLE_LABELS, HEADER_STYLES, type BannerDoc, type HeaderDoc, type HeaderStyle, type LinkTarget } from '#shared/site-parts'
 import type { PageOption, SitePartListItem } from '../../utils/site-parts'

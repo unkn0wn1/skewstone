@@ -5,7 +5,7 @@
 
 ## Context
 
-Milestone 3 needs a visual editor. The options were to build our own Vue editor, or start from an existing one (Gissen or Page Composer). Puck is the quality bar in this space, but it is React-only ([ADR 0001](0001-nuxt.md)). The editor shape is already decided ([ADR 0008](0008-editor-shape.md)). The Phase 1 spike is written up in [docs/spikes/002-editor-base.md](../spikes/002-editor-base.md).
+Milestone 3 needs a visual editor. The options were to build our own Vue editor, or start from an existing one (Gissen or Page Composer). Puck is the quality bar in this space, but it is React-only ([ADR 0001](0001-nuxt.md)). The editor shape is already decided ([ADR 0008](0008-editor-shape.md)). The Phase 1 spike built a small first-party Vue canvas on our page document and `applyOps`. Gissen was still alpha, and Page Composer looked unmaintained and used a different document model.
 
 ## Decision
 

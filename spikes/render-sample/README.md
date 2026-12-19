@@ -1,6 +1,6 @@
 # Spike: render a sample page
 
-Prototype for the Phase 1 publish-path spike in [docs/09-roadmap.md](../../docs/09-roadmap.md). Findings are in [docs/spikes/001-render-sample.md](../../docs/spikes/001-render-sample.md).
+Prototype for the Phase 1 publish-path spike in [docs/09-roadmap.md](../../docs/09-roadmap.md). The spike met the performance budgets on a Vue server-rendered page with a video hero and a Virtuous-style embed island.
 
 This is not the production renderer (that is milestone 2). It checks that Vue's server renderer, a small CSS theme, a near full-screen video hero and a Virtuous-style embed island can meet the budgets in [docs/17-testing-and-budgets.md](../../docs/17-testing-and-budgets.md).
 

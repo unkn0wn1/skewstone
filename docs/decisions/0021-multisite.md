@@ -366,7 +366,7 @@ What I suggest, so step-1 does not make multisite harder:
 - The migration is long (about eight phases) but each phase ships alone, and the current site is never moved.
 - ADR 0007's "one site per install" no longer holds, and neither does "the operator cannot edit or publish content". The operator is no longer a flag on a site user; it is a platform "god mode" role with full access, including content, on every site. The Compose install and Cloudflare Access decisions stand.
 - The public demo keeps working throughout; in phase 6 it becomes a use of the same mechanism instead of a parallel one.
-- Docs to update when the phases land (listed in the scoping doc): `02-architecture`, `04-gui`, `08-hosting`, `13-data-model`, `15-security`, `16-operations`, `open-questions`, the agent gateway docs, and the generated agent docs.
+- Docs to update when the phases land (listed in the scoping doc): `02-architecture`, `04-gui`, `08-hosting`, `13-data-model`, `15-security`, `16-operations`, the agent gateway docs, and the generated agent docs.
 
 ## Amendment, 16 December 2026: Cloudflare Access is optional
 

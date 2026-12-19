@@ -42,8 +42,6 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | [03-block-model.md](03-block-model.md) | The JSON page and block model |
 | [site-kits.md](site-kits.md) | Site kit format: look, pages, pictures and how a kit is applied |
 | [17-testing-and-budgets.md](17-testing-and-budgets.md) | Test layers and performance budgets |
-| [audits/2026-12-mcp-tools.md](audits/2026-12-mcp-tools.md) | MCP tool inventory audit (naming, undo, casing, ADR 0005 parity gaps) |
-| [reviews/2026-12-architecture-review.md](reviews/2026-12-architecture-review.md) | Architecture review and its PR plan. The live record is [0042](decisions/0042-one-core-and-ai-parity.md) |
 
 ## Explanation: understand the design
 
@@ -52,7 +50,6 @@ links keep working. Each opens with a status line; "Draft" means the direction i
 
 | Doc | What it covers |
 | --- | --- |
-| [positioning.md](positioning.md) | Direction before design: the AI builds the site, Skewstone keeps it good for years |
 | [00-vision.md](00-vision.md) | What we are building and why, and what stays out of core |
 | [01-principles.md](01-principles.md) | The rules every decision is checked against |
 | [02-architecture.md](02-architecture.md) | Components and how they fit together |
@@ -69,12 +66,8 @@ links keep working. Each opens with a status line; "Draft" means the direction i
 | [16-operations.md](16-operations.md) | Install, jobs, email, backups, monitoring, upgrades |
 | [releasing.md](releasing.md) | CI, protected main, cutting a release and tagging |
 | [18-user-journeys.md](18-user-journeys.md) | The core journeys the GUI must make easy |
-| [19-admin-redesign.md](19-admin-redesign.md) | The admin redesign |
-| [agent-gateway-plan.md](agent-gateway-plan.md) | How the gateway was planned (history; the reference is agent-gateway.md) |
 | [agent-gateway-red-team.md](agent-gateway-red-team.md) | Red-team cases for the gateway, each with a test |
 | [multisite-scoping.md](multisite-scoping.md) | Multisite: module-by-module change list, phases and gate tests (the plan; progress is in ADR 0025) |
-| [open-questions.md](open-questions.md) | Decisions still to make |
-| [research/](research/), [spikes/](spikes/) | Background research and spike write-ups |
 
 ## Decisions (ADRs)
 
@@ -98,4 +91,4 @@ Locked-in decisions are short records in [decisions/](decisions/README.md). The 
 - A decision that is locked in gets an ADR in `decisions/`, numbered in order.
 - Generated files (`agent-gateway-tools.md`, `agent-gateway-openapi.json`, the tool count in `agent-gateway.md`,
   `docs-site/reference/*`) are rewritten by `npm run agent-docs` and `scripts/docs-site-gen.ts`. Do not edit them.
-- Anything undecided goes in `open-questions.md` or an "Open questions" section of the relevant doc.
+- Anything undecided goes in an "Open questions" section of the relevant doc.

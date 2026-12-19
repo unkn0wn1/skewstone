@@ -1,13 +1,37 @@
 #!/usr/bin/env npx tsx
-// Regenerates the marked sections of docs/audits/2026-12-mcp-tools.md from the live registries.
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
+// Regenerates the MCP tools audit sections from the live registries.
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { OPERATIONS, GUI_ONLY_OPERATIONS, CHAT_ONLY_OPERATIONS, inputJsonSchema } from '../server/services/agent/operations'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { toolGroupOf } from '../server/services/agent/discovery'
 
-export const AUDIT_PATH = 'docs/audits/2026-12-mcp-tools.md'
+const GUI_BEGIN = '<!-- gui-only:begin -->'
+const GUI_END = '<!-- gui-only:end -->'
+const COUNTS_BEGIN = '<!-- counts:begin -->'
+const COUNTS_END = '<!-- counts:end -->'
+const INVENTORY_BEGIN = '<!-- inventory:begin -->'
+const INVENTORY_END = '<!-- inventory:end -->'
+
+/** Empty audit with the markers the generator fills from the registries. */
+export function blankAudit(): string {
+  return [
+    `# MCP tools audit`,
+    '',
+    `**Scope:** All \`0\` tools in \`OPERATIONS\` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.`,
+    `**Regenerate:** \`npx tsx scripts/audit-mcp-tools.ts\` (replaces the marked GUI-only table, counts and inventory).`,
+    '',
+    GUI_BEGIN,
+    GUI_END,
+    '',
+    COUNTS_BEGIN,
+    COUNTS_END,
+    '',
+    INVENTORY_BEGIN,
+    INVENTORY_END,
+    '',
+  ].join('\n')
+}
 
 /**
  * GUI-only on purpose. The audit names them so a later pass does not treat them as parity gaps.
@@ -27,13 +51,6 @@ const HELD_GROUPS: { names: string[]; reason: string }[] = [
     reason: 'Company OpenID Connect browser sign-in. A token cannot complete a person\'s login.',
   },
 ]
-
-const GUI_BEGIN = '<!-- gui-only:begin -->'
-const GUI_END = '<!-- gui-only:end -->'
-const COUNTS_BEGIN = '<!-- counts:begin -->'
-const COUNTS_END = '<!-- counts:end -->'
-const INVENTORY_BEGIN = '<!-- inventory:begin -->'
-const INVENTORY_END = '<!-- inventory:end -->'
 
 function heldReason(name: string): string | undefined {
   return HELD_GROUPS.find((g) => g.names.includes(name))?.reason
@@ -176,16 +193,15 @@ function isDirectRun(): boolean {
   return import.meta.url === pathToFileURL(resolve(entry)).href
 }
 
-export function writeAudit(doc = readFileSync(AUDIT_PATH, 'utf8')): { tools: number; flagged: number } {
-  mkdirSync('docs/audits', { recursive: true })
+export function writeAudit(doc = blankAudit()): { tools: number; flagged: number; doc: string } {
   const next = patchAudit(doc)
-  writeFileSync(AUDIT_PATH, next)
   const flagged = (inventorySection().match(/top-level camelCase|nested camelCase|example fails|not verb_noun/g) ?? []).length
-  return { tools: OPERATIONS.length, flagged }
+  return { tools: OPERATIONS.length, flagged, doc: next }
 }
 
 if (isDirectRun()) {
   const result = writeAudit()
-  console.log(`Updated ${AUDIT_PATH} (${result.tools} tools, ${result.flagged} inventory rows with casing notes)`)
-  console.log(`GUI_ONLY=${GUI_ONLY_OPERATIONS.length} CHAT_ONLY=${CHAT_ONLY_OPERATIONS.length} ADMIN=${ADMIN_OPERATIONS.length}`)
+  process.stdout.write(result.doc)
+  console.error(`Generated MCP tools audit (${result.tools} tools, ${result.flagged} inventory rows with casing notes)`)
+  console.error(`GUI_ONLY=${GUI_ONLY_OPERATIONS.length} CHAT_ONLY=${CHAT_ONLY_OPERATIONS.length} ADMIN=${ADMIN_OPERATIONS.length}`)
 }

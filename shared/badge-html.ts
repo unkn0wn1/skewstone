@@ -1,5 +1,5 @@
 // Allow-listed badge snippets for the Trust strip (Charity Navigator, Candid/GuideStar, and similar).
-// Inline scripts, event handlers and unknown hosts are dropped. See docs/research/charity-blocks-2026-11.md.
+// Inline scripts, event handlers and unknown hosts are dropped. Trust marks stay a quiet logo row of real credentials.
 
 export const BADGE_HOST_SUFFIXES = [
   'charitynavigator.org',

@@ -3,7 +3,6 @@
 Let an AI assistant read this site and change it, safely. It can fix a phone number, take a link down at 3am, or add a paragraph to the privacy policy, as the person whose token it is, with exactly that person's access and no more.
 
 - Why and how it is built: [ADR 0018](decisions/0018-agent-gateway.md)
-- Phases and what is built: [agent-gateway-plan.md](agent-gateway-plan.md)
 - Every tool, input field and error, as the AI reads it: [agent-gateway-tools.md](agent-gateway-tools.md) (generated)
 - REST description: [agent-gateway-openapi.json](agent-gateway-openapi.json) (generated; also served at `/agent/v1/openapi.json`)
 

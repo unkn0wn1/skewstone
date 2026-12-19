@@ -148,4 +148,4 @@ Nuxt layers let the block library and renderer be reused by the public site buil
 
 ## Open questions
 
-- None at this level for v1. See [open-questions.md](open-questions.md).
+- None at this level for v1.

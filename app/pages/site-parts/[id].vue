@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The site-part editor (docs/19-admin-redesign.md): the real page in the middle, drawn by the publish renderer with
+// The site-part editor (docs/04-gui.md): the real page in the middle, drawn by the publish renderer with
 // the draft swapped in, and the fields in a panel on the right. The header screen also edits the top strip.
 import type { BannerDoc, FooterDoc, HeaderDoc, MenuDoc, SitePartDoc } from '#shared/site-parts'
 import { KIND_LABELS } from '../../utils/site-parts'
