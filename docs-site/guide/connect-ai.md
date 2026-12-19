@@ -9,7 +9,7 @@ AI connected to it can read your site, draft pages and changes, preview them, an
 
 ## 1. Switch it on
 
-Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404.
+Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404. On a Docker Compose install, add that line to the install's `.env` and recreate the builder (`docker compose --env-file … -f deploy/docker-compose.yml up -d`). A plain `restart` does not reload `.env`.
 
 ## 2. Make a token
 

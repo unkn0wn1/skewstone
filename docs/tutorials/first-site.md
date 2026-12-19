@@ -22,12 +22,13 @@ should answer.
 ## 3. Make the first admin
 
 ```bash
-docker compose exec -e SEED_ADMIN_EMAIL=you@example.org builder npx tsx scripts/seed.ts
+docker compose exec -e SEED_ADMIN_EMAIL=you@example.org builder node --import tsx scripts/seed.ts
 ```
 
-It creates the site, the starter page types, header and footer, and a draft Home page. If you do not pass
-`SEED_ADMIN_PASSWORD`, a random password is printed once; change it after signing in. `SEED_SAMPLE_PAGES=1` also
-adds an example page with a sample donation form (off by default).
+It creates the site under `sites/<id>/`, the starter page types, header and footer, and a draft Home page with a
+text Hero. If you do not pass `SEED_ADMIN_PASSWORD`, a random password is printed once; change it after signing in.
+`SEED_SAMPLE_PAGES=1` also adds an example page with a sample donation form (off by default). Restart the builder
+after seed so nginx serves the new site.
 
 ## 4. Put Cloudflare in front
 
@@ -39,6 +40,7 @@ from nginx; Cloudflare caches them ([08-hosting.md](../08-hosting.md)).
 
 Sign in at `https://builder.example.org/login`. The wizard asks for the site name, logo, colours and fonts
 ([06-setup-wizard.md](../06-setup-wizard.md)). Open the draft Home page, change the words, press **Publish**.
+A Home page needs a Hero section. Until Home is published, the public hostname answers 403.
 
 ## Next
 

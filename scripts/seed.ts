@@ -85,7 +85,10 @@ for (const [kind, key, label, livePart] of STARTER_PARTS) {
 }
 
 if (!ctx.db.select({ id: pages.id }).from(pages).where(eq(pages.slug, '')).get()) {
-  createPage(ctx, actor, { title: 'Home', template: 'home', slug: '' })
+  const { page } = createPage(ctx, actor, { title: 'Home', template: 'home', slug: '' })
+  applyPageOps(ctx, actor, page.id, page.draftRevision, [
+    { op: 'add_block', block: { type: 'Hero', props: { heading: siteName.slice(0, 80), subheading: 'Change this text, then publish.', layout: 'text' } } },
+  ])
   log('added draft Home page')
 }
 

@@ -65,7 +65,7 @@ See [docs/02-architecture.md](docs/02-architecture.md).
 
 Needs Node 22 or newer.
 
-Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)).
+Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)). A private trial can use `--tls internal` and names in `/etc/hosts`. The walkthrough is [Install anywhere](docs-site/guide/hosting.md).
 
 ```bash
 npm install
