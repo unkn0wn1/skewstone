@@ -94,7 +94,7 @@ describe('Google Workspace mail transport', () => {
     expect(parsed.searchParams.get('client_id')).toBe('123.apps.googleusercontent.com')
     expect(parsed.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/settings/mail/google/callback`)
     expect(parsed.searchParams.get('access_type')).toBe('offline')
-    expect(parsed.searchParams.get('prompt')).toBe('consent')
+    expect(parsed.searchParams.get('prompt')).toBe('select_account consent')
     expect(parsed.searchParams.get('scope')).toContain('gmail.send')
     expect(parsed.searchParams.get('scope')).toContain('userinfo.email')
   })

@@ -188,7 +188,7 @@ export function startInstallGoogleConnect(ctx: ServiceCtx, actor: ActingAs): { u
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('scope', GMAIL_SCOPES)
   url.searchParams.set('access_type', 'offline')
-  url.searchParams.set('prompt', 'consent')
+  url.searchParams.set('prompt', 'select_account consent')
   url.searchParams.set('include_granted_scopes', 'false')
   url.searchParams.set('state', state)
   return { url: url.toString() }

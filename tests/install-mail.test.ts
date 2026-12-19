@@ -190,6 +190,7 @@ describe('install mailer', () => {
     invoke(s.ctx, guiPrincipal(operator), 'update_install_mail', { google_client_id: 'install.apps.googleusercontent.com', google_client_secret: 'install-secret', reason: 'The owner added the Google client.' })
     const { url } = startInstallGoogleConnect(s.ctx, operator)
     expect(new URL(url).searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/install/mail/google/callback`)
+    expect(new URL(url).searchParams.get('prompt')).toBe('select_account consent')
     const state = new URL(url).searchParams.get('state')!
     setMailHttp(jsonHttp({
       'https://oauth2.googleapis.com/token': { body: { access_token: 'at', refresh_token: 'rt', expires_in: 3600 } },
