@@ -18,7 +18,7 @@ import { SiteRuntime } from '../../server/services/site-runtime'
 import siteMw from '../../server/middleware/01.site'
 import { setDbHandle } from '../../server/utils/state'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
-import { plainPathTarget, showSiteSwitcher, siteHomePath } from '../../app/utils/site-switcher'
+import { plainPathTarget, showSiteSwitcher, siteHomePath, stayOnSiteTarget } from '../../app/utils/site-switcher'
 import { snippetSiteSlug } from '../../app/utils/ai-access'
 import { singleSiteFixture, type SiteFixture } from './fixture'
 
@@ -175,6 +175,13 @@ describe('the site switcher stays hidden at one site', () => {
     expect(plainPathTarget('/global', false, sites, 'harbour', 'riverside')).toBeNull()
     expect(plainPathTarget('/global/sites', false, sites, 'harbour', 'riverside')).toBeNull()
     expect(plainPathTarget('/pages', true, sites, 'harbour', 'riverside')).toBeNull()
+    // A plain link from /s/harbour/… stays on harbour, except Global, which has no /s/<slug> route.
+    expect(stayOnSiteTarget('harbour', false, '/media?tab=2')).toBe('/s/harbour/media?tab=2')
+    expect(stayOnSiteTarget('harbour', false, '/global')).toBeNull()
+    expect(stayOnSiteTarget('harbour', false, '/global/people')).toBeNull()
+    expect(stayOnSiteTarget('harbour', false, '/login')).toBeNull()
+    expect(stayOnSiteTarget('harbour', true, '/s/harbour/pages')).toBeNull()
+    expect(stayOnSiteTarget(null, false, '/pages')).toBeNull()
     expect(snippetSiteSlug('/pages', sites)).toBe('riverside')
     expect(snippetSiteSlug('/pages', [sites[0]!])).toBeNull()
     expect(snippetSiteSlug('/s/harbour/pages', sites)).toBeNull()
