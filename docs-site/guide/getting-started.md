@@ -14,7 +14,9 @@ npm run seed
 npm run dev
 ```
 
-`npm run dev` serves the builder at `http://localhost:3000`. `npm run seed` creates a local database and prints a one-off admin password unless you set `SEED_ADMIN_PASSWORD`. MCP is at `http://localhost:3000/agent/mcp`. The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off.
+On a fresh install, `npm run seed` creates `.data/install.db` for user accounts and sessions, then sets up your first site under `.data/sites/<id>/` with a draft Home page. The default admin is `admin@example.org`, and the command prints a one-off password unless you set `SEED_ADMIN_PASSWORD`.
+
+`npm run dev` serves the builder at `http://localhost:3000`. MCP is at `http://localhost:3000/agent/mcp`. The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off.
 
 The public demo, when it is running, is a separate copy of the builder at `https://demo-admin.skewstone.com`. The sign-in on that host is published on the marketing page. It is not the password for your own install.
 
