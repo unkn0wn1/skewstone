@@ -27,8 +27,8 @@ const accessLabel = (token: AgentTokenItem) => (token.access === 'draft' ? 'Read
       <FwbButton size="sm" color="light" data-testid="copy-mcp-address" @click="emit('copy', address)">Copy</FwbButton>
     </div>
     <div v-if="canManage" class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-      <p class="m-0 text-sm text-gray-800 dark:text-gray-200">Allow AI apps to connect to this site.</p>
-      <FwbButton size="sm" :color="enabled ? 'red' : 'default'" :disabled="busy" data-testid="app-connections-switch" @click="emit('toggle', !enabled)">{{ enabled ? 'On' : 'Off' }}</FwbButton>
+      <p class="m-0 text-sm text-gray-800 dark:text-gray-200">{{ enabled ? 'AI apps can connect to this site.' : 'AI apps cannot connect to this site.' }}</p>
+      <FwbButton size="sm" :color="enabled ? 'red' : 'default'" :disabled="busy" data-testid="app-connections-switch" @click="emit('toggle', !enabled)">{{ enabled ? 'Turn off' : 'Turn on' }}</FwbButton>
     </div>
     <h3 class="mb-2 mt-4 text-sm font-semibold text-gray-900 dark:text-gray-100">Connected apps</h3>
     <p v-if="!apps.length" class="m-0 text-sm text-gray-600 dark:text-gray-400">No app is connected.</p>
