@@ -18,7 +18,9 @@
 
 CI runs everything except live-model evals on every pull request. Live evals run before a release and when prompts, tools or the default model change.
 
-The e2e server is shared, so a title created in one spec is visible to the others. Playwright's default name match is a substring: a page called "Winter appeal review" used to satisfy a locator for the seeded "Winter appeal". Specs therefore create a page in `tests/e2e/owned-page.ts` (a per-test suffix, opened at `/pages/<id>`) and find a card or heading by its exact accessible name. `tests/e2e-seed-locators.test.ts` rejects a new locator whose text is a seeded page t## Performance budgets (public pages)
+The e2e server is shared, so a title created in one spec is visible to the others. Playwright's default name match is a substring: a page called "Winter appeal review" used to satisfy a locator for the seeded "Winter appeal". Specs therefore create a page in `tests/e2e/owned-page.ts` (a per-test suffix, opened at `/pages/<id>`) and find a card or heading by its exact accessible name. `tests/e2e-seed-locators.test.ts` rejects a new locator whose text is a seeded page title (`Home` or `Winter appeal`) unless that match is exact.
+
+## Performance budgets (public pages)
 
 Measured on the sample pages for every theme, on Lighthouse's mobile profile. CI fails the build if a budget is broken. The published-site job takes its pages from the kits: `scripts/site-quality-serve.ts` publishes every starter in `SITE_KITS`, serves the seeded Riverside demo and the Lumenvale site (Lumenvale's pages with Ledger's look) as well, and writes `.data/site-quality/manifest.json`. Lighthouse and the published-page axe run read that file. A new kit needs no change to the workflow.
 
@@ -106,8 +108,6 @@ Author allowances that are already a round size (site CSS, one section, the bloc
 | Saved rules | `AGENT_RULES_MAX_CHARS` | Saved rules on one token, as compact JSON | [tests/agent-mcp.test.ts](../tests/agent-mcp.test.ts) |
 | Personality text | `SOUL_CHAR_LIMIT` | Characters of `soul.md` the built-in assistant sees. Not part of the outside-agent load | [tests/soul.test.ts](../tests/soul.test.ts) |
 | Site voice text | `SITE_VOICE_MAX_CHARS` | Characters of the house style, before the framing line. The validator refuses a longer save | [tests/site-voice.test.ts](../tests/site-voice.test.ts) |
-
- | [tests/site-voice.test.ts](../tests/site-voice.test.ts) |
 
 ## Kit HTML fixtures
 

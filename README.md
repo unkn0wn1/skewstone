@@ -63,7 +63,7 @@ See [docs/02-architecture.md](docs/02-architecture.md).
 
 ## Getting started
 
-Needs Node 22 or newer.
+Needs Node 24. Node 22.22.3 or newer also runs the app.
 
 Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)).
 
