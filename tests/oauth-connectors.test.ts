@@ -35,7 +35,7 @@ import { fetchCimd, setCimdFetch, setCimdResolver } from '../server/services/oau
 import { exchangeCode, exchangeRefresh } from '../server/services/oauth/grants'
 import { authorizationServerMetadata, protectedResourceMetadata } from '../server/services/oauth/metadata'
 import { s256Challenge } from '../server/services/oauth/pkce'
-import { redirectUriMatches } from '../server/services/oauth/redirect'
+import { acceptableRedirect, redirectUriMatches } from '../server/services/oauth/redirect'
 import { resourceMatch } from '../server/services/oauth/resource'
 import { setup } from './helpers'
 
@@ -148,6 +148,8 @@ describe('OAuth connectors', () => {
   it('matches a loopback port and not a different loopback host', () => {
     expect(redirectUriMatches('http://127.0.0.1:54321/callback', 'http://127.0.0.1/callback')).toBe(true)
     expect(redirectUriMatches('http://localhost:54321/callback', 'http://127.0.0.1/callback')).toBe(false)
+    expect(acceptableRedirect('http://[::1]/callback')).toBe(true)
+    expect(redirectUriMatches('http://[::1]:54321/callback', 'http://[::1]/callback')).toBe(true)
     expect(redirectUriMatches('https://claude.ai/api/mcp/auth_callback#x', 'https://claude.ai/api/mcp/auth_callback')).toBe(false)
     const s = setup()
     const bad = registerClient(s.install, { redirect_uris: ['cursor://callback'] }, '203.0.113.2', s.clock.now())

@@ -1,5 +1,6 @@
 // Redirect matching follows the SDK's redirectUriMatches. Exact string, except a loopback port.
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1'])
+// URL keeps the brackets on an IPv6 hostname.
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 export function loopbackHost(hostname: string): boolean {
   return LOOPBACK.has(hostname.toLowerCase())
