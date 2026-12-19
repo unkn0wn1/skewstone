@@ -19,6 +19,8 @@ function fail(err: unknown, fallback: string): string {
 function useSeoForm(error: Ref<string>, saved: Ref<string>) {
   const saving = ref(false)
   const allowIndexing = ref(true)
+  const siteSearch = ref(false)
+  const searchNotice = ref('')
   const robotsTxt = ref('')
   const robotsError = ref('')
   const defaultSocialImage = ref<string | null>(null)
@@ -26,6 +28,8 @@ function useSeoForm(error: Ref<string>, saved: Ref<string>) {
 
   function apply(data: SettingsPayload) {
     allowIndexing.value = data.settings.seo.allowIndexing
+    siteSearch.value = data.settings.search.enabled
+    searchNotice.value = data.searchNotice ?? ''
     defaultSocialImage.value = data.settings.seo.defaultSocialImage
     const origin = data.primaryDomain ? `https://${data.primaryDomain}` : null
     robotsTxt.value = data.settings.seo.robotsTxt ?? defaultRobotsTxt(origin)
@@ -61,6 +65,7 @@ function useSeoForm(error: Ref<string>, saved: Ref<string>) {
             defaultSocialImage: defaultSocialImage.value,
             robotsTxt: custom.text,
           },
+          search: { enabled: siteSearch.value },
         },
       })
       saved.value = data.rebuilding ? 'Saved. Updating the live site now.' : 'Saved.'
@@ -76,7 +81,7 @@ function useSeoForm(error: Ref<string>, saved: Ref<string>) {
     showPicker.value = false
   }
 
-  return { saving, allowIndexing, robotsTxt, robotsError, defaultSocialImage, showPicker, apply, saveSeo, onPickImage }
+  return { saving, allowIndexing, siteSearch, searchNotice, robotsTxt, robotsError, defaultSocialImage, showPicker, apply, saveSeo, onPickImage }
 }
 
 function useRedirects(error: Ref<string>) {
@@ -156,6 +161,8 @@ export function useSeoSettings() {
     error,
     saved,
     allowIndexing: form.allowIndexing,
+    siteSearch: form.siteSearch,
+    searchNotice: form.searchNotice,
     robotsTxt: form.robotsTxt,
     robotsError: form.robotsError,
     defaultSocialImage: form.defaultSocialImage,

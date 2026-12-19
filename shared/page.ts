@@ -24,6 +24,8 @@ export const seoSchema = z
     image: mediaId.nullable().default(null),
     canonical: z.url({ protocol: /^https$/, message: 'Use a full https:// address.' }).nullable().default(null),
     noindex: z.boolean().default(false),
+    /** Leave this page out of the visitor search box. Missing means it is included. */
+    hideFromSearch: z.boolean().optional(),
   })
   .strict()
 

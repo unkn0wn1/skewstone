@@ -149,6 +149,13 @@ function setUtilityTarget(target: LinkTarget) {
           <span class="block text-xs text-gray-500 dark:text-gray-400">It turns solid when the visitor scrolls, and on pages that don’t start with a picture.</span>
         </span>
       </label>
+      <label class="flex items-start gap-2 text-sm text-gray-900 dark:text-white">
+        <input type="checkbox" class="mt-0.5 rounded text-blue-600" :checked="!!modelValue.search" @change="patch({ search: ($event.target as HTMLInputElement).checked })" />
+        <span>
+          Search box
+          <span class="block text-xs text-gray-500 dark:text-gray-400">Shown after visitor search is on and a published page has a Search section. Until then the box has nowhere to go.</span>
+        </span>
+      </label>
     </UiSection>
     </div>
   </div>

@@ -69,6 +69,8 @@ export const headerDocSchema = z
     appearance: z.enum(['light', 'dark']).default('light'),
     /** Transparent over a hero at the top of the page, solid once scrolled. That page ships the see-through bar in HTML, so it holds without JavaScript. Any other page stays the solid bar. */
     overHero: z.boolean().default(false),
+    /** A search box in the bar. It is drawn only when visitor search is on and a published page has a Search section. */
+    search: z.boolean().optional(),
   })
   .strict()
 

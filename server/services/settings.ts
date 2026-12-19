@@ -1,8 +1,10 @@
 // Site settings: read, change (admins), and which secrets are set (never their values).
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { mergeSettings, readSettings, type SettingsPatch, type SiteSettings } from '../../shared/settings'
+import { migratePageDoc } from '../../shared/page'
+import { pageHasSearch } from '../../shared/search-index'
 import { can } from '../../shared/roles'
-import { jobs, secrets, sites } from '../db/schema'
+import { jobs, pages, secrets, sites, versions } from '../db/schema'
 import { audit } from './audit'
 import { inTx, type ActingAs, type ServiceCtx } from './context'
 import { demoMode } from './demo-mode'
@@ -22,6 +24,8 @@ export function getSettings(ctx: ServiceCtx): {
   secretsSet: Record<string, boolean>
   mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null }
   xaiOauth: { enabled: boolean; connected: boolean; account: string | null }
+  /** Set when search is on and no published page has a Search section. */
+  searchNotice?: string
 } {
   const site = ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()!
   const set = new Set(ctx.db.select({ name: secrets.name }).from(secrets).where(eq(secrets.siteId, ctx.siteId)).all().map((s) => s.name))
@@ -39,7 +43,25 @@ export function getSettings(ctx: ServiceCtx): {
       from: settings.mail.from ?? settings.mail.googleAccount,
     },
     xaiOauth: xaiOauthStatus(ctx),
+    ...(settings.search.enabled && publishedSearchMissing(ctx) ? { searchNotice: 'Site search is on, but no published page has a Search section.' } : {}),
   }
+}
+
+function publishedSearchMissing(ctx: ServiceCtx): boolean {
+  const rows = ctx.db
+    .select({ doc: versions.doc })
+    .from(pages)
+    .innerJoin(versions, eq(versions.id, pages.publishedVersionId))
+    .where(and(eq(pages.siteId, ctx.siteId), isNotNull(pages.publishedVersionId), isNull(pages.deletedAt)))
+    .all()
+  for (const row of rows) {
+    try {
+      if (pageHasSearch(migratePageDoc(row.doc, ctx.registry).blocks)) return false
+    } catch {
+      // A document that cannot be read is not a results page.
+    }
+  }
+  return true
 }
 
 export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: SettingsPatch) {
@@ -47,6 +69,7 @@ export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: Settings
   if (demoMode()) {
     if (patch.primaryDomain !== undefined) throw new AppError('forbidden', 'The demo cannot change the public hostname.')
     if (patch.seo && ('allowIndexing' in patch.seo || 'robotsTxt' in patch.seo)) throw new AppError('forbidden', 'The demo cannot change indexing.')
+    if (patch.search) throw new AppError('forbidden', 'The demo cannot change site search.')
     if (patch.mail) throw new AppError('forbidden', 'The demo cannot change mail settings.')
     if (patch.ai) throw new AppError('forbidden', 'The demo cannot change AI settings.')
   }
@@ -98,6 +121,7 @@ function renderProjection(input: { name: string; primaryDomain: string | null; s
     defaultSocialImage: settings.seo.defaultSocialImage,
     // Only when on, so turning the feature on in code changes nothing for sites that never use it.
     ...(settings.glass.enabled ? { glass: true } : {}),
+    ...(settings.search.enabled ? { search: true } : {}),
     tracking: settings.tracking,
     ...(settings.choices.customCode ? { customCode: settings.choices.headHtml ?? '' } : {}),
   })

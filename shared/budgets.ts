@@ -30,6 +30,12 @@ export const CSS_GZIP_MAX_BYTES = 30 * 1024
 export const JS_STATIC_MAX_BYTES = 0
 /** Our JavaScript on a page with interactive sections, gzip bytes. Third-party embeds are extra. */
 export const JS_INTERACTIVE_GZIP_MAX_BYTES = 20 * 1024
+/** Visitor search index written into one release. */
+export const SEARCH_INDEX_MAX_BYTES = 512 * 1024
+/** Body text kept for one page in that index. Title and description are separate and not capped here. */
+export const SEARCH_PAGE_TEXT_MAX_BYTES = 4 * 1024
+/** search.js gzip. It sits inside the interactive script allowance. */
+export const SEARCH_JS_GZIP_MAX_BYTES = 8 * 1024
 /** Hero image at 640 pixels wide, AVIF bytes. */
 export const HERO_AVIF_640_MAX_BYTES = 120 * 1024
 
@@ -86,6 +92,9 @@ export const COLUMNS_CSS_MAX_BYTES = sheetHeadroom(COLUMNS_CSS_BYTES)
 /** Cover-hero copy when this cap was last set. Inside the block allowance. */
 const HERO_COVER_CSS_BYTES = 452
 export const HERO_COVER_CSS_MAX_BYTES = sheetHeadroom(HERO_COVER_CSS_BYTES)
+/** Search section sheet when this cap was last set. Inside the block allowance. */
+const SEARCH_CSS_BYTES = 547
+export const SEARCH_CSS_MAX_BYTES = sheetHeadroom(SEARCH_CSS_BYTES)
 
 /** Every optional block sheet on one page, together. A round allowance. The sheet caps above sit inside it and are not added again. */
 export const BLOCK_CSS_MAX_BYTES = 131_072

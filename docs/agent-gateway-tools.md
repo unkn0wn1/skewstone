@@ -1142,6 +1142,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/page-details`.
 | `seo_title` | any | no | Search-engine title, up to 70 characters. null clears it (the page title is used). |
 | `seo_description` | any | no | Search-engine description, up to 160 characters. null clears it. |
 | `noindex` | boolean | no | True asks search engines not to list the page. |
+| `hide_from_search` | boolean | no | True leaves the page out of the visitor search box on this site. Search engines may still list it. |
 | `image` | any | no | Social image: a media id from list_media. null clears it. It must already be in this site's library. |
 | `canonical` | any | no | Canonical URL: a full https:// address. null clears it. |
 | `date` | any | no | The page date, YYYY-MM-DD, used by page lists. null clears it. This is a calendar day, not a time. |
@@ -1153,7 +1154,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/page-details`.
 ### Description sent to the AI
 
 ```text
-Change a page's title, address, parent, search settings, date or tags. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, whether search engines may list the page, the page date, the tags, and whether folder lists hide the page.
+Change a page's title, address, parent, search settings, date or tags. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, whether search engines may list the page, whether the visitor search box lists it, the page date, the tags, and whether folder lists hide the page.
 Use when: The title or search description needs updating. A page address must change (a redirect is added on publish). The page should sit under another page, or move to the top level. The social image or canonical URL should change. A page list should sort or filter this page by date or tag, or leave it out of folder lists.
 Not when: Changing the words inside the page: edit_text.
 First: Changing an address breaks links by hand-typed address elsewhere; run find_links first. list_pages for a parent id. list_media for a social image.
@@ -1392,13 +1393,14 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 | `style` | one of "simple", "centred", "mega", "hamburger" | no | The header layout: "simple" (Logo and links in a row, with dropdowns for sub-items.) "centred" (Logo above the menu, centred.) "mega" (Wide dropdown panels for sub-items, still from the same menu tree.) "hamburger" (A Menu button on every screen, including computers.) Leave out to keep it. |
 | `appearance` | one of "light", "dark" | no | "light" is the bar on the page background. "dark" is the bar on the brand's dark ink colour with light text. Leave out to keep it. |
 | `menu_key` | string (max 40 chars) | no | The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it. |
+| `search` | boolean | no | True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
+Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
 Use when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.
 Not when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.
 First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.
@@ -2255,7 +2257,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/settings/update`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
+| `patch` | object | yes | Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, search (enabled), ai, mail, choices. Nested fields are snake_case. Only the fields you send change. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI

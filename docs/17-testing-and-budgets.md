@@ -34,6 +34,9 @@ The figures are the constants in [`shared/budgets.ts`](../shared/budgets.ts). Th
 | CSS (compressed, whole site) | `CSS_GZIP_MAX_BYTES` |
 | JavaScript on a page without interactive sections | `JS_STATIC_MAX_BYTES` |
 | JavaScript on a page with interactive sections (excluding third-party embeds) | `JS_INTERACTIVE_GZIP_MAX_BYTES` |
+| Visitor search index | `SEARCH_INDEX_MAX_BYTES` |
+| Text kept per page in that index | `SEARCH_PAGE_TEXT_MAX_BYTES` |
+| Visitor search script (compressed) | `SEARCH_JS_GZIP_MAX_BYTES` |
 | Hero image at 640 pixels wide (AVIF) | `HERO_AVIF_640_MAX_BYTES` |
 | Fonts | The hosted-font rows in the caps table. Each family is two files, regular and bold, self-hosted, `font-display: swap` |
 
@@ -50,7 +53,7 @@ Author allowances that are already a round size (site CSS, one section, the bloc
 | Budget | Constant in `shared/budgets.ts` | What it measures | Test |
 | --- | --- | --- | --- |
 | Published style block | `STYLE_MAX_BYTES` | The page's `<style>` block, UTF-8. The sum of the page-cap rows below | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
-| Shell | `SHELL_CSS_MAX_BYTES` | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Shell | `SHELL_CSS_MAX_BYTES` | Base theme plus the optional shell sheets: heart, utility bar, accent banner, footer columns, header over the hero, mega tiles, carousel, header search | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Site CSS | `SITE_CSS_MAX_BYTES` | The brand's `customCss` | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One section | `SECTION_CSS_MAX_BYTES` | CSS stored on one block | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Block allowance | `BLOCK_CSS_MAX_BYTES` | Every optional block sheet on one page, together | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
@@ -68,6 +71,7 @@ Author allowances that are already a round size (site CSS, one section, the bloc
 | Pricing | `PRICING_CSS_MAX_BYTES` | `PRICING_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Columns | `COLUMNS_CSS_MAX_BYTES` | `COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Cover hero copy | `HERO_COVER_CSS_MAX_BYTES` | `HERO_COVER_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Search section | `SEARCH_CSS_MAX_BYTES` | `SEARCH_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Plugin CSS on a page | `PLUGIN_CSS_PAGE_MAX_BYTES` | Plugin CSS emitted for one page | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One plugin CSS file | `PLUGIN_CSS_MAX_BYTES` | One file in a plugin package, so the sheet still fits the page reserve | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) asserts the page reserve is this size |
 | CSS for one section type | `COMPONENT_CSS_MAX_BYTES` | Site CSS for one section type | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |

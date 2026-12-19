@@ -1553,7 +1553,39 @@ export const Pricing = defineBlock({
   },
 })
 
-const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, PageList, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing, columnsBlock]
+const Search = defineBlock({
+  type: 'Search',
+  version: 1,
+  label: 'Search',
+  category: 'Text',
+  tier: 'core',
+  clientJs: true,
+  headingProps: ['heading'],
+  props: z.object({
+    heading: text({ max: 80 }),
+    intro: text({ max: 240 }),
+    placeholder: text({ max: 60 }),
+    buttonLabel: text({ max: 30 }),
+    background: sectionBackground,
+  }).strict(),
+  sample: {
+    heading: 'Search',
+    intro: 'Find a page on this site.',
+    placeholder: 'Search',
+    buttonLabel: 'Search',
+  },
+  ai: {
+    purpose: 'A search box. Results are this site’s published pages, ranked in the visitor’s browser.',
+    useWhen: 'The person wants visitors to search the site. Put it on the page where the results should appear.',
+    pairsWith: ['RichText'],
+    avoidWhen: 'Visitor search is turned off in settings. Adding this section does not create a page and does not turn search on.',
+    fields: 'heading, intro, placeholder, button label, background.',
+    good: { note: 'A search box on the page the person named for results.', props: { heading: 'Search', buttonLabel: 'Search' } },
+    bad: { note: 'Adding a search box when the person did not ask for one, or expecting it to create a page by itself.', props: { heading: 'Search our entire organisation today' } },
+  },
+})
+
+const LIBRARY = [Hero, VideoHero, RichText, TextAndImage, Image, Gallery, Quote, Stats, CardGrid, PageList, CallToAction, FAQ, DonationEmbed, Embed, ImpactTiers, DonationProgress, MatchBanner, MatchThermometer, StoryBeforeAfter, TrustStrip, ContactDetails, LogoCloud, Team, Testimonials, StripeDonation, CustomHtml, Divider, Spacer, ButtonGroup, Timeline, Pricing, columnsBlock, Search]
 
 /** A new block sets `tier: 'core'` (it stays in the library, the Add panel and the agent catalogue, and off the all-blocks golden page so the fixture stays byte-identical). `starter` is only for a block whose sample belongs on that page, and these lists are that field. */
 export const STARTER_BLOCKS = LIBRARY.filter((block) => block.tier === 'starter')

@@ -399,6 +399,7 @@ export function chatArgsToInvoke(tool: string, args: Record<string, unknown>, se
           ...(args.title !== undefined ? { seoTitle: args.title } : {}),
           ...(args.description !== undefined ? { seoDescription: args.description } : {}),
           ...(args.noindex !== undefined ? { noindex: args.noindex } : {}),
+          ...(args.hideFromSearch !== undefined ? { hideFromSearch: args.hideFromSearch } : {}),
           ...(args.image !== undefined ? { image: args.image } : {}),
           ...(args.canonical !== undefined ? { canonical: args.canonical } : {}),
           reason: CHAT_REASON,

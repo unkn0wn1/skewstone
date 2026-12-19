@@ -161,6 +161,8 @@ export const siteSettingsSchema = z
     /** Liquid Glass on the published site (ADR 0027). Off until an admin turns it on; SITEBUILDER_GLASS=off overrides. */
     glass: z.object({ enabled: z.boolean().default(false) }).strict().default({ enabled: false }),
     seo: z.object({ defaultSocialImage: z.string().max(64).nullable().default(null), allowIndexing: z.boolean().default(true), robotsTxt: z.string().max(8000).nullable().default(null) }).strict().default({ defaultSocialImage: null, allowIndexing: true, robotsTxt: null }),
+    /** Visitor search. Off until an admin turns it on, so existing sites stay byte-identical. */
+    search: z.object({ enabled: z.boolean().default(false) }).strict().default({ enabled: false }),
     ai: z
       .object({
         enabled: z.boolean().default(false),
@@ -250,6 +252,7 @@ export const settingsPatchObject = z
     previewLinks: z.object({ enabled: z.boolean() }).strict().optional(),
     glass: z.object({ enabled: z.boolean() }).strict().optional(),
     seo: z.object({ defaultSocialImage: z.string().max(64).nullable(), allowIndexing: z.boolean(), robotsTxt: z.string().max(8000).nullable() }).partial().strict().optional(),
+    search: z.object({ enabled: z.boolean() }).strict().optional(),
     ai: z
       .object({
         enabled: z.boolean(),

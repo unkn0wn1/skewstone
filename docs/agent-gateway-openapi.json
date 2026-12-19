@@ -3538,7 +3538,7 @@
       "post": {
         "operationId": "set_page_details",
         "summary": "Change a page's title, address, parent, search settings, date or tags.",
-        "description": "Change a page's title, address, parent, search settings, date or tags. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, whether search engines may list the page, the page date, the tags, and whether folder lists hide the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish). The page should sit under another page, or move to the top level. The social image or canonical URL should change. A page list should sort or filter this page by date or tag, or leave it out of folder lists.\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first. list_pages for a parent id. list_media for a social image.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
+        "description": "Change a page's title, address, parent, search settings, date or tags. Changes the title, the address ending (slug), which page it sits under, the search title and description, the social image, the canonical URL, whether search engines may list the page, whether the visitor search box lists it, the page date, the tags, and whether folder lists hide the page.\nUse when: The title or search description needs updating. A page address must change (a redirect is added on publish). The page should sit under another page, or move to the top level. The social image or canonical URL should change. A page list should sort or filter this page by date or tag, or leave it out of folder lists.\nNot when: Changing the words inside the page: edit_text.\nFirst: Changing an address breaks links by hand-typed address elsewhere; run find_links first. list_pages for a parent id. list_media for a social image.\nEffect: Changes the details. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_page_details\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"path\":\"/privacy\",\"seo_description\":\"How we look after your information.\",\"reason\":\"The owner asked for a better search description.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -3662,6 +3662,10 @@
                   },
                   "noindex": {
                     "description": "True asks search engines not to list the page.",
+                    "type": "boolean"
+                  },
+                  "hide_from_search": {
+                    "description": "True leaves the page out of the visitor search box on this site. Search engines may still list it.",
                     "type": "boolean"
                   },
                   "image": {
@@ -4863,7 +4867,7 @@
       "post": {
         "operationId": "set_header",
         "summary": "Change the header button, the small link, style, colours or menu.",
-        "description": "Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
+        "description": "Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5046,6 +5050,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40
+                  },
+                  "search": {
+                    "description": "True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it.",
+                    "type": "boolean"
                   },
                   "change_id": {
                     "description": "An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended.",
@@ -8520,7 +8528,7 @@
                 "type": "object",
                 "properties": {
                   "patch": {
-                    "description": "Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, ai, mail, choices. Nested fields are snake_case. Only the fields you send change.",
+                    "description": "Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, search (enabled), ai, mail, choices. Nested fields are snake_case. Only the fields you send change.",
                     "type": "object",
                     "properties": {
                       "name": {
@@ -8884,6 +8892,18 @@
                             ]
                           }
                         },
+                        "additionalProperties": false
+                      },
+                      "search": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "enabled"
+                        ],
                         "additionalProperties": false
                       },
                       "ai": {

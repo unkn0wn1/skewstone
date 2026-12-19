@@ -86,6 +86,7 @@ const setSeoOp = z
     image: seoSchema.shape.image.unwrap().unwrap().nullable().optional(),
     canonical: seoSchema.shape.canonical.unwrap().unwrap().nullable().optional(),
     noindex: z.boolean().optional(),
+    hideFromSearch: z.boolean().optional(),
   })
   .strict()
 
@@ -183,13 +184,13 @@ export function applyOps(state: DraftState, ops: InternalOp[], ctx: ApplyContext
         break
       }
       case 'set_seo': {
-        const fields = ['title', 'description', 'image', 'canonical', 'noindex'] as const
+        const fields = ['title', 'description', 'image', 'canonical', 'noindex', 'hideFromSearch'] as const
         const inverse: Record<string, unknown> = { op: 'set_seo' }
         const seo: PageSeo = { ...doc.seo }
         const touches: string[] = []
         for (const f of fields) {
           if (op[f] === undefined) continue
-          inverse[f] = seo[f]
+          inverse[f] = f === 'hideFromSearch' ? seo.hideFromSearch === true : seo[f]
           ;(seo as Record<string, unknown>)[f] = op[f]
           touches.push(`seo.${f}`)
         }
