@@ -82,7 +82,10 @@ export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { 
   for (const part of drafts) manifest.siteParts[part.id] = part.versionId
   // A change is published together. Its other page drafts count as live, and its versions replace the drafts above.
   if (opts.overlay) {
-    for (const [id, entry] of Object.entries(opts.overlay.pages)) manifest.pages[id] = { versionId: entry.versionId, path: entry.path }
+    for (const [id, entry] of Object.entries(opts.overlay.pages)) {
+      const pageType = manifest.pages[id]?.pageType
+      manifest.pages[id] = { versionId: entry.versionId, path: entry.path, ...(pageType ? { pageType } : {}) }
+    }
     for (const [id, versionId] of Object.entries(opts.overlay.siteParts)) manifest.siteParts[id] = versionId
   }
   const path = opts.path || '/preview'

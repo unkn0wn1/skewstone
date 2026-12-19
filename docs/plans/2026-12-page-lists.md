@@ -69,7 +69,7 @@ hideFromLists: boolean       // default false
 
 `pageDocSchema` is strict (`shared/page.ts:34-41`). Missing keys with defaults still parse. Do not raise `CURRENT_PAGE_SCHEMA_VERSION`. ADR 0047 says a version rises only when old content would fail (`docs/decisions/0047-content-model.md:40`). `PAGE_DOC_MIGRATIONS` stays empty (`shared/page.ts:45-46`). The next save writes the keys. No site-file SQL migration. The latest site migration is `0019_people_stub.sql`. Scheduled publish takes the next free number, not `0019`. `jobs.kind` is plain text with no check (`server/db/migrations/0000_init.sql:101-108`), so a new job kind is not a migration either. Install migrations stop at `0007_session_last_site.sql`. None of this touches `install.db`.
 
-Do not put date, tags or the hide flag on the `pages` row. That row's title and path are rewritten on every draft save (`server/services/pages.ts:287-289`). A list that read them would show unpublished edits. The page type (`pages.template`) is set at create and is not versioned. Reading it from the row is safe today. Say so next to the query.
+Do not put date, tags or the hide flag on the `pages` row. That row's title and path are rewritten on every draft save (`server/services/pages.ts:287-289`). A list that read them would show unpublished edits. The page type (`pages.template`) is rewritten on a draft, the same way as the title. A list reads the type stored on the release when that page was published. A release from before that field falls back to the row.
 
 A date is a calendar day in the site time zone. Scheduled publish adds `settings.timezone`, default `UTC` (`scheduled-publish.md`, Time zone). Until that column is readable, compare as UTC, which is the same default. Today is still upcoming. The next local day it is past. A pin's until date is inclusive: show it on that day, drop it the next local day. Format the card label in that zone, `19 December 2026`, the same `en-GB` pattern as `shared/kits/expand.ts:9`.
 
@@ -152,7 +152,7 @@ Filter, in order:
 
 1. Drop the page being drawn.
 2. Folder: published path starts with `folder + '/'`. The folder page itself is excluded. `/` means every page except the home page. Descendants, not only direct children.
-3. Page type: `pages.template` equals the key. An unknown key yields no cards. It does not fail the render.
+3. Page type: the published page type equals the key. An unknown key yields no cards. It does not fail the render.
 4. Chosen pages: the given ids that are in the catalog, in that order. This is the only manual sort.
 5. Hide from lists, for folder, type and the folder feed. Not for chosen pages.
 6. Tag, exact, for folder and type.
@@ -173,7 +173,7 @@ Cost. Finding the list pages loads each live version once. An identity-change pu
 
 Do not cap this by skipping list pages. A skipped page is a stale card. If a site is slow, the later fix is an index of page ids that contain the block, written at publish. Not version one.
 
-Cache. Purge the published page and each re-rendered list page, the same tag shape as today (`page-${id}`). Feeds and the sitemap use the shell catch-all (`server/services/release.ts:161-166`), so also purge `shell` when a feed file changed. A page publish already rewrites site files (`server/services/release.ts:80` and `:140-151`), so the feed is new on that release.
+Cache. Purge the published page and each re-rendered list page, the same tag shape as today (`page-${id}`). Each feed file has its own `feeds` tag as well as `shell`, so a page publish purges `feeds` without clearing the whole shell. The sitemap still uses the shell catch-all. A page publish already rewrites site files (`server/services/release.ts:80` and `:140-151`), so the feed is new on that release.
 
 Scheduled publish, when it publishes or unpublishes through `createPublishHandler`, picks this up for free. The nightly job is only for a date passing with no publish.
 
@@ -342,7 +342,7 @@ Overall L. Three stacked PRs. Do not put PR 2 on the demo without PR 3: lists wo
 
 1. **Page fields.** `set_listing`, the page tab (date, tags, hide, social image), `set_page_details`, agent docs, changelog. No block. Size M.
 2. **The block.** Registry, query, render, inspector, page-type allow list, canvas shows live cards, tests, docs. Publish does not yet re-render other list pages. Size L.
-3. **Freshness.** Dependent re-render, RSS, the `rebuild_listings` row and `page_list_refresh`, release tests, changelog. Depends on scheduled-publish PR 1 (the `schedules` table, `settings.timezone`, `DeferJob`, `fire_schedule`). Size M. Done in this change. `schedules.page_id` is nullable, so the nightly row has no page. The version document still does not store the page type, so a list reads the live `pages.template` row and a draft change of page type can show before that page is published. The page picker walks the list API past the 100-page cap. If a refresh is already queued, the schedule is marked done so the next night is not stuck behind it.
+3. **Freshness.** Dependent re-render, RSS, the `rebuild_listings` row and `page_list_refresh`, release tests, changelog. Depends on scheduled-publish PR 1 (the `schedules` table, `settings.timezone`, `DeferJob`, `fire_schedule`). Size M. Done in this change. `schedules.page_id` is nullable, so the nightly row has no page. The release manifest stores the page type at publish, so a draft change of page type does not move the page in a type list until that page is published. The page picker walks the list API past the 100-page cap. If a refresh is already queued, the schedule is marked done so the next night is not stuck behind it.
 
 Each PR copies or updates `docs/plans/2026-12-page-lists.md` and ticks the part it finished.
 

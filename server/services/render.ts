@@ -3267,8 +3267,8 @@ function loadPart<T>(ctx: ServiceCtx, manifest: ReleaseManifest, kind: SitePartK
 
 /**
  * Published pages for a Page list.
- * The page type is the live `pages.template` row. The version document does not store it,
- * so a draft change of page type can show in a list before that page is published.
+ * The page type is the one stored on the release when that page was published.
+ * A release from before that field falls back to the page row.
  */
 export function loadPageListCatalog(ctx: ServiceCtx, manifest: ReleaseManifest): PageListEntry[] {
   const entries: PageListEntry[] = []
@@ -3280,7 +3280,7 @@ export function loadPageListCatalog(ctx: ServiceCtx, manifest: ReleaseManifest):
     } catch {
       continue
     }
-    const template = ctx.db.select({ template: pages.template }).from(pages).where(eq(pages.id, id)).get()?.template ?? ''
+    const template = entry.pageType ?? ctx.db.select({ template: pages.template }).from(pages).where(eq(pages.id, id)).get()?.template ?? ''
     entries.push({
       id,
       path: entry.path,

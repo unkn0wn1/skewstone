@@ -132,6 +132,6 @@ function jobOpen(ctx: ServiceCtx, kind: 'publish' | 'page_list_refresh', states:
 }
 
 function refreshPurgeTags(ctx: ServiceCtx, ids: string[]): string[] {
-  const tags = [...ids.map((id) => `page-${id}`), 'shell']
+  const tags = [...ids.map((id) => `page-${id}`), 'shell', 'feeds']
   return readSettings(findSiteSettings(ctx.db, ctx.siteId)).search.enabled ? [...tags, 'search'] : tags
 }

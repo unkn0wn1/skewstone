@@ -246,7 +246,13 @@ export const redirects = sqliteTable(
 )
 
 export interface ReleaseManifest {
-  pages: Record<string, { versionId: string; path: string; linkedPageIds?: string[] }>
+  pages: Record<string, {
+    versionId: string
+    path: string
+    linkedPageIds?: string[]
+    /** Page type at the publish that wrote this entry. Missing on releases made before this field. */
+    pageType?: string
+  }>
   siteParts: Record<string, string>
   brandVersionId: string | null
   /** Live page-type versions. Missing on releases made before this field existed. */

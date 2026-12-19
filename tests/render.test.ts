@@ -1175,7 +1175,7 @@ describe('filesystem releases and Cloudflare purge', () => {
     while (await runJobsOnce(s.ctx, handlers)) {}
     const afterBody = currentRelease(s.ctx)!
     expect(statSync(join(root, 'releases', afterBody.id, 'home', 'index.html')).ino).toBe(inodeAfterMove)
-    expect(lastPurgeTags(s.ctx)).toEqual([`page-${about.page.id}`])
+    expect(lastPurgeTags(s.ctx)).toEqual([`page-${about.page.id}`, 'feeds'])
 
     applyPageOps(s.ctx, s.editor, about.page.id, getPage(s.ctx, about.page.id).revision, [{ op: 'set_meta', title: 'Our story' }])
     const renamed = publishPage(s.ctx, s.admin2, about.page.id)

@@ -15,6 +15,9 @@ import { createFileReleaseWriter, readCurrentReleaseId } from '../server/service
 import { htmlPathFor } from '../server/services/render'
 import { createPageListRefreshHandler, ensureListingsScheduled, fireListingsRebuild } from '../server/services/page-list-refresh'
 import { createFireScheduleHandler } from '../server/services/schedules/fire'
+import { startAiSession } from '../server/services/ai'
+import { bindChatSession, chatCreateDraft } from '../server/services/agent/chat-ops'
+import { chatPrincipal } from '../server/services/agent/principal'
 import { setup } from './helpers'
 
 const writes: WriteReleaseInput[] = []
@@ -133,6 +136,12 @@ describe('folder feeds', () => {
     expect(html).toContain('rel="alternate" type="application/rss+xml" href="https://example.org/news/feed.xml"')
     expect(html).toContain('Quiet')
     expect(html).not.toContain('Secret')
+    const tags = readFileSync(join(root, 'releases', releaseId, 'cache-tags.map'), 'utf8')
+    const prefix = `${s.ctx.siteId}:`
+    expect(tags).toContain(`"/feed.xml" "${prefix}feeds ${prefix}shell"`)
+    expect(tags).toContain(`"/news/feed.xml" "${prefix}feeds ${prefix}shell"`)
+    const purge = s.ctx.db.select().from(jobs).where(eq(jobs.kind, 'purge_cache')).all().at(-1)
+    expect((purge?.payload as { tags: string[] }).tags).toContain('feeds')
 
     unpublishPage(s.ctx, s.admin, winter.id)
     unpublishPage(s.ctx, s.admin, secret.id)
@@ -141,6 +150,48 @@ describe('folder feeds', () => {
     const next = readCurrentReleaseId(root)!
     expect(existsSync(join(root, 'releases', next, 'news', 'feed.xml'))).toBe(false)
     expect(existsSync(join(root, 'releases', next, 'feed.xml'))).toBe(true)
+  })
+})
+
+describe('published page type', () => {
+  it('keeps a draft page-type change out of type lists until that page is published', async () => {
+    const s = setup()
+    const root = mkdtempSync(join(tmpdir(), 'sb-types-'))
+    const writer = createFileReleaseWriter(root, { keep: 10 })
+    const handlers = { publish: createPublishHandler(writer), ...light }
+    const go = async () => { while (await runJobsOnce(s.ctx, handlers)) {} }
+
+    const { page: standardList } = createPage(s.ctx, s.editor, { title: 'Standard stories', template: 'standard', slug: 'standard-stories' })
+    applyPageOps(s.ctx, s.editor, standardList.id, 0, [{
+      op: 'add_block',
+      block: { type: 'PageList', props: { heading: 'Standard', source: { kind: 'type', pageType: 'standard' }, sort: 'title' } },
+    }])
+    const { page: campaignList } = createPage(s.ctx, s.editor, { title: 'Campaign stories', template: 'standard', slug: 'campaign-stories' })
+    applyPageOps(s.ctx, s.editor, campaignList.id, 0, [{
+      op: 'add_block',
+      block: { type: 'PageList', props: { heading: 'Campaigns', source: { kind: 'type', pageType: 'campaign' }, sort: 'title' } },
+    }])
+    const { page: winter } = createPage(s.ctx, s.editor, { title: 'Winter fair', template: 'standard', slug: 'winter-fair' })
+    applyPageOps(s.ctx, s.editor, winter.id, 0, [quote('Winter fair')])
+    for (const id of [standardList.id, campaignList.id, winter.id]) publishPage(s.ctx, s.admin, id)
+    await go()
+
+    const session = startAiSession(s.ctx, s.editor, { taskType: 'page_edit', targetId: winter.id })
+    chatCreateDraft(s.ctx, bindChatSession(chatPrincipal(s.editor, session.id), session), { title: 'Winter fair', template: 'campaign' })
+    expect(s.ctx.db.select().from(pages).where(eq(pages.id, winter.id)).get()?.template).toBe('campaign')
+    expect(currentRelease(s.ctx)!.manifest.pages[winter.id]?.pageType).toBe('standard')
+
+    const { page: about } = createPage(s.ctx, s.editor, { title: 'About', template: 'standard', slug: 'about' })
+    applyPageOps(s.ctx, s.editor, about.id, 0, [quote('About')])
+    publishPage(s.ctx, s.admin, about.id)
+    await go()
+
+    const releaseId = currentRelease(s.ctx)!.id
+    const standardHtml = readFileSync(join(root, 'releases', releaseId, htmlPathFor('/standard-stories')), 'utf8')
+    const campaignHtml = readFileSync(join(root, 'releases', releaseId, htmlPathFor('/campaign-stories')), 'utf8')
+    expect(standardHtml).toContain('Winter fair')
+    expect(campaignHtml).not.toContain('Winter fair')
+    expect(currentRelease(s.ctx)!.manifest.pages[winter.id]?.pageType).toBe('standard')
   })
 })
 
