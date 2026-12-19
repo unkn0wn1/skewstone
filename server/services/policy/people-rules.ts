@@ -112,7 +112,7 @@ function updateMembershipRules(principal: Principal, ctx: ServiceCtx, input: Inp
 }
 
 export function applyAccessInvariants(principal: Principal, opName: string, input: Input, ctx: ServiceCtx | undefined): void {
-  if (!ctx) return
+  if (!ctx) throw new AppError('internal', 'Access rules need the service context.')
   const id = targetId(input)
   if ((opName === 'deactivate_account' || opName === 'reactivate_account') && id && !findIdentity(installOf(ctx), id)) throw notFound('That person')
   if (opName === 'deactivate_account' && id) refuseLastOperator(ctx, id, false, true)

@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { reason } from '../../agent/schemas'
 import { resetPersonTotp } from '../../people'
+import { assertPinCoversPerson, tokenSitePin } from '../../token-pin'
 import { defineOperation, type Principal, type ServiceCtx } from '../define'
 
 export const resetUserTotpInput = z.object({
@@ -19,6 +20,7 @@ export const resetUserTotpOp = defineOperation<ResetUserTotpInput>()({
   reversibility: { kind: 'none', reason: 'Security: TOTP reset is a credential change.' },
   audit: { action: 'auth.totp_reset', targetType: 'user' },
   execute: (ctx: ServiceCtx, principal: Principal, input: ResetUserTotpInput) => {
+    assertPinCoversPerson(ctx, tokenSitePin(ctx, principal), input.user_id)
     resetPersonTotp(ctx, principal.actor, input.user_id)
     return { ok: true as const }
   },

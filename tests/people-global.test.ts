@@ -128,6 +128,14 @@ describe('pinned token writes', () => {
     expect(await code(() => callOperation(f.ctx, agent, 'update_membership', { identity_id: f.people.publisher.id, site_id: f.ctx.siteId, is_operator: true, reason: REASON }))).toBe('forbidden')
     expect(await code(() => callOperation(f.ctx, agent, 'update_membership', { identity_id: f.people.designer.id, site_id: harbourId, role: 'publisher', reason: REASON }))).toBe('forbidden')
   })
+
+  it('resets two-factor only for someone wholly inside the pin', async () => {
+    const host = as(f.people.host.id, 'none', true)
+    const made = createAgentToken(f.ctx, host, { name: 'Door only', access: 'draft', siteIds: [f.ctx.siteId] })
+    const agent = authenticateAgent(f.ctx, made.secret, null)
+    expect(await code(() => callOperation(f.ctx, agent, 'reset_user_totp', { user_id: f.people.designer.id, reason: REASON }))).toBe('forbidden')
+    expect(callOperation(f.ctx, agent, 'reset_user_totp', { user_id: f.people.publisher.id, reason: REASON })).toMatchObject({ ok: true })
+  })
 })
 
 describe('two-factor and deactivate', () => {
