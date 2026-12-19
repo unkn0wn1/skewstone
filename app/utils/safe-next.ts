@@ -1,1 +1,1 @@
-export { safeNext } from '../../shared/safe-next'
+export { safeNext } from '#shared/safe-next'
