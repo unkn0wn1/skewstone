@@ -1,0 +1,1 @@
+- **Docs: Cloudflare in front of an install.** The hosting guide now walks through the Cache Rule that lets Cloudflare cache published HTML, the zone id and Cache Purge token used after publish, and the WAF skip rule that lets MCP, OAuth and `/.well-known/oauth-*` through. Bot Fight Mode cannot be skipped by a rule.

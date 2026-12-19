@@ -46,8 +46,8 @@ async function publishSites(root: string, kits: readonly SiteKit[]): Promise<Map
     if (kit.key === SEEDED_DEMO || kit.key === DEFAULT_THEME) continue
     const out = join(root, 'kits', kit.key)
     console.log(`publishing ${kit.key}`)
-    await publishKitSnapshot(kit, out)
-    dirs.set(kit.key, { siteRoot: join(out, 'site', 'current'), mediaDir: join(out, 'media') })
+    const published = await publishKitSnapshot(kit, out)
+    dirs.set(kit.key, { siteRoot: join(published.siteRoot, 'current'), mediaDir: published.mediaDir })
   }
   return dirs
 }

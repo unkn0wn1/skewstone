@@ -45,9 +45,9 @@ Paths:
 
 ## Cloudflare
 
-Optional. You can use Caddy instead, as the VPS guide does.
+Optional. You can use Caddy instead, as the VPS guide does. The dashboard steps are [Put Cloudflare in front](/guide/cloudflare).
 
-Cloudflare does not cache HTML by default. `s-maxage=86400` on published pages does nothing until you add a Cache Rule that caches everything for the site hostname.
+Cloudflare does not cache HTML by default. Published pages send `s-maxage=86400`, and a request that is not eligible for cache is `cf-cache-status: DYNAMIC`. Add a Cache Rule for the public site hostnames: **Eligible for cache**, Edge TTL **Use cache-control header if present, use default Cloudflare caching behavior if not**. The rule must not match the builder hostname, `/agent/`, `/api/`, `/oauth/`, or `/.well-known/`.
 
 The builder hostname stays uncached. A cached builder page is a stale shell.
 
@@ -56,9 +56,9 @@ Publish purges by cache tag. Each HTML response carries `Cache-Tag`. Tags are pe
 - `SITEBUILDER_CLOUDFLARE_ZONE_ID`
 - a token, either `SITEBUILDER_CLOUDFLARE_TOKEN` or the `cloudflare_token` secret saved in Settings
 
-If either is missing, publish still succeeds and the purge is skipped. Tag purge is available on every Cloudflare plan, including Free. A demo install uses `SITEBUILDER_DEMO_CF_ZONE_ID` and `SITEBUILDER_DEMO_CF_TOKEN` instead of the pair above (`server/services/cloudflare.ts`).
+The token needs **Zone, Cache Purge** on that zone. If either value is missing, publish still succeeds and the purge is skipped. The job purges by tag only; it does not fall back to another purge method. Tag purge is available on every Cloudflare plan, including Free. A demo install uses `SITEBUILDER_DEMO_CF_ZONE_ID` and `SITEBUILDER_DEMO_CF_TOKEN` instead of the pair above (`server/services/cloudflare.ts`).
 
-Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/*` on the builder hostname. Add a WAF skip rule for `/agent/*` and `/.well-known/*` on the builder host so those checks do not run there.
+Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/` on the builder hostname. The same checks break `/oauth/` token calls and `/.well-known/oauth-*` metadata. Add a WAF custom rule with action **Skip** for those paths on the builder host. Bot Fight Mode (Free plan) cannot be skipped by a rule: turn it off for that zone, or put the builder on a separate zone or hostname.
 
 Cloudflare Access on the builder is optional. Without it, people sign in with a password and can turn on [two-factor sign-in](/guide/two-factor).
 

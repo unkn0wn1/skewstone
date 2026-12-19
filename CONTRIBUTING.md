@@ -12,7 +12,7 @@ Needs Node 22 or newer.
 
 ```bash
 npm install
-npm run seed       # first site under .data/sites/<id>/, an admin, and a draft Home page
+npm run seed       # first site under .data/sites/<id>/, an admin, and a draft Home page. No sitebuilder.db.
 npm run dev        # http://localhost:3000
 ```
 

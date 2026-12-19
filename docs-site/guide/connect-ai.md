@@ -56,6 +56,10 @@ reachable from the internet and a screen that can send an `Authorization` header
 builder on a private network (for example a tailnet) is reachable only from desktop or command-line clients on that
 network.
 
+If the builder is behind Cloudflare, Browser Integrity Check, Bot Fight Mode and managed challenges block those
+plain HTTP clients on `/agent/`, and they also break `/oauth/` and `/.well-known/oauth-*`. Add the WAF skip rule
+in [Put Cloudflare in front](/guide/cloudflare). Bot Fight Mode cannot be skipped by a rule.
+
 ## 4. Ask for a page
 
 > Make a landing page for our spring open day from the Landing page type: a hero with our hall photo, three

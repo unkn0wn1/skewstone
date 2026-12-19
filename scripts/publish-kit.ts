@@ -1,66 +1,61 @@
 // Publish one site kit to a directory, for the quality checks. Not the public demo.
+// The snapshot is a multisite install: install.db and sites/<id>/site.db.
 // Usage: npx tsx scripts/publish-kit.ts <kit-key> <output-dir>
 import { mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createDefaultRegistry } from '../shared/blocks/registry'
+import { newId } from '../shared/ids'
 import { SITE_KITS, type SiteKit } from '../shared/kits'
-import { openDb } from '../server/db/client'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
-import { createUser } from '../server/services/auth'
-import type { ActingAs, ServiceCtx } from '../server/services/context'
+import { hashPassword } from '../server/services/auth'
+import type { ActingAs } from '../server/services/context'
 import { assertCurrentLink } from '../server/services/demo-sandbox'
-import { linkInstall } from '../server/services/install-db'
 import { applyKit } from '../server/services/kits/apply'
-import { openInstallDb, importClassicSite } from '../server/services/multisite/phase1'
+import { openInstallDb } from '../server/services/multisite/phase1'
+import { v2SitePaths } from '../server/services/multisite/site-paths'
+import { provisionSite } from '../server/services/multisite/sites'
 import { setMultisite } from '../server/services/multisite/state'
-import { createSite } from '../server/services/site'
 import { SitePool } from '../server/services/site-pool'
 
-export async function publishKitSnapshot(kit: SiteKit, out: string): Promise<void> {
+export interface KitSnapshot {
+  siteId: string
+  siteRoot: string
+  mediaDir: string
+}
+
+export async function publishKitSnapshot(kit: SiteKit, out: string): Promise<KitSnapshot> {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
-  const mediaDir = join(out, 'media')
-  const siteRoot = join(out, 'site')
-  mkdirSync(mediaDir, { recursive: true })
-  mkdirSync(siteRoot, { recursive: true })
 
   const now = () => new Date()
-  const handle = openDb(join(out, 'sitebuilder.db'), loadMigrationsFromDir())
   const install = openInstallDb(join(out, 'install.db'))
-  linkInstall(handle.db, install)
-  const registry = createDefaultRegistry()
-  const siteId = createSite(
-    { db: handle.db, registry, now },
-    {
-      name: kit.label,
-      primaryDomain: `${kit.key}.skewstone.example`,
-      settings: kit.content.settings,
-    },
-  )
-  const ctx: ServiceCtx = { db: handle.db, siteId, registry, now }
-  const { user } = createUser(ctx, {
-    email: `${kit.key}-kit@example.com`,
-    name: `${kit.label} kit`,
-    role: 'admin',
-    isOperator: true,
-    password: `${kit.key}-kit-publish`,
-  })
-  importClassicSite(handle.sqlite, install, { now, skipSessions: true })
   const pool = new SitePool({ cap: 2, dataRoot: out, migrations: loadMigrationsFromDir, install, opened: () => null })
   setMultisite({ install, pool, dataRoot: out, rootDomain: 'skewstone.example' })
-  const actor: ActingAs = { id: user.id, role: 'admin', isOperator: false }
+  const userId = newId('user', now().getTime())
+  install
+    .prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, 'active', 1, ?, NULL)")
+    .run(userId, `${kit.key}-kit@example.com`, `${kit.label} kit`, hashPassword(`${kit.key}-kit-publish`), now().toISOString())
   try {
-    await applyKit(kit, ctx, actor, { mediaDir, siteRoot })
+    const created = provisionSite(install, pool, out, { name: kit.label, slug: kit.key, adminIdentityId: userId, rootDomain: 'skewstone.example', starterTemplates: false }, { now })
+    const paths = v2SitePaths(out, created.siteId)
+    const rt = pool.get({ id: created.siteId, slug: created.slug, storageRef: 'v2', status: 'active' })
+    const actor: ActingAs = { id: userId, role: 'admin', isOperator: false }
+    await applyKit(kit, rt.ctx(now), actor, { mediaDir: paths.media, siteRoot: paths.root })
+    rt.handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+    install.pragma('wal_checkpoint(TRUNCATE)')
+    pool.closeAll()
+    install.close()
+    assertCurrentLink(out)
+    console.log(`published ${kit.key}: ${join(paths.root, 'current')}`)
+    return { siteId: created.siteId, siteRoot: paths.root, mediaDir: paths.media }
+  } catch (error) {
+    setMultisite(null)
+    pool.closeAll()
+    install.close()
+    throw error
   } finally {
     setMultisite(null)
   }
-  install.pragma('wal_checkpoint(TRUNCATE)')
-  install.close()
-  handle.sqlite.pragma('wal_checkpoint(TRUNCATE)')
-  handle.sqlite.close()
-  assertCurrentLink(out)
-  console.log(`published ${kit.key}: ${join(siteRoot, 'current')}`)
 }
 
 function isDirectRun(): boolean {
