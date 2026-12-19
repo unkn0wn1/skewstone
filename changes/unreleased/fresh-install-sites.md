@@ -1,0 +1,1 @@
+- **Fresh Docker installs can write the first site.** Quickstart and the install script create `data/sites` and `data/edge` before Compose starts, so nginx no longer creates those bind mounts as root. Seed puts a text Hero on the draft Home page so it can be published.

@@ -6,7 +6,7 @@
 
 ## Before you start
 
-- `SITEBUILDER_AGENT_GATEWAY=1` on the builder (the routes answer `404` without it).
+- `SITEBUILDER_AGENT_GATEWAY=1` on the builder (the routes answer `404` without it). On Docker Compose, put that line in the install's `.env` and recreate the builder (`docker compose up -d`). A plain `restart` does not reload `.env`.
 - For OAuth, also `SITEBUILDER_ORIGIN`: the public `https` address of this builder, with no path.
 - For a bearer token: make one for yourself from **Your account** (click your name in the left rail, AI access, Issue a token). An admin can
   make one for you from **Settings, Users, AI access**. You can also use `npm run agent-token -- create --name ... --preset drafts`.
