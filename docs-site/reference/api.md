@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **182** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **183** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
