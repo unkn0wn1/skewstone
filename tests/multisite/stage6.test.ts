@@ -128,6 +128,13 @@ describe('provisioning (gate 3)', () => {
     expect(provision('harbour').slug).toBe('harbour')
     expect(install.prepare("SELECT status FROM sites WHERE slug = 'harbour'").pluck().get()).toBe('active')
   })
+
+  it('keeps holding the slug of a deleted site that was once published', () => {
+    install.prepare("INSERT INTO sites (id, slug, name, status, storage_ref, created_at, deleted_at, last_published_at) VALUES ('site_wentlive', 'harbour', 'Harbour', 'deleted', 'v2', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z', '2026-01-15T00:00:00Z')").run()
+    install.prepare("INSERT INTO slug_tombstones (slug, released_at) VALUES ('harbour', '2026-02-01T00:00:00Z')").run()
+    expect(() => provision('harbour')).toThrow()
+    expect(install.prepare("SELECT status FROM sites WHERE id = 'site_wentlive'").pluck().get()).toBe('deleted')
+  })
 })
 
 describe('one sign-in across sites (gates 4 and 11)', () => {

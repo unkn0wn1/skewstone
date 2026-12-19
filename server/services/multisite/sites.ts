@@ -38,8 +38,8 @@ function iso(now: () => Date): string {
 
 /** Drop a leftover row from a provision that never became usable, so the slug can be tried again. */
 function reclaimFailedProvision(install: Database.Database, pool: SitePool, dataRoot: string, slug: string): void {
-  const row = install.prepare('SELECT id, status FROM sites WHERE slug = ?').get(slug) as { id: string; status: string } | undefined
-  if (!row || row.status !== 'deleted') return
+  const row = install.prepare('SELECT id, status, last_published_at AS lastPublishedAt FROM sites WHERE slug = ?').get(slug) as { id: string; status: string; lastPublishedAt: string | null } | undefined
+  if (!row || row.status !== 'deleted' || row.lastPublishedAt) return
   if (install.prepare("SELECT 1 FROM audit_events WHERE site_id = ? AND action = 'site.created'").get(row.id)) return
   abortFailedProvision(install, pool, dataRoot, row.id)
 }
