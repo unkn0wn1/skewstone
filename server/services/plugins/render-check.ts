@@ -2,6 +2,7 @@
 import { CssRejected, cssIssueMessage } from '../../../shared/css/sanitize'
 import { sanitizeCss } from '../../../shared/css/sanitize'
 import { emptyPageDoc } from '../../../shared/page'
+import { endpointFieldsOf } from '../../../shared/plugins/endpoint'
 import type { PluginBlock, PluginManifest } from '../../../shared/plugins/manifest'
 import { compileObjectSchema } from '../../../shared/plugins/schema-subset'
 import { pluginScriptSrc } from '../../../shared/plugins/script-src'
@@ -93,6 +94,7 @@ function compileBlock(manifest: PluginManifest, block: PluginBlock, files: Rende
     csp: { img: manifest.csp.img, frame: manifest.csp.frame, script: manifest.csp.script, connect: manifest.csp.connect, font: manifest.csp.font },
     scripts: manifest.scripts.map((path) => pluginScriptSrc(manifest.id, path)),
     settings: settings.values,
+    endpointFields: endpointFieldsOf(manifest.settings),
     computed: block.computed,
     ...(block.imageSlots ? { imageSlots: block.imageSlots } : {}),
     render,

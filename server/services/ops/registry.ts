@@ -15,6 +15,7 @@ import { undoPageOp } from './pages/undo_page_op'
 import { editBrand } from './brand/edit_brand'
 import { replaceBrand } from './brand/replace_brand'
 import { applyKitLook } from './kits/apply_kit_look'
+import { checkPluginEndpoint } from './plugins/check_plugin_endpoint'
 import { editSitePart } from './site-parts/edit_site_part'
 import { rebuildSite } from './sites/rebuild_site'
 import { setAppConnections } from './agents/set_app_connections'
@@ -34,7 +35,7 @@ import { listAllTokensOp } from './people/list_all_tokens'
 import { resetUserTotpOp } from './people/reset_user_totp'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listPeopleOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listPeopleOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp, checkPluginEndpoint]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

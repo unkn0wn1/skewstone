@@ -600,7 +600,7 @@ describe('usePlugins', () => {
     await screen.saveSettings(note)
     expect(apiMock).toHaveBeenNthCalledWith(2, '/plugins/row_note/settings', {
       method: 'PUT',
-      body: { on: false, count: 12, title: 'Hello', tone: 'bold', flag: false },
+      body: { settings: { on: false, count: 12, title: 'Hello', tone: 'bold', flag: false } },
     })
     expect(apiMock).toHaveBeenNthCalledWith(3, '/plugins')
     expect(screen.notice.value).toBe('Settings saved.')
@@ -616,7 +616,7 @@ describe('usePlugins', () => {
     await screen.saveSettings(note)
     expect(apiMock).toHaveBeenNthCalledWith(4, '/plugins/row_note/settings', {
       method: 'PUT',
-      body: { on: true, title: '', tone: 'plain', flag: false },
+      body: { settings: { on: true, title: '', tone: 'plain', flag: false } },
     })
 
     const live = screen.drafts[note.id]

@@ -5,6 +5,7 @@ import { defineBlock } from '../blocks/define'
 import type { FieldIssue } from '../issues'
 import { PLUGIN_DESCRIBE_MAX, PLUGIN_MAX_BLOCKS, PLUGIN_MAX_SCRIPTS } from './limits'
 import { compileMigrations, migrationStepIssues, type MigrationMap } from './migrations'
+import { ENDPOINT_CORE_RANGE, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
 import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
 import { CORE_VERSION, compareSemver, parseSemver, satisfiesCore } from './semver'
 import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
@@ -91,6 +92,8 @@ export interface PluginManifest {
   /** Where the block is drawn. Only a page section. Omitted means section. */
   slot: 'section'
   settings?: Record<string, unknown>
+  /** Backends the block calls. The address is an endpoint setting, not part of this contract. */
+  endpoints?: PluginEndpoint[]
   migrations?: Record<string, MigrationMap>
 }
 
@@ -99,7 +102,7 @@ export interface ParsedManifest {
   origins: PluginOrigin[]
 }
 
-const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'migrations', 'slot']
+const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'endpoints', 'migrations', 'slot']
 const SCRIPT_SEGMENT = /^[A-Za-z0-9._~-]+$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -529,13 +532,16 @@ function checkHeadValue(value: string, stringSettings: Set<string>, cspOrigins: 
   return true
 }
 
+function aheadOfThisCheckout(range: string, floor: string, previous: string): boolean {
+  const ahead = compareSemver(CORE_VERSION, floor)
+  return ahead !== null && ahead < 0 && satisfiesCore(range, floor) && !satisfiesCore(range, previous)
+}
+
 function coreAcceptsRange(range: string): boolean {
   if (satisfiesCore(range)) return true
-  // While package.json is still behind TEMPLATE_SYNTAX_MIN_CORE, a package that asks for that core is for this checkout.
-  const ahead = compareSemver(CORE_VERSION, TEMPLATE_SYNTAX_MIN_CORE)
-  return ahead !== null && ahead < 0
-    && satisfiesCore(range, TEMPLATE_SYNTAX_MIN_CORE)
-    && !satisfiesCore(range, TEMPLATE_SYNTAX_PREVIOUS)
+  // While package.json is still behind a floor, a package that asks for that core is for this checkout.
+  if (aheadOfThisCheckout(range, TEMPLATE_SYNTAX_MIN_CORE, TEMPLATE_SYNTAX_PREVIOUS)) return true
+  return aheadOfThisCheckout(range, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE)
 }
 
 function templatesUseNewSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> | null): boolean {
@@ -606,6 +612,9 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   // A heading is new in core 0.1.1. An older core rejects the unknown key, so the range must leave those cores out.
   if (typeof raw.sitebuilder === 'string' && Array.isArray(raw.blocks) && raw.blocks.some((b) => isRecord(b) && b.heading !== undefined) && satisfiesCore(raw.sitebuilder, '0.1.0')) {
     issues.push({ path: 'sitebuilder', message: `A block uses heading, which needs sitebuilder ${HEADING_MIN_CORE} or newer. Use a range like ">=${HEADING_MIN_CORE} <0.4.0".` })
+  }
+  if (declaresEndpoint(raw) && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, ENDPOINT_PREVIOUS_CORE)) {
+    issues.push({ path: 'sitebuilder', message: `A backend contract needs sitebuilder ${ENDPOINT_MIN_CORE}. Use a range like "${ENDPOINT_CORE_RANGE}".` })
   }
   let permissions: PluginPermission[] = []
   if (!Array.isArray(raw.permissions) || raw.permissions.length < 1 || raw.permissions.length > 3) issues.push({ path: 'permissions', message: 'List the permissions this plugin needs.' })
@@ -681,6 +690,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (blocks.length && !permissions.includes('blocks')) issues.push({ path: 'permissions', message: 'Add the blocks permission.' })
   if (head.length && !permissions.includes('head')) issues.push({ path: 'permissions', message: 'Add the head permission to use head tags.' })
   if (raw.settings !== undefined && !permissions.includes('settings')) issues.push({ path: 'permissions', message: 'Add the settings permission to use settings.' })
+  const endpoints = readEndpointContract(raw, permissions, issues)
   if (issues.length || typeof raw.id !== 'string' || typeof raw.name !== 'string' || typeof raw.version !== 'string' || typeof raw.sitebuilder !== 'string' || !csp) {
     return { ok: false, issues: issues.slice(0, 50) }
   }
@@ -697,6 +707,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
     head,
     slot,
     ...(isRecord(raw.settings) ? { settings: raw.settings } : {}),
+    ...(endpoints.length ? { endpoints } : {}),
     ...(migrations ? { migrations } : {}),
   }
   return { ok: true, value: { manifest, origins } }

@@ -90,4 +90,33 @@ describe('plugin settings pinned on releases', () => {
     await rollbackSite(s.ctx, s.admin, old.id, 'Back to before')
     expect(saved(s)?.css).toBe('.note { color: #444444; }')
   })
+
+  it('pins an endpoint address and a rollback restores it', async () => {
+    const s = setup()
+    const manifest = {
+      id: 'pin-total', name: 'Pin total', version: '1.0.0', sitebuilder: '>=0.4.0 <0.5.0', permissions: ['blocks', 'settings'],
+      csp: { img: [], frame: [], script: [], connect: [], font: [] },
+      endpoints: [{ name: 'total', method: 'GET', params: [], response: { type: 'object', fields: { raised: { type: 'number', required: true } } }, example: { raised: 1 } }],
+      settings: { type: 'object', fields: { totalUrl: { type: 'endpoint', endpoint: 'total' } } },
+      blocks: [{ type: 'Total', v: 1, label: 'Total', category: 'Text', props: { type: 'object', fields: { heading: { type: 'string', max: 80, required: true } } }, template: 'total.html', example: { heading: 'Raised' } }],
+    }
+    const archive = writeTarGz([
+      { path: 'plugin.json', bytes: Buffer.from(JSON.stringify(manifest)) },
+      { path: 'total.html', bytes: Buffer.from('<section class="total">{{heading}}</section>') },
+    ])
+    const row = await installPluginArchive(s.ctx, s.admin2, archive, null)
+    if (row.status !== 'enabled') throw new Error(row.status)
+    await savePluginSettings(s.ctx, s.editor, row.id, { totalUrl: '/raised' })
+    const page = await live(s, 'A')
+    const first = currentRelease(s.ctx)!
+    expect(first.manifest.pluginSettings).toEqual({ 'pin-total': { doc: { totalUrl: '/raised' }, css: null } })
+    await savePluginSettings(s.ctx, s.editor, row.id, { totalUrl: '/raised-next' })
+    await drain(s)
+    expect(currentRelease(s.ctx)!.manifest.pluginSettings!['pin-total']!.doc).toEqual({ totalUrl: '/raised-next' })
+    await rollbackSite(s.ctx, s.admin, first.id, 'The new address was wrong')
+    const doc = s.ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'pin-total')).get()
+    expect(doc).toMatchObject({ doc: { totalUrl: '/raised' } })
+    expect(currentRelease(s.ctx)!.manifest.pluginSettings!['pin-total']!.doc).toEqual({ totalUrl: '/raised' })
+    expect(page.id).toBeTruthy()
+  })
 })
