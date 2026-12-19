@@ -14,7 +14,7 @@ import { authorOf, violationGuard } from './changes'
 import type { SignedInAgent } from './tokens'
 import { isManageAction, manageDenial, type AgentAction } from '../../../shared/agent/rules'
 import type { ToolGroup } from '../../../shared/agent/toolsets'
-import { ADMIN_OPERATIONS, PEOPLE_OPERATIONS, SCHEDULE_OPERATIONS } from './admin-operations'
+import { ADMIN_OPERATIONS, SCHEDULE_OPERATIONS } from './admin-operations'
 import { canCallAsActor, canCallOperation, listOpsFor, toolGroupOf } from './discovery'
 import { previewScreenshotFromPrincipal, runChecksFromPrincipal } from './self-verify'
 import { tokenRules } from './tokens'
@@ -1763,7 +1763,6 @@ export const OPERATIONS: Operation[] = [
   }),
   // ------------------------------------------------------------------ site management (full equality of tools)
   ...ADMIN_OPERATIONS,
-  ...PEOPLE_OPERATIONS,
   ...SCHEDULE_OPERATIONS,
 ]
 

@@ -240,11 +240,11 @@ Held back, not parity gaps:
 | `list_ai_models` | site_admin | read | `manage_settings` | — | yes | — |
 | `update_backup_settings` | site_admin | manage | `manage_backups` | snapshot | yes | — |
 | `install_plugin_archive` | plugins | manage | `manage_plugins` | snapshot | yes | — |
-| `list_people` | site_admin | read | `manage_users` | — | no | — |
-| `update_membership` | site_admin | manage | `manage_users` | exempt | no | — |
-| `deactivate_account` | site_admin | manage | `operator` | exempt | no | — |
-| `reactivate_account` | site_admin | manage | `operator` | exempt | no | — |
-| `list_all_tokens` | site_admin | read | `operator` | — | no | — |
+| `list_people` | site_admin | read | `manage_users` | — | yes | — |
+| `update_membership` | site_admin | manage | `manage_users` | exempt | yes | — |
+| `deactivate_account` | site_admin | manage | `operator` | exempt | yes | — |
+| `reactivate_account` | site_admin | manage | `operator` | exempt | yes | — |
+| `list_all_tokens` | site_admin | read | `operator` | — | yes | — |
 | `schedule_page_publish` | content | decide | `edit_sections` | snapshot | no | — |
 | `schedule_page_unpublish` | content | decide | `manage_pages` | snapshot | no | — |
 | `cancel_page_schedule` | content | decide | `edit_sections` | snapshot | no | — |
@@ -258,7 +258,7 @@ Held back, not parity gaps:
 | Registry | Count |
 | --- | ---: |
 | OPERATIONS (MCP/REST) | 178 |
-| ADMIN_OPERATIONS (subset) | 97 |
+| ADMIN_OPERATIONS (subset) | 102 |
 | GUI_ONLY_OPERATIONS | 3 |
 | CHAT_ONLY_OPERATIONS | 4 |
 

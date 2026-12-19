@@ -62,6 +62,7 @@ import { createSiteAs, listSitesFor, type CreatedSite } from '../multisite/site-
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
+import { PEOPLE_OPERATIONS } from './people-operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { GuiContent } from './gui-content'
 import { GuiAdmin } from './gui-admin'
@@ -1406,6 +1407,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
 // Re-exported so the front door can spread these without a new domain import.
 export { SCHEDULE_OPERATIONS } from './schedule-operations'
 export { PEOPLE_OPERATIONS } from './people-operations'
+
+ADMIN_OPERATIONS.push(...(PEOPLE_OPERATIONS as Operation[]))
 
 function HINT_DELETE_REDIRECT(): string {
   return ' Not enforced, just good practice: say which address will stop forwarding and let the person confirm.'
