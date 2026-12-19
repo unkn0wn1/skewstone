@@ -37,7 +37,9 @@ These connector screens run in the provider's cloud and mostly expect OAuth, whi
 `Authorization` header, use it. Two consequences:
 
 - The builder must be reachable from the public internet on `/agent/` (for example a Cloudflare Access bypass on
-  that one path: [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access)).
+  that one path: [agent-gateway.md, Cloudflare Access](../agent-gateway.md#cloudflare-access)). Behind Cloudflare,
+  also skip bot checks on `/agent/`, `/oauth/` and `/.well-known/oauth-`
+  ([how-to/cloudflare.md](cloudflare.md)).
 - A builder that is only on a private network (a tailnet) cannot be reached by a web connector. Use a desktop or
   command-line client on a machine on that network.
 

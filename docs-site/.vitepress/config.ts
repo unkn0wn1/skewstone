@@ -27,6 +27,7 @@ export default defineConfig({
           { text: 'Plugins', link: '/guide/plugins' },
           { text: 'Several sites', link: '/guide/multisite' },
           { text: 'Install anywhere', link: '/guide/hosting' },
+          { text: 'Put Cloudflare in front', link: '/guide/cloudflare' },
           { text: 'Deploy on a $6 VPS', link: '/guide/vps' },
           { text: 'Two-factor sign-in', link: '/guide/two-factor' },
         ],

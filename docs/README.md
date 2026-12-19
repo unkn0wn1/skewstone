@@ -19,6 +19,7 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | Doc | Task |
 | --- | --- |
 | [how-to/connect-mcp.md](how-to/connect-mcp.md) | Connect Claude Code, Cursor or a web connector; private installs and the tailnet door |
+| [how-to/cloudflare.md](how-to/cloudflare.md) | Put Cloudflare in front: Cache Rule, purge token, WAF skip for `/agent/` and OAuth |
 | [how-to/plugins-and-signing.md](how-to/plugins-and-signing.md) | Release an official plugin update: pack, sign, publish, reinstall on every site |
 | [how-to/preview-links.md](how-to/preview-links.md) | Turn on and share read-only draft links |
 | [how-to/demo-mode.md](how-to/demo-mode.md) | Run the public demo: sandboxes, golden snapshot, sweep, Turnstile, private agent door |

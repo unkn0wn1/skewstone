@@ -36,6 +36,8 @@ Cloudflare Access is optional ([ADR 0007](decisions/0007-single-site-install.md)
 
 If the builder is behind Access, Access cannot sign in an AI connector, so the agent path needs its own way in. Pick one.
 
+Browser Integrity Check, Bot Fight Mode and managed challenges are a separate Cloudflare setting from Access. They block plain HTTP clients on `/agent/`, `/oauth/` and `/.well-known/oauth-`. Skip those checks as in [how-to/cloudflare.md](how-to/cloudflare.md). Bot Fight Mode cannot be skipped by a WAF rule.
+
 **A. A bypass for the agent and OAuth paths (simplest).** This needs an Access application on the whole builder host first.
 
 1. In Cloudflare Zero Trust, Access, Applications, add a *self-hosted* application for your builder hostname with the path `agent` (for example `builder.example.org/agent`).
