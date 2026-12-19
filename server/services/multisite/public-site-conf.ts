@@ -11,7 +11,7 @@ map $uri $redirect_status {
   default 0;
 }
 
-# Tags are "<site id>:<tag>". The release map lists each page, then \`~^/media/\` and a last \`~^/\` catch-all, so every
+# Tags are "<site id>:<tag>". The release map lists each page and each feed, then \`~^/media/\` and a last \`~^/\` catch-all, so every
 # response (scripts, sitemap, robots, 404s) carries this site's own tags. The bare "shell" default below is only
 # reached by a release written before the map had a catch-all. Static locations use $cache_tags too.
 map $uri $cache_tags {

@@ -3,6 +3,7 @@
 // with an atomic symlink replace. sitemap.xml, robots.txt, nginx maps and the dependency
 // map are rewritten on every publish.
 import { hostedFontFiles } from '../../shared/fonts'
+import { folderFeedHrefs } from '../../shared/page-lists'
 import { HOSTED_FONT_DATA } from './fonts-data'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, linkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -11,6 +12,7 @@ import { pages, pluginFiles, plugins, redirects, releases, type ReleaseManifest 
 import { saveSearchFiles, scriptFlags, searchCacheLines } from './search-files'
 import type { ServiceCtx } from './context'
 import type { ReleaseWriter } from './publish'
+import { writeFolderFeeds } from './page-list-feeds'
 import { BRAND_ICON_FILES, buildBrandIcons } from './brand-icons'
 import { mediaDir as defaultMediaDir } from '../utils/state'
 import { GLASS_CSS, GLASS_ENGINE_JS, GLASS_JS } from '../theme/glass-assets.generated'
@@ -22,6 +24,7 @@ import {
   THERMOMETER_JS,
   htmlPathFor,
   loadPageDoc,
+  loadPageListCatalog,
   loadSiteRenderContext,
   nginxMapLines,
   redirectsMap,
@@ -148,6 +151,7 @@ function writeSiteFiles(ctx: ServiceCtx, dest: string, manifest: ReleaseManifest
   }
 
   writeNew(join(dest, 'sitemap.xml'), sitemapXml(site, manifest, docs))
+  writeFolderFeeds(dest, Object.values(manifest.pages).map((entry) => entry.path), () => loadPageListCatalog(ctx, manifest), site, ctx.now())
   writeNew(join(dest, 'robots.txt'), robotsTxt(site))
   writeNew(join(dest, 'embed.js'), EMBED_JS)
   writeNew(join(dest, 'bundle.json'), JSON.stringify({ bundleId: BUNDLE_ID, theme: 'default' }) + '\n')
@@ -161,7 +165,9 @@ function writeSiteFiles(ctx: ServiceCtx, dest: string, manifest: ReleaseManifest
   // Tags carry the site prefix (shared/cache-tags.ts). Exact paths first, then two regex entries nginx tries in order:
   // media, and a last catch-all so sitemap.xml, robots.txt, the scripts and anything else get this site's shell tag.
   // The template's `default "shell"` only applies to a release written before this map had the catch-all.
-  const tagEntries = Object.entries(manifest.pages).map(([id, entry]) => ({ uri: entry.path, value: cacheTags(ctx.siteId, [`page-${id}`, 'shell']).join(' ') }))
+  // Feeds keep the shell tag, and also `feeds`, so a page publish can clear them without clearing the whole shell.
+  const feedEntries = folderFeedHrefs(Object.values(manifest.pages).map((entry) => entry.path)).map((uri) => ({ uri, value: cacheTags(ctx.siteId, ['feeds', 'shell']).join(' ') }))
+  const tagEntries = [...feedEntries, ...Object.entries(manifest.pages).map(([id, entry]) => ({ uri: entry.path, value: cacheTags(ctx.siteId, [`page-${id}`, 'shell']).join(' ') }))]
   const regexTags = [`"~^/media/" "${cacheTag(ctx.siteId, 'media')}";`, `"~^/" "${cacheTag(ctx.siteId, 'shell')}";`].join('\n')
   writeNew(join(dest, 'cache-tags.map'), `${searchCacheLines(site, ctx.siteId)}${nginxMapLines(tagEntries)}${regexTags}\n`)
 

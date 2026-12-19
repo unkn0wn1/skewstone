@@ -110,7 +110,8 @@ export async function renderSharePage(ctx: ServiceCtx, share: ShareContext, requ
   for (const pin of pins) {
     const row = ctx.db.select({ path: pages.path, title: pages.title }).from(pages).where(eq(pages.id, pin.id)).get()
     if (!row) continue
-    manifest.pages[pin.id] = { versionId: pin.versionId, path: row.path }
+    const pageType = manifest.pages[pin.id]?.pageType
+    manifest.pages[pin.id] = { versionId: pin.versionId, path: row.path, ...(pageType ? { pageType } : {}) }
     titles.set(pin.id, row.title)
   }
   let pageId: string

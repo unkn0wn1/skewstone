@@ -1,0 +1,1 @@
+- **Page lists stay current.** Publishing or unpublishing a page redraws every page that has a Page list, each folder with published pages gets a feed, and a nightly rebuild drops pins and events that have passed. A page publish also clears the cached feeds. A draft change of page type does not move the page in a type list until that page is published.

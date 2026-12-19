@@ -60,7 +60,7 @@ import { builtInConsentBanner, FATHOM_SCRIPT_ORIGIN, readSettings, trackingNeeds
 import { renderRobotsTxt } from '../../shared/robots'
 import { customHtmlSources } from './custom-html'
 import { aliasesFromRedirects, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
-import { pageListPropsSchema, queryPageList, type PageListEntry } from '../../shared/page-lists'
+import { folderFeedHrefs, pageListPropsSchema, queryPageList, type PageListEntry } from '../../shared/page-lists'
 import { headerSearchOn, searchFormNode, searchSectionNode } from './render-search'
 import { searchTargetPath } from '../../shared/search-index'
 
@@ -172,6 +172,10 @@ export interface SiteRenderContext {
   pagesById: Record<string, { path: string; title: string }>
   /** Published pages a Page list can show. Built once per render pass, and only when a page has a list. */
   pageCatalog?: PageListEntry[]
+  /** IANA zone for Page list dates. Missing means UTC. */
+  timeZone?: string
+  /** Feeds for folders that have a published child, such as `/news/feed.xml`. */
+  feedHrefs?: string[]
   /** The page being drawn, so a list can leave itself out. */
   renderingPageId?: string
   /** Former paths of pages that have moved, so stored hrefs still resolve to the live address. */
@@ -481,7 +485,7 @@ function cardSectionChildren(props: Record<string, unknown>, cards: CardFields[]
 function pageListMeasured(block: StoredBlock, site: SiteRenderContext, pageId: string, now: Date): Record<string, unknown> {
   const parsed = pageListPropsSchema.safeParse(block.props)
   if (!parsed.success) return { layout: 'cards', cards: [] }
-  const cards = queryPageList(parsed.data, site.pageCatalog ?? [], pageId, { instant: now, timeZone: 'UTC' })
+  const cards = queryPageList(parsed.data, site.pageCatalog ?? [], pageId, listClock(site, now))
   return {
     layout: parsed.data.layout,
     ...(parsed.data.columns ? { columns: parsed.data.columns } : {}),
@@ -1286,7 +1290,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       const parsed = pageListPropsSchema.safeParse(p)
       if (!parsed.success) return null
       const props = parsed.data
-      const found = queryPageList(props, site.pageCatalog ?? [], site.renderingPageId ?? '', { instant: bag.now, timeZone: 'UTC' })
+      const found = queryPageList(props, site.pageCatalog ?? [], site.renderingPageId ?? '', listClock(site, bag.now))
       const cards: CardFields[] = found.map((card) => ({
         title: card.title,
         ...(card.label ? { label: card.label } : {}),
@@ -3019,6 +3023,8 @@ export async function renderPageHtml(input: {
   const description = doc.seo.description?.trim() || ''
   const noindex = doc.seo.noindex || !site.allowIndexing
   const canonical = doc.seo.canonical || (site.origin ? publicUrl(site.origin, input.path) : '')
+  const feedPath = input.path === '/' ? '/feed.xml' : `${input.path}/feed.xml`
+  const feedHref = (site.feedHrefs ?? []).includes(feedPath) ? publicUrl(site.origin, feedPath) : ''
   const wantedImage = doc.seo.image || site.defaultSocialImage
   const imageEntry = wantedImage ? site.media[wantedImage] : undefined
   // Leave out a share image that is not in the library, and use a width that exists for narrow photos.
@@ -3040,7 +3046,7 @@ export async function renderPageHtml(input: {
   <title>${escapeHtml(title)}</title>
   ${faviconTags(site)}${description ? `<meta name="description" content="${escapeHtml(description)}">` : ''}
   ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
-  ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : ''}
+  ${canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : ''}${feedHref ? `\n  <link rel="alternate" type="application/rss+xml" href="${escapeHtml(feedHref)}">` : ''}
   ${ogImage ? `<meta property="og:image" content="${escapeHtml(ogImage)}">` : ''}
   <meta property="og:title" content="${escapeHtml(title)}">
   ${description ? `<meta property="og:description" content="${escapeHtml(description)}">\n  ` : ''}<meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}">
@@ -3230,6 +3236,8 @@ export function loadSiteRenderContext(ctx: ServiceCtx, manifest: ReleaseManifest
     themeCss,
     menus,
     pagesById,
+    timeZone: settings.timezone,
+    feedHrefs: folderFeedHrefs(Object.values(pagesById).map((page) => page.path)),
     pathAliases,
     media: mediaCatalog,
     mediaComplete: true,
@@ -3257,7 +3265,11 @@ function loadPart<T>(ctx: ServiceCtx, manifest: ReleaseManifest, kind: SitePartK
   return { id: part.id, doc: migrateSitePartDoc(kind, raw) as T }
 }
 
-/** Published pages for a Page list. The page type is read from the row because it is not stored on the version. */
+/**
+ * Published pages for a Page list.
+ * The page type is the one stored on the release when that page was published.
+ * A release from before that field falls back to the page row.
+ */
 export function loadPageListCatalog(ctx: ServiceCtx, manifest: ReleaseManifest): PageListEntry[] {
   const entries: PageListEntry[] = []
   for (const [id, entry] of Object.entries(manifest.pages)) {
@@ -3268,7 +3280,7 @@ export function loadPageListCatalog(ctx: ServiceCtx, manifest: ReleaseManifest):
     } catch {
       continue
     }
-    const template = ctx.db.select({ template: pages.template }).from(pages).where(eq(pages.id, id)).get()?.template ?? ''
+    const template = entry.pageType ?? ctx.db.select({ template: pages.template }).from(pages).where(eq(pages.id, id)).get()?.template ?? ''
     entries.push({
       id,
       path: entry.path,
@@ -3303,7 +3315,26 @@ export async function renderManifestPage(ctx: ServiceCtx, manifest: ReleaseManif
   const doc = loadPageDoc(ctx, entry.versionId)
   const renderSite = site ?? loadSiteRenderContext(ctx, manifest)
   attachPageCatalog(ctx, manifest, renderSite, doc.blocks)
-  return renderPageHtml({ doc, pageId, versionId: entry.versionId, path: entry.path, site: renderSite })
+  return renderPageHtml({ doc, pageId, versionId: entry.versionId, path: entry.path, site: renderSite, now: ctx.now() })
+}
+
+/** Live pages whose published document contains a Page list, including one nested in Columns. */
+export function pageListPageIds(ctx: ServiceCtx, manifest: ReleaseManifest): string[] {
+  const ids: string[] = []
+  for (const [id, entry] of Object.entries(manifest.pages)) {
+    if (!entry.versionId || entry.versionId === 'ver_preview') continue
+    try {
+      const doc = loadPageDoc(ctx, entry.versionId)
+      if (blocksOnPage(doc.blocks).some((block) => block.type === 'PageList')) ids.push(id)
+    } catch {
+      continue
+    }
+  }
+  return ids
+}
+
+function listClock(site: SiteRenderContext, now: Date) {
+  return { instant: now, timeZone: site.timeZone || 'UTC' }
 }
 
 export function sitemapXml(site: SiteRenderContext, manifest: ReleaseManifest, docs: Record<string, PageDoc>): string {

@@ -26,6 +26,7 @@ import { readSettings } from '../../shared/settings'
 import { searchTargetOf } from './render'
 import { runningAppVersion } from './app-version'
 import { noteSitePublished } from './site-published'
+import { pageListPageIds } from './render'
 
 export interface WriteReleaseInput {
   ctx: ServiceCtx
@@ -110,7 +111,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           if (oldPath && oldPath !== page.path) removedPaths.push(oldPath)
           const nextTitle = pageTitleOf(ctx, review.versionId) ?? page.title
           const identityChanged = pageIdentityChanged(ctx, previousManifest, page.id, { path: page.path, title: nextTitle })
-          manifest.pages[page.id] = { versionId: review.versionId, path: page.path }
+          manifest.pages[page.id] = { versionId: review.versionId, path: page.path, pageType: page.template }
           changedPageIds = [page.id]
           if (identityChanged) {
             const inbound = pagesLinkingTo(ctx, previousManifest, page.id)
@@ -119,6 +120,9 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           } else {
             purgeTags = [`page-${page.id}`]
           }
+          const listed = includeListPages(ctx, manifest, changedPageIds, purgeTags)
+          changedPageIds = listed.ids
+          purgeTags = listed.tags
         } else if (review.targetType === 'site_part') {
           requireSitePart(ctx, review.targetId)
           manifest.siteParts[review.targetId] = review.versionId
@@ -147,6 +151,9 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         delete manifest.pages[payload.unpublishPageId]
         changedPageIds = uniqueIds([payload.unpublishPageId, ...inbound.pageIds])
         purgeTags = inbound.viaShell ? ['shell'] : uniqueIds([payload.unpublishPageId, ...inbound.pageIds]).map((id) => `page-${id}`)
+        const listed = includeListPages(ctx, manifest, changedPageIds, purgeTags)
+        changedPageIds = listed.ids
+        purgeTags = listed.tags
       } else if (payload.unpublishSitePartId) {
         delete manifest.siteParts[payload.unpublishSitePartId]
         changedSitePartIds.push(payload.unpublishSitePartId)
@@ -558,7 +565,8 @@ export async function rebuildPublishedSite(ctx: ServiceCtx, writer: ReleaseWrite
       delete manifest.pages[page.id]
       continue
     }
-    manifest.pages[page.id] = { versionId: page.publishedVersionId, path: page.publishedPath }
+    const keptType = prev?.manifest.pages[page.id]?.pageType
+    manifest.pages[page.id] = { versionId: page.publishedVersionId, path: page.publishedPath, pageType: keptType ?? page.template }
   }
   for (const part of ctx.db.select().from(siteParts).where(eq(siteParts.siteId, ctx.siteId)).all()) {
     if (part.publishedVersionId) manifest.siteParts[part.id] = part.publishedVersionId
@@ -615,6 +623,13 @@ function enqueuePurge(ctx: ServiceCtx, tags: string[]) {
   const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
   const withSearch = site && readSettings(site.settings).search.enabled && !tags.includes('search') ? [...tags, 'search'] : tags
   enqueueJob(ctx, 'purge_cache', { tags: withSearch })
+}
+
+/** Publishing or unpublishing any page redraws every live page that contains a Page list, and rewrites the folder feeds. */
+function includeListPages(ctx: ServiceCtx, manifest: ReleaseManifest, ids: string[], tags: string[] | null): { ids: string[]; tags: string[] | null } {
+  const next = uniqueIds([...ids, ...pageListPageIds(ctx, manifest)])
+  const base = tags?.includes('shell') ? tags : next.map((id) => `page-${id}`)
+  return { ids: next, tags: base.includes('feeds') ? base : [...base, 'feeds'] }
 }
 
 function siteOrigin(ctx: ServiceCtx): string | null {

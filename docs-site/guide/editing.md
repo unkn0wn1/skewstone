@@ -10,7 +10,7 @@ The assistant uses the same blocks and checks as the person it acts for. Section
 
 A new page starts from a page type. The page type says which blocks are allowed and which ones the page must include. Images come from the media library. The builder makes smaller copies when you upload, so the published page does not serve the original file.
 
-The page tab holds the title, the address, the search title and description, the social image, and whether search engines should skip the page. It also holds a date, tags, and "hide from lists". A page list uses those. Hiding a page keeps it out of folder and page-type lists. A list of pages you picked still shows it.
+The page tab holds the title, the address, the search title and description, the social image, and whether search engines should skip the page. It also holds a date, tags, and "hide from lists". A page list uses those. Hiding a page keeps it out of folder and page-type lists. A list of pages you picked still shows it. A folder with published pages also has a feed. The whole site is `/feed.xml`, and a folder at `/news` is `/news/feed.xml`. A hidden page, or a page that asks not to be indexed, is left out of the feed.
 
 The page preview, in the editor and on an approval, uses the draft brand and any draft header, footer, banner or menu when those are not live yet. Publishing the page does not publish the brand or those parts. A plugin section that ships a script shows its layout and a note that the widget runs once the page is published. The script does not run in the preview.
 

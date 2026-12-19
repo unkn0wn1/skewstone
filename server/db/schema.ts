@@ -246,7 +246,13 @@ export const redirects = sqliteTable(
 )
 
 export interface ReleaseManifest {
-  pages: Record<string, { versionId: string; path: string; linkedPageIds?: string[] }>
+  pages: Record<string, {
+    versionId: string
+    path: string
+    linkedPageIds?: string[]
+    /** Page type at the publish that wrote this entry. Missing on releases made before this field. */
+    pageType?: string
+  }>
   siteParts: Record<string, string>
   brandVersionId: string | null
   /** Live page-type versions. Missing on releases made before this field existed. */
@@ -294,7 +300,7 @@ export const releases = sqliteTable('releases', {
   finishedAt: text('finished_at'),
 })
 
-export const JOB_KINDS = ['publish', 'render_preview', 'media_renditions', 'run_checks', 'send_email', 'backup', 'purge_cache', 'bin_cleanup', 'agent_webhook', 'agent_media_import', 'fire_schedule'] as const
+export const JOB_KINDS = ['publish', 'render_preview', 'media_renditions', 'run_checks', 'send_email', 'backup', 'purge_cache', 'bin_cleanup', 'agent_webhook', 'agent_media_import', 'fire_schedule', 'page_list_refresh'] as const
 export type JobKind = (typeof JOB_KINDS)[number]
 
 export const jobs = sqliteTable(
