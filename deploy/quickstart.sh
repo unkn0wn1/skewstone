@@ -115,6 +115,12 @@ if [ -z "${SITEBUILDER_IMAGE:-}" ]; then
 fi
 
 COMPOSE=(docker compose --env-file "$ENV" -f "$ROOT/deploy/docker-compose.yml" --profile https)
+if [ "$BUILD" = 0 ] && ! "${COMPOSE[@]}" pull builder; then
+  # A checkout of main can be ahead of the last published image, or the package may not be public yet.
+  echo "Could not pull $SITEBUILDER_IMAGE. Building it from this checkout instead (needs about 3 GB of memory or swap)." >&2
+  BUILD=1
+  export SITEBUILDER_IMAGE=sitebuilder:local
+fi
 if [ "$BUILD" = 1 ]; then
   # The image has no .git directory. The commit is what makes an upgrade re-render when package.json did not change.
   if COMMIT=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null); then

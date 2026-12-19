@@ -32,7 +32,7 @@ git checkout "$(git describe --tags --abbrev=0)"   # the latest release
 sudo ./deploy/quickstart.sh --site example.org --builder builder.example.org --email you@example.org
 ```
 
-It creates `/srv/skewstone` (database, media, published files, backups and `.env`), pulls `ghcr.io/unkn0wn1/skewstone:<version>` for this checkout, starts the three containers and creates the first admin. **Copy the password it prints**; it is shown once. Caddy fetches the certificates the first time each name is visited. To build from source instead, pass `--build` (needs about 3 GB of RAM).
+It creates `/srv/skewstone` (database, media, published files, backups and `.env`), pulls `ghcr.io/unkn0wn1/skewstone:<version>` for this checkout, starts the three containers and creates the first admin. **Copy the password it prints**; it is shown once. Caddy fetches the certificates the first time each name is visited. To build from source instead, pass `--build` (needs about 3 GB of RAM). If that image cannot be pulled (a checkout of `main` ahead of the last release), it says so and builds from source.
 
 Back up `SITEBUILDER_SECRET_KEY` from `/srv/skewstone/.env` somewhere other than this server. Without it, stored secrets (AI key, mail tokens) have to be entered again.
 
