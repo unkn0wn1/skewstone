@@ -100,11 +100,11 @@ open their connectors list and choose **Connect**.
 
 ### Grok
 
-**Not yet tested with Skewstone.** The steps below follow xAI's current help:
+Tested with Skewstone in December 2026. The steps below follow xAI's current help:
 [Connectors](https://docs.grok.com/grok/connectors) and
-[Connector management](https://docs.grok.com/grok/connector-management). Those pages were checked on 19 December
-2026. xAI's page says to enter the MCP URL and complete whatever authentication it asks for. It does not name the
-redirect host. The first real connection has to confirm that host on the consent page.
+[Connector management](https://docs.grok.com/grok/connector-management). xAI's page says to enter the MCP URL and
+complete whatever authentication it asks for. Check the redirect domain on the consent page before you choose
+**Allow**.
 
 1. Open [grok.com/connectors](https://grok.com/connectors).
 2. Choose **New Connector**, then **Custom**.
