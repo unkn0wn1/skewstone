@@ -1,14 +1,10 @@
 // Showcase design pass. Opens a COPY of the showcase base (never the public golden), applies the
 // brand, header/footer/banner and page changes through the normal services, then publishes.
 //   tsx scripts/showcase/design.ts <dataDir> [variant a|b|c]
-import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { DEMO_EMAIL } from '../../shared/demo'
-import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { richTextFromParagraphs } from '../../shared/richtext'
 import { accessOf } from '../../server/services/people-access'
-import { openSiteWithInstall } from '../../server/services/install-db'
-import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { pages, users } from '../../server/db/schema'
 import { editBrand, getBrand } from '../../server/services/brand'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
@@ -19,13 +15,14 @@ import { applyPluginRegistry } from '../../server/services/plugins/load'
 import { createPublishHandler } from '../../server/services/publish'
 import { createFileReleaseWriter } from '../../server/services/release'
 import { publishBrand, publishPage, publishSitePart } from '../../server/services/publish-now'
-import { siteIdOfFile } from '../../server/services/site-runtime'
 import { editSitePart, getSitePart, listSiteParts } from '../../server/services/site-parts'
+import { openShowcaseGolden } from './open-golden'
 
 const root = process.argv[2]
 const variant = (process.argv[3] ?? 'a') as 'a' | 'b' | 'c'
 if (!root) throw new Error('usage: design.ts <dataDir> [variant]')
-const golden = join(root, 'golden')
+const opened = openShowcaseGolden(root)
+const golden = opened.golden
 
 const SERIF = 'Georgia, "Times New Roman", serif'
 const WARM = { ink: '#2b2019', paper: '#fbf6ec', muted: '#6a5d51', accent: '#b4441c', accentInk: '#fffaf2', line: '#e7dac6', band: '#f2e8d8', urgent: '#8b1e1e', celebrate: '#2f5d3f', highlight: '#e8a93a' }
@@ -34,16 +31,15 @@ const tokens = variant === 'b' ? GREEN : WARM
 const headingFont = variant === 'c' ? null : SERIF
 const rootVars = headingFont ? `:root{--font-serif:${SERIF}}\n` : ''
 
-const { db, sqlite } = openSiteWithInstall(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
-const site = { id: siteIdOfFile(db)! }
-const registry = createDefaultRegistry()
-const ctx: ServiceCtx = { db, siteId: site.id, registry, now: () => new Date() }
+const db = opened.runtime.handle.db
+const sqlite = opened.runtime.handle.sqlite
+const ctx: ServiceCtx = opened.runtime.ctx()
 const u = db.select().from(users).where(eq(users.email, DEMO_EMAIL)).get()!
 const actor: ActingAs = { id: u.id, role: accessOf(ctx, u.id)!.role, isOperator: false }
 ctx.registry = await applyPluginRegistry(ctx)
 const handlers: JobHandlers = {
-  publish: createPublishHandler(createFileReleaseWriter(join(golden, 'site'), { mediaDir: join(golden, 'media') })),
-  media_renditions: createMediaRenditionsHandler(join(golden, 'media')),
+  publish: createPublishHandler(createFileReleaseWriter(opened.runtime.paths.root, { mediaDir: opened.runtime.paths.media })),
+  media_renditions: createMediaRenditionsHandler(opened.runtime.paths.media),
 }
 async function drain() {
   for (let i = 0; i < 60; i++) if (!(await runJobsOnce(ctx, handlers))) return
@@ -136,5 +132,6 @@ part('footer', (d) => ({ ...d, appearance: 'dark', contact: { email: 'hello@rive
 
 await drain()
 sqlite.pragma('wal_checkpoint(TRUNCATE)')
-sqlite.close()
+opened.pool.closeAll()
+opened.install.close()
 console.log('designed', variant, golden)

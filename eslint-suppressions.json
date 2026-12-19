@@ -103,10 +103,7 @@
   },
   "scripts/publish-kit.ts": {
     "boundaries/element-types": {
-      "count": 11
-    },
-    "no-restricted-imports": {
-      "count": 1
+      "count": 10
     }
   },
   "scripts/regen-golden.ts": {
@@ -134,7 +131,7 @@
   },
   "scripts/showcase/design.ts": {
     "boundaries/element-types": {
-      "count": 15
+      "count": 12
     },
     "no-restricted-imports": {
       "count": 2
@@ -142,7 +139,7 @@
   },
   "scripts/showcase/landing.ts": {
     "boundaries/element-types": {
-      "count": 15
+      "count": 12
     },
     "no-restricted-imports": {
       "count": 2
