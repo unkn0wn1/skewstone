@@ -104,16 +104,33 @@ export function listPeopleFor(ctx: ServiceCtx, principal: Principal, siteId?: st
   if (siteId && visible !== 'all' && !visible.includes(siteId)) return { people: [], sites: [] }
   const listed = listPeople(ctx, visible, siteId)
   const sites = visible === 'all' ? listed.sites : cutToPin(listed.sites, visible)
+  return {
+    sites,
+    people: listed.people.map((person) => withAffordances(ctx, principal, person)),
+  }
+}
+
+function sitesFor(ctx: ServiceCtx, visible: string[] | 'all'): { id: string; slug: string; name: string }[] {
+  const listed = listSitesNamed(installOf(ctx)).map(({ id, slug, name }) => ({ id, slug, name }))
+  return visible === 'all' ? listed : cutToPin(listed, visible)
+}
+
+function withAffordances(ctx: ServiceCtx, principal: Principal, person: PersonView) {
   const install = installOf(ctx)
   const operators = countActiveOperators(install)
   const admin = callerAdminSites(principal, ctx)
-  return {
-    sites,
-    people: listed.people.map((person) => {
-      const otherSite = admin !== 'all' && listActiveSiteIds(install, person.id).some((id) => !admin.includes(id))
-      return { ...person, affordances: peopleAffordances(principal.actor, person, operators, otherSite) }
-    }),
-  }
+  const otherSite = admin !== 'all' && listActiveSiteIds(install, person.id).some((id) => !admin.includes(id))
+  return { ...person, affordances: peopleAffordances(principal.actor, person, operators, otherSite) }
+}
+
+/** One person, with the same site cut as list_people. Hidden people look missing. */
+export function getPersonFor(ctx: ServiceCtx, principal: Principal, identityId: string) {
+  const visible = visibleSites(ctx, principal)
+  const person = findIdentity(installOf(ctx), identityId)
+  if (!person) throw notFound('That person')
+  const memberships = listMembershipsFor(installOf(ctx), person.id).filter((row) => visible === 'all' || visible.includes(row.siteId))
+  if (visible !== 'all' && memberships.length === 0) throw notFound('That person')
+  return { person: withAffordances(ctx, principal, personView(ctx, person, memberships)), sites: sitesFor(ctx, visible) }
 }
 
 export function listPeople(ctx: ServiceCtx, visibleSiteIds: string[] | 'all', siteId?: string): { people: PersonView[]; sites: { id: string; slug: string; name: string }[] } {

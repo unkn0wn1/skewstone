@@ -26,6 +26,7 @@ import { updateInstallMailOp } from './install/update_install_mail'
 import { sendInstallMailTestOp } from './install/send_install_mail_test'
 import { startInstallMailConnectOp } from './install/start_install_mail_connect'
 import { finishInstallMailConnectOp } from './install/finish_install_mail_connect'
+import { getPersonOp } from './people/get_person'
 import { listPeopleOp } from './people/list_people'
 import { updateMembershipOp } from './people/update_membership'
 import { deactivateAccountOp } from './people/deactivate_account'
@@ -34,7 +35,7 @@ import { listAllTokensOp } from './people/list_all_tokens'
 import { resetUserTotpOp } from './people/reset_user_totp'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listPeopleOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus, getInstallMailOp, updateInstallMailOp, sendInstallMailTestOp, startInstallMailConnectOp, finishInstallMailConnectOp, listPeopleOp, getPersonOp, updateMembershipOp, deactivateAccountOp, reactivateAccountOp, listAllTokensOp, resetUserTotpOp]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

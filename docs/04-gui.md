@@ -104,7 +104,7 @@ flowchart TD
 | Sites | Every site: name, slug, status, primary host, last publish. Create a site (kit or empty). Archive a site or put it back. Files stay | Operator |
 | System | Version, Node, uptime, memory, disk of the data directory. One row per site: database size, queued jobs, recent failures, last publish. Last backup. Root domain and Cloudflare zone, read-only | Operator |
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Operator |
-| People | Everyone on the install. Status, last sign-in, two-factor, operator badge, and one cell per site: None, Publisher, Designer, Admin, or Disabled. Invite, change a membership, set the operator flag, disable on one site, deactivate or reactivate the account, reset two-factor | Operator |
+| People | Everyone on the install, one row per person: name, email, site count, operator badge, two-factor, status, last sign-in. Search and filters. Open a person for their sites, membership changes, the operator flag, two-factor reset, deactivate or reactivate, tokens, and recent activity on the site you have open. Invite stays on the list | Operator |
 | Tokens | Bearer tokens and app connections across sites. Pause or revoke one token. An app connection shows its client name and redirect domain, and cannot be rotated. Pause all agents stays on each site's Agents screen | Operator |
 | Mail | The install mailer: Google client, from address, reply-to, connect, test send. A site with no mailer of its own sends through this one | Operator |
 

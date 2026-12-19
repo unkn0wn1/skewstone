@@ -50,6 +50,30 @@ function err(fn: () => unknown): AppError {
   throw new Error('expected a refusal')
 }
 
+describe('get_person', () => {
+  it('lets an operator read one person, and hides site B from the admin of A', () => {
+    const host = as(f.people.host.id, 'none', true)
+    const admin = as(f.people.admin.id, 'admin')
+    const all = invoke(f.ctx, guiPrincipal(host), 'get_person', { identity_id: f.people.designer.id }) as { person: { id: string; memberships: { siteId: string }[] } }
+    expect(all.person.id).toBe(f.people.designer.id)
+    expect(all.person.memberships.some((m) => m.siteId === harbourId)).toBe(true)
+    const cut = invoke(f.ctx, guiPrincipal(admin), 'get_person', { identity_id: f.people.designer.id }) as { person: { memberships: { siteId: string }[] } }
+    expect(cut.person.memberships.some((m) => m.siteId === harbourId)).toBe(false)
+    expect(cut.person.memberships.some((m) => m.siteId === f.ctx.siteId)).toBe(true)
+  })
+
+  it('hides a person the site admin cannot see, and cuts a pinned token', () => {
+    const host = as(f.people.host.id, 'none', true)
+    const admin = as(f.people.admin.id, 'admin')
+    const harbourOnly = inviteAndNotify(f.ctx, host, { email: 'harbour-only-get@example.org', name: 'Harbour Only', role: 'designer', site_id: harbourId }) as { user: { id: string } }
+    expect(err(() => invoke(f.ctx, guiPrincipal(admin), 'get_person', { identity_id: harbourOnly.user.id })).code).toBe('not_found')
+    const made = createAgentToken(f.ctx, host, { name: 'Door only', access: 'draft', siteIds: [f.ctx.siteId] })
+    const agent = authenticateAgent(f.ctx, made.secret, null)
+    const got = callOperation(f.ctx, agent, 'get_person', { identity_id: f.people.designer.id }) as { person: { memberships: { siteId: string }[] } }
+    expect(got.person.memberships.every((m) => m.siteId === f.ctx.siteId)).toBe(true)
+  })
+})
+
 describe('list_people', () => {
   it('lets an operator see both sites, and hides site B from the admin of A', () => {
     const host = as(f.people.host.id, 'none', true)

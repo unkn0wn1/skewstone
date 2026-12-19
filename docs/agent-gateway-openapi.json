@@ -17733,6 +17733,78 @@
         ]
       }
     },
+    "/manage/people/get": {
+      "get": {
+        "operationId": "get_person",
+        "summary": "One person, cut to the sites you may see.",
+        "description": "One person, cut to the sites you may see. Same cut as list_people. A person you cannot see is not found.\nUse when: You have a person id and need their memberships.\nNot when: You need the whole directory (list_people).\nFirst: list_people\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `person` and `sites`.\nExample: {\"identity_id\":\"usr_01K\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`person` and `sites`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "identity_id": "usr_01K"
+        },
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": true,
+            "description": "The person id from list_people.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "The person id from list_people.",
+              "examples": [
+                "usr_01K"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/manage/people/membership": {
       "post": {
         "operationId": "update_membership",

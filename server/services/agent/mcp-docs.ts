@@ -362,8 +362,8 @@ function toolsGuide(): string {
   return `# The tools at a glance
 ${rows.join('\n')}
 
-Order: get_site, then find the page, edit, preview_change, publish_change, get_change.
-Schemas: list_ops for names, describe_op for one, load_tools for 8 names. Then call_tool or the named tool.`
+Order: get_site, find the page, edit, preview_change, publish_change, get_change.
+Schemas: list_ops, describe_op, load_tools for 8 names, then call_tool.`
 }
 
 function untrustedGuide(): string {

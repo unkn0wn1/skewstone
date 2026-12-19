@@ -1,0 +1,1 @@
+- **A page per person in Global.** `/global/people` lists each person once, with a site count. Open a person for memberships, the operator flag, two-factor, deactivate, tokens and recent activity. `get_person` reads one person with the same site cut as `list_people`.
