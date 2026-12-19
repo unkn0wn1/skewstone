@@ -23,6 +23,7 @@ import { currentSandbox } from '../demo-sandbox'
 import { DEMO_TOKEN_MAX_ACTIVE, clampDemoExpiry, clampDemoLimits } from '../demo-agent'
 import { installOf, maybeInstallOf } from '../install-db'
 import { tokenAffordances } from '../policy/affordances'
+import { mayFindAnyToken } from '../policy/people-rules'
 import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
 import { capOAuthUpdate, connectionFields, refuseAppConnectionMint, refuseAppConnectionWiden } from '../oauth/token-rules'
@@ -316,6 +317,15 @@ export function requireAgentToken(ctx: ServiceCtx, id: string): AgentTokenRow {
   return row
 }
 
+/** An operator finds a token by id. Anyone else still only sees tokens listed on the door site. The caller's pin still applies. */
+export function requireManagedToken(ctx: ServiceCtx, actor: ActingAs, id: string): AgentTokenRow {
+  if (!mayFindAnyToken(actor)) return requireAgentToken(ctx, id)
+  const row = tokenById(installOf(ctx), id)
+  if (!row) throw notFound('That token')
+  requireCallerCovers(ctx, actor, row.siteIds)
+  return row
+}
+
 export function listAgentTokens(ctx: ServiceCtx, actor: ActingAs) {
   requireManager(actor)
   const install = installOf(ctx)
@@ -334,7 +344,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   const parsed = tokenPatchSchema.safeParse(raw)
   if (!parsed.success) throw new AppError('validation_failed', parsed.error.issues[0]?.message ?? 'Invalid token settings.', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })))
   const patch = parsed.data
-  const token = requireAgentToken(ctx, id)
+  const token = requireManagedToken(ctx, actor, id)
   if (token.status === 'revoked') throw new AppError('invalid_state', 'This token was revoked. Make a new one.')
   const install = installOf(ctx)
   const siteIds = patch.siteIds === undefined || patch.siteIds === null ? patch.siteIds : checkSiteList(install, token.ownerUserId, patch.siteIds)
@@ -383,11 +393,11 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   }
   setToken(installOf(ctx), id, set)
   audit(ctx, actor, 'agent.token.updated', { type: 'agent_token', id }, { fields: Object.keys(patch) })
-  return tokenSummary(requireAgentToken(ctx, id), ctx.now())
+  return tokenSummary(requireManagedToken(ctx, actor, id), ctx.now())
 }
 
 export function revokeAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
-  const token = requireAgentToken(ctx, id)
+  const token = requireManagedToken(ctx, actor, id)
   requireTokenAdmin(actor, token)
   // The owner may always revoke their own token.
   if (token.ownerUserId !== actor.id) {
@@ -400,7 +410,7 @@ export function revokeAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
   cancelPendingForToken(ctx, id, actor)
   setToken(installOf(ctx), id, { status: 'revoked', revokedAt: iso(ctx) })
   audit(ctx, actor, 'agent.token.revoked', { type: 'agent_token', id }, { name: token.name })
-  return tokenSummary(requireAgentToken(ctx, id), ctx.now())
+  return tokenSummary(requireManagedToken(ctx, actor, id), ctx.now())
 }
 
 export function setAgentsPaused(ctx: ServiceCtx, actor: ActingAs, paused: boolean) {

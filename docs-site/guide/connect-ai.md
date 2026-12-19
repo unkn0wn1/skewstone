@@ -160,7 +160,8 @@ The secret starts `sbt_` and is shown **once**, as a ready-made `claude mcp add`
 stored, so if it is lost you regenerate the token (the old secret stops working at once) rather than read it again. You
 can also revoke it there. The token acts as its person, with their role on the site: it can never do more than that
 role allows, and it stops if they are deactivated. **Settings, Agents** shows what each token has done, and is where an
-admin sets rules, limits and an expiry, or pauses a token.
+admin sets rules, limits and an expiry, or pauses a token. An operator can also open **Global, Tokens** to see bearer
+tokens and app connections across sites, and pause or revoke one token there.
 
 ### Token access
 

@@ -10,6 +10,7 @@ import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import type { SitePool } from '../site-pool'
 import { addMember, ensurePerson } from './sites'
+import { inviteReplyShowsAccount } from '../policy/people-rules'
 
 export const SITE_INVITE_TTL_MS = 7 * 24 * 60 * 60_000
 
@@ -38,14 +39,30 @@ export function inviteToSite(install: Database.Database, pool: SitePool, ctx: Se
   const email = input.email.trim().toLowerCase()
   const now = ctx.now()
   const found = install.prepare('SELECT id, email, name, status, password_hash FROM identities WHERE email = ?').get(email) as IdentityRow | undefined
-  if (found?.status === 'deactivated') throw new AppError('invalid_state', 'That person\'s account is deactivated. An operator can reactivate it.')
-  const already = found && install.prepare("SELECT role FROM memberships WHERE identity_id = ? AND site_id = ? AND status = 'active'").get(found.id, ctx.siteId)
-  if (already) throw new AppError('validation_failed', 'Someone with that email is already a user.', [{ path: 'email', message: 'Already in use.' }])
+  const hidden = hiddenDeactivatedInvite(actor, found, email, input.name, role)
+  if (hidden) return hidden
+  refuseExistingMembership(install, found, ctx.siteId)
   const id = found?.id ?? newId('user', now.getTime())
   const inviteToken = writeSiteInvite(install, pool, ctx, actor, { found, id, email, name: input.name, active: input.active, operator, role, now })
   const status = found?.status === 'active' || (!found && input.active) ? 'active' : 'invited'
   audit(ctx, actor, !found && input.active ? 'user.created' : 'user.invited', { type: 'user', id }, { role: role ?? 'none', existing: !!found, status, operator })
   return { user: { id, email, name: found?.name ?? input.name.trim(), role: role ?? 'none', status }, existing: !!found, inviteToken }
+}
+
+function hiddenDeactivatedInvite(actor: ActingAs, found: IdentityRow | undefined, email: string, name: string, role: Exclude<Role, 'none'> | null): SiteInviteResult | null {
+  if (found?.status !== 'deactivated') return null
+  if (inviteReplyShowsAccount(actor)) throw new AppError('invalid_state', 'That person\'s account is deactivated. An operator can reactivate it.')
+  // Same shape as a successful invite, so the reply cannot be used to discover the account.
+  return { user: { id: found.id, email, name: name.trim(), role: role ?? 'none', status: 'invited' }, existing: false }
+}
+
+function refuseExistingMembership(install: Database.Database, found: IdentityRow | undefined, siteId: string): void {
+  if (!found) return
+  const already = install.prepare("SELECT role, status, disabled_at AS disabledAt, disabled_by AS disabledBy FROM memberships WHERE identity_id = ? AND site_id = ?").get(found.id, siteId) as { role: string; status: string; disabledAt: string | null; disabledBy: string | null } | undefined
+  if (already?.status === 'active') throw new AppError('validation_failed', 'Someone with that email is already a user.', [{ path: 'email', message: 'Already in use.' }])
+  if (already?.status === 'removed' && already.disabledAt) {
+    throw new AppError('invalid_state', `This account was disabled on this site by ${already.disabledBy ?? 'an admin'} on ${already.disabledAt}. Pass override_site_disable: true to put it back.`)
+  }
 }
 
 function projectInvitee(install: Database.Database, pool: SitePool, siteId: string, row: { found: IdentityRow | undefined; id: string; email: string; name: string; active?: boolean; now: Date }): void {

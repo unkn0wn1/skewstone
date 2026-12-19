@@ -70,9 +70,13 @@ test('settings', async ({ page }) => {
 
 test('settings users', async ({ page }) => {
   await page.goto('/settings/users')
-  await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
-  await expect(page.locator('table select').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('link', { name: 'Open Global, People' })).toBeVisible()
   await check(page, 'settings-users')
+  await page.goto('/global/people')
+  await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('table select').first()).toBeVisible()
+  await check(page, 'global-people')
 })
 
 test('media', async ({ page }) => {

@@ -13,7 +13,7 @@ test('operator opens Global from the shell, and old Settings addresses redirect'
   await page.getByRole('link', { name: 'Global' }).click()
   await expect(page).toHaveURL(/\/global$/)
   await expect(page.getByRole('heading', { name: 'Global' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Sites' })).toBeVisible()
+  await expect(page.locator('a[href="/global/sites"]')).toBeVisible()
 
   await page.goto('/settings/sites')
   await expect(page).toHaveURL(/\/global\/sites/)

@@ -11116,6 +11116,12 @@
                     "description": "true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.",
                     "type": "boolean"
                   },
+                  "site_id": {
+                    "description": "The site to invite onto. Leave out for the site in the URL. Only an operator may name another site.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
                   "reason": {
                     "type": "string",
                     "minLength": 5,
@@ -11329,9 +11335,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80,
-                    "description": "The user id from list_users.",
+                    "description": "The person id from list_people or list_users.",
                     "examples": [
-                      "usr_01K..."
+                      "usr_01K"
                     ]
                   },
                   "reason": {
@@ -11345,8 +11351,7 @@
                   }
                 },
                 "required": [
-                  "user_id",
-                  "reason"
+                  "user_id"
                 ],
                 "additionalProperties": false
               },
@@ -17659,6 +17664,452 @@
             }
           }
         }
+      }
+    },
+    "/manage/people": {
+      "get": {
+        "operationId": "list_people",
+        "summary": "List people across the sites you may see.",
+        "description": "List people across the sites you may see. Operators see every identity and every membership. A site admin sees people on sites they administer, and only those memberships. A token cuts the list to its site_ids.\nUse when: You need the people directory, not one site's Users list (list_users).\nNot when: You only need this site (list_users).\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `people` and `sites`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`people` and `sites`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "description": "Limit the list to one site. Leave out for every site the caller may see.",
+            "schema": {
+              "description": "Limit the list to one site. Leave out for every site the caller may see.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        ]
+      }
+    },
+    "/manage/people/membership": {
+      "post": {
+        "operationId": "update_membership",
+        "summary": "Change a person's membership on a named site, or the operator flag.",
+        "description": "Change a person's membership on a named site, or the operator flag. Adds them, changes the level, disables them on that site, or puts the membership back. Putting back a disable needs override_site_disable: true. A site role is refused while the operator flag is on. A pinned token may only name a site in its list, and cannot set the operator flag.\nUse when: The person asked to change someone's access on a named site.\nNot when: You want the per-site tool on the door site (update_user).\nFirst: list_people\nEffect: LIVE. Applies at once.\nWho: Draft tokens. Rule action: \"manage_users\".\nReturns: `person`.\nExample: {\"identity_id\":\"usr_01K\",\"site_id\":\"site_01K\",\"role\":\"designer\",\"reason\":\"The owner asked to make Sam a designer.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`person`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "identity_id": "usr_01K",
+          "site_id": "site_01K",
+          "role": "designer",
+          "reason": "The owner asked to make Sam a designer."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The person id from list_people.",
+                    "examples": [
+                      "usr_01K"
+                    ]
+                  },
+                  "site_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The site id from list_install_sites or list_people.",
+                    "examples": [
+                      "site_01K"
+                    ]
+                  },
+                  "role": {
+                    "description": "publisher, designer, admin, or none. A site role is refused while the operator flag is on.",
+                    "type": "string",
+                    "enum": [
+                      "publisher",
+                      "designer",
+                      "admin",
+                      "none"
+                    ]
+                  },
+                  "status": {
+                    "description": "removed disables them on this site only. active puts a membership back.",
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "removed"
+                    ]
+                  },
+                  "is_operator": {
+                    "description": "The operator flag. Only an operator may set or clear it. A pinned token cannot.",
+                    "type": "boolean"
+                  },
+                  "override_site_disable": {
+                    "description": "Required to put back a membership an admin disabled. Does not reactivate a deactivated account.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "identity_id",
+                  "site_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "identity_id": "usr_01K",
+                "site_id": "site_01K",
+                "role": "designer",
+                "reason": "The owner asked to make Sam a designer."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/people/deactivate": {
+      "post": {
+        "operationId": "deactivate_account",
+        "summary": "Operator only: deactivate the account, end every session, and pause every token they own.",
+        "description": "Operator only: deactivate the account, end every session, and pause every token they own. The last operator cannot be deactivated. A pinned token cannot do this. Reactivate does not resume the tokens.\nUse when: An operator asked to close the account everywhere.\nNot when: You only want to remove them from one site (update_membership status removed).\nFirst: list_people\nEffect: LIVE. Sessions end and tokens pause at once.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `person`.\nExample: {\"identity_id\":\"usr_01K\",\"reason\":\"The owner asked to deactivate this account.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`person`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "identity_id": "usr_01K",
+          "reason": "The owner asked to deactivate this account."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The person id from list_people.",
+                    "examples": [
+                      "usr_01K"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "identity_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "identity_id": "usr_01K",
+                "reason": "The owner asked to deactivate this account."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/people/reactivate": {
+      "post": {
+        "operationId": "reactivate_account",
+        "summary": "Operator only: reactivate a deactivated account. Tokens stay paused.",
+        "description": "Operator only: reactivate a deactivated account. Tokens stay paused. Sets the identity back to active. Tokens paused by the deactivation stay paused until someone resumes or replaces them.\nUse when: An operator asked to let this person sign in again.\nNot when: You want to resume a token (update_token).\nFirst: list_people\nEffect: LIVE. They can sign in again. Tokens stay paused.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `person`.\nExample: {\"identity_id\":\"usr_01K\",\"reason\":\"The owner asked to reactivate this account.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`person`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "identity_id": "usr_01K",
+          "reason": "The owner asked to reactivate this account."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The person id from list_people.",
+                    "examples": [
+                      "usr_01K"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "identity_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "identity_id": "usr_01K",
+                "reason": "The owner asked to reactivate this account."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/tokens/all": {
+      "get": {
+        "operationId": "list_all_tokens",
+        "summary": "Operator only: tokens across sites, including app connections.",
+        "description": "Operator only: tokens across sites, including app connections. Name, owner, sites, access, status, last used, and for an app connection the client name and redirect domain. A pinned token sees tokens whose sites intersect the pin, plus unpinned tokens owned by someone visible on those sites. list_tokens stays the door site.\nUse when: An operator asked which tokens exist across the install.\nNot when: You want this site's tokens (list_tokens).\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `tokens`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`tokens`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
       }
     },
     "/pages/{page_id}/schedule-publish": {

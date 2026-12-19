@@ -300,4 +300,13 @@ CREATE TABLE oauth_cimd_cache (
 );
 `,
   },
+  {
+    // Site disable records who removed the membership and when (ADR 0035). Putting it back needs override_site_disable.
+    name: '0009_membership_disable.sql',
+    sql: `
+ALTER TABLE memberships ADD disabled_by text;
+--> statement-breakpoint
+ALTER TABLE memberships ADD disabled_at text;
+`,
+  },
 ]

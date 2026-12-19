@@ -31,6 +31,15 @@ export interface UserAffordances {
   deactivate: boolean
 }
 
+export interface PeopleAffordances {
+  changeRole: boolean
+  resetTotp: boolean
+  disable: boolean
+  restore: boolean
+  setOperator: boolean
+  deactivateAccount: boolean
+}
+
 /** followOwner: this person may set the token's site list to null (every site its owner can open). */
 export interface TokenAffordances {
   followOwner: boolean

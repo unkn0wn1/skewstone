@@ -23,7 +23,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { to: '/settings/security', label: 'Security', note: 'Which embed providers and hosts pages may use.', need: 'settings.manage', icon: 'warning' },
   { to: '/settings/plugins', label: 'Plugins', note: 'Install, turn on and remove plugins, and set a plugin\'s options and CSS.', need: 'plugin.configure', icon: 'strip' },
   { to: '/settings/agents', label: 'Agents', note: 'Let an AI assistant make changes, within limits you set. Tokens, rules, alerts and undo.', need: 'settings.manage', icon: 'sparkles' },
-  { to: '/settings/users', label: 'Users', note: 'Invite people, change roles, or deactivate an account.', need: 'users.manage', icon: 'users' },
+  { to: '/settings/users', label: 'Users', note: 'Invite people, change roles, or disable someone on this site.', need: 'users.manage', icon: 'users' },
   { to: '/settings/publishing', label: 'Publishing', note: 'Recent releases, rebuild the live site, and emergency rollback.', need: 'release.read', icon: 'external' },
   { to: '/settings/domains', label: 'Domains', note: 'This site\'s web addresses, and the DNS records for a new one.', need: 'settings.manage', icon: 'globe' },
 ]

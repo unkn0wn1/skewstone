@@ -62,6 +62,7 @@ import { createSiteAs, listSitesFor, type CreatedSite } from '../multisite/site-
 import { assertCanPublish, takeCall } from './limits'
 import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
+import { PEOPLE_OPERATIONS } from './people-operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { GuiContent } from './gui-content'
 import { GuiAdmin } from './gui-admin'
@@ -158,7 +159,7 @@ const I = {
     .strict(),
   createSite: z.object({ name: z.string().trim().min(1).max(120), slug: z.string().trim().toLowerCase().max(48).optional().meta({ description: 'Leave out to derive it from the name.' }), kit: kitField, content: contentField, reason }).strict(),
   listUsers: none,
-  inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), reason }).strict(),
+  inviteUser: z.object({ email: z.string().trim().email().max(254), name: z.string().trim().min(1).max(100), role: z.enum(ROLES_WITH_NONE).meta({ description: 'publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only).' }), is_operator: z.boolean().optional().meta({ description: 'Operator flag (god mode). Only an operator owner may set it.' }), active: z.boolean().optional().meta({ description: 'true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later.' }), site_id: z.string().trim().min(1).max(80).optional().meta({ description: 'The site to invite onto. Leave out for the site in the URL. Only an operator may name another site.' }), reason }).strict(),
   updateUser: z.object({ user_id: ident('The user id from list_users.', 'usr_01K...'), role: z.enum(ROLES_WITH_NONE).optional(), is_operator: z.boolean().optional(), status: z.enum(['active', 'deactivated']).optional().meta({ description: 'active or deactivated.' }), reason }).strict(),
   updateToken: z
     .object({
@@ -675,7 +676,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'invite_user', action: 'manage_users', path: '/manage/users/invite', input: I.inviteUser,
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
-    run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active }),
+    run: (ctx, agent, input) => inviteAndNotify(ctx, actorOf(agent), { email: input.email, name: input.name, role: input.role, isOperator: input.is_operator, active: input.active, site_id: input.site_id }),
     summary: 'Invite a person and give them a role.',
     what: 'Creates the account and emails the invite link (not with `active: true`). On an install that cannot send mail, no email is sent: the reply carries `inviteUrl` and `emailConfigured: false`, and you should pass the link on to the person. Roles: publisher, designer, admin or none (operators only). Only an operator owner can set the operator flag. An invite cannot be undone; deactivate the account with update_user instead. Changes are recorded in the audit log. Re-inviting the same email reuses the deactivated row.',
     use: 'The person asked to add someone to the site.', not: 'You want to change an existing user (update_user).',
@@ -1405,6 +1406,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
 
 // Re-exported so the front door can spread these without a new domain import.
 export { SCHEDULE_OPERATIONS } from './schedule-operations'
+export { PEOPLE_OPERATIONS } from './people-operations'
+
+ADMIN_OPERATIONS.push(...(PEOPLE_OPERATIONS as Operation[]))
 
 function HINT_DELETE_REDIRECT(): string {
   return ' Not enforced, just good practice: say which address will stop forwarding and let the person confirm.'

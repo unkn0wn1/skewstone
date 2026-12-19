@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **173** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **178** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -177,6 +177,11 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **173** o
 | `GET` | `/manage/ai/models` | List AI models for the Settings picker. |
 | `POST` | `/manage/backups/settings` | Update the backup folder and encryption. |
 | `POST` | `/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| `GET` | `/manage/people` | List people across the sites you may see. |
+| `POST` | `/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
+| `POST` | `/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
+| `POST` | `/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
+| `GET` | `/manage/tokens/all` | Operator only: tokens across sites, including app connections. |
 | `POST` | `/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | `POST` | `/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | `POST` | `/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |

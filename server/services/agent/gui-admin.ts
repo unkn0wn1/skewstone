@@ -114,6 +114,7 @@ export const GuiI = {
       role: z.enum(ROLES_WITH_NONE),
       isOperator: z.boolean().default(false),
       active: z.boolean().optional(),
+      site_id: z.string().trim().min(1).max(80).optional(),
     })
     .strict(),
   updateUser: z
@@ -192,7 +193,7 @@ export const GuiAdmin = {
     return { items: withUserAffordances(principal.actor, listed.items, (installOf(ctx).prepare("SELECT COUNT(*) AS n FROM identities WHERE platform_operator = 1 AND status = 'active'").get() as { n: number }).n) }
   },
   inviteUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.inviteUser>) =>
-    inviteAndNotify(ctx, principal.actor, input),
+    inviteAndNotify(ctx, principal.actor, { ...input, site_id: input.site_id }),
   updateUser: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiI.updateUser>) => {
     updateUser(ctx, principal.actor, input.user_id, {
       role: input.role,

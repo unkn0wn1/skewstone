@@ -77,7 +77,7 @@ flowchart TD
 | **Sections** | Every section type, core or plugin, in one screen: the list on the left, a live preview in the middle, and the type's CSS and defaults on the right, with a full-screen button for the preview. See [Sections](#sections). Under Design and setup | Designers and up |
 | **Page types** 🤖 | Allowed page types, allowed and required sections per type | Designers and up |
 | **Settings** | See below | Admins (Plugins: designers and up) |
-| **Global** | Sites, System and Backups for the whole install. The left rail shows Global when the person is an operator | Operator |
+| **Global** | Sites, System, Backups, People and Tokens for the whole install. The left rail shows Global when the person is an operator | Operator |
 
 **Settings sections** (the grid on Settings; each person sees the areas their role allows):
 
@@ -94,16 +94,18 @@ flowchart TD
 | Security | Embed domain allow-list | Admin |
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Designer and up |
 | Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
-| Users | Invite people, change roles, deactivate; **AI access** beside each person. A brand-new person is emailed when this site can send mail, and otherwise the screen shows a one-time link (7 days). The operator flag is an install setting an operator can change from any site | Admin |
+| Users | A site admin sees people on sites they administer. They invite, change a role at or below their own, and disable someone on this site. They cannot change their own role, touch an operator, or reset two-factor for someone who also belongs to a site they do not administer. **AI access** sits beside each person. An operator opening this page gets a link to Global, People | Admin |
 | Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
 
-**Global** (`/global`) is for operators. Sites, System and Backups moved here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
+**Global** (`/global`) is for operators. Sites, System, Backups, People and Tokens live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
 
 | Screen | Contents | Who |
 | --- | --- | --- |
 | Sites | Every site: name, slug, status, primary host, last publish. Create a site (kit or empty). Archive a site or put it back. Files stay | Operator |
 | System | Version, Node, uptime, memory, disk of the data directory. One row per site: database size, queued jobs, recent failures, last publish. Last backup. Root domain and Cloudflare zone, read-only | Operator |
 | Backups | Stored backups and a button to make one now (a portable export is still to come) | Operator |
+| People | Everyone on the install. Status, last sign-in, two-factor, operator badge, and one cell per site: None, Publisher, Designer, Admin, or Disabled. Invite, change a membership, set the operator flag, disable on one site, deactivate or reactivate the account, reset two-factor | Operator |
+| Tokens | Bearer tokens and app connections across sites. Pause or revoke one token. An app connection shows its client name and redirect domain, and cannot be rotated. Pause all agents stays on each site's Agents screen | Operator |
 
 Section types used to live under Settings. They are **Sections**, under Design and setup; the old
 `/settings/components` address redirects there, on the same site.
@@ -466,7 +468,7 @@ needed no migration and keep working.
 
 One install holds many sites and one sign-in works for all of them, with a role on each ([16-operations.md](16-operations.md#multisite), [ADR 0021](decisions/0021-multisite.md)). With one site, the builder stays at the plain paths (`/pages`, `/settings`, ...). With several sites, a signed-in browser's plain paths are the last site that session opened, or the landing site, and each site is also at `/s/<slug>/` (for example `/s/harbour/pages`). Opening a site there remembers it. The **site switcher** stays hidden until you can open two sites. It lists the sites you belong to (a platform operator sees all of them) and reloads the builder on the other site, so nothing cached from one site shows on another. Someone who is not a member of a site gets a 404 there.
 
-A platform operator creates a site from **Global, Sites** (or `POST /api/v1/sites`): a kit or an empty site, a name, an optional address name, and they become its first admin. `content` false takes the look only. Admins invite people from **Settings, Users**. The invite is one path on every site: the token is stored in `install.db`, mail goes out when the site has a mailer, and otherwise the admin is shown a one-time link (`/invite#token=…`) valid for 7 days. Someone who already has an account is added and can sign in and open that site at once. An operator can grant the operator flag from any site.
+A platform operator creates a site from **Global, Sites** (or `POST /api/v1/sites`): a kit or an empty site, a name, an optional address name, and they become its first admin. `content` false takes the look only. A site admin invites people from **Settings, Users**. An operator invites from **Global, People** and picks the site. The invite is one path on every site: the token is stored in `install.db`, mail goes out when the site has a mailer, and otherwise the admin is shown a one-time link (`/invite#token=…`) valid for 7 days. For a site admin the reply is the same whether the email is new or already has an account. An operator can grant the operator flag from Global, People.
 
 **Settings, Domains** lists the site's addresses. Every site uses this screen. Settings, General shows the primary host and does not change it. A site admin can add a custom hostname; the screen shows the DNS records to create (a CNAME, or an ALIAS / flattened CNAME for a bare domain, pointing at the built-in address, and a TXT record at `_skewstone.<hostname>`). A platform operator checks those records and puts the address live, or marks it failed. A live custom address can be made the primary; a custom address that is not the live primary can be removed. Cloudflare for SaaS is not built yet.
 

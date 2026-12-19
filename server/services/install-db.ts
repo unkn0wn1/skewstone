@@ -13,25 +13,26 @@ import { AppError } from './errors'
 import { adoptSessionAuthority, importClassicSite, openInstallDb } from './multisite/phase1'
 import { databaseToOpen, isSqliteFile } from './multisite/move-open'
 import { adoptSiteTokens } from './agent/token-store'
-
-const links = new WeakMap<object, Database.Database>()
+import { installDb, linkInstallDb, maybeInstallDb } from '../repos/install-link'
 
 /** Record which install.db owns a site database, and move any agent tokens still in the site file into it (ADR 0031). */
 export function linkInstall(db: Db, install: Database.Database): void {
-  links.set(db, install)
+  linkInstallDb(db, install)
   adoptSiteTokens((db as unknown as { $client: Database.Database }).$client, install)
 }
 
 /** The install.db for a service context's site database, or null when none is linked. */
 export function maybeInstallOf(ctx: { db: Db }): Database.Database | null {
-  return links.get(ctx.db) ?? null
+  return maybeInstallDb(ctx.db)
 }
 
 /** The install.db for a service context's site database. Every opened site has one. */
 export function installOf(ctx: { db: Db }): Database.Database {
-  const install = links.get(ctx.db)
-  if (!install) throw new AppError('not_set_up', 'This site has no install database. Open it with openSiteWithInstall.')
-  return install
+  try {
+    return installDb(ctx.db)
+  } catch {
+    throw new AppError('not_set_up', 'This site has no install database. Open it with openSiteWithInstall.')
+  }
 }
 
 /** Where install.db lives for a site file: SITEBUILDER_INSTALL_DB, or next to the site file. In memory for :memory:. */

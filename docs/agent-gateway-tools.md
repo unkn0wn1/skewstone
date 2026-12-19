@@ -211,6 +211,11 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_ai_models`](#list_ai_models) | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
 | [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
 | [`install_plugin_archive`](#install_plugin_archive) | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
+| [`list_people`](#list_people) | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
+| [`update_membership`](#update_membership) | site_admin | manage | `POST /agent/v1/manage/people/membership` | Change a person's membership on a named site, or the operator flag. |
+| [`deactivate_account`](#deactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/deactivate` | Operator only: deactivate the account, end every session, and pause every token they own. |
+| [`reactivate_account`](#reactivate_account) | site_admin | manage | `POST /agent/v1/manage/people/reactivate` | Operator only: reactivate a deactivated account. Tokens stay paused. |
+| [`list_all_tokens`](#list_all_tokens) | site_admin | read | `GET /agent/v1/manage/tokens/all` | Operator only: tokens across sites, including app connections. |
 | [`schedule_page_publish`](#schedule_page_publish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | [`schedule_page_unpublish`](#schedule_page_unpublish) | content | decide | `POST /agent/v1/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | [`cancel_page_schedule`](#cancel_page_schedule) | content | decide | `POST /agent/v1/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |
@@ -2887,6 +2892,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/invite`.
 | `role` | one of "publisher", "designer", "admin", "none" | yes | publisher, designer or admin (the ladder: admin > designer > publisher), or none (operators only). |
 | `is_operator` | boolean | no | Operator flag (god mode). Only an operator owner may set it. |
 | `active` | boolean | no | true: active now, no password or invite email, so it can own a token at once. Forgot password sets one later. |
+| `site_id` | string (max 80 chars) | no | The site to invite onto. Leave out for the site in the URL. Only an operator may name another site. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
@@ -2940,8 +2946,8 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/users/reset-totp`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `user_id` | string (max 80 chars) | yes | The user id from list_users. |
-| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+| `user_id` | string (max 80 chars) | yes | The person id from list_people or list_users. |
+| `reason` | string (max 500 chars) | no | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
@@ -4658,6 +4664,135 @@ Effect: LIVE. The plugin is installed. Undo removes it.
 Who: Draft tokens. Rule action: "manage_plugins".
 Returns: The install result.
 Example: {"archive_base64":"H4sIAAAAAAAA","reason":"The owner gave you this plugin archive."}
+```
+
+## list_people
+
+**List people across the sites you may see.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/people`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_id` | string (max 80 chars) | no | Limit the list to one site. Leave out for every site the caller may see. |
+
+### Description sent to the AI
+
+```text
+List people across the sites you may see. Operators see every identity and every membership. A site admin sees people on sites they administer, and only those memberships. A token cuts the list to its site_ids.
+Use when: You need the people directory, not one site's Users list (list_users).
+Not when: You only need this site (list_users).
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `people` and `sites`.
+Example: {}
+```
+
+## update_membership
+
+**Change a person's membership on a named site, or the operator flag.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/people/membership`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `identity_id` | string (max 80 chars) | yes | The person id from list_people. |
+| `site_id` | string (max 80 chars) | yes | The site id from list_install_sites or list_people. |
+| `role` | one of "publisher", "designer", "admin", "none" | no | publisher, designer, admin, or none. A site role is refused while the operator flag is on. |
+| `status` | one of "active", "removed" | no | removed disables them on this site only. active puts a membership back. |
+| `is_operator` | boolean | no | The operator flag. Only an operator may set or clear it. A pinned token cannot. |
+| `override_site_disable` | boolean | no | Required to put back a membership an admin disabled. Does not reactivate a deactivated account. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Change a person's membership on a named site, or the operator flag. Adds them, changes the level, disables them on that site, or puts the membership back. Putting back a disable needs override_site_disable: true. A site role is refused while the operator flag is on. A pinned token may only name a site in its list, and cannot set the operator flag.
+Use when: The person asked to change someone's access on a named site.
+Not when: You want the per-site tool on the door site (update_user).
+First: list_people
+Effect: LIVE. Applies at once.
+Who: Draft tokens. Rule action: "manage_users".
+Returns: `person`.
+Example: {"identity_id":"usr_01K","site_id":"site_01K","role":"designer","reason":"The owner asked to make Sam a designer."}
+```
+
+## deactivate_account
+
+**Operator only: deactivate the account, end every session, and pause every token they own.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/people/deactivate`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `identity_id` | string (max 80 chars) | yes | The person id from list_people. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: deactivate the account, end every session, and pause every token they own. The last operator cannot be deactivated. A pinned token cannot do this. Reactivate does not resume the tokens.
+Use when: An operator asked to close the account everywhere.
+Not when: You only want to remove them from one site (update_membership status removed).
+First: list_people
+Effect: LIVE. Sessions end and tokens pause at once.
+Who: Draft tokens. Rule action: "operator".
+Returns: `person`.
+Example: {"identity_id":"usr_01K","reason":"The owner asked to deactivate this account."}
+```
+
+## reactivate_account
+
+**Operator only: reactivate a deactivated account. Tokens stay paused.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/people/reactivate`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `identity_id` | string (max 80 chars) | yes | The person id from list_people. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: reactivate a deactivated account. Tokens stay paused. Sets the identity back to active. Tokens paused by the deactivation stay paused until someone resumes or replaces them.
+Use when: An operator asked to let this person sign in again.
+Not when: You want to resume a token (update_token).
+First: list_people
+Effect: LIVE. They can sign in again. Tokens stay paused.
+Who: Draft tokens. Rule action: "operator".
+Returns: `person`.
+Example: {"identity_id":"usr_01K","reason":"The owner asked to reactivate this account."}
+```
+
+## list_all_tokens
+
+**Operator only: tokens across sites, including app connections.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/tokens/all`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Operator only: tokens across sites, including app connections. Name, owner, sites, access, status, last used, and for an app connection the client name and redirect domain. A pinned token sees tokens whose sites intersect the pin, plus unpinned tokens owned by someone visible on those sites. list_tokens stays the door site.
+Use when: An operator asked which tokens exist across the install.
+Not when: You want this site's tokens (list_tokens).
+Effect: Reads. Changes nothing.
+Who: Read-only tokens too.
+Returns: `tokens`.
+Example: {}
 ```
 
 ## schedule_page_publish

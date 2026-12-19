@@ -2,6 +2,7 @@
 import { forbidden } from './errors'
 import { installOf } from './install-db'
 import { tokenById } from './agent/token-store'
+import { findIdentity, listActiveSiteIds } from '../repos/identities'
 import type { ServiceCtx } from './context'
 import type { Principal } from './agent/principal'
 
@@ -21,4 +22,17 @@ export function cutToPin<T extends { id: string }>(rows: T[], pin: string[] | nu
 
 export function assertSiteInPin(pin: string[] | null, siteId: string): void {
   if (pin && !pin.includes(siteId)) throw forbidden(TOKEN_PINNED)
+}
+
+/** Install-wide writes need a token that is not pinned to named sites. */
+/** An account-wide change: the person's every site must be in the pin. An operator reaches every site. */
+export function assertPinCoversPerson(ctx: ServiceCtx, pin: string[] | null, identityId: string): void {
+  if (!pin) return
+  const install = installOf(ctx)
+  if (findIdentity(install, identityId)?.platformOperator) throw forbidden(TOKEN_PINNED)
+  if (listActiveSiteIds(install, identityId).some((siteId) => !pin.includes(siteId))) throw forbidden(TOKEN_PINNED)
+}
+
+export function assertUnpinned(pin: string[] | null): void {
+  if (pin) throw forbidden(TOKEN_PINNED)
 }

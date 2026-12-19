@@ -20,6 +20,8 @@ import { getJob, enqueueJob } from './jobs'
 import { resolveMailer } from './email'
 import { inviteUser } from './users'
 import type { Role } from '../../shared/roles'
+import { inviteReplyShowsAccount, mayInviteOntoNamedSite } from './policy/people-rules'
+import { assertSiteInPin, tokenSitePin } from './token-pin'
 
 export type UserSecretName = (typeof USER_SECRET_NAMES)[number]
 
@@ -67,18 +69,42 @@ function inviteLink(token: string | undefined): string | undefined {
  * When the install has no way to send mail, nothing is queued; the reply carries the link and `emailConfigured: false`
  * so the admin can pass the link on and is not told an email is on its way.
  */
-export function inviteAndNotify(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean }) {
+function inviteCtx(ctx: ServiceCtx, actor: ActingAs, siteId?: string): ServiceCtx {
+  if (!siteId || siteId === ctx.siteId) return ctx
+  if (!mayInviteOntoNamedSite(actor)) throw forbidden('You can only invite people onto a site you administer.')
+  const ms = useMultisite()
+  const site = ms?.install.prepare('SELECT id, slug, storage_ref AS storageRef, status FROM sites WHERE id = ?').get(siteId) as
+    | { id: string; slug: string; storageRef: 'legacy' | 'v2'; status: string }
+    | undefined
+  if (!ms || !site || site.status !== 'active') throw new AppError('not_found', 'That site was not found.')
+  return ms.pool.get(site).ctx(ctx.now)
+}
+
+export function inviteAndNotify(ctx: ServiceCtx, actor: ActingAs, input: { email: string; name: string; role: Role; isOperator?: boolean; active?: boolean; site_id?: string }) {
   requireRight(actor, 'users.manage')
+  const target = inviteCtx(ctx, actor, input.site_id)
+  if (actor.agent?.tokenId) assertSiteInPin(tokenSitePin(ctx, { actor, via: 'mcp', tokenId: actor.agent.tokenId }), target.siteId)
   // One invite path. The token is in install.db. Mail goes out when this site has a mailer; otherwise the
   // caller gets the one-time link.
   const ms = useMultisite()
   if (ms) {
-    const r = inviteToSite(ms.install, ms.pool, ctx, actor, input)
+    const r = inviteToSite(ms.install, ms.pool, target, actor, input)
     const person = { id: r.user.id, email: r.user.email, name: r.user.name, role: r.user.role, status: r.user.status }
-    if (input.active || r.existing || !r.inviteToken) return { user: person, existing: r.existing }
-    if (!resolveMailer(ctx)) return { user: person, existing: false as const, inviteUrl: inviteLink(r.inviteToken), emailConfigured: false as const }
-    enqueueJob(ctx, 'send_email', { kind: 'invite', userId: person.id }, { createdBy: actor.id })
-    return { user: person, existing: false as const }
+    const operator = inviteReplyShowsAccount(actor)
+    const mailer = resolveMailer(target)
+    if (input.active || r.existing || !r.inviteToken) {
+      if (operator) return { user: person, existing: r.existing }
+      if (!mailer) return { user: person, inviteUrl: null, emailConfigured: false as const }
+      return { user: person }
+    }
+    if (!mailer) {
+      const link = inviteLink(r.inviteToken)
+      return operator
+        ? { user: person, existing: false as const, inviteUrl: link, emailConfigured: false as const }
+        : { user: person, inviteUrl: link, emailConfigured: false as const }
+    }
+    enqueueJob(target, 'send_email', { kind: 'invite', userId: person.id }, { createdBy: actor.id })
+    return operator ? { user: person, existing: false as const } : { user: person }
   }
   const { user, inviteToken } = inviteUser(ctx, actor, input)
   const person = { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status }
