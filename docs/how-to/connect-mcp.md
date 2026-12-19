@@ -6,7 +6,7 @@
 
 ## Before you start
 
-- `SITEBUILDER_AGENT_GATEWAY=1` on the builder (the routes answer `404` without it).
+- `SITEBUILDER_AGENT_GATEWAY=1` on the builder (the routes answer `404` without it). On Docker Compose, put that line in the install's `.env` and recreate the builder (`docker compose up -d`). A plain `restart` does not reload `.env`.
 - A token for yourself from **Your account** (click your name in the left rail, AI access, Issue a token). An admin can
   make one for you from **Settings, Users, AI access**. You can also use `npm run agent-token -- create --name ... --preset drafts`.
   It starts `sbt_`, acts as its person with their role on this site, and is shown **once** (only a hash is stored, so a
