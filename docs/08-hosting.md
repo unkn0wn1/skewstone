@@ -13,16 +13,16 @@ Visitor -> Cloudflare or Caddy (optional TLS) -> nginx -> static HTML on disk
 ```
 
 - **nginx** serves the generated HTML, CSS, JS and media from disk, with gzip. Media renditions use a long immutable cache. `/embed.js`, `/header.js`, `/search.js`, and `/analytics.js` are not hashed; their cache times are in [Cache headers](#cache-headers-starting-point) below. `/search/index.json` is the visitor index, written only when site search is on.
-- **Cloudflare** in front is optional: edge cache, TLS and protection, with purge by cache tag when zone and token are set. **Caddy** can terminate TLS instead ([docs-site/guide/vps.md](../docs-site/guide/vps.md)).
+- **Cloudflare** in front is optional: edge cache, TLS and protection, with purge by cache tag when zone and token are set. Dashboard steps: [how-to/cloudflare.md](how-to/cloudflare.md) and [docs-site/guide/cloudflare.md](../docs-site/guide/cloudflare.md). **Caddy** can terminate TLS instead ([docs-site/guide/vps.md](../docs-site/guide/vps.md)).
 - **No Varnish.** See below.
 
 The builder (Nuxt app, Nitro API and job worker) runs on the same server as nginx, in its own container, behind its own hostname and login. Cloudflare Access is optional when Cloudflare is used; installs without Access can use optional two-factor sign-in ([ADR 0007](decisions/0007-single-site-install.md)). Install is by Docker Compose ([16-operations.md](16-operations.md#install)).
 
 The public site and the builder both listen on port 80. The shipped nginx config has no client certificate check and no IP allow list. The builder server uses Cloudflare's `set_real_ip_from` ranges and `CF-Connecting-IP` (`deploy/cloudflare-real-ip.conf`) when that file is mounted, then the proxy overwrites `X-Forwarded-For` with `$remote_addr` and clears `CF-Connecting-IP` before the request reaches the app. Behind Caddy, mount `deploy/proxy-real-ip.conf` instead (`SITEBUILDER_REAL_IP_CONF`). Sign-in limits and agent IP allow-lists use the last `X-Forwarded-For` entry. Anyone who runs without that nginx must overwrite `X-Forwarded-For` the same way. Appending, or trusting `CF-Connecting-IP` in the app, is not what this build does.
 
-HTML is `public, max-age=0, s-maxage=86400`, except 404 and 410, which are `no-store`. Cloudflare does not cache HTML by default, so `s-maxage=86400` does nothing until a Cache Rule caches everything for the site hostname. The builder hostname stays uncached: builder HTML and the API are `private, no-store`.
+HTML is `public, max-age=0, s-maxage=86400`, except 404 and 410, which are `no-store`. Cloudflare does not cache HTML by default, so a published page is `cf-cache-status: DYNAMIC` until a Cache Rule marks the public site hostnames eligible for cache and honours origin Cache-Control (`s-maxage`). That rule must not match the builder hostname, `/agent/`, `/api/`, `/oauth/`, or `/.well-known/`. The builder hostname stays uncached: builder HTML and the API are `private, no-store`. Steps: [how-to/cloudflare.md](how-to/cloudflare.md).
 
-Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/*` on the builder hostname. Add a WAF skip rule for `/agent/*` and `/.well-known/*` on the builder host.
+Cloudflare's browser integrity check and bot checks block plain HTTP clients, including Python's default user agent, on `/agent/` on the builder hostname. The same checks break `/oauth/` token calls and `/.well-known/oauth-*` metadata. Add a WAF custom rule with the Skip action for `/agent/`, `/oauth/` and `/.well-known/oauth-` on the builder host. Bot Fight Mode (Free plan) cannot be skipped by a rule, so it must be off for the builder hostname's zone, or the builder put on a separate zone or hostname.
 
 **Operator checklist:** when Cloudflare is the only door, firewall the host's ports 80 and 443 so only Cloudflare's published ranges can connect. Authenticated Origin Pulls need TLS on the origin. This config does not terminate TLS and does not check a client certificate. See [15-security.md](15-security.md#the-origin-server). A Caddy install leaves 80 and 443 open to the internet; Caddy is the TLS terminator.
 
@@ -64,7 +64,7 @@ A new install creates its first site under `<data>/sites/<id>/` (its database, m
 
 ### Cloudflare purge: plans and limits
 
-Verified on 17 Nov 2026 against Cloudflare's docs: since **April 2025, every purge method (by URL, tag, prefix, hostname, and purge everything) is available on all plans, including Free** ([changelog](https://developers.cloudflare.com/changelog/post/2025-04-01-purge-for-all/), [purge docs](https://developers.cloudflare.com/cache/how-to/purge-cache/)). Earlier docs here assumed tags and prefixes needed certain plans; that is no longer true.
+Verified on 19 Dec 2026 against Cloudflare's docs: since **April 2025, every purge method (by URL, tag, prefix, hostname, and purge everything) is available on all plans, including Free** ([changelog](https://developers.cloudflare.com/changelog/post/2025-04-01-purge-for-all/), [purge docs](https://developers.cloudflare.com/cache/how-to/purge-cache/)). Earlier docs here assumed tags and prefixes needed certain plans; that is no longer true. The purge job (`server/services/cloudflare.ts`) sends tags only. If the zone or token is missing, the purge is skipped. There is no fallback to another purge method.
 
 Rate limits still differ by plan. For tag, prefix, hostname and purge everything, the Free plan allows 5 requests a minute (bucket of 25) with up to 100 tags or prefixes per request; Pro allows 5 a second. A normal publish uses one or two requests, so Free is enough for a typical charity. The purge job batches tags and retries on a rate-limit reply.
 

@@ -31,9 +31,10 @@ adds an example page with a sample donation form (off by default).
 
 ## 4. Put Cloudflare in front
 
-Point `example.org` and `builder.example.org` at the server (a tunnel or proxied DNS). Cloudflare Access in
+Point `example.org` and `builder.example.org` at the server (a tunnel or proxied DNS). Then add the Cache Rule,
+purge token and WAF skip rule in [how-to/cloudflare.md](../how-to/cloudflare.md). Cloudflare Access in
 front of the builder host is optional ([ADR 0007](../decisions/0007-single-site-install.md)). The public site is static files
-from nginx; Cloudflare caches them ([08-hosting.md](../08-hosting.md)).
+from nginx; Cloudflare caches them only after that Cache Rule ([08-hosting.md](../08-hosting.md)).
 
 ## 5. Run the setup wizard and publish
 

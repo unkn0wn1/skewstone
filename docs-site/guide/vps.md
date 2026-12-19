@@ -59,7 +59,7 @@ Add `caddy-root.crt` to the trust store on the machine you browse from. `curl --
 
 ## Good to know
 
-- **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Set the Access values in `.env` and restart; see the hosting page.
+- **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Follow [Put Cloudflare in front](/guide/cloudflare). Set the Access values in `.env` and restart.
 - **Backups** go to `/srv/skewstone/backups` (Settings › Backups). Copying them off the server is up to you.
 - **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run `sudo ./deploy/quickstart.sh` again from that checkout. With an existing `.env` you can omit `--site`, `--builder` and `--email`. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.
 - **Logs:** `docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https logs -f builder`.
