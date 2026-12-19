@@ -1,0 +1,1 @@
+- **Scheduled publish.** A publisher can set a time for a page to go live or come offline, in the site time zone, from the page editor or from an agent. The page stays editable until then.

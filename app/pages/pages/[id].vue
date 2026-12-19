@@ -32,6 +32,7 @@ onBeforeUnmount(() => {
         <template #actions>
           <PreviewShareLinks v-if="actions && canShare" subject-type="page" :subject-id="editor.pageId" :title="editor.title" />
           <EditorPageActions v-if="actions" :page-id="editor.pageId" :title="editor.title" :affordances="actions" @changed="load()" />
+          <EditorPageSchedule v-if="actions" :page-id="editor.pageId" :affordances="actions" :revision="editor.revision" @changed="load()" />
         </template>
       </EditorWorkspace>
     </template>
