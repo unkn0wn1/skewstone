@@ -64,11 +64,12 @@ export async function photographDraft(html: string, width: number, scope: Previe
   let browser: PreviewBrowser | undefined
   try {
     browser = await launch()
-    const page = await browser.newPage({ viewport: { width, height: 720 }, deviceScaleFactor: 1 })
+    const page = await browser.newPage({ viewport: { width, height: CAPTURE_VIEWPORT_HEIGHT }, deviceScaleFactor: 1 })
     // Eager images would hold `load` open. Parse first, then wait a bounded time for the photos.
     await armPreviewRoutes(page, prepareCaptureHtml(html), scope)
     await page.goto(`${PREVIEW_CAMERA_ORIGIN}/`, { waitUntil: 'domcontentloaded', timeout: 15_000 })
     await page.evaluate(WAIT_FOR_PAINT)
+    await page.evaluate('window.scrollTo(0, 0)')
     return Buffer.from(await page.screenshot({ type: 'png', fullPage: true }))
   } catch (error) {
     if (error instanceof AppError) throw error
@@ -144,9 +145,12 @@ function answerMedia(pathname: string, scope: PreviewCameraScope): PreviewAnswer
 /** How long the camera waits for photos. A slow image does not fail the photograph. */
 export const CAPTURE_IMAGE_WAIT_MS = 4_000
 
+/** Viewport height used for layout. Heroes sized in vh stay at this height. */
+export const CAPTURE_VIEWPORT_HEIGHT = 720
+
 /**
  * Make every photo start loading. A `loading="lazy"` image can still be blank when the picture is taken,
- * because the camera does not scroll and the browser has not fetched it yet.
+ * because the browser has not fetched it yet.
  */
 export function prepareCaptureHtml(html: string): string {
   return html.replace(/<img\b([^>]*?)>/gi, (whole, attrs: string) => {
@@ -155,11 +159,66 @@ export function prepareCaptureHtml(html: string): string {
   })
 }
 
-/** Runs in the page. Force any remaining lazy photos, then decode them, and do not wait forever. */
+/**
+ * Force eager loading, wait until each photo has finished loading, then decode it.
+ * `decoding="async"` can leave a loaded photo blank in a full-page shot. Scroll through
+ * the page in viewport steps so off-screen photos paint, then return to the top.
+ * The viewport height stays at the opening size so vh heroes match a visitor's screen.
+ * The wait is bounded: a slow photo does not fail the photograph.
+ */
 export const WAIT_FOR_PAINT = `(() => {
-  const images = [...document.images]
-  for (const img of images) if (img.loading === 'lazy') img.loading = 'eager'
-  const ready = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => undefined) : undefined)))
-  const timeout = new Promise((resolve) => setTimeout(resolve, ${CAPTURE_IMAGE_WAIT_MS}))
-  return Promise.all([Promise.race([ready, timeout]), document.fonts.ready])
+  const budget = ${CAPTURE_IMAGE_WAIT_MS}
+  const deadline = Date.now() + budget
+  const left = () => Math.max(0, deadline - Date.now())
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+  const photos = () => [...document.images]
+  const forceEager = () => { for (const img of photos()) img.loading = 'eager' }
+  const loaded = (img) => img.complete
+  const waitForLoad = (img) => {
+    if (loaded(img)) return Promise.resolve()
+    return new Promise((resolve) => {
+      const done = () => { img.removeEventListener('load', done); img.removeEventListener('error', done); resolve() }
+      img.addEventListener('load', done)
+      img.addEventListener('error', done)
+    })
+  }
+  const decodePhoto = async (img) => {
+    if (!img.complete || img.naturalWidth === 0 || !img.decode) return img.complete
+    try {
+      await img.decode()
+      return true
+    } catch {
+      return false
+    }
+  }
+  const paintOffscreen = async () => {
+    const step = Math.max(1, window.innerHeight)
+    const pageHeight = () => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)
+    for (let y = 0; y < pageHeight() && left() > 0; y += step) {
+      window.scrollTo(0, y)
+      await frame()
+    }
+    window.scrollTo(0, 0)
+    await frame()
+  }
+  const ready = (async () => {
+    forceEager()
+    while (left() > 0) {
+      forceEager()
+      const imgs = photos()
+      const waiting = imgs.filter((img) => !loaded(img))
+      if (waiting.length) {
+        await Promise.race([Promise.all(waiting.map(waitForLoad)), pause(left())])
+        continue
+      }
+      const decoded = await Promise.all(imgs.map(decodePhoto))
+      if (decoded.every(Boolean) && photos().every(loaded)) break
+      await pause(Math.min(20, left()))
+    }
+    await paintOffscreen()
+  })()
+  const timeout = pause(budget)
+  const fonts = Promise.race([document.fonts.ready, timeout])
+  return Promise.race([Promise.all([ready, fonts]), timeout])
 })()`

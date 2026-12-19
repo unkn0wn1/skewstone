@@ -1,0 +1,1 @@
+- **Draft photographs.** A full-page picture waits until photos below the fold have loaded and decoded, and keeps the opening viewport so a full-height hero stays the size a visitor sees.
