@@ -1,7 +1,7 @@
 // Open the database and run migrations on start-up. Migrations ship as Nitro server assets.
 import { existsSync, mkdirSync } from 'node:fs'
 import { defineNitroPlugin, useStorage } from 'nitropack/runtime'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { MigrationFile } from '../db/migrate'
 import { demoMode } from '../services/demo-mode'
 import { setDemoMigrations } from '../services/demo-sandbox'
@@ -15,6 +15,14 @@ import { setMultisite } from '../services/multisite/state'
 import { SitePool } from '../services/site-pool'
 import { processRuntime, setDbHandle, setOnlySiteLookup } from '../utils/state'
 
+/** nginx bind-mounts these paths. Create them as the builder user so Docker does not create them as root. */
+function ensureV2Dirs(legacyPath: string, dataRoot: string): void {
+  if (legacyPath === ':memory:') return
+  mkdirSync(dirname(legacyPath), { recursive: true })
+  mkdirSync(join(dataRoot, 'sites'), { recursive: true })
+  mkdirSync(join(dataRoot, 'edge'), { recursive: true })
+}
+
 export default defineNitroPlugin(async () => {
   const storage = useStorage('assets:migrations')
   const keys = (await storage.getKeys()).filter((k) => k.endsWith('.sql'))
@@ -26,7 +34,8 @@ export default defineNitroPlugin(async () => {
     return
   }
   const legacyPath = process.env.SITEBUILDER_DB_PATH ?? '.data/sitebuilder.db'
-  if (legacyPath !== ':memory:') mkdirSync(dirname(legacyPath), { recursive: true })
+  const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(legacyPath)
+  ensureV2Dirs(legacyPath, dataRoot)
   // Every install has an install.db (ADR 0021): people's access lives there. SITEBUILDER_INSTALL_DB, or next to the
   // site file. It is opened first: the migration that drops the roles columns copies them into it (with backups).
   // The legacy file is not opened until the move has finished. A marker at the old path is not a database.
@@ -38,7 +47,6 @@ export default defineNitroPlugin(async () => {
     console.error(JSON.stringify({ level: 'error', msg: 'v2 move failed; not serving', error: err instanceof Error ? err.message : String(err) }))
     process.exit(1)
   }
-  const dataRoot = process.env.SITEBUILDER_SITES_DATA_ROOT ?? dirname(legacyPath)
   // A fresh install has no sitebuilder.db. Opening a missing path would create an empty one.
   const choice = legacyPath === ':memory:' ? null : databaseToOpen(install, legacyPath)
   if (legacyPath === ':memory:' || (choice && existsSync(choice.path) && isSqliteFile(choice.path))) {

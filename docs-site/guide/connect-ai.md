@@ -12,7 +12,7 @@ and allow the app. Developer tools and scripts can still send a bearer token.
 
 ## 1. Switch it on
 
-Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404.
+Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404. On a Docker Compose install, add that line to the install's `.env` and recreate the builder (`docker compose --env-file … -f deploy/docker-compose.yml up -d`). A plain `restart` does not reload `.env`.
 
 OAuth also needs `SITEBUILDER_ORIGIN`: the public `https` address of this builder, with no path. `http://localhost` and
 `http://127.0.0.1` work on a development machine. Until that address is set, bearer tokens still work and app
