@@ -33,11 +33,11 @@ const NOW = () => new Date('2026-12-02T10:00:00Z')
 const rows = (db: Database.Database, sql: string, ...args: unknown[]) => db.prepare(sql).all(...args) as Record<string, any>[]
 
 describe('phase 1: install.db from a single-site database', () => {
-  it('creates install.db with the tables the ADRs list (0021, backup_runs from 0028, agent_tokens from 0031, preview_link_sites, install_secrets from 0037)', () => {
+  it('creates install.db with the tables the ADRs list (0021, backup_runs from 0028, agent_tokens from 0031, preview_link_sites, install_secrets from 0037, oidc from 0011)', () => {
     const f = fixture()
     const db = install(f)
     const tables = rows(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '__migrations' ORDER BY name").map((r) => r.name)
-    expect(tables).toEqual(['agent_tokens', 'audit_events', 'auth_tokens', 'backup_runs', 'domains', 'identities', 'install_secrets', 'install_settings', 'memberships', 'oauth_cimd_cache', 'oauth_clients', 'oauth_credentials', 'oauth_transactions', 'preview_link_sites', 'schema_versions', 'sessions', 'sites', 'slug_tombstones', 'trusted_keys'])
+    expect(tables).toEqual(['agent_tokens', 'audit_events', 'auth_tokens', 'backup_runs', 'domains', 'identities', 'identity_links', 'install_secrets', 'install_settings', 'memberships', 'oauth_cimd_cache', 'oauth_clients', 'oauth_credentials', 'oauth_transactions', 'oidc_providers', 'oidc_transactions', 'preview_link_sites', 'schema_versions', 'sessions', 'sites', 'slug_tombstones', 'trusted_keys'])
   })
 
   it('copies every person into identities with the same id, a lowercase email and the password hash', () => {
