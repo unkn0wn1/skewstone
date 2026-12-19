@@ -1,5 +1,6 @@
 # Supported install: one builder container and one nginx container (ADR 0007), plus an optional Caddy container
 # for automatic HTTPS (`--profile https`). Quickest path: sudo ./deploy/quickstart.sh (see docs-site/guide/vps.md).
+# The builder image is pulled from GHCR. To build from this checkout, add deploy/docker-compose.build.yml.
 name: sitebuilder
 
 services:
@@ -17,12 +18,9 @@ services:
       - ${SITEBUILDER_DATA_DIR}:/data
 
   builder:
-    image: ${SITEBUILDER_IMAGE:-sitebuilder:local}
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-      args:
-        SITEBUILDER_BUILD_COMMIT: ${SITEBUILDER_BUILD_COMMIT:-}
+    # Pin matches package.json at release time. changelog:release rewrites the default.
+    image: ${SITEBUILDER_IMAGE:-ghcr.io/unkn0wn1/skewstone:0.3.1}
+    pull_policy: missing
     depends_on:
       prepare:
         condition: service_completed_successfully

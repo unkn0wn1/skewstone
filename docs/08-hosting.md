@@ -2,7 +2,7 @@
 
 Draft. Skewstone runs on a Linux host you control. The public walkthrough is [docs-site/guide/hosting.md](../docs-site/guide/hosting.md). The quickstart is [docs-site/guide/vps.md](../docs-site/guide/vps.md).
 
-An install needs Docker (the supported path), one directory for the database, media, published files, backups and `.env`, and two hostnames: the public site (`PUBLIC_HOST`) and the builder (`BUILDER_HOST`). Node 22 runs `deploy/install.sh` and local development. Node with systemd and no Docker is not supported (`deploy/systemd.md`). A VPS or a home server is just a Linux host.
+An install needs Docker (the supported path), one directory for the database, media, published files, backups and `.env`, and two hostnames: the public site (`PUBLIC_HOST`) and the builder (`BUILDER_HOST`). Compose pulls `ghcr.io/unkn0wn1/skewstone:<version>`. Leave about 1 GB of RAM for the server; building from source needs about 3 GB, or swap. Node 24 runs `deploy/install.sh` and local development. Node with systemd and no Docker is not supported (`deploy/systemd.md`). A VPS or a home server is just a Linux host.
 
 Compose with the bundled Caddy is `deploy/quickstart.sh`. `--tls internal` makes Caddy sign certificates for a name that is not public. Your own nginx, Caddy or Traefik in front of the shipped nginx must send `X-Forwarded-Proto` and `X-Forwarded-For`, allow 500 MB bodies, and forward `Upgrade` on the builder hostname. See `deploy/nginx.conf.template` and `deploy/proxy-real-ip.conf`.
 

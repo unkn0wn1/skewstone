@@ -1,0 +1,238 @@
+# Publish the builder image to GHCR when a release tag is pushed.
+# Image tags drop the leading v, matching package.json (v0.3.1 → 0.3.1).
+# workflow_dispatch is a dry run: both architectures build and nothing is pushed.
+# Pull requests never run this workflow.
+name: Publish image
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build linux/amd64 and linux/arm64 without pushing
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/unkn0wn1/skewstone
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      latest: ${{ steps.meta.outputs.latest }}
+      revision: ${{ steps.meta.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Refuse a dispatch that would push
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run != true
+        run: |
+          echo "workflow_dispatch only dry-runs. Push a vX.Y.Z tag to publish." >&2
+          exit 1
+      - name: Resolve version
+        id: meta
+        run: |
+          set -euo pipefail
+          pkg=$(node -p "require('./package.json').version")
+          revision=$(git rev-parse HEAD)
+          if [ "${{ github.event_name }}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+            version="${tag#v}"
+            if [ "$pkg" != "$version" ]; then
+              echo "package.json version $pkg does not match tag $tag" >&2
+              exit 1
+            fi
+            latest=false
+            case "$version" in
+              *-*) latest=false ;;
+              *) latest=true ;;
+            esac
+          else
+            version="$pkg"
+            latest=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "Publishing version $version (latest=$latest) at $revision"
+
+  dry-run:
+    name: dry-run ${{ matrix.arch }}
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: skewstone:dry-run-${{ matrix.arch }}
+          build-args: |
+            SITEBUILDER_BUILD_COMMIT=${{ needs.prepare.outputs.revision }}
+          labels: |
+            org.opencontainers.image.title=Skewstone
+            org.opencontainers.image.description=AI-assisted site builder
+            org.opencontainers.image.source=https://github.com/unkn0wn1/skewstone
+            org.opencontainers.image.url=https://github.com/unkn0wn1/skewstone
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=skewstone-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=skewstone-${{ matrix.arch }}
+      - name: Confirm the image loaded
+        run: docker image inspect skewstone:dry-run-${{ matrix.arch }} --format '{{.Os}}/{{.Architecture}} {{.Id}}'
+
+  publish:
+    name: publish ${{ matrix.arch }}
+    needs: prepare
+    if: github.event_name == 'push'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            SITEBUILDER_BUILD_COMMIT=${{ needs.prepare.outputs.revision }}
+          labels: |
+            org.opencontainers.image.title=Skewstone
+            org.opencontainers.image.description=AI-assisted site builder
+            org.opencontainers.image.source=https://github.com/unkn0wn1/skewstone
+            org.opencontainers.image.url=https://github.com/unkn0wn1/skewstone
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
+            org.opencontainers.image.licenses=MIT
+          cache-from: type=gha,scope=skewstone-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=skewstone-${{ matrix.arch }}
+          provenance: mode=max
+          sbom: true
+      - name: Export digest
+        run: |
+          set -euo pipefail
+          digest="${{ steps.build.outputs.digest }}"
+          echo "${digest#sha256:}" > "${{ runner.temp }}/digest-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digest-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: merge, sign and attest
+    needs: [prepare, publish]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+      - name: Create multi-arch manifest
+        id: merge
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          LATEST: ${{ needs.prepare.outputs.latest }}
+        run: |
+          set -euo pipefail
+          tags=(-t "${IMAGE}:${VERSION}")
+          if [ "$LATEST" = "true" ]; then
+            tags+=(-t "${IMAGE}:latest")
+          fi
+          refs=()
+          for file in *; do
+            digest=$(tr -d '[:space:]' < "$file")
+            case "$digest" in
+              *[!0-9a-f]* | '') echo "bad digest in $file: $digest" >&2; exit 1 ;;
+            esac
+            refs+=("${IMAGE}@sha256:${digest}")
+          done
+          if [ "${#refs[@]}" -ne 2 ]; then
+            echo "expected two platform digests, got ${#refs[@]}" >&2
+            ls -la
+            exit 1
+          fi
+          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+          merged=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}')
+          echo "digest=$merged" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the manifest with keyless cosign
+        env:
+          DIGEST: ${{ steps.merge.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true

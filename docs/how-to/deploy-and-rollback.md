@@ -7,7 +7,13 @@
 
 1. **Back up first.** Copy the SQLite database with its WAL files, or start an on-demand backup
    (`POST /api/v1/backups`). The secret key is not in backups; it must already be safe.
-2. **Build the image from a known revision**, tagged with the commit so you can go back:
+2. **Take the image for that revision.** A release tag publishes `ghcr.io/unkn0wn1/skewstone:<version>`:
+
+   ```bash
+   docker pull ghcr.io/unkn0wn1/skewstone:<version>
+   ```
+
+   To pin a commit that is not a release, build it and tag it with the commit so you can go back:
 
    ```bash
    git archive --format=tar.gz -o /tmp/src.tgz <sha>

@@ -41,6 +41,14 @@ npm run dev
 
 The builder is at [http://localhost:3000](http://localhost:3000). Another port: `PORT=3437 npm run dev`.
 
+Self-host installs pull `ghcr.io/unkn0wn1/skewstone:<version>`. To run Compose from a checkout, build locally (about 3 GB of RAM, or swap):
+
+```bash
+SITEBUILDER_IMAGE=sitebuilder:local docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.build.yml up -d --build
+```
+
+`deploy/quickstart.sh --build` does the same for a VPS-style install.
+
 Useful checks while you work:
 
 ```bash

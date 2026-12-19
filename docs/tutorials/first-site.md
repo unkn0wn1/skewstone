@@ -13,11 +13,11 @@ This creates the data, media and site folders and writes `/srv/sitebuilder/.env`
 copy of the key somewhere safe; it is not in backups). Fill in the builder origin, the public and builder
 hostnames, and, if you use Access, its audience in `.env`. Details: [16-operations.md, Install](../16-operations.md#install).
 
-## 2. Build and start
+## 2. Pull and start
 
-Run the `docker compose` command the install script printed. It builds the image from your checkout
-(`deploy/Dockerfile`) and starts two containers: `builder` and `nginx`. `GET /api/v1/health` on the builder host
-should answer.
+Run the `docker compose` commands the install script printed. They pull `ghcr.io/unkn0wn1/skewstone:<version>`
+and start two containers: `builder` and `nginx`. `GET /api/v1/health` on the builder host should answer. To build
+from the checkout instead, add `-f deploy/docker-compose.build.yml` and `--build`.
 
 ## 3. Make the first admin
 

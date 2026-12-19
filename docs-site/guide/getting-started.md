@@ -6,7 +6,7 @@ title: Get started
 
 Skewstone is an AI-first CMS. The AI can do everything a user can do, authorized only by that user's role. Connect ChatGPT, Claude or Grok over MCP and ask for the page you need. It builds from your page types, blocks and brand through the same validation and publish path as the UI. The site goes live as static HTML. The in-app assistant and the editor work on the same drafts.
 
-You need Node 24. Node 22.22.3 or newer also runs the app.
+You need Node 24. Node 22.22.3 or newer also runs the app. A server install does not need Node: [Deploy on a VPS](/guide/vps) pulls the published Docker image.
 
 ```bash
 npm install
