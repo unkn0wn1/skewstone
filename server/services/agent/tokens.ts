@@ -33,14 +33,9 @@ export { TOKEN_DEFAULT_EXPIRY_DAYS } from './token-expiry'
 
 export const TOKEN_PREFIX = 'sbt_'
 
-export interface RateLimits {
-  readPerMinute: number
-  writePerMinute: number
-  publishPerHour: number
-  publishPerDay: number
-}
+import { DEFAULT_LIMITS, type RateLimits } from './token-limits'
 
-export const DEFAULT_LIMITS: RateLimits = { readPerMinute: 120, writePerMinute: 30, publishPerHour: 10, publishPerDay: 30 }
+export { DEFAULT_LIMITS, type RateLimits }
 
 export const limitsSchema = z
   .object({

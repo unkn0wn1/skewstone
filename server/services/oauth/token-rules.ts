@@ -1,9 +1,8 @@
 import { normaliseRules, type AgentRule } from '../../../shared/agent/rules'
+import { DEFAULT_LIMITS } from '../agent/token-limits'
 import type { AgentTokenRow } from '../agent/token-store'
 import { AppError, forbidden } from '../errors'
 import { connectionExpiry } from './connection'
-
-const DEFAULT_LIMITS = { readPerMinute: 120, writePerMinute: 30, publishPerHour: 10, publishPerDay: 30 }
 
 export const APP_CONNECTION_MINT = 'An app connection cannot make or rotate tokens. Make one in Settings, Agents.'
 export const APP_CONNECTION_WIDEN = 'An app connection cannot widen, extend or resume another token. Pause or narrow it, or change it in Settings, Agents.'

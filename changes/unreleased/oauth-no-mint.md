@@ -1,1 +1,2 @@
 - **App connections cannot mint tokens.** An AI app connected with OAuth cannot make or rotate a bearer token, so Disconnect takes the app's access away. Ordinary bearer tokens can still mint. An app connection may pause or narrow another token, and cannot widen, extend or resume one.
+- **Pausing a token keeps its access.** Pausing or resuming a token with `update_token` used to reset it to full access and drop its deny rules. Now a change writes only the fields you send. Check any read-only token, or token with deny rules, that was paused before this release.
