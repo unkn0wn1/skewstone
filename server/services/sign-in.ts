@@ -40,32 +40,41 @@ export function findPerson(ctx: ServiceCtx, email: string, password: string): Si
   return user ? { id: user.id, name: user.name, email: user.email } : null
 }
 
-export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPerson) {
+export interface SessionOpened {
+  token: string
+  expiresAt: string
+  user: { id: string; name: string; email: string; role: string; isOperator: boolean }
+}
+
+/** Create the install session, last-sign-in time and audit row. Does not set the cookie. */
+export function beginSession(ctx: ServiceCtx, person: SignedInPerson, detail: Record<string, unknown> = {}): SessionOpened {
   const ms = useMultisite()
   const install = ms?.install ?? maybeInstallOf(ctx)
+  const detailJson = JSON.stringify(detail)
   if (ms && install) {
-    // One login for the install: a person with a role on any site gets in. Their role on this site, if any, is in the reply.
-    // The password was right, so say what is wrong rather than answering as if it were not.
-    // A person with no site yet is signed in all the same (their global identity); /auth/me tells them they have no sites yet.
     const actor = principalOnSite(install, person.id, ctx.siteId)
     install.prepare('UPDATE identities SET last_login_at = ? WHERE id = ?').run(ctx.now().toISOString(), person.id)
     const { token, expiresAt } = createSession(ctx, person.id)
-    setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
-    install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action) VALUES (?, ?, ?, 'auth.login')`).run(ctx.now().toISOString(), person.id, ctx.siteId)
-    // The site's own audit log is what Settings shows. A person with no role on this site is recorded only on the install.
-    if (actor) audit(ctx, actor, 'auth.login')
-    return { user: { id: person.id, name: person.name, email: person.email, role: actor?.role ?? 'none', isOperator: actor?.isOperator ?? false } }
+    install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action, detail) VALUES (?, ?, ?, 'auth.login', ?)`).run(ctx.now().toISOString(), person.id, ctx.siteId, detailJson)
+    if (actor) audit(ctx, actor, 'auth.login', undefined, Object.keys(detail).length ? detail : undefined)
+    return { token, expiresAt, user: { id: person.id, name: person.name, email: person.email, role: actor?.role ?? 'none', isOperator: actor?.isOperator ?? false } }
   }
   if (install) {
     const row = install.prepare('SELECT status FROM identities WHERE id = ?').get(person.id) as { status: string } | undefined
     if (!row || row.status !== 'active') throw new AppError('unauthenticated', "That email and password don't match.")
     install.prepare('UPDATE identities SET last_login_at = ? WHERE id = ?').run(iso(ctx), person.id)
+    install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action, detail) VALUES (?, ?, ?, 'auth.login', ?)`).run(iso(ctx), person.id, ctx.siteId, detailJson)
   }
   const user = ctx.db.select({ status: users.status }).from(users).where(eq(users.id, person.id)).get()
   if (!install && (!user || user.status !== 'active')) throw new AppError('unauthenticated', "That email and password don't match.")
   const { token, expiresAt } = createSession(ctx, person.id)
-  setCookie(event, SESSION_COOKIE, token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(expiresAt) })
   const access = accessOf(ctx, person.id) ?? { role: 'none' as const, isOperator: false }
-  audit(ctx, { id: person.id, ...access }, 'auth.login')
-  return { user: { id: person.id, name: person.name, email: person.email, ...access } }
+  audit(ctx, { id: person.id, ...access }, 'auth.login', undefined, Object.keys(detail).length ? detail : undefined)
+  return { token, expiresAt, user: { id: person.id, name: person.name, email: person.email, ...access } }
+}
+
+export function openSession(event: H3Event, ctx: ServiceCtx, person: SignedInPerson) {
+  const opened = beginSession(ctx, person)
+  setCookie(event, SESSION_COOKIE, opened.token, { httpOnly: true, secure: secureCookies(), sameSite: 'strict', path: '/', expires: new Date(opened.expiresAt) })
+  return { user: opened.user }
 }

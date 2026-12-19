@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { DEMO_EMAIL, DEMO_PASSWORD } from '#shared/demo'
+import { oidcErrorMessage } from '../composables/useOidcLogin'
 import { ApiError } from '../utils/api'
 import { safeNext } from '../utils/safe-next'
 
 definePageMeta({ layout: 'default' })
 
 const { user, login, loginTotp, homePath } = useSession()
+const { providers, load: loadOidc, startHref } = useOidcLogin()
 const email = ref('')
 const password = ref('')
 const code = ref('')
@@ -14,6 +16,7 @@ const step = ref<'password' | 'code'>('password')
 const error = ref('')
 const busy = ref(false)
 const route = useRoute()
+const oidcError = computed(() => oidcErrorMessage(route.query.oidc))
 const demo = ref(false)
 const { load: loadDemo } = useDemoStatus()
 const config = useRuntimeConfig()
@@ -79,6 +82,8 @@ onMounted(async () => {
   } catch {
     demo.value = false
   }
+  if (!demo.value) await loadOidc()
+  if (oidcError.value) error.value = oidcError.value
   if (user.value) await navigateTo(safeNext(route.query.next) ?? homePath())
 })
 
@@ -137,6 +142,10 @@ async function submit() {
           <p v-if="demo" class="m-0 mt-3 text-sm text-gray-600 dark:text-gray-400">Public demo login: <span class="font-medium text-gray-900 dark:text-white">{{ email }}</span> / <span class="font-medium text-gray-900 dark:text-white">skewstone-demo</span>. This password is published on purpose. Each visitor has their own copy, and the demo resets.</p>
         </div>
         <BuilderThemeToggle />
+      </div>
+      <div v-if="step === 'password' && providers.length" class="mb-4 flex flex-col gap-2">
+        <a v-for="provider in providers" :key="provider.id" :href="startHref(provider.id, safeNext(route.query.next))" class="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700" :data-testid="`oidc-login-${provider.id}`">Sign in with {{ provider.displayName }}</a>
+        <p class="m-0 text-center text-sm text-gray-500 dark:text-gray-400">or use your password</p>
       </div>
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <FwbInput v-if="step === 'password'" v-model="email" type="email" autocomplete="username" label="Email" required />

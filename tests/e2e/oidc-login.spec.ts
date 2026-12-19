@@ -1,0 +1,62 @@
+// The login page shows a company sign-in button when an operator has enabled a provider.
+import { createServer } from 'node:http'
+import { expect, test } from 'playwright/test'
+
+const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.org'
+const password = process.env.SEED_ADMIN_PASSWORD ?? 'sb-demo-pass-17'
+
+test('login page shows a provider button when one is enabled', async ({ page }) => {
+  const issuer = await new Promise<{ origin: string; close: () => Promise<void> }>((resolve, reject) => {
+    const server = createServer((req, res) => {
+      const host = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+      if (req.url?.includes('/.well-known/openid-configuration')) {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({
+          issuer: host,
+          authorization_endpoint: `${host}/authorize`,
+          token_endpoint: `${host}/token`,
+          jwks_uri: `${host}/jwks`,
+        }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const port = (server.address() as { port: number }).port
+      resolve({
+        origin: `http://127.0.0.1:${port}`,
+        close: () => new Promise((done, fail) => server.close((err) => err ? fail(err) : done())),
+      })
+    })
+    server.on('error', reject)
+  })
+
+  try {
+    await page.goto('/login')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
+
+    const origin = process.env.BASE_URL ?? 'http://127.0.0.1:3010'
+    const created = await page.request.post(`${origin}/api/v1/install/oidc`, {
+      headers: { origin },
+      data: {
+        display_name: 'Company',
+        issuer: issuer.origin,
+        client_id: 'skewstone',
+        client_secret: 'e2e-secret',
+        allowed_domains: ['example.org'],
+        reason: 'The owner asked to add company sign-in.',
+      },
+    })
+    expect(created.ok(), await created.text()).toBeTruthy()
+
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByRole('link', { name: 'Sign in with Company' })).toBeVisible({ timeout: 10_000 })
+  } finally {
+    await issuer.close()
+  }
+})

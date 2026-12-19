@@ -87,6 +87,9 @@ describe('short addresses', () => {
     expect(resolveShortAddress(facts('/api/v1/pages'))).toMatchObject({ kind: 'refuse', status: 401 })
 
     expect(resolveShortAddress(facts('/api/v1/auth/login')).kind).toBe('none')
+    expect(resolveShortAddress(facts('/api/v1/auth/oidc/callback')).kind).toBe('none')
+    expect(resolveShortAddress(facts('/api/v1/auth/oidc/start')).kind).toBe('none')
+    expect(resolveShortAddress(facts('/api/v1/auth/oidc/providers')).kind).toBe('none')
   })
 
   it('a session opens the last site, and a token for one site wins over that session', () => {

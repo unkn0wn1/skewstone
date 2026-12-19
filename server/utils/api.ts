@@ -72,6 +72,9 @@ export const paging = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 })
 
+export { clientIp } from './client-ip'
+export { hit } from './rate-limit'
+
 export const SESSION_COOKIE = 'sb_session'
 
 export function secureCookies(): boolean {

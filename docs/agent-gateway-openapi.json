@@ -18772,7 +18772,7 @@
       "post": {
         "operationId": "create_oidc_provider",
         "summary": "Operator only: add a company sign-in provider.",
-        "description": "Operator only: add a company sign-in provider. Runs discovery, stores the write-only secret, requires an allowed domain. A pinned token cannot.\nUse when: An operator asked to add Google, Entra, Okta or another issuer.\nNot when: Changing a saved provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. Saved at once. Nobody can sign in with it until the login button ships.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The saved provider, with `clientSecretSet`.\nExample: {\"display_name\":\"Company\",\"issuer\":\"https://login.example.org/realms/staff\",\"client_id\":\"skewstone\",\"client_secret\":\"secret\",\"allowed_domains\":[\"example.org\"],\"reason\":\"The owner asked to add company sign-in.\"}",
+        "description": "Operator only: add a company sign-in provider. Runs discovery, stores the write-only secret, requires an allowed domain. A pinned token cannot.\nUse when: An operator asked to add Google, Entra, Okta or another issuer.\nNot when: Changing a saved provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. Saved at once. An enabled provider shows a login button.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The saved provider, with `clientSecretSet`.\nExample: {\"display_name\":\"Company\",\"issuer\":\"https://login.example.org/realms/staff\",\"client_id\":\"skewstone\",\"client_secret\":\"secret\",\"allowed_domains\":[\"example.org\"],\"reason\":\"The owner asked to add company sign-in.\"}",
         "tags": [
           "Manage the site"
         ],

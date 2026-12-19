@@ -176,6 +176,37 @@ describe('oidc providers', () => {
     expect(tested.requireHd).toBe(true)
   })
 
+  it('stores the GUID issuer when Entra discovery rewrites a domain-named tenant', async () => {
+    const s = setup()
+    const operator = operatorOf(s)
+    const typed = 'https://login.microsoftonline.com/contoso.example.org/v2.0'
+    const guid = 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0'
+    setOidcDiscoveryDeps({
+      resolve: async () => ['1.2.3.4'],
+      fetch: async (url) => {
+        const href = String(url)
+        if (href.includes('/.well-known/openid-configuration')) {
+          return new Response(JSON.stringify({
+            issuer: guid,
+            authorization_endpoint: `${guid}/authorize`,
+            token_endpoint: `${guid}/token`,
+            jwks_uri: `${guid}/jwks`,
+          }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response('missing', { status: 404 })
+      },
+    })
+    const created = await invoke(s.ctx, guiPrincipal(operator), 'create_oidc_provider', { ...CREATE, issuer: typed }) as { issuer: string; entraTenant: string | null }
+    expect(created.issuer).toBe(guid)
+    expect(created.entraTenant).toBe('11111111-1111-1111-1111-111111111111')
+  })
+
+  it('refuses trust-email on a provider that is not single-tenant Entra', async () => {
+    const s = setup()
+    const operator = operatorOf(s)
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'create_oidc_provider', { ...CREATE, trust_email: true }))).toBe('validation_failed')
+  })
+
   it('refuses an empty allowed-domain list', async () => {
     const s = setup()
     const operator = operatorOf(s)
