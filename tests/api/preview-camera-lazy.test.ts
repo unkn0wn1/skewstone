@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { photographDraft, type PreviewCameraScope } from '../../server/services/preview-camera'
+import { CAPTURE_VIEWPORT_HEIGHT, photographDraft, type PreviewCameraScope } from '../../server/services/preview-camera'
 
 const PREFIX = '/api/v1/preview/media/'
 const PHOTOS = [
@@ -34,13 +34,20 @@ function mediaDir(): string {
   return root
 }
 
-function pageHtml(): string {
-  const pics = PHOTOS.map((photo) => {
+function pictures(): string {
+  return PHOTOS.map((photo) => {
     const avif = [320, 640, 960, 1280].map((w) => `${PREFIX}${photo.id}-${w}.avif ${w}w`).join(', ')
     const webp = [320, 640, 960, 1280].map((w) => `${PREFIX}${photo.id}-${w}.webp ${w}w`).join(', ')
     return `<picture><source type="image/avif" srcset="${avif}" sizes="30vw"><source type="image/webp" srcset="${webp}" sizes="30vw"><img src="${PREFIX}${photo.id}-1280.webp" alt="" width="800" height="800" loading="lazy" decoding="async" style="display:inline-block;width:30vw;height:auto"></picture>`
   }).join('')
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body><div style="height:2400px;background:#ddd"></div>${pics}</body></html>`
+}
+
+function pageHtml(): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body><div style="height:2400px;background:#ddd"></div>${pictures()}</body></html>`
+}
+
+function heroHtml(): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}.hero.hero-full{min-height:100vh;min-height:100svh;background:#282828}</style></head><body><section class="hero hero-full"></section>${pictures()}</body></html>`
 }
 
 function countColor(data: Buffer, channels: number, color: { r: number; g: number; b: number }): number {
@@ -49,6 +56,26 @@ function countColor(data: Buffer, channels: number, color: { r: number; g: numbe
     if (Math.abs(data[i]! - color.r) < 40 && Math.abs(data[i + 1]! - color.g) < 40 && Math.abs(data[i + 2]! - color.b) < 40) n++
   }
   return n
+}
+
+function heroRows(data: Buffer, width: number, height: number, channels: number): number {
+  let rows = 0
+  for (let y = 0; y < height; y++) {
+    const i = (y * width + Math.floor(width / 2)) * channels
+    if (Math.abs(data[i]! - 40) < 20 && Math.abs(data[i + 1]! - 40) < 20 && Math.abs(data[i + 2]! - 40) < 20) rows++
+    else if (rows > 0) break
+  }
+  return rows
+}
+
+async function writePhotos(dir: string) {
+  for (const photo of PHOTOS) {
+    for (const w of [320, 640, 960, 1280]) {
+      const bytes = await sharp({ create: { width: w, height: w, channels: 3, background: photo.color } }).webp().toBuffer()
+      writeFileSync(join(dir, 'renditions', `${photo.id}-${w}.webp`), bytes)
+      writeFileSync(join(dir, 'renditions', `${photo.id}-${w}.avif`), await sharp(bytes).avif().toBuffer())
+    }
+  }
 }
 
 beforeAll(async () => {
@@ -61,17 +88,26 @@ beforeAll(async () => {
 describe('preview camera lazy photos', () => {
   it('paints lazy decoding=async photos that sit below the fold', async () => {
     const dir = mediaDir()
-    for (const photo of PHOTOS) {
-      for (const w of [320, 640, 960, 1280]) {
-        const bytes = await sharp({ create: { width: w, height: w, channels: 3, background: photo.color } }).webp().toBuffer()
-        writeFileSync(join(dir, 'renditions', `${photo.id}-${w}.webp`), bytes)
-        writeFileSync(join(dir, 'renditions', `${photo.id}-${w}.avif`), await sharp(bytes).avif().toBuffer())
-      }
-    }
+    await writePhotos(dir)
     const scope: PreviewCameraScope = { mediaDir: dir, mediaPrefix: PREFIX }
     const png = await photographDraft(pageHtml(), 1280, scope, () => chromium.launch({ headless: true }))
     const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
     expect(info.height).toBeGreaterThan(2400)
+    for (const photo of PHOTOS) {
+      expect(countColor(data, info.channels, photo.color), photo.id).toBeGreaterThan(5_000)
+    }
+  }, 60_000)
+
+  it('keeps a full-height hero at the opening viewport and still paints photos below it', async () => {
+    const dir = mediaDir()
+    await writePhotos(dir)
+    const scope: PreviewCameraScope = { mediaDir: dir, mediaPrefix: PREFIX }
+    const png = await photographDraft(heroHtml(), 1280, scope, () => chromium.launch({ headless: true }))
+    const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    const hero = heroRows(data, info.width, info.height, info.channels)
+    expect(hero).toBeGreaterThan(CAPTURE_VIEWPORT_HEIGHT - 40)
+    expect(hero).toBeLessThan(CAPTURE_VIEWPORT_HEIGHT + 40)
+    expect(info.height).toBeGreaterThan(hero + 400)
     for (const photo of PHOTOS) {
       expect(countColor(data, info.channels, photo.color), photo.id).toBeGreaterThan(5_000)
     }

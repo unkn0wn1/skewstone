@@ -5,7 +5,7 @@ Slug: `preview-fidelity`. Size M. Dev-server port if needed: 3105.
 ## Problem (found while building a real site through MCP on 18 Dec)
 
 1. **Brand drafts can't be previewed.** Done. A page draft preview uses the draft brand, and any draft header, footer, banner or menu, when those differ from the published versions. `preview_screenshot` says so in `note`.
-2. **Lazy images drawn blank.** Done. The capture page rewrites `loading="lazy"` to `loading="eager"`, grows the viewport to the full page, then waits up to 4 seconds for each photo to finish loading and for `img.decode()`, and for fonts. `decoding="async"` photos below the fold can be loaded and still paint blank until they are decoded. A slow image does not fail the photograph.
+2. **Lazy images drawn blank.** Done. The capture page rewrites `loading="lazy"` to `loading="eager"`, keeps the opening viewport so vh heroes match a visitor's screen, then waits up to 4 seconds for each photo to finish loading and for `img.decode()`, and for fonts. It scrolls through the page and returns to the top before the picture. `decoding="async"` photos below the fold can be loaded and still paint blank until they are decoded. A slow image does not fail the photograph.
 3. **Plugin scripts stripped in previews.** Done, kept off. See the decision below. The section shows "This widget runs once the page is published."
 
 ## Decision the plan left open

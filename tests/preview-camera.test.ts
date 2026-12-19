@@ -126,10 +126,11 @@ describe('preview camera requests', () => {
   it('serves the prepared page and waits a bounded time for photos', async () => {
     let fulfilled = ''
     const evaluated: string[] = []
-    let viewport: { width: number; height: number } | undefined
+    let opening: { width: number; height: number } | undefined
     const html = '<html><body><img src="/a.webp" alt="A dog" loading="lazy"></body></html>'
     await photographDraft(html, 800, scope(siteDir('eager')), async () => ({
-      async newPage() {
+      async newPage(opts: { viewport: { width: number; height: number } }) {
+        opening = opts.viewport
         return {
           async route(_pattern: string, handler: (route: { request(): { url(): string }; abort(): Promise<void>; fulfill(opts: { body: string | Buffer }): Promise<void> }) => Promise<void>) {
             await handler({
@@ -143,10 +144,6 @@ describe('preview camera requests', () => {
           async goto() {},
           async evaluate(fn: unknown) {
             evaluated.push(String(fn))
-            return String(fn).includes('scrollHeight') ? 2400 : undefined
-          },
-          async setViewportSize(size: { width: number; height: number }) {
-            viewport = size
           },
           async screenshot() {
             return new Uint8Array([137, 80, 78, 71])
@@ -157,13 +154,15 @@ describe('preview camera requests', () => {
     }))
     expect(fulfilled).toContain('loading="eager"')
     expect(fulfilled).not.toContain('loading="lazy"')
-    expect(viewport).toEqual({ width: 800, height: 2400 })
+    expect(opening).toEqual({ width: 800, height: 720 })
     const wait = evaluated.find((fn) => fn.includes(String(CAPTURE_IMAGE_WAIT_MS)))
     expect(wait).toBeTruthy()
     expect(wait).toContain("img.loading = 'eager'")
     expect(wait).toContain('img.decode()')
     expect(wait).toContain('naturalWidth')
     expect(wait).toContain('document.fonts.ready')
+    expect(wait).toContain('window.scrollTo')
+    expect(evaluated.at(-1)).toBe('window.scrollTo(0, 0)')
   })
 
   it('maps a browser that will not launch to invalid_state', async () => {
