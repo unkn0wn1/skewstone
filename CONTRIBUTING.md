@@ -1,75 +1,107 @@
 # Contributing
 
-Skewstone is MIT licensed. Inbound equals outbound: contributions are MIT as well. See [LICENSE](LICENSE) and the [code of conduct](CODE_OF_CONDUCT.md).
+Skewstone is MIT licensed. Contributions are MIT as well. See [LICENSE](LICENSE) and the [code of conduct](CODE_OF_CONDUCT.md).
 
 The repository is `unkn0wn1/skewstone`. The npm package name and some environment variables still say `sitebuilder`.
 
-CI runs lint, typecheck, unit tests, API tests and the e2e suite on every pull request, and `main` only takes changes that pass. Releases are described in [docs/releasing.md](docs/releasing.md). Issues labelled `good first issue` are a good place to start. The layer rules are [ADR 0052](docs/decisions/0052-code-layers.md) and [AGENTS.md](AGENTS.md).
+Start here. Issues labelled `good first issue` are a good place to begin.
+
+## Small changes
+
+A typo, a broken docs link, or a one-file bug fix:
+
+1. Make the change.
+2. If behaviour changes, add or adjust a test.
+3. If users, operators or plugin authors would notice, add a changelog note (below).
+4. Open a pull request and wait for CI.
+
+No ADR. No plan. Docs-only fixes skip the test and the changelog note.
+
+## When you need an ADR or a plan
+
+Write an ADR in `docs/decisions/`, or a short plan in `docs/plans/`, before the code when the change:
+
+- adds or changes a data model (tables, migrations, stored JSON)
+- changes who may do what (roles, permissions, tokens)
+- adds a public surface (HTTP route, MCP tool, plugin API, CLI flag)
+
+If you are unsure, open an issue and ask. Do not quietly contradict an accepted ADR.
 
 ## Setup
 
-Needs Node 22 or newer.
+CI uses Node 24 ([`.nvmrc`](.nvmrc)). Node 22.22.3 or a later 22.x also runs the app.
 
 ```bash
-npm install
-npm run seed       # first site under .data/sites/<id>/, with an admin and a draft home page. No sitebuilder.db.
-npm run dev        # http://localhost:3000
+npm ci
+SEED_ADMIN_PASSWORD='choose-a-local-password' npm run seed
+npm run dev
 ```
 
-`npm run seed` prints a one-off admin password unless you set `SEED_ADMIN_PASSWORD` (and optionally `SEED_ADMIN_EMAIL`). Change it after signing in.
+`npm ci` installs from the lockfile and turns on the git hooks. `npm run seed` creates the first site under `.data/sites/<id>/`, with admin `admin@example.org`. If you omit `SEED_ADMIN_PASSWORD`, seed prints a one-off password. Change it after you sign in.
 
-## Gates
+The builder is at [http://localhost:3000](http://localhost:3000). Another port: `PORT=3437 npm run dev`.
 
-Run these before a pull request:
+Useful checks while you work:
 
 ```bash
-npm run lint
+npm test              # unit tests
 npm run typecheck
-npm test
-npm run test:api
-SITEBUILDER_AGENT_GATEWAY=1 npx playwright test
-npm --prefix docs-site run build
+npm run lint
+npm run test:api      # builds, then HTTP tests
 ```
 
-Git hooks run the same lint, typecheck and unit tests. pre-commit lints the staged files. pre-push runs `npm run typecheck` and `npm test`. Do not pass `--no-verify`. Fix the code. `eslint-suppressions.json` may only shrink.
+## Code layers
 
-`npm install` sets `core.hooksPath` to `.husky/_`. That runner is committed, so `git worktree add` runs the same hooks with no extra command. A fresh clone runs nothing until `npm install`. A push that only deletes branches skips the pre-push suite. Any other push runs it.
+Most of the tree is still being moved onto these layers. New code follows them. Match the file you are editing.
 
-`npm test` includes `tests/sections-golden.test.ts`. Those fixtures must stay byte-identical. Do not regenerate them to hide a renderer change. A new block sets `tier: 'core'`. `starter` is only for a block whose sample belongs on the all-blocks golden.
+In plain words:
 
-Playwright does not start a server. Build, then start a seeded one on `http://127.0.0.1:3010` (the default `baseURL`) with the script CI uses, and point the suite at its site folder:
+- A page or component only displays. Data and actions go through a composable in `app/composables/`.
+- The composable calls `api()`. The page does not call `api()`, `$fetch`, `useFetch` or `fetch`.
+- An HTTP handler reads the session and calls `invoke()`. Many routes now go through the generated door in `server/api/v1/[...].ts`.
+- `invoke()` is the only front door. An operation lives in one file under `server/services/ops/` and does not check roles.
+- Only `server/services/policy/` may call `can()` or read `isOperator`.
+- Only `server/repos/` and `server/db/` talk to SQLite.
+- Shared code in `shared/` imports nothing from `server/` or `app/`.
 
-```bash
-npm run build
-scripts/e2e-server.sh .data/e2e &
-SITEBUILDER_SITE_ROOT=$PWD/.data/e2e/site SITEBUILDER_AGENT_GATEWAY=1 npx playwright test
+The short rules for agents are in [AGENTS.md](AGENTS.md). The full record is [ADR 0052](docs/decisions/0052-code-layers.md). The worked example is `edit_site_part`: [`server/services/ops/site-parts/edit_site_part.ts`](server/services/ops/site-parts/edit_site_part.ts), [`server/repos/site-parts.ts`](server/repos/site-parts.ts), [`app/composables/useSitePartEditor.ts`](app/composables/useSitePartEditor.ts), [`app/pages/site-parts/[id].vue`](app/pages/site-parts/[id].vue).
+
+## Checks
+
+Do not pass `--no-verify`. Fix the code. `eslint-suppressions.json` may only shrink.
+
+| When | What runs | How long |
+| --- | --- | --- |
+| `git commit` | ESLint on staged `.ts` and `.vue` files | a few seconds |
+| `git push` | `npm run typecheck`, then `npm test` | typecheck about 4 minutes, unit tests about 7 minutes |
+| pull request | lint, typecheck, unit tests, API tests, e2e, docs site, published-site quality | often 10–15 minutes |
+
+A push that only deletes a branch skips the pre-push suite. `npm install` or `npm ci` is what installs the hooks. A fresh clone with no install runs none.
+
+`npm test` includes golden fixtures. Do not regenerate them to hide a renderer change.
+
+Playwright does not start a server. CI builds, seeds, and runs the suite. To run it yourself, follow the e2e job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Specs that need a page create one with `tests/e2e/owned-page.ts` and open it by id.
+
+## Changelog notes
+
+A change users, operators or plugin authors would notice gets one file: `changes/unreleased/<slug>.md`. One bullet, same shape as [CHANGELOG.md](CHANGELOG.md):
+
+```markdown
+- **Title.** What changed.
 ```
 
-The suite expects a fresh database each run (delete `.data/e2e` first). Set `BASE_URL` (and `PORT` for the script) to use another port. The sign-in is `admin@example.org` / `sb-demo-pass-17`.
+Leave `CHANGELOG.md` alone. A release folds the folder in ([docs/releasing.md](docs/releasing.md)). Docs-only and test-only changes do not need a note.
 
-Specs that need a page create one with `tests/e2e/owned-page.ts` and open it by id. They do not look up the seeded titles `Home` or `Winter appeal`. A locator for one of those titles has to be an exact match; `tests/e2e-seed-locators.test.ts` fails the build otherwise.
+## Pull requests
 
-Secret scanning, from a checkout that has the tool:
-
-```bash
-gitleaks detect --source . --log-opts="origin/main..HEAD" --redact
-gitleaks dir . --redact
-```
-
-## Commits and pull requests
-
-Keep commits small and about one change. Open a pull request to `main`. Do not force-push `main`.
-
-A change visible to users, operators or plugin authors gets a fragment: `changes/unreleased/<slug>.md`. One file, one bullet, written like the entries in [CHANGELOG.md](CHANGELOG.md) (`- **Title.** What changed.`). Leave CHANGELOG.md alone. `npm run changelog:release -- X.Y.Z` folds the folder when a release is cut ([docs/releasing.md](docs/releasing.md)). The docs site does not render the changelog, so a fragment is not copied there.
-
-Locked decisions go in `docs/decisions/` as a new ADR, or as an amendment on the record they change. Do not quietly contradict an accepted ADR.
+Keep commits small and about one change. Open a pull request to `main`. Fill in the template. CI must be green. Do not force-push `main`.
 
 ## Secrets
 
-Do not put secrets in git, issues, or logs. That includes API keys, Cloudflare tokens, Access audience tags, tunnel credentials, `SITEBUILDER_SECRET_KEY`, and backup encryption keys.
+Do not put secrets in git, issues, or logs. That includes API keys, tokens, `SITEBUILDER_SECRET_KEY`, and backup encryption keys.
 
-The public demo password `skewstone-demo` is not a secret. It is printed on the marketing page on purpose. Do not treat it as a credential to hide, and do not reuse it anywhere else.
+The public demo password is printed on the marketing page on purpose. Do not reuse it anywhere else.
 
 ## Official plugins
 
-Only maintainers sign official plugins. The private signing key is never committed and never placed on the public demo host. Contributors do not need it to open a pull request. Maintainers make a key with `npm run plugin-keygen` (the private key is written to a path outside this repository and is never printed). Do not invent a key or add one to this repo.
+Only maintainers sign official plugins. You do not need the signing key to open a pull request.

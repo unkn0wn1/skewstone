@@ -1,6 +1,6 @@
 ---
-name: Bug
-about: Something does not work as the docs say
+name: Bug report
+about: Something does not work as the docs or the product say
 labels: bug
 ---
 

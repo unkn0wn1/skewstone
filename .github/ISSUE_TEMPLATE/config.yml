@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/unkn0wn1/skewstone/blob/main/CONTRIBUTING.md
+    about: Set up a checkout, make a small fix, and open a pull request
