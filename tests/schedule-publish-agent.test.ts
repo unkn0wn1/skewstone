@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { agentCalls, changes, jobs, schedules } from '../server/db/schema'
 import { callOperation, world, addToken, type World } from './agent-helpers'
 import { guiPrincipal, invoke } from '../server/services/agent/operations'
-import { setAgentsPaused, revokeAgentToken } from '../server/services/agent/tokens'
+import { setAgentsPaused, revokeAgentToken, updateAgentToken } from '../server/services/agent/tokens'
 import { setToken } from '../server/services/agent/token-store'
 import { installOf } from '../server/services/install-db'
 import { AppError } from '../server/services/errors'
@@ -140,5 +140,44 @@ describe('scheduled publish for an agent', () => {
     w.clock.advance(2 * 60 * 60 * 1000)
     await drain(w.ctx)
     expect(scheduleRow(w, session.schedule.schedule_id).status).toBe('done')
+  })
+
+  it('skips an expired token, a token made read-only, a deny rule added later, and a token pinned to another site', async () => {
+    const w = await world()
+    const page = createPage(w.ctx, w.admin, { title: 'Token later', template: 'standard' }).page
+    applyPageOps(w.ctx, w.admin, page.id, 0, [{ op: 'add_block', block: { type: 'Quote', props: { text: 'Wait', attribution: 'A volunteer' } } }])
+
+    const expiring = addToken(w, { name: 'Expiring', access: 'draft' })
+    const expired = callOperation(w.ctx, expiring.agent, 'schedule_page_publish', { page_id: page.id, at: '2026-11-17T06:00', reason: REASON }) as { schedule: { schedule_id: string } }
+    setToken(installOf(w.ctx), expiring.id, { expiresAt: '2026-11-16T00:00:00.000Z' })
+    w.clock.advance(7 * 60 * 60 * 1000)
+    for (let i = 0; i < 4; i++) if ((await runJobsOnce(w.ctx, handlers, ['light'])) === 0) break
+    expect(scheduleRow(w, expired.schedule.schedule_id).status).toBe('skipped')
+    expect(scheduleRow(w, expired.schedule.schedule_id).result).toMatchObject({ reason: 'token_expired' })
+
+    const narrowed = addToken(w, { name: 'Narrowed', access: 'draft' })
+    const readOnly = callOperation(w.ctx, narrowed.agent, 'schedule_page_publish', { page_id: page.id, at: '2026-11-17T10:00', reason: REASON }) as { schedule: { schedule_id: string } }
+    updateAgentToken(w.ctx, w.admin, narrowed.id, { access: 'read' })
+    w.clock.advance(3 * 60 * 60 * 1000)
+    for (let i = 0; i < 4; i++) if ((await runJobsOnce(w.ctx, handlers, ['light'])) === 0) break
+    expect(scheduleRow(w, readOnly.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+
+    const ruled = addToken(w, { name: 'Ruled', access: 'draft' })
+    const denied = callOperation(w.ctx, ruled.agent, 'schedule_page_publish', { page_id: page.id, at: '2026-11-17T13:00', reason: REASON }) as { schedule: { schedule_id: string } }
+    updateAgentToken(w.ctx, w.admin, ruled.id, { rules: [{ label: 'No sections', actions: ['edit_sections'], result: 'deny' }] })
+    w.clock.advance(3 * 60 * 60 * 1000)
+    for (let i = 0; i < 4; i++) if ((await runJobsOnce(w.ctx, handlers, ['light'])) === 0) break
+    expect(scheduleRow(w, denied.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+
+    const otherSite = 'site_other_pin'
+    w.install.prepare(`INSERT INTO sites (id, slug, name, status, storage_ref, created_at) VALUES (?, 'other-pin', 'Other', 'active', 'v2', ?)`).run(otherSite, w.clock.now().toISOString())
+    w.install.prepare(`INSERT INTO memberships (identity_id, site_id, role, status, invited_by, created_at) VALUES (?, ?, 'admin', 'active', NULL, ?)`).run(w.admin.id, otherSite, w.clock.now().toISOString())
+    const pinned = addToken(w, { name: 'Pinned', access: 'draft' })
+    const elsewhere = callOperation(w.ctx, pinned.agent, 'schedule_page_publish', { page_id: page.id, at: '2026-11-17T16:00', reason: REASON }) as { schedule: { schedule_id: string } }
+    updateAgentToken(w.ctx, w.admin, pinned.id, { siteIds: [otherSite] })
+    w.clock.advance(3 * 60 * 60 * 1000)
+    for (let i = 0; i < 4; i++) if ((await runJobsOnce(w.ctx, handlers, ['light'])) === 0) break
+    expect(scheduleRow(w, elsewhere.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+    expect(getPage(w.ctx, page.id).page.publishedVersionId).toBeNull()
   })
 })

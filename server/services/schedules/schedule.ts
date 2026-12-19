@@ -29,7 +29,7 @@ export type ScheduleKind = 'publish_page' | 'unpublish_page'
 export type ScheduleView = {
   schedule_id: string
   kind: string
-  page_id: string
+  page_id: string | null
   at: string
   at_utc: string
   timezone: string
@@ -72,7 +72,7 @@ export function scheduleView(row: ScheduleRow, page: SchedulePage | undefined, z
     timezone: zone,
     folded: wallIsFolded(at, zone),
     status: row.status,
-    edited_since: !!page && !page.deletedAt && page.draftRevision !== row.draftRevision,
+    edited_since: !!page && !page.deletedAt && row.draftRevision !== null && page.draftRevision !== row.draftRevision,
     note: row.note,
   }
 }
@@ -100,9 +100,13 @@ function assertUnpublish(page: SchedulePage, kind: ScheduleKind): void {
   if (!page.publishedVersionId) throw new AppError('invalid_state', "This page isn't live.")
 }
 
+function pageTarget(row: ScheduleRow): { type: 'page'; id: string } | undefined {
+  return row.pageId ? { type: 'page', id: row.pageId } : undefined
+}
+
 function closeRow(ctx: ServiceCtx, actor: ActingAs, row: ScheduleRow, status: 'cancelled' | 'replaced', reason: string): void {
   updateSchedule(ctx.db, ctx.siteId, row.id, { status, result: { reason }, finishedAt: iso(ctx) })
-  audit(ctx, actor, status === 'replaced' ? 'schedule.replaced' : 'schedule.cancelled', { type: 'page', id: row.pageId }, { scheduleId: row.id, reason })
+  audit(ctx, actor, status === 'replaced' ? 'schedule.replaced' : 'schedule.cancelled', pageTarget(row), { scheduleId: row.id, reason })
 }
 
 function writeRow(ctx: ServiceCtx, actor: ActingAs, page: SchedulePage, input: ScheduleInput, existing: ScheduleRow | undefined) {
@@ -156,7 +160,7 @@ export function cancelSchedule(ctx: ServiceCtx, actor: ActingAs, id: string): Sc
   if (!row) throw notFound('That schedule')
   if (row.status !== 'scheduled') throw new AppError('invalid_state', 'That schedule is not waiting.')
   inTx(ctx, () => closeRow(ctx, actor, row, 'cancelled', 'cancelled'))
-  return scheduleView({ ...row, status: 'cancelled', result: { reason: 'cancelled' } }, findSchedulePage(ctx.db, ctx.siteId, row.pageId), siteZone(ctx))
+  return scheduleView({ ...row, status: 'cancelled', result: { reason: 'cancelled' } }, row.pageId ? findSchedulePage(ctx.db, ctx.siteId, row.pageId) : undefined, siteZone(ctx))
 }
 
 /** Pending rows for a page, in the caller's transaction. binPage uses this so a binned page cannot still go live. */
@@ -211,13 +215,13 @@ export function restoreCancelledSchedule(ctx: ServiceCtx, actor: ActingAs, id: s
   if (new Date(row.runAt).getTime() <= ctx.now().getTime()) {
     throw new AppError('invalid_state', 'That time has passed, so the schedule was not put back.')
   }
-  if (findPendingSchedule(ctx.db, ctx.siteId, row.pageId, row.kind)) {
+  if (row.pageId && findPendingSchedule(ctx.db, ctx.siteId, row.pageId, row.kind)) {
     throw new AppError('invalid_state', 'A schedule of that kind is already set.')
   }
   inTx(ctx, () => {
     const jobId = enqueueJob(ctx, 'fire_schedule', { scheduleId: row.id }, { runAt: new Date(row.runAt), createdBy: row.createdBy })
     updateSchedule(ctx.db, ctx.siteId, row.id, { status: 'scheduled', jobId, finishedAt: null, result: null })
-    audit(ctx, actor, 'schedule.created', { type: 'page', id: row.pageId }, { scheduleId: row.id, restored: true })
+    audit(ctx, actor, 'schedule.created', pageTarget(row), { scheduleId: row.id, restored: true })
   })
 }
 
@@ -231,5 +235,5 @@ export function finishSchedule(
 ): void {
   updateSchedule(ctx.db, ctx.siteId, row.id, { status, result, finishedAt: iso(ctx) })
   const action = status === 'done' ? 'schedule.fired' : status === 'failed' ? 'schedule.failed' : 'schedule.skipped'
-  audit(ctx, actor, action, { type: 'page', id: row.pageId }, { scheduleId: row.id, ...result })
+  audit(ctx, actor, action, pageTarget(row), { scheduleId: row.id, ...result })
 }

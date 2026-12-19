@@ -13,7 +13,7 @@ Review decisions, folded in:
 1. The migration is the next free number, `0020_schedules.sql`. `0019_people_stub.sql` is already on main. Rebase onto `origin/main` before the final push and renumber if another branch took `0020`.
 2. A page inside the scheduler's one open content change publishes that whole change (`publishOwnedChangeOr`), the same as the Publish button.
 3. The site zone defaults to UTC. The schedule control shows the zone name.
-4. A person who loses access: the schedule skips with `no_longer_allowed`. A schedule with `token_id` set does not outlive that token. Revoking the token cancels its pending schedules in the same flow (status `cancelled`, result reason `token_revoked`, audited). At fire time a revoked or missing token skips with `token_revoked`. A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt. A session-created schedule ignores tokens. Install.db and each site file are different SQLite files, so the revoke and the cancels are sequential transactions, and the fire-time skip is the backstop.
+4. A person who loses access: the schedule skips with `no_longer_allowed`. Access is the same rule sign-in uses (`actorFor` / `principalOnSite`: active identity, and an active membership or the operator flag). A removed membership still stores the old role, and that is not enough. A schedule with `token_id` set does not outlive that token. Revoking the token cancels its pending schedules in the same flow (status `cancelled`, result reason `token_revoked`, audited). At fire time a revoked or missing token skips with `token_revoked`. An expired token skips with `token_expired`. A token that can no longer publish or unpublish the page the way MCP `invoke()` would (read-only, a deny rule, or pinned to other sites) skips with `no_longer_allowed`. A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt. A session-created schedule ignores tokens. Install.db and each site file are different SQLite files, so the revoke and the cancels are sequential transactions, and the fire-time skip is the backstop.
 5. The daily backup is queued install-wide on the lowest-id active site, not on a fixed site.
 6. Edits to `render.ts`, `publish.ts`, `settings.ts` and `shared/page.ts` stay minimal. Those files are shared with other branches.
 
@@ -58,7 +58,7 @@ New table `schedules` in the **site** database (the same file as `pages` and `jo
 | `id` | `sch_` via `shared/ids.ts` |
 | `site_id` | |
 | `kind` | `publish_page` or `unpublish_page` |
-| `page_id` | Required for these two kinds |
+| `page_id` | Required for these two kinds. Nullable so a later site-wide `rebuild_listings` row can omit it. |
 | `run_at` | ISO UTC instant. The wall clock is not stored. |
 | `status` | `scheduled`, `done`, `skipped`, `failed`, `cancelled`, `replaced` |
 | `job_id` | The wake-up job. Nullable only after a failed insert, which should not happen. |
@@ -67,7 +67,7 @@ New table `schedules` in the **site** database (the same file as `pages` and `jo
 | `note` | Optional, same 1000-character cap as a publish note |
 | `override_reason` | Optional. Used only if checks still fail at fire time. |
 | `redirect_to` | Unpublish only. Same 300-character cap as `unpublish_page`. |
-| `draft_revision` | The page's `draft_revision` when the schedule was saved. Display only. |
+| `draft_revision` | The page's `draft_revision` when the schedule was saved. Display only. Nullable with `page_id`. |
 | `result` | JSON. Why it skipped or failed, and the publish id when it fired. |
 | `created_at`, `finished_at` | ISO UTC |
 
@@ -144,7 +144,7 @@ The handler:
    - Publish: `publishOwnedChangeOr` (`server/services/agent/changes.ts:209-225`) falling through to `publishPage`. That is what the Publish button calls (`server/services/agent/gui-content.ts:171-175`).
    - Unpublish: `unpublishPage` with the stored redirect and a basis `Scheduled by <user id>.`
 4. On success, marks the schedule `done`, stores the job id of the publish it just queued, and audits `schedule.fired`.
-5. If `token_id` is set: a missing or revoked token skips with `token_revoked` (the backstop for a revoke that did not reach this site file). A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt. A session schedule (`token_id` null) ignores tokens and the pause-all switch. Charges `takeCall(ctx, token, 'publish')` (`server/services/agent/limits.ts:50-60`) only after a publish was queued and the token is still active. A session schedule is not counted.
+5. If `token_id` is set: a missing or revoked token skips with `token_revoked` (the backstop for a revoke that did not reach this site file). An expired token skips with `token_expired`. A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt. After that the token must still be allowed to publish or unpublish this page the way `invoke()` decides for `publish_page` / `unpublish_page`: `usableOn`, draft access, and the deny rules those tools use. Otherwise the schedule skips with `no_longer_allowed`. A session schedule (`token_id` null) ignores tokens and the pause-all switch. Charges `takeCall(ctx, token, 'publish')` (`server/services/agent/limits.ts:50-60`) only after a publish was queued and the token is still active. A session schedule is not counted.
 
 `publishOwnedChangeOr` publishes the caller's one open content change when that change includes this page. Sibling pages in that change go live too. That matches the button. The tool text says so, in the same words as `publish_page`.
 
@@ -157,10 +157,12 @@ These are not deferred. The handler catches them, marks the schedule, completes 
 | Situation | Status | Result reason |
 | --- | --- | --- |
 | Page missing or binned | `skipped` | `page_gone` |
-| Publish, and the draft already matches live | `skipped` | `already_live` |
+| Publish, and the page has nothing to publish (`pageHasPendingDraft`), and it is not in the caller's one open content change | `skipped` | `already_live` |
 | Unpublish, and the page is already offline | `skipped` | `already_offline` |
-| Person missing, or `can` inside the existing publish function throws forbidden | `skipped` | `no_longer_allowed` |
+| Person missing or no longer allowed to act on the site, token no longer allowed to do this publish, or `can` inside the existing publish function throws forbidden | `skipped` | `no_longer_allowed` |
 | Token missing or revoked | `skipped` | `token_revoked` |
+| Token expired | `skipped` | `token_expired` |
+| `publish_page` or `unpublish_page` row with no page id | `failed` | `This schedule has no page.` |
 | Token paused, or pause-all | deferred 15 minutes | the schedule stays `scheduled` |
 | Blocking checks, and no `override_reason` was stored | `failed` | the check messages |
 | No address, or a system page on unpublish | `failed` | the existing message |
@@ -341,8 +343,8 @@ New files stay under 400 lines. New functions stay under 80 lines and complexity
 Targeted, then the suite. `npx vitest run <files>`.
 
 - `tests/zoned-time.test.ts`: UTC, a normal offset, the spring gap rejected, the fall overlap returns the earlier instant and `folded`.
-- `tests/schedule-publish.test.ts`: create, replace, the 200 cap, the lead and the horizon, cancel, bin cancels, fire publishes the draft as edited after scheduling, fire skips `already_live` and `page_gone` and `no_longer_allowed`, checks fail once and do not retry, `approved` defers without incrementing attempts, a due job fires after the clock jumps (worker down), an archived site defers and an active site then fires, unpublish redirect, system page refused, rollback after a fired schedule still restores the previous release.
-- `tests/schedule-publish-agent.test.ts`: the four tools through `invoke` as a token, deny rule on `edit_sections` blocks schedule publish, deny rule on `manage_pages` blocks schedule unpublish, a read-only token is refused, undo cancels a pending schedule and refuses a fired one. Publish budget increments on fire, not on schedule. Revoking a token cancels its pending schedules. A revoked token at fire time skips `token_revoked`. A paused token, and pause-all, defer 15 minutes without counting an attempt. A session schedule ignores both.
+- `tests/schedule-publish.test.ts`: create, replace, the 200 cap, the lead and the horizon, cancel, bin cancels, fire publishes the draft as edited after scheduling, fire skips `already_live` and `page_gone` and `no_longer_allowed`, a removed membership and a deactivated identity skip `no_longer_allowed`, a path-only change still publishes, an open change still goes live when the scheduled page already matches, checks fail once and do not retry, `approved` defers without incrementing attempts, a due job fires after the clock jumps (worker down), an archived site defers and an active site then fires, unpublish redirect, system page refused, rollback after a fired schedule still restores the previous release.
+- `tests/schedule-publish-agent.test.ts`: the four tools through `invoke` as a token, deny rule on `edit_sections` blocks schedule publish, deny rule on `manage_pages` blocks schedule unpublish, a read-only token is refused, undo cancels a pending schedule and refuses a fired one. Publish budget increments on fire, not on schedule. Revoking a token cancels its pending schedules. A revoked token at fire time skips `token_revoked`. An expired token skips `token_expired`. A token made read-only, given a deny rule, or pinned to another site skips `no_longer_allowed`. A paused token, and pause-all, defer 15 minutes without counting an attempt. A session schedule ignores both.
 - `tests/use-page-schedule.test.ts`: the composable posts the wall time and renders `edited_since`. Affordances hide the control while `approved`.
 - One settings test: patch `timezone`, unknown zone rejected, and no rebuild job is queued.
 
@@ -434,7 +436,7 @@ Closed in review.
 
 **Decision.** A person who is gone, or who no longer has the right, skips with `no_longer_allowed`. Do not email. The existing `can()` inside `publishPage` / `unpublishPage` is the person's check. Do not add another.
 
-A schedule with `token_id` set does not outlive that token. Revoking the token cancels its pending schedules (status `cancelled`, result reason `token_revoked`, audited) before the token row is marked revoked. Those writes are sequential: the token lives in `install.db` and the schedules live in each site file, so one SQLite transaction cannot cover both. At fire time a missing or revoked token skips with `token_revoked`, which covers a site the revoke did not reach. A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt, so the pause switch stops scheduled agent actions. A session-created schedule (`token_id` null) ignores tokens and the pause-all switch.
+A schedule with `token_id` set does not outlive that token. Revoking the token cancels its pending schedules (status `cancelled`, result reason `token_revoked`, audited) before the token row is marked revoked. Those writes are sequential: the token lives in `install.db` and the schedules live in each site file, so one SQLite transaction cannot cover both. At fire time a missing or revoked token skips with `token_revoked`, which covers a site the revoke did not reach. An expired token skips with `token_expired`. A token that is read-only, denied, or pinned to other sites skips with `no_longer_allowed`. A paused token, or the pause-all switch, defers 15 minutes and does not count an attempt, so the pause switch stops scheduled agent actions. A session-created schedule (`token_id` null) ignores tokens and the pause-all switch.
 
 **Why.** A removed publisher should not keep changing the live site. A revoked token should not keep a later publish either. Pause is temporary, so the schedule waits instead of being cancelled.
 

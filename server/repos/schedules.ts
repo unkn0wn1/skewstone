@@ -14,6 +14,7 @@ export type SchedulePage = {
   draftRevision: number
   isSystem: boolean
   path: string
+  publishedPath: string | null
   slug: string
   parentId: string | null
 }
@@ -29,6 +30,7 @@ export function findSchedulePage(db: Db, siteId: string, pageId: string): Schedu
       draftRevision: pages.draftRevision,
       isSystem: pages.isSystem,
       path: pages.path,
+      publishedPath: pages.publishedPath,
       slug: pages.slug,
       parentId: pages.parentId,
     })

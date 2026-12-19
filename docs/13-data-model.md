@@ -144,7 +144,7 @@ Rules:
 
 ## Schedules
 
-- A `schedules` row is a future publish or unpublish of one page. `run_at` is UTC. `kind` is plain text (`publish_page` or `unpublish_page`) so a later nightly listing rebuild can add a kind without a table rewrite.
+- A `schedules` row is a future publish or unpublish of one page. `page_id` and `draft_revision` are required for those two kinds and nullable so a later site-wide listing rebuild can omit the page. `run_at` is UTC. `kind` is plain text (`publish_page` or `unpublish_page`) so a later nightly listing rebuild can add a kind without a table rewrite.
 - One pending row of each kind per page. Replacing one marks the old row `replaced`. Binning the page cancels its pending rows. A revoked agent token cancels the pending rows it created.
 - The wake-up is a `fire_schedule` job. It queues an ordinary publish or unpublish. It does not seal the page when the schedule is created.
 

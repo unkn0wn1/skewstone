@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { jobs, pages, schedules, sites } from '../server/db/schema'
+import { runInChangeAs } from '../server/services/agent/changes'
 import { guiPrincipal, invoke } from '../server/services/agent/operations'
 import { AppError } from '../server/services/errors'
 import { runJobsOnce, type JobHandlers } from '../server/services/jobs'
+import { removeMember } from '../server/services/multisite/sites'
 import { applyPageOps, binPage, createPage, getPage } from '../server/services/pages'
 import { createPublishHandler, currentRelease, rollbackSite } from '../server/services/publish'
 import { publishPage } from '../server/services/publish-now'
 import { createFireScheduleHandler } from '../server/services/schedules/fire'
 import { updateSettings } from '../server/services/settings'
+import { updateUser } from '../server/services/users'
 import { readSettings, settingsPatchObject } from '../shared/settings'
 import { newId } from '../shared/ids'
 import { PENDING_SCHEDULES_PER_SITE } from '../shared/budgets'
@@ -100,6 +103,32 @@ describe('scheduled publish', () => {
     expect(codeOf(() => schedule(s, draft(s, 'Another').id, '2026-11-18T09:00'))).toBe('invalid_state')
   })
 
+  it('keeps one pending schedule of each kind per page', () => {
+    const s = setup()
+    const unique = draft(s, 'Unique')
+    schedule(s, unique.id, '2026-11-18T10:00')
+    expect(() =>
+      s.ctx.db.insert(schedules).values({
+        id: newId('schedule', s.clock.t + 9_000),
+        siteId: s.ctx.siteId,
+        kind: 'publish_page',
+        pageId: unique.id,
+        runAt: '2026-12-01T00:00:00.000Z',
+        status: 'scheduled',
+        jobId: null,
+        createdBy: s.admin.id,
+        tokenId: null,
+        note: null,
+        overrideReason: null,
+        redirectTo: null,
+        draftRevision: 0,
+        result: null,
+        createdAt: s.clock.now().toISOString(),
+        finishedAt: null,
+      }).run(),
+    ).toThrow()
+  })
+
   it('publishes the draft as edited after scheduling, and a late clock still fires', async () => {
     const s = setup()
     const page = draft(s, 'Launch', 'First')
@@ -142,6 +171,62 @@ describe('scheduled publish', () => {
     s.clock.advance(3 * 60 * 60 * 1000)
     await drain(s.ctx, ['light'])
     expect(row(s, held.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+  })
+
+  it('skips when the publisher was removed from the site and the membership keeps its role', async () => {
+    const s = setup()
+    const page = draft(s, 'Removed')
+    const held = schedule(s, page.id)
+    removeMember(s.install, s.ctx.siteId, s.publisher.id)
+    const membership = s.install.prepare('SELECT role, status FROM memberships WHERE identity_id = ? AND site_id = ?').get(s.publisher.id, s.ctx.siteId) as { role: string; status: string }
+    expect(membership).toEqual({ role: 'publisher', status: 'removed' })
+    s.clock.advance(3 * 60 * 60 * 1000)
+    await drain(s.ctx, ['light'])
+    expect(row(s, held.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+    expect(getPage(s.ctx, page.id).page.publishedVersionId).toBeNull()
+  })
+
+  it('skips when the person who scheduled it was deactivated', async () => {
+    const s = setup()
+    const page = draft(s, 'Deactivated')
+    const held = schedule(s, page.id)
+    updateUser(s.ctx, s.admin, s.publisher.id, { status: 'deactivated' })
+    s.clock.advance(3 * 60 * 60 * 1000)
+    await drain(s.ctx, ['light'])
+    expect(row(s, held.schedule.schedule_id).result).toMatchObject({ reason: 'no_longer_allowed' })
+    expect(getPage(s.ctx, page.id).page.publishedVersionId).toBeNull()
+  })
+
+  it('publishes a path-only change, and still sends an open change when this page already matches live', async () => {
+    const s = setup()
+    const page = draft(s, 'Moved')
+    publishPage(s.ctx, s.publisher, page.id)
+    await drain(s.ctx, ['publish'])
+    applyPageOps(s.ctx, s.publisher, page.id, getPage(s.ctx, page.id).revision, [{ op: 'set_meta', slug: 'moved-launch' }])
+    expect(getPage(s.ctx, page.id).page.path).toBe('/moved-launch')
+    expect(getPage(s.ctx, page.id).page.publishedPath).toBe('/moved')
+    const moved = schedule(s, page.id)
+    s.clock.advance(3 * 60 * 60 * 1000)
+    await drain(s.ctx)
+    expect(row(s, moved.schedule.schedule_id).status).toBe('done')
+    expect(getPage(s.ctx, page.id).page.path).toBe('/moved-launch')
+
+    const live = draft(s, 'Held')
+    const other = draft(s, 'Sibling', 'Before')
+    publishPage(s.ctx, s.publisher, live.id)
+    publishPage(s.ctx, s.publisher, other.id)
+    await drain(s.ctx, ['publish'])
+    runInChangeAs(s.ctx, { actor: s.publisher, token: null, sessionId: null }, { title: 'Sibling edit', reason: REASON }, (h) => {
+      h.editPage(live.id, 'edit_page_details', [{ op: 'set_meta', title: 'Held' }])
+      h.editPage(other.id, 'edit_sections', [{ op: 'update_props', blockId: getPage(s.ctx, other.id).doc.blocks[0]!.id, props: { text: 'After' } }])
+    })
+    expect(getPage(s.ctx, live.id).page.path).toBe(getPage(s.ctx, live.id).page.publishedPath)
+    const held = schedule(s, live.id, '2026-11-17T08:00')
+    s.clock.advance(6 * 60 * 60 * 1000)
+    await drain(s.ctx)
+    expect(row(s, held.schedule.schedule_id).status).toBe('done')
+    expect(getPage(s.ctx, other.id).doc.blocks[0]!.props).toMatchObject({ text: 'After' })
+    expect(getPage(s.ctx, other.id).page.publishedVersionId).toBe(getPage(s.ctx, other.id).page.draftVersionId)
   })
 
   it('cancels pending schedules when the page is binned, and cancel leaves the draft', () => {
