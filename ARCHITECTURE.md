@@ -2,7 +2,7 @@
 
 Read this first. It is the current shape of Skewstone. History stays in the ADRs under [docs/decisions/](docs/decisions/README.md). The Proposed records hold the rules. The other records are frozen until a follow-up adds a status line. When a record disagrees with the code, the code is what is true. [docs/reviews/2026-12-adr-consolidation.md](docs/reviews/2026-12-adr-consolidation.md) is the ballot.
 
-It lives at the repository root, next to [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). [docs/02-architecture.md](docs/02-architecture.md) should become a pointer here. It still says one site per install, and that `invoke()` runs `can()`.
+It lives at the repository root, next to [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). [docs/02-architecture.md](docs/02-architecture.md) is a longer draft of the same shape.
 
 Measured on `main` at `3ea5082`.
 
@@ -38,7 +38,7 @@ Seven layers. Imports point inward. [ADR 0052](docs/decisions/0052-code-layers.m
 
 | Layer | Target path | Exemplar |
 | --- | --- | --- |
-| Transport | `server/api/*`, `server/routes/*`, later `server/adapters/{rest,mcp,chat}/` | `server/api/v1/site-parts/[id]/ops.post.ts` |
+| Transport | `server/api/*`, `server/routes/*`, later `server/adapters/{rest,mcp,chat}/` | `server/api/v1/[...].ts` |
 | invoke and the registry | `server/services/ops/` | `server/services/ops/invoke.ts`. Legacy `invoke()` at `operations.ts:2220` delegates |
 | Operation | `server/services/ops/<area>/<op_name>.ts` | `server/services/ops/site-parts/edit_site_part.ts` |
 | Policy | `server/services/policy/` | `server/services/policy/authorise.ts` |

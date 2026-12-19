@@ -17,7 +17,7 @@ flowchart LR
     MCP["MCP / agent REST"]
     Chat["Builder chat"]
     GUI["Builder GUI<br/>(Nuxt: editor, preview,<br/>publish history, settings)"]
-    Invoke["invoke(ctx, principal, name, raw)<br/>can() + Zod + undo"]
+    Invoke["invoke(ctx, principal, name, raw)<br/>Zod + policy + undo"]
     DB[("Content store<br/>SQLite")]
     Jobs["Job worker<br/>(jobs table)"]
     Media[("Media store<br/>originals + renditions")]
@@ -53,7 +53,7 @@ flowchart LR
 
 ## One middle tier
 
-All business logic for registry ops lives in **`invoke(ctx, principal, name, raw)`** (`server/services/agent/operations.ts`). It validates input, runs `can()` (and token deny rules / rate limits when the principal is a token), runs the handler, and records undo for mutating ops ([ADR 0029](decisions/0029-every-write-undoable.md)).
+All business logic for registry ops lives in **`invoke(ctx, principal, name, raw)`** (`server/services/agent/operations.ts`). It validates input, applies token deny rules and rate limits when the principal is a token, runs the handler, and records undo for mutating ops ([ADR 0029](decisions/0029-every-write-undoable.md)). Policy lives in `server/services/policy/` ([ADR 0052](decisions/0052-code-layers.md)). A migrated operation calls `authorise()` there. Other operations still check access in the service.
 
 Adapters are thin:
 
@@ -79,7 +79,7 @@ The same block components render the editor preview and the published static pag
 
 ### Chat agent and MCP
 
-The in-app assistant is scoped to one task and one target ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)). An agent token has the owner's tools over MCP and agent REST. Every tool call goes through `invoke` with the same validation and `can()` checks as the GUI. See [07-ai-agent.md](07-ai-agent.md), [agent-gateway.md](agent-gateway.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
+The in-app assistant is scoped to one task and one target ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)). An agent token has the owner's tools over MCP and agent REST. Every tool call goes through `invoke` with the same validation and access checks as the GUI. See [07-ai-agent.md](07-ai-agent.md), [agent-gateway.md](agent-gateway.md) and [ADR 0005](decisions/0005-rollback-and-approval.md).
 
 ### Nitro `/api/v1`
 
@@ -87,7 +87,7 @@ Thin HTTP routes over registry ops (except the allowlisted permanent HTTP surfac
 
 ### Content store
 
-SQLite only in v1, through Drizzle, written so Postgres can be added later ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)). Every table has a `site_id`. Today an install holds one site; multisite is decided ([ADR 0021](decisions/0021-multisite.md)) and phase 1 of it is built, behind a flag. Pages are JSON documents with versions; edits are operations in an edit log, which gives per-change undo and safe concurrent editing. Mutating registry ops also write the site `changes` log for draft / snapshot / exempt undo ([ADR 0029](decisions/0029-every-write-undoable.md)). See [13-data-model.md](13-data-model.md).
+SQLite only in v1, through Drizzle, written so Postgres can be added later ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)). Multisite is the default ([ADR 0021](decisions/0021-multisite.md)). `install.db` holds people, sessions, memberships and tokens. Each site has its own database at `<data>/sites/<id>/site.db`. A single-site install is that with one site. Pages are JSON documents with versions; edits are operations in an edit log, which gives per-change undo and safe concurrent editing. Mutating registry ops also write the site `changes` log for draft / snapshot / exempt undo ([ADR 0029](decisions/0029-every-write-undoable.md)). See [13-data-model.md](13-data-model.md).
 
 ### Job worker
 
@@ -143,7 +143,7 @@ Nuxt layers let the block library and renderer be reused by the public site buil
 
 - SQLite only in v1 ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)).
 - Publishing uses a compiled render bundle and renders changed pages only ([ADR 0004](decisions/0004-incremental-publish.md)).
-- One site per install by default, `site_id` everywhere ([ADR 0007](decisions/0007-single-site-install.md)). Multisite is core ([ADR 0021](decisions/0021-multisite.md)) and built through stage 6 of [ADR 0025](decisions/0025-multisite-delivery-plan.md), behind flags: a SQLite file per site, a shared `install.db` for people, roles per site and sessions, and one `SiteRuntime` per site (paths, database handle, block registry and plugins). Requests pick their site from the path (`/s/<slug>`, `/api/v1/s/<slug>`, `/agent/s/<slug>`) and the first site keeps the plain paths. See [16-operations.md](16-operations.md#multisite).
+- Multisite is the default ([ADR 0021](decisions/0021-multisite.md)). One install hosts many sites. `install.db` holds people, sessions, memberships and tokens. Each site has `<data>/sites/<id>/site.db`, and one `SiteRuntime` per site (paths, database handle, block registry and plugins). A single-site install is that with one site. Requests pick their site from the path (`/s/<slug>`, `/api/v1/s/<slug>`, `/agent/s/<slug>`). With one site, the plain paths are that site. `SITEBUILDER_MULTISITE` is ignored. See [16-operations.md](16-operations.md#multisite).
 - The builder runs on the same server as nginx, as a separate container. Cloudflare Access is recommended when using Cloudflare; optional two-factor and Caddy cover installs without Access ([ADR 0007](decisions/0007-single-site-install.md)).
 
 ## Open questions
