@@ -139,9 +139,9 @@ describe('plugin manifests', () => {
   })
 
   it('rejects a core range that excludes this version, banned schema and a migration gap', () => {
-    const range = issuesOf(manifest({ sitebuilder: '>=0.4.0 <0.5.0' }))
+    const range = issuesOf(manifest({ sitebuilder: '>=0.5.0 <0.6.0' }))
     expect(range).toContainEqual({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
-    expect(JSON.stringify(range).includes('0.4.0')).toBe(false)
+    expect(JSON.stringify(range).includes('0.5.0')).toBe(false)
 
     const refProps = { type: 'object', fields: { heading: { $ref: '#/defs/heading' } } }
     const refIssues = issuesOf(manifest({ blocks: [block({ props: refProps })] }))

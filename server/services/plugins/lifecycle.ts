@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import type { BlockRegistry } from '../../../shared/blocks/registry'
 import { hasPrefix } from '../../../shared/ids'
 import { zodIssues, type FieldIssue } from '../../../shared/issues'
+import { checkEndpointReply, type PluginEndpoint } from '../../../shared/plugins/endpoint'
 import { cspOriginList, headLinkAllowed, headSettingName, type PluginManifest, type PluginOrigin } from '../../../shared/plugins/manifest'
 import { compileObjectSchema } from '../../../shared/plugins/schema-subset'
 import { decideTrust } from '../../../shared/plugins/signature'
@@ -14,6 +15,7 @@ import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 import { queuePluginRebuild } from '../publish'
 import { publicOriginOf } from '../site-host'
+import { reviewEndpointSave } from './endpoint-settings'
 import { adminConfirmsPluginOrigins, installPluginArchive, type InstallResult } from './install'
 import { allowPluginBlocksOnPageTypes } from './page-types'
 import { officialKeys } from './official-keys'
@@ -26,7 +28,9 @@ export type TrustLabel = 'Official' | 'Self-installed'
 
 export interface PluginSettingField {
   key: string
-  type: 'string' | 'number' | 'boolean' | 'enum'
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint'
+  /** The backend name, when type is endpoint. */
+  endpoint?: string
   options?: string[]
   value: unknown
 }
@@ -43,6 +47,8 @@ export interface PluginListItem {
   scripts: string[]
   status: 'enabled' | 'disabled' | 'pending_owner'
   settings: PluginSettingField[]
+  /** Backends this package declares. Empty when it declares none. */
+  endpoints: PluginEndpoint[]
   /** Block types this plugin adds, as stored on pages ("plugin-id/Type"). */
   blockTypes: string[]
   /** The site's own CSS for this plugin's blocks, on top of the package's. Empty when there is none. */
@@ -166,6 +172,11 @@ function settingFields(manifest: PluginManifest, doc: Record<string, unknown>): 
     const node = rawFields[field.key]
     if (!isRecord(node)) continue
     const type = node.type
+    if (type === 'endpoint' && typeof node.endpoint === 'string') {
+      const value = Object.prototype.hasOwnProperty.call(doc, field.key) ? doc[field.key] : null
+      fields.push({ key: field.key, type: 'endpoint', endpoint: node.endpoint, value })
+      continue
+    }
     if (type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') continue
     const options = type === 'enum' && Array.isArray(node.options) ? node.options.filter((item): item is string => typeof item === 'string') : undefined
     const value = Object.prototype.hasOwnProperty.call(doc, field.key) ? doc[field.key] : field.hasDefault ? (field.defaultValue ?? null) : null
@@ -256,6 +267,7 @@ export function listPlugins(ctx: ServiceCtx, actor: ActingAs): { plugins: Plugin
       scripts: asManifest(row).scripts ?? [],
       status: row.status,
       settings: settingFields(asManifest(row), docs.get(row.pluginId) ?? {}),
+      endpoints: asManifest(row).endpoints ?? [],
       blockTypes: asManifest(row).blocks.map((block) => `${row.pluginId}/${block.type}`),
       css: sheets.get(row.pluginId) ?? '',
     })),
@@ -323,7 +335,7 @@ export async function uninstallPlugin(ctx: ServiceCtx, actor: ActingAs, id: stri
   return { pluginId: row.pluginId, pageIds }
 }
 
-export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: string, doc: unknown) {
+export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: string, doc: unknown, confirmOrigins = false) {
   requireConfigurer(actor)
   const row = requirePlugin(ctx, id)
   const manifest = asManifest(row)
@@ -341,6 +353,22 @@ export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: s
   }
   const headIssues = scrubIssues(headSettingIssues(manifest, saved, publicOriginOf(ctx)), doc)
   if (headIssues.length) throw new AppError('validation_failed', headIssues[0]?.message ?? 'These settings were rejected.', headIssues)
+  const existingDoc = ctx.db
+    .select()
+    .from(pluginSettings)
+    .where(and(eq(pluginSettings.siteId, ctx.siteId), eq(pluginSettings.pluginId, row.pluginId)))
+    .get()
+  const reviewed = reviewEndpointSave({
+    manifest,
+    previous: isRecord(existingDoc?.doc) ? existingDoc.doc : {},
+    next: saved,
+    siteOrigin: publicOriginOf(ctx),
+    actor,
+    confirmsOrigins: adminConfirmsPluginOrigins(ctx),
+    confirmOrigins,
+  })
+  if ('status' in reviewed) return { status: 'needs_origin_confirm' as const, pluginId: row.pluginId, origins: reviewed.origins }
+  const stored = reviewed.doc
   inTx(ctx, () => {
     const existing = ctx.db
       .select()
@@ -350,17 +378,25 @@ export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: s
     if (existing) {
       ctx.db
         .update(pluginSettings)
-        .set({ doc: saved, updatedAt: iso(ctx), updatedBy: actor.id })
+        .set({ doc: stored, updatedAt: iso(ctx), updatedBy: actor.id })
         .where(and(eq(pluginSettings.siteId, ctx.siteId), eq(pluginSettings.pluginId, row.pluginId)))
         .run()
     } else {
-      ctx.db.insert(pluginSettings).values({ siteId: ctx.siteId, pluginId: row.pluginId, doc: saved, updatedAt: iso(ctx), updatedBy: actor.id }).run()
+      ctx.db.insert(pluginSettings).values({ siteId: ctx.siteId, pluginId: row.pluginId, doc: stored, updatedAt: iso(ctx), updatedBy: actor.id }).run()
     }
-    audit(ctx, actor, 'plugin.settings', { type: 'plugin', id: row.id }, { pluginId: row.pluginId })
+    audit(ctx, actor, 'plugin.settings', { type: 'plugin', id: row.id }, { pluginId: row.pluginId, ...(reviewed.origins.length ? { origins: reviewed.origins } : {}) })
   })
   await applyPluginRegistry(ctx)
   const pageIds = queuePluginRebuild(ctx, actor)
   return { pluginId: row.pluginId, pageIds }
+}
+
+/** Check a reply the caller fetched. Does not fetch, and does not decide a permission. */
+export function checkPluginEndpointReply(ctx: ServiceCtx, pluginId: string, name: string, body: unknown): { ok: true } | { ok: false; issues: FieldIssue[] } {
+  const row = requirePlugin(ctx, pluginId)
+  const endpoint = (asManifest(row).endpoints ?? []).find((item) => item.name === name)
+  if (!endpoint) throw new AppError('validation_failed', 'This plugin has no backend by that name.', [{ path: 'name', message: 'This plugin has no backend by that name.' }])
+  return checkEndpointReply(endpoint, body)
 }
 
 /**

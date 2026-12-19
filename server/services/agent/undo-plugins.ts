@@ -152,9 +152,14 @@ export const savePluginSettingsUndo: OperationUndo = {
       .get()
     return { pluginId: row.pluginId, existed: !!settings, doc: settings ? structuredClone(settings.doc) : {} }
   },
+  after: (_ctx, _input, result, before) => {
+    const r = result as { status?: string }
+    if (r.status === 'needs_origin_confirm') return { ...(before as object), noop: true }
+    return { ...(before as object), noop: false }
+  },
   restore: async (ctx, snap, actor) => {
-    const s = snap as { missing?: boolean; pluginId: string; existed: boolean; doc: Record<string, unknown> }
-    if (s.missing) return
+    const s = snap as { noop?: boolean; missing?: boolean; pluginId: string; existed: boolean; doc: Record<string, unknown> }
+    if (s.noop || s.missing) return
     const where = and(eq(pluginSettings.siteId, ctx.siteId), eq(pluginSettings.pluginId, s.pluginId))
     const existing = ctx.db.select().from(pluginSettings).where(where).get()
     if (!s.existed) {

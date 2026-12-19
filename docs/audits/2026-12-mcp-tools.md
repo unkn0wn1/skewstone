@@ -1,6 +1,6 @@
 # MCP tools audit (December 2026)
 
-**Scope:** All `183` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
+**Scope:** All `184` tools in `OPERATIONS` (MCP / agent REST), plus GUI-only and chat-only registries for ADR 0005 parity.
 **Method:** Registry dump from `server/services/agent/operations.ts` and `admin-operations.ts`; naming, undo class (ADR 0029), input casing, doc sections, example `safeParse`. Nested MCP input property names must be snake_case (contract asserts all `properties` keys).
 **Contract test:** `tests/api/mcp-contract.test.ts` (official `@modelcontextprotocol/sdk` client against the built server over Streamable HTTP).
 **Regenerate:** `npx tsx scripts/audit-mcp-tools.ts` (replaces the marked GUI-only table, counts and inventory).
@@ -199,6 +199,7 @@ Held back, not parity gaps:
 | `set_plugin_enabled` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `remove_plugin` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `save_plugin_settings` | plugins | manage | `manage_plugins` | snapshot | yes | — |
+| `check_plugin_endpoint` | plugins | read | `manage_plugins` | — | yes | — |
 | `set_plugin_css` | plugins | manage | `manage_plugins` | snapshot | yes | — |
 | `set_component_style` | design | manage | `manage_brand` | snapshot | yes | — |
 | `remove_plugin_data` | plugins | manage | `manage_plugins` | exempt | yes | — |
@@ -264,8 +265,8 @@ Held back, not parity gaps:
 
 | Registry | Count |
 | --- | ---: |
-| OPERATIONS (MCP/REST) | 183 |
-| ADMIN_OPERATIONS (subset) | 107 |
+| OPERATIONS (MCP/REST) | 184 |
+| ADMIN_OPERATIONS (subset) | 108 |
 | GUI_ONLY_OPERATIONS | 4 |
 | CHAT_ONLY_OPERATIONS | 4 |
 
