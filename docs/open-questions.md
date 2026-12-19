@@ -15,9 +15,9 @@ Decisions still to make. v1 decisions made on 17 Nov 2026 are recorded as ADRs 0
 ## Answered
 
 - **Licence:** MIT for the whole repository, decided 24 Nov 2026. See [LICENSE](../LICENSE). Font and starter image licences must still allow redistribution when those assets are added.
-- **Name:** the product is Skewstone. The repository remains `sitebuilder` and stays private under unkn0wn1 for now.
+- **Name:** the product is Skewstone. The public repository is `unkn0wn1/skewstone`. The npm package name and some environment variables still say `sitebuilder`.
 - **TLS and CDN:** no Varnish; Cloudflare recommended, not required (Caddy/VPS path shipped). Historical "mandatory" wording in [ADR 0002](decisions/0002-no-varnish-cloudflare-mandatory.md).
-- **Where the repo lives:** private repo under unkn0wn1.
+- **Where the repo lives:** public repo `unkn0wn1/skewstone`.
 - **AI provider default:** Grok for the pilot, any OpenAI-compatible provider by config ([12-ai-harness.md](12-ai-harness.md#bring-your-own-model)).
 - **Publishing approach:** compile once, render changed pages ([ADR 0004](decisions/0004-incremental-publish.md)).
 - **AI–user parity and undo:** access is the only rule; no self-approval / approvers; every mutating op declares undo. Site content is undoable. Users, roles, the operator flag, invites and agent tokens are audited, not undone ([ADR 0005](decisions/0005-rollback-and-approval.md), [ADR 0029](decisions/0029-every-write-undoable.md), amended 15 December 2026).
