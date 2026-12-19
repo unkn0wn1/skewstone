@@ -18470,6 +18470,712 @@
         }
       }
     },
+    "/manage/install/oidc": {
+      "get": {
+        "operationId": "list_oidc_providers",
+        "summary": "Operator only: company sign-in providers.",
+        "description": "Operator only: company sign-in providers. Display name, issuer, client id, domains, switches. Secrets stay hidden. A pinned token cannot.\nUse when: An operator asks how company sign-in is set up.\nNot when: A person signing in. That is the browser login page.\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `providers`, `requiredDomains`, `callbackUrl`, `originSet`.\nExample: {}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`providers`, `requiredDomains`, `callbackUrl`, `originSet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {},
+        "parameters": []
+      }
+    },
+    "/manage/install/oidc/{provider_id}": {
+      "get": {
+        "operationId": "get_oidc_provider",
+        "summary": "Operator only: one company sign-in provider.",
+        "description": "Operator only: one company sign-in provider. The same fields as the list, for one id. The secret stays hidden. A pinned token cannot.\nUse when: An operator asks about one provider.\nNot when: The full list: list_oidc_providers.\nFirst: list_oidc_providers\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: One provider, with `clientSecretSet`.\nExample: {\"provider_id\":\"oidc_01K\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One provider, with `clientSecretSet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "provider_id": "oidc_01K"
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "description": "The provider id from list_oidc_providers.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/manage/install/oidc/create": {
+      "post": {
+        "operationId": "create_oidc_provider",
+        "summary": "Operator only: add a company sign-in provider.",
+        "description": "Operator only: add a company sign-in provider. Runs discovery, stores the write-only secret, requires an allowed domain. A pinned token cannot.\nUse when: An operator asked to add Google, Entra, Okta or another issuer.\nNot when: Changing a saved provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. Saved at once. Nobody can sign in with it until the login button ships.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The saved provider, with `clientSecretSet`.\nExample: {\"display_name\":\"Company\",\"issuer\":\"https://login.example.org/realms/staff\",\"client_id\":\"skewstone\",\"client_secret\":\"secret\",\"allowed_domains\":[\"example.org\"],\"reason\":\"The owner asked to add company sign-in.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved provider, with `clientSecretSet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "display_name": "Company",
+          "issuer": "https://login.example.org/realms/staff",
+          "client_id": "skewstone",
+          "client_secret": "secret",
+          "allowed_domains": [
+            "example.org"
+          ],
+          "reason": "The owner asked to add company sign-in."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "display_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The name on the login button."
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "The OpenID Connect issuer URL."
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The client id registered at the issuer."
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "The client secret. Write-only. Never returned."
+                  },
+                  "scopes": {
+                    "description": "Space-separated scopes. Default: openid email profile.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "allowed_domains": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "description": "Email domains this issuer may vouch for. At least one."
+                  },
+                  "create_accounts": {
+                    "description": "Allow this provider to create an account with no sites. Default off.",
+                    "type": "boolean"
+                  },
+                  "trust_email": {
+                    "description": "Accept an email in an allowed domain when email_verified is missing. Default off.",
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "description": "Whether the provider is offered. Default on.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "display_name",
+                  "issuer",
+                  "client_id",
+                  "client_secret",
+                  "allowed_domains",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "display_name": "Company",
+                "issuer": "https://login.example.org/realms/staff",
+                "client_id": "skewstone",
+                "client_secret": "secret",
+                "allowed_domains": [
+                  "example.org"
+                ],
+                "reason": "The owner asked to add company sign-in."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/oidc/{provider_id}/update": {
+      "post": {
+        "operationId": "update_oidc_provider",
+        "summary": "Operator only: change a company sign-in provider.",
+        "description": "Operator only: change a company sign-in provider. Omitted secret is kept. A new issuer runs discovery again. A pinned token cannot.\nUse when: An operator asked to change a saved provider.\nNot when: Adding a provider: create_oidc_provider.\nFirst: get_oidc_provider\nEffect: LIVE. Saved at once.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: The saved provider, with `clientSecretSet`.\nExample: {\"provider_id\":\"oidc_01K\",\"enabled\":false,\"reason\":\"The owner asked to disable this provider.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved provider, with `clientSecretSet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "provider_id": "oidc_01K",
+          "enabled": false,
+          "reason": "The owner asked to disable this provider."
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "description": "The provider id from list_oidc_providers.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "display_name": {
+                    "description": "The name on the login button.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "issuer": {
+                    "description": "The OpenID Connect issuer URL. A change runs discovery again.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "client_id": {
+                    "description": "The client id registered at the issuer.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "client_secret": {
+                    "description": "Write-only. Leave out to keep the saved secret.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "scopes": {
+                    "description": "Space-separated scopes. Must include openid.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "allowed_domains": {
+                    "description": "Email domains this issuer may vouch for. At least one.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    }
+                  },
+                  "create_accounts": {
+                    "description": "Allow this provider to create an account with no sites.",
+                    "type": "boolean"
+                  },
+                  "trust_email": {
+                    "description": "Accept an email in an allowed domain when email_verified is missing.",
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "description": "Whether the provider is offered.",
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "provider_id": "oidc_01K",
+                "enabled": false,
+                "reason": "The owner asked to disable this provider."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/oidc/{provider_id}/delete": {
+      "post": {
+        "operationId": "delete_oidc_provider",
+        "summary": "Operator only: delete a company sign-in provider.",
+        "description": "Operator only: delete a company sign-in provider. Removes the provider, its secret and its links. People keep their accounts. Disable is safer.\nUse when: An operator asked to remove a provider for good.\nNot when: Turn it off: update_oidc_provider with enabled false.\nFirst: list_oidc_providers\nEffect: LIVE. The provider is gone.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `deleted`, `id`.\nExample: {\"provider_id\":\"oidc_01K\",\"reason\":\"The owner asked to remove this provider.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`deleted`, `id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "provider_id": "oidc_01K",
+          "reason": "The owner asked to remove this provider."
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "description": "The provider id from list_oidc_providers.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "provider_id": "oidc_01K",
+                "reason": "The owner asked to remove this provider."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/oidc/required-domains": {
+      "post": {
+        "operationId": "set_oidc_required_domains",
+        "summary": "Operator only: domains that must use company sign-in.",
+        "description": "Operator only: domains that must use company sign-in. Stores the list. Password refusal for those domains ships later. Operators keep a password.\nUse when: An operator asked to require company sign-in for a domain.\nNot when: Allowed domains on one provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. The list is saved. Password rules do not change yet.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `requiredDomains`.\nExample: {\"domains\":[\"example.org\"],\"reason\":\"The owner asked to require company sign-in for example.org.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`requiredDomains`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "domains": [
+            "example.org"
+          ],
+          "reason": "The owner asked to require company sign-in for example.org."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "domains": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "description": "Email domains that cannot use a password. Empty clears the list."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "domains",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "domains": [
+                  "example.org"
+                ],
+                "reason": "The owner asked to require company sign-in for example.org."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/install/oidc/test": {
+      "post": {
+        "operationId": "test_oidc_provider",
+        "summary": "Operator only: test OpenID Connect discovery.",
+        "description": "Operator only: test OpenID Connect discovery. Fetches the discovery document. Reports the issuer and the authorization host. Does not sign anyone in.\nUse when: An operator wants to check an issuer before or after saving.\nNot when: Saving a provider: create_oidc_provider already runs discovery.\nEffect: Reads. Changes nothing.\nWho: Read-only tokens too.\nReturns: `issuer`, `authorizationHost`, `requireHd`, `entraTenant`.\nExample: {\"issuer\":\"https://login.example.org/realms/staff\"}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`issuer`, `authorizationHost`, `requireHd`, `entraTenant`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "issuer": "https://login.example.org/realms/staff"
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider_id": {
+                    "description": "A saved provider. Leave out to test an issuer URL.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "issuer": {
+                    "description": "Issuer URL to test before saving.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false,
+                "required": []
+              },
+              "example": {
+                "issuer": "https://login.example.org/realms/staff"
+              }
+            }
+          }
+        }
+      }
+    },
     "/pages/{page_id}/schedule-publish": {
       "post": {
         "operationId": "schedule_page_publish",

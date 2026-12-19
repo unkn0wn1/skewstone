@@ -14,4 +14,5 @@ export const GLOBAL_AREAS: GlobalArea[] = [
   { to: '/global/people', label: 'People', note: 'Everyone on the install, their sites, the operator flag, and account deactivate.', icon: 'users' },
   { to: '/global/tokens', label: 'Tokens', note: 'Bearer tokens and app connections across sites. Pause or revoke one token.', icon: 'sparkles' },
   { to: '/global/mail', label: 'Mail', note: 'The install mailer. A site with no mailer of its own sends through this one.', icon: 'inbox' },
+  { to: '/global/sign-in', label: 'Sign-in', note: 'Company sign-in with OpenID Connect. Password remains available.', icon: 'link' },
 ]

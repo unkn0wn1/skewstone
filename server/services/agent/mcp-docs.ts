@@ -359,11 +359,10 @@ function toolsGuide(): string {
   // Names and levels only. Each summary is already in tools/list and describe_op; repeating them here
   // pushed the guide budget over when the tool list grew (page briefs, 12 Dec 2026).
   const rows = OPERATIONS.map((o) => `- ${o.name} (${o.level})`)
-  return `# The tools at a glance
+  return `# Tools
 ${rows.join('\n')}
 
-Order: get_site, then find the page, edit, preview_change, publish_change, get_change.
-Schemas: list_ops for names, describe_op for one, load_tools for 8 names. Then call_tool or the named tool.`
+Start with get_site.`
 }
 
 function untrustedGuide(): string {
@@ -390,7 +389,7 @@ ${ERROR_CATALOG.map((e) => `## ${e.code} (HTTP ${e.http})\nMeaning: ${e.meaning}
 
 function overviewGuide(): string {
   return `# Overview: read this once
-You can read this Skewstone site and change it as the token's owner. The owner decides how much you may do on your own (role plus deny rules).
+You act as the token's owner. The owner decides how much you may do (role plus deny rules).
 
 THE LOOP
 1. get_site: what am I allowed to do? design on that reply is the draft look. Read sitebuilder://guide/design before you build or restyle.

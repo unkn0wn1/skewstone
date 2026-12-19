@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **182** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **189** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -186,6 +186,13 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **182** o
 | `POST` | `/manage/install/mail/update` | Operator only: change the install mailer. |
 | `POST` | `/manage/install/mail/test` | Operator only: test the install mailer. |
 | `POST` | `/manage/install/mail/google/start` | Operator only: connect Google for the install mailer. |
+| `GET` | `/manage/install/oidc` | Operator only: company sign-in providers. |
+| `GET` | `/manage/install/oidc/{provider_id}` | Operator only: one company sign-in provider. |
+| `POST` | `/manage/install/oidc/create` | Operator only: add a company sign-in provider. |
+| `POST` | `/manage/install/oidc/{provider_id}/update` | Operator only: change a company sign-in provider. |
+| `POST` | `/manage/install/oidc/{provider_id}/delete` | Operator only: delete a company sign-in provider. |
+| `POST` | `/manage/install/oidc/required-domains` | Operator only: domains that must use company sign-in. |
+| `POST` | `/manage/install/oidc/test` | Operator only: test OpenID Connect discovery. |
 | `POST` | `/pages/{page_id}/schedule-publish` | Set a time for a page to go live. |
 | `POST` | `/pages/{page_id}/schedule-unpublish` | Set a time for a page to go offline. |
 | `POST` | `/schedules/{schedule_id}/cancel` | Cancel a pending page schedule. |

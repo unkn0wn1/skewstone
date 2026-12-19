@@ -64,6 +64,7 @@ import { resolvePage } from './gateway'
 import type { Operation, OperationDoc } from './operations'
 import { PEOPLE_OPERATIONS } from './people-operations'
 import { MAIL_OPERATIONS } from './mail-operations'
+import { OIDC_OPERATIONS } from './oidc-operations'
 import { DRAFT_UNDO, exemptUndo, type OperationUndo } from './undo'
 import { GuiContent } from './gui-content'
 import { GuiAdmin } from './gui-admin'
@@ -1409,9 +1410,11 @@ export const ADMIN_OPERATIONS: Operation[] = [
 export { SCHEDULE_OPERATIONS } from './schedule-operations'
 export { PEOPLE_OPERATIONS } from './people-operations'
 export { MAIL_OPERATIONS } from './mail-operations'
+export { OIDC_OPERATIONS } from './oidc-operations'
 
 ADMIN_OPERATIONS.push(...(PEOPLE_OPERATIONS as Operation[]))
 ADMIN_OPERATIONS.push(...(MAIL_OPERATIONS as Operation[]))
+ADMIN_OPERATIONS.push(...(OIDC_OPERATIONS as Operation[]))
 
 function HINT_DELETE_REDIRECT(): string {
   return ' Not enforced, just good practice: say which address will stop forwarding and let the person confirm.'
