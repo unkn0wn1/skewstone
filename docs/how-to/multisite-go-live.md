@@ -30,8 +30,8 @@ Rollback: roll the builder image back to the previous version. Unsetting a flag 
    `${SITEBUILDER_DATA_DIR}/edge` at `/etc/nginx/sites-edge`. The public site is not hardcoded: the template includes
    `/etc/nginx/public-site.conf`. The entrypoint copies `edge/public-site.conf` there (or `public-site.default.conf`,
    the pre-move paths, until the builder has written one) and reloads after `nginx -t`.
-4. The shipped template includes `/etc/nginx/sites-edge/00-*.conf` and `/etc/nginx/sites-edge/sites*.conf`. Those globs
-   match nothing until the builder writes the files, so nginx still starts on a fresh install. Do not include
+4. The shipped template includes `/etc/nginx/sites-edge/sites*.conf`. That glob
+   matches nothing until the builder writes the file, so nginx still starts on a fresh install. Do not include
    `sites-edge/*.conf`: `public-site.conf` is written into that directory and a wildcard would load the public server
    twice. `sites.conf`'s `default_server` returns 404 for unknown hosts. The public site has an explicit `server_name`
    of `PUBLIC_HOST`. `sites.conf` leaves `PUBLIC_HOST`, `BUILDER_HOST` and `PREVIEW_HOST` to the template blocks.

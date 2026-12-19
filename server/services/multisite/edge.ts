@@ -32,10 +32,6 @@ interface DomainRow { hostname: string; role: 'primary' | 'redirect' }
 
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
 
-/** Included as sites-edge/00-*.conf. Hash sizes live in the template so this file can stay a comment. */
-export const MAP_HASH_CONF = `# Multisite edge map-hash include. Hash sizes are in deploy/nginx.conf.template.
-`
-
 function skipHostSet(hosts: readonly string[] | undefined): Set<string> {
   const skip = new Set<string>()
   for (const raw of hosts ?? []) {
@@ -203,12 +199,10 @@ server {
   return `# Generated from install.db by server/services/multisite/edge.ts. Do not edit; it is rewritten.\n\n${[...blocks, fallback].join('\n\n')}\n`
 }
 
-/** Write sites.conf and 00-map-hash.conf into `dir` if either changed (temp file then rename). Returns true when it wrote. */
+/** Write sites.conf into `dir` if it changed (temp file then rename). Returns true when it wrote. */
 export function writeEdgeConfig(install: Database.Database, dir: string, opts: EdgeOptions): boolean {
   mkdirSync(dir, { recursive: true })
-  const sitesWrote = writeIfChanged(join(dir, 'sites.conf'), renderSitesConf(install, opts))
-  const hashWrote = writeIfChanged(join(dir, '00-map-hash.conf'), MAP_HASH_CONF)
-  return sitesWrote || hashWrote
+  return writeIfChanged(join(dir, 'sites.conf'), renderSitesConf(install, opts))
 }
 
 export { renderPublicSiteConf, type PublicSiteConf }

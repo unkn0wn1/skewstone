@@ -46,11 +46,10 @@ describe('nginx config', () => {
     expect(readFileSync(shippedPath, 'utf8')).toBe(template)
   })
 
-  it('loads the multisite edge files by glob so nginx starts before they exist', () => {
-    expect(template).toContain('include /etc/nginx/sites-edge/00-*.conf;')
+  it('loads the multisite edge file by glob so nginx starts before it exists', () => {
     expect(template).toContain('include /etc/nginx/sites-edge/sites*.conf;')
     expect(template).not.toContain('include /etc/nginx/sites-edge/*.conf;')
-    expect(template.indexOf('include /etc/nginx/sites-edge/00-*.conf;')).toBeLessThan(template.indexOf('include /etc/nginx/public-site.conf;'))
+    expect(template.indexOf('include /etc/nginx/sites-edge/sites*.conf;')).toBeLessThan(template.indexOf('include /etc/nginx/public-site.conf;'))
     expect(template).toContain('map_hash_bucket_size 128;')
   })
 
