@@ -161,6 +161,7 @@ async function saveProvider(s: ReturnType<typeof setup>, issuer: string, extra: 
     client_secret: 'super-secret-value',
     allowed_domains: extra.allowed_domains ?? ['example.org'],
     trust_email: extra.trust_email,
+    create_accounts: extra.create_accounts,
     reason: 'The owner asked to add company sign-in.',
   }) as { id: string }
 }

@@ -15,6 +15,7 @@ import { sitesFor } from '../multisite/sites'
 import { trustedIdentity } from './claims'
 import { exchangeOidcCode, oidcClientFor } from './client'
 import type { OidcLoginCode } from './errors'
+import { acceptInviteByOidc } from './invite'
 import { linkOidcIdentity } from './link'
 import { oidcCallbackUrl, readOidcClientSecret } from './providers'
 
@@ -96,9 +97,24 @@ export async function finishOidcSignIn(ctx: ServiceCtx, query: { code?: string; 
   if (!checked.ok) return fail(ctx, provider.id, checked.reason, 'failed')
   const trusted = trustedIdentity(provider, checked.claims)
   if (!trusted.ok) return fail(ctx, provider.id, trusted.reason, trusted.reason === 'email' || trusted.reason === 'domain' ? 'refused' : 'failed')
-  const linked = linkOidcIdentity(ctx, provider, checked.issuer, trusted.identity)
-  if (!linked.ok) return fail(ctx, provider.id, linked.reason, 'refused')
-  const opened = beginSession(ctx, linked.person, { via: 'oidc', providerId: provider.id })
+  return finishLinked(ctx, provider, checked.issuer, trusted.identity, taken)
+}
+
+function finishLinked(
+  ctx: ServiceCtx,
+  provider: NonNullable<ReturnType<typeof findOidcProvider>>,
+  issuer: string,
+  identity: { subject: string; email: string },
+  taken: { inviteTokenHash: string | null; nextPath: string | null },
+): OidcCallbackOk | OidcCallbackFail {
+  const linked = taken.inviteTokenHash
+    ? acceptInviteByOidc(ctx, provider, issuer, identity, taken.inviteTokenHash)
+    : linkOidcIdentity(ctx, provider, issuer, identity)
+  if (!linked.ok) {
+    const code = linked.reason === 'invite_mismatch' ? 'invite_mismatch' : linked.reason === 'invite' ? 'invite' : 'refused'
+    return fail(ctx, provider.id, linked.reason, code)
+  }
+  const opened = beginSession(ctx, linked.person, { via: 'oidc', providerId: provider.id, ...(taken.inviteTokenHash ? { invite: true } : {}) })
   const next = safeNext(taken.nextPath) ?? homeAfter(ctx, linked.person.id)
   return { ...opened, next }
 }

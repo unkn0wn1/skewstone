@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { checkInvite } from '../../../../services/auth'
-import { checkSiteInvite } from '../../../../services/multisite/invites'
+import { checkSiteInvite, inviteCheckPasswordAllowed } from '../../../../services/multisite/invites'
 import { useMultisite } from '../../../../services/multisite/state'
 import { defineApi, parseBody } from '../../../../utils/api'
 
@@ -11,5 +11,5 @@ export default defineApi(async (event, ctx) => {
   const { token } = await parseBody(event, schema)
   const ms = useMultisite()
   if (!(ms && checkSiteInvite(ms.install, token))) checkInvite(ctx, token)
-  return { valid: true as const }
+  return { valid: true as const, passwordAllowed: inviteCheckPasswordAllowed(ctx, token) }
 })

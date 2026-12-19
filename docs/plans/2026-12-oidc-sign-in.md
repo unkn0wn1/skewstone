@@ -1,6 +1,6 @@
 # Plan: company sign-in with OpenID Connect
 
-**Status:** draft for the maintainer. No code in this document has been applied.
+**Status:** built. PR 1 saved providers, PR 2 opened the sign-in flow, PR 3 enforces required domains, JIT and invite-by-SSO.
 **Date:** 20 Dec 2026.
 **Repo:** `/www/skewstone`. Evidence is `origin/main` at `81517bd6` (Global area, people, install mailer, OAuth connectors). The working tree on this machine was 18 commits behind that when the plan was written. Branch from `origin/main`.
 **Decisions already made:** multisite is the default. `install.db` holds people, memberships, sessions and `agent_tokens`. Each site has its own database. There is no approval step. Skewstone stays its own OAuth authorization server for AI connectors. Company SSO is generic OpenID Connect for people signing in to the builder. Auth0 is never required. SAML is out of scope. The provider does not grant a role ([ADR 0043](../../docs/decisions/0043-access-roles-and-tokens.md)). Sign-in itself is browser-only. Provider configuration is an operator action in the GUI and in MCP.

@@ -17,10 +17,14 @@ export function useInvite() {
   // A link that cannot work (used, expired, unknown) is reported on load, in place of the form.
   const linkError = ref('')
   const checking = ref(true)
+  const passwordAllowed = ref(true)
 
   async function check() {
     try {
-      if (token.value) await api('/auth/invite/check', { method: 'POST', body: { token: token.value } })
+      if (token.value) {
+        const checked = await api<{ valid: true; passwordAllowed?: boolean }>('/auth/invite/check', { method: 'POST', body: { token: token.value } })
+        passwordAllowed.value = checked.passwordAllowed !== false
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status !== 429) linkError.value = err.message
     } finally {
@@ -46,5 +50,5 @@ export function useInvite() {
     }
   }
 
-  return { token, name, password, error, done, signInTo, busy, linkError, checking, check, signOut, accept }
+  return { token, name, password, error, done, signInTo, busy, linkError, checking, passwordAllowed, check, signOut, accept }
 }

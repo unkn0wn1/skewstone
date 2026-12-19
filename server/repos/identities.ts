@@ -44,6 +44,30 @@ export function findIdentityByEmail(install: Database.Database, email: string): 
   return identity(install.prepare(`${IDENTITY} WHERE email = ?`).get(email) as Parameters<typeof identity>[0])
 }
 
+export function insertIdentity(install: Database.Database, row: { id: string; email: string; name: string; status: IdentityRow['status']; createdAt: string }): void {
+  install.prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, NULL, ?, 0, ?, NULL)").run(
+    row.id, row.email, row.name, row.status, row.createdAt,
+  )
+}
+
+export interface IdentityAuthRow {
+  id: string
+  email: string
+  status: IdentityRow['status']
+  platformOperator: boolean
+  passwordHash: string | null
+}
+
+export function listIdentityAuth(install: Database.Database): IdentityAuthRow[] {
+  return (install.prepare('SELECT id, email, status, platform_operator AS platformOperator, password_hash AS passwordHash FROM identities').all() as {
+    id: string
+    email: string
+    status: IdentityRow['status']
+    platformOperator: number
+    passwordHash: string | null
+  }[]).map((row) => ({ ...row, platformOperator: row.platformOperator === 1 }))
+}
+
 export function listIdentities(install: Database.Database): IdentityRow[] {
   return (install.prepare(`${IDENTITY} ORDER BY name, email, id`).all() as Parameters<typeof identity>[0][]).map((row) => identity(row)!)
 }

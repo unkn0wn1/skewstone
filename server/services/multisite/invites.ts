@@ -11,6 +11,7 @@ import { AppError, forbidden } from '../errors'
 import type { SitePool } from '../site-pool'
 import { addMember, ensurePerson } from './sites'
 import { inviteReplyShowsAccount } from '../policy/people-rules'
+import { invitePasswordAllowed, refuseInvitePassword } from '../oidc/required'
 
 export const SITE_INVITE_TTL_MS = 7 * 24 * 60 * 60_000
 
@@ -107,13 +108,18 @@ export function checkSiteInvite(install: Database.Database, raw: string, now = n
   return usableSiteInvite(install, raw, now) !== null
 }
 
+export function inviteCheckPasswordAllowed(ctx: ServiceCtx, raw: string): boolean {
+  return invitePasswordAllowed(ctx, raw)
+}
+
 /**
  * Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these.
  * `siteSlug` is the site the invite was for, so the page can send the person there after they sign in.
  */
-export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date()): { id: string; name: string; email: string; siteSlug: string | null } | null {
+export function acceptSiteInvite(install: Database.Database, raw: string, name: string, password: string, now = new Date(), ctx?: ServiceCtx): { id: string; name: string; email: string; siteSlug: string | null } | null {
   const found = usableSiteInvite(install, raw, now)
   if (!found) return null
+  if (ctx) refuseInvitePassword(ctx, raw)
   const { token, person } = found
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])

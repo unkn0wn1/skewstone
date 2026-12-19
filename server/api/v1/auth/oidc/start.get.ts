@@ -17,8 +17,9 @@ export default defineApi(async (event, ctx) => {
   const q = getQuery(event)
   const provider = typeof q.provider === 'string' ? q.provider : ''
   const next = typeof q.next === 'string' ? q.next : undefined
+  const invite = typeof q.invite === 'string' ? q.invite : undefined
   try {
-    const started = await invoke(ctx, guiPrincipal(ANON), 'start_oidc_sign_in', { provider, next }) as { url: string; binder: string }
+    const started = await invoke(ctx, guiPrincipal(ANON), 'start_oidc_sign_in', { provider, next, invite }) as { url: string; binder: string }
     setCookie(event, OIDC_TX_COOKIE, started.binder, { httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: OIDC_TX_COOKIE_PATH, maxAge: 600 })
     return sendRedirect(event, started.url, 302)
   } catch (error) {

@@ -9,10 +9,11 @@ import type { ServiceCtx } from '../context'
 import { sha256 } from '../auth'
 import { oidcCallbackUrl, readOidcClientSecret } from './providers'
 import { authorizationRedirect, newOidcSecrets, oidcClientFor } from './client'
+import { inviteTokenHashForStart } from './invite'
 
 const TTL_MS = 10 * 60_000
 
-export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: string; next?: string }): Promise<{ url: string; binder: string }> {
+export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: string; next?: string; invite?: string }): Promise<{ url: string; binder: string }> {
   if (demoMode()) throw new AppError('not_found', 'Not found.')
   const redirectUri = oidcCallbackUrl()
   if (!redirectUri) throw new AppError('not_set_up', 'SITEBUILDER_ORIGIN is not set, so company sign-in cannot start.')
@@ -20,6 +21,7 @@ export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: stri
   if (!provider || !provider.enabled) throw new AppError('not_found', 'That sign-in provider is not available.')
   const secret = readOidcClientSecret(ctx, provider.id)
   if (!secret) throw new AppError('not_set_up', 'This sign-in provider has no client secret stored.')
+  const inviteTokenHash = input.invite ? inviteTokenHashForStart(ctx, input.invite) : null
   const handle = await oidcClientFor(provider, secret)
   const secrets = newOidcSecrets()
   const now = ctx.now()
@@ -30,7 +32,7 @@ export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: stri
     nonce: secrets.nonce,
     pkceVerifier: secrets.verifier,
     nextPath: safeNext(input.next),
-    inviteTokenHash: null,
+    inviteTokenHash,
     binderHash: sha256(secrets.binder),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + TTL_MS).toISOString(),

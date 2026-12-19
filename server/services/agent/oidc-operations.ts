@@ -143,11 +143,11 @@ export const OIDC_OPERATIONS = [
     run: () => stub('set_oidc_required_domains'),
     doc: {
       summary: 'Operator only: domains that must use company sign-in.',
-      what: 'Stores the list. Password refusal for those domains ships later. Operators keep a password.',
+      what: 'People in these domains cannot use a password. Operators keep a password. Refused if no operator could still sign in with a password.',
       useWhen: ['An operator asked to require company sign-in for a domain.'],
       dontUseWhen: ['Allowed domains on one provider: update_oidc_provider.'],
       before: ['list_oidc_providers'],
-      effect: 'LIVE. The list is saved. Password rules do not change yet.',
+      effect: 'LIVE. Password sign-in, invite-password and reset refuse those domains, except operators.',
       returns: '`requiredDomains`.',
       example: { input: { domains: ['example.org'], reason: 'The owner asked to require company sign-in for example.org.' }, note: 'The owner asked for this.' },
     },

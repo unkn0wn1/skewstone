@@ -13,6 +13,7 @@ import { checkInstallLogin } from './multisite/install-sessions'
 import { principalOnSite } from './multisite/principal'
 import { useMultisite } from './multisite/state'
 import { checkLogin } from './auth'
+import { refusePasswordLogin } from './oidc/required'
 import { SESSION_COOKIE, secureCookies } from '../utils/api'
 
 export interface SignedInPerson {
@@ -28,6 +29,11 @@ export function personName(ctx: ServiceCtx, id: string): string {
   const row = install?.prepare('SELECT name FROM identities WHERE id = ?').get(id) as { name: string } | undefined
   if (!row) throw new AppError('unauthenticated', 'That sign-in expired. Enter your password again.')
   return row.name
+}
+
+export function passwordSignIn(ctx: ServiceCtx, email: string, password: string): SignedInPerson | null {
+  refusePasswordLogin(ctx, email)
+  return findPerson(ctx, email, password)
 }
 
 export function findPerson(ctx: ServiceCtx, email: string, password: string): SignedInPerson | null {

@@ -21,6 +21,7 @@ The records below 0041 are history. Current truth is [ARCHITECTURE.md](../../ARC
 | [0051](0051-stack-and-dependencies.md) | Stack and dependencies | Proposed |
 | [0040](0040-delivery-pipeline.md) | Delivery pipeline | Proposed |
 | [0052](0052-code-layers.md) | Code layers and the boundary checks | Proposed |
+| [0053](0053-company-sign-in.md) | Company sign-in with OpenID Connect | Proposed |
 
 ## History
 

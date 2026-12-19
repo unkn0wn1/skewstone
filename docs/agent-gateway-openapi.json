@@ -19174,7 +19174,7 @@
       "post": {
         "operationId": "set_oidc_required_domains",
         "summary": "Operator only: domains that must use company sign-in.",
-        "description": "Operator only: domains that must use company sign-in. Stores the list. Password refusal for those domains ships later. Operators keep a password.\nUse when: An operator asked to require company sign-in for a domain.\nNot when: Allowed domains on one provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. The list is saved. Password rules do not change yet.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `requiredDomains`.\nExample: {\"domains\":[\"example.org\"],\"reason\":\"The owner asked to require company sign-in for example.org.\"}",
+        "description": "Operator only: domains that must use company sign-in. People in these domains cannot use a password. Operators keep a password. Refused if no operator could still sign in with a password.\nUse when: An operator asked to require company sign-in for a domain.\nNot when: Allowed domains on one provider: update_oidc_provider.\nFirst: list_oidc_providers\nEffect: LIVE. Password sign-in, invite-password and reset refuse those domains, except operators.\nWho: Draft tokens. Rule action: \"operator\".\nReturns: `requiredDomains`.\nExample: {\"domains\":[\"example.org\"],\"reason\":\"The owner asked to require company sign-in for example.org.\"}",
         "tags": [
           "Manage the site"
         ],
