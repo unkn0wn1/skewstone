@@ -1,4 +1,4 @@
-// The site switcher and Settings, Sites, for every principal (ADR 0031): a person's session and their token see the
+// The site switcher and Global, Sites, for every principal (ADR 0031): a person's session and their token see the
 // same list and may create a site on the same terms. The list is the person's, not the token's, so a token limited to
 // some sites still lists every site its owner can open.
 import { can } from '../../../shared/roles'

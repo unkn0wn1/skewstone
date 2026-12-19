@@ -18,9 +18,12 @@ import { applyKitLook } from './kits/apply_kit_look'
 import { editSitePart } from './site-parts/edit_site_part'
 import { rebuildSite } from './sites/rebuild_site'
 import { setAppConnections } from './agents/set_app_connections'
+import { listInstallSitesOp } from './install/list_install_sites'
+import { setSiteStatus } from './install/set_site_status'
+import { getSystemStatus } from './install/get_install_status'
 import type { DefinedOperation } from './define'
 
-export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections]
+export const definedOperations = [editSitePart, editBrand, replaceBrand, applyKitLook, setAltText, setMediaFocalPoint, approveMediaCrop, deleteMedia, importKitMedia, uploadMedia, importMedia, suggestMediaAlt, suggestMediaAltBatch, listPageOps, applyPageOps, undoPageOp, schedulePagePublish, schedulePageUnpublish, cancelPageSchedule, listPageSchedulesOp, rebuildSite, setAppConnections, listInstallSitesOp, setSiteStatus, getSystemStatus]
 
 const byName = new Map<string, DefinedOperation<unknown>>(definedOperations.map((op) => [op.name, op as DefinedOperation<unknown>]))
 

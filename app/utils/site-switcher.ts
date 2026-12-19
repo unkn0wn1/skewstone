@@ -14,6 +14,8 @@ export function siteHomePath(count: number, site: { slug: string }): string {
 /** Where a plain builder path should go, or null to stay. `fullPath` includes its query. */
 export function plainPathTarget(fullPath: string, hasSiteParam: boolean, sites: { slug: string; legacy: boolean }[], alias: string | null, landing: string | null): string | null {
   if (hasSiteParam || sites.length < 2) return null
+  const path = fullPath.split('?')[0] ?? fullPath
+  if (path === '/global' || path.startsWith('/global/')) return null
   const start = sites.find((s) => s.slug === (alias ?? landing))
   if (!start || start.legacy) return null
   const base = `/s/${start.slug}`

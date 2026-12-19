@@ -144,7 +144,7 @@ export async function restoreBackup(opts: RestoreOptions): Promise<RestoreResult
   if (!keyMatches) {
     // The stored backup key is encrypted under the old secret key and can no longer be read.
     const cleared = install.prepare("DELETE FROM install_settings WHERE key IN ('backup.key', 'backup.key_fingerprint', 'backup.key_created_at')").run().changes
-    if (cleared) notes.push('The backup key setting was cleared (it was stored under a different SITEBUILDER_SECRET_KEY). Generate a new one in Settings › Backups if you want encrypted backups.')
+    if (cleared) notes.push('The backup key setting was cleared (it was stored under a different SITEBUILDER_SECRET_KEY). Generate a new one in Global › Backups if you want encrypted backups.')
   }
   install.prepare("UPDATE backup_runs SET state = 'failed', reason = 'Interrupted (restored from a backup).', finished_at = ? WHERE state = 'running'").run(now().toISOString())
   const results: RestoreResult['sites'] = []

@@ -122,7 +122,8 @@ describe('settings, secrets, redirects, memory, system', () => {
     const s = await admin.get('/system')
     expect(s.status).toBe(200)
     expect(s.body.version).toMatch(/^\d+\.\d+\.\d+/)
-    expect(s.body.databaseBytes).toBeGreaterThan(0)
+    expect(s.body.sites[0].databaseBytes).toBeGreaterThan(0)
+    expect(s.body.databasePath).toBeTruthy()
   })
 
   it('audit log records what happened', async () => {

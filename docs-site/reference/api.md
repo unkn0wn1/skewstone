@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **171** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **173** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -157,7 +157,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **171** o
 | `GET` | `/manage/memory` | List the assistant's saved memory (site and the owner's own). |
 | `POST` | `/manage/memory/add` | Save a short note in the assistant's memory. |
 | `POST` | `/manage/memory/delete` | Delete a memory note. |
-| `GET` | `/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
+| `GET` | `/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
+| `POST` | `/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
+| `GET` | `/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
 | `GET` | `/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | `POST` | `/manage/backups/create` | Start a backup now. |
 | `POST` | `/manage/backups/key` | Create or replace the backup encryption key. |

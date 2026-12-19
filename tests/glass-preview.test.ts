@@ -37,7 +37,7 @@ describe('liquid glass preview (ADR 0026)', () => {
 
   it('is a public page that does not turn into a per-site builder route', () => {
     expect(read('app/middleware/auth.global.ts')).toContain("to.path === '/showcase'")
-    expect(read('nuxt.config.ts')).toContain("page.path !== '/showcase'")
+    expect(read('nuxt.config.ts')).toContain("page.path === '/showcase'")
   })
 
   it('needs nothing beyond the builder content policy: inline SVG as data: images, no blob scripts or eval', () => {

@@ -277,7 +277,7 @@ onMounted(() => {
           <div v-if="actions.install" class="mt-4 space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
             <p class="m-0 text-sm text-gray-600 dark:text-gray-400">Uninstall removes the plugin files. Sections that use it stay on the page until you remove them.</p>
             <FwbButton color="light" type="button" :disabled="busy" @click="run(plugin.id, 'uninstall')">Uninstall</FwbButton>
-            <p class="m-0 text-sm text-gray-600 dark:text-gray-400">This is not undone from this screen. The activity log keeps a copy of these settings. To put the database back, use <NuxtLink to="/settings/backups" class="text-blue-700 underline dark:text-blue-300">Backups</NuxtLink>.</p>
+            <p class="m-0 text-sm text-gray-600 dark:text-gray-400">This is not undone from this screen. The activity log keeps a copy of these settings. To put the database back, use <NuxtLink to="/global/backups" class="text-blue-700 underline dark:text-blue-300">Backups</NuxtLink>.</p>
             <FwbInput :model-value="confirmPhrase[plugin.pluginId] ?? ''" label="Type remove plugin data to confirm" @update:model-value="setPhrase(plugin.pluginId, $event)" />
             <FwbButton color="light" type="button" :disabled="busy || confirmPhrase[plugin.pluginId] !== 'remove plugin data'" @click="removeData(plugin.pluginId, plugin.id)">Remove plugin data</FwbButton>
           </div>
@@ -288,7 +288,7 @@ onMounted(() => {
         <h2 class="m-0 text-lg font-semibold text-gray-900 dark:text-gray-100">Saved settings left behind</h2>
         <article v-for="item in leftovers" :key="item.pluginId" class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
           <h3 class="m-0 text-base font-semibold text-gray-900 dark:text-gray-100">{{ item.pluginId }}</h3>
-          <p class="mt-2 mb-0 text-sm text-gray-600 dark:text-gray-400">This is not undone from this screen. The activity log keeps a copy of these settings. To put the database back, use <NuxtLink to="/settings/backups" class="text-blue-700 underline dark:text-blue-300">Backups</NuxtLink>.</p>
+          <p class="mt-2 mb-0 text-sm text-gray-600 dark:text-gray-400">This is not undone from this screen. The activity log keeps a copy of these settings. To put the database back, use <NuxtLink to="/global/backups" class="text-blue-700 underline dark:text-blue-300">Backups</NuxtLink>.</p>
           <ul v-if="cardErrors[item.pluginId]?.length" class="mt-3 mb-0 list-none space-y-1 p-0">
             <li v-for="issue in cardErrors[item.pluginId]" :key="`${issue.path}-${issue.message}`" class="text-sm text-red-700 dark:text-red-400">{{ issue.path }}: {{ issue.message }}</li>
           </ul>

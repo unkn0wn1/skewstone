@@ -345,7 +345,7 @@ describe('system status', () => {
     const s = setup()
     const status = systemStatus(s.ctx, { version: '0.0.0', dbPath: ':memory:', dataDir: tmpdir() })
     expect(status.version).toBe('0.0.0')
-    expect(status.lastRelease).toBeNull()
+    expect(status.sites[0]?.lastRelease ?? null).toBeNull()
     expect(status.disk?.totalBytes).toBeGreaterThan(0)
     expect(s.ctx.db.select().from(pages).all()).toHaveLength(0)
   })
