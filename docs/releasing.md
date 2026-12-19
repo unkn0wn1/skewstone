@@ -34,6 +34,8 @@ The docs site does not render the changelog. Fragments stay in the repository, a
    `ghcr.io/unkn0wn1/skewstone:X.Y.Z`. A tag without a prerelease suffix also moves `:latest`. The workflow refuses
    a tag whose version does not match `package.json`. Dry-run both architectures without pushing:
    `gh workflow run publish-image.yml --ref <branch> -f dry_run=true`.
+   GitHub only dispatches a workflow that already exists on `main`. Until the first merge, a pull request that
+   touches the workflow or the Dockerfile dry-runs the same build.
 3. Create the GitHub Release from the tag, pasting that version's CHANGELOG section as the notes:
    `gh release create vX.Y.Z --title vX.Y.Z --notes-file <notes.md>`.
 4. If the official plugins changed, sign the catalogue ([how-to/plugins-and-signing.md](how-to/plugins-and-signing.md))

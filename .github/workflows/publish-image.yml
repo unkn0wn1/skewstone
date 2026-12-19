@@ -1,7 +1,8 @@
 # Publish the builder image to GHCR when a release tag is pushed.
 # Image tags drop the leading v, matching package.json (v0.3.1 → 0.3.1).
 # workflow_dispatch is a dry run: both architectures build and nothing is pushed.
-# Pull requests never run this workflow.
+# pull_request also dry-runs, so a new workflow can be tested before it exists on main.
+# Pull requests never push images.
 name: Publish image
 
 on:
@@ -9,6 +10,14 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  pull_request:
+    paths:
+      - '.github/workflows/publish-image.yml'
+      - 'deploy/Dockerfile'
+      - 'deploy/docker-compose.yml'
+      - 'deploy/docker-compose.build.yml'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -49,7 +58,7 @@ jobs:
           set -euo pipefail
           pkg=$(node -p "require('./package.json').version")
           revision=$(git rev-parse HEAD)
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "push" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             tag="${GITHUB_REF_NAME}"
             version="${tag#v}"
             if [ "$pkg" != "$version" ]; then
@@ -73,7 +82,7 @@ jobs:
   dry-run:
     name: dry-run ${{ matrix.arch }}
     needs: prepare
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
