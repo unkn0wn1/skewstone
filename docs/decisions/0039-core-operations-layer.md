@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Builds on:** [0005](0005-rollback-and-approval.md) (access is the only rule), [0018](0018-agent-gateway.md) (one operation table), [0029](0029-every-write-undoable.md) (undo), [0033](0033-page-ot-stays-gui-only.md) (page OT stays GUI only), [0035](0035-one-policy-path-and-one-account-per-person.md) (the policy module), [0036](0036-agent-token-lifecycle.md) (token life), [0037](0037-mail-per-site.md) (mail) and [0038](0038-audit-log.md) (the audit log).
 - **Would supersede in part, if accepted:** in [0018](0018-agent-gateway.md), the two HTTP doors (an agent REST API at `/agent/v1` beside the builder's `/api/v1`) and the rule that the agent door never reads a cookie, which becomes a rule for each request. Also the 11 December 2026 amendments that give an operation its own GUI handler and input (`allowGui`, `runGui`, `guiInput`) or chat handler and input (`allowChat`, `runChat`, `chatInput`), with the rule that GUI bodies stay camelCase and leave out `reason`. MCP stays as 0018 built it.
-- **Evidence:** [the December 2026 architecture review](../reviews/2026-12-architecture-review.md). Finding numbers below (F1 to F10) refer to it.
+- **Evidence:** a December 2026 architecture review of every write path. Finding numbers below (F1 to F10) refer to it. `invoke()` checked no right. Rights were checked in services, handlers and the browser. A publisher's token could raise its owner's role because `update_user` checked `users.manage` only in the GUI handler.
 
 ## Context
 
@@ -260,7 +260,7 @@ Today's offenders are listed in each test with their count, and the count may on
 
 ## Migration
 
-The review's [PR plan](../reviews/2026-12-architecture-review.md#pr-plan) is the order. In short: close the `update_user` hole (#288); delete dead code; add the role matrix; make `invoke()` call `authorise()`; add the boundary ratchets; add the call context; put the write, undo and audit in one transaction; implement ADR 0038; merge the two HTTP routers into the one REST API; then rewrite one area at a time, people and access first and content last, deleting each area's GUI routes and handlers, with ADR 0035 steps 3 to 5, ADR 0036 and ADR 0037 between them; then capabilities in the browser, kit apply through `invoke()`, the CLI as a REST client, and retiring the old paths. Idempotency keys are optional at the end.
+The order is: close the `update_user` hole (#288); delete dead code; add the role matrix; make `invoke()` call `authorise()`; add the boundary ratchets; add the call context; put the write, undo and audit in one transaction; implement ADR 0038; merge the two HTTP routers into the one REST API; then rewrite one area at a time, people and access first and content last, deleting each area's GUI routes and handlers, with ADR 0035 steps 3 to 5, ADR 0036 and ADR 0037 between them; then capabilities in the browser, kit apply through `invoke()`, the CLI as a REST client, and retiring the old paths. Idempotency keys are optional at the end.
 
 ## Open questions for Spencer
 

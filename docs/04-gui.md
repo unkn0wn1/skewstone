@@ -2,7 +2,13 @@
 
 **Draft, with the v1 shape decided.** The editor layout, mobile scope and where the AI appears are locked in by [ADR 0008](decisions/0008-editor-shape.md) and [ADR 0012](decisions/0012-ai-panel-screens-v1.md). The journeys this GUI must serve are in [18-user-journeys.md](18-user-journeys.md).
 
-Built with Vue 3, Tailwind and Flowbite / flowbite-vue. The current look, shell and site-part screens are described in [19-admin-redesign.md](19-admin-redesign.md).
+Built with Vue 3, Tailwind and Flowbite / flowbite-vue. Previews are drawn by the publish renderer, so the builder matches the live site. Lists are cards in a reflowing grid. The page scrolls; boxes inside it do not.
+
+## Shell
+
+- **Desktop:** a fixed sidebar. The site name sits on top with a "View live" link. Navigation is in three groups: Content (Pages, Site parts, Media, Forms and embeds), Review (Publish history) and Design and setup (Brand and Design, Sections, Page types, Settings). The person comes last, with a light, dark or system switch, and Sign out.
+- **Editors** (page and site part) use the whole width. The sidebar folds to an icon rail so the canvas has room.
+- **Phone:** a slim top bar with the site name and a menu button that opens the same sidebar as a sheet.
 
 ## Look and feel
 
@@ -289,22 +295,11 @@ Started from the Pages list. The person describes the page, answers three to fiv
 
 **New page** (without the assistant) is still the title-and-page-type modal on the list, for when the assistant is off or the person already knows the type.
 
-### Site parts: menus
+### Site parts
 
-```
-+---------------------------------------------------------------------------+
-| Site parts > Main menu [Live]               [Preview]  [Publish]|
-+-------------------------------------+-------------------------------------+
-| = Home                         [..] |  Header preview  [Computer][Phone]  |
-| = About us                     [..] |                                     |
-|     = Our team                 [..] |  [logo] Home  About v  Adopt  Donate|
-| = Adopt                        [..] |                                     |
-| = Volunteer (draft!)           [..] |                                     |
-| [+ Add item]                        |                                     |
-+-------------------------------------+-------------------------------------+
-```
+The Site parts list is three groups of cards: the top of every page (the Header card, whose summary shows the top strip, the menu and its look), one card per menu, and the Footer.
 
-Header, footer and banner are small structured documents, so their editors are forms (layout, menu, contact, social links, and so on) with a live preview on the right, not the page-section canvas. There is no assistant tab: admins edit these by hand (ADR 0012). Publishing one updates every page (about a minute).
+The site-part editor uses the same shape as the page editor: the real page in the canvas, drawn by the publish renderer with the draft swapped in, and the fields in a panel on the right. The header screen covers the whole top of the page: the top strip (the banner part), which menu and its look, the button, the small link, and appearance. The menu look is chosen only on the Header. Brand and Design is colours, type and logos, plus the advanced custom CSS card. There is no assistant tab: these parts are edited by hand ([ADR 0012](decisions/0012-ai-panel-screens-v1.md)). Publishing one updates every page (about a minute).
 
 ### Media library and item
 

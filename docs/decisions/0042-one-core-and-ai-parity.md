@@ -6,7 +6,7 @@
 
 This record is the current statement of 0039. The decisions below are the decisions. They are not a summary that leaves the rest on the superseded record.
 
-The order of work is the [PR plan](../reviews/2026-12-architecture-review.md#pr-plan). PR numbers below are that plan's numbers. PR 1 landed as #289.
+The order of work is: close the `update_user` hole; delete dead code; add the role matrix; make `invoke()` call `authorise()`; add the boundary ratchets; add the call context; put the write, undo and audit in one transaction; merge the two HTTP routers; then rewrite one area at a time. PR numbers below are that order. PR 1 landed as #289.
 
 ## 1. One source of truth
 
@@ -203,7 +203,7 @@ This amends section 8, item 2, and section 3 where it says there is one REST API
   - `server/middleware/00.access.ts` judges the original path, before any rewrite.
 - **`/agent` is permanent.** Section 8, item 2 said `/agent/v1` stays as an alias for one release and plan PR 21 removes it. Withdrawn: `/agent/v1` is the token door, not an alias. Plan PR 21 still retires the last builder routes and the retired tool names.
 - **Access, where an operator uses it.** The documented pattern does not change: an Allow application on the whole builder host, plus a Bypass application on `<builder host>/agent` only. Plan PR 8 needs no Cloudflare change, and nothing in it may widen that bypass.
-- The tests plan PR 8 must ship are in the [PR plan](../reviews/2026-12-architecture-review.md#pr-plan), row 8.
+- Plan PR 8 ships API and MCP contract tests on the new paths. The old paths still answer. A cookie session on `/agent/*` is refused. A bearer token on `/api/v1/*` gets 401. A cross-site write to `/api/v1` without a valid CSRF check is refused.
 
 ## Update, 17 December 2026: alt text on a use
 

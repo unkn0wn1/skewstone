@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Site parts as the visitor meets them (docs/19-admin-redesign.md): the top of every page (top strip and header), the
+// Site parts as the visitor meets them (docs/04-gui.md): the top of every page (top strip and header), the
 // menus, and the bottom of every page (footer). Each card says what is in it now.
 import { timeAgo } from '../../utils/format'
 import { HEADER_STYLE_LABELS, type BannerDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '#shared/site-parts'

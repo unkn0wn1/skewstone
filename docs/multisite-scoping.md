@@ -180,4 +180,4 @@ Also add a static guard (a test that greps, run in CI): no `getOnlySite` outside
 
 ## Docs that will go stale
 
-`docs/02-architecture.md` (lines about one site per install), `docs/04-gui.md` (roles and the operator), `docs/08-hosting.md`, `docs/13-data-model.md` ("every table has `site_id`", one site per install), `docs/15-security.md`, `docs/16-operations.md`, `docs/open-questions.md`, `docs/09-roadmap.md` (multi-site listed as later), `docs/agent-gateway.md`, `docs/agent-gateway-plan.md`, `docs/README.md`, the generated agent docs, and the demo host's README (now in the maintainers' private ops repository). Update each in the phase that makes it untrue.
+`docs/02-architecture.md` (lines about one site per install), `docs/04-gui.md` (roles and the operator), `docs/08-hosting.md`, `docs/13-data-model.md` ("every table has `site_id`", one site per install), `docs/15-security.md`, `docs/16-operations.md`, `docs/09-roadmap.md` (multi-site listed as later), `docs/agent-gateway.md`, `docs/README.md`, the generated agent docs, and the demo host's README (now in the maintainers' private ops repository). Update each in the phase that makes it untrue.

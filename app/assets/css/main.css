@@ -47,7 +47,7 @@ body {
   min-height: 100%;
 }
 
-/* Shell (docs/19-admin-redesign.md). The sidebar is fixed on large screens and a sheet on phones; --sb-top is the
+/* Shell (docs/04-gui.md). The sidebar is fixed on large screens and a sheet on phones; --sb-top is the
    height of the phone top bar so full-height editors can size themselves. */
 :root {
   --sb-top: 3.5rem;

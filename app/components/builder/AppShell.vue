@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The builder shell (docs/19-admin-redesign.md): a fixed sidebar on large screens, a sheet on phones, and an icon rail
+// The builder shell (docs/04-gui.md): a fixed sidebar on large screens, a sheet on phones, and an icon rail
 // for the full-width editors.
 import { currentSiteSlug, stripSite } from '../../utils/site-scope'
 import { showSiteSwitcher, siteHomePath } from '../../utils/site-switcher'

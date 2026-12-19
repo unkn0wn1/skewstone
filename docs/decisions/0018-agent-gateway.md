@@ -1,6 +1,6 @@
 # 0018: Agent gateway: one REST API and one MCP server; a token acts as its owner
 
-- **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built, see [agent-gateway-plan.md](../agent-gateway-plan.md)).
+- **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built).
 - **Date:** 2026-11-20
 - **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them. [0032](0032-credential-actions-follow-role.md): two-factor reset and the backup key are ordinary operations, authorized by the role. The 11 Dec note that they stayed GUI-only is the hold this replaces.
 
@@ -197,4 +197,4 @@ Update, 17 December 2026: that photograph is taken on a private origin. The came
 
 ## Amendment, 19 December 2026: connector OAuth is built
 
-The 20 November decision that OAuth was deferred is superseded for MCP connectors. OAuth is built. Skewstone is the authorization server. A connection is an `agent_tokens` row with `kind: oauth`, owned by the person who allowed it. `authenticateAgent` still turns a credential into that row: `sbt_` is unchanged, and `sbo_` is an access token for one MCP address. Rules, limits, pause and audit hang off the row as they do for a bearer token. The plan is [2026-12-oauth-connectors.md](../plans/2026-12-oauth-connectors.md). The public steps are [Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html) (`docs-site/guide/connect-ai.md`). Bearer tokens stay for clients that can send a header. Company single sign-on is not this amendment.
+The 20 November decision that OAuth was deferred is superseded for MCP connectors. OAuth is built. Skewstone is the authorization server. A connection is an `agent_tokens` row with `kind: oauth`, owned by the person who allowed it. `authenticateAgent` still turns a credential into that row: `sbt_` is unchanged, and `sbo_` is an access token for one MCP address. Rules, limits, pause and audit hang off the row as they do for a bearer token. The public steps are [Connect an AI by MCP](https://docs.skewstone.com/guide/connect-ai.html) (`docs-site/guide/connect-ai.md`). Bearer tokens stay for clients that can send a header. Company single sign-on is not this amendment.

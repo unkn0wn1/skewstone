@@ -1,6 +1,6 @@
 # Architecture
 
-Read this first. It is the current shape of Skewstone. History stays in the ADRs under [docs/decisions/](docs/decisions/README.md). The Proposed records hold the rules. The other records are frozen until a follow-up adds a status line. When a record disagrees with the code, the code is what is true. [docs/reviews/2026-12-adr-consolidation.md](docs/reviews/2026-12-adr-consolidation.md) is the ballot.
+Read this first. It is the current shape of Skewstone. History stays in the ADRs under [docs/decisions/](docs/decisions/README.md). The Proposed records hold the rules. The other records are frozen until a follow-up adds a status line. When a record disagrees with the code, the code is what is true.
 
 It lives at the repository root, next to [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md). [docs/02-architecture.md](docs/02-architecture.md) is a longer draft of the same shape.
 
@@ -75,7 +75,7 @@ A file does one job and stays short enough to read in one sitting.
 
 ## Themes
 
-Each theme is one live ADR. **Today** is what the code does, with a citation. **Target** is decided and not built, with the pull request in the [plan](docs/reviews/2026-12-architecture-review.md#pr-plan) that delivers it.
+Each theme is one live ADR. **Today** is what the code does, with a citation. **Target** is decided and not built, with the pull request named in [ADR 0042](docs/decisions/0042-one-core-and-ai-parity.md) that delivers it.
 
 ### Static output and publishing
 

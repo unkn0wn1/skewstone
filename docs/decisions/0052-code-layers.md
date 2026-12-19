@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Amends:** [0042](0042-one-core-and-ai-parity.md) (one file per operation, the repos layer, ESLint as the boundary tool)
 
-The order of the rest of the work stays the [PR plan](https://github.com/unkn0wn1/skewstone/blob/branch/architecture-review-core-layer-2031/docs/reviews/2026-12-architecture-review.md#pr-plan) on PR #287. This record adds the layers and the checks. It does not move the other operations.
+The order of the rest of the work stays the order in [0042](0042-one-core-and-ai-parity.md). This record adds the layers and the checks. It does not move the other operations.
 
 ## Today
 

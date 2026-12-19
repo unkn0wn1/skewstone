@@ -19,7 +19,7 @@ No ADR. No plan. Docs-only fixes skip the test and the changelog note.
 
 ## When you need an ADR or a plan
 
-Write an ADR in `docs/decisions/`, or a short plan in `docs/plans/`, before the code when the change:
+Write an ADR in `docs/decisions/` before the code when the change:
 
 - adds or changes a data model (tables, migrations, stored JSON)
 - changes who may do what (roles, permissions, tokens)
