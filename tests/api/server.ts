@@ -28,13 +28,13 @@ async function freePort(): Promise<number> {
   })
 }
 
-export async function startServer(extraEnv: Record<string, string> = {}, opts: { seed?: boolean } = {}): Promise<TestServer> {
+export async function startServer(extraEnv: Record<string, string | undefined> = {}, opts: { seed?: boolean } = {}): Promise<TestServer> {
   if (!existsSync('.output/server/index.mjs')) throw new Error('Build first: npm run build (npm run test:api does this).')
   const dir = mkdtempSync(join(tmpdir(), 'sb-api-'))
   const outbox = join(dir, 'outbox')
   const port = await freePort()
   const baseUrl = `http://127.0.0.1:${port}`
-  const env: Record<string, string> = {
+  const env: Record<string, string | undefined> = {
     ...(process.env as Record<string, string>),
     NODE_ENV: 'production',
     PORT: String(port),
@@ -52,6 +52,10 @@ export async function startServer(extraEnv: Record<string, string> = {}, opts: {
     // Don't inherit a leftover demo-page seed from a developer or screenshot shell.
     SEED_SAMPLE_PAGES: '',
     ...extraEnv,
+  }
+  // Tests that need the default (unset) pass undefined so a leftover from the parent shell is dropped.
+  for (const [key, value] of Object.entries(env)) {
+    if (value === undefined) delete env[key]
   }
   if (opts.seed !== false) {
     const seed = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], { env, encoding: 'utf8' })

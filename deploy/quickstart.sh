@@ -87,6 +87,8 @@ SITEBUILDER_HTTP_PORT=127.0.0.1:8080
 SITEBUILDER_REAL_IP_CONF=./proxy-real-ip.conf
 SEED_ADMIN_EMAIL=$EMAIL
 $CADDY_LINE
+# Agent gateway (MCP). On by default; set SITEBUILDER_AGENT_GATEWAY=0 to turn it off.
+# SITEBUILDER_AGENT_GATEWAY=0
 # Optional: Cloudflare Access in front of the builder (recommended if you use Cloudflare).
 # SITEBUILDER_ACCESS_TEAM_DOMAIN=
 # SITEBUILDER_ACCESS_AUD=

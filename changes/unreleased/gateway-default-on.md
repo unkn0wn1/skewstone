@@ -1,0 +1,1 @@
+- **MCP on by default.** The agent gateway is on unless `SITEBUILDER_AGENT_GATEWAY=0`. Operators upgrading who never set the flag will now have MCP and the agent REST API on; every call still needs a token or an OAuth connection. Set `SITEBUILDER_AGENT_GATEWAY=0` and restart to turn it off. On the public demo, public hostnames still get 404.

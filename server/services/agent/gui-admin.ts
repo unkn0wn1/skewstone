@@ -1,6 +1,7 @@
 // GUI adapters for ADMIN_OPERATIONS: camelCase / no-reason inputs and the same core services
 // the builder routes called before. Rights via principal.actor only (via:'gui').
 import { z } from 'zod'
+import { agentGatewayFlag } from '../../../shared/agent-gateway-flag'
 import { ROLES_WITH_NONE, can } from '../../../shared/roles'
 import { settingsPatchSchema } from '../../../shared/settings'
 import type { ServiceCtx } from '../context'
@@ -39,7 +40,7 @@ import type { Principal } from './principal'
 
 /** Same rule as utils/agent.agentGatewayEnabled() without importing that module (circular via OPERATIONS). */
 function gatewayEnabled(): boolean {
-  if (process.env.SITEBUILDER_AGENT_GATEWAY !== '1') return false
+  if (!agentGatewayFlag()) return false
   if (process.env.SITEBUILDER_DEMO_MODE !== '1') return true
   return demoAgentConfigured()
 }

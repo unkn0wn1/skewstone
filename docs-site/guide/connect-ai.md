@@ -7,9 +7,9 @@ title: Connect an AI by MCP
 Skewstone has an agent gateway: an MCP server at `/agent/mcp` and the same operations as REST at `/agent/v1`. A chat
 AI connected to it can read your site, draft pages and changes, preview them, and publish when you say so.
 
-## 1. Switch it on
+## 1. The gateway is on by default
 
-Set `SITEBUILDER_AGENT_GATEWAY=1` on the builder and restart. Until then the routes answer 404.
+The agent gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. The routes then answer 404. Every call still needs a token or an OAuth connection.
 
 ## 2. Make a token
 

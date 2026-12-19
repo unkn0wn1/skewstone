@@ -59,6 +59,7 @@ Add `caddy-root.crt` to the trust store on the machine you browse from. `curl --
 
 ## Good to know
 
+- **MCP is on by default.** Connect an AI at `https://builder.example.org/agent/mcp`. Set `SITEBUILDER_AGENT_GATEWAY=0` in `.env` and restart to turn the gateway off. See [Connect an AI by MCP](/guide/connect-ai).
 - **Cloudflare is optional.** You can still put Cloudflare in front later (cache, purge on publish, Access on the builder). Follow [Put Cloudflare in front](/guide/cloudflare). Set the Access values in `.env` and restart.
 - **Backups** go to `/srv/skewstone/backups` (Settings › Backups). Copying them off the server is up to you.
 - **Upgrades:** take a backup, then `git fetch --tags && git checkout <new tag>` and run `sudo ./deploy/quickstart.sh` again from that checkout. With an existing `.env` you can omit `--site`, `--builder` and `--email`. It keeps your `.env` and data and rebuilds the image. The first start re-renders every live site in the background. Drafts are not published. When it has finished, **Settings, Publishing** shows a new Live release (Full rebuild) and Recent activity shows `site.rebuilt`.

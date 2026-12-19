@@ -25,7 +25,7 @@ describe('demo agent door', () => {
 
   it('opens only on the exact private Host, only in demo mode with the gateway on', () => {
     process.env.SITEBUILDER_DEMO_MODE = '1'
-    process.env.SITEBUILDER_AGENT_GATEWAY = '1'
+    delete process.env.SITEBUILDER_AGENT_GATEWAY
     process.env.SITEBUILDER_DEMO_AGENT_HOST = 'demo-agent.internal'
     expect(demoAgentConfigured()).toBe(true)
     expect(isDemoAgentRequest('demo-agent.internal')).toBe(true)
@@ -33,6 +33,8 @@ describe('demo agent door', () => {
     expect(isDemoAgentRequest('demo-admin.skewstone.com')).toBe(false)
     expect(isDemoAgentRequest('demo-agent.internal.evil.example')).toBe(false)
     expect(isDemoAgentRequest(undefined)).toBe(false)
+    process.env.SITEBUILDER_AGENT_GATEWAY = '1'
+    expect(isDemoAgentRequest('demo-agent.internal')).toBe(true)
     process.env.SITEBUILDER_AGENT_GATEWAY = '0'
     expect(isDemoAgentRequest('demo-agent.internal')).toBe(false)
     expect(demoAgentConfigured()).toBe(false)

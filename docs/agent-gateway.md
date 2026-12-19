@@ -19,13 +19,13 @@ Let an AI assistant read this site and change it, safely. It can fix a phone num
 
 ## Turn it on
 
-It is off by default. The routes answer 404 until you set:
+The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. The routes then answer 404. Every call still needs a valid token or OAuth connection.
 
 | Variable | Meaning |
 | --- | --- |
-| `SITEBUILDER_AGENT_GATEWAY=1` | Switch the gateway on (REST at `/agent/v1`, MCP at `/agent/mcp`). |
+| `SITEBUILDER_AGENT_GATEWAY` | On by default (unset or `1`). Set `0` to switch the gateway off (REST at `/agent/v1`, MCP at `/agent/mcp`). |
 | `SITEBUILDER_ORIGIN` | The public https address of this builder, with no path. OAuth is off until this is set. `http://localhost` and `http://127.0.0.1` are accepted for a dev machine. |
-| `SITEBUILDER_AGENT_ACCESS=bypass` | Make the app's own Cloudflare Access check skip `/agent/`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` and `/oauth/`. Only needed if the builder is behind Access. See below. |
+| `SITEBUILDER_AGENT_ACCESS=bypass` | Make the app's own Cloudflare Access check skip `/agent/`, `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server` and `/oauth/`. Only needed if the builder is behind Access. It has no effect unless the gateway is on, and it never skips Access on builder pages or `/api/`. See below. |
 | `SITEBUILDER_AGENT_ALLOWED_ORIGINS` | Optional comma list. If set, a browser request from any other origin is refused. Servers and command-line tools send no origin and are not affected. |
 
 The agent door never uses cookies and never accepts a browser login. Only a bearer token works. The OAuth consent page is a normal builder page and uses the session cookie.
@@ -152,7 +152,7 @@ claude mcp add --transport http sitebuilder https://builder.example.org/agent/mc
   --header "Authorization: Bearer sbt_..."
 ```
 
-**Locally while developing.** Seed once (`SEED_SAMPLE_PAGES=1 npm run seed`), make a token (`npm run agent-token -- create --name Local --preset takedown`), and start the app with `SITEBUILDER_AGENT_GATEWAY=1 npm run dev` (or the built server, `node .output/server/index.mjs`; it needs the same variable and the same `SITEBUILDER_DB_PATH` as the token command, if you set one). Then:
+**Locally while developing.** Seed once (`SEED_SAMPLE_PAGES=1 npm run seed`), make a token (`npm run agent-token -- create --name Local --preset takedown`), and start the app with `npm run dev` (or the built server, `node .output/server/index.mjs`; it needs the same `SITEBUILDER_DB_PATH` as the token command, if you set one). The gateway is on by default; set `SITEBUILDER_AGENT_GATEWAY=0` to turn it off. Then:
 
 ```bash
 claude mcp add --transport http sitebuilder-local http://localhost:3000/agent/mcp \
@@ -165,7 +165,7 @@ claude mcp add --transport http sitebuilder-local http://localhost:3000/agent/mc
 { "mcpServers": { "sitebuilder": { "url": "https://builder.example.org/agent/mcp", "headers": { "Authorization": "Bearer sbt_..." } } } }
 ```
 
-**claude.ai, ChatGPT and Grok.** Settings › Agents shows the address, a switch for this site, and the connected apps. Paste the site's MCP address. With one site that is `https://<builder>/agent/mcp`. With several sites use `https://<builder>/agent/s/<slug>/mcp`. The app sends the person to this builder to sign in (including two-factor) and to allow the connection. The consent page shows the name the app chose for itself and the real redirect host. Access is read only, or read and edit. There is no separate publish switch: publishing follows the person's role on that site. The connection lasts 30 days. Bearer tokens (`sbt_`) stay for clients that can send a header. OAuth is off until `SITEBUILDER_AGENT_GATEWAY=1` and `SITEBUILDER_ORIGIN` are both set. A 401 from a site address carries `WWW-Authenticate` with `resource_metadata`. A multi-site `/agent/mcp` with no single-site credential is still 410 and has no challenge.
+**claude.ai, ChatGPT and Grok.** Settings › Agents shows the address, a switch for this site, and the connected apps. Paste the site's MCP address. With one site that is `https://<builder>/agent/mcp`. With several sites use `https://<builder>/agent/s/<slug>/mcp`. The app sends the person to this builder to sign in (including two-factor) and to allow the connection. The consent page shows the name the app chose for itself and the real redirect host. Access is read only, or read and edit. There is no separate publish switch: publishing follows the person's role on that site. The connection lasts 30 days. Bearer tokens (`sbt_`) stay for clients that can send a header. OAuth is off until the gateway is on (the default) and `SITEBUILDER_ORIGIN` is set. A 401 from a site address carries `WWW-Authenticate` with `resource_metadata`. A multi-site `/agent/mcp` with no single-site credential is still 410 and has no challenge.
 
 **MCP Inspector** (to read exactly what an AI sees): `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, enter the URL and the header.
 
@@ -338,7 +338,7 @@ Some clients cut text shorter than this. Claude Code keeps `TOOL_DESCRIPTION_MAX
 
 | You see | Meaning |
 | --- | --- |
-| `404 not_found` on `/agent/...` | The gateway is off. Set `SITEBUILDER_AGENT_GATEWAY=1`. |
+| `404 not_found` on `/agent/...` | The gateway is off. Unset `SITEBUILDER_AGENT_GATEWAY` or set it to `1`. On the public demo, a public hostname also answers 404. |
 | An Access sign-in page or `403 Sign in through Cloudflare Access first` | Access is blocking `/agent/`. See [Cloudflare Access](#cloudflare-access). |
 | `401 unauthenticated` | Token missing, wrong, expired or revoked, or its owner is deactivated. |
 | `403 agent_paused` | The token was paused (by an admin, or after 3 blocked attempts) or all agents are paused. |
