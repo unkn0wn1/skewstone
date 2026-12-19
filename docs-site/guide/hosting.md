@@ -9,7 +9,7 @@ Skewstone runs on a Linux host you control. Proxmox, a VPS or a home server is j
 ## What you need
 
 - Docker. That is the supported install. Node 22 is for development, and for `deploy/install.sh`, which writes the environment file and then starts Compose. Node with systemd and no Docker is not supported. `deploy/systemd.md` describes that layout; there is no unit file and CI does not run it.
-- One directory for the database, media, published files, backups and `.env`. `deploy/quickstart.sh` uses `/srv/skewstone` (override with `--dir`). The paths are `SITEBUILDER_DATA_DIR`, `SITEBUILDER_MEDIA_HOST_DIR`, `SITEBUILDER_SITE_DIR` and `SITEBUILDER_BACKUP_HOST_DIR` in `deploy/env.example`. Create `data/sites` and `data/edge` owned by uid 1000 before the first start; nginx mounts those paths, and Docker creates a missing bind-mount directory as root.
+- One directory for the database, media, published files, backups and `.env`. `deploy/quickstart.sh` uses `/srv/skewstone` (override with `--dir`). The paths are `SITEBUILDER_DATA_DIR`, `SITEBUILDER_MEDIA_HOST_DIR`, `SITEBUILDER_SITE_DIR` and `SITEBUILDER_BACKUP_HOST_DIR` in `deploy/env.example`. Compose starts a one-shot `prepare` service that creates `data/sites` and `data/edge` and gives those directories to uid 1000 before nginx mounts them.
 - Two hostnames, both pointing at the server: the public site (`PUBLIC_HOST`, for example `example.org`) and the builder (`BUILDER_HOST`, for example `builder.example.org`). `PREVIEW_HOST` is optional and can stay unset. Preview links are served on the builder host.
 
 ## Compose with the bundled Caddy

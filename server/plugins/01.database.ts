@@ -15,7 +15,7 @@ import { setMultisite } from '../services/multisite/state'
 import { SitePool } from '../services/site-pool'
 import { processRuntime, setDbHandle, setOnlySiteLookup } from '../utils/state'
 
-/** nginx bind-mounts these paths. Create them as the builder user so Docker does not create them as root. */
+/** Local and non-Compose starts still need these directories. Compose uses the prepare service: nginx can create the bind mounts as root before Node runs. */
 function ensureV2Dirs(legacyPath: string, dataRoot: string): void {
   if (legacyPath === ':memory:') return
   mkdirSync(dirname(legacyPath), { recursive: true })
