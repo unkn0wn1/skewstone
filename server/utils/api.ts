@@ -77,6 +77,10 @@ export { hit } from './rate-limit'
 
 export const SESSION_COOKIE = 'sb_session'
 
+/** Browser binder for company sign-in. Lax so the IdP's top-level GET callback still sends it. */
+export const OIDC_TX_COOKIE = 'sb_oidc_tx'
+export const OIDC_TX_COOKIE_PATH = '/api/v1/auth/oidc/callback'
+
 export function secureCookies(): boolean {
   return process.env.NODE_ENV === 'production' && process.env.SITEBUILDER_INSECURE_COOKIES !== '1'
 }

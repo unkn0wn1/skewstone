@@ -8,15 +8,16 @@ export interface OidcTransactionRow {
   pkceVerifier: string
   nextPath: string | null
   inviteTokenHash: string | null
+  binderHash: string | null
   createdAt: string
   expiresAt: string
 }
 
-const SELECT = `SELECT state, provider_id AS providerId, nonce, pkce_verifier AS pkceVerifier, next_path AS nextPath, invite_token_hash AS inviteTokenHash, created_at AS createdAt, expires_at AS expiresAt FROM oidc_transactions`
+const SELECT = `SELECT state, provider_id AS providerId, nonce, pkce_verifier AS pkceVerifier, next_path AS nextPath, invite_token_hash AS inviteTokenHash, binder_hash AS binderHash, created_at AS createdAt, expires_at AS expiresAt FROM oidc_transactions`
 
 export function insertOidcTransaction(install: Database.Database, row: OidcTransactionRow): void {
-  install.prepare(`INSERT INTO oidc_transactions (state, provider_id, nonce, pkce_verifier, next_path, invite_token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    row.state, row.providerId, row.nonce, row.pkceVerifier, row.nextPath, row.inviteTokenHash, row.createdAt, row.expiresAt,
+  install.prepare(`INSERT INTO oidc_transactions (state, provider_id, nonce, pkce_verifier, next_path, invite_token_hash, binder_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    row.state, row.providerId, row.nonce, row.pkceVerifier, row.nextPath, row.inviteTokenHash, row.binderHash, row.createdAt, row.expiresAt,
   )
 }
 

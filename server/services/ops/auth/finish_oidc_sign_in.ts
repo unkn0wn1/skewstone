@@ -1,4 +1,4 @@
-// Finish company OpenID Connect sign-in. The state is the authority; the session cookie may be missing.
+// Finish company OpenID Connect sign-in. The binder cookie ties the callback to the browser that started it.
 import { z } from 'zod'
 import { finishOidcSignIn } from '../../oidc/callback'
 import { defineOperation, type ServiceCtx } from '../define'
@@ -7,6 +7,7 @@ export const finishOidcSignInInput = z.object({
   code: z.string().max(4000).optional(),
   state: z.string().max(400).optional(),
   error: z.string().max(200).optional(),
+  binder: z.string().max(400).optional(),
 }).strict()
 
 export type FinishOidcSignInInput = z.infer<typeof finishOidcSignInInput>

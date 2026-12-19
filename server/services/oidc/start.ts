@@ -6,12 +6,13 @@ import { demoMode } from '../demo-mode'
 import { AppError } from '../errors'
 import { installOf } from '../install-db'
 import type { ServiceCtx } from '../context'
+import { sha256 } from '../auth'
 import { oidcCallbackUrl, readOidcClientSecret } from './providers'
 import { authorizationRedirect, newOidcSecrets, oidcClientFor } from './client'
 
 const TTL_MS = 10 * 60_000
 
-export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: string; next?: string }): Promise<{ url: string }> {
+export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: string; next?: string }): Promise<{ url: string; binder: string }> {
   if (demoMode()) throw new AppError('not_found', 'Not found.')
   const redirectUri = oidcCallbackUrl()
   if (!redirectUri) throw new AppError('not_set_up', 'SITEBUILDER_ORIGIN is not set, so company sign-in cannot start.')
@@ -30,6 +31,7 @@ export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: stri
     pkceVerifier: secrets.verifier,
     nextPath: safeNext(input.next),
     inviteTokenHash: null,
+    binderHash: sha256(secrets.binder),
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + TTL_MS).toISOString(),
   })
@@ -40,5 +42,5 @@ export async function startOidcSignIn(ctx: ServiceCtx, input: { providerId: stri
     nonce: secrets.nonce,
     verifier: secrets.verifier,
   })
-  return { url }
+  return { url, binder: secrets.binder }
 }

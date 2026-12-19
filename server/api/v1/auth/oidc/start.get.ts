@@ -1,6 +1,6 @@
-import { getQuery, sendRedirect } from 'h3'
+import { getQuery, sendRedirect, setCookie } from 'h3'
 import { guiPrincipal, invoke } from '../../../../services/agent/operations'
-import { clientIp, defineApi, hit } from '../../../../utils/api'
+import { clientIp, defineApi, hit, OIDC_TX_COOKIE, OIDC_TX_COOKIE_PATH, secureCookies } from '../../../../utils/api'
 
 const ANON = { id: '', role: 'none' as const, isOperator: false }
 
@@ -18,7 +18,8 @@ export default defineApi(async (event, ctx) => {
   const provider = typeof q.provider === 'string' ? q.provider : ''
   const next = typeof q.next === 'string' ? q.next : undefined
   try {
-    const started = await invoke(ctx, guiPrincipal(ANON), 'start_oidc_sign_in', { provider, next }) as { url: string }
+    const started = await invoke(ctx, guiPrincipal(ANON), 'start_oidc_sign_in', { provider, next }) as { url: string; binder: string }
+    setCookie(event, OIDC_TX_COOKIE, started.binder, { httpOnly: true, secure: secureCookies(), sameSite: 'lax', path: OIDC_TX_COOKIE_PATH, maxAge: 600 })
     return sendRedirect(event, started.url, 302)
   } catch (error) {
     if (missing(error)) throw error

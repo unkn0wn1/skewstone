@@ -166,10 +166,10 @@ async function saveProvider(s: ReturnType<typeof setup>, issuer: string, extra: 
 }
 
 async function startFor(s: ReturnType<typeof setup>, providerId: string, next?: string) {
-  return await invoke(s.ctx, ANON, 'start_oidc_sign_in', { provider: providerId, next }) as { url: string }
+  return await invoke(s.ctx, ANON, 'start_oidc_sign_in', { provider: providerId, next }) as { url: string; binder: string }
 }
 
-async function finishWith(s: ReturnType<typeof setup>, fake: FakeIssuer, started: { url: string }, plan: TokenPlan = {}) {
+async function finishWith(s: ReturnType<typeof setup>, fake: FakeIssuer, started: { url: string; binder: string }, plan: TokenPlan = {}, binder: string | undefined = started.binder) {
   fake.plan = plan
   const url = new URL(started.url)
   const state = url.searchParams.get('state') ?? ''
@@ -177,7 +177,7 @@ async function finishWith(s: ReturnType<typeof setup>, fake: FakeIssuer, started
   const challenge = url.searchParams.get('code_challenge') ?? ''
   const code = `n:${nonce}`
   fake.challenges.set(code, challenge)
-  return await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code, state }) as { error?: string; token?: string; next?: string; user?: { id: string } }
+  return await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code, state, binder }) as { error?: string; token?: string; next?: string; user?: { id: string } }
 }
 
 describe('oidc sign-in', () => {
@@ -285,7 +285,7 @@ describe('oidc sign-in', () => {
     const first = await finishWith(s, fake, started, { email: 'pat@example.org', sub: 'sub-pat' })
     expect(first.error).toBeUndefined()
     expect(first.next).toBe('/pages')
-    const replay = await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code: 'n:x', state: new URL(started.url).searchParams.get('state') }) as { error?: string }
+    const replay = await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code: 'n:x', state: new URL(started.url).searchParams.get('state'), binder: started.binder }) as { error?: string }
     expect(replay.error).toBe('expired')
 
     s.install.prepare("UPDATE identities SET status = 'deactivated' WHERE id = ?").run(s.publisher.id)
@@ -302,7 +302,7 @@ describe('oidc sign-in', () => {
     const nonce = urlA.searchParams.get('nonce') ?? ''
     const code = `n:${nonce}`
     other.challenges.set(code, urlA.searchParams.get('code_challenge') ?? '')
-    const mixed = await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code, state: urlA.searchParams.get('state') }) as { error?: string; token?: string }
+    const mixed = await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code, state: urlA.searchParams.get('state'), binder: startedA.binder }) as { error?: string; token?: string }
     expect(mixed.token).toBeUndefined()
     expect(mixed.error).toBeTruthy()
     void providerB
@@ -322,5 +322,29 @@ describe('oidc sign-in', () => {
     await expect(invoke(s.ctx, ANON, 'start_oidc_sign_in', { provider: provider.id })).rejects.toMatchObject({ code: 'not_found' })
     const listed = invoke(s.ctx, ANON, 'list_oidc_login_providers', {}) as { providers: unknown[] }
     expect(listed.providers).toEqual([])
+  })
+
+  it('refuses a callback with no binder or another transaction binder, and stores only the binder hash', async () => {
+    const s = setup()
+    const provider = await saveProvider(s, ISSUER)
+    const started = await startFor(s, provider.id)
+    const stored = s.install.prepare('SELECT binder_hash FROM oidc_transactions').get() as { binder_hash: string }
+    expect(stored.binder_hash).toBe(createHash('sha256').update(started.binder).digest('hex'))
+    expect(stored.binder_hash).not.toBe(started.binder)
+    const url = new URL(started.url)
+    const code = `n:${url.searchParams.get('nonce') ?? ''}`
+    fake.plan = { email: 'pat@example.org', sub: 'sub-pat' }
+    fake.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
+    const missing = await invoke(s.ctx, ANON, 'finish_oidc_sign_in', { code, state: url.searchParams.get('state') }) as { error?: string; token?: string }
+    expect(missing.error).toBe('failed')
+    expect(missing.token).toBeUndefined()
+    const again = await startFor(s, provider.id)
+    const other = await startFor(s, provider.id)
+    const swapped = await finishWith(s, fake, again, { email: 'pat@example.org', sub: 'sub-pat' }, other.binder)
+    expect(swapped.error).toBe('failed')
+    expect(swapped.token).toBeUndefined()
+    const ok = await finishWith(s, fake, other, { email: 'pat@example.org', sub: 'sub-pat' })
+    expect(ok.error).toBeUndefined()
+    expect(ok.token).toBeTruthy()
   })
 })

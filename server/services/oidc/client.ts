@@ -73,6 +73,6 @@ export async function exchangeOidcCode(handle: OidcClientHandle, currentUrl: URL
   }
 }
 
-export function newOidcSecrets(): { state: string; nonce: string; verifier: string } {
-  return { state: oidc.randomState(), nonce: oidc.randomNonce(), verifier: oidc.randomPKCECodeVerifier() }
+export function newOidcSecrets(): { state: string; nonce: string; verifier: string; binder: string } {
+  return { state: oidc.randomState(), nonce: oidc.randomNonce(), verifier: oidc.randomPKCECodeVerifier(), binder: oidc.randomState() }
 }

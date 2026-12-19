@@ -55,7 +55,21 @@ test('login page shows a provider button when one is enabled', async ({ page }) 
 
     await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('link', { name: 'Sign in with Company' })).toBeVisible({ timeout: 10_000 })
+    const button = page.getByRole('link', { name: 'Sign in with Company' })
+    await expect(button).toBeVisible({ timeout: 10_000 })
+    const href = await button.getAttribute('href')
+    expect(href).toBeTruthy()
+    const started = await page.request.get(`${origin}${href}`, { maxRedirects: 0 })
+    expect(started.status()).toBe(302)
+    const setBinder = started.headers()['set-cookie'] ?? ''
+    expect(setBinder).toContain('sb_oidc_tx=')
+    expect(setBinder.toLowerCase()).toContain('samesite=lax')
+    expect(setBinder).toContain('Path=/api/v1/auth/oidc/callback')
+    const callback = await page.request.get(`${origin}/api/v1/auth/oidc/callback?code=x&state=y`, { maxRedirects: 0 })
+    expect(callback.status()).toBe(302)
+    expect(callback.headers().location).toContain('/login?oidc=')
+    const cleared = callback.headers()['set-cookie'] ?? ''
+    expect(cleared).toMatch(/sb_oidc_tx=;|sb_oidc_tx=.*Max-Age=0/i)
   } finally {
     await issuer.close()
   }

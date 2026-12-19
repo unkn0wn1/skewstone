@@ -1,12 +1,15 @@
 // Finish company sign-in: consume state, check the ID token, link, open a session. Skip Skewstone TOTP.
 import { findIdentity } from '../../repos/identities'
+import { insertInstallAudit } from '../../repos/install-audit'
 import { findOidcProvider } from '../../repos/oidc-providers'
 import { takeOidcTransaction } from '../../repos/oidc-transactions'
 import { safeNext } from '../../../shared/safe-next'
+import { sha256 } from '../auth'
 import { demoMode } from '../demo-mode'
 import { AppError } from '../errors'
 import { installOf } from '../install-db'
 import type { ServiceCtx } from '../context'
+import { secretEqual } from '../oauth/pkce'
 import { beginSession, type SessionOpened } from '../sign-in'
 import { sitesFor } from '../multisite/sites'
 import { trustedIdentity } from './claims'
@@ -24,11 +27,19 @@ export interface OidcCallbackFail {
 }
 
 function fail(ctx: ServiceCtx, providerId: string | null, reason: string, code: OidcLoginCode): OidcCallbackFail {
-  const install = installOf(ctx)
-  install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action, detail) VALUES (?, NULL, ?, 'auth.oidc_failed', ?)`).run(
-    ctx.now().toISOString(), ctx.siteId, JSON.stringify({ providerId, reason }),
-  )
+  insertInstallAudit(installOf(ctx), {
+    at: ctx.now().toISOString(),
+    actorIdentityId: null,
+    siteId: ctx.siteId,
+    action: 'auth.oidc_failed',
+    detail: JSON.stringify({ providerId, reason }),
+  })
   return { error: code }
+}
+
+function binderMatches(binder: string | undefined, stored: string | null): boolean {
+  if (!binder || !stored) return false
+  return secretEqual(sha256(binder), stored)
 }
 
 function homeAfter(ctx: ServiceCtx, identityId: string): string {
@@ -50,7 +61,7 @@ async function checkedClaims(
     const handle = await oidcClientFor(provider, secret)
     const claims = await exchangeOidcCode(handle, callbackUrl(query), { verifier: taken.pkceVerifier, state: taken.state, nonce: taken.nonce })
     const issuer = handle.discovery.issuer
-    if (typeof claims.iss === 'string' && claims.iss.replace(/\/$/, '') !== issuer.replace(/\/$/, '')) return { ok: false, reason: 'iss' }
+    if (typeof claims.iss !== 'string' || claims.iss.replace(/\/$/, '') !== issuer.replace(/\/$/, '')) return { ok: false, reason: 'iss' }
     const now = Math.floor(Date.now() / 1000)
     if (typeof claims.iat !== 'number' || claims.iat > now + 60) return { ok: false, reason: 'iat' }
     if (typeof claims.exp !== 'number' || claims.exp <= now - 60) return { ok: false, reason: 'exp' }
@@ -70,11 +81,12 @@ function callbackUrl(query: { code?: string; state?: string; error?: string }): 
   return url
 }
 
-export async function finishOidcSignIn(ctx: ServiceCtx, query: { code?: string; state?: string; error?: string }): Promise<OidcCallbackOk | OidcCallbackFail> {
+export async function finishOidcSignIn(ctx: ServiceCtx, query: { code?: string; state?: string; error?: string; binder?: string }): Promise<OidcCallbackOk | OidcCallbackFail> {
   if (demoMode()) throw new AppError('not_found', 'Not found.')
   if (query.error || !query.state || !query.code) return fail(ctx, null, 'callback', 'failed')
   const taken = takeOidcTransaction(installOf(ctx), query.state)
   if (!taken) return fail(ctx, null, 'state', 'expired')
+  if (!binderMatches(query.binder, taken.binderHash)) return fail(ctx, taken.providerId, 'binder', 'failed')
   if (taken.expiresAt < ctx.now().toISOString()) return fail(ctx, taken.providerId, 'expired', 'expired')
   const provider = findOidcProvider(installOf(ctx), taken.providerId)
   if (!provider || !provider.enabled) return fail(ctx, taken.providerId, 'provider', 'unavailable')
