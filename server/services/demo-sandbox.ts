@@ -203,7 +203,7 @@ export function assertCurrentLink(dest: string) {
     for (const entry of dirs) assertOneCurrent(join(sitesDir, entry.name))
     return
   }
-  // A kit snapshot still publishes one classic site directory. The golden does not.
+  // An older kit snapshot published one classic site directory. New snapshots use sites/<id>/.
   if (existsSync(join(dest, 'site'))) {
     assertOneCurrent(join(dest, 'site'))
     return

@@ -23,7 +23,7 @@ import { isReservedSiteSlug } from './hosts'
 import { isSafeSiteId, v2SitePaths } from './site-paths'
 
 export interface ImportSource {
-  /** The source install's sitebuilder.db (a copy). */
+  /** The source site's database (a copy): sites/<id>/site.db, or a pre-move sitebuilder.db. */
   db: string
   /** Its media directory (originals and renditions), if any. */
   media?: string

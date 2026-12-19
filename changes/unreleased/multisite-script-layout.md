@@ -1,0 +1,1 @@
+- **Kit snapshots, showcase copies and site import use `sites/<id>/site.db`.** `scripts/publish-kit.ts`, the showcase scripts and `scripts/site.ts import` open the per-site database next to `install.db`. A pre-move copy with `sitebuilder.db` still imports.

@@ -1,19 +1,21 @@
 #!/usr/bin/env tsx
 // Multisite stage 7 (ADR 0025): site tools for an install with install.db.
 //
-//   npx tsx scripts/site.ts import --from <dir> --slug <slug> [--name <name>] [--source-key-file <file>]
+//   npx tsx scripts/site.ts import --from <dir> --slug <slug> [--site <slug-or-id>] [--name <name>] [--source-key-file <file>]
 //   npx tsx scripts/site.ts create --kit riverside --slug <slug> --admin-email <email> [--name <name>] [--no-content]
 //
 // `create` makes a new site from a kit. The first admin must already have an account here.
 // `--no-content` applies only the look. The kit keys are the ones in SITE_KITS.
 //
-// <dir> is a COPY of a standalone install's data: data/sitebuilder.db (or sitebuilder.db), media/ and site/. Never point
-// it at a live directory. This install's paths and key come from the usual env (SITEBUILDER_INSTALL_DB,
-// SITEBUILDER_SECRET_KEY, SITEBUILDER_SITES_DATA_ROOT, SITEBUILDER_SITES_ROOT_DOMAIN). The source key, needed only if
-// the source stores secrets, is read from --source-key-file or SITEBUILDER_SOURCE_SECRET_KEY and never printed.
-// Prints a JSON summary (counts and ids, no secrets). Re-running for the same source or slug is refused.
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+// <dir> is a COPY of an install's data: install.db and sites/<id>/ (site.db, media, releases). A pre-move copy still
+// has data/sitebuilder.db (or sitebuilder.db), media/ and site/. Never point it at a live directory. When the copy
+// holds more than one site, pass --site <slug-or-id>. This install's paths and key come from the usual env
+// (SITEBUILDER_INSTALL_DB, SITEBUILDER_SECRET_KEY, SITEBUILDER_SITES_DATA_ROOT, SITEBUILDER_SITES_ROOT_DOMAIN).
+// The source key, needed only if the source stores secrets, is read from --source-key-file or
+// SITEBUILDER_SOURCE_SECRET_KEY and never printed. Prints a JSON summary (counts and ids, no secrets).
+// Re-running for the same source or slug is refused.
+import { readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { loadMigrationsFromDir } from '../server/db/migrations-fs'
 import { secretKeyFromEnv } from '../server/services/auth'
 import { importSite } from '../server/services/multisite/import'
@@ -21,6 +23,7 @@ import { openInstallDb } from '../server/services/multisite/phase1'
 import { provisionFromKit } from '../server/services/multisite/site-templates'
 import { setMultisite } from '../server/services/multisite/state'
 import { SitePool } from '../server/services/site-pool'
+import { findImportCopy } from './site-import-source'
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag)
@@ -47,7 +50,6 @@ if (cmd === 'create') {
   const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, opened: () => null })
   try {
     // Publishing reads the site's address from install.db, so the kit's first release has the right canonical links.
-    const legacy = install.prepare("SELECT id FROM sites WHERE storage_ref = 'legacy'").get() as { id: string } | undefined
     setMultisite({ install, pool, dataRoot, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     const who = install.prepare("SELECT id FROM identities WHERE lower(email) = ? AND status = 'active'").get(email) as { id: string } | undefined
     if (!who) throw new Error('No active account with that email on this install.')
@@ -60,11 +62,10 @@ if (cmd === 'create') {
   process.exit(0)
 }
 if (cmd !== 'import' || !from || !slug || !installPath) {
-  console.log('Usage: SITEBUILDER_INSTALL_DB=… npx tsx scripts/site.ts import --from <copy dir> --slug <slug> [--name <name>] [--source-key-file <file>]')
+  console.log('Usage: SITEBUILDER_INSTALL_DB=… npx tsx scripts/site.ts import --from <copy dir> --slug <slug> [--site <slug-or-id>] [--name <name>] [--source-key-file <file>]')
   process.exit(cmd === 'import' ? 1 : 0)
 }
-const db = [join(from, 'data', 'sitebuilder.db'), join(from, 'sitebuilder.db')].find((p) => existsSync(p))
-if (!db) throw new Error(`No sitebuilder.db under ${from} (looked in data/ and the top level).`)
+const source = findImportCopy(from, arg('--site') ?? null)
 const keyText = arg('--source-key-file') ? readFileSync(arg('--source-key-file')!, 'utf8').trim() : process.env.SITEBUILDER_SOURCE_SECRET_KEY
 const sourceKey = keyText ? secretKeyFromEnv(keyText) : null
 const targetKey = process.env.SITEBUILDER_SECRET_KEY ? secretKeyFromEnv(process.env.SITEBUILDER_SECRET_KEY) : null
@@ -73,7 +74,7 @@ const install = openInstallDb(installPath)
 const pool = new SitePool({ cap: 4, dataRoot, migrations: loadMigrationsFromDir, opened: () => null })
 try {
   const r = importSite(install, pool, dataRoot, {
-    from: { db, media: join(from, 'media'), site: join(from, 'site') },
+    from: source,
     slug,
     name: arg('--name'),
     sourceKey,

@@ -9,6 +9,7 @@ import { removeMember } from '../server/services/multisite/sites'
 import { applyPageOps, binPage, createPage, getPage } from '../server/services/pages'
 import { createPublishHandler, currentRelease, rollbackSite } from '../server/services/publish'
 import { publishPage } from '../server/services/publish-now'
+import { readLastPublishedAt } from '../server/repos/install-sites'
 import { createFireScheduleHandler } from '../server/services/schedules/fire'
 import { updateSettings } from '../server/services/settings'
 import { updateUser } from '../server/services/users'
@@ -142,6 +143,7 @@ describe('scheduled publish', () => {
     expect(row(s, made.schedule.schedule_id).status).toBe('done')
     expect(getPage(s.ctx, page.id).doc.blocks[0]!.props).toMatchObject({ text: 'Later' })
     expect(getPage(s.ctx, page.id).page.publishedVersionId).toBeTruthy()
+    expect(readLastPublishedAt(s.install, s.ctx.siteId)).toBe(s.ctx.now().toISOString())
   })
 
   it('skips a draft that already matches live, a binned page the job still holds, and a person who lost access', async () => {

@@ -2,15 +2,11 @@
 // applyPageOps, the brand pack and publish), on a COPY of the showcase data (never the public golden).
 // Also turns on the hosted serif for headings and sets the donation preview to pounds on Give food.
 //   tsx scripts/showcase/landing.ts <dataDir>
-import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { DEMO_EMAIL } from '../../shared/demo'
-import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { HOSTED_FONTS } from '../../shared/fonts'
 import { richTextFromParagraphs } from '../../shared/richtext'
 import { accessOf } from '../../server/services/people-access'
-import { openSiteWithInstall } from '../../server/services/install-db'
-import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { pages, users } from '../../server/db/schema'
 import { editBrand, getBrand } from '../../server/services/brand'
 import type { ActingAs, ServiceCtx } from '../../server/services/context'
@@ -22,20 +18,20 @@ import { createPublishHandler } from '../../server/services/publish'
 import { createFileReleaseWriter } from '../../server/services/release'
 import { publishBrand, publishPage } from '../../server/services/publish-now'
 import { listEmbeds } from '../../server/services/site'
-import { siteIdOfFile } from '../../server/services/site-runtime'
+import { openShowcaseGolden } from './open-golden'
 
 const root = process.argv[2]
 if (!root) throw new Error('usage: landing.ts <dataDir>')
-const golden = join(root, 'golden')
-const { db, sqlite } = openSiteWithInstall(join(golden, 'sitebuilder.db'), loadMigrationsFromDir())
-const site = { id: siteIdOfFile(db)! }
-const ctx: ServiceCtx = { db, siteId: site.id, registry: createDefaultRegistry(), now: () => new Date() }
+const opened = openShowcaseGolden(root)
+const db = opened.runtime.handle.db
+const sqlite = opened.runtime.handle.sqlite
+const ctx: ServiceCtx = opened.runtime.ctx()
 const u = db.select().from(users).where(eq(users.email, DEMO_EMAIL)).get()!
 const actor: ActingAs = { id: u.id, role: accessOf(ctx, u.id)!.role, isOperator: false }
 ctx.registry = await applyPluginRegistry(ctx)
 const handlers: JobHandlers = {
-  publish: createPublishHandler(createFileReleaseWriter(join(golden, 'site'), { mediaDir: join(golden, 'media') })),
-  media_renditions: createMediaRenditionsHandler(join(golden, 'media')),
+  publish: createPublishHandler(createFileReleaseWriter(opened.runtime.paths.root, { mediaDir: opened.runtime.paths.media })),
+  media_renditions: createMediaRenditionsHandler(opened.runtime.paths.media),
 }
 async function drain() {
   for (let i = 0; i < 60; i++) if (!(await runJobsOnce(ctx, handlers))) return
@@ -124,5 +120,6 @@ if (!pageBySlug['winter-appeal']) {
 
 await drain()
 sqlite.pragma('wal_checkpoint(TRUNCATE)')
-sqlite.close()
+opened.pool.closeAll()
+opened.install.close()
 console.log('done')
