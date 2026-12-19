@@ -45,7 +45,11 @@ export const GuiPluginI = {
     .strict(),
   setEnabled: z.object({ plugin_id: z.string().trim().min(1).max(80), enabled: z.boolean() }).strict(),
   removePlugin: z.object({ plugin_id: z.string().trim().min(1).max(80) }).strict(),
-  saveSettings: z.object({ plugin_id: z.string().trim().min(1).max(80), settings: z.record(z.string(), z.unknown()) }).strict(),
+  saveSettings: z.object({
+    plugin_id: z.string().trim().min(1).max(80),
+    settings: z.record(z.string(), z.unknown()),
+    confirmOrigins: z.boolean().optional(),
+  }).strict(),
   setCss: z.object({ plugin_id: z.string().trim().min(1).max(80), css: z.string().max(PLUGIN_CSS_MAX_BYTES) }).strict(),
   removeData: z.object({ plugin_id: z.string().trim().min(1).max(80), confirm: z.string() }).strict(),
   decide: z.object({ id: z.string().trim().min(1).max(80), decision: z.enum(['approve', 'reject']) }).strict(),
@@ -81,7 +85,7 @@ export const GuiPlugins = {
   removePlugin: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiPluginI.removePlugin>) =>
     uninstallPlugin(ctx, principal.actor, input.plugin_id),
   saveSettings: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiPluginI.saveSettings>) =>
-    savePluginSettings(ctx, principal.actor, input.plugin_id, input.settings),
+    savePluginSettings(ctx, principal.actor, input.plugin_id, input.settings, input.confirmOrigins === true),
   setCss: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiPluginI.setCss>) =>
     savePluginCss(ctx, principal.actor, input.plugin_id, input.css),
   removeData: (ctx: ServiceCtx, principal: Principal, input: z.output<typeof GuiPluginI.removeData>) =>

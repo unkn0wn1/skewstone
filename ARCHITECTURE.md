@@ -137,7 +137,7 @@ Each theme is one live ADR. **Today** is what the code does, with a citation. **
 
 [ADR 0048](docs/decisions/0048-plugins.md).
 
-**Today.** A manifest, templates, CSS and assets. No server-side package code. Official packages are signed. No public marketplace. The `site/` layer was never built. Outside origins need a second install call (`confirmOrigins`). The page Content-Security-Policy carries the declared list. The install audit row does not.
+**Today.** A manifest, templates, CSS and assets. No server-side package code. Official packages are signed. No public marketplace. The `site/` layer was never built. Outside origins need a second install call (`confirmOrigins`). The page Content-Security-Policy carries the declared list, and an endpoint setting can add a confirmed origin when that block is rendered. The install audit row does not.
 
 **Target.** The origins are part of the one install. Role decides. The list stays on the page policy and is written on the audit row. Plan PR 13 rewrites the plugin handlers onto one schema. A test that package code never runs is still to write.
 

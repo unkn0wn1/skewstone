@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **168** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -134,6 +134,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools
 | `set_plugin_enabled` | plugins | manage | `POST /agent/v1/manage/plugins/enabled` | Turn a plugin on or off. |
 | `remove_plugin` | plugins | manage | `POST /agent/v1/manage/plugins/remove` | Uninstall a plugin. Its stored settings are kept until removed. |
 | `save_plugin_settings` | plugins | manage | `POST /agent/v1/manage/plugins/settings` | Save a plugin's settings. |
+| `check_plugin_endpoint` | plugins | read | `POST /agent/v1/manage/plugins/check-endpoint` | Check a plugin backend reply. |
 | `set_plugin_css` | plugins | manage | `POST /agent/v1/manage/plugins/css` | Save the site's own CSS for a plugin's blocks. |
 | `set_component_style` | design | manage | `POST /agent/v1/manage/components/style` | Style a section type site-wide, or set its defaults for new sections. |
 | `remove_plugin_data` | plugins | manage | `POST /agent/v1/manage/plugins/remove-data` | Delete the leftover data of an uninstalled plugin. |

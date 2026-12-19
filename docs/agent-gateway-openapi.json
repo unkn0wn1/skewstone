@@ -13134,7 +13134,7 @@
       "get": {
         "operationId": "list_plugins",
         "summary": "List installed plugins, their trust label, settings, site CSS and any waiting proposals.",
-        "description": "List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins they ask for and settings fields, plus old proposals waiting for a decision.\nUse when: Before changing a plugin.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins`, `proposals`, `leftovers`.\nExample: {}",
+        "description": "List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision.\nUse when: Before changing a plugin, or before writing the backend a block calls.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins`, `proposals`, `leftovers`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -13908,7 +13908,7 @@
       "post": {
         "operationId": "save_plugin_settings",
         "summary": "Save a plugin's settings.",
-        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE. Public pages are rebuilt.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
+        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -13919,7 +13919,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The saved settings.",
+            "description": "The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13985,6 +13985,10 @@
                     "additionalProperties": {},
                     "description": "Setting values by key, as listed in list_plugins."
                   },
+                  "confirm_origins": {
+                    "description": "True once the person agrees to a new https address this save would let the published page call.",
+                    "type": "boolean"
+                  },
                   "reason": {
                     "type": "string",
                     "minLength": 5,
@@ -14008,6 +14012,108 @@
                   "greeting": "Hello"
                 },
                 "reason": "The owner asked to change the greeting."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/plugins/check-endpoint": {
+      "post": {
+        "operationId": "check_plugin_endpoint",
+        "summary": "Check a plugin backend reply.",
+        "description": "Check a plugin backend reply. Checks JSON you already fetched against one endpoints contract from list_plugins. Call the saved address yourself, omit credentials, and do not follow a redirect. This tool does not fetch.\nUse when: You have a reply from the saved address and want to know if it matches the contract.\nNot when: You want this tool to call the address. It will not.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `{ ok: true }` or `{ ok: false, issues }`.\nExample: {\"plugin_id\":\"acme-note\",\"name\":\"total\",\"body\":{\"raised\":1200}}",
+        "tags": [
+          "Read"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{ ok: true }` or `{ ok: false, issues }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "plugin_id": "acme-note",
+          "name": "total",
+          "body": {
+            "raised": 1200
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "plugin_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{1,31}$",
+                    "description": "The plugin id (like \"acme-note\") from list_plugins."
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-zA-Z0-9]{0,31}$",
+                    "description": "The backend name from that plugin's endpoints."
+                  },
+                  "body": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "The JSON object you fetched from the saved address. This tool does not fetch it, and it has no URL field."
+                  }
+                },
+                "required": [
+                  "plugin_id",
+                  "name",
+                  "body"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "plugin_id": "acme-note",
+                "name": "total",
+                "body": {
+                  "raised": 1200
+                }
               }
             }
           }
