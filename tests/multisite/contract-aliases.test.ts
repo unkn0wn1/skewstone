@@ -172,6 +172,8 @@ describe('the site switcher stays hidden at one site', () => {
     expect(plainPathTarget('/pages', false, [sites[1]!], 'harbour', 'harbour')).toBeNull()
     expect(plainPathTarget('/pages', false, sites, 'riverside', 'harbour')).toBeNull()
     expect(plainPathTarget('/settings', false, sites, 'harbour', 'riverside')).toBe('/s/harbour/settings')
+    expect(plainPathTarget('/global', false, sites, 'harbour', 'riverside')).toBeNull()
+    expect(plainPathTarget('/global/sites', false, sites, 'harbour', 'riverside')).toBeNull()
     expect(plainPathTarget('/pages', true, sites, 'harbour', 'riverside')).toBeNull()
     expect(snippetSiteSlug('/pages', sites)).toBe('riverside')
     expect(snippetSiteSlug('/pages', [sites[0]!])).toBeNull()

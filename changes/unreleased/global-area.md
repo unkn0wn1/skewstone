@@ -1,0 +1,1 @@
+- **Global area for operators.** Sites, System and Backups now live at `/global`. A site admin no longer sees those screens, including Backups on a one-site install. `get_system_status` reports `databasePath` as the data directory, and per-site figures are in `sites`.

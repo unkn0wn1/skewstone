@@ -138,8 +138,7 @@ export function listNotificationsFor(ctx: ServiceCtx, actor: ActingAs) {
   return { items: ctx.db.select().from(notifications).where(and(eq(notifications.siteId, ctx.siteId), eq(notifications.userId, actor.id))).orderBy(desc(notifications.createdAt)).limit(50).all() }
 }
 
-// Backups are install-wide (ADR 0028): the same rights as other install settings (backups.manage; on a multisite
-// install, from site #1 or as an operator). Tokens act with their owner's rights.
+// Backups are install-wide (ADR 0028): backups.manage is operator-only. Tokens act with their owner's rights.
 function backupInstall(ctx: ServiceCtx, actor: ActingAs) {
   const scope = backupScope()
   requireBackupRight(ctx, actor)
