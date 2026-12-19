@@ -5,6 +5,7 @@
 //
 // Tokens act with their owner's full rights, minting included (Spencer, 7 Dec 2026): an admin or operator token can
 // create_token and rotate_token, and gets the new secret back once, never above its own rights (services/agent/tokens.ts).
+// An app connection cannot make or rotate tokens (Spencer, 19 Dec 2026). Ordinary bearer tokens keep minting.
 // Not here, on purpose: restoring a backup (an offline command-line step for people too: `npm run backup -- restore`).
 import { z } from 'zod'
 import { CHANGE_STATUSES } from '../../../shared/changes'
@@ -728,8 +729,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Access settings (users, roles, the operator flag, invites and tokens) are not undone; they are recorded in the audit log.'),
     run: (ctx, agent, i) => updateAgentToken(ctx, actorOf(agent), i.token_id, { name: i.name, access: i.access, rules: i.rules, expiresAt: i.expires_at, ipAllow: i.ip_allow, limits: i.limits, status: i.status, siteIds: i.site_ids }),
     summary: 'Change another agent token: name, access, deny rules, limits, expiry, pause or resume.',
-    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. A token change cannot be undone; it is recorded in the audit log.',
-    use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents.',
+    what: 'Edits a token the same way Settings, Agents does. You cannot change your own access, rules, limits, expiry, address list or site list (that would undo the owner\'s limits), but you can pause yourself. An app connection may pause or narrow another token, and cannot widen, extend or resume one. A token change cannot be undone; it is recorded in the audit log.',
+    use: 'The person asked to narrow, widen, rename, pause or resume a token.', not: 'You want to change your own limits. Ask the person to do it in Settings, Agents. An app connection cannot widen, extend or resume another token.',
     effect: 'LIVE. Applies at once.', returns: 'The token summary.', hint: HINT_SECURITY, example: { token_id: 'agt_01K...', status: 'paused', reason: 'The owner asked to pause the drafting token.' },
   }),
   m({
@@ -747,8 +748,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
         ...(i.site_ids !== undefined ? { siteIds: i.site_ids } : {}),
       }),
     summary: 'Make an agent token for a user (or your own owner). Returns the secret once.',
-    what: `Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for ${TOKEN_DEFAULT_EXPIRY_DAYS} days; null means it does not expire. Narrow it after with update_token.`,
-    use: 'The person asked for a token for themselves, a colleague or another AI.', not: 'You want a new secret for an existing token (rotate_token).',
+    what: `Acts as its owner with the owner's role. Never wider than you: owner's role at most yours, your deny rules and address list carry over, and it expires no later than you. Leave expires_in_days out for ${TOKEN_DEFAULT_EXPIRY_DAYS} days; null means it does not expire. Narrow it after with update_token. An app connection cannot make tokens.`,
+    use: 'The person asked for a token for themselves, a colleague or another AI.', not: 'You are an app connection (make one in Settings, Agents), or you want a new secret for an existing token (rotate_token).',
     effect: 'LIVE. Works at once.', returns: '`token` (summary, including expiresAt) and `secret` (shown once).',
     hint: ' Hand the secret over once; do not repeat it.',
     example: { name: 'Sam\'s AI', owner_user_id: 'usr_01K...', expires_in_days: 90, reason: 'The owner asked for a token for Sam\'s assistant.' },
@@ -759,8 +760,8 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: exemptUndo('Security: old secret is invalidated immediately and cannot be restored.'),
     run: (ctx, agent, input) => regenerateAgentToken(ctx, actorOf(agent), input.token_id),
     summary: 'Give a token a new secret. The old secret stops at once. Returns the new one once.',
-    what: 'Everything else about the token stays. Rotating your own ends this connection.',
-    use: 'The person asked to rotate a token, or its secret leaked.', not: 'You want to cut a token off for good (revoke_token).',
+    what: 'Everything else about the token stays. Rotating your own ends this connection. An app connection cannot rotate tokens.',
+    use: 'The person asked to rotate a token, or its secret leaked.', not: 'You are an app connection (make one in Settings, Agents), or you want to cut a token off for good (revoke_token).',
     effect: 'LIVE. The old secret stops at once.', returns: '`token` (summary) and `secret` (shown once).',
     example: { token_id: 'agt_01K...', reason: 'The owner thinks the old secret leaked.' },
   }),
