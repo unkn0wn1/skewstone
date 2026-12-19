@@ -4,7 +4,7 @@
 
 [ADR 0052](docs/decisions/0052-code-layers.md). The example is `edit_site_part`.
 
-- Handler: `server/api/v1/site-parts/[id]/ops.post.ts`
+- Handler: `server/api/v1/[...].ts` (the generated door serves `POST /api/v1/site-parts/{id}/ops`)
 - Operation: `server/services/ops/site-parts/edit_site_part.ts`
 - Repo: `server/repos/site-parts.ts`
 - Composable: `app/composables/useSitePartEditor.ts`
