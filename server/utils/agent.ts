@@ -5,6 +5,7 @@ import { clientIp } from './client-ip'
 import type { ServiceCtx } from '../services/context'
 import { AppError } from '../services/errors'
 import { authenticateAgent, type SignedInAgent } from '../services/agent/tokens'
+import { issuerOrigin, mcpPath, wwwAuthenticate } from '../../shared/oauth'
 import { hit } from './rate-limit'
 import { demoAgentConfigured, isDemoAgentRequest } from '../services/demo-agent'
 
@@ -43,14 +44,27 @@ export function checkOrigin(event: H3Event) {
   if (allowed.length && origin && !allowed.includes(origin)) throw new AppError('forbidden', 'This origin may not call the agent gateway.')
 }
 
+function presentedResource(event: H3Event): string | null {
+  const origin = issuerOrigin()
+  if (!origin) return null
+  const slug = (event.context.siteRoute as { slug?: string } | undefined)?.slug
+  if (slug && mcpPath(event.path)) return `${origin}/agent/s/${slug}/mcp`
+  const path = mcpPath(event.path)
+  return path ? `${origin}${path}` : null
+}
+
 /** Resolve the bearer token. Failed attempts are rate limited per address so a token cannot be guessed. */
 export function signIn(event: H3Event, ctx: ServiceCtx): SignedInAgent {
   const ip = clientIp(event)
+  const resource = presentedResource(event)
+  if (resource) ctx.agentResource = resource
   try {
     return authenticateAgent(ctx, bearerToken(event), ip)
   } catch (error) {
     if (error instanceof AppError && error.code === 'unauthenticated') {
-      setResponseHeader(event, 'www-authenticate', 'Bearer realm="sitebuilder-agent"')
+      const advertised = agentGatewayEnabled(event) && !!issuerOrigin()
+      const challengePath = resource ? new URL(resource).pathname : event.path
+      setResponseHeader(event, 'www-authenticate', advertised ? wwwAuthenticate(challengePath) : 'Bearer realm="sitebuilder-agent"')
       if (!hit(`agent-auth:${ip ?? 'unknown'}`, 20, 60_000)) throw new AppError('rate_limited', 'Too many failed attempts from this address. Wait a minute.', undefined, { retryAfterSeconds: 60 })
     }
     throw error

@@ -12145,6 +12145,96 @@
         }
       }
     },
+    "/manage/agents/app-connections": {
+      "post": {
+        "operationId": "set_app_connections",
+        "summary": "Allow or refuse AI app connections on this site.",
+        "description": "Allow or refuse AI app connections on this site. When this is off, an app connection cannot act on this site. Bearer tokens still work. The connection stays.\nUse when: The person asked to stop AI apps on this site.\nNot when: You want to stop bearer tokens too (set_agents_paused).\nEffect: LIVE. Applies at once.\nWho: Draft tokens. Rule action: \"manage_tokens\".\nReturns: `{ enabled }`.\nExample: {\"enabled\":false,\"reason\":\"Stop apps for now.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{ enabled }`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "enabled": false,
+          "reason": "Stop apps for now."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "true lets AI apps connect to this site. false stops them. Bearer tokens are not affected."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "enabled": false,
+                "reason": "Stop apps for now."
+              }
+            }
+          }
+        }
+      }
+    },
     "/manage/brand": {
       "get": {
         "operationId": "get_brand",

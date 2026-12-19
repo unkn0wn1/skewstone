@@ -37,7 +37,7 @@ describe('phase 1: install.db from a single-site database', () => {
     const f = fixture()
     const db = install(f)
     const tables = rows(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '__migrations' ORDER BY name").map((r) => r.name)
-    expect(tables).toEqual(['agent_tokens', 'audit_events', 'auth_tokens', 'backup_runs', 'domains', 'identities', 'install_settings', 'memberships', 'preview_link_sites', 'schema_versions', 'sessions', 'sites', 'slug_tombstones', 'trusted_keys'])
+    expect(tables).toEqual(['agent_tokens', 'audit_events', 'auth_tokens', 'backup_runs', 'domains', 'identities', 'install_settings', 'memberships', 'oauth_cimd_cache', 'oauth_clients', 'oauth_credentials', 'oauth_transactions', 'preview_link_sites', 'schema_versions', 'sessions', 'sites', 'slug_tombstones', 'trusted_keys'])
   })
 
   it('copies every person into identities with the same id, a lowercase email and the password hash', () => {

@@ -5,7 +5,7 @@
 - **Supersedes in part:** [0021](0021-multisite.md), see [What changes from 0021](#what-changes-from-0021).
 - **Touches:** [0005](0005-rollback-and-approval.md), [0018](0018-agent-gateway.md), [0028](0028-local-backups.md), [0029](0029-every-write-undoable.md), [0031](0031-person-scoped-tokens.md), [0032](0032-credential-actions-follow-role.md).
 - **See also:** [0036](0036-agent-token-lifecycle.md) (token lifecycle), [0037](0037-mail-per-site.md) (mail). The audit trail is [0038](0038-audit-log.md), written in parallel.
-- **Companion:** [0035 pluggable authentication notes](0035-pluggable-authentication-notes.md) (design notes only).
+- **Companion:** [0035 pluggable authentication notes](0035-pluggable-authentication-notes.md) (design notes only). Connector OAuth, where Skewstone is the authorization server for an AI app, is not those notes.
 - **Number:** 0034 is the Columns section proposal (PR #270).
 
 ## Context

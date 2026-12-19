@@ -239,4 +239,65 @@ CREATE INDEX memberships_site ON memberships (site_id);
 ALTER TABLE sessions ADD last_site_id text REFERENCES sites(id) ON DELETE SET NULL;
 `,
   },
+  {
+    // App connections (OAuth). The connection is an agent_tokens row. Codes and tokens are separate hashes.
+    name: '0008_oauth_connectors.sql',
+    sql: `
+ALTER TABLE agent_tokens ADD kind text NOT NULL DEFAULT 'bearer' CHECK (kind IN ('bearer', 'oauth'));
+--> statement-breakpoint
+ALTER TABLE agent_tokens ADD client_id text;
+--> statement-breakpoint
+ALTER TABLE agent_tokens ADD client_name text;
+--> statement-breakpoint
+ALTER TABLE agent_tokens ADD redirect_host text;
+--> statement-breakpoint
+CREATE TABLE oauth_clients (
+  client_id text PRIMARY KEY NOT NULL,
+  client_name text,
+  redirect_uris text NOT NULL,
+  created_at text NOT NULL,
+  created_ip text
+);
+--> statement-breakpoint
+CREATE TABLE oauth_transactions (
+  id text PRIMARY KEY NOT NULL,
+  client_id text NOT NULL,
+  client_name text,
+  redirect_uri text NOT NULL,
+  redirect_host text NOT NULL,
+  code_challenge text NOT NULL,
+  state text,
+  resource text NOT NULL,
+  site_id text NOT NULL,
+  scope text,
+  created_at text NOT NULL,
+  expires_at text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE oauth_credentials (
+  id text PRIMARY KEY NOT NULL,
+  token_id text REFERENCES agent_tokens(id),
+  client_id text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('code', 'access', 'refresh')),
+  secret_hash text NOT NULL,
+  family_id text NOT NULL,
+  replaced_by text,
+  expires_at text NOT NULL,
+  resource text NOT NULL,
+  code_challenge text,
+  redirect_uri text,
+  exchanged_at text,
+  rejected_at text,
+  created_at text NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX oauth_credentials_hash ON oauth_credentials (secret_hash);
+--> statement-breakpoint
+CREATE TABLE oauth_cimd_cache (
+  url text PRIMARY KEY NOT NULL,
+  document text NOT NULL,
+  expires_at text NOT NULL
+);
+`,
+  },
 ]

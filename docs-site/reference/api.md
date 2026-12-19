@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **166** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **167** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -115,6 +115,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **166** o
 | `POST` | `/manage/tokens/rotate` | Give a token a new secret. The old secret stops at once. Returns the new one once. |
 | `POST` | `/manage/tokens/revoke` | Revoke an agent token for good. Revoking your own ends this connection. |
 | `POST` | `/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
+| `POST` | `/manage/agents/app-connections` | Allow or refuse AI app connections on this site. |
 | `GET` | `/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
 | `POST` | `/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
 | `POST` | `/manage/brand/replace` | Replace the brand draft with a whole document. |

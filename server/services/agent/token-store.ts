@@ -27,6 +27,11 @@ export interface AgentTokenRow {
   lastUsedAt: string | null
   lastUsedIp: string | null
   revokedAt: string | null
+  /** bearer (the default) or an app connection. */
+  kind?: 'bearer' | 'oauth'
+  clientId?: string | null
+  clientName?: string | null
+  redirectHost?: string | null
 }
 
 const COLUMNS: Record<keyof AgentTokenRow, string> = {
@@ -49,6 +54,10 @@ const COLUMNS: Record<keyof AgentTokenRow, string> = {
   lastUsedAt: 'last_used_at',
   lastUsedIp: 'last_used_ip',
   revokedAt: 'revoked_at',
+  kind: 'kind',
+  clientId: 'client_id',
+  clientName: 'client_name',
+  redirectHost: 'redirect_host',
 }
 const JSON_FIELDS = new Set<keyof AgentTokenRow>(['rules', 'limits', 'ipAllow', 'siteIds'])
 const SELECT = `SELECT ${Object.entries(COLUMNS).map(([k, c]) => `t.${c} AS "${k}"`).join(', ')} FROM agent_tokens t`
@@ -68,11 +77,21 @@ function decode(raw: Record<string, unknown> | undefined): AgentTokenRow | null 
   if (!raw) return null
   const row = { ...raw } as Record<string, unknown>
   for (const k of JSON_FIELDS) row[k] = row[k] == null ? (k === 'rules' ? [] : null) : JSON.parse(row[k] as string)
+  row.kind = row.kind === 'oauth' ? 'oauth' : 'bearer'
+  row.clientId = (row.clientId as string | null) ?? null
+  row.clientName = (row.clientName as string | null) ?? null
+  row.redirectHost = (row.redirectHost as string | null) ?? null
   return row as unknown as AgentTokenRow
 }
 
 function encode(k: keyof AgentTokenRow, v: unknown): unknown {
   return JSON_FIELDS.has(k) ? (v == null ? (k === 'rules' ? '[]' : null) : JSON.stringify(v)) : v
+}
+
+function cell(row: AgentTokenRow, k: keyof AgentTokenRow): unknown {
+  if (k === 'kind') return row.kind ?? 'bearer'
+  if (k === 'clientId' || k === 'clientName' || k === 'redirectHost') return row[k] ?? null
+  return encode(k, row[k])
 }
 
 export function tokenById(install: Database.Database, id: string): AgentTokenRow | null {
@@ -100,7 +119,7 @@ export function listedOn(install: Database.Database, tokenId: string, siteId: st
 
 export function insertToken(install: Database.Database, row: AgentTokenRow): void {
   const keys = Object.keys(COLUMNS) as (keyof AgentTokenRow)[]
-  install.prepare(`INSERT INTO agent_tokens (${keys.map((k) => COLUMNS[k]).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => encode(k, row[k])))
+  install.prepare(`INSERT INTO agent_tokens (${keys.map((k) => COLUMNS[k]).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...keys.map((k) => cell(row, k)))
 }
 
 export function setToken(install: Database.Database, id: string, patch: Partial<Omit<AgentTokenRow, 'id'>>): void {

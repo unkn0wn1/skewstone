@@ -24,6 +24,8 @@ import { installOf, maybeInstallOf } from '../install-db'
 import { tokenAffordances } from '../policy/affordances'
 import { decideTokenExpiry } from './token-expiry'
 import { ensureTokenStub, insertToken, listedOn, setToken, tokenByHash, tokenById, tokensOnSite, usableOn, type AgentTokenRow } from './token-store'
+import { capOAuthUpdate, connectionFields } from '../oauth/token-rules'
+import { refuseAppConnections, resolveBearer } from '../oauth/access'
 
 export type { AgentTokenRow }
 export { TOKEN_DEFAULT_EXPIRY_DAYS } from './token-expiry'
@@ -99,6 +101,7 @@ export function tokenSummary(token: AgentTokenRow, now: Date) {
     lastUsedAt: token.lastUsedAt,
     lastUsedIp: token.lastUsedIp,
     revokedAt: token.revokedAt,
+    ...connectionFields(token),
   }
 }
 
@@ -364,6 +367,7 @@ export function updateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string, r
   }
   if (patch.limits !== undefined) set.limits = sandbox ? clampDemoLimits(patch.limits) : (patch.limits as Record<string, number>)
   if (siteIds !== undefined) set.siteIds = siteIds
+  capOAuthUpdate(token, patch, set)
   if (patch.status !== undefined) {
     set.status = patch.status
     set.pausedReason = patch.status === 'paused' ? `Paused by an admin at ${iso(ctx)}.` : null
@@ -479,18 +483,16 @@ const INVALID = 'That token is not valid. It may be wrong, expired or revoked.'
 
 /** Resolve a bearer secret to a token and the person it acts as. Throws a 401 or 403 AppError. */
 export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: string | null): SignedInAgent {
-  if (!secret || !secret.startsWith(TOKEN_PREFIX) || secret.length > 200) throw new AppError('unauthenticated', INVALID)
-  const hash = sha256(secret)
+  const found = resolveBearer(ctx, secret, ctx.agentResource ?? null)
+  const token = found.token
   const install = installOf(ctx)
-  const token = tokenByHash(install, hash)
-  // The lookup is by hash, so there is nothing secret left to compare, but keep the check constant-time anyway.
-  if (!token || !timingSafeEqual(Buffer.from(token.secretHash), Buffer.from(hash))) throw new AppError('unauthenticated', INVALID)
   // Revoked and expired are the same refusal: one message, one 401. decideTokenExpiry is the expiry half.
   if (token.status === 'revoked' || decideTokenExpiry(ctx.now(), token.expiresAt).expired) throw new AppError('unauthenticated', INVALID)
   if (!ipAllowed(ip, token.ipAllow)) throw new AppError('forbidden', 'This token cannot be used from this address.')
   if (!usableOn(token, ctx.siteId)) throw new AppError('forbidden', `This token is limited to other sites. It cannot work here. ${TOKEN_SITE_SCOPE_FIX}`)
   if (agentsPaused(ctx)) throw new AppError('agent_paused', 'An admin has paused all agent access to this site.')
   if (token.status === 'paused') throw new AppError('agent_paused', token.pausedReason ?? 'This token is paused. Ask the site owner to resume it.')
+  refuseAppConnections(ctx, token)
   const owner = identityOf(install, token.ownerUserId)
   if (!owner || owner.status !== 'active') throw new AppError('unauthenticated', INVALID)
   // The role on this site, exactly as a builder session gets it.
@@ -503,5 +505,5 @@ export function authenticateAgent(ctx: ServiceCtx, secret: string | null, ip: st
   ensureTokenStub(ctx, token)
   const last = token.lastUsedAt ? Date.parse(token.lastUsedAt) : 0
   if (ctx.now().getTime() - last > 60_000 || token.lastUsedIp !== ip) setToken(install, token.id, { lastUsedAt: iso(ctx), lastUsedIp: ip })
-  return { token, actor: { ...ownerActor, agent: { tokenId: token.id, tokenName: token.name } } }
+  return { token, actor: { ...ownerActor, agent: { tokenId: token.id, tokenName: token.name, ...(found.via ? { via: found.via } : {}) } } }
 }

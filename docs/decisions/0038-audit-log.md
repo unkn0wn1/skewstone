@@ -32,7 +32,7 @@ Each entry holds:
 | --- | --- |
 | Actor | The person's identity id. Null when the channel is `system`. |
 | Channel | `gui`, `ai`, `token`, `oauth` or `system`. |
-| Token | When the channel is `token`: the token id and the token name. Both null for `oauth` (that credential is not a minted Skewstone token) and for the other channels. |
+| Token | When the channel is `token` or `oauth`: the token id and the token name. Both null for `gui`, `ai` and `system`. |
 | Operator | True when the actor is an operator. |
 | Operation | The registry op (`update_user`, `publish_page`, `rollback_site`, `undo_change`) or a stable name when there is no op (`invite.accepted`, `auth.login`, `auth.password_reset`, `audit.pruned`, `site.rebuilt`). |
 | Site | The site id when the call had one. |
@@ -41,7 +41,7 @@ Each entry holds:
 | Reason | The caller's reason, at most 500 characters, the same bound as the MCP `reason` field. Null when none was given. |
 | Time | ISO 8601, from `ctx.now()`. |
 
-`gui` is a builder session (today's `viaOf` value `human`, and `Principal.via === 'gui'`). `ai` is the builder assistant. `token` is a minted agent token. `oauth` is an external login used as an MCP credential (described in the 0035 notes, not built). `system` is a job, the retention run, or a CLI with no person. Old rows stay readable: `actor_type` `user` reads as `gui`, `ai` as `ai`, `agent` as `token`, `system` as `system`.
+`gui` is a builder session (today's `viaOf` value `human`, and `Principal.via === 'gui'`). `ai` is the builder assistant. `token` is a minted agent token. `oauth` is an app connection. `details.via` is `oauth`, and `details.agent` holds the connection's id and name. The earlier sentence that those were null assumed there was no local token row. A connector connection is a token row. The 0035 notes describe a different design and are not this channel. `system` is a job, the retention run, or a CLI with no person. Old rows stay readable: `actor_type` `user` reads as `gui`, `ai` as `ai`, `agent` as `token`, `system` as `system`.
 
 A page document, a brand document or a plugin document stays in its own table. The audit entry records the field names and the small values (a role, a status, a hostname, a version id), not a second copy of the document. If the allowlisted before-and-after would exceed 8 KiB, the entry stores the field names and `truncated: true`.
 

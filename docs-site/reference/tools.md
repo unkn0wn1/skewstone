@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **166** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **167** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -115,6 +115,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **166** tools
 | `rotate_token` | site_admin | manage | `POST /agent/v1/manage/tokens/rotate` | Give a token a new secret. The old secret stops at once. Returns the new one once. |
 | `revoke_token` | site_admin | manage | `POST /agent/v1/manage/tokens/revoke` | Revoke an agent token for good. Revoking your own ends this connection. |
 | `set_agents_paused` | site_admin | manage | `POST /agent/v1/manage/agents/pause` | Pause or resume every agent token at once (the kill switch). |
+| `set_app_connections` | site_admin | manage | `POST /agent/v1/manage/agents/app-connections` | Allow or refuse AI app connections on this site. |
 | `get_brand` | design | read | `GET /agent/v1/manage/brand` | Read the brand draft: colours, shape, fonts, logo, theme and site-wide CSS. |
 | `edit_brand` | design | manage | `POST /agent/v1/manage/brand/edit` | Change the brand draft: colours, shape, fonts, logo, theme, site-wide CSS. |
 | `replace_brand` | design | manage | `POST /agent/v1/manage/brand/replace` | Replace the brand draft with a whole document. |

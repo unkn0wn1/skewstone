@@ -41,6 +41,7 @@ export function issueUserToken(ctx: ServiceCtx, actor: ActingAs, userId: string,
 /** New secret for the same token: the old one stops at once; name, access, rules and limits stay. */
 export function regenerateAgentToken(ctx: ServiceCtx, actor: ActingAs, id: string) {
   const token = requireAgentToken(ctx, id)
+  if (token.kind === 'oauth') throw new AppError('invalid_state', 'This is an app connection. Disconnect it and connect the app again.')
   requireTokenAdmin(actor, token)
   // As with create_token: a token needs an admin or operator owner to get a secret back.
   if (actor.agent && !can(actor, 'settings.manage')) throw forbidden('Only an admin or operator token can rotate tokens.')
