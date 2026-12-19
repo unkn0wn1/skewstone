@@ -52,7 +52,20 @@ export function findPendingSchedule(db: Db, siteId: string, pageId: string, kind
 }
 
 export function countPendingSchedules(db: Db, siteId: string): number {
-  return db.select({ n: count() }).from(schedules).where(and(eq(schedules.siteId, siteId), eq(schedules.status, 'scheduled'))).get()?.n ?? 0
+  return db
+    .select({ n: count() })
+    .from(schedules)
+    .where(and(eq(schedules.siteId, siteId), eq(schedules.status, 'scheduled'), ne(schedules.kind, 'rebuild_listings')))
+    .get()?.n ?? 0
+}
+
+/** One site-wide nightly row. A unique index does not collapse these: `page_id` is null, and SQLite treats nulls as distinct. */
+export function findPendingListingRebuild(db: Db, siteId: string): ScheduleRow | undefined {
+  return db
+    .select()
+    .from(schedules)
+    .where(and(eq(schedules.siteId, siteId), eq(schedules.kind, 'rebuild_listings'), eq(schedules.status, 'scheduled')))
+    .get()
 }
 
 export function listSchedulesForPage(db: Db, siteId: string, pageId: string): ScheduleRow[] {

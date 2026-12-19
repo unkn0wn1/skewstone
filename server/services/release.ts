@@ -11,6 +11,7 @@ import { pages, pluginFiles, plugins, redirects, releases, type ReleaseManifest 
 import { saveSearchFiles, scriptFlags, searchCacheLines } from './search-files'
 import type { ServiceCtx } from './context'
 import type { ReleaseWriter } from './publish'
+import { writeFolderFeeds } from './page-list-feeds'
 import { BRAND_ICON_FILES, buildBrandIcons } from './brand-icons'
 import { mediaDir as defaultMediaDir } from '../utils/state'
 import { GLASS_CSS, GLASS_ENGINE_JS, GLASS_JS } from '../theme/glass-assets.generated'
@@ -22,6 +23,7 @@ import {
   THERMOMETER_JS,
   htmlPathFor,
   loadPageDoc,
+  loadPageListCatalog,
   loadSiteRenderContext,
   nginxMapLines,
   redirectsMap,
@@ -148,6 +150,7 @@ function writeSiteFiles(ctx: ServiceCtx, dest: string, manifest: ReleaseManifest
   }
 
   writeNew(join(dest, 'sitemap.xml'), sitemapXml(site, manifest, docs))
+  writeFolderFeeds(dest, Object.values(manifest.pages).map((entry) => entry.path), () => loadPageListCatalog(ctx, manifest), site, ctx.now())
   writeNew(join(dest, 'robots.txt'), robotsTxt(site))
   writeNew(join(dest, 'embed.js'), EMBED_JS)
   writeNew(join(dest, 'bundle.json'), JSON.stringify({ bundleId: BUNDLE_ID, theme: 'default' }) + '\n')

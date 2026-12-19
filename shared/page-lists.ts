@@ -129,12 +129,35 @@ function toCard(entry: PageListEntry, timeZone: string): PageListCard {
   }
 }
 
+export interface PageListSelect {
+  /** Folder feeds leave out pages that ask not to be indexed. On-site lists do not. */
+  dropNoindex?: boolean
+}
+
 /** The cards for one block, in order. Pins first. The page being drawn is left out. */
-export function queryPageList(props: PageListProps, catalog: readonly PageListEntry[], selfId: string, clock: PageListClock): PageListCard[] {
+export function queryPageList(
+  props: PageListProps,
+  catalog: readonly PageListEntry[],
+  selfId: string,
+  clock: PageListClock,
+  opts: PageListSelect = {},
+): PageListCard[] {
+  return selectPageList(props, catalog, selfId, clock, opts).map((entry) => toCard(entry, clock.timeZone))
+}
+
+/** The same selection as {@link queryPageList}, before the cards are drawn. */
+export function selectPageList(
+  props: PageListProps,
+  catalog: readonly PageListEntry[],
+  selfId: string,
+  clock: PageListClock,
+  opts: PageListSelect = {},
+): PageListEntry[] {
   const today = dayKey(clock.instant, clock.timeZone)
   const byId = new Map(catalog.map((entry) => [entry.id, entry]))
   let members = catalog.filter((entry) => {
     if (entry.id === selfId) return false
+    if (opts.dropNoindex && entry.noindex) return false
     if (props.source.kind === 'folder') {
       if (entry.hideFromLists || !inFolder(entry, props.source.path)) return false
       if (props.tag && !entry.tags.includes(props.tag)) return false
@@ -166,5 +189,16 @@ export function queryPageList(props: PageListProps, catalog: readonly PageListEn
         return entry ? [entry] : []
       })
     : [...rest].sort(bySort(props.sort))
-  return [...pinned, ...ordered].slice(0, props.limit).map((entry) => toCard(entry, clock.timeZone))
+  return [...pinned, ...ordered].slice(0, props.limit)
+}
+
+/** `/feed.xml` when any page other than home is published, and one feed per folder page that has a child. */
+export function folderFeedHrefs(paths: readonly string[]): string[] {
+  const hrefs: string[] = []
+  if (paths.some((path) => path !== '/')) hrefs.push('/feed.xml')
+  for (const path of paths) {
+    if (path === '/') continue
+    if (paths.some((other) => other.startsWith(`${path}/`))) hrefs.push(`${path}/feed.xml`)
+  }
+  return hrefs
 }

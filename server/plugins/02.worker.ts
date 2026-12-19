@@ -4,9 +4,9 @@ import { applyEvictRequest, evictIdle, openSandboxes, reopenSandboxes, runInSand
 import { demoMode } from '../services/demo-mode'
 import { ensureSandboxPlugins } from '../services/plugins/load'
 import { ensureSandboxMultisite } from '../services/demo-multisite'
-import { runJobsOnce, type JobHandlers } from '../services/jobs'
+import type { JobHandlers } from '../services/jobs'
 import { useMultisite } from '../services/multisite/state'
-import { buildHandlers, drainOtherSites, jobLanes, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
+import { buildHandlers, drainOtherSites, drainSite, jobLanes, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
 import { tryDefaultRuntime, useServiceCtx } from '../utils/state'
 
 export default defineNitroPlugin((nitro) => {
@@ -35,7 +35,7 @@ export default defineNitroPlugin((nitro) => {
           await runInSandbox(sandbox, async () => {
             const handlers = buildHandlers()
             const ctx = useServiceCtx()
-            while (await runJobsOnce(ctx, handlers)) {}
+            await drainSite(ctx, handlers)
             // A whole-install sandbox (stage 8): drain its other sites too. Backups are off on the demo.
             const ms = ensureSandboxMultisite(sandbox)
             if (ms) await drainOtherSites(ms, sandboxHandlers(sandbox.id))
@@ -70,7 +70,7 @@ export default defineNitroPlugin((nitro) => {
           upgradesQueued = true
           queueUpgradeRerendersFromProcess()
         }
-        while (await runJobsOnce(runtime.ctx(), handlers, jobLanes())) {}
+        await drainSite(runtime.ctx(), handlers, jobLanes())
         return
       }
       if (!upgradesQueued) {

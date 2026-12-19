@@ -18,6 +18,7 @@ export const LANE_OF: Record<JobKind, Lane> = {
   agent_webhook: 'light',
   agent_media_import: 'media',
   fire_schedule: 'light',
+  page_list_refresh: 'publish',
 }
 
 /** The handler asks to try this job later. Attempts stay put, so a pause or a busy publish cannot use them up. */

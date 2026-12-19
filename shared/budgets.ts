@@ -215,6 +215,10 @@ export const PAGE_LIST_CARD_MAX = 24
 export const PAGE_LIST_DEFAULT_LIMIT = 6
 /** Pins on one Page list. */
 export const PAGE_LIST_PIN_MAX = 12
+/** Items in one folder feed. */
+export const PAGE_LIST_FEED_MAX = 20
+/** Local hour for the nightly listing rebuild. */
+export const PAGE_LIST_REBUILD_HOUR = 3
 /** A schedule has to be at least this far ahead. "Now" is publish_page / unpublish_page. */
 export const SCHEDULE_MIN_LEAD_MS = 60_000
 /** A schedule cannot be more than about a year ahead. */

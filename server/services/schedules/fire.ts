@@ -21,6 +21,7 @@ import { notify } from '../notify'
 import { unpublishPage } from '../publish'
 import { publishPage } from '../publish-now'
 import { finishSchedule } from './schedule'
+import { fireListingsRebuild } from '../page-list-refresh'
 
 export function createFireScheduleHandler(): JobHandler {
   return { run: (ctx, job) => fireSchedule(ctx, job) }
@@ -143,6 +144,7 @@ export function fireSchedule(ctx: ServiceCtx, job: Job): Record<string, unknown>
   const row = due(ctx, job)
   if (!('pageId' in row)) return row
   siteIsOpen(ctx)
+  if (row.kind === 'rebuild_listings') return fireListingsRebuild(ctx, row)
   if (needsPage(row) && !row.pageId) return settle(ctx, row, 'failed', 'This schedule has no page.')
   const gated = row.tokenId ? tokenGate(ctx, row) : { token: null }
   if ('done' in gated) return gated.done

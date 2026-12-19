@@ -7,6 +7,7 @@ import { createMediaImportHandler } from './agent/media'
 import { createEmailHandler, resolveMailer } from './email'
 import { createMediaRenditionsHandler } from './media'
 import { createPublishHandler } from './publish'
+import { createPageListRefreshHandler, ensureListingsScheduled } from './page-list-refresh'
 import { createFireScheduleHandler } from './schedules/fire'
 import { createFileReleaseWriter } from './release'
 import { runJobsOnce, type JobHandlers, type Lane } from './jobs'
@@ -27,8 +28,10 @@ const skipped = (what: string) => ({ run: () => ({ skipped: `${what} is not buil
 export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
   const root = runtime?.paths.root ?? siteRoot()
   const media = runtime ? () => runtime.paths.media : mediaDir
+  const writer = createFileReleaseWriter(root, runtime ? { mediaDir: runtime.paths.media } : {})
   return {
-  publish: createPublishHandler(createFileReleaseWriter(root, runtime ? { mediaDir: runtime.paths.media } : {})),
+  publish: createPublishHandler(writer),
+  page_list_refresh: createPageListRefreshHandler(writer),
   // Mail goes through resolveMailer: Gmail when connected, otherwise the file outbox in development.
   send_email: createEmailHandler({
     getMailer: resolveMailer,
@@ -71,6 +74,12 @@ export function queueUpgradeRerendersFromProcess(): number {
   return queueUpgradeRerendersOnStart({ version: runningAppVersion(), legacy, others })
 }
 
+/** Queue the first listing night when the site is live, then run due jobs. */
+export async function drainSite(ctx: ServiceCtx, handlers: JobHandlers, lanes?: Lane[]): Promise<void> {
+  ensureListingsScheduled(ctx)
+  while (await runJobsOnce(ctx, handlers, lanes)) {}
+}
+
 /**
  * Run queued jobs for every active site, including the one that used to be site #1.
  * The daily backup is queued once, on the backup home, before the sites are drained.
@@ -93,7 +102,7 @@ export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandl
       const rt = runtimes.get(ctx.siteId)
       let h = cache.get(ctx.siteId)
       if (!h) cache.set(ctx.siteId, (h = buildHandlers(rt)))
-      while (await runJobsOnce(ctx, h, lanes)) {}
+      await drainSite(ctx, h, lanes)
     } catch (error) {
       console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: ctx.siteId, error: String(error) }))
     }

@@ -342,7 +342,7 @@ Overall L. Three stacked PRs. Do not put PR 2 on the demo without PR 3: lists wo
 
 1. **Page fields.** `set_listing`, the page tab (date, tags, hide, social image), `set_page_details`, agent docs, changelog. No block. Size M.
 2. **The block.** Registry, query, render, inspector, page-type allow list, canvas shows live cards, tests, docs. Publish does not yet re-render other list pages. Size L.
-3. **Freshness.** Dependent re-render, RSS, the `rebuild_listings` row and `page_list_refresh`, release tests, changelog. Depends on scheduled-publish PR 1 (the `schedules` table, `settings.timezone`, `DeferJob`, `fire_schedule`). Size M.
+3. **Freshness.** Dependent re-render, RSS, the `rebuild_listings` row and `page_list_refresh`, release tests, changelog. Depends on scheduled-publish PR 1 (the `schedules` table, `settings.timezone`, `DeferJob`, `fire_schedule`). Size M. Done in this change. `schedules.page_id` is nullable, so the nightly row has no page. The version document still does not store the page type, so a list reads the live `pages.template` row and a draft change of page type can show before that page is published. The page picker walks the list API past the 100-page cap. If a refresh is already queued, the schedule is marked done so the next night is not stuck behind it.
 
 Each PR copies or updates `docs/plans/2026-12-page-lists.md` and ticks the part it finished.
 
