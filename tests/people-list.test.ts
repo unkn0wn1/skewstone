@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesPersonSearch, siteCountLabel } from '../app/utils/people-list'
+import { matchesPersonSearch, membershipStatusLabel, siteCountLabel, spareSitesFor } from '../app/utils/people-list'
 import { plainPathTarget, stayOnSiteTarget } from '../app/utils/site-switcher'
 
 describe('people list labels', () => {
@@ -9,6 +9,19 @@ describe('people list labels', () => {
     expect(matchesPersonSearch({ name: 'Ada Lovelace', email: 'ada@example.org' }, 'love')).toBe(true)
     expect(matchesPersonSearch({ name: 'Ada Lovelace', email: 'ada@example.org' }, 'ADA@')).toBe(true)
     expect(matchesPersonSearch({ name: 'Ada Lovelace', email: 'ada@example.org' }, 'harbour')).toBe(false)
+  })
+
+  it('names membership status, not the role', () => {
+    expect(membershipStatusLabel('active')).toBe('Active')
+    expect(membershipStatusLabel('invited')).toBe('Invited')
+    expect(membershipStatusLabel('removed')).toBe('Disabled')
+    expect(membershipStatusLabel('active')).not.toBe('Publisher')
+  })
+
+  it('offers a site the person is not already on', () => {
+    const sites = [{ id: 'site_a', name: 'Riverside' }, { id: 'site_b', name: 'Harbour' }]
+    expect(spareSitesFor([{ siteId: 'site_a', status: 'active' }], sites).map((site) => site.id)).toEqual(['site_b'])
+    expect(spareSitesFor([{ siteId: 'site_a', status: 'active' }, { siteId: 'site_b', status: 'removed' }], sites)).toEqual([])
   })
 })
 

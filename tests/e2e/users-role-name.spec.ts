@@ -46,4 +46,6 @@ test('each role select is named for its person', async ({ page }) => {
   for (const row of got.person.memberships) {
     await expect(page.getByRole('combobox', { name: `Role on ${row.name}`, exact: true })).toBeVisible()
   }
+  await expect(page.getByRole('combobox', { name: `Role on ${got.person.memberships[0]!.name}`, exact: true })).toHaveValue('publisher')
+  await expect(page.getByTestId('membership-status').first()).toHaveText('Active')
 })

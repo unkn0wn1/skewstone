@@ -17,7 +17,12 @@ const active = (to: string) => route.path === to || route.path.startsWith(`${to}
     <NuxtLink :to="props.back.to" class="mb-1 inline-flex items-center gap-1 text-sm text-gray-500 no-underline hover:text-gray-900 dark:text-gray-400 dark:hover:text-white">
       <UiIcon name="back" :size="14" /> {{ props.back.label }}
     </NuxtLink>
-    <div class="[&_h1]:tracking-tight"><slot name="title" /></div>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div class="min-w-0 [&_h1]:tracking-tight"><slot name="title" /></div>
+      <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
+        <slot name="actions" />
+      </div>
+    </div>
     <nav aria-label="Global" class="mt-4 flex flex-wrap gap-1.5 border-b border-gray-200 pb-4 dark:border-gray-800">
       <NuxtLink
         v-for="section in GLOBAL_AREAS"

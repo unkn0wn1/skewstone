@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import GlobalNav from '../../../components/global/GlobalNav.vue'
 import { timeAgo } from '../../../utils/format'
+import { membershipStatusLabel, spareSitesFor } from '../../../utils/people-list'
 import { ROLES } from '#shared/roles'
 import type { PersonMembership } from '../../../composables/usePeople'
 
@@ -13,16 +14,7 @@ const {
   load, loadTokens, loadActivity, patch, deactivate, reactivate, resetTotp, setTokenStatus, revokeToken,
 } = usePerson(() => personId.value)
 
-const spareSites = computed(() => {
-  const taken = new Set((person.value?.memberships ?? []).filter((row) => row.status !== 'none').map((row) => row.siteId))
-  return sites.value.filter((site) => !taken.has(site.id))
-})
-
-function membershipLabel(row: PersonMembership): string {
-  if (row.status === 'removed') return 'Disabled'
-  if (row.status === 'invited') return 'Invited'
-  return row.role[0]!.toUpperCase() + row.role.slice(1)
-}
+const spareSites = computed(() => spareSitesFor(person.value?.memberships ?? [], sites.value))
 
 async function setRole(row: PersonMembership, role: string) {
   if (!person.value) return
@@ -114,12 +106,7 @@ onMounted(async () => {
                       <option v-if="row.status === 'removed'" value="removed">Disabled</option>
                     </select>
                   </td>
-                  <td class="py-2 pr-3">
-                    {{ membershipLabel(row) }}
-                    <p v-if="row.status === 'removed'" class="m-0 mt-1 text-xs text-gray-500">
-                      Disabled by {{ row.disabledByName }} {{ row.disabledAt ? timeAgo(row.disabledAt) : '' }}
-                    </p>
-                  </td>
+                  <td class="py-2 pr-3" data-testid="membership-status">{{ membershipStatusLabel(row.status) }}<p v-if="row.status === 'removed'" class="m-0 mt-1 text-xs text-gray-500">Disabled by {{ row.disabledByName }} {{ row.disabledAt ? timeAgo(row.disabledAt) : '' }}</p></td>
                   <td class="py-2">
                     <FwbButton v-if="person.affordances.disable && row.status === 'active'" size="xs" color="light" class="mr-1" @click="disableOn(row)">Disable</FwbButton>
                     <FwbButton v-if="person.affordances.changeRole" size="xs" color="light" @click="setRole(row, 'none')">Remove</FwbButton>

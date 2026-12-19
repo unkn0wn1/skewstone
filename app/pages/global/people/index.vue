@@ -14,8 +14,14 @@ const roleOptions = ROLES.map((role) => ({ name: role[0]!.toUpperCase() + role.s
 const search = ref('')
 const statusFilter = ref('')
 const operatorFilter = ref('')
+const showInvite = ref(false)
 
 watch(siteFilter, () => { void load() })
+
+async function sendInvite() {
+  await invite()
+  if (!error.value) showInvite.value = false
+}
 
 onMounted(() => {
   if (capabilities.can('users.manage') && capabilities.can('system.read')) void load()
@@ -28,6 +34,9 @@ onMounted(() => {
       <template #title>
         <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">People</h1>
       </template>
+      <template v-if="capabilities.can('system.read')" #actions>
+        <FwbButton @click="showInvite = true">Add a person</FwbButton>
+      </template>
     </GlobalNav>
     <p v-if="!capabilities.can('system.read')" class="text-gray-600 dark:text-gray-400">Only an operator can do that.</p>
     <template v-else>
@@ -37,18 +46,6 @@ onMounted(() => {
       <div v-if="inviteLink" class="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-700 dark:bg-emerald-950">
         <code class="block break-all text-xs">{{ inviteLink }}</code>
       </div>
-      <form class="mb-8 flex flex-wrap items-end gap-3" @submit.prevent="invite">
-        <div class="w-full sm:w-40"><FwbInput v-model="inviteName" label="Name" /></div>
-        <div class="w-full sm:w-56"><FwbInput v-model="inviteEmail" type="email" label="Email" /></div>
-        <div class="w-full sm:w-40"><FwbSelect :model-value="inviteRole" label="Role" :options="roleOptions" @update:model-value="inviteRole = String($event) as Role" /></div>
-        <div class="w-full sm:w-48">
-          <label class="mb-1 block text-sm text-gray-700 dark:text-gray-300">Site</label>
-          <select v-model="inviteSiteId" aria-label="Site" class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
-            <option v-for="site in sites" :key="site.id" :value="site.id">{{ site.name }}</option>
-          </select>
-        </div>
-        <FwbButton type="submit" :disabled="inviting">{{ inviting ? 'Sending…' : 'Send invite' }}</FwbButton>
-      </form>
       <div class="mb-6 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
         <label class="relative block w-full md:w-72">
           <span class="sr-only">Search people</span>
@@ -119,5 +116,28 @@ onMounted(() => {
         <p v-if="!people.length" class="text-gray-500">No people yet.</p>
       </template>
     </template>
+
+    <FwbModal v-if="showInvite" @close="showInvite = false">
+      <template #header>Add a person</template>
+      <template #body>
+        <form class="flex flex-col gap-4" @submit.prevent="sendInvite">
+          <FwbInput v-model="inviteName" label="Name" />
+          <FwbInput v-model="inviteEmail" type="email" label="Email" />
+          <FwbSelect :model-value="inviteRole" label="Role" :options="roleOptions" @update:model-value="inviteRole = String($event) as Role" />
+          <label class="block text-sm">
+            <span class="mb-1 block text-gray-700 dark:text-gray-300">Site</span>
+            <select v-model="inviteSiteId" aria-label="Site" class="w-full rounded-md border border-gray-300 bg-white px-2 py-2 text-sm dark:border-gray-600 dark:bg-gray-800">
+              <option v-for="site in sites" :key="site.id" :value="site.id">{{ site.name }}</option>
+            </select>
+          </label>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <FwbButton color="light" @click="showInvite = false">Cancel</FwbButton>
+          <FwbButton :disabled="inviting" @click="sendInvite">{{ inviting ? 'Sending…' : 'Send invite' }}</FwbButton>
+        </div>
+      </template>
+    </FwbModal>
   </div>
 </template>
