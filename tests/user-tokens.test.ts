@@ -82,10 +82,14 @@ describe('AI tokens that belong to a person', () => {
     }
     expect(settingsMade.token).toMatchObject({ name: 'Laptop', access: 'read', ownerUserId: s.admin.id, siteIds: null })
 
-    const settings = invoke(s.ctx, guiPrincipal(s.admin), 'list_tokens', {}) as { tokens: { id: string }[]; allPaused: boolean; gatewayEnabled: boolean }
+    const settings = invoke(s.ctx, guiPrincipal(s.admin), 'list_tokens', {}) as { tokens: { id: string }[]; allPaused: boolean; appConnections: boolean; gatewayEnabled: boolean }
     expect(settings.tokens.map((t) => t.id)).toContain(made.token.id)
     expect(typeof settings.allPaused).toBe('boolean')
+    expect(settings.appConnections).toBe(true)
     expect(typeof settings.gatewayEnabled).toBe('boolean')
+    invoke(s.ctx, guiPrincipal(s.admin), 'set_app_connections', { enabled: false, reason: 'Turn apps off for this site.' })
+    const closed = invoke(s.ctx, guiPrincipal(s.admin), 'list_tokens', {}) as { appConnections: boolean }
+    expect(closed.appConnections).toBe(false)
 
     const self = invoke(s.ctx, guiPrincipal(s.editor), 'create_token', { user_id: s.editor.id, name: 'Mine' }) as { token: { name: string; siteIds: string[] | null } }
     expect(self.token).toMatchObject({ name: 'Mine', siteIds: null })

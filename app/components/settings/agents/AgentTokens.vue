@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { describeRule, tokenWorksOn, when, type AgentTokenItem } from '../../../utils/agents'
 import { mcpUrl, snippetSiteSlug } from '../../../utils/ai-access'
+import ConnectApp from './ConnectApp.vue'
 import TokenForm from './TokenForm.vue'
 
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
 const {
-  loading, tokens, gatewayEnabled, allPaused, agentOrigin, privateDoor, presets, actions, pausing,
-  load, setAllPaused: pauseAll, setStatus, revoke: revokeToken,
+  loading, tokens, gatewayEnabled, allPaused, appConnections, agentOrigin, privateDoor, presets, actions, pausing, switching,
+  load, setAllPaused: pauseAll, setAppConnections, setStatus, revoke: revokeToken,
 } = useAgentTokenList(
   (text) => emit('message', text),
   (text) => emit('error', text),
@@ -20,7 +21,8 @@ const origin = computed(() => agentOrigin.value ?? (import.meta.client ? window.
 const { sites, user, alias } = useSession()
 // Several sites: /agent/s/<slug>/mcp. One site: /agent/mcp.
 const mcpAddress = computed(() => (import.meta.client ? mcpUrl(origin.value, window.location.pathname, snippetSiteSlug(window.location.pathname, sites.value, alias.value)) : `${origin.value}/agent/mcp`))
-const ordered = computed(() => [...tokens.value].sort((a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked')))
+const ordered = computed(() => [...tokens.value].filter((token) => token.kind !== 'oauth').sort((a, b) => Number(a.status === 'revoked') - Number(b.status === 'revoked')))
+const oneSite = computed(() => sites.value.length < 2)
 
 async function setAllPaused(paused: boolean) {
   if (paused && !confirm('Stop every agent token now? They all answer "paused" until you resume.')) return
@@ -65,6 +67,8 @@ defineExpose({ reload: load })
       <FwbAlert v-else-if="!gatewayEnabled" type="warning" class="mb-4">
         The agent gateway is switched off on this server, so no token works yet. Set <code>SITEBUILDER_AGENT_GATEWAY=1</code> and restart. You can still make and edit tokens here.
       </FwbAlert>
+
+      <ConnectApp :tokens="tokens" :address="mcpAddress" :one-site="oneSite" :enabled="appConnections" :busy="switching" @copy="copy" @toggle="setAppConnections" @pause="setStatus($event, 'paused')" @resume="setStatus($event, 'active')" @revoke="revoke" />
 
       <section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4" :class="allPaused ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950' : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'" aria-label="Kill switch">
         <div class="min-w-0 flex-1">

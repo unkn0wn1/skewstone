@@ -32,6 +32,9 @@ export interface AgentTokenItem {
   affordances?: TokenAffordances
   /** Names for siteIds. null when the token is not pinned. */
   sites?: { id: string; slug: string; name: string }[] | null
+  kind?: 'bearer' | 'oauth'
+  clientName?: string | null
+  redirectHost?: string | null
 }
 
 export interface AgentChangeItem {

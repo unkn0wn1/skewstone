@@ -17,6 +17,7 @@ import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
 import { listXaiModels } from '../ai-models'
 import { resetTotp } from '../two-factor'
+import { appConnectionsOpen } from '../../repos/agent-settings'
 import { installOf } from '../install-db'
 import { principalOnSite } from '../multisite/principal'
 import {
@@ -214,6 +215,7 @@ export const GuiAdmin = {
     return {
       tokens: listAgentTokens(ctx, principal.actor),
       allPaused: agentsPaused(ctx),
+      appConnections: appConnectionsOpen(ctx.db, ctx.siteId),
       gatewayEnabled: gatewayEnabled(),
       agentOrigin: demoAgentOrigin(),
       privateDoor: demoAgentConfigured(),

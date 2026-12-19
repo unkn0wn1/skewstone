@@ -1,4 +1,5 @@
 import { ApiError } from '../utils/api'
+import { safeNext } from '../utils/safe-next'
 import { plainPathTarget } from '../utils/site-switcher'
 
 export default defineNuxtRouteMiddleware(async (to) => {
@@ -18,7 +19,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
   }
   if (to.path === '/login') {
-    if (user.value) return navigateTo(homePath())
+    if (user.value) return navigateTo(safeNext(to.query.next) ?? homePath())
     return
   }
   if (!user.value) return navigateTo({ path: '/login', query: { next: to.fullPath } })

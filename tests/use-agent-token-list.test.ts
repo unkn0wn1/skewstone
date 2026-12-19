@@ -253,6 +253,19 @@ describe('useAgentTokenList', () => {
     expect(list.tokens.value).toEqual(running.loaded.tokens)
   })
 
+  it('posts the app-connections switch and keeps the value the server returns', async () => {
+    const { list, onMessage } = screenOf()
+    list.loading.value = false
+    apiMock.mockResolvedValueOnce({})
+    const closed = queueReload({ appConnections: false })
+    await list.setAppConnections(false)
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/agent/app-connections', { method: 'POST', body: { enabled: false, reason: 'Changed in Settings, Agents.' } })
+    expect(onMessage).toHaveBeenCalledWith('AI apps cannot connect to this site.')
+    expect(list.appConnections.value).toBe(false)
+    expect(list.switching.value).toBe(false)
+    expect(closed.loaded.appConnections).toBe(false)
+  })
+
   it('shows the server message when pausing fails, and a plain line for anything else', async () => {
     const { list, onMessage, onError } = screenOf()
     list.loading.value = false
