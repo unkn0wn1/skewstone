@@ -41,13 +41,53 @@ function noteFiles(id: string, withSettings = false) {
 }
 
 function lastSnapshot(ctx: Parameters<typeof callOperation>[0], op: string) {
+  return snapshotsOf(ctx, op).at(-1)!
+}
+
+function snapshotsOf(ctx: Parameters<typeof callOperation>[0], op: string) {
   return ctx.db
     .select()
     .from(changes)
     .where(eq(changes.kind, 'snapshot'))
     .all()
     .filter((r) => (r.snapshot as { op?: string } | null)?.op === op)
-    .at(-1)!
+}
+
+function endpointFiles(id: string) {
+  const manifest = {
+    id,
+    name: id,
+    version: '1.0.0',
+    sitebuilder: '>=0.4.0 <0.5.0',
+    permissions: ['blocks', 'settings'],
+    csp: { img: [], frame: [], script: [], connect: [], font: [] },
+    endpoints: [{
+      name: 'total',
+      method: 'GET',
+      params: [],
+      response: { type: 'object', fields: { raised: { type: 'number', required: true } } },
+      example: { raised: 1 },
+    }],
+    settings: { type: 'object', fields: { totalUrl: { type: 'endpoint', endpoint: 'total' } } },
+    blocks: [{
+      type: 'Total',
+      v: 1,
+      label: 'Total',
+      category: 'Text',
+      props: { type: 'object', fields: { heading: { type: 'string', max: 80, required: true } } },
+      template: 'total.html',
+      example: { heading: 'Raised' },
+    }],
+  }
+  return { 'plugin.json': JSON.stringify(manifest), 'total.html': '<section>{{heading}}</section>' }
+}
+
+function settingsDoc(ctx: Parameters<typeof callOperation>[0], pluginId: string) {
+  return ctx.db
+    .select()
+    .from(pluginSettings)
+    .where(and(eq(pluginSettings.siteId, ctx.siteId), eq(pluginSettings.pluginId, pluginId)))
+    .get()?.doc
 }
 
 describe('plugin snapshot undo', () => {
@@ -95,6 +135,48 @@ describe('plugin snapshot undo', () => {
       .where(and(eq(pluginSettings.siteId, w.ctx.siteId), eq(pluginSettings.pluginId, 'undo-settings')))
       .get()?.doc as { greeting?: string } | undefined
     expect(doc?.greeting ?? 'Hi').not.toBe('Undone')
+  })
+
+  it('MCP: undoing a held save_plugin_settings leaves the allowed address, and undoing that save restores the previous one', async () => {
+    const w = await world()
+    const installed = (await callOperation(w.ctx, w.agent, 'install_plugin', {
+      files: endpointFiles('undo-hold'),
+      reason: REASON,
+    })) as { status: string }
+    expect(installed.status).toBe('enabled')
+    await callOperation(w.ctx, w.agent, 'save_plugin_settings', {
+      plugin_id: 'undo-hold',
+      settings: { totalUrl: '/raised' },
+      reason: REASON,
+    })
+    expect(settingsDoc(w.ctx, 'undo-hold')).toEqual({ totalUrl: '/raised' })
+    const held = (await callOperation(w.ctx, w.agent, 'save_plugin_settings', {
+      plugin_id: 'undo-hold',
+      settings: { totalUrl: 'https://proxy.example/total' },
+      reason: REASON,
+    })) as { status?: string; origins?: string[] }
+    expect(held).toMatchObject({ status: 'needs_origin_confirm', pluginId: 'undo-hold', origins: ['https://proxy.example'] })
+    expect(settingsDoc(w.ctx, 'undo-hold')).toEqual({ totalUrl: '/raised' })
+    await callOperation(w.ctx, w.agent, 'save_plugin_settings', {
+      plugin_id: 'undo-hold',
+      settings: { totalUrl: 'https://proxy.example/total' },
+      confirm_origins: true,
+      reason: REASON,
+    })
+    expect(settingsDoc(w.ctx, 'undo-hold')).toEqual({ totalUrl: 'https://proxy.example/total' })
+    const saves = snapshotsOf(w.ctx, 'save_plugin_settings')
+    const heldRow = saves.find((row) => {
+      const snap = row.snapshot as { input?: { settings?: { totalUrl?: string }; confirm_origins?: boolean } }
+      return snap.input?.settings?.totalUrl === 'https://proxy.example/total' && snap.input.confirm_origins !== true
+    })
+    const allowedRow = saves.find((row) => (row.snapshot as { input?: { confirm_origins?: boolean } }).input?.confirm_origins === true)
+    expect((heldRow?.snapshot as { before?: { noop?: boolean } } | undefined)?.before?.noop).toBe(true)
+    expect(heldRow?.id).toBeTruthy()
+    expect(allowedRow?.id).toBeTruthy()
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: heldRow!.id, reason: 'Undo the held save.' })
+    expect(settingsDoc(w.ctx, 'undo-hold')).toEqual({ totalUrl: 'https://proxy.example/total' })
+    await callOperation(w.ctx, w.agent, 'undo_change', { change_id: allowedRow!.id, reason: 'Undo the allowed save.' })
+    expect(settingsDoc(w.ctx, 'undo-hold')).toEqual({ totalUrl: '/raised' })
   })
 
   it('GUI: remove_plugin then admin undo restores the package', async () => {

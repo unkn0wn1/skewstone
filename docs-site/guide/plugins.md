@@ -81,7 +81,7 @@ Each release pins every enabled plugin's site settings and CSS (`pluginSettings`
 
 A block that shows a live figure calls the site owner's backend. The plugin declares the contract. Skewstone does not call it, and it does not hold the API key. The key stays in the owner's process.
 
-`endpoints` lists at most 4 backends. Each has a `name`, `method` (`GET` only), `params` (query only: text, number, or yes or no), a `response` object of 1 to 16 fields (`string`, `number`, `boolean` or `enum`) and an `example` that matches. Optional `exampleParams` supplies the query Test connection and an agent use. There is no URL in the contract.
+`endpoints` lists at most 4 backends. Each has a `name`, `method` (`GET` only), `params` (query only: text, number, or yes or no), a `response` object of 1 to 16 fields (`number`, `boolean`, `enum`, or `string`) and an `example` that matches. A string field needs a `max` from 1 to 5000, for example `{ "type": "string", "max": 80 }`. Optional `exampleParams` supplies the query Test connection and an agent use. There is no URL in the contract.
 
 The address is a setting:
 

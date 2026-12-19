@@ -981,7 +981,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: savePluginSettingsUndo,
     run: (ctx, agent, input) => savePluginSettings(ctx, actorOf(agent), input.plugin_id, input.settings, input.confirm_origins === true),
     summary: 'Save a plugin\'s settings.', what: 'Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.',
-    use: 'The person asked to change a plugin setting.', not: 'The setting is not in list_plugins for that plugin.', effect: 'LIVE. Public pages are rebuilt.', returns: 'The saved settings.',
+    use: 'The person asked to change a plugin setting.', not: 'The setting is not in list_plugins for that plugin.', effect: 'LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.', returns: 'The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status "needs_origin_confirm" with the origins an admin must allow. Do not report that change as live.',
     example: { plugin_id: 'acme-note', settings: { greeting: 'Hello' }, reason: 'The owner asked to change the greeting.' },
   }),
   m({

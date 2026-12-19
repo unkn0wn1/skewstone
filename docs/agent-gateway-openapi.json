@@ -13908,7 +13908,7 @@
       "post": {
         "operationId": "save_plugin_settings",
         "summary": "Save a plugin's settings.",
-        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE. Public pages are rebuilt.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
+        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -13919,7 +13919,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The saved settings.",
+            "description": "The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.",
             "content": {
               "application/json": {
                 "schema": {

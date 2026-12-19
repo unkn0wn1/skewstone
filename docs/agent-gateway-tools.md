@@ -3589,9 +3589,9 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/settings`.
 Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.
 Use when: The person asked to change a plugin setting.
 Not when: The setting is not in list_plugins for that plugin.
-Effect: LIVE. Public pages are rebuilt.
+Effect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.
 Who: Draft tokens. Rule action: "manage_plugins".
-Returns: The saved settings.
+Returns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status "needs_origin_confirm" with the origins an admin must allow. Do not report that change as live.
 Example: {"plugin_id":"acme-note","settings":{"greeting":"Hello"},"reason":"The owner asked to change the greeting."}
 ```
 
