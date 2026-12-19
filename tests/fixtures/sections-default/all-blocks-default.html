@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.virtuoussoftware.com https://cdn.jsdelivr.net https://www.google.com https://js.hcaptcha.com; style-src 'self' 'sha256-nZyYG3bpitgF7wgQ3/bfF5UxwfFMSAAf5JnfgUeaUL8=' https://cdn.virtuoussoftware.com https://cdnjs.cloudflare.com; img-src 'self' data:; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://cdn.virtuoussoftware.com https://forms.virtuoussoftware.com https://app.launchdarkly.com https://events.launchdarkly.com https://clientstream.launchdarkly.com; frame-src https://www.google.com https://www.gstatic.com https://js.hcaptcha.com https://newassets.hcaptcha.com; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.virtuoussoftware.com https://cdn.jsdelivr.net https://www.google.com https://js.hcaptcha.com; style-src 'self' 'sha256-KGuyqFhubhtJT0mTu9fr9Nmpc0Z2BmcfzMeihx0Hndc=' https://cdn.virtuoussoftware.com https://cdnjs.cloudflare.com; img-src 'self' data:; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://cdn.virtuoussoftware.com https://forms.virtuoussoftware.com https://app.launchdarkly.com https://events.launchdarkly.com https://clientstream.launchdarkly.com; frame-src https://www.google.com https://www.gstatic.com https://js.hcaptcha.com https://newassets.hcaptcha.com; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -165,7 +165,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
   .btn, .cta-btn, .btn-secondary { transition:none;}
   .btn:hover, .cta-btn:hover, .btn-secondary:hover { transform:none;}
 }
-.hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; }
+.hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; overflow-x: clip; }
 .hero-carousel { min-height:clamp(22rem, 100vh, 52rem);min-height:clamp(22rem, 100svh, 52rem);overflow:hidden;}
 .hero-media, .hero-video, .hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
 .hero::after { content:"";position:absolute;inset:0;z-index:-1;}

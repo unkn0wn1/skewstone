@@ -317,7 +317,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
   .btn, .cta-btn, .btn-secondary { transition:none;}
   .btn:hover, .cta-btn:hover, .btn-secondary:hover { transform:none;}
 }
-.hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; }
+.hero { position: relative; min-height: min(70vh, 36rem); display: flex; align-items: flex-end; color: #fff; isolation: isolate; overflow-x: clip; }
 .hero-carousel { min-height:clamp(22rem, 100vh, 52rem);min-height:clamp(22rem, 100svh, 52rem);overflow:hidden;}
 .hero-media, .hero-video, .hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
 .hero::after { content:"";position:absolute;inset:0;z-index:-1;}

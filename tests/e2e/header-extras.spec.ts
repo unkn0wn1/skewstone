@@ -1,4 +1,4 @@
-import { expect, test, type Page } from 'playwright/test'
+import { chromium, expect, test, type Page } from 'playwright/test'
 import { HEADER_JS, renderPageHtml, type MediaCatalogEntry, type SiteRenderContext } from '../../server/services/render'
 import { defaultSitePartDoc, type HeaderDoc, type MenuDoc } from '../../shared/site-parts'
 import { emptyPageDoc, type PageDoc } from '../../shared/page'
@@ -448,4 +448,25 @@ test('cover scrim covers the heading at 1440 and 390, including a three-line hea
     textTopAtFloor: true,
     fullWidth: true,
   })
+
+  const rendered = await renderPageHtml({ doc: pageDoc('hero'), pageId: 'pg_home', versionId: 'ver_1', path: '/', site: site() })
+  const html = browserHtml(rendered.html, 'run')
+  expect(await classicScrollbarOverflow(html, 1440, 900)).toBe(0)
+  expect(await classicScrollbarOverflow(html, 390, 844)).toBe(0)
 })
+
+async function classicScrollbarOverflow(html: string, width: number, height: number) {
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    args: ['--no-sandbox', '--disable-features=OverlayScrollbar'],
+  })
+  try {
+    const classic = await browser.newPage({ viewport: { width, height } })
+    await classic.setContent(html, { waitUntil: 'load' })
+    await classic.addStyleTag({ content: '::-webkit-scrollbar{width:15px;height:15px} html{overflow-y:scroll}' })
+    return await classic.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  } finally {
+    await browser.close()
+  }
+}
