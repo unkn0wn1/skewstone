@@ -53,7 +53,7 @@ import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/b
 import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { blocksOnPage, renderColumnsBlock } from './render-columns'
 import { themeLayerCss } from '../../shared/themes'
-import { embeds, media, mediaCrops, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
+import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
 import type { ServiceCtx } from './context'
 import { widthsFor } from './media'
 import { builtInConsentBanner, FATHOM_SCRIPT_ORIGIN, readSettings, trackingNeedsConsent, trackingScriptHosts, trackingUsesGoogle, type SiteSettings, type TrackingScript } from '../../shared/settings'
