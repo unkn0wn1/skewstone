@@ -341,6 +341,7 @@ function copySite(ctx: MoveContext, env: NodeJS.ProcessEnv, now: Date, dataRoot:
   const stamp = stampOf(now)
   const backupDir = join(dataRoot, `pre-v2-move-${stamp}`)
   if (existsSync(backupDir)) throw new Error(`The pre-move backup ${backupDir} already exists.`)
+  mkdirSync(dirname(partial), { recursive: true })
   const source = new Database(ctx.legacyDb, { readonly: true, fileMustExist: true })
   let renamed = false
   let backupVerified = false

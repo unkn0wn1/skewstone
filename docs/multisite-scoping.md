@@ -144,7 +144,7 @@ Ordered, restartable, and cleaned up on failure. There is no transaction across 
 5. Generate the edge config and publish an empty release.
 6. Flip `sites.status` to `active`.
 
-A site stuck in `provisioning` for more than a few minutes is cleaned by a sweep: remove the directory, mark `deleted`, keep the slug tombstone.
+A site stuck in `provisioning` for more than a few minutes is cleaned by a sweep: remove the directory and the sites row. The slug is not held back, because the site never became usable.
 
 ### Domain lifecycle (phase 4)
 

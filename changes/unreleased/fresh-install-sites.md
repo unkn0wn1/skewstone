@@ -1,0 +1,1 @@
+- **Fresh Docker installs can write the first site.** Compose runs a one-shot `prepare` service that creates `data/sites` and `data/edge` and gives those directories to uid 1000 before nginx mounts them. A provision that fails before the site is usable no longer holds the slug. Seed puts a text Hero on the draft Home page so it can be published.

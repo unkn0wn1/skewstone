@@ -36,6 +36,14 @@ function iso(now: () => Date): string {
   return now().toISOString()
 }
 
+/** Drop a leftover row from a provision that never became usable, so the slug can be tried again. */
+function reclaimFailedProvision(install: Database.Database, pool: SitePool, dataRoot: string, slug: string): void {
+  const row = install.prepare('SELECT id, status, last_published_at AS lastPublishedAt FROM sites WHERE slug = ?').get(slug) as { id: string; status: string; lastPublishedAt: string | null } | undefined
+  if (!row || row.status !== 'deleted' || row.lastPublishedAt) return
+  if (install.prepare("SELECT 1 FROM audit_events WHERE site_id = ? AND action = 'site.created'").get(row.id)) return
+  abortFailedProvision(install, pool, dataRoot, row.id)
+}
+
 /** Check a slug: shape, reserved names, taken by a live site, or held back after a delete. */
 export function assertSlugFree(install: Database.Database, slug: string): void {
   if (!SLUG.test(slug)) throw new AppError('validation_failed', 'Use lowercase letters, numbers and hyphens (up to 48).', [{ path: 'slug', message: 'Not a valid slug.' }])
@@ -105,11 +113,12 @@ export function removeMember(install: Database.Database, siteId: string, identit
 /**
  * Create a site in the v2 layout. Order: reserve the slug (provisioning), create the file and migrate, seed the site
  * row with the same id and the starter page types, add the first admin, give it its built-in address, then flip it to
- * active. A failure after the slug is reserved marks the row deleted, removes the directory, and keeps a tombstone.
+ * active. A failure before the site is usable rolls the sites row back and does not hold the slug.
  */
 export function provisionSite(install: Database.Database, pool: SitePool, dataRoot: string, input: ProvisionInput, opts: { now?: () => Date } = {}): { siteId: string; slug: string } {
   const now = opts.now ?? (() => new Date())
   const slug = (input.slug ?? siteSlug(input.name)).toLowerCase()
+  reclaimFailedProvision(install, pool, dataRoot, slug)
   assertSlugFree(install, slug)
   const admin = identity(install, input.adminIdentityId)
   if (!admin || admin.status !== 'active') throw new AppError('validation_failed', 'The first admin must be an active person.', [{ path: 'adminIdentityId', message: 'Not active.' }])
@@ -128,9 +137,26 @@ export function provisionSite(install: Database.Database, pool: SitePool, dataRo
     install.prepare(`INSERT INTO audit_events (at, actor_identity_id, site_id, action, detail) VALUES (?, ?, ?, 'site.created', ?)`).run(iso(now), admin.id, siteId, JSON.stringify({ slug }))
     return { siteId, slug }
   } catch (error) {
-    discardSite(install, pool, dataRoot, siteId, slug, now)
+    abortFailedProvision(install, pool, dataRoot, siteId)
     throw error
   }
+}
+
+/** Remove a site that never became usable. The slug stays free: there was no public address to hold back. */
+export function abortFailedProvision(install: Database.Database, pool: SitePool, dataRoot: string, siteId: string): void {
+  pool.close(siteId)
+  const dir = v2SitePaths(dataRoot, siteId).root
+  if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })
+  install.transaction(() => {
+    install.prepare('DELETE FROM preview_link_sites WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM memberships WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM domains WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM schema_versions WHERE site_id = ?').run(siteId)
+    install.prepare('UPDATE auth_tokens SET site_id = NULL WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM audit_events WHERE site_id = ?').run(siteId)
+    install.prepare('DELETE FROM slug_tombstones WHERE slug = (SELECT slug FROM sites WHERE id = ?)').run(siteId)
+    install.prepare('DELETE FROM sites WHERE id = ?').run(siteId)
+  })()
 }
 
 export function discardSite(install: Database.Database, pool: SitePool, dataRoot: string, siteId: string, slug: string, now: () => Date): void {
@@ -145,7 +171,7 @@ export function discardSite(install: Database.Database, pool: SitePool, dataRoot
 export function sweepStuckProvisioning(install: Database.Database, pool: SitePool, dataRoot: string, olderThanMs = 10 * 60_000, now: () => Date = () => new Date()): string[] {
   const cutoff = new Date(now().getTime() - olderThanMs).toISOString()
   const stuck = install.prepare(`SELECT id, slug FROM sites WHERE status = 'provisioning' AND created_at < ?`).all(cutoff) as { id: string; slug: string }[]
-  for (const s of stuck) discardSite(install, pool, dataRoot, s.id, s.slug, now)
+  for (const s of stuck) abortFailedProvision(install, pool, dataRoot, s.id)
   return stuck.map((s) => s.id)
 }
 

@@ -108,7 +108,32 @@ describe('provisioning (gate 3)', () => {
     expect(() => provision('harbour')).toThrow(/taken/)
     install.prepare("INSERT INTO sites (id, slug, name, status, storage_ref, created_at) VALUES ('site_stuck00', 'stuck', 'Stuck', 'provisioning', 'v2', '2026-01-01T00:00:00Z')").run()
     expect(sweepStuckProvisioning(install, pool, f.dir)).toEqual(['site_stuck00'])
-    expect(() => provision('stuck')).toThrow(/held back/)
+    expect(install.prepare('SELECT 1 FROM sites WHERE slug = ?').get('stuck')).toBeUndefined()
+    expect(provision('stuck').slug).toBe('stuck')
+  })
+
+  it('lets the same slug be provisioned again after a failure before the site is usable', () => {
+    vi.spyOn(pool, 'get').mockImplementationOnce(() => {
+      throw new Error('disk full')
+    })
+    expect(() => provision('harbour')).toThrow(/disk full/)
+    expect(install.prepare('SELECT 1 FROM sites WHERE slug = ?').get('harbour')).toBeUndefined()
+    expect(install.prepare('SELECT 1 FROM slug_tombstones WHERE slug = ?').get('harbour')).toBeUndefined()
+    expect(provision('harbour').slug).toBe('harbour')
+  })
+
+  it('reclaims a slug left deleted by an older failed provision that never went live', () => {
+    install.prepare("INSERT INTO sites (id, slug, name, status, storage_ref, created_at, deleted_at) VALUES ('site_failed1', 'harbour', 'Harbour', 'deleted', 'v2', '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z')").run()
+    install.prepare("INSERT INTO slug_tombstones (slug, released_at) VALUES ('harbour', '2026-01-01T00:00:01Z')").run()
+    expect(provision('harbour').slug).toBe('harbour')
+    expect(install.prepare("SELECT status FROM sites WHERE slug = 'harbour'").pluck().get()).toBe('active')
+  })
+
+  it('keeps holding the slug of a deleted site that was once published', () => {
+    install.prepare("INSERT INTO sites (id, slug, name, status, storage_ref, created_at, deleted_at, last_published_at) VALUES ('site_wentlive', 'harbour', 'Harbour', 'deleted', 'v2', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z', '2026-01-15T00:00:00Z')").run()
+    install.prepare("INSERT INTO slug_tombstones (slug, released_at) VALUES ('harbour', '2026-02-01T00:00:00Z')").run()
+    expect(() => provision('harbour')).toThrow()
+    expect(install.prepare("SELECT status FROM sites WHERE id = 'site_wentlive'").pluck().get()).toBe('deleted')
   })
 })
 
