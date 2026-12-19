@@ -7,7 +7,7 @@ Backups cover the whole install: people and roles (`install.db`), and every site
 1. Make the folder on the host, owned by the builder's user (uid 1000 in the image), mode 0700:
    `sudo mkdir -p /srv/sitebuilder/backups && sudo chown 1000:1000 /srv/sitebuilder/backups && sudo chmod 700 /srv/sitebuilder/backups`
 2. Mount it into the builder at `/opt/skewstone/backups` (the compose file does this with `SITEBUILDER_BACKUP_HOST_DIR`), then `docker compose up -d`.
-3. In **Settings › Backups**, check the folder (empty means `/opt/skewstone/backups`) and press **Back up now**. The run shows `ok`, `failed` or `skipped`, with the reason.
+3. In **Global › Backups**, check the folder (empty means `/opt/skewstone/backups`) and press **Back up now**. The run shows `ok`, `failed` or `skipped`, with the reason. Only an operator can open this screen.
 4. Optional: tick **Encrypt backups** and press **Generate key**. The key is shown once: store it off the server.
 5. Copy the backup folder off the server on your own schedule (rsync, restic, a NAS). Backups run nightly and keep 14 daily and 8 weekly copies.
 

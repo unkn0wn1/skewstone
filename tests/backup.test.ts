@@ -215,7 +215,7 @@ describe('settings and the backup key', () => {
     expect(second.fingerprint).not.toBe(fingerprint)
   })
 
-  it('needs backups.manage, and an operator when the install has more than one site', () => {
+  it('needs backups.manage, which only an operator holds', () => {
     const alpha = pool.get({ id: alphaId, slug: 'alpha', storageRef: 'v2', status: 'active' })
     expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'designer', isOperator: false })).toThrow()
     expect(() => requireBackupRight(f.ctx, { id: 'u', role: 'admin', isOperator: false })).toThrow()

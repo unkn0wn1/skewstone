@@ -147,7 +147,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 | Backups | Scheduled backup of database and media, off-site | must | Settings > Backups (status), set up on the server |
 | Export | Download all content (JSON) and media as one archive | must | Settings > Backups |
 | Import | Restore from an export; import from WordPress | later | Settings > Backups |
-| Health | Builder version, disk space, last publish, last backup, job queue (operators) | must | Settings > System |
+| Health | Builder version, disk space, last publish, last backup, job queue (operators) | must | Global > System |
 
 ## Notifications
 

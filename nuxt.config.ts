@@ -22,7 +22,10 @@ export default defineNuxtConfig({
         name: page.name ? `site-${page.name}` : undefined,
         children: page.children?.map((c) => prefix(c, false)),
       })
-      for (const page of [...pages]) if (page.path !== '/login' && page.path !== '/showcase') pages.push(prefix(page, true))
+      for (const page of [...pages]) {
+        if (page.path === '/login' || page.path === '/showcase' || page.path === '/global' || page.path.startsWith('/global/')) continue
+        pages.push(prefix(page, true))
+      }
     },
   },
   css: ['~/assets/css/main.css'],
@@ -53,6 +56,8 @@ export default defineNuxtConfig({
     '/brand/**': { ssr: false },
     '/templates/**': { ssr: false },
     '/settings/**': { ssr: false },
+    '/global': { ssr: false },
+    '/global/**': { ssr: false },
     '/sections/**': { ssr: false },
     // Rendered on the server, the session check had no cookie and sent people to the sign-in page.
     '/account': { ssr: false },

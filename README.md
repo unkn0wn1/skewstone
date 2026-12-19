@@ -99,7 +99,7 @@ Server settings (environment variables, none are committed):
 | `SITEBUILDER_ORIGIN` | The builder's public origin, for the CSRF check, if the proxy headers are not reliable. |
 | `SITEBUILDER_WORKER` | Set to `0` to stop the in-process job worker. |
 | `SITEBUILDER_INSECURE_COOKIES` | Set to `1` to allow session cookies over plain HTTP in production (local testing only). |
-| `SITEBUILDER_BACKUP_DIR` | Backup folder inside the builder when none is set in Settings › Backups (default `/opt/skewstone/backups`). See [docs/how-to/backup-and-restore.md](docs/how-to/backup-and-restore.md). |
+| `SITEBUILDER_BACKUP_DIR` | Backup folder inside the builder when none is set in Global › Backups (default `/opt/skewstone/backups`). See [docs/how-to/backup-and-restore.md](docs/how-to/backup-and-restore.md). |
 | `SITEBUILDER_BACKUP_HOST_DIR` | Docker Compose: the host folder mounted at `/opt/skewstone/backups`. |
 | `SITEBUILDER_ENABLE_XAI_OAUTH` | Set to `1` to offer Sign in with xAI in Settings > AI. Off by default. See [ADR 0016](docs/decisions/0016-xai-oauth.md). |
 | `SITEBUILDER_XAI_OAUTH_CLIENT_ID` | Optional. OAuth client id for Sign in with xAI. If unset, the public Grok CLI / Hermes client is used (not a Skewstone-registered app). |

@@ -1,11 +1,14 @@
-// System status for operators: version, disk, database, last publish, last backup, job queue.
+// System status for operators: version, disk, last backup, and one row per site.
 // See docs/16-operations.md#monitoring.
-import { maybeInstallOf } from './install-db'
 import { statfsSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { and, desc, eq, sql } from 'drizzle-orm'
-import { jobs, releases } from '../db/schema'
+import { lastBackupRun, listInstallSites, readLastPublishedAt } from '../repos/install-sites'
+import { jobCounts, lastRelease, oldestQueuedAt, recentFailedJobs } from '../repos/site-queue'
 import type { ServiceCtx } from './context'
+import { maybeInstallOf } from './install-db'
+import { useMultisite } from './multisite/state'
+import type { SiteRuntime } from './site-runtime'
+import { runningAppVersion } from './app-version'
 
 /** The database file and data directory of the site this request is for (not always site #1's). */
 export function systemPaths(ctx: Pick<ServiceCtx, 'paths'>, fallbackDb: () => string): { dbPath: string; dataDir: string } {
@@ -38,25 +41,44 @@ function fileSize(path: string): number | null {
   }
 }
 
-export function systemStatus(ctx: ServiceCtx, paths: SystemPaths) {
-  const queue = ctx.db
-    .select({ lane: jobs.lane, state: jobs.state, n: sql<number>`count(*)` })
-    .from(jobs)
-    .where(eq(jobs.siteId, ctx.siteId))
-    .groupBy(jobs.lane, jobs.state)
-    .all()
-  const oldestQueued = ctx.db.select({ runAt: jobs.runAt }).from(jobs).where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.state, 'queued'))).orderBy(jobs.runAt).get()
-  const failed = ctx.db
-    .select({ id: jobs.id, kind: jobs.kind, lastError: jobs.lastError, finishedAt: jobs.finishedAt })
-    .from(jobs)
-    .where(and(eq(jobs.siteId, ctx.siteId), eq(jobs.state, 'failed')))
-    .orderBy(desc(jobs.finishedAt))
-    .limit(5)
-    .all()
-  const lastRelease = ctx.db.select({ id: releases.id, kind: releases.kind, state: releases.state, createdAt: releases.createdAt, finishedAt: releases.finishedAt }).from(releases).where(eq(releases.siteId, ctx.siteId)).orderBy(desc(releases.createdAt)).get()
-  // Backups are install-wide (ADR 0028): the last recorded run, ok, failed or skipped.
+function siteQueue(rt: Pick<SiteRuntime, 'ctx' | 'paths' | 'siteId'>) {
+  const ctx = rt.ctx()
+  return {
+    databaseBytes: rt.paths.db === ':memory:' ? null : fileSize(rt.paths.db),
+    lastRelease: lastRelease(ctx.db, rt.siteId),
+    jobs: { counts: jobCounts(ctx.db, rt.siteId), oldestQueuedAt: oldestQueuedAt(ctx.db, rt.siteId), recentFailures: recentFailedJobs(ctx.db, rt.siteId) },
+  }
+}
+
+function doorSiteRow(ctx: ServiceCtx, paths: SystemPaths) {
   const install = maybeInstallOf(ctx)
-  const lastBackup = install ? ((install.prepare('SELECT finished_at AS finishedAt, state, reason FROM backup_runs ORDER BY started_at DESC LIMIT 1').get() as { finishedAt: string | null; state: string; reason: string | null } | undefined) ?? null) : null
+  return {
+    id: ctx.siteId,
+    slug: '',
+    name: '',
+    status: 'active',
+    databaseBytes: paths.dbPath === ':memory:' ? null : fileSize(paths.dbPath),
+    lastPublishedAt: install ? readLastPublishedAt(install, ctx.siteId) : null,
+    lastRelease: lastRelease(ctx.db, ctx.siteId),
+    jobs: { counts: jobCounts(ctx.db, ctx.siteId), oldestQueuedAt: oldestQueuedAt(ctx.db, ctx.siteId), recentFailures: recentFailedJobs(ctx.db, ctx.siteId) },
+  }
+}
+
+export function systemStatus(ctx: ServiceCtx, paths: SystemPaths) {
+  const install = maybeInstallOf(ctx)
+  const ms = useMultisite()
+  const listed = install ? listInstallSites(install) : []
+  const sites = listed.length
+    ? listed.map((site) => {
+        try {
+          const rt = ms?.pool.get({ id: site.id, slug: site.slug, storageRef: site.storageRef, status: site.status })
+          const figures = rt ? siteQueue(rt) : { databaseBytes: null, lastRelease: null, jobs: { counts: [], oldestQueuedAt: null, recentFailures: [] } }
+          return { id: site.id, slug: site.slug, name: site.name, status: site.status, lastPublishedAt: site.lastPublishedAt, ...figures }
+        } catch {
+          return { id: site.id, slug: site.slug, name: site.name, status: site.status, lastPublishedAt: site.lastPublishedAt, databaseBytes: null, lastRelease: null, jobs: { counts: [], oldestQueuedAt: null, recentFailures: [] } }
+        }
+      })
+    : [doorSiteRow(ctx, paths)]
   const memory = process.memoryUsage()
   return {
     version: paths.version,
@@ -64,10 +86,18 @@ export function systemStatus(ctx: ServiceCtx, paths: SystemPaths) {
     uptimeSeconds: Math.round(process.uptime()),
     memoryRssBytes: memory.rss,
     disk: disk(paths.dataDir),
-    databaseBytes: paths.dbPath === ':memory:' ? null : fileSize(paths.dbPath),
-    databasePath: paths.dbPath === ':memory:' ? null : paths.dbPath,
-    lastRelease: lastRelease ?? null,
-    lastBackup: lastBackup ?? null,
-    jobs: { counts: queue, oldestQueuedAt: oldestQueued?.runAt ?? null, recentFailures: failed },
+    databasePath: paths.dataDir === '.' && paths.dbPath === ':memory:' ? null : paths.dataDir,
+    lastBackup: install ? lastBackupRun(install) : null,
+    rootDomain: ms?.rootDomain ?? null,
+    cloudflareZone: process.env.SITEBUILDER_CLOUDFLARE_ZONE_ID?.trim() || null,
+    sites,
   }
+}
+
+/** Status for the running process: data directory, every site the pool can open. */
+export function installSystemStatus(ctx: ServiceCtx) {
+  const ms = useMultisite()
+  if (ms) return systemStatus(ctx, { version: runningAppVersion(), dbPath: ms.dataRoot, dataDir: ms.dataRoot })
+  const paths = systemPaths(ctx, () => ctx.paths?.db ?? ':memory:')
+  return systemStatus(ctx, { version: runningAppVersion(), ...paths })
 }

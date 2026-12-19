@@ -191,7 +191,9 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_memory`](#list_memory) | site_admin | read | `GET /agent/v1/manage/memory` | List the assistant's saved memory (site and the owner's own). |
 | [`add_memory`](#add_memory) | site_admin | manage | `POST /agent/v1/manage/memory/add` | Save a short note in the assistant's memory. |
 | [`delete_memory`](#delete_memory) | site_admin | manage | `POST /agent/v1/manage/memory/delete` | Delete a memory note. |
-| [`get_system_status`](#get_system_status) | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, database, last publish, last backup and job queue. |
+| [`list_install_sites`](#list_install_sites) | site_admin | read | `GET /agent/v1/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
+| [`set_site_status`](#set_site_status) | site_admin | manage | `POST /agent/v1/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
+| [`get_system_status`](#get_system_status) | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
 | [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
 | [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
 | [`create_backup_key`](#create_backup_key) | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |
@@ -2365,7 +2367,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 ### Description sent to the AI
 
 ```text
-Operator only: create a new site, empty or from a kit. As Settings, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.
+Operator only: create a new site, empty or from a kit. As Global, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.
 Use when: An operator asked for a new site, or for one that starts from a kit.
 Not when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).
 Effect: LIVE. The site exists at once. Not undoable.
@@ -4183,9 +4185,57 @@ Returns: `{ ok: true }`.
 Example: {"memory_id":"mem_01K...","reason":"The owner asked to forget it."}
 ```
 
+## list_install_sites
+
+**Operator only: every site on this install, including archived, with host and last publish.**
+
+Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/install/sites`.
+
+### Inputs
+
+No inputs.
+
+### Description sent to the AI
+
+```text
+Operator only: every site on this install, including archived, with host and last publish. The Global, Sites list. Includes archived sites. list_sites stays the switcher and leaves archived sites out. A token limited to named sites sees only those sites.
+Use when: An operator asks which sites exist, whether one is archived, or when a site last went live.
+Not when: The switcher list of sites the person can open (list_sites). Creating a site (create_site).
+Effect: Nothing changes. Safe to call at any time.
+Who: Read-only tokens too.
+Returns: `sites` (id, slug, name, status, primaryHost, lastPublishedAt).
+Example: {}
+```
+
+## set_site_status
+
+**Operator only: archive a site or put it back. Files are kept.**
+
+Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/sites/status`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `site_id` | string (max 80 chars) | yes | The site id from list_install_sites. |
+| `status` | one of "active", "archived" | yes | archived takes the site off the public host and the switcher. active puts it back. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Operator only: archive a site or put it back. Files are kept. Sets sites.status to archived or active. The public host stops resolving when archived, and returns when restored. Memberships and tokens stay. The last active site cannot be archived. A token limited to named sites may change only those sites.
+Use when: An operator asked to take a site offline without deleting it, or to put an archived site back.
+Not when: Deleting a site. Creating a site (create_site).
+Effect: LIVE. The edge config is rewritten in the same call. Not undoable through undo_change.
+Who: Draft tokens. Rule action: "operator".
+Returns: The site row: id, slug, name, status, primaryHost, lastPublishedAt.
+Example: {"site_id":"site_01K","status":"archived","reason":"The owner asked to take this site offline."}
+```
+
 ## get_system_status
 
-**Operator only: server version, disk, database, last publish, last backup and job queue.**
+**Operator only: server version, disk, last backup, and one row per site.**
 
 Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/system`.
 
@@ -4196,12 +4246,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Operator only: server version, disk, database, last publish, last backup and job queue. The same status the operator screen shows.
+Operator only: server version, disk, last backup, and one row per site. The same status Global, System shows. databasePath is the data directory this process is using, not one site's database file. Per-site database size, job queue, recent failures and last publish are in sites. A token limited to named sites sees only those site rows.
 Use when: The owner is an operator and asks how the server is doing.
 Not when: The owner is not an operator (it refuses).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: Version, disk, database size, last release and backup, job queue.
+Returns: Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.
 Example: {}
 ```
 
@@ -4573,7 +4623,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
 ### Description sent to the AI
 
 ```text
-Update the backup folder and encryption. Saves install-wide backup settings. The same save as Settings, Backups.
+Update the backup folder and encryption. Saves install-wide backup settings. The same save as Global, Backups.
 Use when: The person asked to change where backups go, or whether they are encrypted.
 Not when: You want a backup now: create_backup. You want a new key: create_backup_key.
 Effect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.

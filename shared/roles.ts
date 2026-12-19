@@ -88,7 +88,7 @@ const ACTIONS = {
 
 const OPERATOR_ACTIONS = {
   'system.read': { admin: false },
-  'backups.manage': { admin: true },
+  'backups.manage': { admin: false },
   'secrets.write': { admin: true },
   'site.create': { admin: false },
   'domain.confirm': { admin: false },

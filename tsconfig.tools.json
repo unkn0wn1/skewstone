@@ -17,5 +17,5 @@
   },
   "include": ["scripts/**/*.ts", "packages/*/src/**/*.ts", "tests/**/*.ts", "vitest.*.ts", "shared/**/*.ts", "shared/**/*.d.ts", "server/db/**/*.ts", "server/repos/**/*.ts", "server/services/**/*.ts", "app/utils/**/*.ts", "playwright.config.ts"],
   // Imports a type from a .vue file; only Vue pages use it, and `nuxt typecheck` checks it there.
-  "exclude": ["app/utils/settings-areas.ts"]
+  "exclude": ["app/utils/settings-areas.ts", "app/utils/global-areas.ts"]
 }

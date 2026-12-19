@@ -449,7 +449,7 @@
   },
   "server/services/agent/admin-operations.ts": {
     "boundaries/element-types": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -565,9 +565,6 @@
     }
   },
   "server/services/agent/gui-site-ops.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 1
     }
@@ -866,7 +863,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "server/services/brand-icons.ts": {
@@ -1429,14 +1426,6 @@
     },
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "server/services/system.ts": {
-    "boundaries/element-types": {
-      "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 2
     }
   },
   "server/services/templates.ts": {
