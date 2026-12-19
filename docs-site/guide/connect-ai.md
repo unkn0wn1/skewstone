@@ -153,17 +153,15 @@ On **Settings › Agents**:
 A bearer token is for developer tools and scripts that can send a header.
 
 A token belongs to a person. In the builder, click your name in the left rail to open **Your account**, and under
-**AI access** choose **Issue a token**. An admin can do the same for anyone from **Settings, Users, AI access**, for
-example when a colleague asks to use their own AI with the site.
+**AI access** choose **Issue a token**. A site admin can do the same for anyone on that site from **Settings, Users, AI access**, for
+example when a colleague asks to use their own AI with the site. An operator manages people from **Global, People**.
 
 The secret starts `sbt_` and is shown **once**, as a ready-made `claude mcp add` line for this site. Only a hash is
 stored, so if it is lost you regenerate the token (the old secret stops working at once) rather than read it again. You
 can also revoke it there. The token acts as its person, with their role on the site: it can never do more than that
 role allows, and it stops if they are deactivated. **Settings, Agents** shows what each token has done, and is where an
 admin sets rules, limits and an expiry, or pauses a token. An operator can also open **Global, Tokens** to see bearer
-tokens and app connections across sites, and pause or revoke one token there. The install mailer is **Global, Mail**,
-and the same work is `get_install_mail`, `update_install_mail` and `send_install_mail_test`. A token limited to named
-sites cannot change it.
+tokens and app connections across sites, and pause or revoke one token there.
 
 ### Token access
 

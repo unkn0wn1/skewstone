@@ -40,7 +40,7 @@ Use a single-tenant issuer. Multi-tenant issuers (`/common`, `/organizations`, `
 2. Under Token configuration, add the optional `email` claim.
 3. In **Global, Sign-in**, add a provider:
    - Issuer: `https://login.microsoftonline.com/<tenant>/v2.0`  
-     `<tenant>` is the tenant id or the tenant's domain.
+     `<tenant>` is the tenant id or the tenant's domain. If you type the domain, Microsoft returns the tenant-id issuer, and Skewstone saves that.
    - Client id and client secret from the app
    - Allowed domains: the email domains this tenant may vouch for
 4. Leave **Trust email** off when the optional `email` claim is present. Turn it on only for a single-tenant issuer that cannot send `email_verified`. It never accepts an email outside the allowed domains, and it never treats `email_verified: false` as verified.
@@ -55,7 +55,14 @@ The ID token's `tid` must match the tenant in the issuer.
    - Client id and client secret from the client
    - Allowed domains: the email domains of people in that realm
 
-The same shape works for Authentik, Okta, and other single-tenant issuers: use that product's issuer URL, a confidential client, and the callback URL above.
+## Okta and Auth0
+
+Use that product's issuer URL, a confidential client, and the callback URL above.
+
+- Okta: `https://<org>.okta.com`, or a custom authorization server such as `https://<org>.okta.com/oauth2/default`
+- Auth0: `https://<tenant>.auth0.com/` (Auth0's issuer ends with a slash; Skewstone accepts it)
+
+The same shape works for Authentik and other issuers that publish an OpenID Connect discovery document.
 
 ## Required company sign-in
 

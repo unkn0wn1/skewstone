@@ -26,6 +26,7 @@ export default defineConfig({
           { text: 'Tracking and consent', link: '/guide/tracking-and-consent' },
           { text: 'Plugins', link: '/guide/plugins' },
           { text: 'Several sites', link: '/guide/multisite' },
+          { text: 'Global', link: '/guide/global' },
           { text: 'Install anywhere', link: '/guide/hosting' },
           { text: 'Put Cloudflare in front', link: '/guide/cloudflare' },
           { text: 'Deploy on a $6 VPS', link: '/guide/vps' },

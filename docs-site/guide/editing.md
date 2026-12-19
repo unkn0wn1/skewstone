@@ -10,9 +10,9 @@ The assistant uses the same blocks and checks as the person it acts for. Section
 
 A new page starts from a page type. The page type says which blocks are allowed and which ones the page must include. Images come from the media library. The builder makes smaller copies when you upload, so the published page does not serve the original file.
 
-The page tab holds the title, the address, the search title and description, the social image, and whether search engines should skip the page. It also holds a date, tags, and "hide from lists". A page list uses those. Hiding a page keeps it out of folder and page-type lists. A list of pages you picked still shows it. A folder with published pages also has a feed. The whole site is `/feed.xml`, and a folder at `/news` is `/news/feed.xml`. A hidden page, or a page that asks not to be indexed, is left out of the feed.
+The page tab holds the title, the address, the search title and description, the social image, and whether search engines should skip the page. It also holds a date, tags, "hide from lists", and "hide from site search". A page list uses those. Hiding a page keeps it out of folder and page-type lists. A list of pages you picked still shows it. A folder with published pages also has a feed. The whole site is `/feed.xml`, and a folder at `/news` is `/news/feed.xml`. A hidden page, or a page that asks not to be indexed, is left out of the feed.
 
-The page preview, in the editor and on an approval, uses the draft brand and any draft header, footer, banner or menu when those are not live yet. Publishing the page does not publish the brand or those parts. A plugin section that ships a script shows its layout and a note that the widget runs once the page is published. The script does not run in the preview.
+The page preview in the editor uses the draft brand and any draft header, footer, banner or menu when those are not live yet. Publishing the page does not publish the brand or those parts. A plugin section that ships a script shows its layout and a note that the widget runs once the page is published. The script does not run in the preview.
 
 The library also keeps documents (PDF, Word, Excel, PowerPoint, OpenDocument, csv and plain text) and a WOFF2 font you upload. A document is a download. On a button or a web address, **Choose a file** writes the document’s address. Site-wide custom CSS can load an uploaded WOFF2 with `@font-face`. A font file from somewhere else is refused.
 
@@ -26,7 +26,9 @@ the middle and the type's **CSS** and **defaults** on the right. A button makes 
 
 Both are checked on save, and both are kept with each release, so a site rollback puts them back too.
 
-An admin can turn **Liquid Glass** on for a site in **Settings, Publishing** (off by default). When it is on, buttons and cards on the public site are drawn as liquid glass; the theme underneath stays, and visitors with reduced motion, no WebGL or a low-end phone see the ordinary look. In Sections you can turn glass off or tint it for each section type, and a section's own CSS can switch it off with `--sk-glass: off`.
+An admin can turn **Liquid Glass** on for a site in **Settings, Publishing**, on the screen that lists recent releases (off by default). When it is on, buttons and cards on the public site are drawn as liquid glass; the theme underneath stays, and visitors with reduced motion, no WebGL or a low-end phone see the ordinary look. In Sections you can turn glass off or tint it for each section type, and a section's own CSS can switch it off with `--sk-glass: off`.
+
+An admin can turn on visitor search in **Settings, SEO and redirects** (**Let visitors search this site**). The published site then searches in the browser. A page marked noindex, or hidden from site search, stays out of that search.
 
 Donation forms, videos, maps and sign-up forms are embeds from a provider you already use, such as Virtuous, Vimeo or Mailchimp. A generic iframe can frame any https page whose host an admin has allowed under Settings, Security. To take a gift with your own Stripe account, add a Stripe donation section: it is only links to Payment Links you create. See [Take donations with Stripe Payment Links](/guide/stripe-donations). Skewstone does not take the payment itself.
 
