@@ -1,0 +1,1 @@
+- **Mail OAuth redirect URI.** Global, Mail and Settings, Integrations show the Google redirect URI to copy. An optional Workspace domain limits Connect to that domain.

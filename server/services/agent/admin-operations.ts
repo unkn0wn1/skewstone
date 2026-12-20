@@ -401,7 +401,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'get_settings', action: 'manage_settings', read: true, path: '/manage/settings', input: I.getSettings,
     run: (ctx, agent) => safeSettings(ctx, agent),
     summary: 'Read the site settings: name, domain, tracking, SEO, AI and mail setup.',
-    what: 'Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened).',
+    what: 'Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened). Mail includes the Google redirect URI to copy and the optional Workspace domain.',
     use: 'Before changing a setting, or when asked how the site is configured.', not: 'You want a secret value. Secrets are write-only and are never returned.',
     returns: '`name`, `primaryDomain`, `settings`, `secretsSet` (booleans), `mail`, `xaiOauth`.', example: {},
   }),

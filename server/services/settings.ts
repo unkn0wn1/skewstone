@@ -16,14 +16,16 @@ import { useMultisite } from './multisite/state'
 import { currentRelease } from './publish'
 import { primaryHostOf } from './site-host'
 import { xaiOauthStatus } from './xai-oauth'
+import { googleCallbackUrl } from './gmail'
 import { isInstallGmailConnected, siteMailerLabel } from './install-mail'
+import { parseWorkspaceDomain } from './mail-workspace'
 
 export function getSettings(ctx: ServiceCtx): {
   name: string
   primaryDomain: string | null
   settings: SiteSettings
   secretsSet: Record<string, boolean>
-  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null; mailerInUse: string; fromRefused: boolean }
+  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null; mailerInUse: string; fromRefused: boolean; googleRedirectUri: string; googleWorkspaceDomain: string | null; affordances: { copyGoogleRedirectUri: true } }
   xaiOauth: { enabled: boolean; connected: boolean; account: string | null }
   /** Set when search is on and no published page has a Search section. */
   searchNotice?: string
@@ -45,6 +47,9 @@ export function getSettings(ctx: ServiceCtx): {
       from: settings.mail.from ?? settings.mail.googleAccount,
       mailerInUse: siteMailerLabel(ctx, googleConnected),
       fromRefused: settings.mail.fromRefused === true,
+      googleRedirectUri: googleCallbackUrl(),
+      googleWorkspaceDomain: settings.mail.googleWorkspaceDomain,
+      affordances: { copyGoogleRedirectUri: true },
     },
     xaiOauth: xaiOauthStatus(ctx),
     ...(settings.search.enabled && publishedSearchMissing(ctx) ? { searchNotice: 'Site search is on, but no published page has a Search section.' } : {}),
@@ -93,6 +98,9 @@ export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: Settings
         if (!clean.ok) throw new AppError('validation_failed', clean.message, [{ path: 'seo.robotsTxt', message: clean.message }])
         rest.seo = { ...rest.seo, robotsTxt: clean.text }
       }
+    }
+    if (rest.mail && 'googleWorkspaceDomain' in rest.mail) {
+      rest.mail = { ...rest.mail, googleWorkspaceDomain: parseWorkspaceDomain(rest.mail.googleWorkspaceDomain) }
     }
     const settings = mergeSettings(before, rest)
     const nextName = name !== undefined ? name : site.name

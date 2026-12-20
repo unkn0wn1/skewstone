@@ -22,13 +22,17 @@ A site admin stays on that site's Settings screens. People on sites they adminis
 
 Connect Google Workspace in **Global, Mail**. A site with its own mailer, in **Settings, Integrations**, keeps sending as itself. A site with none uses the install mailer. If neither is set, invites are not emailed: the builder shows a one-time link instead.
 
-The install mailer uses this callback URL:
+Each of those screens shows the exact Google redirect URI for that mailer, with a **Copy** button. Add that URI to the Google OAuth client as an authorised redirect. A mismatch is Google's `redirect_uri_mismatch` error.
+
+The install mailer URI is:
 
 `https://<builder>/api/v1/install/mail/google/callback`
 
 A site mailer uses:
 
 `https://<builder>/api/v1/settings/mail/google/callback`
+
+**Workspace domain** is optional on both screens. When it is set, Google's account chooser only offers accounts on that domain (`hd=<domain>`), and Connect refuses an account outside it. Leave it blank to allow any Google account the OAuth client accepts.
 
 When the install mailer sends for a site, the from address is the site's from address if Google accepts it. If Google refuses that address, mail goes from the install default, with reply-to set to the site address. The site's Integrations screen says which mailer is in use.
 

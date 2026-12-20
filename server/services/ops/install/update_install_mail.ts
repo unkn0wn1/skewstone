@@ -12,6 +12,7 @@ export const updateInstallMailInput = z.object({
   reply_to: email.optional().meta({ description: 'Default reply-to. Null clears it.' }),
   google_client_id: z.string().trim().max(200).nullable().optional().meta({ description: 'Google OAuth client id. Null clears it.' }),
   google_client_secret: z.string().trim().min(1).max(4000).optional().meta({ description: 'Google OAuth client secret. Write-only. Leave out to keep the saved secret.' }),
+  google_workspace_domain: z.string().trim().toLowerCase().max(253).nullable().optional().meta({ description: 'Google Workspace domain. When set, Connect adds hd=<domain> and the callback refuses an account outside it. Null clears it.' }),
   disconnect: z.boolean().optional().meta({ description: 'True to forget the connected Google account.' }),
   reason,
 }).strict()
@@ -32,6 +33,7 @@ export const updateInstallMailOp = defineOperation<UpdateInstallMailInput>()({
       replyTo: input.reply_to,
       googleClientId: input.google_client_id,
       googleClientSecret: input.google_client_secret,
+      googleWorkspaceDomain: input.google_workspace_domain,
       disconnect: input.disconnect,
     })
   },

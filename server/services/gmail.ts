@@ -11,6 +11,7 @@ import { AppError, forbidden } from './errors'
 import { readSettings } from '../../shared/settings'
 import { can } from '../../shared/roles'
 import { actorFor } from './multisite/principal'
+import { assertWorkspaceAccount, parseWorkspaceDomain } from './mail-workspace'
 
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
 export const GMAIL_EMAIL_SCOPE = 'https://www.googleapis.com/auth/userinfo.email'
@@ -54,6 +55,11 @@ export function builderOrigin(): string {
 
 export function googleCallbackUrl(): string {
   return `${builderOrigin()}/api/v1/settings/mail/google/callback`
+}
+
+export function siteWorkspaceDomain(ctx: ServiceCtx): string | null {
+  const raw = readSettings(ctx.db.select().from(sites).where(eq(sites.id, ctx.siteId)).get()?.settings).mail.googleWorkspaceDomain
+  return raw ? parseWorkspaceDomain(raw) : null
 }
 
 function secretKey(): Buffer {
@@ -152,6 +158,8 @@ export function startGoogleConnect(ctx: ServiceCtx, actor: ActingAs): { url: str
   url.searchParams.set('prompt', 'select_account consent')
   url.searchParams.set('include_granted_scopes', 'false')
   url.searchParams.set('state', state)
+  const hosted = siteWorkspaceDomain(ctx)
+  if (hosted) url.searchParams.set('hd', hosted)
   return { url: url.toString() }
 }
 
@@ -199,6 +207,7 @@ export async function finishGoogleConnect(ctx: ServiceCtx, actor: ActingAs | und
   const info = (await infoRes.json()) as { email?: string }
   const email = info.email?.trim().toLowerCase()
   if (!email) throw new AppError('validation_failed', "We couldn't read the Google account email.")
+  assertWorkspaceAccount(email, siteWorkspaceDomain(ctx), 'Settings, Integrations')
 
   const expiry = new Date(ctx.now().getTime() + Math.max(60, tokenBody.expires_in ?? 3600) * 1000).toISOString()
   const tokens: GmailTokens = { refreshToken: tokenBody.refresh_token, accessToken: tokenBody.access_token, expiry, email }

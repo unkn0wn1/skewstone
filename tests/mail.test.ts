@@ -97,6 +97,30 @@ describe('Google Workspace mail transport', () => {
     expect(parsed.searchParams.get('prompt')).toBe('select_account consent')
     expect(parsed.searchParams.get('scope')).toContain('gmail.send')
     expect(parsed.searchParams.get('scope')).toContain('userinfo.email')
+    expect(parsed.searchParams.get('hd')).toBeNull()
+    expect(getSettings(s.ctx).mail).toMatchObject({
+      googleRedirectUri: `${ORIGIN}/api/v1/settings/mail/google/callback`,
+      googleWorkspaceDomain: null,
+      affordances: { copyGoogleRedirectUri: true },
+    })
+  })
+
+  it('adds hd when a Workspace domain is set, and refuses an account outside it', async () => {
+    const s = ready(setup())
+    updateSettings(s.ctx, s.admin, { mail: { googleWorkspaceDomain: '@Example.ORG' } })
+    expect(getSettings(s.ctx).mail.googleWorkspaceDomain).toBe('example.org')
+    expect(() => updateSettings(s.ctx, s.admin, { mail: { googleWorkspaceDomain: 'not a domain' } })).toThrow(/Workspace domain/)
+    const { url } = startGoogleConnect(s.ctx, s.admin)
+    expect(new URL(url).searchParams.get('hd')).toBe('example.org')
+    const state = new URL(url).searchParams.get('state')!
+    setMailHttp(
+      jsonHttp({
+        'https://oauth2.googleapis.com/token': { body: { access_token: 'at', refresh_token: 'rt', expires_in: 3600 } },
+        'https://www.googleapis.com/oauth2/v2/userinfo': { body: { email: 'noreply@other.org' } },
+      }),
+    )
+    await expect(finishGoogleConnect(s.ctx, s.admin, { code: 'auth-code', state })).rejects.toThrow(/not in example.org/)
+    expect(getSettings(s.ctx).mail.googleConnected).toBe(false)
   })
 
   it('stores encrypted tokens on callback and uses them to send, refreshing when they expire', async () => {

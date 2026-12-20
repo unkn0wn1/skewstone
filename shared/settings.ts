@@ -207,13 +207,15 @@ export const siteSettingsSchema = z
       .object({
         from: z.string().trim().toLowerCase().max(254).nullable().default(null),
         googleClientId: z.string().trim().max(200).nullable().default(null),
+        /** Optional Google Workspace hosted domain. Empty means any Google account. */
+        googleWorkspaceDomain: z.string().trim().toLowerCase().max(253).nullable().default(null),
         /** Set only by the Google OAuth callback, not by PATCH. */
         googleAccount: z.string().trim().toLowerCase().max(254).nullable().default(null),
         /** Set when the install mailer refused this site's from address and sent from the install default. */
         fromRefused: z.boolean().optional(),
       })
       .strict()
-      .default({ from: null, googleClientId: null, googleAccount: null }),
+      .default({ from: null, googleClientId: null, googleWorkspaceDomain: null, googleAccount: null }),
   })
   .strict()
 
@@ -279,6 +281,7 @@ export const settingsPatchObject = z
           .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Use a full email address, like noreply@example.org.')
           .nullable(),
         googleClientId: z.string().trim().max(200).nullable(),
+        googleWorkspaceDomain: z.string().trim().toLowerCase().max(253).nullable().meta({ description: 'Optional Google Workspace domain. When set, Connect adds hd=<domain> and the callback refuses an account outside it. Null clears it.' }),
       })
       .partial()
       .strict()

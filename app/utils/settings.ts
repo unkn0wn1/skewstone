@@ -5,7 +5,7 @@ export interface SettingsPayload {
   primaryDomain: string | null
   settings: SiteSettings
   secretsSet: Record<string, boolean>
-  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null; mailerInUse?: string; fromRefused?: boolean }
+  mail: { transport: 'gmail' | 'outbox' | 'none'; googleConnected: boolean; googleAccount: string | null; from: string | null; mailerInUse?: string; fromRefused?: boolean; googleRedirectUri?: string; googleWorkspaceDomain?: string | null; affordances?: { copyGoogleRedirectUri?: boolean } }
   xaiOauth: { enabled: boolean; connected: boolean; account: string | null }
   /** Present on PATCH only. True when this save queued a rebuild of the live site. */
   rebuilding?: boolean

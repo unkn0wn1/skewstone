@@ -91,7 +91,7 @@ flowchart TD
 | --- | --- | --- |
 | General | Site name, primary domain, title pattern, site time zone, favicon override | Admin |
 | Who can publish | The publishing rule: anyone who can edit a thing can publish it, the assistant and agents too | Admin |
-| Integrations | Cloudflare zone and token; email (Google Workspace). The mail section names the mailer in use: this site, or the install mailer | Admin or operator |
+| Integrations | Cloudflare zone and token; email (Google Workspace). The mail section names the mailer in use: this site, or the install mailer. It shows the Google redirect URI to copy, and an optional Workspace domain | Admin or operator |
 | AI | Provider, model and key, caps, and a test call | Admin |
 | AI personality | How the built-in assistant talks to you. Outside agents do not read it | Admin |
 | Site voice | How published words should sound: spelling, terms, and words to avoid. Every agent reads it | Admin |
