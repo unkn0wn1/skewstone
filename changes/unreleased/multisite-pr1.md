@@ -1,1 +1,0 @@
-- **Sign-in lives in the install.** Passwords, sessions, two-factor, invites and password resets are read from the install database on every site, including the first. A restart no longer drops a session that was only there, and a password changed there stays changed.

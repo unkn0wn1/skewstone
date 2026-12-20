@@ -1,1 +1,0 @@
-- **Republish one site, or every site, from the command line.** `scripts/republish.ts` takes a site slug or id, or `--all`, and re-renders that site's live pages from `sites/<id>/`. Drafts stay as they are. Run it with the builder stopped.

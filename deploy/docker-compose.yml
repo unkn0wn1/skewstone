@@ -19,7 +19,7 @@ services:
 
   builder:
     # Pin matches package.json at release time. changelog:release rewrites the default.
-    image: ${SITEBUILDER_IMAGE:-ghcr.io/unkn0wn1/skewstone:0.3.1}
+    image: ${SITEBUILDER_IMAGE:-ghcr.io/unkn0wn1/skewstone:0.4.0}
     pull_policy: missing
     depends_on:
       prepare:

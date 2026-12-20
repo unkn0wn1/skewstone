@@ -1,1 +1,0 @@
-- **Site-part preview.** Opening the menu or footer editor on a page with a full-height photo hero no longer stretches that photo down the canvas. The preview pins viewport units to the device screen, so the frame can stay as tall as the page.

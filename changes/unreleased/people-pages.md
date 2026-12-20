@@ -1,1 +1,0 @@
-- **A page per person in Global.** `/global/people` lists each person once, with a site count. Add a person opens the invite form. Open a person for memberships, the operator flag, two-factor, deactivate, tokens and recent activity. The Sites table shows membership status, not the role. `get_person` reads one person with the same site cut as `list_people`.

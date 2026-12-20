@@ -1,1 +1,0 @@
-- **Sign-in lives only in the install database.** A site file no longer stores passwords, two-factor, last sign-in, sessions or invite links. Rolling this version back means restoring the backup taken just before that change.
