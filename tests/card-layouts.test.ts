@@ -233,6 +233,19 @@ describe('card layouts', () => {
     expect(slice(def.html)).toContain('eyebrow card-label')
   })
 
+  it('gives showcase bare cards room inside the hover tile without shifting the text', async () => {
+    const rows = await renderPageHtml({
+      ...SECTION_RENDER,
+      doc: cardDoc({ layout: 'rows', cards: baseCards }),
+      site: { ...site, brand: { ...defaultBrandDoc(), theme: 'showcase' } },
+    })
+    const style = styleOf(rows.html)
+    expect(style).toContain('.card.sk-bare{padding-inline:.75rem;margin-inline:-.75rem;transition:transform .3s,box-shadow .3s,background-color .3s}')
+    expect(style).toContain('.card.sk-bare:hover{background:var(--surface);border-radius:var(--radius-card)}')
+    expect(style).toContain('@media (prefers-reduced-motion:reduce){.card:hover{transform:none}.card:hover img{transform:none}}')
+    expect(style).toContain('.card:hover{transform:translateY(-4px);box-shadow:var(--shadow-raised)}')
+  })
+
   it('matches a golden for every layout', async () => {
     expect(CARD_LAYOUT_CASES.map((entry) => entry.name)).toEqual([
       'cards-2', 'cards-3', 'cards-4', 'cards-plain', 'cards-plain-2', 'cards-plain-4',
