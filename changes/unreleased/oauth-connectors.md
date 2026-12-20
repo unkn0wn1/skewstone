@@ -1,1 +1,0 @@
-- **Connect an AI app with OAuth.** ChatGPT, claude.ai and Grok can send a person through this builder to allow a connection. The connection lasts 30 days, follows the sites that person can open, and can be read only or read and edit.

@@ -1,1 +1,0 @@
-- **Site search.** Visitors can search a published site in the browser. The index is written at publish, pages marked noindex or hidden from site search stay out of it, and turning search on does not create a page.

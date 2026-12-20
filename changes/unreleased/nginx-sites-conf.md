@@ -1,1 +1,0 @@
-- **Public nginx loads every site.** The shipped template includes the generated edge files, so a second site's hostname is served on a Docker install. The bundled Caddyfile still lists only the first site, the builder and the preview host; a later hostname needs a Caddyfile edit, Cloudflare, or a wildcard certificate.

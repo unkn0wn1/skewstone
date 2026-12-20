@@ -1,1 +1,0 @@
-- **The first site moves into `sites/<id>/` on start.** Its database, media and live release are copied, checked, and then served from there. The old files stay, `sitebuilder.db.moved` names the new database, and the public nginx config follows the new tree. A failed copy leaves the old files serving.

@@ -104,7 +104,7 @@ else
 fi
 [ "$UP" = 1 ] || exit 0
 
-# Image tags match package.json (0.3.1), not the git tag (v0.3.1).
+# Image tags match package.json (0.4.0), not the git tag (v0.4.0).
 if [ -z "${SITEBUILDER_IMAGE:-}" ]; then
   VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
   if [ "$BUILD" = 1 ]; then

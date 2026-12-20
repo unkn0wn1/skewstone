@@ -1,1 +1,0 @@
-- **Published links keep the live title.** Publishing a page that links to another page uses that page's published title. A draft rename no longer gets written into the live site.

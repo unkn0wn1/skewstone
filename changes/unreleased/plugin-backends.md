@@ -1,1 +1,0 @@
-- **Plugin backend contracts.** A plugin can declare the backend a block calls, and the site sets an https address or a path on its own domain. The address is confirmed like any other external address, and the page allows that host only where the block is used.

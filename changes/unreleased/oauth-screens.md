@@ -1,1 +1,0 @@
-- **See connected AI apps.** Settings › Agents shows the address to paste into an app, a switch for this site, and each connected app. Your account can disconnect your own.

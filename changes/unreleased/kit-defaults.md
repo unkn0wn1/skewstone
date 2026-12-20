@@ -1,1 +1,0 @@
-- **Quieter kit defaults.** A new site's title is plain type, the menu button has no filled circle, and a cover hero darkens only the band behind the words.

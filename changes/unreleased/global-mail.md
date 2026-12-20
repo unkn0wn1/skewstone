@@ -1,1 +1,0 @@
-- **Install mailer.** An operator can set up mail for the whole install in Global, Mail. A site with no mailer of its own sends through that one, and the site's Integrations screen says which mailer is in use.

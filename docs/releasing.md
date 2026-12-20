@@ -28,8 +28,7 @@ The docs site does not render the changelog. Fragments stay in the repository, a
    Open a PR and merge it when CI is green. When the minor version changes, widen the `sitebuilder` range of every
    official plugin to include it and bump each plugin's `version`: the core refuses a plugin whose range leaves it
    out, and the demo's golden build stops on one. Unit tests require every official plugin to accept the
-   version in `package.json`, and while that version is still behind 0.4.0 they must also accept 0.4.0, so
-   that widen has to land before the bump.
+   version in `package.json`. When the minor version changes, widen each official plugin range before the bump.
 2. Tag the merge commit on `main` with an annotated tag and push it:
    `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
    Pushing the tag runs [`.github/workflows/publish-image.yml`](../.github/workflows/publish-image.yml). It builds

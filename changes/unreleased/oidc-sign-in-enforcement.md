@@ -1,1 +1,0 @@
-- **Company sign-in.** An operator can require company sign-in for an email domain, allow a provider to create a site-less account, and let an invited person accept by signing in with the provider. Operators keep a password.

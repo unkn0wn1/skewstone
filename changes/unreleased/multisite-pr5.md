@@ -1,1 +1,0 @@
-- **A new install starts as a normal site.** Seed and quickstart create the first site under `sites/<id>/` and do not write `sitebuilder.db`. An older data directory still moves on the next start, and the old files are removed only after a second start has checked the new copy.
