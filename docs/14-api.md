@@ -37,7 +37,7 @@ One shape for every error, written so the GUI can show `message` to a person as 
 | 410 | `gone` | The short agent address cannot choose one site. The message names `/agent/s/<slug>/mcp` |
 | 409 | `conflict` | Someone else changed the same thing since `baseRevision` (body includes `current` and `conflicts`) |
 | 409 | `invalid_state` | For example publishing while a publish is already in flight |
-| 429 | `rate_limited` | Too many attempts (sign-in, the two-factor code, AI messages). An agent token also sends `retryAfterSeconds`: seconds until the oldest counted call leaves the window (a minute, an hour or a day), rounded up, at least 1. The message names the same number |
+| 429 | `rate_limited` | Too many attempts (sign-in, the two-factor code, AI messages). An agent token also sends `retryAfterSeconds`: seconds until the oldest counted call leaves the window (a minute for reads and edits), rounded up, at least 1. The message names the same number. A publish is not refused for ordinary volume; the only publish 429 is the server ceiling of 300 an hour |
 | 500 | `internal` | Something broke. A reference id is included and logged |
 
 ## Endpoints (v1)

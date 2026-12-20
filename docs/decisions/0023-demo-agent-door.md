@@ -25,7 +25,7 @@ hostnames would hand an unauthenticated internet a way to mint work against the 
 - **D3: tokens die with the sandbox.** Reset, the two-hour idle sweep, or eviction deletes the sandbox database and
   with it every token. Demo tokens also expire after 24 hours at most.
 - **D4: caps.** At most 3 active tokens per sandbox. Limits are the tighter of what was asked and 60 reads/min,
-  20 writes/min, 10 publishes/hour, 20/day. The door as a whole takes 600 calls/min. Failed sign-ins are limited per
+  20 writes/min, 10 publishes/hour, 20/day. From [ADR 0054](0054-publish-queue-and-volume-alerts.md) the publish numbers are an alert threshold and a stored unused daily field, not a refusal. The door as a whole takes 600 calls/min. Failed sign-ins are limited per
   address as on a normal install. The upload quota of the demo still applies to agent imports.
 - **D5: still off.** Webhooks (outbound requests), AI keys, mail, users and backups stay locked on the demo.
 - **D6: making tokens.** A demo visitor makes tokens in Settings, Agents, as on a normal install. The page says the

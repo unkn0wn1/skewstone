@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -67,6 +67,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools
 | `build_page_brief` | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | `list_notifications` | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | `publish_change` | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
+| `publish_changes` | content | decide | `POST /agent/v1/changes/publish` | Publish several open changes together as one rebuild. |
 | `publish_page` | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | `publish_site_part` | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | `get_page_version` | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
@@ -99,7 +100,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools
 | `list_soul_proposals` | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | `approve_soul_proposal` | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
 | `reject_soul_proposal` | site_admin | manage | `POST /agent/v1/soul/proposals/reject` | Reject a leftover AI personality proposal. |
-| `set_agent_alerts` | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
+| `set_agent_alerts` | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused, publish volume) are sent. |
 | `send_test_email` | site_admin | manage | `POST /agent/v1/manage/mail/test` | Send a test email through the site's mail setup. |
 | `test_ai_connection` | site_admin | manage | `POST /agent/v1/manage/ai/test` | Check that the AI provider settings work. |
 | `start_google_mail_connect` | site_admin | manage | `POST /agent/v1/manage/mail/google/start` | Start connecting Google Workspace for mail. Returns a sign-in link for a person to open. |

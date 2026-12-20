@@ -4,7 +4,7 @@ title: API
 
 # Agent API
 
-Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** operations. The count is produced by the generator.
+Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** operations. The count is produced by the generator.
 
 | Method | Path | Summary |
 | --- | --- | --- |
@@ -67,6 +67,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** o
 | `POST` | `/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | `GET` | `/notifications` | List in-app notifications for the person this token acts as. |
 | `POST` | `/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
+| `POST` | `/changes/publish` | Publish several open changes together as one rebuild. |
 | `POST` | `/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | `POST` | `/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | `GET` | `/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
@@ -99,7 +100,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** o
 | `GET` | `/soul/proposals` | List leftover AI personality proposals. |
 | `POST` | `/soul/proposals/approve` | Approve a leftover AI personality proposal. |
 | `POST` | `/soul/proposals/reject` | Reject a leftover AI personality proposal. |
-| `POST` | `/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
+| `POST` | `/manage/agent-alerts` | Set where agent alerts (published, blocked, paused, publish volume) are sent. |
 | `POST` | `/manage/mail/test` | Send a test email through the site's mail setup. |
 | `POST` | `/manage/ai/test` | Check that the AI provider settings work. |
 | `POST` | `/manage/mail/google/start` | Start connecting Google Workspace for mail. Returns a sign-in link for a person to open. |

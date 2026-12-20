@@ -101,6 +101,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`build_page_brief`](#build_page_brief) | content | draft | `POST /agent/v1/page-briefs/{brief_id}/build` | Build a draft page from a page brief. |
 | [`list_notifications`](#list_notifications) | content | read | `GET /agent/v1/notifications` | List in-app notifications for the person this token acts as. |
 | [`publish_change`](#publish_change) | content | decide | `POST /agent/v1/changes/{change_id}/publish` | Make a change live NOW, as the person you act for. |
+| [`publish_changes`](#publish_changes) | content | decide | `POST /agent/v1/changes/publish` | Publish several open changes together as one rebuild. |
 | [`publish_page`](#publish_page) | content | decide | `POST /agent/v1/pages/{page_id}/publish` | Publish one page now. Undo restores the previous live version. |
 | [`publish_site_part`](#publish_site_part) | content | decide | `POST /agent/v1/site-parts/{site_part_id}/publish` | Publish one site part now. Undo restores the previous live version. |
 | [`get_page_version`](#get_page_version) | content | read | `GET /agent/v1/pages/{page_id}/versions/{version_id}` | Read one sealed page version. |
@@ -133,7 +134,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_soul_proposals`](#list_soul_proposals) | site_admin | read | `GET /agent/v1/soul/proposals` | List leftover AI personality proposals. |
 | [`approve_soul_proposal`](#approve_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/approve` | Approve a leftover AI personality proposal. |
 | [`reject_soul_proposal`](#reject_soul_proposal) | site_admin | manage | `POST /agent/v1/soul/proposals/reject` | Reject a leftover AI personality proposal. |
-| [`set_agent_alerts`](#set_agent_alerts) | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused) are sent. |
+| [`set_agent_alerts`](#set_agent_alerts) | site_admin | manage | `POST /agent/v1/manage/agent-alerts` | Set where agent alerts (published, blocked, paused, publish volume) are sent. |
 | [`send_test_email`](#send_test_email) | site_admin | manage | `POST /agent/v1/manage/mail/test` | Send a test email through the site's mail setup. |
 | [`test_ai_connection`](#test_ai_connection) | site_admin | manage | `POST /agent/v1/manage/ai/test` | Check that the AI provider settings work. |
 | [`start_google_mail_connect`](#start_google_mail_connect) | site_admin | manage | `POST /agent/v1/manage/mail/google/start` | Start connecting Google Workspace for mail. Returns a sign-in link for a person to open. |
@@ -819,7 +820,7 @@ Not when: You have not made a change yet.
 First: A change id from an edit tool or list_changes.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).
+Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). While a publish is in flight or done, `change.publish_status` is `queued`, `publishing` or `live`, with `change.publish_message`, `change.job_id` and `change.check`.
 Example: {"change_id":"chg_01K"}
 ```
 
@@ -1897,9 +1898,37 @@ Not when: The person has not seen or agreed to the change and it is big or unusu
 First: preview_change and read `if_you_publish`.
 Effect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via "token"), and the owner is emailed. Check with get_change that status is "published". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
 Who: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.
-Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published` (true = going live).
-Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.
+Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published`, `result.status` (`queued`, `publishing` or `live`), `result.job_id`, `result.message`, `result.check` (call get_change).
+Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
 Example: {"change_id":"chg_01K"}
+```
+
+## publish_changes
+
+**Publish several open changes together as one rebuild.**
+
+Group: content. Kind: decide. REST: `POST /agent/v1/changes/publish`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `change_ids` | array | yes | Open change ids to publish together. |
+| `note` | string (max 500 chars) | no | A short note for the record. |
+| `reason` | string (max 500 chars) | no | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Publish several open changes together as one rebuild. Publishes every listed change. Checks still run per change, and a failing check refuses that change before anything is queued. The publishes wait on the site queue and go live as one rebuild. The reply says queued, publishing or live.
+Use when: The person asked to put several changes live. A redesign is split across several changes.
+Not when: There is one change: publish_change. A change is already live: undo_change.
+First: Each change_id is open, and preview_change says it can go live.
+Effect: LIVE. The public site changes when the merged publish finishes. Check with get_change. Undo each change with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
+Who: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.
+Returns: `published`, `status` (`queued`, `publishing` or `live`), `job_id`, `message`, `check`, `change_ids`, and `estimate_seconds` when queued.
+Errors: rule_denied: A rule refuses one of the changes. Nothing in the batch is published. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
+Example: {"change_ids":["chg_01K"],"reason":"The owner asked to put the redesign live."}
 ```
 
 ## publish_page
@@ -1926,7 +1955,7 @@ Not when: You staged the edit in an open change: publish_change sends that chang
 First: The page exists and the person asked for it to go live.
 Effect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.
 Who: Draft tokens. Rule action: "edit_sections".
-Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
+Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.
 Example: {"page_id":"pg_01K","reason":"The owner asked to publish the events page."}
 ```
 
@@ -1953,7 +1982,7 @@ Not when: You staged the edit in an open change: publish_change sends that chang
 First: The site part exists and the person asked for it to go live.
 Effect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.
 Who: Draft tokens. Rule action: "edit_menu".
-Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.
+Returns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.
 Example: {"site_part_id":"sp_01K","reason":"The owner asked to publish the new banner."}
 ```
 
@@ -2722,7 +2751,7 @@ Example: {"proposal_id":"sp_01K","note":"Not our voice.","reason":"The owner ask
 
 ## set_agent_alerts
 
-**Set where agent alerts (published, blocked, paused) are sent.**
+**Set where agent alerts (published, blocked, paused, publish volume) are sent.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agent-alerts`.
 
@@ -2731,15 +2760,15 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/agent-alerts`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `url` | any | yes | The https address that receives alerts, or null to turn alerts off. |
-| `events` | array | yes | Which alerts to send: published, blocked, token_paused. |
+| `events` | array | yes | Which alerts to send: published, blocked, token_paused, publish_volume. |
 | `secret` | any | no | Signing secret (write-only). A string sets it, null removes it, leave out to keep it. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Set where agent alerts (published, blocked, paused) are sent. Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.
-Use when: The person asked to be alerted when agents publish, are blocked or are paused.
+Set where agent alerts (published, blocked, paused, publish volume) are sent. Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.
+Use when: The person asked to be alerted when agents publish, are blocked, are paused, or publish more than the hourly threshold.
 Not when: You want to pause agents (set_agents_paused).
 Effect: LIVE. Saved at once. Not enforced, just good practice: prefer that the person types a secret into Settings themselves, because anything you are given passes through this chat.
 Who: Draft tokens. Rule action: "manage_settings".
@@ -3255,7 +3284,7 @@ Use when: The person confirmed the brand draft should go live.
 Not when: There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.
 Effect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.
 Who: Draft tokens. Rule action: "manage_brand".
-Returns: `publishId`, `summary`, `warnings`.
+Returns: `publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.
 Example: {"reason":"The owner approved the new colours."}
 ```
 
@@ -3383,7 +3412,7 @@ Use when: The person confirmed the page type draft should go live.
 Not when: There is no draft.
 Effect: LIVE. The page type changes at once.
 Who: Draft tokens. Rule action: "manage_brand".
-Returns: `publishId`, `summary`, `warnings`.
+Returns: `publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.
 Example: {"key":"campaign","reason":"The owner approved the new rules."}
 ```
 
@@ -4101,7 +4130,7 @@ Not when: There is a draft to publish. publish_change, publish_page and publish_
 Effect: LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.
 Who: Draft tokens. Rule action: "rollback_site".
 Returns: `rebuilding` (true when this call queued the job).
-Errors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: Too many publishes. Wait the seconds it says.
+Errors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
 Example: {"reason":"A server release changed how pages render."}
 ```
 

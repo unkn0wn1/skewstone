@@ -10,6 +10,8 @@ Because nothing stops a publish except access, responsibility sits with the pers
 
 Publishing writes static HTML into a new release and points the live site at that release. The previous release stays, so an admin can roll back.
 
+If a publish is already running, the next one waits and the screen says it is queued. When that wait ends, the waiting publishes go live as one rebuild. The screen then says Live. An agent token is not refused for publishing several times in an hour. If one token publishes more than its hourly threshold, admins get one alert, with Revoke.
+
 An admin can also rebuild the live site from **Settings, Releases**. **Settings, Who can publish** explains that anyone who can edit can publish. The first start after an upgrade queues that rebuild for every site that already has a live release. It re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Roll back undoes it. When the upgrade rebuild has finished, the releases list shows a new Live release and Recent activity shows `site.rebuilt`.
 
 nginx serves the live release. Caddy or Cloudflare can sit in front for HTTPS. When Cloudflare is in front, publish purges by cache tag. There is no second cache between Cloudflare and nginx.
