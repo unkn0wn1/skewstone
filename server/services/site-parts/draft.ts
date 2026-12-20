@@ -2,7 +2,7 @@
 import { newId } from '../../../shared/ids'
 import { sameDraft } from '../../../shared/clone'
 import type { FieldIssue } from '../../../shared/issues'
-import { defaultSitePartDoc, migrateSitePartDoc, sitePartLinks, validateSitePartDoc, type SitePartDoc, type SitePartKind } from '../../../shared/site-parts'
+import { defaultSitePartDoc, migrateSitePartDoc, sitePartLinks, validateSitePartDoc, type FooterDoc, type HeaderDoc, type SitePartDoc, type SitePartKind } from '../../../shared/site-parts'
 import { restingState, type WorkflowState } from '../../../shared/workflow'
 import {
   findSitePart,
@@ -10,6 +10,7 @@ import {
   latestUndoableDraftOp,
   markDraftOpUndone,
   otherActorDraftOp,
+  listMenuKeys,
   pagesForLinks,
   pendingReviewId,
   updateSitePart,
@@ -45,7 +46,18 @@ export function sitePartChecks(ctx: ServiceCtx, kind: SitePartKind, doc: SitePar
     else if (!page.live) warnings.push({ path: link.path, message: `"${link.label}" links to a page that isn't live yet.` })
   }
   if (kind === 'menu' && (doc as { items: unknown[] }).items.length === 0) warnings.push({ path: 'items', message: 'This menu is empty.' })
+  warnMissingMenus(ctx, kind, doc, warnings)
   return { blocking, warnings }
+}
+
+/** New menu references only. menuKey, linksMenuKey and legalMenuKey keep their old silence. */
+function warnMissingMenus(ctx: ServiceCtx, kind: SitePartKind, doc: SitePartDoc, warnings: FieldIssue[]) {
+  const keys = new Set(listMenuKeys(ctx.db, ctx.siteId))
+  const missing = (key: string | null | undefined, path: string) => {
+    if (key && !keys.has(key)) warnings.push({ path, message: `There is no menu called "${key}".` })
+  }
+  if (kind === 'header') missing((doc as HeaderDoc).utilityMenuKey, 'utilityMenuKey')
+  if (kind === 'footer') (doc as FooterDoc).extraMenus?.forEach((row, i) => missing(row.key, `extraMenus.${i}.key`))
 }
 
 type DraftResult = { revision: number; doc: SitePartDoc; warnings: FieldIssue[]; reviewWithdrawn: boolean }

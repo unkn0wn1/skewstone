@@ -14,6 +14,15 @@ import { publishPage, publishSitePart } from '../server/services/publish-now'
 
 const REASON = 'Testing the agent gateway'
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
+async function messageOf(fn: () => unknown): Promise<string> {
+  try {
+    fn()
+    return ''
+  } catch (error) {
+    if (error instanceof AppError) return error.message
+    throw error
+  }
+}
 const draftDoc = (w: World, id = w.pageId) => readDoc(w.ctx, requirePage(w.ctx, id).draftVersionId!)
 const blockOf = (w: World, type: string) => draftDoc(w).blocks.find((b) => b.type === type)!
 
@@ -286,6 +295,25 @@ describe('sections, details, pages, menus and banner', () => {
     const w = await world([{ label: 'No new pages', actions: ['create_page'], result: 'deny' }])
     expect(await code(() => call(w, 'create_page', { title: 'X', page_type: 'standard', reason: REASON }))).toBe('rule_denied')
     expect(await code(() => call(w, 'get_page', { path: '/x' }))).toBe('not_found')
+  })
+
+  it('adds a highlighted item and a dropdown with no link, and refuses a leaf with no link', async () => {
+    const w = await world()
+    const dropdown = call(w, 'add_menu_item', {
+      label: 'About us',
+      children: [{ label: 'Team', url: '/team' }],
+      reason: REASON,
+    })
+    const about = dropdown.result.menu_now.find((item: { label: string }) => item.label === 'About us')
+    expect(about).toMatchObject({ target: null, children: [{ label: 'Team' }] })
+    expect(about.highlight).toBeUndefined()
+    const highlighted = call(w, 'add_menu_item', { label: 'Give', url: '/give', highlight: true, change_id: dropdown.change.id, reason: REASON })
+    expect(highlighted.result.menu_now.find((item: { label: string }) => item.label === 'Give')).toMatchObject({ highlight: true })
+    expect(await messageOf(() => call(w, 'add_menu_item', { label: 'Nowhere', reason: REASON }))).toMatch(/Add a link, or give this item sub-items/)
+    const parentId = about.item_id as string
+    expect(await code(() => call(w, 'add_menu_item', { label: 'Loose', parent_item_id: parentId, reason: REASON }))).toBe('validation_failed')
+    expect(await messageOf(() => call(w, 'remove_menu_item', { item_id: about.children[0].item_id, reason: REASON }))).toMatch(/Add a link, or give this item sub-items/)
+    expect(call(w, 'get_site_part', { kind: 'menu' }).document.items.some((item: { label: string }) => item.label === 'About us')).toBe(true)
   })
 
   it('adds, renames and removes menu items, and sets the banner', async () => {

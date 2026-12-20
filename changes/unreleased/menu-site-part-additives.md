@@ -1,0 +1,1 @@
+- **Menu, header and footer fields for later chrome plugins.** A top-level menu item can be a dropdown with no link, or highlighted as a call to action. The header can name a utility menu and a plugin. The footer can name up to four extra link columns and a plugin. Existing site parts stay valid and render the same until those fields are used.

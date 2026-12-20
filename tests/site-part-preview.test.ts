@@ -119,6 +119,28 @@ describe('menus: one picker on the header, and a real preview', () => {
     expect(headerMenu.html).not.toContain('ft-links')
   })
 
+  it('does not call a utility menu or an extra footer column unused', async () => {
+    const { s, header, spare } = await liveSite()
+    const footer = createSitePart(s.ctx, 'footer', 'footer', 'Footer', s.admin, { live: true })
+    const headerDoc: HeaderDoc = { ...(defaultSitePartDoc('header') as HeaderDoc), menuKey: 'main', utilityMenuKey: 'spare' }
+    const utility = await renderSitePartPreview(s.ctx, {
+      parts: [
+        { partId: header, doc: headerDoc },
+        { partId: spare, doc: menu('Helpline') },
+      ],
+    })
+    expect(utility.menuUse).toBe('utility')
+    expect(utility.html).not.toContain('href="undefined"')
+    const footerDoc: FooterDoc = { ...(defaultSitePartDoc('footer') as FooterDoc), extraMenus: [{ key: 'spare', title: 'More' }] }
+    const extra = await renderSitePartPreview(s.ctx, {
+      parts: [
+        { partId: footer, doc: footerDoc },
+        { partId: spare, doc: menu('Visit') },
+      ],
+    })
+    expect(extra.menuUse).toBe('footer-extra')
+  })
+
   it('draws the menu the header picks, in the look the header picks', async () => {
     const { s, header, spare } = await liveSite()
     const { html } = await renderSitePartPreview(s.ctx, {

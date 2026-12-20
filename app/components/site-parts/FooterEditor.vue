@@ -56,6 +56,39 @@ function setSocial(index: number, update: { network?: (typeof SOCIAL_NETWORKS)[n
 function removeSocial(index: number) {
   patch({ social: props.modelValue.social.filter((_, i) => i !== index) })
 }
+
+const menuParts = computed(() => props.menus.filter((m) => m.kind === 'menu'))
+const extraRows = computed(() => props.modelValue.extraMenus ?? [])
+
+function addExtra() {
+  if (extraRows.value.length >= 4) return
+  const key = menuParts.value[0]?.key
+  if (!key) return
+  patch({ extraMenus: [...extraRows.value, { key }] })
+}
+
+function setExtra(index: number, update: { key?: string; title?: string }) {
+  const rows = cloneDraft(extraRows.value)
+  const row = rows[index]
+  if (!row) return
+  if (update.key) row.key = update.key
+  if (update.title !== undefined) {
+    const title = update.title.trim()
+    if (title) row.title = title
+    else delete row.title
+  }
+  patch({ extraMenus: rows })
+}
+
+function removeExtra(index: number) {
+  const rows = extraRows.value.filter((_, i) => i !== index)
+  if (rows.length) {
+    patch({ extraMenus: rows })
+    return
+  }
+  const { extraMenus: _gone, ...rest } = props.modelValue
+  emit('update:modelValue', rest)
+}
 </script>
 
 <template>
@@ -88,6 +121,24 @@ function removeSocial(index: number) {
       </div>
       <FwbSelect v-if="canDesign !== false" :model-value="modelValue.linksMenuKey ?? NONE" :options="menuOptions" label="Links menu" @update:model-value="patch({ linksMenuKey: !String($event) || String($event) === NONE ? null : String($event) })" />
       <FwbInput :model-value="modelValue.legalText ?? ''" label="Small print (bottom right)" @update:model-value="patch({ legalText: String($event).trim() || null })" />
+    </UiSection>
+
+    <UiSection v-if="canDesign !== false" title="Extra link columns" description="Up to four more menus, each with an optional column title." icon="list">
+      <div v-for="(row, index) in extraRows" :key="`${row.key}-${index}`" class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+        <div class="flex items-center justify-between gap-2">
+          <p class="m-0 text-sm font-medium text-gray-900 dark:text-white">Column {{ index + 1 }}</p>
+          <button type="button" class="grid size-7 place-items-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" :aria-label="`Remove column ${index + 1}`" @click="removeExtra(index)">
+            <UiIcon name="trash" :size="15" />
+          </button>
+        </div>
+        <FwbSelect :model-value="row.key" :options="menuParts.map((m) => ({ name: m.label, value: m.key }))" :label="`Menu for column ${index + 1}`" @update:model-value="setExtra(index, { key: String($event) })" />
+        <FwbInput :model-value="row.title ?? ''" :label="`Column ${index + 1} title (optional)`" @update:model-value="setExtra(index, { title: String($event) })" />
+      </div>
+      <FwbButton size="sm" color="light" :disabled="extraRows.length >= 4 || !menuParts.length" @click="addExtra">
+        <span class="inline-flex items-center gap-1.5"><UiIcon name="plus" :size="14" /> Add a column</span>
+      </FwbButton>
+      <p v-if="!menuParts.length" class="m-0 text-xs text-gray-500 dark:text-gray-400">Add a menu before you can use it as a column.</p>
+      <p v-else-if="extraRows.length >= 4" class="m-0 text-xs text-gray-500 dark:text-gray-400">Four columns is the limit.</p>
     </UiSection>
 
     <UiSection title="About and contact">

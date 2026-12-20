@@ -93,6 +93,8 @@ const MENU_USE: Record<string, string> = {
   header: 'Shown in the header',
   footer: 'Shown in the footer links',
   legal: 'Shown as the footer’s legal links',
+  utility: 'Shown as the header’s utility menu',
+  'footer-extra': 'Shown in an extra footer column',
   unused: 'Not used yet. The preview shows it in the header so you can see it.',
 }
 

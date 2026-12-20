@@ -40,10 +40,21 @@ function removeItem(index: number) {
   emitDoc(props.modelValue.items.filter((_, i) => i !== index))
 }
 
+const linkHint = ref<Record<string, string>>({})
+
 function removeChild(index: number, childIndex: number) {
   const items = cloneDraft(props.modelValue.items)
   const item = items[index]
   if (!item) return
+  if (item.children.length === 1 && item.target == null) {
+    linkHint.value = { ...linkHint.value, [item.id]: 'Add a link before removing the last sub-item.' }
+    return
+  }
+  if (linkHint.value[item.id]) {
+    const next = { ...linkHint.value }
+    delete next[item.id]
+    linkHint.value = next
+  }
   item.children = item.children.filter((_, i) => i !== childIndex)
   emitDoc(items)
 }
@@ -68,16 +79,25 @@ function moveChild(index: number, childIndex: number, delta: number) {
   emitDoc(items)
 }
 
-function setItem(index: number, patch: { label?: string; target?: LinkTarget }) {
+function setItem(index: number, patch: { label?: string; target?: LinkTarget | null; highlight?: boolean }) {
   const items = cloneDraft(props.modelValue.items)
   const item = items[index]
   if (!item) return
   if (patch.label !== undefined) item.label = patch.label
-  if (patch.target) item.target = patch.target
+  if (patch.target !== undefined) item.target = patch.target
+  if (patch.highlight !== undefined) {
+    if (patch.highlight) item.highlight = true
+    else delete item.highlight
+  }
+  if (item.target != null && linkHint.value[item.id]) {
+    const next = { ...linkHint.value }
+    delete next[item.id]
+    linkHint.value = next
+  }
   emitDoc(items)
 }
 
-function setChild(index: number, childIndex: number, patch: { label?: string; target?: LinkTarget; featured?: boolean; image?: ImageRef | null }) {
+function setChild(index: number, childIndex: number, patch: { label?: string; target?: LinkTarget | null; featured?: boolean; image?: ImageRef | null }) {
   const items = cloneDraft(props.modelValue.items)
   const child = items[index]?.children[childIndex]
   if (!child) return
@@ -149,7 +169,18 @@ function setAlt(index: number, childIndex: number, alt: string) {
           <button type="button" class="grid size-7 place-items-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" title="Remove" @click="removeItem(index)"><UiIcon name="trash" :size="15" /></button>
         </div>
         <div class="space-y-3 p-3">
-          <LinkTargetField :model-value="item.target" :pages="pages" @update:model-value="setItem(index, { target: $event })" />
+          <LinkTargetField :model-value="item.target ?? null" :pages="pages" :allow-none="item.children.length > 0" @update:model-value="setItem(index, { target: $event })" />
+          <p v-if="!item.target && !item.children.length" class="m-0 text-xs text-red-700 dark:text-red-300">Add a link, or give this item sub-items.</p>
+          <p v-if="linkHint[item.id]" class="m-0 text-xs text-amber-800 dark:text-amber-200">{{ linkHint[item.id] }}</p>
+          <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
+            <input
+              type="checkbox"
+              class="rounded border-gray-300 text-blue-600 dark:border-gray-600"
+              :checked="item.highlight === true"
+              @change="setItem(index, { highlight: ($event.target as HTMLInputElement).checked })"
+            />
+            Highlight as CTA
+          </label>
           <p v-if="item.children.length" class="m-0 text-xs text-gray-500 dark:text-gray-400">Photo tiles show beside the links when the header menu look is Mega.</p>
           <p v-if="featuredCount(index) >= FEATURED_MAX" class="m-0 text-xs text-amber-800 dark:text-amber-200">Feature at most 5 tiles per menu item.</p>
           <ol v-if="item.children.length" class="m-0 list-none space-y-2 border-l-2 border-gray-100 p-0 pl-3 dark:border-gray-800">

@@ -39,8 +39,8 @@ function setCta(on: boolean) {
 function setCtaLabel(label: string) {
   if (props.modelValue.cta) patch({ cta: { ...props.modelValue.cta, label } })
 }
-function setCtaTarget(target: LinkTarget) {
-  if (props.modelValue.cta) patch({ cta: { ...props.modelValue.cta, target } })
+function setCtaTarget(target: LinkTarget | null) {
+  if (props.modelValue.cta && target) patch({ cta: { ...props.modelValue.cta, target } })
 }
 function setUtility(on: boolean) {
   if (on) patch({ utility: { label: 'Report an animal', target: { type: 'url', url: 'https://' } } })
@@ -49,8 +49,8 @@ function setUtility(on: boolean) {
 function setUtilityLabel(label: string) {
   if (props.modelValue.utility) patch({ utility: { ...props.modelValue.utility, label } })
 }
-function setUtilityTarget(target: LinkTarget) {
-  if (props.modelValue.utility) patch({ utility: { ...props.modelValue.utility, target } })
+function setUtilityTarget(target: LinkTarget | null) {
+  if (props.modelValue.utility && target) patch({ utility: { ...props.modelValue.utility, target } })
 }
 </script>
 
@@ -91,6 +91,13 @@ function setUtilityTarget(target: LinkTarget) {
           <UiIcon name="pencil" :size="13" /> Edit the links in “{{ currentMenu.label }}”
         </NuxtLink>
       </div>
+      <FwbSelect
+        :model-value="modelValue.utilityMenuKey || '__none__'"
+        :options="[{ name: 'None', value: '__none__' }, ...menuParts.map((m) => ({ name: m.label, value: m.key }))]"
+        label="Utility menu"
+        @update:model-value="patch({ utilityMenuKey: !String($event) || String($event) === '__none__' ? null : String($event) })"
+      />
+      <p class="m-0 -mt-2 text-xs text-gray-500 dark:text-gray-400">Optional second menu for short utility links. The small link below is separate.</p>
       <fieldset>
         <legend class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Menu look</legend>
         <div class="grid grid-cols-2 gap-2" data-testid="menu-look">

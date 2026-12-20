@@ -438,6 +438,11 @@ export const UTILITY_CSS = `
 }
 `
 
+/** Accent on a highlighted menu item. Appended only when the header menu uses one, so other pages stay byte-identical. */
+export const NAV_CTA_CSS = `
+.nav > a.nav-cta, .nav > details > summary.nav-cta, .site-header-dark .nav > a.nav-cta, .site-header-dark .nav > details > summary.nav-cta, .nav-hamburger .nav-panel > a.nav-cta, .nav-hamburger .nav-panel > details > summary.nav-cta { color:var(--accent);}
+`
+
 /** Search section. Appended only on a page that has one. */
 export const SEARCH_CSS = `
 .site-search{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0}

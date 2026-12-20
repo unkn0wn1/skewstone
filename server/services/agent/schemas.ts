@@ -455,18 +455,35 @@ export const removeMenuItemInput = z
   .object({ ...menuRef, ...itemRef, remove_children: z.boolean().optional().meta({ description: 'Default false. If the item has sub-items you must set true to remove them with it.' }), change_id: changeId, reason })
   .strict()
   .refine(hasItem, { message: 'Give item_id or label.' })
+const menuChildInput = z
+  .object({
+    label: z.string().trim().min(1).max(40).meta({ description: 'The words on the sub-item (1 to 40 characters).' }),
+    url: z.string().trim().max(2048).optional().meta({ description: 'Where the sub-item links. Give this or page_id.' }),
+    page_id: z.string().trim().max(80).optional().meta({ description: 'A page on this site. Give this or url.' }),
+  })
+  .strict()
+  .refine((v) => !!(v.url || v.page_id) && !(v.url && v.page_id), { message: 'Give url or page_id, not both.' })
+
 export const addMenuItemInput = z
   .object({
     ...menuRef,
     label: z.string().trim().min(1).max(40).meta({ description: 'The words on the new item (1 to 40 characters).' }),
     ...itemTarget,
-    parent_item_id: z.string().trim().max(40).optional().meta({ description: 'Put it inside this item as a sub-item (the parent\'s id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items.' }),
+    highlight: z.boolean().optional().meta({ description: 'True draws a top-level item as an accent link. Ignored on a sub-item. Leave out for a normal link.' }),
+    children: z.array(menuChildInput).max(12).optional().meta({ description: 'Sub-items created with this top-level item. Each needs url or page_id. A top-level item can omit its own link only when this list is not empty.' }),
+    parent_item_id: z.string().trim().max(40).optional().meta({ description: 'Put it inside this item as a sub-item (the parent\'s id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items. A sub-item cannot have children.' }),
     position: z.number().int().min(0).max(12).optional().meta({ description: 'Position among its siblings, starting at 0. Default: the end.' }),
     change_id: changeId,
     reason,
   })
   .strict()
-  .refine((v) => !!(v.url || v.page_id) && !(v.url && v.page_id), { message: 'Give url or page_id, not both.' })
+  .superRefine((v, ctx) => {
+    if (v.url && v.page_id) ctx.addIssue({ code: 'custom', message: 'Give url or page_id, not both.' })
+    else if (v.parent_item_id) {
+      if (!v.url && !v.page_id) ctx.addIssue({ code: 'custom', message: 'Give url or page_id, not both.' })
+      if (v.children?.length) ctx.addIssue({ code: 'custom', message: 'A sub-item cannot have its own sub-items.' })
+    } else if (!v.url && !v.page_id && !v.children?.length) ctx.addIssue({ code: 'custom', message: 'Add a link, or give this item sub-items.' })
+  })
 export const renameMenuItemInput = z
   .object({ ...menuRef, ...itemRef, new_label: z.string().trim().min(1).max(40).meta({ description: 'The new words (1 to 40 characters).' }), change_id: changeId, reason })
   .strict()
@@ -542,6 +559,13 @@ export const setFooterInput = z
     contact_title: nullableText(40, 'Heading over the contact column. null or "" removes it.'),
     links_menu_key: z.string().trim().max(40).nullable().optional().meta({ description: 'The key of an existing menu shown as the links column. null or "" removes it. Use get_site_part with kind "menu" for the keys.' }),
     legal_menu_key: z.string().trim().max(40).nullable().optional().meta({ description: 'The key of an existing menu shown as the legal links (privacy, terms). null or "" removes it. Same rules as links_menu_key.' }),
+    extra_menus: z
+      .array(z.object({ key: z.string().trim().min(1).max(64).meta({ description: 'Key of an existing menu.' }), title: z.string().trim().max(60).optional().meta({ description: 'Optional column title, up to 60 characters.' }) }).strict())
+      .max(4)
+      .nullable()
+      .optional()
+      .meta({ description: 'Up to 4 extra link columns, each { key, title? }. null or [] clears them. Each key must be an existing menu. Leave out to keep the current list.' }),
+    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Footer plugin id. null or "" clears it (the built-in footer). Leave out to keep the current plugin.' }),
     links_title: nullableText(40, 'Heading over the links column. null or "" removes it.'),
     legal_text: nullableText(200, 'The small print line, for example "© 2026 Example Charity". null or "" removes it.'),
     charity_number: nullableText(40, 'The registered charity number, exactly as the person gave it. null or "" removes it.'),
@@ -586,12 +610,14 @@ export const setHeaderInput = z
     style: z.enum(HEADER_STYLES).optional().meta({ description: `The header layout: ${HEADER_STYLES.map((s) => `"${s}" (${HEADER_STYLE_HELP[s]})`).join(' ')} Leave out to keep it.` }),
     appearance: z.enum(['light', 'dark']).optional().meta({ description: '"light" is the bar on the page background. "dark" is the bar on the brand\'s dark ink colour with light text. Leave out to keep it.' }),
     menu_key: z.string().trim().min(1).max(40).optional().meta({ description: 'The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it.' }),
+    utility_menu_key: z.string().trim().max(64).nullable().optional().meta({ description: 'The key of an existing menu of utility links. null or "" clears it. The single utility link is separate. Leave out to keep it.' }),
+    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Header plugin id. null or "" clears it (the built-in header). Leave out to keep the current plugin.' }),
     search: z.boolean().optional().meta({ description: 'True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it.' }),
     change_id: changeId,
     reason,
   })
   .strict()
-  .refine((v) => [v.utility, v.over_hero, v.icon, v.button, v.style, v.appearance, v.menu_key, v.search].some((x) => x !== undefined), { message: 'Give at least one thing to change.' })
+  .refine((v) => [v.utility, v.over_hero, v.icon, v.button, v.style, v.appearance, v.menu_key, v.utility_menu_key, v.plugin_id, v.search].some((x) => x !== undefined), { message: 'Give at least one thing to change.' })
 
 export const listMediaInput = z
   .object({

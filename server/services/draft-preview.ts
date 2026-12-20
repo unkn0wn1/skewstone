@@ -138,7 +138,16 @@ export async function renderComponentPreview(ctx: ServiceCtx, input: { type: str
 }
 
 /** Where a menu shows on the site, so its preview can say so (and show an unused menu in the header). */
-export type MenuUse = 'header' | 'footer' | 'legal' | 'unused'
+export type MenuUse = 'header' | 'footer' | 'legal' | 'utility' | 'footer-extra' | 'unused'
+
+function menuUseOf(key: string, header?: HeaderDoc, footer?: FooterDoc): MenuUse {
+  if (header?.menuKey === key) return 'header'
+  if (header?.utilityMenuKey === key) return 'utility'
+  if (footer?.linksMenuKey === key) return 'footer'
+  if (footer?.legalMenuKey === key) return 'legal'
+  if (footer?.extraMenus?.some((row) => row.key === key)) return 'footer-extra'
+  return 'unused'
+}
 
 /**
  * A live page drawn with draft site parts swapped in: the header screen (header and top strip together), a menu or
@@ -182,7 +191,7 @@ export async function renderSitePartPreview(ctx: ServiceCtx, input: { parts: { p
   const menu = overrides.find((o) => o.part.kind === 'menu')
   if (menu) {
     const key = menu.part.key
-    menuUse = site.header?.doc.menuKey === key ? 'header' : site.footer?.doc.linksMenuKey === key ? 'footer' : site.footer?.doc.legalMenuKey === key ? 'legal' : 'unused'
+    menuUse = menuUseOf(key, site.header?.doc, site.footer?.doc)
     // A menu nothing uses yet is shown in the header, so there is something to look at.
     if (menuUse === 'unused' && site.header) site.header = { ...site.header, doc: { ...site.header.doc, menuKey: key } }
   }

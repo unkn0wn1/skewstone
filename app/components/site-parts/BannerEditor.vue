@@ -20,8 +20,8 @@ function setLinkLabel(label: string) {
   if (props.modelValue.link) patch({ link: { ...props.modelValue.link, label } })
 }
 
-function setLinkTarget(target: LinkTarget) {
-  if (props.modelValue.link) patch({ link: { ...props.modelValue.link, target } })
+function setLinkTarget(target: LinkTarget | null) {
+  if (props.modelValue.link && target) patch({ link: { ...props.modelValue.link, target } })
 }
 
 const TONES: { value: BannerDoc['tone']; label: string; swatch: string }[] = [

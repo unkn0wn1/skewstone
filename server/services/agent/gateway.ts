@@ -1096,6 +1096,12 @@ function menuTarget(input: { url?: string; page_id?: string }, ctx: ServiceCtx) 
   return { type: 'url' as const, url: input.url }
 }
 
+function requireExistingMenu(ctx: ServiceCtx, key: string, path: string) {
+  if (!allParts(ctx).some((p) => p.kind === 'menu' && p.key === key)) {
+    throw new AppError('validation_failed', `There is no menu called "${key}". Use get_site_part with kind "menu" to see the menus.`, [{ path, message: 'No menu with that key.' }])
+  }
+}
+
 function editMenu(ctx: ServiceCtx, agent: SignedInAgent, base: { menu_key: string; change_id?: string; reason: string }, title: string, change: (menu: MenuDoc) => void) {
   const part = findPart(ctx, 'menu', base.menu_key)
   const menu = structuredClone(readSitePartDoc(ctx, part)) as MenuDoc
@@ -1103,7 +1109,7 @@ function editMenu(ctx: ServiceCtx, agent: SignedInAgent, base: { menu_key: strin
   const valid = validateSitePartDoc('menu', menu)
   if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
   const done = runInChange(ctx, agent, { changeId: base.change_id, title, reason: base.reason }, (h) => h.editPart(part.id, 'edit_menu', valid.doc))
-  return { ...editView(ctx, agent, done.change), result: { menu_now: (valid.doc as MenuDoc).items.map((i) => ({ item_id: i.id, label: i.label, children: i.children.map((c) => ({ item_id: c.id, label: c.label, ...(c.image ? { image: c.image } : {}), ...(c.featured ? { featured: true } : {}) })) })) } }
+  return { ...editView(ctx, agent, done.change), result: { menu_now: (valid.doc as MenuDoc).items.map((i) => ({ item_id: i.id, label: i.label, ...(i.highlight ? { highlight: true } : {}), ...(i.target == null ? { target: null } : {}), children: i.children.map((c) => ({ item_id: c.id, label: c.label, ...(c.image ? { image: c.image } : {}), ...(c.featured ? { featured: true } : {}) })) })) } }
 }
 
 export function removeMenuItem(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.removeMenuItemInput>) {
@@ -1118,13 +1124,22 @@ export function removeMenuItem(ctx: ServiceCtx, agent: SignedInAgent, input: In<
 }
 
 export function addMenuItem(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.addMenuItemInput>) {
-  const target = menuTarget(input, ctx)
   return editMenu(ctx, agent, input, `Add menu item "${input.label}"`, (menu) => {
     if (input.parent_item_id) {
       const parent = menu.items.find((i) => i.id === input.parent_item_id)
       if (!parent) throw new AppError('not_found', `No top-level menu item has id ${input.parent_item_id}. Sub-items can only go under a top-level item.`)
-      parent.children.splice(input.position ?? parent.children.length, 0, { id: newItemId(), label: input.label, target })
-    } else menu.items.splice(input.position ?? menu.items.length, 0, { id: newItemId(), label: input.label, target, children: [] })
+      parent.children.splice(input.position ?? parent.children.length, 0, { id: newItemId(), label: input.label, target: menuTarget(input, ctx) })
+      return
+    }
+    const children = (input.children ?? []).map((child) => ({ id: newItemId(), label: child.label, target: menuTarget(child, ctx) }))
+    const hasLink = !!(input.url || input.page_id)
+    menu.items.splice(input.position ?? menu.items.length, 0, {
+      id: newItemId(),
+      label: input.label,
+      target: hasLink ? menuTarget(input, ctx) : null,
+      ...(input.highlight ? { highlight: true } : {}),
+      children,
+    })
   })
 }
 
@@ -1207,13 +1222,7 @@ export function setHeader(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
     header.appearance = input.appearance
     changed.push('appearance')
   }
-  if (input.menu_key !== undefined) {
-    if (!allParts(ctx).some((p) => p.kind === 'menu' && p.key === input.menu_key)) {
-      throw new AppError('validation_failed', `There is no menu called "${input.menu_key}". Use get_site_part with kind "menu" to see the menus.`, [{ path: 'menu_key', message: 'No menu with that key.' }])
-    }
-    header.menuKey = input.menu_key
-    changed.push('menuKey')
-  }
+  applyHeaderMenu(ctx, header, input, changed)
   if (input.utility !== undefined) {
     if (input.utility === null) header.utility = null
     else {
@@ -1239,6 +1248,52 @@ export function setHeader(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
   if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Change the header (${changed.join(', ')})`, reason: input.reason }, (h) => h.editPart(part.id, 'edit_header', valid.doc))
   return { ...editView(ctx, agent, done.change), result: { changed, header_now: valid.doc } }
+}
+
+function applyHeaderMenu(ctx: ServiceCtx, header: HeaderDoc, input: In<typeof S.setHeaderInput>, changed: string[]) {
+  if (input.menu_key !== undefined) {
+    requireExistingMenu(ctx, input.menu_key, 'menu_key')
+    header.menuKey = input.menu_key
+    changed.push('menuKey')
+  }
+  if (input.utility_menu_key !== undefined) {
+    const key = input.utility_menu_key || null
+    if (key) requireExistingMenu(ctx, key, 'utility_menu_key')
+    header.utilityMenuKey = key
+    changed.push('utilityMenuKey')
+  }
+  if (input.plugin_id !== undefined) {
+    header.pluginId = input.plugin_id || null
+    changed.push('pluginId')
+  }
+}
+
+function applyFooterMenus(ctx: ServiceCtx, footer: FooterDoc, input: In<typeof S.setFooterInput>, changed: string[]) {
+  for (const [k, field] of [['links_menu_key', 'linksMenuKey'], ['legal_menu_key', 'legalMenuKey']] as const) {
+    if (input[k] !== undefined) {
+      const key = input[k] || null
+      if (key) requireExistingMenu(ctx, key, k)
+      footer[field] = key
+      changed.push(field)
+    }
+  }
+  if (input.extra_menus !== undefined) {
+    applyExtraMenus(ctx, footer, input.extra_menus)
+    changed.push('extraMenus')
+  }
+  if (input.plugin_id !== undefined) {
+    footer.pluginId = input.plugin_id || null
+    changed.push('pluginId')
+  }
+}
+
+function applyExtraMenus(ctx: ServiceCtx, footer: FooterDoc, rows: { key: string; title?: string }[] | null) {
+  if (!rows?.length) {
+    delete footer.extraMenus
+    return
+  }
+  for (const row of rows) requireExistingMenu(ctx, row.key, 'extra_menus')
+  footer.extraMenus = rows.map((row) => ({ key: row.key, ...(row.title ? { title: row.title } : {}) }))
 }
 
 /** Change the footer's words, details, layout and appearance. Brand colours and the logo are edit_brand. */
@@ -1275,16 +1330,7 @@ export function setFooter(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
     footer.tagline = input.tagline ? { lead: input.tagline.lead, accent: input.tagline.accent ?? '' } : null
     changed.push('tagline')
   }
-  for (const [k, field] of [['links_menu_key', 'linksMenuKey'], ['legal_menu_key', 'legalMenuKey']] as const) {
-    if (input[k] !== undefined) {
-      const key = input[k] || null
-      if (key && !allParts(ctx).some((p) => p.kind === 'menu' && p.key === key)) {
-        throw new AppError('validation_failed', `There is no menu called "${key}". Use get_site_part with kind "menu" to see the menus.`, [{ path: k, message: 'No menu with that key.' }])
-      }
-      footer[field] = key
-      changed.push(field)
-    }
-  }
+  applyFooterMenus(ctx, footer, input, changed)
   const simple = { contact_title: 'contactTitle', links_title: 'linksTitle', legal_text: 'legalText', charity_number: 'charityNumber' } as const
   for (const [k, field] of Object.entries(simple) as [keyof typeof simple, (typeof simple)[keyof typeof simple]][]) {
     if (input[k] !== undefined) {
@@ -1292,7 +1338,7 @@ export function setFooter(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
       changed.push(field)
     }
   }
-  if (!changed.length) throw new AppError('validation_failed', 'Say what to change: text_markdown, contact, social, layout, tagline, contact_title, links_title, links_menu_key, legal_menu_key, legal_text or charity_number.', [{ path: '(input)', message: 'Nothing to change.' }])
+  if (!changed.length) throw new AppError('validation_failed', 'Say what to change: text_markdown, contact, social, layout, tagline, contact_title, links_title, links_menu_key, legal_menu_key, extra_menus, plugin_id, legal_text or charity_number.', [{ path: '(input)', message: 'Nothing to change.' }])
   const valid = validateSitePartDoc('footer', footer)
   if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
   const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Change the footer (${changed.join(', ')})`, reason: input.reason }, (h) => h.editPart(part.id, 'edit_footer', valid.doc))
