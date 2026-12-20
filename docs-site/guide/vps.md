@@ -30,8 +30,11 @@ cd /opt/skewstone-src
 To install the latest tagged release:
 
 ```bash
-git checkout "$(git describe --tags --abbrev=0)"
+git fetch --tags
+git checkout v0.4.0
 ```
+
+`git describe --tags --abbrev=0` also names that tag. An annotated tag is not a commit; Git prints a warning and then checks out the commit the tag names.
 
 To install the code this guide describes, stay on the default branch.
 
@@ -41,7 +44,7 @@ To install the code this guide describes, stay on the default branch.
 sudo ./deploy/quickstart.sh --site example.org --builder builder.example.org --email you@example.org
 ```
 
-It creates `/srv/skewstone` (database, media, published files, backups and `.env`), starts the three containers and creates the first admin. **Copy the password it prints**; it is shown once. Caddy fetches the certificates the first time each name is visited.
+It creates `/srv/skewstone` (database, media, published files, backups and `.env`), starts the three containers and creates the first admin. **Copy the password it prints**; it is shown once. Caddy fetches the certificates the first time each name is visited. Pass `--dir` to use another folder. The `.env` file is mode 600 and owned by root, so later `docker compose` commands need `sudo` unless you are root.
 
 The quickstart pulls `ghcr.io/unkn0wn1/skewstone:<version>` for this checkout. Pass `--build` to skip the pull and build from source. Building needs about 3 GB of RAM, or swap. If the pull fails, the script builds from source.
 
@@ -55,7 +58,7 @@ Let's Encrypt only issues certificates for public names. For a trial on a machin
 sudo ./deploy/quickstart.sh --tls internal --site site.example.test --builder builder.example.test --email you@example.org
 ```
 
-Open the same `https://` addresses. The browser warns until you trust Caddy's root. Copy it off the server:
+Open the same `https://` addresses. The browser warns until you trust Caddy's root (`ERR_CERT_AUTHORITY_INVALID` until then). Copy it off the server:
 
 ```bash
 docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --profile https cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
@@ -63,11 +66,13 @@ docker compose --env-file /srv/skewstone/.env -f deploy/docker-compose.yml --pro
 
 Add `caddy-root.crt` to the trust store on the machine you browse from. `curl --cacert caddy-root.crt` checks the certificate without installing it.
 
+This guide uses ports 80 and 443. A trial that cannot bind those ports can set `SITEBUILDER_CADDY_HTTP_PORT` and `SITEBUILDER_HTTPS_PORT` in `.env` and recreate Caddy. Then set `SITEBUILDER_ORIGIN` to the exact browser origin, including the port (`https://builder.example.test:18443`). Sign-in checks that origin; a mismatch answers "This request did not come from the builder." HTTP on nginx's loopback port cannot sign in: the session cookie is Secure, and the origin is not `SITEBUILDER_ORIGIN`.
+
 ## 3. Sign in and secure your account (2 minutes)
 
 1. Open `https://builder.example.org` and sign in with your email and the printed password.
 2. Change the password, then turn on **two-factor sign-in** on Your account (the menu under your name) with any authenticator app. Save the recovery codes. An operator can later add [company sign-in](/guide/sign-in) in **Global, Sign-in**.
-3. Open the draft Home page, change the words, and press Publish. A Home page needs a Hero section; seed already puts a text Hero on it. The page appears at `https://example.org`. Until Home is published, the public site answers 403.
+3. Open the draft Home page, change the words, and press Publish. A Home page needs a Hero section; seed already puts a text Hero on it. The page appears at `https://example.org`. Until Home is published, the public site answers 403. `/volunteer` redirects to `/volunteer/`.
 
 ## Good to know
 
