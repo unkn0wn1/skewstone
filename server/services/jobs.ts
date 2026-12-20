@@ -1,5 +1,5 @@
 // Background jobs in a table, claimed with a lease. See ADR 0009 and docs/16-operations.md#background-jobs.
-import { and, asc, eq, inArray, lte, or, lt } from 'drizzle-orm'
+import { and, asc, eq, lte, or, lt } from 'drizzle-orm'
 import { newId } from '../../shared/ids'
 import { jobs, type JobKind } from '../db/schema'
 import type { ServiceCtx } from './context'
@@ -64,7 +64,7 @@ export function enqueueJob(
 export function claimNextJob(ctx: ServiceCtx, lane: Lane): Job | undefined {
   const now = ctx.now().toISOString()
   const due = ctx.db
-    .select({ id: jobs.id })
+    .select()
     .from(jobs)
     .where(
       and(
@@ -74,11 +74,13 @@ export function claimNextJob(ctx: ServiceCtx, lane: Lane): Job | undefined {
       ),
     )
     .orderBy(asc(jobs.runAt), asc(jobs.id))
-    .limit(1)
+    .all()
+    .find((row) => typeof (row.payload as { mergedInto?: unknown }).mergedInto !== 'string')
+  if (!due) return undefined
   return ctx.db
     .update(jobs)
     .set({ state: 'running', leaseUntil: new Date(ctx.now().getTime() + LEASE_MS).toISOString() })
-    .where(inArray(jobs.id, due))
+    .where(eq(jobs.id, due.id))
     .returning()
     .get()
 }

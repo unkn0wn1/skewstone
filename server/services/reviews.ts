@@ -16,6 +16,7 @@ import { audit } from './audit'
 import { inTx, iso, viaOf, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { enqueueJob } from './jobs'
+import { withPublishStatus } from './publish-status'
 import { readDoc, requirePage, sealDraft } from './pages'
 import { getOrCreateBrand, readBrandDoc } from './brand'
 import { readSitePartDoc, requireSitePart, sitePartChecks } from './site-parts'
@@ -177,7 +178,7 @@ export function queuePublish(
       .run()
     setTargetState(ctx, target, 'approved')
     audit(ctx, actor, 'publish.requested', { type: target.type, id: target.id }, { publishId: id, reviewId: id, versionId: input.versionId, via: viaOf(actor), basis: input.basis ?? null, overrideReason: input.overrideReason ?? null })
-    return { publishId: id, reviewId: id, versionId: input.versionId, jobId, summary: input.summary, warnings: checks.warnings }
+    return withPublishStatus(ctx, { publishId: id, reviewId: id, versionId: input.versionId, jobId, summary: input.summary, warnings: checks.warnings })
   })
 }
 

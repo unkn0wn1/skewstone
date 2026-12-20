@@ -90,14 +90,7 @@ describe('rebuild_site', () => {
     const w = await world()
     const slow = addToken(w, { name: 'One rebuild', access: 'draft', limits: { publishPerHour: 1, publishPerDay: 30 } })
     expect(callOperation(w.ctx, slow.agent, 'rebuild_site', { reason: REASON })).toEqual({ rebuilding: true })
-    try {
-      callOperation(w.ctx, slow.agent, 'rebuild_site', { reason: REASON })
-      expect.unreachable()
-    } catch (error) {
-      expect(error).toBeInstanceOf(AppError)
-      expect((error as AppError).code).toBe('rate_limited')
-      expect((error as AppError).message).toContain('1 publishes an hour')
-    }
+    expect(callOperation(w.ctx, slow.agent, 'rebuild_site', { reason: REASON })).toEqual({ rebuilding: false })
     expect(requestJobs(w.ctx).filter((job) => job.state === 'queued')).toHaveLength(1)
   })
 })

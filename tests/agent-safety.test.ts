@@ -97,7 +97,7 @@ describe('draft first, then live as the person the token acts for', () => {
     expect(live(w)).toContain(SIGNUP)
     expect(draft(w)).not.toContain(SIGNUP)
     const p = call(w, 'publish_change', { change_id: r.change.id })
-    expect(p.result).toEqual({ published: true })
+    expect(p.result).toMatchObject({ published: true, status: 'publishing', check: 'get_change' })
     expect(p.change.status).toBe('publishing')
     expect(p.result.sent_for_review).toBeUndefined()
     await drain(w)
@@ -266,45 +266,29 @@ describe('limits', () => {
     }
   })
 
-  it('waits out the publish window that is full, without counting a refused publish', async () => {
+  it('does not refuse a publish for ordinary hourly or daily volume', async () => {
     const w = await world()
     const hourly = addToken(w, { name: 'Hourly', access: 'draft', limits: { publishPerHour: 1, publishPerDay: 30 } }).agent.token
     takeCall(w.ctx, hourly, 'publish')
-    w.clock.advance(11 * 60_000)
-    try {
-      assertCanPublish(w.ctx, hourly)
-      expect.unreachable()
-    } catch (e) {
-      expect(e).toBeInstanceOf(AppError)
-      const err = e as AppError
-      expect(err.extra).toMatchObject({ retryAfterSeconds: 2940 })
-      expect(err.message).toContain('Wait 2940 seconds')
-      expect(err.message).toContain('1 publishes an hour')
-    }
-    expect(() => takeCall(w.ctx, hourly, 'publish')).toThrow(/Wait 2940 seconds/)
-    expect(w.ctx.db.select().from(agentCalls).all().filter((c) => c.tokenId === hourly.id && c.kind === 'publish')).toHaveLength(1)
+    expect(() => assertCanPublish(w.ctx, hourly)).not.toThrow()
+    takeCall(w.ctx, hourly, 'publish')
+    expect(w.ctx.db.select().from(agentCalls).all().filter((c) => c.tokenId === hourly.id && c.kind === 'publish')).toHaveLength(2)
 
     const daily = addToken(w, { name: 'Daily', access: 'draft', limits: { publishPerHour: 600, publishPerDay: 1 } }).agent.token
     takeCall(w.ctx, daily, 'publish')
     w.clock.advance(2 * 3600_000)
-    try {
-      assertCanPublish(w.ctx, daily)
-      expect.unreachable()
-    } catch (e) {
-      expect((e as AppError).extra).toMatchObject({ retryAfterSeconds: 22 * 3600 })
-      expect((e as AppError).message).toContain(`Wait ${22 * 3600} seconds`)
-      expect((e as AppError).message).toContain('1 publishes a day')
-    }
+    expect(() => assertCanPublish(w.ctx, daily)).not.toThrow()
+    takeCall(w.ctx, daily, 'publish')
   })
 
-  it('limits publishes per hour', async () => {
+  it('lets a token publish again after its hourly alert threshold', async () => {
     const w = await world()
     const t = addToken(w, { name: 'One an hour', access: 'draft', rules: PUBLISH_ALL, limits: { publishPerHour: 1 } })
     const a = call(w, 'edit_text', { find: 'Events', replace: 'Our events', path: '/events', reason: REASON }, t.agent)
     expect(call(w, 'publish_change', { change_id: a.change.id }, t.agent).result.published).toBe(true)
     await drain(w)
     const b = call(w, 'edit_text', { find: 'Our events', replace: 'Events', path: '/events', reason: REASON }, t.agent)
-    expect(await code(() => call(w, 'publish_change', { change_id: b.change.id }, t.agent))).toBe('rate_limited')
+    expect(call(w, 'publish_change', { change_id: b.change.id }, t.agent).result.published).toBe(true)
   })
 })
 

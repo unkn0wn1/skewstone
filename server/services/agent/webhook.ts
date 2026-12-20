@@ -19,6 +19,7 @@ import { deleteSecret, getSecret, hasSecret, secretKeyFromEnv, setSecret } from 
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import { enqueueJob, type JobHandler } from '../jobs'
+import { recentNotificationsOfKind } from '../../repos/notifications'
 import { assertPublicDestination, checkPublicUrl, defaultResolver, type Resolver } from '../net-guard'
 
 export const WEBHOOK_EVENTS = AGENT_WEBHOOK_EVENTS
@@ -28,6 +29,7 @@ export const WEBHOOK_EVENT_LABELS: Record<(typeof WEBHOOK_EVENTS)[number], strin
   published: 'An agent published a change (or an admin undid one)',
   blocked: 'An agent tried something it may not do (a deny rule, no permission)',
   token_paused: 'A token was paused automatically after repeated blocked attempts',
+  publish_volume: 'A token published more than its hourly alert threshold',
 }
 
 export interface WebhookPayload {
@@ -57,7 +59,16 @@ export function checkWebhookUrl(raw: string, opts: { allowHttp?: boolean } = {})
 export function webhookView(ctx: ServiceCtx) {
   const row = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
   const w = readSettings(row?.settings).agent.webhook
-  return { url: w.url, events: w.events, secretSet: hasSecret(ctx, 'agent_webhook'), allEvents: WEBHOOK_EVENTS.map((key) => ({ key, label: WEBHOOK_EVENT_LABELS[key] })) }
+  const from = new Date(ctx.now().getTime() - 24 * 3600_000).toISOString()
+  const seen = new Set<string>()
+  const volumeAlerts = []
+  for (const row of recentNotificationsOfKind(ctx.db, ctx.siteId, 'agent_publish_volume', from, 40)) {
+    const tokenId = row.targetId ?? ''
+    if (!tokenId || seen.has(tokenId)) continue
+    seen.add(tokenId)
+    volumeAlerts.push({ tokenId, message: row.message, at: row.createdAt })
+  }
+  return { url: w.url, events: w.events, secretSet: hasSecret(ctx, 'agent_webhook'), allEvents: WEBHOOK_EVENTS.map((key) => ({ key, label: WEBHOOK_EVENT_LABELS[key] })), volumeAlerts }
 }
 
 const configSchema = z.preprocess(
@@ -67,7 +78,7 @@ const configSchema = z.preprocess(
     if (Array.isArray(obj.events)) obj.events = obj.events.filter((e) => e !== 'review_requested')
     return obj
   },
-  z.object({ url: z.string().max(500).nullable(), events: z.array(z.enum(WEBHOOK_EVENTS)).max(3), secret: z.string().min(8).max(200).nullable().optional() }).strict(),
+  z.object({ url: z.string().max(500).nullable(), events: z.array(z.enum(WEBHOOK_EVENTS)).max(4), secret: z.string().min(8).max(200).nullable().optional() }).strict(),
 )
 
 function requireManager(actor: ActingAs) {

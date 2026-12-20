@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import type { FieldIssue } from '#shared/issues'
 import type { WorkflowState } from '#shared/workflow'
+import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch } from './usePublishWatch'
 
 export interface EditorPublishEditor {
@@ -47,7 +48,8 @@ export function useEditorPublish(editor: () => EditorPublishEditor, onSubmitted:
             : 'Some changes are not saved yet, so they would not go live. Check your connection and try again.'
         return
       }
-      await api(`/pages/${editor().pageId}/publish`, { method: 'POST', body: anyway ? { overrideReason: overrideReason.value.trim() } : {} })
+      const queued = await api(`/pages/${editor().pageId}/publish`, { method: 'POST', body: anyway ? { overrideReason: overrideReason.value.trim() } : {} })
+      publishNotice.value = noticeFromPublishReply(queued)
       overrideReason.value = ''
       const result = await afterPublish(async () => {
         const data = await api<{ page: EditorPublishPage }>(`/pages/${editor().pageId}`)
@@ -55,8 +57,11 @@ export function useEditorPublish(editor: () => EditorPublishEditor, onSubmitted:
         editor().state = data.page.workflowState
         editor().hasUnpublishedChanges = hasUnpublishedChanges
         return { workflowState: data.page.workflowState, hasUnpublishedChanges }
-      })
-      if (!result.timedOut && result.workflowState !== 'approved') onSubmitted()
+      }, { timeoutMs: publishWatchTimeoutMs(queued) })
+      if (!result.timedOut && result.workflowState !== 'approved') {
+        publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
+        onSubmitted()
+      }
     } catch (error) {
       if (error instanceof ApiError) {
         submitError.value = error.message

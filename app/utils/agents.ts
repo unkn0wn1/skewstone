@@ -49,6 +49,8 @@ export interface AgentChangeItem {
   undoOf: string | null
   undoable?: boolean
   targets: { type: 'page' | 'site_part'; id: string; label: string; path: string | null }[]
+  publishStatus?: 'queued' | 'publishing' | 'live'
+  publishMessage?: string
 }
 
 export interface AgentAuditItem {

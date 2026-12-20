@@ -5,6 +5,7 @@ import type { FieldIssue } from '#shared/issues'
 import { sitePartSaveReason, type PageOption, type SitePartDetail, type SitePartListItem } from '../utils/site-parts'
 import { cloneDraft } from '#shared/clone'
 import { useCapabilities } from './useCapabilities'
+import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch } from './usePublishWatch'
 
 export type PartSaveStatus = 'saved' | 'saving' | 'error' | 'conflict'
@@ -125,7 +126,8 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     error.value = ''
     publishNotice.value = ''
     try {
-      await api(`/site-parts/${toValue(id)}/publish`, { method: 'POST', body: note ? { note } : {} })
+      const queued = await api(`/site-parts/${toValue(id)}/publish`, { method: 'POST', body: note ? { note } : {} })
+      publishNotice.value = noticeFromPublishReply(queued)
       const result = await afterPublish(async () => {
         const data = await api<SitePartDetail>(`/site-parts/${toValue(id)}`)
         if (detail.value) {
@@ -137,9 +139,12 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
           workflowState: data.part.workflowState,
           hasUnpublishedChanges: !!data.part.publishedVersionId && data.part.publishedVersionId !== data.part.draftVersionId,
         }
-      })
+      }, { timeoutMs: publishWatchTimeoutMs(queued) })
       // One full read once the job has left `approved`, so the draft matches what went live.
-      if (!result.timedOut && result.workflowState !== 'approved') await load()
+      if (!result.timedOut && result.workflowState !== 'approved') {
+        publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
+        await load()
+      }
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
     } finally {

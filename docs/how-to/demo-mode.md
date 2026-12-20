@@ -63,7 +63,7 @@ tailscale serve --bg --https=8446 http://127.0.0.1:8086
 with `SITEBUILDER_DEMO_AGENT_HOST=demo-agent.internal` and
 `SITEBUILDER_DEMO_AGENT_ORIGIN=https://<machine>.<tailnet>.ts.net:8446` in `.env`. A visitor makes a token in
 Settings, Agents inside their sandbox; it names that sandbox, dies with it, expires within 24 hours, and is capped
-(3 tokens per sandbox; 60 reads/min, 20 writes/min, 10 publishes/hour, 20/day). Turn the door off with
+(3 tokens per sandbox; 60 reads/min, 20 writes/min; 10 publishes/hour is the alert threshold, not a refusal; 20/day is stored and unused). Turn the door off with
 `tailscale serve --https=8446 off`.
 
 ## Troubleshooting

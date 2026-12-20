@@ -14,6 +14,7 @@ import { AppError, forbidden, notFound } from '../errors'
 import { can } from '../../../shared/roles'
 import { changeTargets, refreshChange, requireChange, undoChange, type ChangeRow } from './changes'
 import { changeView } from './gateway'
+import { publishStatusForJobs } from '../publish-status'
 import { snapshotRowUndoable, undoSnapshotChange } from './snapshot-changes'
 import { requireAgentToken, type SignedInAgent } from './tokens'
 
@@ -42,7 +43,9 @@ export function listAllChanges(ctx: ServiceCtx, admin: ActingAs, q: { status?: C
   for (const r of rows) refreshChange(ctx, r)
   return rows.map((r) => {
     const row = requireChange(ctx, r.id)
-    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: row.tokenId ? (names.get(row.tokenId) ?? 'Deleted token') : 'Builder', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, undoable: snapshotRowUndoable(row), targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })) }
+    const stored = row.decision as { jobIds?: string[] } | null
+    const live = row.status === 'publishing' && stored?.jobIds?.length ? publishStatusForJobs(ctx, stored.jobIds, 'get_change') : row.status === 'published' ? { status: 'live' as const, message: 'Live' } : null
+    return { id: row.id, title: row.title, status: row.status, reason: row.reason, tokenId: row.tokenId, tokenName: row.tokenId ? (names.get(row.tokenId) ?? 'Deleted token') : 'Builder', createdAt: row.createdAt, publishedAt: row.publishedAt, undoOf: row.undoOf, undoable: snapshotRowUndoable(row), targets: changeTargets(row).map((t) => ({ type: t.type, id: t.id, label: t.label, path: t.path ?? null })), ...(live ? { publishStatus: live.status, publishMessage: live.message } : {}) }
   })
 }
 
@@ -131,5 +134,7 @@ export function previewForAdmin(ctx: ServiceCtx, admin: ActingAs, id: string) {
   })
   const tokenName = fresh.tokenId ? (tokenLabels(ctx).get(fresh.tokenId) ?? 'Deleted token') : 'Builder'
   const undoable = fresh.status === 'published' && !fresh.undoOf
-  return { change: { id: fresh.id, title: fresh.title, status: fresh.status, reasonByAgent: fresh.reason, tokenId: fresh.tokenId, tokenName, createdAt: fresh.createdAt, publishedAt: fresh.publishedAt, undoOf: fresh.undoOf, decision: fresh.decision }, mode: finished ? ('after_publish' as const) : ('draft' as const), undoable, items }
+  const stored = fresh.decision as { jobIds?: string[] } | null
+  const live = fresh.status === 'publishing' && stored?.jobIds?.length ? publishStatusForJobs(ctx, stored.jobIds, 'get_change') : fresh.status === 'published' ? { status: 'live' as const, message: 'Live' } : null
+  return { change: { id: fresh.id, title: fresh.title, status: fresh.status, reasonByAgent: fresh.reason, tokenId: fresh.tokenId, tokenName, createdAt: fresh.createdAt, publishedAt: fresh.publishedAt, undoOf: fresh.undoOf, decision: fresh.decision, ...(live ? { publishStatus: live.status, publishMessage: live.message } : {}) }, mode: finished ? ('after_publish' as const) : ('draft' as const), undoable, items }
 }

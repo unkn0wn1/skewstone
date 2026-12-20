@@ -133,7 +133,7 @@ const I = {
   getSettings: none,
   updateSettings: z.object({ patch: mcpSettingsPatchSchema.meta({ description: 'Any subset of: name, primary_domain (like example.org), title_pattern, timezone (IANA, like Europe/London), allowed_embed_providers, tracking, seo, search (enabled), ai, mail, choices. Nested fields are snake_case. Only the fields you send change.' }), reason }).strict(),
   writeSecret: z.object({ name: z.enum(USER_SECRET_NAMES), value: z.string().min(1).max(4000).meta({ description: 'The new secret value. It is stored encrypted and can never be read back.' }), reason }).strict(),
-  setAgentAlerts: z.object({ url: z.string().max(500).nullable().meta({ description: 'The https address that receives alerts, or null to turn alerts off.' }), events: z.array(z.enum(['published', 'blocked', 'token_paused'])).max(3), secret: z.string().min(8).max(200).nullable().optional().meta({ description: 'Signing secret (write-only). A string sets it, null removes it, leave out to keep it.' }), reason }).strict(),
+  setAgentAlerts: z.object({ url: z.string().max(500).nullable().meta({ description: 'The https address that receives alerts, or null to turn alerts off.' }), events: z.array(z.enum(['published', 'blocked', 'token_paused', 'publish_volume'])).max(4), secret: z.string().min(8).max(200).nullable().optional().meta({ description: 'Signing secret (write-only). A string sets it, null removes it, leave out to keep it.' }), reason }).strict(),
   sendTestEmail: z.object({ to: z.string().trim().toLowerCase().max(254).optional().meta({ description: 'Where to send it. Default: the owner\'s own address.' }), reason }).strict(),
   approveSoulProposal: z
     .object({
@@ -335,8 +335,8 @@ const FIELD_DESC: Record<string, string> = {
   access: 'read (cannot change anything) or draft (acts as its owner).',
   expires_at: 'When the token stops working (ISO date and time). null means it does not expire. Leave it out to keep the current expiry.',
   ip_allow: 'IP addresses or IPv4 ranges (like 203.0.113.0/24) the token may be used from, or null for anywhere.',
-  limits: 'Rate limits to change: read_per_minute, write_per_minute, publish_per_hour, publish_per_day.',
-  events: 'Which alerts to send: published, blocked, token_paused.',
+  limits: 'Rate limits to change: read_per_minute, write_per_minute, publish_per_hour (hourly alert threshold, not a refusal), publish_per_day (stored, unused for refusal).',
+  events: 'Which alerts to send: published, blocked, token_paused, publish_volume.',
   unset: 'Top-level fields to remove.',
   repo_url: 'Optional: a different https plugin repository. Leave out for the official one.',
   plugin_id: 'The plugin id from list_plugin_repository.',
@@ -608,9 +608,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'set_agent_alerts', action: 'manage_settings', path: '/manage/agent-alerts', input: I.setAgentAlerts,
     undo: setAgentAlertsUndo,
     run: (ctx, agent, input) => { const v = setWebhook(ctx, actorOf(agent), { url: input.url, events: input.events, ...(input.secret !== undefined ? { secret: input.secret } : {}) }); return { ...v, url: redactUrl(v.url) } },
-    summary: 'Set where agent alerts (published, blocked, paused) are sent.',
+    summary: 'Set where agent alerts (published, blocked, paused, publish volume) are sent.',
     what: 'Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.',
-    use: 'The person asked to be alerted when agents publish, are blocked or are paused.', not: 'You want to pause agents (set_agents_paused).',
+    use: 'The person asked to be alerted when agents publish, are blocked, are paused, or publish more than the hourly threshold.', not: 'You want to pause agents (set_agents_paused).',
     effect: 'LIVE. Saved at once.', returns: '`url` (shortened), `events`, `secretSet`.', hint: HINT_SECRET,
     example: { url: 'https://hooks.example.org/agents', events: ['published', 'blocked'], reason: 'The owner wants alerts in their chat.' },
   }),
@@ -843,7 +843,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'Publish the brand draft, putting the new look live.',
     what: 'Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.',
     use: 'The person confirmed the brand draft should go live.', not: 'There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.',
-    effect: 'LIVE. The whole site changes look after the rebuild.', returns: '`publishId`, `summary`, `warnings`.', hint: ' Not enforced, just good practice: preview and let the person confirm before publishing a look change.',
+    effect: 'LIVE. The whole site changes look after the rebuild.', returns: '`publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.', hint: ' Not enforced, just good practice: preview and let the person confirm before publishing a look change.',
     example: { reason: 'The owner approved the new colours.' },
   }),
   m({
@@ -882,7 +882,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: publishPageTypeUndo,
     run: (ctx, agent, input) => { need(agent, 'template.edit', 'change page types'); const row = pickTemplate(ctx, input); return publishLimited(ctx, agent, () => publishTemplate(ctx, actorOf(agent), row.id, { note: input.note ?? `Published by agent "${agent.token.name}" for its owner.` })) },
     summary: 'Publish a page type draft.', what: 'Runs the same publish as the page type screen, as the token owner.',
-    use: 'The person confirmed the page type draft should go live.', not: 'There is no draft.', effect: 'LIVE. The page type changes at once.', returns: '`publishId`, `summary`, `warnings`.',
+    use: 'The person confirmed the page type draft should go live.', not: 'There is no draft.', effect: 'LIVE. The page type changes at once.', returns: '`publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.',
     example: { key: 'campaign', reason: 'The owner approved the new rules.' },
   }),
   // ------------------------------------------------------------------ plugins
@@ -1156,7 +1156,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     not: 'There is a draft to publish. publish_change, publish_page and publish_brand send that.',
     effect: 'LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.',
     returns: '`rebuilding` (true when this call queued the job).',
-    errors: { invalid_state: 'The site has never been published, so there is nothing to re-render.', forbidden: 'Only an admin can re-render the live site.', rate_limited: 'Too many publishes. Wait the seconds it says.' },
+    errors: { invalid_state: 'The site has never been published, so there is nothing to re-render.', forbidden: 'Only an admin can re-render the live site.', rate_limited: 'This token hit the server publish ceiling. Wait the seconds it says.' },
     example: { reason: 'A server release changed how pages render.' },
   }),
   m({

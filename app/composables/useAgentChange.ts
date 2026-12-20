@@ -23,6 +23,8 @@ export interface Preview {
     id: string
     title: string
     status: keyof typeof CHANGE_STATUS_LABELS
+    publishStatus?: 'queued' | 'publishing' | 'live'
+    publishMessage?: string
     reasonByAgent: string
     tokenName: string
     createdAt: string
@@ -65,9 +67,35 @@ export function useAgentChange(id: () => string) {
     } finally {
       loading.value = false
     }
+    if (data.value?.change.status === 'publishing' && typeof setTimeout === 'function') {
+      setTimeout(() => {
+        void loadQuiet()
+      }, 400)
+    }
   }
 
-  return { data, loading, error, menus, pages, load }
+  async function loadQuiet() {
+    try {
+      data.value = await api<Preview>(`/agent/changes/${id()}/preview`)
+    } catch {
+      return
+    }
+    if (data.value?.change.status === 'publishing') setTimeout(() => { void loadQuiet() }, 400)
+  }
+
+  async function publishThis() {
+    error.value = ''
+    try {
+      const reply = await api<{ message?: string }>('/agent/changes/publish', { method: 'POST', body: { change_ids: [id()] } })
+      await load()
+      return reply.message ?? 'Publishing now'
+    } catch (err) {
+      error.value = err instanceof ApiError ? err.message : 'Could not publish this change.'
+      return ''
+    }
+  }
+
+  return { data, loading, error, menus, pages, load, publishThis }
 }
 
 export function useUndoAgentChange(changeId: () => string, title: () => string, done: (message: string) => void) {
@@ -92,14 +120,17 @@ export function useUndoAgentChange(changeId: () => string, title: () => string, 
   return { reason, busy, error, undo }
 }
 
-export function useAgentChangeList(onError: (text: string) => void) {
+export function useAgentChangeList(onError: (text: string) => void, onMessage?: (text: string) => void) {
   const loading = ref(true)
+  const publishing = ref(false)
   const changes = ref<AgentChangeItem[]>([])
+  const selected = ref<string[]>([])
 
   async function load() {
     loading.value = true
     try {
       changes.value = (await api<{ changes: AgentChangeItem[] }>('/agent/changes?limit=50')).changes
+      selected.value = selected.value.filter((id) => changes.value.some((c) => c.id === id && c.status === 'open'))
     } catch (err) {
       onError(err instanceof ApiError ? err.message : 'Could not load changes.')
     } finally {
@@ -107,5 +138,24 @@ export function useAgentChangeList(onError: (text: string) => void) {
     }
   }
 
-  return { loading, changes, load }
+  function toggle(id: string, on: boolean) {
+    selected.value = on ? [...new Set([...selected.value, id])] : selected.value.filter((x) => x !== id)
+  }
+
+  async function publishSelected() {
+    if (!selected.value.length) return
+    publishing.value = true
+    try {
+      const reply = await api<{ message?: string }>('/agent/changes/publish', { method: 'POST', body: { change_ids: selected.value } })
+      onMessage?.(reply.message ?? 'Publishing now')
+      selected.value = []
+      await load()
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : 'Could not publish the selected changes.')
+    } finally {
+      publishing.value = false
+    }
+  }
+
+  return { loading, publishing, changes, selected, load, toggle, publishSelected }
 }

@@ -97,10 +97,10 @@ export const setAgentAlertsUndo: OperationUndo = {
     return { url: w.url, events: [...w.events], ciphertext: secretCipher(ctx, 'agent_webhook') }
   },
   restore: (ctx, snap, actor) => {
-    const s = snap as { url: string | null; events: Array<'published' | 'blocked' | 'token_paused' | 'review_requested'>; ciphertext: string | null }
+    const s = snap as { url: string | null; events: Array<'published' | 'blocked' | 'token_paused' | 'publish_volume' | 'review_requested'>; ciphertext: string | null }
     writeSecretCipher(ctx, 'agent_webhook', s.ciphertext, actor)
     // setWebhook deletes the secret when url is null — put ciphertext back after if needed.
-    setWebhook(ctx, actor, { url: s.url, events: s.events.filter((e) => e !== 'review_requested') as Array<'published' | 'blocked' | 'token_paused'> })
+    setWebhook(ctx, actor, { url: s.url, events: s.events.filter((e) => e !== 'review_requested') as Array<'published' | 'blocked' | 'token_paused' | 'publish_volume'> })
     if (s.ciphertext && s.url) writeSecretCipher(ctx, 'agent_webhook', s.ciphertext, actor)
   },
 }

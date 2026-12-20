@@ -738,7 +738,7 @@ describe('useBrandEditor', () => {
     expect(screen.submitNote.value).toBe('')
     expect(screen.submitting.value).toBe(false)
     expect(screen.loading.value).toBe(false)
-    expect(screen.publishNotice.value).toBe('')
+    expect(screen.publishNotice.value).toBe('Live')
     expect(screen.error.value).toBe('')
     expect(screen.saveStatus.value).toBe('saved')
   })

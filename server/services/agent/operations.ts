@@ -667,7 +667,7 @@ export const OPERATIONS: Operation[] = [
       dontUseWhen: ['You have not made a change yet.'],
       before: ['A change id from an edit tool or list_changes.'],
       effect: READ_EFFECT,
-      returns: CHANGE_RETURNS,
+      returns: `${CHANGE_RETURNS} While a publish is in flight or done, \`change.publish_status\` is \`queued\`, \`publishing\` or \`live\`, with \`change.publish_message\`, \`change.job_id\` and \`change.check\`.`,
       example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
     },
   }),
@@ -1457,9 +1457,31 @@ export const OPERATIONS: Operation[] = [
       dontUseWhen: ['The person has not seen or agreed to the change and it is big or unusual (see the good-practice note).', 'You are unsure what the change does: preview_change first.'],
       before: ['preview_change and read `if_you_publish`.'],
       effect: 'LIVE. The public site changes within seconds, the audit log records the publish (as the person, via "token"), and the owner is emailed. Check with get_change that status is "published". Undo with undo_change.' + HINT_PUBLISH,
-      returns: `${CHANGE_RETURNS} \`result.published\` (true = going live).`,
-      errors: { rule_denied: 'A rule refuses this change. Do not retry. Discard it and tell the person.', rate_limited: 'Too many publishes. Wait the seconds it says.' },
+      returns: `${CHANGE_RETURNS} \`result.published\`, \`result.status\` (\`queued\`, \`publishing\` or \`live\`), \`result.job_id\`, \`result.message\`, \`result.check\` (call get_change).`,
+      errors: { rule_denied: 'A rule refuses this change. Do not retry. Discard it and tell the person.', rate_limited: 'This token hit the server publish ceiling. Wait the seconds it says.' },
       example: { input: { change_id: 'chg_01K' }, note: 'Replace with a real id.' },
+    },
+  }),
+  op({
+    name: 'publish_changes',
+    level: 'decide',
+    method: 'POST',
+    path: '/changes/publish',
+    input: definedOperation('publish_changes')!.input,
+    undo: exemptUndo('Undo each change with undo_change. rollback_site restores the previous release.'),
+    allowGui: true,
+    runGui: (ctx, principal, input) => definedOperation('publish_changes')!.execute(ctx, principal, input),
+    run: (ctx, agent, input) => definedOperation('publish_changes')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
+    doc: {
+      summary: 'Publish several open changes together as one rebuild.',
+      what: 'Publishes every listed change. Checks still run per change, and a failing check refuses that change before anything is queued. The publishes wait on the site queue and go live as one rebuild. The reply says queued, publishing or live.',
+      useWhen: ['The person asked to put several changes live.', 'A redesign is split across several changes.'],
+      dontUseWhen: ['There is one change: publish_change.', 'A change is already live: undo_change.'],
+      before: ['Each change_id is open, and preview_change says it can go live.'],
+      effect: 'LIVE. The public site changes when the merged publish finishes. Check with get_change. Undo each change with undo_change.' + HINT_PUBLISH,
+      returns: '`published`, `status` (`queued`, `publishing` or `live`), `job_id`, `message`, `check`, `change_ids`, and `estimate_seconds` when queued.',
+      errors: { rule_denied: 'A rule refuses one of the changes. Nothing in the batch is published.', rate_limited: 'This token hit the server publish ceiling. Wait the seconds it says.' },
+      example: { input: { change_ids: ['chg_01K'], reason: 'The owner asked to put the redesign live.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
   op({
@@ -1486,7 +1508,7 @@ export const OPERATIONS: Operation[] = [
       dontUseWhen: ['You staged the edit in an open change: publish_change sends that change.', 'The page has nothing new to publish. Call rebuild_site to re-render live pages that already match their published versions.'],
       before: ['The page exists and the person asked for it to go live.'],
       effect: 'LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.',
-      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
+      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.',
       example: { input: { page_id: 'pg_01K', reason: 'The owner asked to publish the events page.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
@@ -1513,7 +1535,7 @@ export const OPERATIONS: Operation[] = [
       dontUseWhen: ['You staged the edit in an open change: publish_change sends that change.', 'The part has nothing new to publish.'],
       before: ['The site part exists and the person asked for it to go live.'],
       effect: 'LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.',
-      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.',
+      returns: '`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.',
       example: { input: { site_part_id: 'sp_01K', reason: 'The owner asked to publish the new banner.' }, note: 'The builder calls the same op and omits reason.' },
     },
   }),
@@ -2274,7 +2296,7 @@ function permissionText(o: Operation): string {
   const operator = o.action === 'operator' || o.action === 'manage_backups' ? 'Operator only. ' : ''
   if (o.level === 'read') return `${operator}Read-only tokens too.`
   if (o.level === 'manage') return `${operator}Draft tokens. Rule action: "${o.action}".`
-  if (o.name === 'publish_change') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
+  if (o.name === 'publish_change' || o.name === 'publish_changes') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
   if (o.name === 'discard_change') return 'Draft tokens, own changes only.'
   if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'import_kit_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
   return `${operator}Draft tokens.${o.action ? ` Rule action: "${o.action}".` : ''}`

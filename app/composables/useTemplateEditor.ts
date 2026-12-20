@@ -5,6 +5,7 @@ import type { PluginCatalogBlock } from '#shared/blocks/fields'
 import type { TemplateRules } from '#shared/templates'
 import type { WorkflowState } from '#shared/workflow'
 import { setPluginCatalog } from '../utils/block-fields'
+import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch, type PublishSnapshot, type PublishWatchResult } from './usePublishWatch'
 
 export interface TemplateRow {
@@ -46,7 +47,7 @@ interface State {
   showSubmit: Ref<boolean>
   submitNote: Ref<string>
   publishNotice: Ref<string>
-  afterPublish: (read: () => Promise<PublishSnapshot>) => Promise<PublishWatchResult>
+  afterPublish: (read: () => Promise<PublishSnapshot>, opts?: { timeoutMs?: number }) => Promise<PublishWatchResult>
 }
 
 async function loadTemplate(state: State, opts?: { quiet?: boolean }) {
@@ -114,15 +115,17 @@ async function publishTemplate(state: State) {
   try {
     if (state.pending) await saveTemplate(state)
     const note = submitNote.value.trim() ? { note: submitNote.value.trim() } : {}
+    let queued: unknown
     try {
-      await api(`/templates/${id()}/publish`, { method: 'POST', body: note })
+      queued = await api(`/templates/${id()}/publish`, { method: 'POST', body: note })
     } catch (err) {
       // Checks stopped it. The owner may publish anyway with a reason (no-nanny, 7 Dec 2026).
       if (!(err instanceof ApiError) || err.code !== 'validation_failed') throw err
       const reason = askOverride(err.message)
       if (!reason || reason.trim().length < 5) throw err
-      await api(`/templates/${id()}/publish`, { method: 'POST', body: { ...note, overrideReason: reason.trim() } })
+      queued = await api(`/templates/${id()}/publish`, { method: 'POST', body: { ...note, overrideReason: reason.trim() } })
     }
+    publishNotice.value = noticeFromPublishReply(queued)
     showSubmit.value = false
     submitNote.value = ''
     const result = await afterPublish(async () => {
@@ -137,8 +140,11 @@ async function publishTemplate(state: State) {
         workflowState: data.template.workflowState,
         hasUnpublishedChanges: data.template.draftVersionId !== data.template.publishedVersionId,
       }
-    })
-    if (!result.timedOut && result.workflowState !== 'approved') await loadTemplate(state, { quiet: true })
+    }, { timeoutMs: publishWatchTimeoutMs(queued) })
+    if (!result.timedOut && result.workflowState !== 'approved') {
+      publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
+      await loadTemplate(state, { quiet: true })
+    }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
   } finally {

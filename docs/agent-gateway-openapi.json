@@ -2006,7 +2006,7 @@
       "get": {
         "operationId": "get_change",
         "summary": "One change: its state and what it does.",
-        "description": "One change: its state and what it does. Returns the change as edit tools do: status, per-target diff, what publishing would do, and next steps. Also brings its status up to date (for example from publishing to published).\nUse when: After publish_change, to check whether it is live yet. To re-read a change before deciding.\nNot when: You have not made a change yet.\nFirst: A change id from an edit tool or list_changes.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "One change: its state and what it does. Returns the change as edit tools do: status, per-target diff, what publishing would do, and next steps. Also brings its status up to date (for example from publishing to published).\nUse when: After publish_change, to check whether it is live yet. To re-read a change before deciding.\nNot when: You have not made a change yet.\nFirst: A change id from an edit tool or list_changes.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). While a publish is in flight or done, `change.publish_status` is `queued`, `publishing` or `live`, with `change.publish_message`, `change.job_id` and `change.check`.\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Read"
         ],
@@ -2017,7 +2017,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). While a publish is in flight or done, `change.publish_status` is `queued`, `publishing` or `live`, with `change.publish_message`, `change.job_id` and `change.check`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7140,7 +7140,7 @@
       "post": {
         "operationId": "publish_change",
         "summary": "Make a change live NOW, as the person you act for.",
-        "description": "Make a change live NOW, as the person you act for. Publishes every page and site part in the change within seconds, with the same rights and the same checks as the Publish button for the person you act for. There is no approval step. Only a deny rule on your token, a failing check, or that person's own access can stop it. It never publishes part of a change.\nUse when: The person told you to make it live, and preview_change says goes_live. An emergency edit like a 3am link takedown.\nNot when: The person has not seen or agreed to the change and it is big or unusual (see the good-practice note). You are unsure what the change does: preview_change first.\nFirst: preview_change and read `if_you_publish`.\nEffect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via \"token\"), and the owner is emailed. Check with get_change that status is \"published\". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published` (true = going live).\nErrors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: Too many publishes. Wait the seconds it says.\nExample: {\"change_id\":\"chg_01K\"}",
+        "description": "Make a change live NOW, as the person you act for. Publishes every page and site part in the change within seconds, with the same rights and the same checks as the Publish button for the person you act for. There is no approval step. Only a deny rule on your token, a failing check, or that person's own access can stop it. It never publishes part of a change.\nUse when: The person told you to make it live, and preview_change says goes_live. An emergency edit like a 3am link takedown.\nNot when: The person has not seen or agreed to the change and it is big or unusual (see the good-practice note). You are unsure what the change does: preview_change first.\nFirst: preview_change and read `if_you_publish`.\nEffect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via \"token\"), and the owner is emailed. Check with get_change that status is \"published\". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published`, `result.status` (`queued`, `publishing` or `live`), `result.job_id`, `result.message`, `result.check` (call get_change).\nErrors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.\nExample: {\"change_id\":\"chg_01K\"}",
         "tags": [
           "Decide"
         ],
@@ -7151,7 +7151,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published` (true = going live).",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published`, `result.status` (`queued`, `publishing` or `live`), `result.job_id`, `result.message`, `result.check` (call get_change).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7230,11 +7230,11 @@
         }
       }
     },
-    "/pages/{page_id}/publish": {
+    "/changes/publish": {
       "post": {
-        "operationId": "publish_page",
-        "summary": "Publish one page now. Undo restores the previous live version.",
-        "description": "Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this page. The draft was edited in the builder and should go live.\nNot when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish. Call rebuild_site to re-render live pages that already match their published versions.\nFirst: The page exists and the person asked for it to go live.\nEffect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"page_id\":\"pg_01K\",\"reason\":\"The owner asked to publish the events page.\"}",
+        "operationId": "publish_changes",
+        "summary": "Publish several open changes together as one rebuild.",
+        "description": "Publish several open changes together as one rebuild. Publishes every listed change. Checks still run per change, and a failing check refuses that change before anything is queued. The publishes wait on the site queue and go live as one rebuild. The reply says queued, publishing or live.\nUse when: The person asked to put several changes live. A redesign is split across several changes.\nNot when: There is one change: publish_change. A change is already live: undo_change.\nFirst: Each change_id is open, and preview_change says it can go live.\nEffect: LIVE. The public site changes when the merged publish finishes. Check with get_change. Undo each change with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.\nWho: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.\nReturns: `published`, `status` (`queued`, `publishing` or `live`), `job_id`, `message`, `check`, `change_ids`, and `estimate_seconds` when queued.\nErrors: rule_denied: A rule refuses one of the changes. Nothing in the batch is published. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.\nExample: {\"change_ids\":[\"chg_01K\"],\"reason\":\"The owner asked to put the redesign live.\"}",
         "tags": [
           "Decide"
         ],
@@ -7245,7 +7245,117 @@
         ],
         "responses": {
           "200": {
-            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.",
+            "description": "`published`, `status` (`queued`, `publishing` or `live`), `job_id`, `message`, `check`, `change_ids`, and `estimate_seconds` when queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "change_ids": [
+            "chg_01K"
+          ],
+          "reason": "The owner asked to put the redesign live."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "change_ids": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "description": "Open change ids to publish together.",
+                    "examples": [
+                      [
+                        "chg_01K"
+                      ]
+                    ]
+                  },
+                  "note": {
+                    "description": "A short note for the record.",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "change_ids"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "change_ids": [
+                  "chg_01K"
+                ],
+                "reason": "The owner asked to put the redesign live."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pages/{page_id}/publish": {
+      "post": {
+        "operationId": "publish_page",
+        "summary": "Publish one page now. Undo restores the previous live version.",
+        "description": "Publish one page now. Undo restores the previous live version. Puts the current page draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes the page offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the page, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this page. The draft was edited in the builder and should go live.\nNot when: You staged the edit in an open change: publish_change sends that change. The page has nothing new to publish. Call rebuild_site to re-render live pages that already match their published versions.\nFirst: The page exists and the person asked for it to go live.\nEffect: LIVE. The public page updates when the publish job finishes. undo_change restores the previous live HTML, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_sections\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.\nExample: {\"page_id\":\"pg_01K\",\"reason\":\"The owner asked to publish the events page.\"}",
+        "tags": [
+          "Decide"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7341,7 +7451,7 @@
       "post": {
         "operationId": "publish_site_part",
         "summary": "Publish one site part now. Undo restores the previous live version.",
-        "description": "Publish one site part now. Undo restores the previous live version. Puts the current menu, header, footer or banner draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes it offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the part, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this menu, header, footer or banner.\nNot when: You staged the edit in an open change: publish_change sends that change. The part has nothing new to publish.\nFirst: The site part exists and the person asked for it to go live.\nEffect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.\nExample: {\"site_part_id\":\"sp_01K\",\"reason\":\"The owner asked to publish the new banner.\"}",
+        "description": "Publish one site part now. Undo restores the previous live version. Puts the current menu, header, footer or banner draft live, the same call as the builder Publish button. Undo restores the previous live version, or takes it offline if this was its first publish, and refuses if a later publish overwrote it. If this caller already has exactly one open content change that includes the part, this sends that change instead of writing a second undo row.\nUse when: The person asked to publish this menu, header, footer or banner.\nNot when: You staged the edit in an open change: publish_change sends that change. The part has nothing new to publish.\nFirst: The site part exists and the person asked for it to go live.\nEffect: LIVE. The public site updates when the publish job finishes. undo_change restores the previous live version, or takes a first publish offline.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.\nExample: {\"site_part_id\":\"sp_01K\",\"reason\":\"The owner asked to publish the new banner.\"}",
         "tags": [
           "Decide"
         ],
@@ -7352,7 +7462,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`.",
+            "description": "`publishId`, `reviewId`, `versionId`, `jobId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `message`, `check`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10418,8 +10528,8 @@
     "/manage/agent-alerts": {
       "post": {
         "operationId": "set_agent_alerts",
-        "summary": "Set where agent alerts (published, blocked, paused) are sent.",
-        "description": "Set where agent alerts (published, blocked, paused) are sent. Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.\nUse when: The person asked to be alerted when agents publish, are blocked or are paused.\nNot when: You want to pause agents (set_agents_paused).\nEffect: LIVE. Saved at once. Not enforced, just good practice: prefer that the person types a secret into Settings themselves, because anything you are given passes through this chat.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: `url` (shortened), `events`, `secretSet`.\nExample: {\"url\":\"https://hooks.example.org/agents\",\"events\":[\"published\",\"blocked\"],\"reason\":\"The owner wants alerts in their chat.\"}",
+        "summary": "Set where agent alerts (published, blocked, paused, publish volume) are sent.",
+        "description": "Set where agent alerts (published, blocked, paused, publish volume) are sent. Saves the alert address, the events to send and, write-only, the signing secret. The returned address is shortened.\nUse when: The person asked to be alerted when agents publish, are blocked, are paused, or publish more than the hourly threshold.\nNot when: You want to pause agents (set_agents_paused).\nEffect: LIVE. Saved at once. Not enforced, just good practice: prefer that the person types a secret into Settings themselves, because anything you are given passes through this chat.\nWho: Draft tokens. Rule action: \"manage_settings\".\nReturns: `url` (shortened), `events`, `secretSet`.\nExample: {\"url\":\"https://hooks.example.org/agents\",\"events\":[\"published\",\"blocked\"],\"reason\":\"The owner wants alerts in their chat.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -10493,17 +10603,18 @@
                     "description": "The https address that receives alerts, or null to turn alerts off."
                   },
                   "events": {
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "published",
                         "blocked",
-                        "token_paused"
+                        "token_paused",
+                        "publish_volume"
                       ]
                     },
-                    "description": "Which alerts to send: published, blocked, token_paused."
+                    "description": "Which alerts to send: published, blocked, token_paused, publish_volume."
                   },
                   "secret": {
                     "description": "Signing secret (write-only). A string sets it, null removes it, leave out to keep it.",
@@ -12562,7 +12673,7 @@
       "post": {
         "operationId": "publish_brand",
         "summary": "Publish the brand draft, putting the new look live.",
-        "description": "Publish the brand draft, putting the new look live. Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.\nUse when: The person confirmed the brand draft should go live.\nNot when: There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.\nEffect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`.\nExample: {\"reason\":\"The owner approved the new colours.\"}",
+        "description": "Publish the brand draft, putting the new look live. Runs the same publish as the Publish button on the brand screen, as the token owner. The site rebuilds in about a minute.\nUse when: The person confirmed the brand draft should go live.\nNot when: There is no draft (edit_brand first). To re-render live pages that already match their published versions, call rebuild_site.\nEffect: LIVE. The whole site changes look after the rebuild. Not enforced, just good practice: preview and let the person confirm before publishing a look change.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.\nExample: {\"reason\":\"The owner approved the new colours.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -12573,7 +12684,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`publishId`, `summary`, `warnings`.",
+            "description": "`publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13064,7 +13175,7 @@
       "post": {
         "operationId": "publish_page_type",
         "summary": "Publish a page type draft.",
-        "description": "Publish a page type draft. Runs the same publish as the page type screen, as the token owner.\nUse when: The person confirmed the page type draft should go live.\nNot when: There is no draft.\nEffect: LIVE. The page type changes at once.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`.\nExample: {\"key\":\"campaign\",\"reason\":\"The owner approved the new rules.\"}",
+        "description": "Publish a page type draft. Runs the same publish as the page type screen, as the token owner.\nUse when: The person confirmed the page type draft should go live.\nNot when: There is no draft.\nEffect: LIVE. The page type changes at once.\nWho: Draft tokens. Rule action: \"manage_brand\".\nReturns: `publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.\nExample: {\"key\":\"campaign\",\"reason\":\"The owner approved the new rules.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -13075,7 +13186,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`publishId`, `summary`, `warnings`.",
+            "description": "`publishId`, `summary`, `warnings`, `status` (`queued`, `publishing` or `live`), `jobId`, `message`, `check`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15745,7 +15856,7 @@
       "post": {
         "operationId": "rebuild_site",
         "summary": "Re-render every live page into a new release.",
-        "description": "Re-render every live page into a new release. Queues the same rebuild a settings save queues. The worker writes a new release from the versions that are already live. Drafts, approvals and content stay as they are.\nUse when: A server release changed how pages render and the live site should pick it up, or the live pages look stale against their published versions.\nNot when: There is a draft to publish. publish_change, publish_page and publish_brand send that.\nEffect: LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.\nWho: Draft tokens. Rule action: \"rollback_site\".\nReturns: `rebuilding` (true when this call queued the job).\nErrors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: Too many publishes. Wait the seconds it says.\nExample: {\"reason\":\"A server release changed how pages render.\"}",
+        "description": "Re-render every live page into a new release. Queues the same rebuild a settings save queues. The worker writes a new release from the versions that are already live. Drafts, approvals and content stay as they are.\nUse when: A server release changed how pages render and the live site should pick it up, or the live pages look stale against their published versions.\nNot when: There is a draft to publish. publish_change, publish_page and publish_brand send that.\nEffect: LIVE. The public pages are re-rendered after the job finishes. rollback_site goes back to the previous release.\nWho: Draft tokens. Rule action: \"rollback_site\".\nReturns: `rebuilding` (true when this call queued the job).\nErrors: invalid_state: The site has never been published, so there is nothing to re-render. forbidden: Only an admin can re-render the live site. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.\nExample: {\"reason\":\"A server release changed how pages render.\"}",
         "tags": [
           "Manage the site"
         ],

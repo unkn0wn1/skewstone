@@ -2,7 +2,7 @@
 
 - **Status:** Accepted. Access is the only rule ([ADR 0005](0005-rollback-and-approval.md)); the original "rules decide what goes live" design is superseded by the amendments below. Updated 2026-11-20 (phases 0 to 3 built).
 - **Date:** 2026-11-20
-- **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them. [0032](0032-credential-actions-follow-role.md): two-factor reset and the backup key are ordinary operations, authorized by the role. The 11 Dec note that they stayed GUI-only is the hold this replaces.
+- **Superseded in part by:** [0031](0031-person-scoped-tokens.md): a token belongs to a person in `install.db` and can reach every site they can open, optionally narrowed to some of them. [0032](0032-credential-actions-follow-role.md): two-factor reset and the backup key are ordinary operations, authorized by the role. The 11 Dec note that they stayed GUI-only is the hold this replaces. [0054](0054-publish-queue-and-volume-alerts.md): the hourly and daily publish refusals are gone; volume raises an alert.
 
 ## Context
 
@@ -34,7 +34,7 @@ Three things made this a decision rather than a feature:
 
 **Tokens** are random 256-bit secrets starting `sbt_`, stored only as a SHA-256 hash, shown once. A token has an owner (an admin), an access level (`read` or `draft`), rules, rate limits, an optional expiry and IP allow-list, and can be paused, revoked or put in always-allow. A token acts as its owner but cannot manage tokens, users or settings, and cannot do anything a rule or the never-list forbids. It may propose the AI personality; a person must approve that, and a deny rule with actions * refuses the proposal. There is one kill switch for all agents.
 
-**Safety nets.** Per-token rate limits (defaults 120 reads and 30 edits a minute, 10 publishes an hour and 30 a day) kept in SQLite. Three blocked attempts (deny rule, forbidden; the never-list was removed 2 Dec 2026) in ten minutes pause the token and notify the owner. Every blocked attempt is audited. An agent cannot edit a page that is waiting for a person's approval (that would withdraw their review).
+**Safety nets.** Per-token rate limits (defaults 120 reads and 30 edits a minute, 10 publishes an hour and 30 a day) kept in SQLite. The publish refusals are superseded by [ADR 0054](0054-publish-queue-and-volume-alerts.md): ordinary volume is not refused, and crossing the hourly number raises one alert. Three blocked attempts (deny rule, forbidden; the never-list was removed 2 Dec 2026) in ten minutes pause the token and notify the owner. Every blocked attempt is audited. An agent cannot edit a page that is waiting for a person's approval (that would withdraw their review).
 
 **Undo.** `undo_change` rebuilds the pre-change content as a new change that goes through the same rules (so a token needs an `undo_change` rule to undo by itself). It is refused if anyone has published over the change since. An admin can undo any agent change in one call (`POST /api/v1/agent/changes/:id/undo`); that publishes at once and is not held to the token's rules.
 
@@ -187,7 +187,7 @@ No client config uses one. Checked: [how-to/connect-mcp.md](../how-to/connect-mc
 
 ## Update 17 December 2026: the rate-limit wait is the time left in the window
 
-`retryAfterSeconds` used to be a fixed pause: 30 seconds for reads and edits, 600 for the hourly publish limit, 3600 for the daily one. It is now the oldest counted call still inside the window, plus the window, minus now, rounded up to a whole second, and at least 1. The error message names that same number. Reads and edits use a minute. Publishes use an hour, then a day. `takeCall` and `assertCanPublish` both do this.
+`retryAfterSeconds` used to be a fixed pause: 30 seconds for reads and edits, 600 for the hourly publish limit, 3600 for the daily one. It is now the oldest counted call still inside the window, plus the window, minus now, rounded up to a whole second, and at least 1. The error message names that same number. Reads and edits use a minute. Publish refusals for an hour or a day are superseded by [ADR 0054](0054-publish-queue-and-volume-alerts.md); the remaining publish 429 is the server ceiling, and that reply uses the same wait.
 
 ## Amendment, 17 December 2026: photograph the existing page, do not build another renderer
 

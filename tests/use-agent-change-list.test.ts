@@ -111,4 +111,21 @@ describe('useAgentChangeList', () => {
     expect(screen.changes.value).toEqual([older])
     expect(screen.loading.value).toBe(false)
   })
+
+  it('publishes the selected open changes together', async () => {
+    const onError = vi.fn()
+    const onMessage = vi.fn()
+    const screen = useAgentChangeList(onError, onMessage)
+    screen.changes.value = [older]
+    screen.toggle(older.id, true)
+    apiMock.mockResolvedValueOnce({ message: 'Publishing now', status: 'publishing', change_ids: [older.id] })
+    apiMock.mockResolvedValueOnce({ changes: [{ ...older, status: 'publishing', publishMessage: 'Publishing now' }] })
+
+    await screen.publishSelected()
+
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/agent/changes/publish', { method: 'POST', body: { change_ids: [older.id] } })
+    expect(onMessage).toHaveBeenCalledWith('Publishing now')
+    expect(screen.selected.value).toEqual([])
+    expect(onError).not.toHaveBeenCalled()
+  })
 })

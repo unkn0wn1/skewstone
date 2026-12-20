@@ -1,0 +1,1 @@
+- **Publish queue.** Waiting publishes on a site go live as one rebuild. The screen and the AI reply say Publishing now, Queued, or Live. A token is not refused for ordinary publish volume; crossing its hourly threshold raises one alert with Revoke. `publish_changes` puts several open changes live together.

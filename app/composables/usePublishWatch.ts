@@ -82,7 +82,6 @@ export function usePublishWatch() {
   })
 
   async function afterPublish(read: () => Promise<PublishSnapshot>, opts: PublishWatchOptions = {}) {
-    notice.value = ''
     const result = await watchPublish(read, {
       ...opts,
       shouldStop: () => !active || !!opts.shouldStop?.(),
