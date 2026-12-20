@@ -74,7 +74,7 @@ The login page still shows the password form, because it does not know who is an
 
 ## Invites
 
-When a provider is enabled, the invite page offers those buttons as well as the password form. If the invited email's domain requires company sign-in, the password form is hidden.
+When a provider is enabled, the invite page offers those buttons as well as the password form. If the invited email's domain requires company sign-in, the password form is hidden. The invite email then tells the person to open the same `/invite#token=…` link and choose the **Sign in with …** button for that provider, and does not ask them to choose a password. A site invite and a Global invite use that mail. A site with no mailer of its own still sends it through the install mailer.
 
 Starting from the invite stores the invite on the sign-in. The company email must match the invited email. A different email is refused and is not linked to the invite.
 

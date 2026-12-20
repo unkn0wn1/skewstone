@@ -161,9 +161,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** o
 | `GET` | `/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
 | `POST` | `/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
 | `GET` | `/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
-| `GET` | `/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
-| `POST` | `/manage/backups/create` | Start a backup now. |
-| `POST` | `/manage/backups/key` | Create or replace the backup encryption key. |
+| `GET` | `/manage/backups` | Operator only: backup settings, recent backup runs and the stored backup folders. |
+| `POST` | `/manage/backups/create` | Operator only: start a backup now. |
+| `POST` | `/manage/backups/key` | Operator only: create or replace the backup encryption key. |
 | `GET` | `/manage/job` | Check a background job (a backup, a publish, an email). |
 | `POST` | `/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `POST` | `/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
@@ -176,7 +176,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **191** o
 | `GET` | `/manage/agent-alerts/current` | Read the agent alert address and events. |
 | `POST` | `/manage/agent-alerts/test` | Send one test agent alert. |
 | `GET` | `/manage/ai/models` | List AI models for the Settings picker. |
-| `POST` | `/manage/backups/settings` | Update the backup folder and encryption. |
+| `POST` | `/manage/backups/settings` | Operator only: update the backup folder and encryption. |
 | `POST` | `/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | `GET` | `/manage/people` | List people across the sites you may see. |
 | `GET` | `/manage/people/get` | One person, cut to the sites you may see. |

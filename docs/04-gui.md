@@ -90,7 +90,7 @@ flowchart TD
 | Section | Contents | Who |
 | --- | --- | --- |
 | General | Site name, primary domain, title pattern, site time zone, favicon override | Admin |
-| Publishing (rules) | The publishing rule (anyone who can edit a thing can publish it, the assistant and agents too), releases, rollback and the audit log | Admin |
+| Who can publish | The publishing rule: anyone who can edit a thing can publish it, the assistant and agents too | Admin |
 | Integrations | Cloudflare zone and token; email (Google Workspace). The mail section names the mailer in use: this site, or the install mailer | Admin or operator |
 | AI | Provider, model and key, caps, and a test call | Admin |
 | AI personality | How the built-in assistant talks to you. Outside agents do not read it | Admin |
@@ -101,7 +101,7 @@ flowchart TD
 | Plugins | Install, turn on and remove plugins; a plugin's options and CSS ([plugins.md](plugins.md)) | Designer and up |
 | Agents | Four tabs: Tokens (every token with the sites it works on, its rules, limits, expiry, pause and revoke, and a Make a token button that says which sites the new token will reach before you mint it), Changes (with undo), Activity and Alerts. Tokens for other people are made on Users, see [AI access](#ai-access-tokens-belong-to-people) | Admin |
 | Users | A site admin sees people on sites they administer. They invite, change a role at or below their own, and disable someone on this site. They cannot change their own role, touch an operator, or reset two-factor for someone who also belongs to a site they do not administer. **AI access** sits beside each person. An operator opening this page gets a link to Global, People | Admin |
-| Publishing (history) | Recent releases, activity, rebuild the live site, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
+| Releases | Recent releases, activity, rebuild the live site, Liquid Glass, and emergency rollback | Anyone who can read releases. Rebuild and rollback are admin |
 
 **Global** (`/global`) is for operators. Sites, System, Backups, People, Tokens, Mail and Sign-in live here. The old addresses `/settings/sites`, `/settings/system` and `/settings/backups` redirect, including the `/s/<slug>/` copies. A site admin who follows a redirect sees "Only an operator can do that."
 
@@ -226,7 +226,7 @@ There is no approval step. If you can edit it, you can publish it ([ADR 0005](de
 2. The publish is **pinned to that version**. Editing a page while it is being published is refused until it is live.
 3. The status label stays on Publishing while the job runs. The brand, page, page type and site part screens keep reading that record every few hundred milliseconds until it leaves Publishing (Live, or the state it had before if the publish failed). They stop after 30 seconds. If it is still Publishing then, the screen says to refresh instead of leaving that label up until you reload.
 4. **Publish history** (the old Approvals screen) is the record: who published what, when, how (a person, the assistant or an agent token), the note, the changes and the checks. It is read-only.
-5. **Settings, Publishing** lists recent releases. An admin can **Rebuild site** there: it re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Use it after an upgrade, or when the live site looks out of date. Roll back undoes it. The same action is `rebuild_site` for an agent.
+5. **Settings, Releases** lists recent releases. An admin can **Rebuild site** there: it re-renders every live page from the version that is already public and writes a new release. It does not publish drafts. Use it after an upgrade, or when the live site looks out of date. Roll back undoes it. The same action is `rebuild_site` for an agent.
 
 Page states and transitions are defined once in [13-data-model.md](13-data-model.md#page-workflow-states).
 

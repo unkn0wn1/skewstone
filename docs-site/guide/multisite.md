@@ -24,7 +24,7 @@ One Skewstone install can hold more than one site. That is the default: the pool
 
 A second site gets its public address from DNS and the edge, not from a new server. Point that site's hostname (the built-in `<slug>.example.org`, or a custom domain) at the same machine as the first site. The builder writes `sites.conf`; the shipped nginx loads it, so the new host is served after nginx reloads.
 
-With the bundled Caddy, `deploy/Caddyfile` only names `PUBLIC_HOST`, `BUILDER_HOST` and `PREVIEW_HOST`. Caddy will not obtain a certificate for a later site until that hostname is added to the Caddyfile and the Caddy container is recreated, or TLS is terminated somewhere else (Cloudflare, or a wildcard certificate for `*.example.org`). `--tls internal` still only signs the names in the Caddyfile. There is no ask endpoint for on-demand certificates yet.
+With the bundled Caddy, `deploy/Caddyfile` only names `PUBLIC_HOST` and `BUILDER_HOST`. `PREVIEW_HOST` is not needed: preview links are served on the builder host. Caddy will not obtain a certificate for a later site until that hostname is added to the Caddyfile and the Caddy container is recreated, or TLS is terminated somewhere else (Cloudflare, or a wildcard certificate for `*.example.org`). `--tls internal` still only signs the names in the Caddyfile. There is no ask endpoint for on-demand certificates yet.
 
 Built-in addresses such as `<slug>.example.org` work at nginx when the wildcard DNS and edge config are in place. HTTPS for those names still needs a certificate that covers them.
 

@@ -284,7 +284,8 @@ test('page types and the rest of settings', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('link', { name: 'General' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Publishing Anyone who can edit/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Who can publish Anyone who can edit/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Releases Recent releases/ })).toBeVisible()
   await page.screenshot({ path: shot('settings.png'), fullPage: true })
 
   await page.goto('/settings/general')
@@ -293,7 +294,7 @@ test('page types and the rest of settings', async ({ page }) => {
   await page.screenshot({ path: shot('settings-general.png'), fullPage: true })
 
   await page.goto('/settings/workflow')
-  await expect(page.getByRole('heading', { name: 'Publishing', exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Who can publish', exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText('Access is the only rule.', { exact: false })).toBeVisible()
   await page.screenshot({ path: shot('settings-workflow.png'), fullPage: true })
 

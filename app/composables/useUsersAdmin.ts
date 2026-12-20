@@ -21,7 +21,7 @@ function fail(err: unknown, fallback: string): string {
 
 function inviteNote(r: { existing?: boolean; inviteUrl?: string; emailConfigured?: boolean }): string {
   if (r.existing) return 'They already have an account, so they can sign in and open this site now.'
-  if (!r.inviteUrl) return 'Invite sent. They will get an email with a link to set a password.'
+  if (!r.inviteUrl) return 'Invite sent. They will get an email with a link to set up their account.'
   return r.emailConfigured === false
     ? 'Invited, but this install cannot send email, so none was sent. Send them the link below yourself (it works once, for 7 days).'
     : 'Invited. Send them the link below (it works once, for 7 days).'

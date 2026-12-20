@@ -51,7 +51,7 @@ onMounted(load)
       </div>
       <h2 class="mb-3 text-lg font-semibold text-gray-900 dark:text-gray-100">Custom HTML</h2>
       <label class="mb-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input v-model="customCode" type="checkbox" data-testid="custom-code" /> Allow custom HTML and scripts</label>
-      <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Adds a Custom HTML section and a head snippet. Anyone who can edit pages can then add code that runs on your public site, so only turn it on if you trust your editors and agents. Scripts and frames from the addresses it names are allowed automatically.</p>
+      <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Adds a Custom HTML section and a head snippet. Anyone who can edit pages can then add code that runs on your public site, so only turn it on if you trust the people who can edit pages, and agents. Scripts and frames from the addresses it names are allowed automatically.</p>
       <div v-if="customCode" class="mb-6">
         <label for="head-html" class="mb-1 block text-sm font-medium text-gray-900 dark:text-gray-100">Head snippet (every page)</label>
         <textarea id="head-html" v-model="headHtml" rows="6" class="w-full rounded-lg border border-gray-300 bg-white p-2 font-mono text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" placeholder="&lt;script src=&quot;https://example.com/widget.js&quot; defer&gt;&lt;/script&gt;" />

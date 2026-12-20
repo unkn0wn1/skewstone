@@ -2271,12 +2271,13 @@ export function operationAnnotations(o: Operation) {
 }
 
 function permissionText(o: Operation): string {
-  if (o.level === 'read') return 'Read-only tokens too.'
-  if (o.level === 'manage') return `Draft tokens. Rule action: "${o.action}".`
+  const operator = o.action === 'operator' || o.action === 'manage_backups' ? 'Operator only. ' : ''
+  if (o.level === 'read') return `${operator}Read-only tokens too.`
+  if (o.level === 'manage') return `${operator}Draft tokens. Rule action: "${o.action}".`
   if (o.name === 'publish_change') return 'Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.'
   if (o.name === 'discard_change') return 'Draft tokens, own changes only.'
   if (o.name === 'import_media' || o.name === 'upload_media' || o.name === 'import_kit_media' || o.name === 'set_alt_text' || o.name === 'set_media_focal_point' || o.name === 'approve_media_crop') return 'Draft tokens. No rule needed; a photo goes live only on a published page.'
-  return `Draft tokens.${o.action ? ` Rule action: "${o.action}".` : ''}`
+  return `${operator}Draft tokens.${o.action ? ` Rule action: "${o.action}".` : ''}`
 }
 
 /**

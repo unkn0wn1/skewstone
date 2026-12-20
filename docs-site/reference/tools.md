@@ -161,9 +161,9 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools
 | `list_install_sites` | site_admin | read | `GET /agent/v1/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
 | `set_site_status` | site_admin | manage | `POST /agent/v1/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
 | `get_system_status` | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
-| `list_backups` | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
-| `create_backup` | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
-| `create_backup_key` | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |
+| `list_backups` | site_admin | read | `GET /agent/v1/manage/backups` | Operator only: backup settings, recent backup runs and the stored backup folders. |
+| `create_backup` | site_admin | manage | `POST /agent/v1/manage/backups/create` | Operator only: start a backup now. |
+| `create_backup_key` | site_admin | manage | `POST /agent/v1/manage/backups/key` | Operator only: create or replace the backup encryption key. |
 | `get_job` | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | `revoke_all_preview_links` | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `admin_undo_change` | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
@@ -176,7 +176,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **191** tools
 | `get_agent_alerts` | site_admin | read | `GET /agent/v1/manage/agent-alerts/current` | Read the agent alert address and events. |
 | `test_agent_alerts` | site_admin | manage | `POST /agent/v1/manage/agent-alerts/test` | Send one test agent alert. |
 | `list_ai_models` | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
-| `update_backup_settings` | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
+| `update_backup_settings` | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Operator only: update the backup folder and encryption. |
 | `install_plugin_archive` | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | `list_people` | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
 | `get_person` | site_admin | read | `GET /agent/v1/manage/people/get` | One person, cut to the sites you may see. |

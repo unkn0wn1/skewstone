@@ -12,7 +12,7 @@ export interface SettingsArea {
 
 export const SETTINGS_AREAS: SettingsArea[] = [
   { to: '/settings/general', label: 'General', note: 'Site name, domain, and how page titles are written.', need: 'settings.manage', icon: 'settings' },
-  { to: '/settings/workflow', label: 'Publishing', note: 'Anyone who can edit a thing can publish it, the assistant and agents too. Releases, rollback and the audit log.', need: 'settings.manage', icon: 'approvals' },
+  { to: '/settings/workflow', label: 'Who can publish', note: 'Anyone who can edit a thing can publish it, the assistant and agents too.', need: 'settings.manage', icon: 'approvals' },
   { to: '/settings/integrations', label: 'Integrations', note: 'Cloudflare token and Google Workspace email.', need: 'settings.manage', icon: 'link' },
   { to: '/settings/ai', label: 'AI', note: 'Provider, key, caps, and a test call.', need: 'settings.manage', icon: 'sparkles' },
   { to: '/settings/ai-personality', label: 'AI personality', note: 'How the built-in assistant talks to you. Outside agents do not read this.', need: 'settings.manage', icon: 'sparkles' },
@@ -24,7 +24,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { to: '/settings/plugins', label: 'Plugins', note: 'Install, turn on and remove plugins, and set a plugin\'s options and CSS.', need: 'plugin.configure', icon: 'strip' },
   { to: '/settings/agents', label: 'Agents', note: 'Let an AI assistant make changes, within limits you set. Tokens, rules, alerts and undo.', need: 'settings.manage', icon: 'sparkles' },
   { to: '/settings/users', label: 'Users', note: 'Invite people, change roles, or disable someone on this site.', need: 'users.manage', icon: 'users' },
-  { to: '/settings/publishing', label: 'Publishing', note: 'Recent releases, rebuild the live site, and emergency rollback.', need: 'release.read', icon: 'external' },
+  { to: '/settings/publishing', label: 'Releases', note: 'Recent releases, rebuild the live site, and emergency rollback.', need: 'release.read', icon: 'external' },
   { to: '/settings/domains', label: 'Domains', note: 'This site\'s web addresses, and the DNS records for a new one.', need: 'settings.manage', icon: 'globe' },
 ]
 
