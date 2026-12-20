@@ -194,7 +194,7 @@ Builder chat tools call `invoke(chatPrincipal(...))` after the task scope check 
 | `GET /system`, `GET /install/system` | Operator | Version, disk, last backup, root domain, Cloudflare zone, and one row per site (database size, job queue, last publish). `databasePath` is the data directory |
 | `GET /install/sites` | Operator | Every site, including archived: id, slug, name, status, primary host, last publish. MCP `list_install_sites` |
 | `GET /install/mail` | Operator | The install mailer. MCP `get_install_mail` |
-| `PATCH /install/mail` | Operator | Change from, reply-to, Google client, or disconnect. MCP `update_install_mail` |
+| `PATCH /install/mail` | Operator | Change from, reply-to, Google client, Workspace domain, or disconnect. MCP `update_install_mail` |
 | `POST /install/mail/test` | Operator | Test send through the install mailer. MCP `send_install_mail_test` |
 | `POST /install/mail/google/start` | Operator | Google sign-in URL for the install mailer. MCP `start_install_mail_connect` |
 | `GET /install/mail/google/callback` | OAuth redirect | Stores the install grant in `install.db` and redirects to Global, Mail |

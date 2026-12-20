@@ -8522,7 +8522,7 @@
       "get": {
         "operationId": "get_settings",
         "summary": "Read the site settings: name, domain, tracking, SEO, AI and mail setup.",
-        "description": "Read the site settings: name, domain, tracking, SEO, AI and mail setup. Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened).\nUse when: Before changing a setting, or when asked how the site is configured.\nNot when: You want a secret value. Secrets are write-only and are never returned.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `name`, `primaryDomain`, `settings`, `secretsSet` (booleans), `mail`, `xaiOauth`.\nExample: {}",
+        "description": "Read the site settings: name, domain, tracking, SEO, AI and mail setup. Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened). Mail includes the Google redirect URI to copy and the optional Workspace domain.\nUse when: Before changing a setting, or when asked how the site is configured.\nNot when: You want a secret value. Secrets are write-only and are never returned.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `name`, `primaryDomain`, `settings`, `secretsSet` (booleans), `mail`, `xaiOauth`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -9103,6 +9103,18 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "google_workspace_domain": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 253
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Optional Google Workspace domain. When set, Connect adds hd=<domain> and the callback refuses an account outside it. Null clears it."
                           }
                         },
                         "additionalProperties": false
@@ -18405,7 +18417,7 @@
       "get": {
         "operationId": "get_install_mail",
         "summary": "Operator only: the install mailer.",
-        "description": "Operator only: the install mailer. From, reply-to, Google account, client secret set. Secrets stay hidden. A pinned token cannot.\nUse when: An operator asks how install mail is set up.\nNot when: This site's mail (get_settings).\nEffect: Reads. Changes nothing.\nWho: Operator only. Read-only tokens too.\nReturns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.\nExample: {}",
+        "description": "Operator only: the install mailer. From, reply-to, Google account, client secret set, the Google redirect URI to copy, and the optional Workspace domain. Secrets stay hidden. A pinned token cannot.\nUse when: An operator asks how install mail is set up.\nNot when: This site's mail (get_settings).\nEffect: Reads. Changes nothing.\nWho: Operator only. Read-only tokens too.\nReturns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`, `googleRedirectUri`, `googleWorkspaceDomain`, `affordances`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -18416,7 +18428,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.",
+            "description": "`transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`, `googleRedirectUri`, `googleWorkspaceDomain`, `affordances`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18459,7 +18471,7 @@
       "post": {
         "operationId": "update_install_mail",
         "summary": "Operator only: change the install mailer.",
-        "description": "Operator only: change the install mailer. From, reply-to, client id, write-only secret, or disconnect. A pinned token cannot.\nUse when: An operator asked to change install mail.\nNot when: This site's mailer (update_settings).\nFirst: get_install_mail\nEffect: LIVE. Saved at once.\nWho: Operator only. Draft tokens. Rule action: \"operator\".\nReturns: The same fields as get_install_mail.\nExample: {\"from\":\"hello@example.org\",\"reason\":\"The owner asked to set the install from address.\"}",
+        "description": "Operator only: change the install mailer. From, reply-to, client id, write-only secret, Workspace domain, or disconnect. A pinned token cannot.\nUse when: An operator asked to change install mail.\nNot when: This site's mailer (update_settings).\nFirst: get_install_mail\nEffect: LIVE. Saved at once.\nWho: Operator only. Draft tokens. Rule action: \"operator\".\nReturns: The same fields as get_install_mail.\nExample: {\"from\":\"hello@example.org\",\"reason\":\"The owner asked to set the install from address.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -18559,6 +18571,18 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 4000
+                  },
+                  "google_workspace_domain": {
+                    "description": "Google Workspace domain. When set, Connect adds hd=<domain> and the callback refuses an account outside it. Null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 253
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "disconnect": {
                     "description": "True to forget the connected Google account.",

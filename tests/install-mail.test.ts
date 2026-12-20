@@ -173,8 +173,11 @@ describe('install mailer', () => {
     const s = setup()
     s.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(s.admin.id)
     const operator: ActingAs = { id: s.admin.id, role: 'admin', isOperator: true }
-    const read = invoke(s.ctx, guiPrincipal(operator), 'get_install_mail', {}) as { googleConnected: boolean }
+    const read = invoke(s.ctx, guiPrincipal(operator), 'get_install_mail', {}) as { googleConnected: boolean; googleRedirectUri: string; googleWorkspaceDomain: string | null; affordances: { copyGoogleRedirectUri: boolean } }
     expect(read.googleConnected).toBe(false)
+    expect(read.googleRedirectUri).toBe(`${ORIGIN}/api/v1/install/mail/google/callback`)
+    expect(read.googleWorkspaceDomain).toBeNull()
+    expect(read.affordances.copyGoogleRedirectUri).toBe(true)
     invoke(s.ctx, guiPrincipal(operator), 'update_install_mail', { from: 'install@example.org', reason: 'The owner asked to set the from address.' })
     expect((invoke(s.ctx, guiPrincipal(operator), 'get_install_mail', {}) as { from: string }).from).toBe('install@example.org')
     expect(await code(() => invoke(s.ctx, guiPrincipal(s.admin), 'get_install_mail', {}))).toBe('forbidden')
@@ -201,5 +204,22 @@ describe('install mailer', () => {
     expect(s.ctx.db.select().from(secrets).where(eq(secrets.name, 'gmail_oauth')).all()).toEqual([])
     expect(getSettings(s.ctx).mail.googleConnected).toBe(false)
     expect(getSettings(s.ctx).mail.mailerInUse).toBe('The install mailer (from install@example.org)')
+  })
+
+  it('adds hd for an install Workspace domain, and refuses an account outside it', async () => {
+    const s = setup()
+    s.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(s.admin.id)
+    const operator: ActingAs = { id: s.admin.id, role: 'admin', isOperator: true }
+    invoke(s.ctx, guiPrincipal(operator), 'update_install_mail', { google_client_id: 'install.apps.googleusercontent.com', google_client_secret: 'install-secret', google_workspace_domain: '@Example.ORG', reason: 'The owner limited install mail to the Workspace domain.' })
+    expect((invoke(s.ctx, guiPrincipal(operator), 'get_install_mail', {}) as { googleWorkspaceDomain: string }).googleWorkspaceDomain).toBe('example.org')
+    const { url } = startInstallGoogleConnect(s.ctx, operator)
+    expect(new URL(url).searchParams.get('hd')).toBe('example.org')
+    const state = new URL(url).searchParams.get('state')!
+    setMailHttp(jsonHttp({
+      'https://oauth2.googleapis.com/token': { body: { access_token: 'at', refresh_token: 'rt', expires_in: 3600 } },
+      'https://www.googleapis.com/oauth2/v2/userinfo': { body: { email: 'install@other.org' } },
+    }))
+    await expect(finishInstallGoogleConnect(s.ctx, operator, { code: 'auth-code', state })).rejects.toThrow(/not in example.org/)
+    expect(s.install.prepare('SELECT name FROM install_secrets WHERE name = ?').get('gmail_oauth')).toBeFalsy()
   })
 })

@@ -2287,7 +2287,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Read the site settings: name, domain, tracking, SEO, AI and mail setup. Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened).
+Read the site settings: name, domain, tracking, SEO, AI and mail setup. Returns the site name, public domain, title pattern, tracking ids, SEO, AI and mail settings, which secrets are set (yes or no, never the values) and the agent alert setup (address shortened). Mail includes the Google redirect URI to copy and the optional Workspace domain.
 Use when: Before changing a setting, or when asked how the site is configured.
 Not when: You want a secret value. Secrets are write-only and are never returned.
 Effect: Nothing changes. Safe to call at any time.
@@ -4902,12 +4902,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Operator only: the install mailer. From, reply-to, Google account, client secret set. Secrets stay hidden. A pinned token cannot.
+Operator only: the install mailer. From, reply-to, Google account, client secret set, the Google redirect URI to copy, and the optional Workspace domain. Secrets stay hidden. A pinned token cannot.
 Use when: An operator asks how install mail is set up.
 Not when: This site's mail (get_settings).
 Effect: Reads. Changes nothing.
 Who: Operator only. Read-only tokens too.
-Returns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.
+Returns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`, `googleRedirectUri`, `googleWorkspaceDomain`, `affordances`.
 Example: {}
 ```
 
@@ -4925,13 +4925,14 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/install/mail/updat
 | `reply_to` | any | no | Default reply-to. Null clears it. |
 | `google_client_id` | any | no | Google OAuth client id. Null clears it. |
 | `google_client_secret` | string (max 4000 chars) | no | Google OAuth client secret. Write-only. Leave out to keep the saved secret. |
+| `google_workspace_domain` | any | no | Google Workspace domain. When set, Connect adds hd=<domain> and the callback refuses an account outside it. Null clears it. |
 | `disconnect` | boolean | no | True to forget the connected Google account. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Operator only: change the install mailer. From, reply-to, client id, write-only secret, or disconnect. A pinned token cannot.
+Operator only: change the install mailer. From, reply-to, client id, write-only secret, Workspace domain, or disconnect. A pinned token cannot.
 Use when: An operator asked to change install mail.
 Not when: This site's mailer (update_settings).
 First: get_install_mail

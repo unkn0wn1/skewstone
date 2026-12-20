@@ -37,12 +37,13 @@ function useGoogleMail(error: Ref<string>, saved: Ref<string>, saving: Ref<boole
   const mail = ref<SettingsPayload['mail'] | null>(null)
   const googleClientId = ref('')
   const googleSecret = ref('')
+  const googleWorkspaceDomain = ref('')
   const from = ref('')
   const testTo = ref('')
-
   function apply(data: SettingsPayload) {
     mail.value = data.mail
     googleClientId.value = data.settings.mail.googleClientId ?? ''
+    googleWorkspaceDomain.value = data.settings.mail.googleWorkspaceDomain ?? data.mail.googleWorkspaceDomain ?? ''
     from.value = data.settings.mail.from ?? ''
     googleSecret.value = ''
   }
@@ -52,7 +53,7 @@ function useGoogleMail(error: Ref<string>, saved: Ref<string>, saving: Ref<boole
     error.value = ''
     saved.value = ''
     try {
-      await api('/settings', { method: 'PATCH', body: { mail: { googleClientId: emptyToNull(googleClientId.value), from: emptyToNull(from.value) } } })
+      await api('/settings', { method: 'PATCH', body: { mail: { googleClientId: emptyToNull(googleClientId.value), googleWorkspaceDomain: emptyToNull(googleWorkspaceDomain.value), from: emptyToNull(from.value) } } })
       if (googleSecret.value.trim()) {
         await api('/settings/secrets/google_oauth_client_secret', { method: 'PUT', body: { value: googleSecret.value.trim() } })
         googleSecret.value = ''
@@ -104,7 +105,24 @@ function useGoogleMail(error: Ref<string>, saved: Ref<string>, saving: Ref<boole
     }
   }
 
-  return { connecting, testing, testResult, mail, googleClientId, googleSecret, from, testTo, apply, saveMail, connect, disconnect, sendTest }
+  return { connecting, testing, testResult, mail, googleClientId, googleSecret, googleWorkspaceDomain, from, testTo, apply, saveMail, connect, disconnect, sendTest }
+}
+
+function useCopyRedirect(mail: Ref<SettingsPayload['mail'] | null>, error: Ref<string>) {
+  const copiedRedirect = ref(false)
+
+  async function copyRedirectUri() {
+    const uri = mail.value?.googleRedirectUri
+    if (!uri || !mail.value?.affordances?.copyGoogleRedirectUri) return
+    try {
+      await navigator.clipboard.writeText(uri)
+      copiedRedirect.value = true
+    } catch {
+      error.value = 'Copy did not work. Select the redirect URI and copy it by hand.'
+    }
+  }
+
+  return { copiedRedirect, copyRedirectUri }
 }
 
 export function useIntegrations(open: (url: string) => unknown) {
@@ -115,6 +133,7 @@ export function useIntegrations(open: (url: string) => unknown) {
   const secretsSet = ref<Record<string, boolean>>({})
   const cloudflare = useCloudflareToken(error, saved, saving, load)
   const google = useGoogleMail(error, saved, saving, load, open)
+  const copy = useCopyRedirect(google.mail, error)
 
   async function load() {
     loading.value = true
@@ -145,8 +164,11 @@ export function useIntegrations(open: (url: string) => unknown) {
     mail: google.mail,
     googleClientId: google.googleClientId,
     googleSecret: google.googleSecret,
+    googleWorkspaceDomain: google.googleWorkspaceDomain,
     from: google.from,
     testTo: google.testTo,
+    copiedRedirect: copy.copiedRedirect,
+    copyRedirectUri: copy.copyRedirectUri,
     saveMail: google.saveMail,
     connect: google.connect,
     disconnect: google.disconnect,

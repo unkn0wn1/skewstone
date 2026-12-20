@@ -24,6 +24,8 @@ function loaded(over: {
   secretsSet?: Record<string, boolean>
   googleClientId?: string | null
   from?: string | null
+  googleWorkspaceDomain?: string | null
+  googleRedirectUri?: string
 } = {}) {
   return {
     mail: {
@@ -31,11 +33,15 @@ function loaded(over: {
       googleConnected: over.googleConnected ?? false,
       googleAccount: over.googleAccount ?? null,
       from: over.mailFrom ?? null,
+      googleRedirectUri: over.googleRedirectUri ?? 'https://builder.example.org/api/v1/settings/mail/google/callback',
+      googleWorkspaceDomain: over.googleWorkspaceDomain ?? null,
+      affordances: { copyGoogleRedirectUri: true },
     },
     secretsSet: over.secretsSet ?? {},
     settings: {
       mail: {
         googleClientId: over.googleClientId ?? null,
+        googleWorkspaceDomain: over.googleWorkspaceDomain ?? null,
         from: over.from ?? null,
       },
     },
@@ -71,6 +77,7 @@ describe('useIntegrations', () => {
     expect(screen.secretsSet.value).toEqual({})
     expect(screen.googleClientId.value).toBe('')
     expect(screen.googleSecret.value).toBe('')
+    expect(screen.googleWorkspaceDomain.value).toBe('')
     expect(screen.from.value).toBe('')
     expect(screen.cloudflareToken.value).toBe('')
     expect(screen.testTo.value).toBe('')
@@ -82,6 +89,7 @@ describe('useIntegrations', () => {
     expect(screen.mail.value).toEqual(connected.mail)
     expect(screen.secretsSet.value).toEqual({ cloudflare_token: true, google_oauth_client_secret: true })
     expect(screen.googleClientId.value).toBe('client-id')
+    expect(screen.googleWorkspaceDomain.value).toBe('')
     expect(screen.from.value).toBe('hello@example.org')
     expect(screen.googleSecret.value).toBe('')
     expect(screen.cloudflareToken.value).toBe('')
@@ -271,7 +279,7 @@ describe('useIntegrations', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/settings', {
       method: 'PATCH',
-      body: { mail: { googleClientId: 'client', from: 'hello@example.org' } },
+      body: { mail: { googleClientId: 'client', googleWorkspaceDomain: null, from: 'hello@example.org' } },
     })
 
     resolvePatch({})
@@ -313,7 +321,7 @@ describe('useIntegrations', () => {
     expect(apiMock).toHaveBeenCalledTimes(2)
     expect(apiMock).toHaveBeenNthCalledWith(1, '/settings', {
       method: 'PATCH',
-      body: { mail: { googleClientId: null, from: null } },
+      body: { mail: { googleClientId: null, googleWorkspaceDomain: null, from: null } },
     })
     expect(apiMock).toHaveBeenNthCalledWith(2, '/settings')
     expect(screen.saved.value).toBe('Email settings saved.')
@@ -334,7 +342,7 @@ describe('useIntegrations', () => {
     expect(apiMock).toHaveBeenCalledTimes(1)
     expect(apiMock).toHaveBeenCalledWith('/settings', {
       method: 'PATCH',
-      body: { mail: { googleClientId: 'client', from: 'hello@example.org' } },
+      body: { mail: { googleClientId: 'client', googleWorkspaceDomain: null, from: 'hello@example.org' } },
     })
     expect(screen.error.value).toBe('That address is not allowed.')
     expect(screen.saved.value).toBe('')
@@ -527,5 +535,27 @@ describe('useIntegrations', () => {
     expect(screen.testResult.value).toBe('')
     expect(screen.testing.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('copies the Google redirect URI the server sent, and saves a Workspace domain', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    apiMock.mockResolvedValueOnce(loaded({ googleWorkspaceDomain: 'example.org' }))
+    const screen = screenOf()
+    await screen.load()
+    expect(screen.googleWorkspaceDomain.value).toBe('example.org')
+    expect(screen.mail.value?.googleRedirectUri).toBe('https://builder.example.org/api/v1/settings/mail/google/callback')
+    await screen.copyRedirectUri()
+    expect(writeText).toHaveBeenCalledWith('https://builder.example.org/api/v1/settings/mail/google/callback')
+    expect(screen.copiedRedirect.value).toBe(true)
+
+    apiMock.mockResolvedValueOnce({}).mockResolvedValueOnce(loaded({ googleWorkspaceDomain: 'example.org' }))
+    screen.googleWorkspaceDomain.value = '  example.org  '
+    await screen.saveMail()
+    expect(apiMock).toHaveBeenCalledWith('/settings', {
+      method: 'PATCH',
+      body: { mail: { googleClientId: null, googleWorkspaceDomain: 'example.org', from: null } },
+    })
+    vi.unstubAllGlobals()
   })
 })

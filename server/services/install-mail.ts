@@ -6,6 +6,7 @@ import type { ActingAs, ServiceCtx } from './context'
 import type { EmailMessage, Mailer } from './email'
 import { AppError } from './errors'
 import { builderOrigin, GMAIL_SCOPES, mailHttp, rfc822, type GmailTokens } from './gmail'
+import { assertWorkspaceAccount, parseWorkspaceDomain } from './mail-workspace'
 import { findIdentity } from '../repos/identities'
 import { installDb } from '../repos/install-link'
 import { deleteInstallSecret, hasInstallSecret, readInstallSecret, writeInstallSecret } from '../repos/install-secrets'
@@ -24,6 +25,7 @@ const KEY_FROM = 'mail.from'
 const KEY_REPLY = 'mail.replyTo'
 const KEY_CLIENT = 'mail.googleClientId'
 const KEY_ACCOUNT = 'mail.googleAccount'
+const KEY_DOMAIN = 'mail.googleWorkspaceDomain'
 const KEY_OAUTH = 'mail.oauth'
 
 export interface InstallMailView {
@@ -34,6 +36,9 @@ export interface InstallMailView {
   replyTo: string | null
   googleClientId: string | null
   clientSecretSet: boolean
+  googleRedirectUri: string
+  googleWorkspaceDomain: string | null
+  affordances: { copyGoogleRedirectUri: true }
 }
 
 function installOf(ctx: ServiceCtx) {
@@ -113,16 +118,25 @@ export function readInstallMail(ctx: ServiceCtx): InstallMailView {
     replyTo: setting(ctx, KEY_REPLY),
     googleClientId: setting(ctx, KEY_CLIENT),
     clientSecretSet: hasInstallSecret(installOf(ctx), SECRET_CLIENT),
+    googleRedirectUri: installGoogleCallbackUrl(),
+    googleWorkspaceDomain: setting(ctx, KEY_DOMAIN),
+    affordances: { copyGoogleRedirectUri: true },
   }
 }
 
-export function updateInstallMail(ctx: ServiceCtx, actor: ActingAs, patch: { from?: string | null; replyTo?: string | null; googleClientId?: string | null; googleClientSecret?: string; disconnect?: boolean }): InstallMailView {
+export function installWorkspaceDomain(ctx: ServiceCtx): string | null {
+  const raw = setting(ctx, KEY_DOMAIN)
+  return raw ? parseWorkspaceDomain(raw) : null
+}
+
+export function updateInstallMail(ctx: ServiceCtx, actor: ActingAs, patch: { from?: string | null; replyTo?: string | null; googleClientId?: string | null; googleClientSecret?: string; googleWorkspaceDomain?: string | null; disconnect?: boolean }): InstallMailView {
   if (patch.from !== undefined) putSetting(ctx, KEY_FROM, patch.from)
   if (patch.replyTo !== undefined) putSetting(ctx, KEY_REPLY, patch.replyTo)
   if (patch.googleClientId !== undefined) putSetting(ctx, KEY_CLIENT, patch.googleClientId)
   if (patch.googleClientSecret) writeSecret(ctx, SECRET_CLIENT, patch.googleClientSecret)
+  if (patch.googleWorkspaceDomain !== undefined) putSetting(ctx, KEY_DOMAIN, parseWorkspaceDomain(patch.googleWorkspaceDomain))
   if (patch.disconnect) disconnectInstallGoogle(ctx, actor)
-  audit(ctx, actor, 'install.mail_updated', { type: 'install', id: 'mail' }, { from: patch.from, replyTo: patch.replyTo, googleClientId: patch.googleClientId, secret: !!patch.googleClientSecret, disconnect: !!patch.disconnect })
+  audit(ctx, actor, 'install.mail_updated', { type: 'install', id: 'mail' }, { from: patch.from, replyTo: patch.replyTo, googleClientId: patch.googleClientId, googleWorkspaceDomain: patch.googleWorkspaceDomain, secret: !!patch.googleClientSecret, disconnect: !!patch.disconnect })
   return readInstallMail(ctx)
 }
 
@@ -191,6 +205,8 @@ export function startInstallGoogleConnect(ctx: ServiceCtx, actor: ActingAs): { u
   url.searchParams.set('prompt', 'select_account consent')
   url.searchParams.set('include_granted_scopes', 'false')
   url.searchParams.set('state', state)
+  const hosted = installWorkspaceDomain(ctx)
+  if (hosted) url.searchParams.set('hd', hosted)
   return { url: url.toString() }
 }
 
@@ -228,6 +244,7 @@ export async function finishInstallGoogleConnect(ctx: ServiceCtx, actor: ActingA
   if (infoRes.status >= 400) throw new AppError('validation_failed', "We couldn't read the Google account email.")
   const email = ((await infoRes.json()) as { email?: string }).email?.trim().toLowerCase()
   if (!email) throw new AppError('validation_failed', "We couldn't read the Google account email.")
+  assertWorkspaceAccount(email, installWorkspaceDomain(ctx), 'Global, Mail')
   const expiry = new Date(ctx.now().getTime() + Math.max(60, tokenBody.expires_in ?? 3600) * 1000).toISOString()
   writeSecret(ctx, SECRET_GMAIL, JSON.stringify({ refreshToken: tokenBody.refresh_token, accessToken: tokenBody.access_token, expiry, email } satisfies GmailTokens))
   putSetting(ctx, KEY_ACCOUNT, email)

@@ -5,7 +5,8 @@ definePageMeta({ layout: 'builder' })
 const capabilities = useCapabilities()
 const {
   loading, saving, connecting, testing, error, saved, testResult, mail,
-  googleClientId, googleSecret, from, replyTo, testTo,
+  googleClientId, googleSecret, googleWorkspaceDomain, from, replyTo, testTo,
+  copiedRedirect, copyRedirectUri,
   load, save, connect, disconnect: disconnectGoogle, sendTest,
 } = useInstallMail((url) => { window.location.href = url })
 
@@ -38,8 +39,18 @@ onMounted(() => {
           <template v-if="mail.googleConnected">Connected as {{ mail.googleAccount ?? 'a Google account' }}.</template>
           <template v-else>Google Workspace is not connected.</template>
         </p>
+        <div v-if="mail?.googleRedirectUri">
+          <p class="mb-1 text-sm font-medium text-gray-900 dark:text-gray-100">Google redirect URI</p>
+          <p class="mb-2 text-sm text-gray-600 dark:text-gray-400">Add this exact URI to the Google OAuth client. A mismatch is Google's redirect_uri_mismatch error.</p>
+          <code class="mb-2 block break-all rounded bg-gray-100 p-3 font-mono text-sm text-gray-900 dark:bg-gray-900 dark:text-gray-100" data-testid="install-mail-redirect">{{ mail.googleRedirectUri }}</code>
+          <FwbButton v-if="mail.affordances.copyGoogleRedirectUri" size="sm" color="light" @click="copyRedirectUri">{{ copiedRedirect ? 'Copied' : 'Copy' }}</FwbButton>
+        </div>
         <div>
           <FwbInput v-model="googleClientId" label="OAuth client id" autocomplete="off" />
+        </div>
+        <div>
+          <FwbInput v-model="googleWorkspaceDomain" label="Workspace domain" placeholder="example.org" autocomplete="off" />
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Optional. When set, Google's account chooser only offers this domain, and Connect refuses an account outside it.</p>
         </div>
         <div>
           <FwbInput v-model="googleSecret" type="password" label="OAuth client secret" autocomplete="off" :placeholder="mail?.clientSecretSet ? 'Leave blank to keep the saved secret' : ''" />
