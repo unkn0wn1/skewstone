@@ -379,6 +379,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .embed-fallback { margin:0;}
 .site-footer { padding:2rem 0 3rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);margin-top:2rem;}
 .site-footer a { color:inherit;}
+.site-footer nav[aria-label="Legal"] { display:flex;flex-wrap:wrap;gap:.35rem 1rem;}
 .footer-social { display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0;}
 @media (max-width: 640px), (prefers-reduced-motion: reduce) {
   .hero-video { display:none;}
@@ -489,6 +490,8 @@ export const FOOTER_COLUMNS_CSS = `
 .ft-social a:hover { background:color-mix(in srgb, var(--f-fg) 14%, transparent);}
 .ft-base { display:flex;justify-content:space-between;gap:1.5rem;flex-wrap:wrap;margin-top:2.5rem;padding-top:1.25rem;border-top:1px solid var(--f-line);font-size:.78rem;color:var(--f-mut);}
 .ft-base p { margin:0;}
+.ft-legal { display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:.35rem 1rem;min-width:0;}
+.ft-legal nav { display:flex;flex-wrap:wrap;gap:.35rem 1rem;}
 @media (max-width:800px) { .ft-grid { grid-template-columns:1fr;gap:2rem;} .ft-wrap { padding-top:2.25rem;} }
 `
 

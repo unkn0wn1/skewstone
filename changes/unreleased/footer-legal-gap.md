@@ -1,0 +1,1 @@
+- **Footer legal links sit in their own nav.** The columns footer draws privacy and terms links in a Legal landmark beside the copyright line, with space between the links so they wrap cleanly on a phone. The classic footer keeps its Legal nav and uses the same spacing.
