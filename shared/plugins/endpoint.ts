@@ -1,11 +1,8 @@
 // A plugin backend is a contract plus an address the site owner sets. The server never calls that address.
 import { zodIssues, type FieldIssue } from '../issues'
 import { compileObjectSchema } from './schema-subset'
-import { coreRangeFor } from './semver'
 
 export const ENDPOINT_MIN_CORE = '0.4.0'
-/** Range a backend contract should declare: floor 0.4.0 through the next minor of that line. */
-export const ENDPOINT_CORE_RANGE = coreRangeFor(ENDPOINT_MIN_CORE)
 /** The core this checkout still is. A range for the floor must not include it. */
 export const ENDPOINT_PREVIOUS_CORE = '0.3.1'
 

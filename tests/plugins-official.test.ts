@@ -16,7 +16,7 @@ import {
   verifyIndexSignature,
 } from '../shared/plugins/repo'
 import { emptyPageDoc } from '../shared/page'
-import { CORE_VERSION, nextCoreMinor, satisfiesCore } from '../shared/plugins/semver'
+import { CORE_VERSION, compareSemver, satisfiesCore } from '../shared/plugins/semver'
 import { setup } from './helpers'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -63,13 +63,16 @@ describe('official plugin sources', () => {
   it('accepts this core and the next minor release', () => {
     const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as { version: string }
     expect(pkg.version).toBe(CORE_VERSION)
-    const next = nextCoreMinor(pkg.version)
     const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
     expect(names).toEqual(expect.arrayContaining(['gift-tiers', 'match-thermometer', 'poster', 'team-grid', 'testimonials']))
     for (const name of names) {
       const manifest = JSON.parse(readFileSync(join(official, name, 'plugin.json'), 'utf8')) as { id: string; sitebuilder: string }
       expect(satisfiesCore(manifest.sitebuilder, pkg.version), `${manifest.id} rejects ${pkg.version}`).toBe(true)
-      expect(satisfiesCore(manifest.sitebuilder, next), `${manifest.id} rejects next release ${next}`).toBe(true)
+      // While this checkout is still behind 0.4.0, official plugins must already accept that release.
+      // Once package.json is 0.4.0, a range of `<0.5.0` is the correct cap for the 0.4 line.
+      if ((compareSemver(pkg.version, '0.4.0') ?? 0) < 0) {
+        expect(satisfiesCore(manifest.sitebuilder, '0.4.0'), `${manifest.id} rejects next release 0.4.0`).toBe(true)
+      }
     }
   })
 

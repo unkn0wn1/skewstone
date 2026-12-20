@@ -5,7 +5,7 @@ import { defineBlock } from '../blocks/define'
 import type { FieldIssue } from '../issues'
 import { PLUGIN_DESCRIBE_MAX, PLUGIN_MAX_BLOCKS, PLUGIN_MAX_SCRIPTS } from './limits'
 import { compileMigrations, migrationStepIssues, type MigrationMap } from './migrations'
-import { ENDPOINT_CORE_RANGE, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
+import { ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
 import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
 import { CORE_VERSION, compareSemver, coreRangeFor, parseSemver, satisfiesCore } from './semver'
 import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
@@ -614,7 +614,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
     issues.push({ path: 'sitebuilder', message: `A block uses heading, which needs sitebuilder ${HEADING_MIN_CORE} or newer. Use a range like "${coreRangeFor(HEADING_MIN_CORE)}".` })
   }
   if (declaresEndpoint(raw) && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, ENDPOINT_PREVIOUS_CORE)) {
-    issues.push({ path: 'sitebuilder', message: `A backend contract needs sitebuilder ${ENDPOINT_MIN_CORE}. Use a range like "${ENDPOINT_CORE_RANGE}".` })
+    issues.push({ path: 'sitebuilder', message: `A backend contract needs sitebuilder ${ENDPOINT_MIN_CORE}. Use a range like "${coreRangeFor(ENDPOINT_MIN_CORE)}".` })
   }
   let permissions: PluginPermission[] = []
   if (!Array.isArray(raw.permissions) || raw.permissions.length < 1 || raw.permissions.length > 3) issues.push({ path: 'permissions', message: 'List the permissions this plugin needs.' })
