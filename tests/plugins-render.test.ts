@@ -13,6 +13,7 @@ import type { CompiledField } from '../shared/plugins/schema-subset'
 import { compileTemplate } from '../shared/plugins/template'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { IMG } from './helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   clearPluginRuntimes()
@@ -91,7 +92,7 @@ function pluginManifest(over: Partial<PluginManifest> = {}): PluginManifest {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     scripts: [],

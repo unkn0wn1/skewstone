@@ -25,6 +25,7 @@ import { createEmbed } from '../server/services/site'
 import { editTemplate, getTemplate, listTemplates } from '../server/services/templates'
 import { setBlockRegistry } from '../server/utils/state'
 import { addToken, code, world, type World, callOperation } from './agent-helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 const roots: string[] = []
 afterEach(() => {
@@ -45,7 +46,7 @@ const PLUGIN_FILES = {
     id: 'campaign-kit',
     name: 'Campaign kit',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks', 'settings'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     settings: { type: 'object', fields: { kicker: { type: 'string', max: 40, default: 'Appeal' } } },

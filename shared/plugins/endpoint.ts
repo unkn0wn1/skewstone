@@ -3,7 +3,6 @@ import { zodIssues, type FieldIssue } from '../issues'
 import { compileObjectSchema } from './schema-subset'
 
 export const ENDPOINT_MIN_CORE = '0.4.0'
-export const ENDPOINT_CORE_RANGE = '>=0.4.0 <0.5.0'
 /** The core this checkout still is. A range for the floor must not include it. */
 export const ENDPOINT_PREVIOUS_CORE = '0.3.1'
 

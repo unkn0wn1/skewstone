@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { satisfiesCore } from '../shared/plugins/semver'
 
 export const FRAGMENT_DIR = 'changes/unreleased'
 const CHANGELOG = 'CHANGELOG.md'
@@ -123,8 +124,37 @@ function utcToday(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+const OFFICIAL_PLUGINS = 'plugins/official'
+
+/**
+ * Official plugin ids whose `sitebuilder` range rejects `version`.
+ * Missing `plugins/official` is not a problem: changelog-release tests run in a temp folder.
+ */
+export function officialPluginsRejecting(root: string, version: string): { id: string; range: string }[] {
+  const dir = join(root, OFFICIAL_PLUGINS)
+  if (!existsSync(dir)) return []
+  const rejected: { id: string; range: string }[] = []
+  for (const name of readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
+    const manifestPath = join(dir, name, 'plugin.json')
+    if (!existsSync(manifestPath)) throw new Error(`${OFFICIAL_PLUGINS}/${name} has no plugin.json`)
+    const raw = JSON.parse(readFileSync(manifestPath, 'utf8')) as { id?: unknown; sitebuilder?: unknown }
+    const id = typeof raw.id === 'string' ? raw.id : name
+    const range = typeof raw.sitebuilder === 'string' ? raw.sitebuilder : ''
+    if (!satisfiesCore(range, version)) rejected.push({ id, range })
+  }
+  return rejected
+}
+
+export function refuseIncompatibleOfficialPlugins(root: string, version: string): void {
+  const rejected = officialPluginsRejecting(root, version)
+  if (rejected.length === 0) return
+  const lines = rejected.map((plugin) => `- ${plugin.id}: range "${plugin.range}" rejects ${version}`)
+  throw new Error(`Official plugins do not support ${version}:\n${lines.join('\n')}\nWiden each official plugin's sitebuilder range and bump its version before releasing.`)
+}
+
 function main(): void {
   const { version, date } = parseReleaseArgs(process.argv.slice(2), utcToday())
+  refuseIncompatibleOfficialPlugins(process.cwd(), version)
   const result = releaseChangelog(process.cwd(), version, date)
   if (!result.changed) {
     console.log(`no fragments in ${FRAGMENT_DIR}; CHANGELOG.md unchanged`)

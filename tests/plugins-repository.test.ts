@@ -10,6 +10,7 @@ import { officialKeyId, rawEd25519PublicKey, signPluginSignature, type OfficialK
 import { setup } from './helpers'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fixtureCoreRange } from './plugin-core-range'
 
 const official = join(dirname(fileURLToPath(import.meta.url)), '../plugins/official')
 const BASE = 'http://127.0.0.1:9/repo'
@@ -159,7 +160,7 @@ describe('signed index fetch', () => {
       archive: 'packages/../match-thermometer/1.0.0/match-thermometer-1.0.0.tar.gz',
       signature: 'packages/../match-thermometer/1.0.0/match-thermometer-1.0.0.tar.gz.sig',
       keyId: 'a'.repeat(16),
-      core: '>=0.1.0 <0.4.0',
+      core: fixtureCoreRange,
     }
     const escaped = new Map(files)
     escaped.set('/repo/index.json', Buffer.from(canonicalIndex([entry])))
@@ -198,11 +199,11 @@ describe('install from the repository', () => {
     closers.push(s.sqlite)
     const { files } = built(key, (id, core) => (id === 'gift-tiers' ? '>=9.0.0 <10.0.0' : core))
     const client = deps(files)
-    await expect(installFromRepository(s.ctx, s.admin, { id: 'gift-tiers', version: '1.1.2', repoUrl: BASE }, client)).rejects.toMatchObject({ message: MSG_CORE, code: 'validation_failed' })
+    await expect(installFromRepository(s.ctx, s.admin, { id: 'gift-tiers', version: '1.1.3', repoUrl: BASE }, client)).rejects.toMatchObject({ message: MSG_CORE, code: 'validation_failed' })
     expect(client.seen.some((url) => url.endsWith('.tar.gz'))).toBe(false)
     expect(s.ctx.db.select().from(plugins).all()).toEqual([])
     const rejected = s.ctx.db.select().from(auditEvents).where(eq(auditEvents.action, 'plugin.repo_rejected')).all()
-    expect(rejected.map((row) => row.details)).toEqual([expect.objectContaining({ pluginId: 'gift-tiers', version: '1.1.2', reason: 'core' })])
+    expect(rejected.map((row) => row.details)).toEqual([expect.objectContaining({ pluginId: 'gift-tiers', version: '1.1.3', reason: 'core' })])
   })
 
   it('refuses a tampered archive and does not install it', async () => {
@@ -211,13 +212,13 @@ describe('install from the repository', () => {
     const s = setup()
     closers.push(s.sqlite)
     const { files } = built(key)
-    const archivePath = '/repo/packages/match-thermometer/1.1.2/match-thermometer-1.1.2.tar.gz'
+    const archivePath = '/repo/packages/match-thermometer/1.1.3/match-thermometer-1.1.3.tar.gz'
     const archive = files.get(archivePath)
     expect(archive).toBeTruthy()
     const changed = readTarGz(archive!).files.map((file) => (file.path === 'thermometer.html' ? { path: file.path, bytes: Buffer.concat([file.bytes, Buffer.from(' ')]) } : file))
     files.set(archivePath, writeTarGz(changed))
-    await expect(installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.2', repoUrl: BASE }, deps(files))).rejects.toBeInstanceOf(AppError)
-    await expect(installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.2', repoUrl: BASE }, deps(files))).rejects.toMatchObject({ message: MSG_HASH })
+    await expect(installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.3', repoUrl: BASE }, deps(files))).rejects.toBeInstanceOf(AppError)
+    await expect(installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.3', repoUrl: BASE }, deps(files))).rejects.toMatchObject({ message: MSG_HASH })
     expect(s.ctx.db.select().from(plugins).all()).toEqual([])
   })
 
@@ -227,9 +228,9 @@ describe('install from the repository', () => {
     const s = setup()
     closers.push(s.sqlite)
     const { files } = built(key)
-    await expect(installFromRepository(s.ctx, s.publisher, { id: 'match-thermometer', version: '1.1.2', repoUrl: BASE }, deps(files))).rejects.toMatchObject({ code: 'forbidden' })
-    const installed = await installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.2', repoUrl: BASE }, deps(files))
-    expect(installed).toMatchObject({ status: 'enabled', pluginId: 'match-thermometer', trust: 'official', version: '1.1.2' })
+    await expect(installFromRepository(s.ctx, s.publisher, { id: 'match-thermometer', version: '1.1.3', repoUrl: BASE }, deps(files))).rejects.toMatchObject({ code: 'forbidden' })
+    const installed = await installFromRepository(s.ctx, s.admin, { id: 'match-thermometer', version: '1.1.3', repoUrl: BASE }, deps(files))
+    expect(installed).toMatchObject({ status: 'enabled', pluginId: 'match-thermometer', trust: 'official', version: '1.1.3' })
     const row = s.ctx.db.select().from(plugins).where(eq(plugins.pluginId, 'match-thermometer')).get()
     expect(row?.trust).toBe('official')
     const audit = s.ctx.db.select().from(auditEvents).where(eq(auditEvents.action, 'plugin.installed')).all()

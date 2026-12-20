@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from 'playwright/test'
 import { ADMIN_EMAIL, PASSWORD, liveSiteRoot, startServer, type TestServer } from '../api/server'
+import { fixtureCoreRange } from '../plugin-core-range'
 
 const HERO = 'campaign-kit/CampaignHero'
 let server: TestServer
@@ -68,7 +69,7 @@ test('a token builds a plugin, a page type and a unique page; a person restyles 
       id: 'campaign-kit',
       name: 'Campaign kit',
       version: '1.0.0',
-      sitebuilder: '>=0.1.0 <0.4.0',
+      sitebuilder: fixtureCoreRange,
       permissions: ['blocks', 'settings'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       settings: { type: 'object', fields: { kicker: { type: 'string', max: 40, default: 'Appeal' } } },

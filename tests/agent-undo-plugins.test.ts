@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { changes, plugins, pluginSettings } from '../server/db/schema'
 import { invoke, guiPrincipal } from '../server/services/agent/operations'
 import { callOperation, drain, world } from './agent-helpers'
+import { endpointCoreRange, fixtureCoreRange } from './plugin-core-range'
 
 const REASON = 'The owner asked for this in the chat.'
 
@@ -16,7 +17,7 @@ function noteFiles(id: string, withSettings = false) {
     id,
     name: id,
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: withSettings ? ['blocks', 'settings'] : ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [
@@ -58,7 +59,7 @@ function endpointFiles(id: string) {
     id,
     name: id,
     version: '1.0.0',
-    sitebuilder: '>=0.4.0 <0.5.0',
+    sitebuilder: endpointCoreRange,
     permissions: ['blocks', 'settings'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     endpoints: [{

@@ -5,13 +5,14 @@ import { createDefaultRegistry } from '../shared/blocks/registry'
 import { runChecks } from '../shared/checks'
 import { emptyPageDoc } from '../shared/page'
 import { blockDefinitions, type PluginManifest } from '../shared/plugins/manifest'
+import { fixtureCoreRange } from './plugin-core-range'
 
 function manifest(): PluginManifest {
   return {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     scripts: [],

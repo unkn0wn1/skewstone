@@ -1,10 +1,13 @@
+import { syntaxCoreRange } from '../plugin-core-range'
+
 /** A package that uses every template form added in core 0.3.1, plus an enum default. */
+
 export function rowIndexFiles(): Record<string, string> {
   const manifest = {
     id: 'row-index',
     name: 'Row index',
     version: '1.0.0',
-    sitebuilder: '>=0.3.1 <0.4.0',
+    sitebuilder: syntaxCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [{

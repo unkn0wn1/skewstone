@@ -10,6 +10,7 @@ import { packFiles } from '../server/services/plugins/pack-files'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { main } from '../packages/create-skewstone-plugin/src/cli'
 import { rowIndexFiles } from './fixtures/row-index-plugin'
+import { endpointCoreRange } from './plugin-core-range'
 
 const op = (name: string) => ADMIN_OPERATIONS.find((o) => o.name === name)!
 const agent = (role: string) => ({ actor: { role, isOperator: false } }) as never
@@ -89,7 +90,7 @@ describe('scaffold_plugin / validate_plugin agent tools', () => {
 describe('backend contract check', () => {
   function contractFiles(example: unknown) {
     const manifest = {
-      id: 'live-total', name: 'Live total', version: '1.0.0', sitebuilder: '>=0.4.0 <0.5.0', permissions: ['blocks', 'settings'],
+      id: 'live-total', name: 'Live total', version: '1.0.0', sitebuilder: endpointCoreRange, permissions: ['blocks', 'settings'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       endpoints: [{ name: 'total', method: 'GET', params: [], response: { type: 'object', fields: { raised: { type: 'number', required: true } } }, example }],
       settings: { type: 'object', fields: { totalUrl: { type: 'endpoint', endpoint: 'total' } } },

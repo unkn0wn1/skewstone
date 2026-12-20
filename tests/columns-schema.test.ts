@@ -7,6 +7,7 @@ import { sampleContentHash } from '../shared/kits/sample-content'
 import { emptyPageDoc, validatePageDoc } from '../shared/page'
 import { blockDefinitions, type PluginManifest } from '../shared/plugins/manifest'
 import type { TemplateRules } from '../shared/templates'
+import { fixtureCoreRange } from './plugin-core-range'
 
 const registry = createDefaultRegistry()
 
@@ -41,7 +42,7 @@ function noteManifest(): PluginManifest {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     scripts: [],

@@ -13,6 +13,7 @@ import {
   type TemplateHooks,
   type TemplateSetting,
 } from '../shared/plugins/template'
+import { fixtureCoreRange, syntaxCoreRange } from './plugin-core-range'
 
 const heading: CompiledField = { name: 'heading', type: 'string' }
 const note: CompiledField = { name: 'note', type: 'string' }
@@ -344,7 +345,7 @@ const layoutProps = {
   },
 }
 
-function layoutPackage(template: string, fields: Record<string, unknown>, example: Record<string, unknown>, sitebuilder = '>=0.1.0 <0.4.0') {
+function layoutPackage(template: string, fields: Record<string, unknown>, example: Record<string, unknown>, sitebuilder = fixtureCoreRange) {
   return {
     'plugin.json': JSON.stringify({
       id: 'layout-note',
@@ -532,12 +533,12 @@ describe('enum class binding', () => {
     const old = checkPluginFiles(layoutPackage(template, fields, example))
     expect(old.ok).toBe(false)
     if (!old.ok) {
-      expect(old.issues).toContainEqual({ path: 'sitebuilder', message: 'This template uses syntax from sitebuilder 0.3.1. Use a range like ">=0.3.1 <0.4.0".' })
+      expect(old.issues).toContainEqual({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder 0.3.1. Use a range like "${syntaxCoreRange}".` })
       expect(JSON.stringify(old.issues).includes('>=0.1.0')).toBe(false)
     }
-    const next = checkPluginFiles(layoutPackage(template, fields, example, '>=0.3.1 <0.4.0'))
+    const next = checkPluginFiles(layoutPackage(template, fields, example, syntaxCoreRange))
     expect(next.ok).toBe(true)
-    const classic = checkPluginFiles(layoutPackage('<section>{{heading}}</section>', { heading: { type: 'string', max: 80, required: true } }, { heading: 'Hello' }, '>=0.3.1 <0.4.0'))
+    const classic = checkPluginFiles(layoutPackage('<section>{{heading}}</section>', { heading: { type: 'string', max: 80, required: true } }, { heading: 'Hello' }, syntaxCoreRange))
     expect(classic.ok).toBe(true)
   })
 

@@ -12,7 +12,7 @@ The product name is Skewstone. The repository, the package format and the signat
 
 ## Manifest
 
-`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range such as `>=0.1.0 <0.4.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting:
+`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range. While the core is 0.x, the upper bound is the next minor: on this 0.3.1 checkout that is `<0.4.0`, so a range such as `>=0.1.0 <0.4.0`. A package meant to keep working on 0.4.x uses `<0.5.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting:
 
 ```
 {{settings.name}}
@@ -24,7 +24,7 @@ Saving that setting refuses any other address, and the page leaves the tag out. 
 
 A block has a capitalised `type`, a version `v` starting at 1, a label, a category, a props schema, a template path, an example that matches the props, and an optional CSS path. `money: true` marks a block that shows an amount, so the block is labelled as one that shows an amount (nothing treats it differently for agents). `agent.writable`, `agentNever` and a short `describe` (200 characters at most) are the author's advice to an agent. They are shown to it as a hint ("not enforced, just good practice") and never refuse anything: an agent token has exactly its owner's access to plugin blocks.
 
-A block may also set `heading`, its own Add-panel heading (letters, numbers, spaces, `&` or `-`, up to 24 characters). `category` is still one of the six, and is used wherever headings are not shown. `heading` needs core 0.1.1, so a package that uses it must set `sitebuilder` to a range that leaves 0.1.0 out, such as `>=0.1.1 <0.4.0`. Validation refuses it otherwise, because an older core rejects the unknown key. In the page editor, headings fold open and closed. The six built-in headings come first (Headers, Text, Media, Lists, Calls to action, Embeds), then every other heading A to Z. That includes a plugin `heading` and a core `group`, such as People and proof (Quote, Logo cloud, Testimonials and Team).
+A block may also set `heading`, its own Add-panel heading (letters, numbers, spaces, `&` or `-`, up to 24 characters). `category` is still one of the six, and is used wherever headings are not shown. `heading` needs core 0.1.1, so a package that uses it must set `sitebuilder` to a range that leaves 0.1.0 out, such as `>=0.1.1 <0.4.0` on this checkout (the upper bound is the next minor). Validation refuses it otherwise, because an older core rejects the unknown key. In the page editor, headings fold open and closed. The six built-in headings come first (Headers, Text, Media, Lists, Calls to action, Embeds), then every other heading A to Z. That includes a plugin `heading` and a core `group`, such as People and proof (Quote, Logo cloud, Testimonials and Team).
 
 The stored type is `plugin-id/BlockType`. The official gift package is `gift-tiers` with block type `Tiers`, stored as `gift-tiers/Tiers`. That is a new plugin. It is not the core Gift picker.
 
@@ -61,7 +61,7 @@ class="layout-{{layout}}"
 class="poster layout-{{layout}}"
 ```
 
-A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.4.0`. This checkout is 0.3.1 and accepts that range. A released 0.3.0 install refuses it, so the template is not installed where it cannot be drawn.
+A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.4.0` on this checkout. The checker fills the upper bound from the core version (the next minor). This checkout is 0.3.1 and accepts that range. A released 0.3.0 install refuses it, so the template is not installed where it cannot be drawn.
 
 An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum.
 
@@ -185,11 +185,11 @@ The in-app catalogue is Settings, Plugins, under **Add from the Skewstone reposi
 
 ## Superseded official packages
 
-Testimonials (`testimonials`, version 1.0.4) and Team grid (`team-grid`, version 1.0.4) stay installed. A page that already uses one keeps rendering that plugin section. The block version stays 1. Templates and CSS are unchanged.
+Testimonials (`testimonials`, version 1.0.5) and Team grid (`team-grid`, version 1.0.5) stay installed. A page that already uses one keeps rendering that plugin section. The block version stays 1. Templates and CSS are unchanged.
 
 `agent.describe` is `Superseded by the core Testimonials section` and `Superseded by the core Team section`. An agent sees that sentence as the section's purpose. `npm run plugin-repo-build` copies each block's `describe` onto `index.html`. The signed `index.json` has no text field (a client requires the entry keys to be exactly id, version, content hash, archive, signature, key id and core), so the sentence is not in the index. The in-app catalogue reads that index and shows id, version, trust, core and hash.
 
-The recipe `convert-plugin-section` (`sitebuilder://recipe/convert-plugin-section`) reads the plugin section, adds the core section with the mapped props at the same index, copies section CSS when the section has any, and removes the plugin section. That is one draft. One undo puts the plugin section back. Reinstalling 1.0.4 updates the hint. It does not rewrite a page.
+The recipe `convert-plugin-section` (`sitebuilder://recipe/convert-plugin-section`) reads the plugin section, adds the core section with the mapped props at the same index, copies section CSS when the section has any, and removes the plugin section. That is one draft. One undo puts the plugin section back. Reinstalling 1.0.5 updates the hint. It does not rewrite a page.
 
 Signing and publishing the packages is the release routine in [how-to/plugins-and-signing.md](https://github.com/unkn0wn1/skewstone/blob/main/docs/how-to/plugins-and-signing.md). The private key stays outside this repository.
 

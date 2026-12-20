@@ -5,6 +5,8 @@ import { defaultBrandDoc } from '../../../shared/brand'
 import { CORE_BLOCKS } from '../../../shared/blocks/library'
 import { COMPONENT_CSS_MAX_BYTES, COMPONENT_CSS_PAGE_MAX_BYTES, PLUGIN_CSS_PAGE_MAX_BYTES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES, STYLE_MAX_BYTES } from '../../../shared/css/limits'
 import { PLUGIN_CSS_MAX_BYTES } from '../../../shared/plugins/limits'
+import { TEMPLATE_SYNTAX_MIN_CORE } from '../../../shared/plugins/manifest'
+import { coreRangeFor } from '../../../shared/plugins/semver'
 import { HOSTED_FONT_KEYS, HOSTED_FONT_LIMIT, HOSTED_FONT_MAX, HOSTED_FONTS } from '../../../shared/fonts'
 import { SHAPE_CONTROLS, SHAPE_CORNERS, SHAPE_DENSITIES, SHAPE_HEADINGS, SHAPE_IMAGES, SHAPE_SCALES, SHAPE_SHADOWS } from '../../../shared/theme-css'
 import { ERROR_CATALOG, OPERATIONS, ZERO_DOUBT_RULES } from './operations'
@@ -332,7 +334,7 @@ const COMPONENT_GUIDE = `# How the site is built
 - Donation forms (DonationEmbed, Embed) and the props that bind a section to a form or data source (embed, source, campaignId, badgeHtml) are ordinary sections and props for you, with your owner's access. Good practice (not enforced): they carry real money, so say what you will change and let the person confirm first.
 - A page someone else is editing has unpublished work on it; publishing sends that live too, so check with the person first.
 - Poster (poster/Poster) is a plugin section for one large line, one image and up to three facts. Example: heading "The night market", one image, layout "stack", one fact { "label": "When", "value": "Fridays" }.
-- PLUGIN TEMPLATES are logic-less. {{link field}} is a button. {{textlink field}} is a plain link; the address is checked the same way. {{#field}}...{{/field}} keeps the inside when a list, text, choice, yes, number, image, link or rich text is present, and {{^field}} is the opposite. 0 counts as present. A class can mix static classes and prefixed choices, as in class="row tone-{{tone}} layout-{{layout}}". Each choice is an enum on the block whose options are class tokens. An enum may set default to one of its options. A plain link, a section on an image, link, rich text or number, and more than one class binding need sitebuilder >=0.3.1 <0.4.0. scaffold_plugin, validate_plugin, then install_plugin.`
+- PLUGIN TEMPLATES are logic-less. {{link field}} is a button. {{textlink field}} is a plain link; the address is checked the same way. {{#field}}...{{/field}} keeps the inside when a list, text, choice, yes, number, image, link or rich text is present, and {{^field}} is the opposite. 0 counts as present. A class can mix static classes and prefixed choices, as in class="row tone-{{tone}} layout-{{layout}}". Each choice is an enum on the block whose options are class tokens. An enum may set default to one of its options. A plain link, a section on an image, link, rich text or number, and more than one class binding need sitebuilder ${coreRangeFor(TEMPLATE_SYNTAX_MIN_CORE)}. scaffold_plugin, validate_plugin, then install_plugin.`
 
 const MARKDOWN_GUIDE = `# Markdown accepted by insert_rich_text
 - Paragraphs: separate with a blank line.

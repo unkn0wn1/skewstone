@@ -39,6 +39,26 @@ function readCoreVersion(): string {
 /** package.json version, read once. Not a git tag. */
 export const CORE_VERSION = readCoreVersion()
 
+/**
+ * Next minor after `version`. While the core is 0.x this is the plugin-range cliff:
+ * a range capped at that minor rejects the next minor release.
+ */
+export function nextCoreMinor(version: string = CORE_VERSION): string {
+  const parsed = parseSemver(version)
+  if (!parsed) throw new Error(`version must be X.Y.Z, got ${version}`)
+  return `${parsed.major}.${parsed.minor + 1}.0`
+}
+
+/**
+ * A sitebuilder range from `floor` through the rest of this core's minor line.
+ * When this checkout is still behind `floor`, the upper bound is the next minor after `floor`.
+ */
+export function coreRangeFor(floor: string, core: string = CORE_VERSION): string {
+  if (!parseSemver(floor) || !parseSemver(core)) throw new Error(`version must be X.Y.Z, got ${floor} / ${core}`)
+  const basis = compareSemver(core, floor) === -1 ? floor : core
+  return `>=${floor} <${nextCoreMinor(basis)}`
+}
+
 /** MAJOR.MINOR.PATCH with no pre-release and no leading zeros. */
 export function parseSemver(input: string): Semver | null {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(input)
