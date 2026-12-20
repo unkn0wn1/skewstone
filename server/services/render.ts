@@ -2663,10 +2663,20 @@ function renderFooterColumns(site: SiteRenderContext, bag: Collector, doc: Foote
       ]),
       h('div', { class: 'ft-base' }, [
         contact.address ? h('p', contact.address) : h('p'),
-        h('p', [
-          doc.legalText ?? null,
-          doc.charityNumber ? `${doc.legalText ? ' ' : ''}Charity number ${doc.charityNumber}.` : null,
-          legal ? legal.doc.items.map((item) => [' ', h('a', { href: resolveLink(item.target, item.label, site, bag).href }, item.label)]) : null,
+        h('div', { class: 'ft-legal' }, [
+          doc.legalText || doc.charityNumber || !legal
+            ? h('p', [
+                doc.legalText ?? null,
+                doc.charityNumber ? `${doc.legalText ? ' ' : ''}Charity number ${doc.charityNumber}.` : null,
+              ])
+            : null,
+          legal
+            ? h(
+                'nav',
+                { 'aria-label': 'Legal' },
+                legal.doc.items.map((item) => h('a', { href: resolveLink(item.target, item.label, site, bag).href }, item.label)),
+              )
+            : null,
         ]),
       ]),
     ]),

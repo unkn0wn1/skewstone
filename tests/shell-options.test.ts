@@ -178,7 +178,13 @@ describe('optional shell parts', () => {
 
   it('renders a columns footer with tagline, contact, links menu, legal text and social icons', async () => {
     const links: MenuDoc = { schemaVersion: 1, items: [{ id: 'b_link0001', label: 'Our work', target: { type: 'url', url: '/work' }, children: [] }] }
-    const legal: MenuDoc = { schemaVersion: 1, items: [{ id: 'b_priv0001', label: 'Privacy', target: { type: 'url', url: '/privacy' }, children: [] }] }
+    const legal: MenuDoc = {
+      schemaVersion: 1,
+      items: [
+        { id: 'b_priv0001', label: 'Privacy', target: { type: 'url', url: '/privacy' }, children: [] },
+        { id: 'b_term0001', label: 'Terms', target: { type: 'url', url: '/terms' }, children: [] },
+      ],
+    }
     const parsed = validateSitePartDoc('footer', {
       schemaVersion: 1,
       layout: 'columns',
@@ -218,6 +224,11 @@ describe('optional shell parts', () => {
     expect(rendered.html).toContain('<p>1 High Street</p>')
     expect(rendered.html).toContain('Registered charity.')
     expect(rendered.html).toContain('Charity number 1234567.')
+    const legalNav = rendered.html.match(/<nav aria-label="Legal">[\s\S]*?<\/nav>/)?.[0] ?? ''
+    expect(legalNav).toContain('<a href="/privacy">Privacy</a>')
+    expect(legalNav).toContain('<a href="/terms">Terms</a>')
+    expect(rendered.html).toContain('<div class="ft-legal">')
+    expect(rendered.html).not.toMatch(/<p>[^<]*<a href="\/privacy">/)
     expect(rendered.html).toContain('aria-label="Facebook"')
     expect(rendered.html).toContain('aria-label="Instagram"')
     expect(rendered.html).toContain('ico-social')
