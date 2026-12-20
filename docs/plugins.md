@@ -163,7 +163,13 @@ External addresses (image, frame, script, connect, font, and a head link that is
 
 ## Key rotation
 
-Add the new public key beside the old one. Sign new packages, and the next index, with the new key. Remove the old public key only when nothing that should stay Official still verifies with it. The private key never goes in this repository, in CI, or on the demo install.
+A plugin that is already installed keeps the trust recorded at install. Boot, backup restore, site copy, demo sandbox copies, undo, and release rollback re-check stored files and hashes. They do not re-verify the signature against the current official key list. Dropping an old public key therefore does not disable, reject, or relabel those plugins.
+
+A new install, an upgrade, and an approval of a pending proposal do verify the signature. After an old key is removed, a package signed only with that key installs as Self-installed. A catalogue install of that package is refused.
+
+The catalogue index carries a single signature. A client refuses the whole catalogue when that signature is missing, unreadable, or not from a built-in key. Publishing an index signed with a new key therefore cuts older installs off the catalogue until they upgrade. A 0.3.x install that still trusts only the previous keys rejects a catalogue signed with `522a79c4eb8a02a4`. An install that trusts only the new key rejects a catalogue still signed with a retired key.
+
+When a private key is lost or must be retired, put only the new public key in `shared/plugins/keys.ts`, ship that core, then sign the packages and the index with the new key and publish. Keeping a lost key in the list would still let anyone who later finds that private key mint Official packages. The private key never goes in this repository, in CI, or on the demo install.
 
 ## Repository
 

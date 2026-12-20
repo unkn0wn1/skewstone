@@ -69,6 +69,24 @@ For a demo install, rebuild the golden snapshot so new visitors get the new vers
 whatever is in its local catalogue copy after the publish above.
 See [how-to/demo-mode.md](demo-mode.md#rebuild-the-golden-snapshot).
 
+## Rotate the official signing key
+
+The catalogue index has one signature. An install refuses the catalogue when that signature is not from a built-in
+public key in `shared/plugins/keys.ts`. After you publish an index signed with a new key, older installs that do not
+yet trust that key cannot list or install from the catalogue until they upgrade. A 0.3.x install rejects a catalogue
+signed with the current official key.
+
+Already-installed plugins keep the trust recorded at install. Re-signing is for new packages and the next index.
+
+1. Generate a new key on the author machine. Put its public key in `shared/plugins/keys.ts`. If the old private key
+   is lost or retired, that list holds only the new key.
+2. Release a core that trusts the new key, and upgrade the installs that must keep using the catalogue.
+3. Pack, sign, and publish as above, with the new key. Then reinstall on sites that need the new packages, and
+   rebuild a demo golden snapshot from the new catalogue copy.
+
+Until step 3, an upgraded install rejects a catalogue that is still signed with a retired key. Already-installed
+plugins on that install keep working.
+
 ## Roll back
 
 On each server you published to, move `plugins.prev-*` back to `plugins`. Reinstall the previous version on the
