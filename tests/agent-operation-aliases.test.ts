@@ -53,10 +53,10 @@ describe('operation aliases', () => {
     expect(viaAlias.components).toEqual(viaCanonical.components)
   })
 
-  it('groups get_job under site_admin without a manage_backups action', () => {
+  it('groups get_job under content so a publisher can follow a publish they started', () => {
     const job = OPERATION_BY_NAME.get('get_job')!
     expect(job.action).toBeUndefined()
-    expect(toolGroupOf(job)).toBe('site_admin')
+    expect(toolGroupOf(job)).toBe('content')
   })
 
   it('groups list_embeds under site_ops via manage_embeds', () => {

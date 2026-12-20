@@ -1261,9 +1261,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     example: { reason: 'The owner asked for a backup encryption key.' },
   }),
   m({
-    name: 'get_job', group: 'site_admin', read: true, path: '/manage/job', input: I.jobId,
+    name: 'get_job', group: 'content', read: true, path: '/manage/job', input: I.jobId,
     run: (ctx, agent, input) => jobStatus(ctx, actorOf(agent), input.job_id),
-    summary: 'Check a background job (a backup, a publish, an email).', what: 'Returns the state of a job you started or, for admins and operators, any job. Status only.', use: 'A tool returned a job id and you want to know if it finished.', not: 'You have no job id.',
+    summary: 'Check a background job (a backup, a publish, an email).', what: 'Returns the state of a job you started, a publish that absorbed yours, or, for admins and operators, any job. Status only. A publish reply names this tool in `check` when there is no change id.', use: 'A tool returned a job id and you want to know if it finished.', not: 'You have no job id.',
     returns: '`id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.', example: { job_id: 'job_01K...' },
   }),
   m({

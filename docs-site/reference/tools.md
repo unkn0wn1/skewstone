@@ -165,7 +165,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `list_backups` | site_admin | read | `GET /agent/v1/manage/backups` | Operator only: backup settings, recent backup runs and the stored backup folders. |
 | `create_backup` | site_admin | manage | `POST /agent/v1/manage/backups/create` | Operator only: start a backup now. |
 | `create_backup_key` | site_admin | manage | `POST /agent/v1/manage/backups/key` | Operator only: create or replace the backup encryption key. |
-| `get_job` | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
+| `get_job` | content | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | `revoke_all_preview_links` | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | `admin_undo_change` | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
 | `list_templates` | design | read | `GET /agent/v1/manage/templates` | List page types as the builder does, with live and unpublished flags. |

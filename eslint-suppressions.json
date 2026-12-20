@@ -1341,7 +1341,7 @@
       "count": 2
     },
     "no-restricted-syntax": {
-      "count": 3
+      "count": 1
     }
   },
   "server/services/site-host.ts": {

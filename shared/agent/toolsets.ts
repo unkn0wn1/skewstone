@@ -9,8 +9,8 @@ export type ToolGroup = (typeof TOOL_GROUPS)[number]
 export const CORE_MCP_TOOL_NAMES = ['get_site', 'list_ops', 'describe_op'] as const
 
 export const TOOL_GROUP_LABELS: Record<ToolGroup, string> = {
-  content: 'Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media.',
-  site_admin: 'Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, job status, operator status, and operator-only backups.',
+  content: 'Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. Check a job you started.',
+  site_admin: 'Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, operator status, and operator-only backups.',
   design: 'Brand, theme and site-wide CSS (draft and publish), and page types.',
   plugins: 'List, install, turn on or off, configure and remove plugins.',
   site_ops: 'Redirects, embeds, delete, restore and unpublish pages, page versions, delete media, new menus and banners, releases and whole-site rollback.',

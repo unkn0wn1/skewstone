@@ -372,4 +372,17 @@ CREATE TABLE oidc_transactions (
 ALTER TABLE oidc_transactions ADD COLUMN binder_hash text;
 `,
   },
+  {
+    // ADR 0054: publishPerHour is an alert threshold, default 30. Tokens that stored the old default 10
+    // would otherwise alert at 10. Demo tokens keep 10: their prefix is sbt_d plus three hex digits of the
+    // sandbox id (ADR 0023). A normal token can start sbt_d by chance, so LIKE 'sbt_d%' is too wide. Applied once.
+    name: '0013_publish_alert_default.sql',
+    sql: `
+UPDATE agent_tokens
+SET limits = json_set(limits, '$.publishPerHour', 30)
+WHERE limits IS NOT NULL
+  AND CAST(json_extract(limits, '$.publishPerHour') AS INTEGER) = 10
+  AND prefix NOT GLOB 'sbt_d[0-9a-f][0-9a-f][0-9a-f]';
+`,
+  },
 ]

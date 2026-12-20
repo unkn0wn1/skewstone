@@ -32,8 +32,8 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 
 | Group | What it has |
 | --- | --- |
-| `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. |
-| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, job status, operator status, and operator-only backups. |
+| `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. Check a job you started. |
+| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, operator status, and operator-only backups. |
 | `design` | Brand, theme and site-wide CSS (draft and publish), and page types. |
 | `plugins` | List, install, turn on or off, configure and remove plugins. |
 | `site_ops` | Redirects, embeds, delete, restore and unpublish pages, page versions, delete media, new menus and banners, releases and whole-site rollback. |
@@ -199,7 +199,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Operator only: backup settings, recent backup runs and the stored backup folders. |
 | [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Operator only: start a backup now. |
 | [`create_backup_key`](#create_backup_key) | site_admin | manage | `POST /agent/v1/manage/backups/key` | Operator only: create or replace the backup encryption key. |
-| [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
+| [`get_job`](#get_job) | content | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | [`admin_undo_change`](#admin_undo_change) | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
 | [`list_templates`](#list_templates) | design | read | `GET /agent/v1/manage/templates` | List page types as the builder does, with live and unpublished flags. |
@@ -4405,7 +4405,7 @@ Example: {"reason":"The owner asked for a backup encryption key."}
 
 **Check a background job (a backup, a publish, an email).**
 
-Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/job`.
+Group: content. Kind: read. REST: `GET /agent/v1/manage/job`.
 
 ### Inputs
 
@@ -4416,7 +4416,7 @@ Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/job`.
 ### Description sent to the AI
 
 ```text
-Check a background job (a backup, a publish, an email). Returns the state of a job you started or, for admins and operators, any job. Status only.
+Check a background job (a backup, a publish, an email). Returns the state of a job you started, a publish that absorbed yours, or, for admins and operators, any job. Status only. A publish reply names this tool in `check` when there is no change id.
 Use when: A tool returned a job id and you want to know if it finished.
 Not when: You have no job id.
 Effect: Nothing changes. Safe to call at any time.

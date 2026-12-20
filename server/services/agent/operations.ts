@@ -83,7 +83,7 @@ interface OperationFields {
   action?: AgentAction | 'any_edit'
   /**
    * MCP tool group override. When set, listing uses this instead of deriving from `action`
-   * (e.g. get_job is site_admin without a manage_backups deny action).
+   * (e.g. get_job is a content read without a manage_backups deny action).
    */
   group?: ToolGroup
   method: 'GET' | 'POST'
