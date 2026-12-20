@@ -41,7 +41,7 @@ onMounted(load)
       </div>
       <FwbButton type="submit" :disabled="creating">{{ creating ? 'Creating…' : 'Create' }}</FwbButton>
       <FwbButton color="light" type="button" @click="showNew = false">Cancel</FwbButton>
-      <p class="m-0 w-full text-sm text-gray-500 dark:text-gray-400">The key is used in the address of this type and can't be changed later. New types start as a draft and must be approved before editors can use them.</p>
+      <p class="m-0 w-full text-sm text-gray-500 dark:text-gray-400">The key is used in the address of this type and can't be changed later. New types start as a draft and must be published before designers can use them.</p>
     </form>
     <UiCardGrid v-if="loading">
       <div v-for="n in 3" :key="n" class="h-36 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" />

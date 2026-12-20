@@ -5,7 +5,10 @@
 {
 	{$CADDY_GLOBAL_OPTIONS:}
 }
-{$PUBLIC_HOST}, {$BUILDER_HOST}, {$PREVIEW_HOST} {
+# Preview links are served on BUILDER_HOST. PREVIEW_HOST is the unused nginx preview
+# server name and is not needed here. If SITEBUILDER_PREVIEW_ORIGIN points at another
+# hostname, add that name to this list and point its DNS at this server.
+{$PUBLIC_HOST}, {$BUILDER_HOST} {
 	encode zstd gzip
 	reverse_proxy nginx:80
 }

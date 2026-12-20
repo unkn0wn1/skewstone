@@ -26,7 +26,7 @@ onMounted(load)
   <div class="sb-page">
     <SettingsNav>
       <template #title>
-        <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">Publishing</h1>
+        <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">Releases</h1>
       </template>
     </SettingsNav>
     <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Recent releases of the public site. Rolling back is an emergency step for admins: it restores an earlier release and does not wait for anyone else.</p>

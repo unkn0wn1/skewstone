@@ -8,7 +8,7 @@ import { insertInstallAudit } from '../../repos/install-audit'
 import { findAuthToken } from '../../repos/auth-tokens'
 import type { ServiceCtx } from '../context'
 import { AppError } from '../errors'
-import { installOf } from '../install-db'
+import { installOf, maybeInstallOf } from '../install-db'
 
 const REQUIRED_KEY = 'oidc.required_domains'
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -53,6 +53,23 @@ function auditRefusal(ctx: ServiceCtx, action: string, email: string): void {
 
 export function inRequiredDomain(ctx: ServiceCtx, email: string): boolean {
   return domainRequired(readRequiredDomains(ctx), email)
+}
+
+/** True when this invite must be accepted with a company sign-in button, not a password. */
+export function inviteMustUseCompanySignIn(ctx: ServiceCtx, email: string): boolean {
+  if (!maybeInstallOf(ctx)) return false
+  return !passwordAllowedForEmail(ctx, email)
+}
+
+/** Button labels the invite page shows for this email, such as "Sign in with Company". */
+export function inviteCompanySignInButtons(ctx: ServiceCtx, email: string): string[] {
+  const install = maybeInstallOf(ctx)
+  if (!install) return []
+  const domain = emailDomain(email)
+  const enabled = listOidcProviders(install).filter((row) => row.enabled)
+  const covering = domain ? enabled.filter((row) => row.allowedDomains.includes(domain)) : []
+  const rows = covering.length ? covering : enabled
+  return rows.map((row) => `Sign in with ${row.displayName}`)
 }
 
 /** Operators keep a password path. Everyone else in a required domain cannot use a password. */

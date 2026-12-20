@@ -26,7 +26,7 @@ the middle and the type's **CSS** and **defaults** on the right. A button makes 
 
 Both are checked on save, and both are kept with each release, so a site rollback puts them back too.
 
-An admin can turn **Liquid Glass** on for a site in **Settings, Publishing**, on the screen that lists recent releases (off by default). When it is on, buttons and cards on the public site are drawn as liquid glass; the theme underneath stays, and visitors with reduced motion, no WebGL or a low-end phone see the ordinary look. In Sections you can turn glass off or tint it for each section type, and a section's own CSS can switch it off with `--sk-glass: off`.
+An admin can turn **Liquid Glass** on for a site in **Settings, Releases** (off by default). When it is on, buttons and cards on the public site are drawn as liquid glass; the theme underneath stays, and visitors with reduced motion, no WebGL or a low-end phone see the ordinary look. In Sections you can turn glass off or tint it for each section type, and a section's own CSS can switch it off with `--sk-glass: off`.
 
 An admin can turn on visitor search in **Settings, SEO and redirects** (**Let visitors search this site**). The published site then searches in the browser. A page marked noindex, or hidden from site search, stays out of that search.
 

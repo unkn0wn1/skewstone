@@ -186,7 +186,7 @@ To keep a model's context small, MCP `tools/list` is the core discovery set: `ge
 | Group | What it has |
 | --- | --- |
 | `content` | Read the site; draft, publish and undo pages, menus, banner, header, footer and media |
-| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, tokens, audit log, memory, backups, job status, operator status |
+| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, tokens, audit log, memory, job status, operator status, operator-only backups |
 | `design` | Brand, theme and site-wide CSS, page types |
 | `plugins` | Install, enable, configure and remove plugins |
 | `site_ops` | Redirects, embeds, deleting and restoring pages, versions, media deletes, new menus and banners, releases and rollback |

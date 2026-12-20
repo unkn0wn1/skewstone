@@ -14,6 +14,7 @@ import { demoMode } from './demo-mode'
 import { AppError, forbidden } from './errors'
 import { gmailMailer } from './gmail'
 import { fallbackInstallMailer, installGmailMailer } from './install-mail'
+import { inviteCompanySignInButtons, inviteMustUseCompanySignIn } from './oidc/required'
 import type { JobHandler } from './jobs'
 
 export interface EmailMessage {
@@ -81,7 +82,7 @@ export function buildEmail(ctx: ServiceCtx, payload: EmailPayload, baseUrl: stri
       return {
         to: user.email,
         subject: "You've been invited to edit the website",
-        text: `Hello ${user.name},\n\nYou've been invited to help edit the website. Choose a password here (the link works for 7 days):\n\n${baseUrl}/invite#token=${token}\n\nIf you weren't expecting this, you can ignore this email.`,
+        text: inviteEmailText(ctx, user.name, user.email, `${baseUrl}/invite#token=${token}`),
       }
     }
     case 'reset': {
@@ -103,6 +104,22 @@ export function buildEmail(ctx: ServiceCtx, payload: EmailPayload, baseUrl: stri
       if (user.status !== 'active' || !payload.message) return null
       return { to: user.email, subject: payload.message.slice(0, 120), text: `${payload.body ?? payload.message}\n\n${baseUrl}` }
   }
+}
+
+function joinButtons(buttons: string[]): string {
+  if (buttons.length === 1) return buttons[0]!
+  if (buttons.length === 2) return `${buttons[0]} or ${buttons[1]}`
+  return `${buttons.slice(0, -1).join(', ')}, or ${buttons[buttons.length - 1]}`
+}
+
+/** Invite mail. A required-SSO domain is told to use the company button on the invite page. */
+export function inviteEmailText(ctx: ServiceCtx, name: string, email: string, link: string): string {
+  if (!inviteMustUseCompanySignIn(ctx, email)) {
+    return `Hello ${name},\n\nYou've been invited to help edit the website. Choose a password here (the link works for 7 days):\n\n${link}\n\nIf you weren't expecting this, you can ignore this email.`
+  }
+  const buttons = inviteCompanySignInButtons(ctx, email)
+  const how = buttons.length ? `choose ${joinButtons(buttons)}` : 'sign in with your company account'
+  return `Hello ${name},\n\nYou've been invited to help with the website. This email domain uses company sign-in, so there is no password to choose. Open this link (it works for 7 days) and ${how}:\n\n${link}\n\nIf you weren't expecting this, you can ignore this email.`
 }
 
 export function createEmailHandler(opts: { mailer?: Mailer | null; getMailer?: (ctx: ServiceCtx) => Mailer | null; baseUrl: string }): JobHandler {

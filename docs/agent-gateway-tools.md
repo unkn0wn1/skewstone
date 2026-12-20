@@ -33,7 +33,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | Group | What it has |
 | --- | --- |
 | `content` | Read the site and draft, publish and undo changes to pages, menus, banner, header, footer and media. |
-| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, backups and job status, and operator status. |
+| `site_admin` | Settings and domain, secrets (write-only), AI personality, site voice, alerts, mail, users and roles, agent tokens, audit log, memory, job status, operator status, and operator-only backups. |
 | `design` | Brand, theme and site-wide CSS (draft and publish), and page types. |
 | `plugins` | List, install, turn on or off, configure and remove plugins. |
 | `site_ops` | Redirects, embeds, delete, restore and unpublish pages, page versions, delete media, new menus and banners, releases and whole-site rollback. |
@@ -195,9 +195,9 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_install_sites`](#list_install_sites) | site_admin | read | `GET /agent/v1/manage/install/sites` | Operator only: every site on this install, including archived, with host and last publish. |
 | [`set_site_status`](#set_site_status) | site_admin | manage | `POST /agent/v1/manage/install/sites/status` | Operator only: archive a site or put it back. Files are kept. |
 | [`get_system_status`](#get_system_status) | site_admin | read | `GET /agent/v1/manage/system` | Operator only: server version, disk, last backup, and one row per site. |
-| [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Backup settings, recent backup runs and the stored backup folders. |
-| [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Start a backup now. |
-| [`create_backup_key`](#create_backup_key) | site_admin | manage | `POST /agent/v1/manage/backups/key` | Create or replace the backup encryption key. |
+| [`list_backups`](#list_backups) | site_admin | read | `GET /agent/v1/manage/backups` | Operator only: backup settings, recent backup runs and the stored backup folders. |
+| [`create_backup`](#create_backup) | site_admin | manage | `POST /agent/v1/manage/backups/create` | Operator only: start a backup now. |
+| [`create_backup_key`](#create_backup_key) | site_admin | manage | `POST /agent/v1/manage/backups/key` | Operator only: create or replace the backup encryption key. |
 | [`get_job`](#get_job) | site_admin | read | `GET /agent/v1/manage/job` | Check a background job (a backup, a publish, an email). |
 | [`revoke_all_preview_links`](#revoke_all_preview_links) | site_admin | manage | `POST /agent/v1/preview-links/revoke-all` | Revoke every preview link on the site. |
 | [`admin_undo_change`](#admin_undo_change) | site_admin | manage | `POST /agent/v1/manage/changes/admin-undo` | Undo a published change as an admin (any principal). |
@@ -210,7 +210,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`get_agent_alerts`](#get_agent_alerts) | site_admin | read | `GET /agent/v1/manage/agent-alerts/current` | Read the agent alert address and events. |
 | [`test_agent_alerts`](#test_agent_alerts) | site_admin | manage | `POST /agent/v1/manage/agent-alerts/test` | Send one test agent alert. |
 | [`list_ai_models`](#list_ai_models) | site_admin | read | `GET /agent/v1/manage/ai/models` | List AI models for the Settings picker. |
-| [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Update the backup folder and encryption. |
+| [`update_backup_settings`](#update_backup_settings) | site_admin | manage | `POST /agent/v1/manage/backups/settings` | Operator only: update the backup folder and encryption. |
 | [`install_plugin_archive`](#install_plugin_archive) | plugins | manage | `POST /agent/v1/manage/plugins/install-archive` | Install a plugin from a .tar.gz you send. |
 | [`list_people`](#list_people) | site_admin | read | `GET /agent/v1/manage/people` | List people across the sites you may see. |
 | [`get_person`](#get_person) | site_admin | read | `GET /agent/v1/manage/people/get` | One person, cut to the sites you may see. |
@@ -2389,7 +2389,7 @@ Operator only: create a new site, empty or from a kit. As Global, Sites. Leave k
 Use when: An operator asked for a new site, or for one that starts from a kit.
 Not when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).
 Effect: LIVE. The site exists at once. Not undoable.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `siteId`, `slug`, `this_token_can_use`, `note`, `next_steps`, and `drafts` when the site came from a kit (pages left as drafts, each with pageId, path, title and checks). Empty when every page published.
 Errors: validation_failed: The kit is not one of the kits. The message lists the keys. Or the site was not created: the message says why, and nothing was kept.
 Example: {"name":"Harbour Trust","kit":"lumenvale","reason":"The owner asked for a Lumenvale site for the Harbour Trust."}
@@ -4248,7 +4248,7 @@ Operator only: every site on this install, including archived, with host and las
 Use when: An operator asks which sites exist, whether one is archived, or when a site last went live.
 Not when: The switcher list of sites the person can open (list_sites). Creating a site (create_site).
 Effect: Nothing changes. Safe to call at any time.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `sites` (id, slug, name, status, primaryHost, lastPublishedAt).
 Example: {}
 ```
@@ -4274,7 +4274,7 @@ Operator only: archive a site or put it back. Files are kept. Sets sites.status 
 Use when: An operator asked to take a site offline without deleting it, or to put an archived site back.
 Not when: Deleting a site. Creating a site (create_site).
 Effect: LIVE. The edge config is rewritten in the same call. Not undoable through undo_change.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: The site row: id, slug, name, status, primaryHost, lastPublishedAt.
 Example: {"site_id":"site_01K","status":"archived","reason":"The owner asked to take this site offline."}
 ```
@@ -4296,14 +4296,14 @@ Operator only: server version, disk, last backup, and one row per site. The same
 Use when: The owner is an operator and asks how the server is doing.
 Not when: The owner is not an operator (it refuses).
 Effect: Nothing changes. Safe to call at any time.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: Version, disk, databasePath (the data directory), last backup, root domain, Cloudflare zone, and sites.
 Example: {}
 ```
 
 ## list_backups
 
-**Backup settings, recent backup runs and the stored backup folders.**
+**Operator only: backup settings, recent backup runs and the stored backup folders.**
 
 Group: site_admin. Kind: read. REST: `GET /agent/v1/manage/backups`.
 
@@ -4314,18 +4314,18 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Backup settings, recent backup runs and the stored backup folders. Returns the backup folder and encryption setting, the last runs (ok, failed or skipped, with the reason) and the backup folders on disk, newest first.
-Use when: The person asks when the last backup ran or whether it worked.
-Not when: You want to restore one: restoring is an offline command (npm run backup -- restore) for people too.
+Operator only: backup settings, recent backup runs and the stored backup folders. The same list Global, Backups shows. Returns the backup folder and encryption setting, the last runs (ok, failed or skipped, with the reason) and the backup folders on disk, newest first.
+Use when: The owner is an operator and asks when the last backup ran or whether it worked.
+Not when: The owner is not an operator (it refuses). You want to restore one: restoring is an offline command (npm run backup -- restore) for people too.
 Effect: Nothing changes. Safe to call at any time.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `settings`, `runs`, `banner`, `stored`.
 Example: {}
 ```
 
 ## create_backup
 
-**Start a backup now.**
+**Operator only: start a backup now.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/create`.
 
@@ -4338,18 +4338,18 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/create`.
 ### Description sent to the AI
 
 ```text
-Start a backup now. Queues a backup job; use get_job to follow it.
-Use when: The person asked for a backup before a risky change.
-Not when: A backup just ran (list_backups).
+Operator only: start a backup now. Queues an install-wide backup job, the same as Global, Backups. Use get_job to follow it.
+Use when: The owner is an operator and asked for a backup before a risky change.
+Not when: The owner is not an operator (it refuses). A backup just ran (list_backups).
 Effect: Queues an install-wide backup to the backup folder (encrypted if that is turned on). Nothing on the site changes.
-Who: Draft tokens. Rule action: "manage_backups".
+Who: Operator only. Draft tokens. Rule action: "manage_backups".
 Returns: `jobId`.
 Example: {"reason":"The owner wants a backup before the rebrand."}
 ```
 
 ## create_backup_key
 
-**Create or replace the backup encryption key.**
+**Operator only: create or replace the backup encryption key.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/key`.
 
@@ -4363,11 +4363,11 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/key`.
 ### Description sent to the AI
 
 ```text
-Create or replace the backup encryption key. Returns the key once, the same way Settings does. Only a fingerprint is stored in the audit log. The key itself is stored encrypted and is not shown again.
-Use when: The person asked for a backup key, or to replace the one they have.
-Not when: You only want to turn encryption on (update_backup_settings).
+Operator only: create or replace the backup encryption key. Returns the key once, the same way Global, Backups does. Only a fingerprint is stored in the audit log. The key itself is stored encrypted and is not shown again.
+Use when: The owner is an operator and asked for a backup key, or to replace the one they have.
+Not when: The owner is not an operator (it refuses). You only want to turn encryption on (update_backup_settings).
 Effect: LIVE. The key is stored at once. Replacing an existing key needs replace. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
-Who: Draft tokens. Rule action: "manage_backups".
+Who: Operator only. Draft tokens. Rule action: "manage_backups".
 Returns: `key` (shown once), `fingerprint`, `replaced` (the previous fingerprint, or null).
 Example: {"reason":"The owner asked for a backup encryption key."}
 ```
@@ -4654,7 +4654,7 @@ Example: {}
 
 ## update_backup_settings
 
-**Update the backup folder and encryption.**
+**Operator only: update the backup folder and encryption.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
 
@@ -4669,11 +4669,11 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/backups/settings`.
 ### Description sent to the AI
 
 ```text
-Update the backup folder and encryption. Saves install-wide backup settings. The same save as Global, Backups.
-Use when: The person asked to change where backups go, or whether they are encrypted.
-Not when: You want a backup now: create_backup. You want a new key: create_backup_key.
+Operator only: update the backup folder and encryption. Saves install-wide backup settings. The same save as Global, Backups.
+Use when: The owner is an operator and asked to change where backups go, or whether they are encrypted.
+Not when: The owner is not an operator (it refuses). You want a backup now: create_backup. You want a new key: create_backup_key.
 Effect: LIVE. Settings change at once. Undo restores the previous folder and encryption flag.
-Who: Draft tokens. Rule action: "manage_backups".
+Who: Operator only. Draft tokens. Rule action: "manage_backups".
 Returns: The backup status.
 Example: {"encrypt":true,"reason":"The owner asked for encrypted backups."}
 ```
@@ -4807,7 +4807,7 @@ Use when: An operator asked to close the account everywhere.
 Not when: You only want to remove them from one site (update_membership status removed).
 First: list_people
 Effect: LIVE. Sessions end and tokens pause at once.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `person`.
 Example: {"identity_id":"usr_01K","reason":"The owner asked to deactivate this account."}
 ```
@@ -4833,7 +4833,7 @@ Use when: An operator asked to let this person sign in again.
 Not when: You want to resume a token (update_token).
 First: list_people
 Effect: LIVE. They can sign in again. Tokens stay paused.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `person`.
 Example: {"identity_id":"usr_01K","reason":"The owner asked to reactivate this account."}
 ```
@@ -4855,7 +4855,7 @@ Operator only: tokens across sites, including app connections. Name, owner, site
 Use when: An operator asked which tokens exist across the install.
 Not when: You want this site's tokens (list_tokens).
 Effect: Reads. Changes nothing.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `tokens`.
 Example: {}
 ```
@@ -4877,7 +4877,7 @@ Operator only: the install mailer. From, reply-to, Google account, client secret
 Use when: An operator asks how install mail is set up.
 Not when: This site's mail (get_settings).
 Effect: Reads. Changes nothing.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `transport`, `googleConnected`, `googleAccount`, `from`, `replyTo`, `googleClientId`, `clientSecretSet`.
 Example: {}
 ```
@@ -4907,7 +4907,7 @@ Use when: An operator asked to change install mail.
 Not when: This site's mailer (update_settings).
 First: get_install_mail
 Effect: LIVE. Saved at once.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: The same fields as get_install_mail.
 Example: {"from":"hello@example.org","reason":"The owner asked to set the install from address."}
 ```
@@ -4933,7 +4933,7 @@ Use when: An operator wants to confirm install mail works.
 Not when: This site's mailer (send_test_email).
 First: get_install_mail
 Effect: Sends one email now.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `sent`, `to`.
 Example: {"reason":"The owner asked to check install mail."}
 ```
@@ -4958,7 +4958,7 @@ Use when: An operator asked to connect Google for install mail.
 Not when: This site's Google connection (start_google_mail_connect).
 First: update_install_mail
 Effect: Nothing changes until a person completes the sign-in.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `url` for the person to open.
 Example: {"reason":"The owner asked to connect Google for the install."}
 ```
@@ -4980,7 +4980,7 @@ Operator only: company sign-in providers. Display name, issuer, client id, domai
 Use when: An operator asks how company sign-in is set up.
 Not when: A person signing in. That is the browser login page.
 Effect: Reads. Changes nothing.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `providers`, `requiredDomains`, `callbackUrl`, `originSet`.
 Example: {}
 ```
@@ -5005,7 +5005,7 @@ Use when: An operator asks about one provider.
 Not when: The full list: list_oidc_providers.
 First: list_oidc_providers
 Effect: Reads. Changes nothing.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: One provider, with `clientSecretSet`.
 Example: {"provider_id":"oidc_01K"}
 ```
@@ -5039,7 +5039,7 @@ Use when: An operator asked to add Google, Entra, Okta or another issuer.
 Not when: Changing a saved provider: update_oidc_provider.
 First: list_oidc_providers
 Effect: LIVE. Saved at once. An enabled provider shows a login button.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: The saved provider, with `clientSecretSet`.
 Example: {"display_name":"Company","issuer":"https://login.example.org/realms/staff","client_id":"skewstone","client_secret":"secret","allowed_domains":["example.org"],"reason":"The owner asked to add company sign-in."}
 ```
@@ -5074,7 +5074,7 @@ Use when: An operator asked to change a saved provider.
 Not when: Adding a provider: create_oidc_provider.
 First: get_oidc_provider
 Effect: LIVE. Saved at once.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: The saved provider, with `clientSecretSet`.
 Example: {"provider_id":"oidc_01K","enabled":false,"reason":"The owner asked to disable this provider."}
 ```
@@ -5100,7 +5100,7 @@ Use when: An operator asked to remove a provider for good.
 Not when: Turn it off: update_oidc_provider with enabled false.
 First: list_oidc_providers
 Effect: LIVE. The provider is gone.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `deleted`, `id`.
 Example: {"provider_id":"oidc_01K","reason":"The owner asked to remove this provider."}
 ```
@@ -5126,7 +5126,7 @@ Use when: An operator asked to require company sign-in for a domain.
 Not when: Allowed domains on one provider: update_oidc_provider.
 First: list_oidc_providers
 Effect: LIVE. Password sign-in, invite-password and reset refuse those domains, except operators.
-Who: Draft tokens. Rule action: "operator".
+Who: Operator only. Draft tokens. Rule action: "operator".
 Returns: `requiredDomains`.
 Example: {"domains":["example.org"],"reason":"The owner asked to require company sign-in for example.org."}
 ```
@@ -5151,7 +5151,7 @@ Operator only: test OpenID Connect discovery. Fetches the discovery document. Re
 Use when: An operator wants to check an issuer before or after saving.
 Not when: Saving a provider: create_oidc_provider already runs discovery.
 Effect: Reads. Changes nothing.
-Who: Read-only tokens too.
+Who: Operator only. Read-only tokens too.
 Returns: `issuer`, `authorizationHost`, `requireHd`, `entraTenant`.
 Example: {"issuer":"https://login.example.org/realms/staff"}
 ```

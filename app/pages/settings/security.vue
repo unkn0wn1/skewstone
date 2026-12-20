@@ -34,7 +34,7 @@ onMounted(load)
         <h1 class="m-0 text-2xl font-semibold text-gray-900 dark:text-gray-100">Security</h1>
       </template>
     </SettingsNav>
-    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Choose which third-party embeds editors may add to a page. Unchecked providers can't be added, even if a form or video id is known.</p>
+    <p class="mb-6 max-w-2xl text-gray-600 dark:text-gray-400">Choose which third-party embeds designers may add to a page. Unchecked providers can't be added, even if a form or video id is known.</p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading settings…</p>
     <form v-else class="max-w-xl" @submit.prevent="save">
       <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>

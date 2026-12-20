@@ -124,7 +124,7 @@ export function sealPageForPublish(ctx: ServiceCtx, actor: ActingAs, pageId: str
   const page = requirePage(ctx, pageId)
   if (!canPublish(page.workflowState)) throw new AppError('invalid_state', 'This page is being published. Try again in a moment.')
   assertHasAddress(page)
-  if (page.draftVersionId === page.publishedVersionId) throw new AppError('invalid_state', 'There are no changes to publish. To re-render the live site, use Rebuild site in Settings, Publishing (rebuild_site for an agent).')
+  if (page.draftVersionId === page.publishedVersionId) throw new AppError('invalid_state', 'There are no changes to publish. To re-render the live site, use Rebuild site in Settings, Releases (rebuild_site for an agent).')
   const doc = readDoc(ctx, page.draftVersionId!)
   const checks = checksFor(ctx, page.template, doc)
   if (checks.blocking.length) {
