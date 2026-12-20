@@ -1,0 +1,1 @@
+- **Publish replies name a check a publisher can call.** `publish_page`, `publish_site_part`, `publish_brand` and `publish_page_type` still say queued, publishing or live, and `check` is `get_job`. A publisher may call `get_job` for a job they started, or for a lead job that absorbed theirs. Tokens that stored the old hourly default of 10 now alert at 30, matching a new token.

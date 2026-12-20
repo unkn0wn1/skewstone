@@ -16839,7 +16839,7 @@
       "get": {
         "operationId": "get_job",
         "summary": "Check a background job (a backup, a publish, an email).",
-        "description": "Check a background job (a backup, a publish, an email). Returns the state of a job you started or, for admins and operators, any job. Status only.\nUse when: A tool returned a job id and you want to know if it finished.\nNot when: You have no job id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.\nExample: {\"job_id\":\"job_01K...\"}",
+        "description": "Check a background job (a backup, a publish, an email). Returns the state of a job you started, a publish that absorbed yours, or, for admins and operators, any job. Status only. A publish reply names this tool in `check` when there is no change id.\nUse when: A tool returned a job id and you want to know if it finished.\nNot when: You have no job id.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `id`, `kind`, `state`, `attempts`, `lastError`, `runAt`, `finishedAt`.\nExample: {\"job_id\":\"job_01K...\"}",
         "tags": [
           "Read"
         ],

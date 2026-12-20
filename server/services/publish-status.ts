@@ -53,7 +53,8 @@ export function publishStatusForJobs(ctx: ServiceCtx, jobIds: string[], check = 
 }
 
 export function withPublishStatus<T extends { jobId: string }>(ctx: ServiceCtx, queued: T, check = 'get_job'): T & PublishStatusView {
-  return { ...queued, ...publishStatusForJob(ctx, queued.jobId, check) }
+  // Keep the job this caller started. A later merge still reports queued/publishing/live from the lead job.
+  return { ...queued, ...publishStatusForJob(ctx, queued.jobId, check), jobId: queued.jobId }
 }
 
 export function isReviewPublishPayload(payload: Record<string, unknown>): boolean {

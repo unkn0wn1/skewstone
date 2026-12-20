@@ -9,6 +9,18 @@ export function findJob(db: Db, siteId: string, id: string): JobRow | undefined 
   return db.select().from(jobs).where(and(eq(jobs.id, id), eq(jobs.siteId, siteId))).get()
 }
 
+/** People who started a publish that was merged into this lead job. */
+export function creatorsMergedInto(db: Db, siteId: string, leadJobId: string): string[] {
+  return db
+    .select({ createdBy: jobs.createdBy, payload: jobs.payload })
+    .from(jobs)
+    .where(and(eq(jobs.siteId, siteId), eq(jobs.kind, 'publish')))
+    .all()
+    .filter((row) => row.payload.mergedInto === leadJobId)
+    .map((row) => row.createdBy)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
 export function listPublishJobs(db: Db, siteId: string, states: readonly ('queued' | 'running')[]): JobRow[] {
   if (!states.length) return []
   return db

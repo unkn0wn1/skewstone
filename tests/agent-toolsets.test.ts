@@ -11,8 +11,9 @@ const names = (tools: { name: string }[]) => tools.map((t) => t.name)
 
 describe('tool groups', () => {
   it('puts every site-management tool in a non-default group and every other tool in content', () => {
-    const admin = new Set(ADMIN_OPERATIONS.map((o) => o.name))
+    const admin = new Set(ADMIN_OPERATIONS.map((o) => o.name).filter((name) => name !== 'get_job'))
     for (const o of OPERATIONS) expect(toolGroup(o) === 'content', o.name).toBe(!admin.has(o.name))
+    expect(toolGroup(OPERATIONS.find((o) => o.name === 'get_job')!)).toBe('content')
     for (const g of TOOL_GROUPS) expect(OPERATIONS.some((o) => toolGroup(o) === g), g).toBe(true)
   })
 

@@ -21,6 +21,8 @@ import { resolveMailer } from './email'
 import { inviteUser } from './users'
 import type { Role } from '../../shared/roles'
 import { inviteReplyShowsAccount, mayInviteOntoNamedSite } from './policy/people-rules'
+import { mayReadJob } from './policy/jobs'
+import { creatorsMergedInto } from '../repos/publish-jobs'
 import { assertSiteInPin, tokenSitePin } from './token-pin'
 
 export type UserSecretName = (typeof USER_SECRET_NAMES)[number]
@@ -153,10 +155,10 @@ export function listAudit(ctx: ServiceCtx, actor: ActingAs, q: AuditQuery) {
   return { items, page: q.page, pageSize: q.pageSize, total }
 }
 
-/** Status only: payloads can hold internal details. Your own jobs, or any job for operators and admins. */
+/** Status only: payloads can hold internal details. Your own jobs, a merge of a job you started, or any job for operators and admins. */
 export function jobStatus(ctx: ServiceCtx, actor: ActingAs, id: string) {
   const job = getJob(ctx, id)
-  if (!job || (job.createdBy !== actor.id && !actor.isOperator && actor.role !== 'admin')) throw notFound('That job')
+  if (!job || !mayReadJob(actor, job.createdBy, creatorsMergedInto(ctx.db, ctx.siteId, id))) throw notFound('That job')
   return { id: job.id, kind: job.kind, state: job.state, attempts: job.attempts, lastError: job.lastError, runAt: job.runAt, finishedAt: job.finishedAt }
 }
 
