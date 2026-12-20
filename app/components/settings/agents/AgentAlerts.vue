@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const emit = defineEmits<{ message: [text: string]; error: [text: string] }>()
-const { loading, saving, hook, view, url, events, secret, clearSecret, load, save, sendTest, toggle } = useAgentAlerts(
+const { loading, saving, hook, view, url, events, secret, clearSecret, load, save, sendTest, toggle, revoke } = useAgentAlerts(
   (text) => emit('message', text),
   (text) => emit('error', text),
 )
@@ -9,9 +9,15 @@ onMounted(load)
 
 <template>
   <div>
-    <p class="mb-4 max-w-2xl text-sm text-gray-600 dark:text-gray-400">Send a short message to an address you choose when an agent does something you want to hear about right away. Owners and admins are always emailed about publishes as well.</p>
+    <p class="mb-4 max-w-2xl text-sm text-gray-600 dark:text-gray-400">Send a short message to an address you choose when an agent does something you want to hear about right away. Owners and admins are always emailed about publishes as well. A token that publishes more than its hourly threshold raises one alert here, with Revoke.</p>
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading…</p>
-    <form v-else-if="hook" class="max-w-2xl space-y-4" @submit.prevent="save">
+    <ul v-if="view.volumeAlerts?.length" class="mb-6 max-w-2xl list-none space-y-2 p-0" data-testid="publish-volume-alerts">
+      <li v-for="alert in view.volumeAlerts" :key="alert.tokenId + alert.at" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50">
+        <p class="m-0">{{ alert.message }}</p>
+        <FwbButton class="mt-2" size="sm" color="red" @click="revoke(alert.tokenId)">Revoke</FwbButton>
+      </li>
+    </ul>
+    <form v-if="!loading && hook" class="max-w-2xl space-y-4" @submit.prevent="save">
       <FwbInput v-model="url" label="Alert address (https)" placeholder="https://hooks.example.org/agent-alerts" />
       <fieldset class="min-w-0 border-0 p-0">
         <legend class="mb-2 text-sm font-medium text-gray-900 dark:text-gray-100">Tell me when</legend>

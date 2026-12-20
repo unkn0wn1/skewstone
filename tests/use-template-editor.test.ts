@@ -348,7 +348,7 @@ describe('useTemplateEditor', () => {
     expect(screen.showSubmit.value).toBe(false)
     expect(screen.submitNote.value).toBe('')
     expect(screen.submitting.value).toBe(false)
-    expect(screen.publishNotice.value).toBe('')
+    expect(screen.publishNotice.value).toBe('Live')
     expect(screen.error.value).toBe('')
     expect(screen.loading.value).toBe(false)
   })

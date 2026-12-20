@@ -6,6 +6,7 @@ import { defaultBrandDoc, type BrandDoc } from '#shared/brand'
 import type { FieldIssue } from '#shared/issues'
 import type { WorkflowState } from '#shared/workflow'
 import { mediaFileUrl, type MediaItem } from '../utils/media'
+import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch, type PublishSnapshot, type PublishWatchResult } from './usePublishWatch'
 
 export interface BrandEditorPack {
@@ -80,7 +81,7 @@ interface State {
   review: Ref<{ id: string } | null>
   withdrawnNotice: Ref<string>
   publishNotice: Ref<string>
-  afterPublish: (read: () => Promise<PublishSnapshot>) => Promise<PublishWatchResult>
+  afterPublish: (read: () => Promise<PublishSnapshot>, opts?: { timeoutMs?: number }) => Promise<PublishWatchResult>
   timer: ReturnType<typeof setTimeout> | null
   lastSaved: string
   dirty: boolean
@@ -296,7 +297,8 @@ async function publishBrand(state: State) {
   withdrawnNotice.value = ''
   publishNotice.value = ''
   try {
-    await api('/brand/publish', { method: 'POST', body: submitNote.value.trim() ? { note: submitNote.value.trim() } : {} })
+    const queued = await api('/brand/publish', { method: 'POST', body: submitNote.value.trim() ? { note: submitNote.value.trim() } : {} })
+    publishNotice.value = noticeFromPublishReply(queued)
     showSubmit.value = false
     submitNote.value = ''
     const result = await afterPublish(async () => {
@@ -310,8 +312,11 @@ async function publishBrand(state: State) {
         workflowState: data.pack.workflowState,
         hasUnpublishedChanges: data.pack.draftVersionId !== data.pack.publishedVersionId,
       }
-    })
-    if (!result.timedOut && result.workflowState !== 'approved') await loadBrand(state, { quiet: true })
+    }, { timeoutMs: publishWatchTimeoutMs(queued) })
+    if (!result.timedOut && result.workflowState !== 'approved') {
+      publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
+      await loadBrand(state, { quiet: true })
+    }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
   } finally {

@@ -13,7 +13,9 @@ import { audit } from './audit'
 import { inTx, iso, viaOf, type ActingAs, type ServiceCtx } from './context'
 import { AppError, forbidden, notFound } from './errors'
 import { enqueueJob, type Job, type JobHandler } from './jobs'
+import { listPublishJobs, markJobsDone, markJobsFailed, markJobsMerged, setJobPayload } from '../repos/publish-jobs'
 import { notify, usersWithRoles } from './notify'
+import { isReviewPublishPayload } from './publish-status'
 import { requirePage } from './pages'
 import { restingState } from '../../shared/workflow'
 import { loadReviewTarget, requireReview, setTargetState } from './reviews'
@@ -69,6 +71,10 @@ export function listReleases(ctx: ServiceCtx) {
 
 interface PublishPayload {
   reviewId?: string
+  /** Other review publishes merged into this job. Each change still publishes once. */
+  reviewIds?: string[]
+  /** Job ids absorbed into this run. Completed with this job. */
+  mergedJobIds?: string[]
   unpublishPageId?: string
   unpublishSitePartId?: string
   redirectTo?: string | null
@@ -102,48 +108,18 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
       let purgeTags: string[] | null = null
       const previousManifest = prev?.manifest ?? EMPTY_MANIFEST
 
-      if (payload.reviewId) {
-        review = requireReview(ctx, payload.reviewId)
-        if (review.state !== 'approved') throw new Error(`Review ${review.id} is ${review.state}, not approved.`)
-        if (review.targetType === 'page') {
-          const page = requirePage(ctx, review.targetId)
-          const oldPath = manifest.pages[page.id]?.path
-          if (oldPath && oldPath !== page.path) removedPaths.push(oldPath)
-          const nextTitle = pageTitleOf(ctx, review.versionId) ?? page.title
-          const identityChanged = pageIdentityChanged(ctx, previousManifest, page.id, { path: page.path, title: nextTitle })
-          manifest.pages[page.id] = { versionId: review.versionId, path: page.path, pageType: page.template }
-          changedPageIds = [page.id]
-          if (identityChanged) {
-            const inbound = pagesLinkingTo(ctx, previousManifest, page.id)
-            changedPageIds = uniqueIds([page.id, ...inbound.pageIds])
-            purgeTags = inbound.viaShell ? ['shell'] : changedPageIds.map((id) => `page-${id}`)
-          } else {
-            purgeTags = [`page-${page.id}`]
-          }
-          const listed = includeListPages(ctx, manifest, changedPageIds, purgeTags)
-          changedPageIds = listed.ids
-          purgeTags = listed.tags
-        } else if (review.targetType === 'site_part') {
-          requireSitePart(ctx, review.targetId)
-          manifest.siteParts[review.targetId] = review.versionId
-          changedSitePartIds.push(review.targetId)
-          // The header, footer, menus and banner are on every page, so every live page is re-rendered.
-          changedPageIds = Object.keys(manifest.pages)
-        } else if (review.targetType === 'brand') {
-          const pack = getOrCreateBrand(ctx)
-          if (pack.id !== review.targetId) throw new Error('Unknown brand pack')
-          manifest.brandVersionId = review.versionId
-          manifest.theme = readBrandDoc(ctx, pack, review.versionId).theme
-          // Tokens and menu look are on every page.
-          changedPageIds = Object.keys(manifest.pages)
-        } else if (review.targetType === 'template') {
-          requireTemplate(ctx, review.targetId)
-          // Page-type rules apply to later page edits. Live HTML does not change.
-          changedPageIds = []
-          purgeTags = []
-        } else {
-          throw new Error(`Publishing ${review.targetType} is not built yet.`)
-        }
+      const merged = payload.reviewId || payload.reviewIds?.length ? takeQueuedReviewPublishes(ctx, job) : { reviews: [] as ReturnType<typeof requireReview>[], jobIds: [] as string[] }
+      const batchReviews = merged.reviews
+      if (batchReviews.length) {
+        const applied = applyReviewBatch(ctx, batchReviews, manifest, previousManifest)
+        review = batchReviews[0]!
+        changedPageIds = applied.changedPageIds
+        changedSitePartIds.push(...applied.changedSitePartIds)
+        removedPaths.push(...applied.removedPaths)
+        purgeTags = applied.purgeTags
+        payload.reviewIds = batchReviews.map((row) => row.id)
+        payload.mergedJobIds = merged.jobIds
+        setJobPayload(ctx.db, job.id, payload as unknown as Record<string, unknown>)
       } else if (payload.unpublishPageId) {
         const entry = manifest.pages[payload.unpublishPageId]
         if (entry) removedPaths.push(entry.path)
@@ -177,7 +153,7 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
         purgeTags = ['shell']
       }
 
-      stampTemplates(ctx, manifest, review?.targetType === 'template' ? { id: review.targetId, versionId: review.versionId } : undefined)
+      stampTemplates(ctx, manifest, batchReviews.filter((row) => row.targetType === 'template').map((row) => ({ id: row.targetId, versionId: row.versionId })))
       stampLinkedPageIds(ctx, manifest, previousManifest)
       // Compare only pluginBundleId. Absence means no plugins. Do not compare bundleId (historical value 'dev').
       const bundleChanged = syncPluginBundleId(ctx, manifest)
@@ -219,57 +195,20 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
           enqueuePurge(ctx, ['shell'])
           return
         }
-        if (review?.targetType === 'brand') {
-          const pack = getOrCreateBrand(ctx)
-          ctx.db.update(brandPacks).set({ publishedVersionId: review.versionId, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(brandPacks.id, pack.id)).run()
-          ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
-          audit(ctx, 'system', 'brand.published', { type: 'brand', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
-          notify(ctx, [review.submittedBy], 'published', 'The new look is live. Every page is being updated.', { type: 'brand', id: pack.id })
-          enqueuePurge(ctx, ['shell'])
+        if (batchReviews.length) {
+          finishReviewBatch(ctx, batchReviews, releaseId, purgeTags)
+          if (payload.mergedJobIds?.length) markJobsDone(ctx.db, payload.mergedJobIds, { releaseId, mergedInto: job.id }, iso(ctx))
           return
         }
-        if (review?.targetType === 'template') {
-          const pack = requireTemplate(ctx, review.targetId)
-          const doc = readTemplateDoc(ctx, pack, review.versionId)
-          ctx.db.update(templates).set({ publishedVersionId: review.versionId, label: doc.label, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(templates.id, pack.id)).run()
-          ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
-          audit(ctx, 'system', 'template.published', { type: 'template', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
-          notify(ctx, [review.submittedBy], 'published', `The ${doc.label} page type is live.`, { type: 'template', id: pack.id })
-          if (purgeTags?.includes('shell')) enqueuePurge(ctx, ['shell'])
-          return
-        }
-        if (review?.targetType === 'site_part') {
-          const part = requireSitePart(ctx, review.targetId)
-          ctx.db.update(siteParts).set({ publishedVersionId: review.versionId, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(siteParts.id, part.id)).run()
-          ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
-          audit(ctx, 'system', 'site_part.published', { type: 'site_part', id: part.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
-          notify(ctx, [review.submittedBy], 'published', `The ${part.label.toLowerCase()} is live.`, { type: 'site_part', id: part.id })
-          enqueuePurge(ctx, ['shell'])
-          return
-        }
-        const pageId = review ? review.targetId : payload.unpublishPageId!
+        const pageId = payload.unpublishPageId!
         const page = requirePage(ctx, pageId)
-        if (review) {
-          ctx.db
-            .update(pages)
-            .set({ publishedVersionId: review.versionId, publishedPath: page.path, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) })
-            .where(eq(pages.id, pageId))
-            .run()
-          ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
-          // A live page wins over any old redirect from its address (for example after moving a page back).
-          ctx.db.delete(redirects).where(and(eq(redirects.siteId, ctx.siteId), eq(redirects.fromPath, page.path))).run()
-          if (page.publishedPath && page.publishedPath !== page.path) addRedirect(ctx, page.publishedPath, page.path, 'slug_change')
-          audit(ctx, 'system', 'page.published', { type: 'page', id: pageId }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
-          notify(ctx, [review.submittedBy], 'published', `"${page.title}" is live.`, { type: 'page', id: pageId })
-        } else {
-          ctx.db
-            .update(pages)
-            .set({ publishedVersionId: null, publishedPath: null, workflowState: 'unpublished', wasUnpublished: true, updatedAt: iso(ctx) })
-            .where(eq(pages.id, pageId))
-            .run()
-          if (payload.redirectTo && page.publishedPath) addRedirect(ctx, page.publishedPath, payload.redirectTo, 'unpublish')
-          audit(ctx, 'system', 'page.unpublished', { type: 'page', id: pageId }, { releaseId })
-        }
+        ctx.db
+          .update(pages)
+          .set({ publishedVersionId: null, publishedPath: null, workflowState: 'unpublished', wasUnpublished: true, updatedAt: iso(ctx) })
+          .where(eq(pages.id, pageId))
+          .run()
+        if (payload.redirectTo && page.publishedPath) addRedirect(ctx, page.publishedPath, payload.redirectTo, 'unpublish')
+        audit(ctx, 'system', 'page.unpublished', { type: 'page', id: pageId }, { releaseId })
         enqueuePurge(ctx, purgeTags ?? [`page-${pageId}`])
       })
       noteSitePublished(ctx)
@@ -288,15 +227,8 @@ export function createPublishHandler(writer: ReleaseWriter = noopReleaseWriter):
       inTx(ctx, () => {
         if (isSiteRebuild(payload.rebuild)) {
           notify(ctx, usersWithRoles(ctx, ['admin']), 'publish_failed', `Publishing failed: ${message}`, { type: 'site', id: ctx.siteId })
-        } else if (payload.reviewId) {
-          const review = requireReview(ctx, payload.reviewId)
-          // Mark the publish record failed and put the target back so the person can click Publish again.
-          ctx.db.update(reviews).set({ state: 'failed', decisionComment: `Publish failed: ${message}` }).where(eq(reviews.id, review.id)).run()
-          if (review.targetType === 'page' || review.targetType === 'site_part' || review.targetType === 'brand' || review.targetType === 'template') {
-            const target = loadReviewTarget(ctx, review.targetType, review.targetId)
-            setTargetState(ctx, target, restingState(target))
-          }
-          notify(ctx, [review.submittedBy, ...usersWithRoles(ctx, ['admin'])].filter(Boolean), 'publish_failed', `Publishing failed: ${message}`, { type: 'review', id: review.id })
+        } else if (payload.reviewId || payload.reviewIds?.length) {
+          failReviewBatch(ctx, payload, message)
         } else if (payload.unpublishPageId) {
           ctx.db.update(pages).set({ workflowState: 'published', updatedAt: iso(ctx) }).where(eq(pages.id, payload.unpublishPageId)).run()
         } else if (payload.unpublishSitePartId) {
@@ -619,6 +551,169 @@ function uniqueIds(ids: string[]): string[] {
   return [...new Set(ids)]
 }
 
+type ReviewRow = ReturnType<typeof requireReview>
+
+interface AppliedBatch {
+  changedPageIds: string[]
+  changedSitePartIds: string[]
+  removedPaths: string[]
+  purgeTags: string[] | null
+}
+
+/** This job's review, plus every other queued review publish on the site. Unpublish and rebuild jobs stay separate. */
+function takeQueuedReviewPublishes(ctx: ServiceCtx, job: Job): { reviews: ReviewRow[]; jobIds: string[] } {
+  const payload = job.payload as PublishPayload
+  const ids = uniqueIds([...(payload.reviewIds ?? []), ...(payload.reviewId ? [payload.reviewId] : [])])
+  const extraJobs = listPublishJobs(ctx.db, ctx.siteId, ['queued', 'running']).filter((row) => {
+    if (row.id === job.id) return false
+    const extraPayload = row.payload as PublishPayload & { mergedInto?: string }
+    if (extraPayload.mergedInto === job.id) return true
+    return row.state === 'queued' && isReviewPublishPayload(row.payload) && !extraPayload.mergedInto
+  })
+  for (const extra of extraJobs) {
+    const extraPayload = extra.payload as PublishPayload
+    if (extraPayload.reviewId) ids.push(extraPayload.reviewId)
+    if (extraPayload.reviewIds) ids.push(...extraPayload.reviewIds)
+  }
+  const fresh = extraJobs.filter((row) => (row.payload as { mergedInto?: string }).mergedInto !== job.id).map((row) => row.id)
+  const leaseUntil = job.leaseUntil ?? new Date(ctx.now().getTime() + 5 * 60_000).toISOString()
+  markJobsMerged(ctx.db, fresh, job.id, leaseUntil)
+  const reviewsOut: ReviewRow[] = []
+  for (const id of uniqueIds(ids)) {
+    const review = requireReview(ctx, id)
+    if (review.state === 'published') continue
+    if (review.state !== 'approved') throw new Error(`Review ${review.id} is ${review.state}, not approved.`)
+    reviewsOut.push(review)
+  }
+  return { reviews: reviewsOut, jobIds: extraJobs.map((row) => row.id) }
+}
+
+function applyReviewBatch(ctx: ServiceCtx, batch: ReviewRow[], manifest: ReleaseManifest, previousManifest: ReleaseManifest): AppliedBatch {
+  let changedPageIds: string[] = []
+  const changedSitePartIds: string[] = []
+  const removedPaths: string[] = []
+  let purgeTags: string[] | null = null
+  for (const review of batch) {
+    const one = applyOneReview(ctx, review, manifest, previousManifest)
+    changedPageIds = uniqueIds([...changedPageIds, ...one.changedPageIds])
+    changedSitePartIds.push(...one.changedSitePartIds)
+    removedPaths.push(...one.removedPaths)
+    purgeTags = mergePurgeTags(purgeTags, one.purgeTags)
+  }
+  return { changedPageIds, changedSitePartIds, removedPaths, purgeTags }
+}
+
+function mergePurgeTags(current: string[] | null, next: string[] | null): string[] | null {
+  if (!next) return current
+  if (!current) return next
+  if (current.includes('shell') || next.includes('shell')) return ['shell']
+  return uniqueIds([...current, ...next])
+}
+
+function applyOneReview(ctx: ServiceCtx, review: ReviewRow, manifest: ReleaseManifest, previousManifest: ReleaseManifest): AppliedBatch {
+  if (review.targetType === 'page') return applyPageReview(ctx, review, manifest, previousManifest)
+  if (review.targetType === 'site_part') {
+    requireSitePart(ctx, review.targetId)
+    manifest.siteParts[review.targetId] = review.versionId
+    return { changedPageIds: Object.keys(manifest.pages), changedSitePartIds: [review.targetId], removedPaths: [], purgeTags: ['shell'] }
+  }
+  if (review.targetType === 'brand') {
+    const pack = getOrCreateBrand(ctx)
+    if (pack.id !== review.targetId) throw new Error('Unknown brand pack')
+    manifest.brandVersionId = review.versionId
+    manifest.theme = readBrandDoc(ctx, pack, review.versionId).theme
+    return { changedPageIds: Object.keys(manifest.pages), changedSitePartIds: [], removedPaths: [], purgeTags: ['shell'] }
+  }
+  if (review.targetType === 'template') {
+    requireTemplate(ctx, review.targetId)
+    return { changedPageIds: [], changedSitePartIds: [], removedPaths: [], purgeTags: [] }
+  }
+  throw new Error(`Publishing ${review.targetType} is not built yet.`)
+}
+
+function applyPageReview(ctx: ServiceCtx, review: ReviewRow, manifest: ReleaseManifest, previousManifest: ReleaseManifest): AppliedBatch {
+  const page = requirePage(ctx, review.targetId)
+  const removedPaths: string[] = []
+  const oldPath = manifest.pages[page.id]?.path
+  if (oldPath && oldPath !== page.path) removedPaths.push(oldPath)
+  const nextTitle = pageTitleOf(ctx, review.versionId) ?? page.title
+  const identityChanged = pageIdentityChanged(ctx, previousManifest, page.id, { path: page.path, title: nextTitle })
+  manifest.pages[page.id] = { versionId: review.versionId, path: page.path, pageType: page.template }
+  let changedPageIds = [page.id]
+  let purgeTags: string[] | null
+  if (identityChanged) {
+    const inbound = pagesLinkingTo(ctx, previousManifest, page.id)
+    changedPageIds = uniqueIds([page.id, ...inbound.pageIds])
+    purgeTags = inbound.viaShell ? ['shell'] : changedPageIds.map((id) => `page-${id}`)
+  } else {
+    purgeTags = [`page-${page.id}`]
+  }
+  const listed = includeListPages(ctx, manifest, changedPageIds, purgeTags)
+  return { changedPageIds: listed.ids, changedSitePartIds: [], removedPaths, purgeTags: listed.tags }
+}
+
+function finishReviewBatch(ctx: ServiceCtx, batch: ReviewRow[], releaseId: string, purgeTags: string[] | null) {
+  const byPerson = new Map<string, { lines: string[]; target: { type: string; id: string } }>()
+  for (const review of batch) {
+    const line = finishOneReview(ctx, review, releaseId)
+    const bucket = byPerson.get(review.submittedBy) ?? { lines: [], target: { type: review.targetType, id: review.targetId } }
+    bucket.lines.push(line)
+    byPerson.set(review.submittedBy, bucket)
+  }
+  for (const [userId, bucket] of byPerson) {
+    const message = bucket.lines.length === 1 ? bucket.lines[0]! : `These are live: ${bucket.lines.join(' ')}`
+    notify(ctx, [userId], 'published', message, bucket.lines.length === 1 ? bucket.target : { type: 'site', id: ctx.siteId })
+  }
+  enqueuePurge(ctx, purgeTags?.length ? purgeTags : ['shell'])
+}
+
+function finishOneReview(ctx: ServiceCtx, review: ReviewRow, releaseId: string): string {
+  ctx.db.update(reviews).set({ state: 'published' }).where(eq(reviews.id, review.id)).run()
+  if (review.targetType === 'brand') {
+    const pack = getOrCreateBrand(ctx)
+    ctx.db.update(brandPacks).set({ publishedVersionId: review.versionId, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(brandPacks.id, pack.id)).run()
+    audit(ctx, 'system', 'brand.published', { type: 'brand', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
+    return 'The new look is live. Every page is being updated.'
+  }
+  if (review.targetType === 'template') {
+    const pack = requireTemplate(ctx, review.targetId)
+    const doc = readTemplateDoc(ctx, pack, review.versionId)
+    ctx.db.update(templates).set({ publishedVersionId: review.versionId, label: doc.label, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(templates.id, pack.id)).run()
+    audit(ctx, 'system', 'template.published', { type: 'template', id: pack.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
+    return `The ${doc.label} page type is live.`
+  }
+  if (review.targetType === 'site_part') {
+    const part = requireSitePart(ctx, review.targetId)
+    ctx.db.update(siteParts).set({ publishedVersionId: review.versionId, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) }).where(eq(siteParts.id, part.id)).run()
+    audit(ctx, 'system', 'site_part.published', { type: 'site_part', id: part.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
+    return `The ${part.label.toLowerCase()} is live.`
+  }
+  const page = requirePage(ctx, review.targetId)
+  ctx.db
+    .update(pages)
+    .set({ publishedVersionId: review.versionId, publishedPath: page.path, workflowState: 'published', wasUnpublished: false, updatedAt: iso(ctx) })
+    .where(eq(pages.id, page.id))
+    .run()
+  ctx.db.delete(redirects).where(and(eq(redirects.siteId, ctx.siteId), eq(redirects.fromPath, page.path))).run()
+  if (page.publishedPath && page.publishedPath !== page.path) addRedirect(ctx, page.publishedPath, page.path, 'slug_change')
+  audit(ctx, 'system', 'page.published', { type: 'page', id: page.id }, { releaseId, versionId: review.versionId, reviewId: review.id, selfApproved: review.selfApproved })
+  return `"${page.title}" is live.`
+}
+
+function failReviewBatch(ctx: ServiceCtx, payload: PublishPayload, message: string) {
+  const ids = uniqueIds([...(payload.reviewIds ?? []), ...(payload.reviewId ? [payload.reviewId] : [])])
+  for (const id of ids) {
+    const review = requireReview(ctx, id)
+    ctx.db.update(reviews).set({ state: 'failed', decisionComment: `Publish failed: ${message}` }).where(eq(reviews.id, review.id)).run()
+    if (review.targetType === 'page' || review.targetType === 'site_part' || review.targetType === 'brand' || review.targetType === 'template') {
+      const target = loadReviewTarget(ctx, review.targetType, review.targetId)
+      setTargetState(ctx, target, restingState(target))
+    }
+    notify(ctx, [review.submittedBy, ...usersWithRoles(ctx, ['admin'])].filter(Boolean), 'publish_failed', `Publishing failed: ${message}`, { type: 'review', id: review.id })
+  }
+  if (payload.mergedJobIds?.length) markJobsFailed(ctx.db, payload.mergedJobIds, message, iso(ctx))
+}
+
 function enqueuePurge(ctx: ServiceCtx, tags: string[]) {
   const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
   const withSearch = site && readSettings(site.settings).search.enabled && !tags.includes('search') ? [...tags, 'search'] : tags
@@ -673,12 +768,12 @@ function stampLinkedPageIds(ctx: ServiceCtx, manifest: ReleaseManifest, previous
   }
 }
 
-function stampTemplates(ctx: ServiceCtx, manifest: ReleaseManifest, override?: { id: string; versionId: string }) {
+function stampTemplates(ctx: ServiceCtx, manifest: ReleaseManifest, overrides: { id: string; versionId: string }[] = []) {
   const next: Record<string, string> = {}
   for (const row of ctx.db.select().from(templates).where(eq(templates.siteId, ctx.siteId)).all()) {
     if (row.publishedVersionId) next[row.id] = row.publishedVersionId
   }
-  if (override) next[override.id] = override.versionId
+  for (const override of overrides) next[override.id] = override.versionId
   manifest.templates = next
 }
 

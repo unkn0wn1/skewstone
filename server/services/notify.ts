@@ -7,7 +7,7 @@ import { iso, type ServiceCtx } from './context'
 import { enqueueJob } from './jobs'
 import { accessOf } from './people-access'
 
-export type NotificationKind = 'review_requested' | 'sent_back' | 'published' | 'publish_failed' | 'emergency_rollback' | 'backup_failed' | 'agent_change' | 'agent_paused' | 'soul_proposal'
+export type NotificationKind = 'review_requested' | 'sent_back' | 'published' | 'publish_failed' | 'emergency_rollback' | 'backup_failed' | 'agent_change' | 'agent_paused' | 'agent_publish_volume' | 'soul_proposal'
 
 export function usersWithRoles(ctx: ServiceCtx, roles: Role[]): string[] {
   return ctx.db

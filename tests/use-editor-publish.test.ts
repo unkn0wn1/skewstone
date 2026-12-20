@@ -135,7 +135,7 @@ describe('useEditorPublish', () => {
     expect(screen.submitError.value).toBe('')
     expect(screen.submitIssues.value).toEqual([])
     expect(screen.canPublishAnyway.value).toBe(false)
-    expect(screen.publishNotice.value).toBe('')
+    expect(screen.publishNotice.value).toBe('Live')
     expect(screen.submitting.value).toBe(false)
 
     await screen.submit()
@@ -183,7 +183,7 @@ describe('useEditorPublish', () => {
     expect(editor.state).toBe('published')
     expect(editor.hasUnpublishedChanges).toBe(true)
     expect(onSubmitted).toHaveBeenCalledTimes(1)
-    expect(screen.publishNotice.value).toBe('')
+    expect(screen.publishNotice.value).toBe('Live')
     expect(screen.submitting.value).toBe(false)
   })
 

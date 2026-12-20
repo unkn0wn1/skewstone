@@ -6,13 +6,14 @@ export interface AgentAlertsHook {
   events: string[]
   secretSet: boolean
   allEvents: { key: string; label: string }[]
+  volumeAlerts?: { tokenId: string; message: string; at: string }[]
 }
 
 export function useAgentAlerts(onMessage: (text: string) => void, onError: (text: string) => void) {
   const loading = ref(true)
   const saving = ref(false)
   const hook = ref<AgentAlertsHook | null>(null)
-  const view = computed<AgentAlertsHook>(() => hook.value ?? { url: null, events: [], secretSet: false, allEvents: [] })
+  const view = computed<AgentAlertsHook>(() => hook.value ?? { url: null, events: [], secretSet: false, allEvents: [], volumeAlerts: [] })
   const url = ref('')
   const events = ref<string[]>([])
   const secret = ref('')
@@ -63,5 +64,15 @@ export function useAgentAlerts(onMessage: (text: string) => void, onError: (text
     events.value = on ? [...new Set([...events.value, key])] : events.value.filter((e) => e !== key)
   }
 
-  return { loading, saving, hook, view, url, events, secret, clearSecret, load, save, sendTest, toggle }
+  async function revoke(tokenId: string) {
+    try {
+      await api(`/agent/tokens/${tokenId}`, { method: 'DELETE' })
+      onMessage('Token revoked.')
+      await load()
+    } catch (err) {
+      onError(err instanceof ApiError ? err.message : 'Could not revoke that token.')
+    }
+  }
+
+  return { loading, saving, hook, view, url, events, secret, clearSecret, load, save, sendTest, toggle, revoke }
 }

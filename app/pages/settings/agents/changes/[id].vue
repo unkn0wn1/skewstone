@@ -9,16 +9,19 @@ import { blockRegistry } from '../../../../utils/block-fields'
 import { CHANGE_KIND_LABELS, cssTextChange } from '../../../../utils/reviews'
 import SettingsNav from '../../../../components/settings/SettingsNav.vue'
 import UndoDialog from '../../../../components/settings/agents/UndoDialog.vue'
-
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
 const { site } = useSession()
-const { data, loading, error, menus, pages, load } = useAgentChange(() => String(route.params.id))
+const { data, loading, error, menus, pages, load, publishThis } = useAgentChange(() => String(route.params.id))
 const message = ref('')
 const device = ref<Device>('desktop')
 const showChanges = ref(true)
 const undoing = ref(false)
+async function onPublish() {
+  const text = await publishThis()
+  if (text) message.value = text
+}
 
 function undone(text: string) {
   undoing.value = false
@@ -29,7 +32,7 @@ const summary = computed(() => {
   const c = data.value?.change
   if (!c) return ''
   if (c.status === 'open') return 'A draft. Nothing here is live.'
-  if (c.status === 'publishing') return 'Going live now.'
+  if (c.status === 'publishing') return c.publishMessage || 'Publishing now'
   if (c.status === 'published') return 'Live.'
   if (c.status === 'undone') return 'This change was undone. The pages show what is live now.'
   return `${CHANGE_STATUS_LABELS[c.status]}.`
@@ -71,6 +74,7 @@ onMounted(() => {
         <p class="m-0 min-w-0 text-sm text-gray-600 dark:text-gray-400"><strong v-if="statusLead">{{ statusLead }}</strong>{{ statusLead ? ' ' : '' }}{{ summary }} By <strong>{{ data.change.tokenName }}</strong>, {{ when(data.change.createdAt) }}. <code>{{ data.change.id }}</code></p>
         <div class="flex flex-wrap gap-2">
           <PreviewShareLinks v-if="data.change.status === 'open'" subject-type="change" :subject-id="data.change.id" :title="data.change.title" />
+          <FwbButton v-if="data.change.status === 'open'" data-testid="publish-change" @click="onPublish">Publish</FwbButton>
           <FwbButton v-if="data.undoable" color="red" @click="undoing = true">Undo this change</FwbButton>
         </div>
       </div>

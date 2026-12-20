@@ -38,6 +38,7 @@ import { assertMayUnpublishSitePart, assertMayWriteSitePart } from '../policy/si
 import { editSitePart, readSitePartDoc, requireSitePart, sitePartChecks } from '../site-parts'
 import { changeScreenPath } from './change-screen'
 import { assertCanPublish, recordViolation, takeCall } from './limits'
+import { publishStatusForJobs } from '../publish-status'
 import { queueWebhook } from './webhook'
 import type { Principal } from './principal'
 import { requireAgentToken } from './principal'
@@ -200,6 +201,10 @@ type QueuedPublish = {
   jobId: string
   summary: string
   warnings: FieldIssue[]
+  status?: 'queued' | 'publishing' | 'live'
+  message?: string
+  estimateSeconds?: number
+  check?: string
 }
 
 /**
@@ -221,7 +226,7 @@ export function publishOwnedChangeOr(
   const sent = sendAuthoredChange(ctx, author, open, how)
   const sub = sent.subs.find((s) => s.type === target.type && s.id === target.id) ?? sent.subs[0]
   if (!sub) throw new AppError('internal', 'Publishing the change did not publish this target.')
-  return { publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings }
+  return { publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sent.jobId, summary: sub.summary, warnings: sub.warnings, status: sent.status, message: sent.message, estimateSeconds: sent.estimateSeconds, check: sent.check }
 }
 
 export function pageHasPendingDraft(ctx: ServiceCtx, page: { draftVersionId: string | null; publishedVersionId: string | null; publishedPath: string | null; path: string }): boolean {
@@ -487,6 +492,8 @@ interface SendOptions {
   note?: string
   /** Builder Publish-anyway note. The core publish call honours it; a token publish has no override. */
   overrideReason?: string
+  /** publish_changes counts one publish for the batch. */
+  skipPublishCount?: boolean
 }
 
 export interface SentChange {
@@ -494,6 +501,11 @@ export interface SentChange {
   evaluation: ChangeEvaluation
   published: true
   subs: { type: ChangeTarget['type']; id: string; publishId: string; reviewId: string; versionId: string; jobId: string; summary: string; warnings: FieldIssue[] }[]
+  status: 'queued' | 'publishing' | 'live'
+  jobId: string
+  message: string
+  estimateSeconds?: number
+  check: string
 }
 
 function emailBody(row: ChangeRow, ev: ChangeEvaluation, verb: string): string {
@@ -525,7 +537,7 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
     if (!ev.targets.length) throw new AppError('invalid_state', 'This change has no edits yet. Make an edit first.')
     if (ev.targets.every((t) => t.unchanged)) throw new AppError('invalid_state', 'Nothing in this change differs from what is live, so there is nothing to publish. Use discard_change to close it.')
     if (ev.blocking.length && !opts.overrideReason) throw new AppError('validation_failed', 'The change has problems that must be fixed before it can be published. Edit the change to fix them, then try again.', ev.blocking)
-    if (author.token && !opts.adminActor) assertCanPublish(ctx, author.token)
+    if (author.token && !opts.adminActor && !opts.skipPublishCount) assertCanPublish(ctx, author.token)
 
     const actor = opts.adminActor ?? author.actor
     const note = author.token
@@ -547,7 +559,7 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
       subs.push({ type: t.type, id: t.id, publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings })
     }
 
-    if (author.token && !opts.adminActor) takeCall(ctx, author.token, 'publish')
+    if (author.token && !opts.adminActor && !opts.skipPublishCount) takeCall(ctx, author.token, 'publish')
     const now = iso(ctx)
     ctx.db
       .update(changes)
@@ -570,7 +582,8 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
         details: { rules: ev.decision.ruleIds, pages: ev.targets.length },
       }))
     }
-    return { change: requireChange(ctx, row.id), evaluation: ev, published: true as const, subs }
+    const live = publishStatusForJobs(ctx, jobIds, 'get_change')
+    return { change: requireChange(ctx, row.id), evaluation: ev, published: true as const, subs, status: live.status, jobId: live.jobId, message: live.message, estimateSeconds: live.estimateSeconds, check: live.check }
   })
 }
 

@@ -43,7 +43,7 @@ describe('useAgentAlerts', () => {
     expect(alerts.loading.value).toBe(true)
     expect(alerts.saving.value).toBe(false)
     expect(alerts.hook.value).toBeNull()
-    expect(alerts.view.value).toEqual({ url: null, events: [], secretSet: false, allEvents: [] })
+    expect(alerts.view.value).toEqual({ url: null, events: [], secretSet: false, allEvents: [], volumeAlerts: [] })
     expect(alerts.url.value).toBe('')
     expect(alerts.events.value).toEqual([])
     expect(alerts.secret.value).toBe('')

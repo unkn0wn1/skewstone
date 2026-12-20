@@ -133,7 +133,7 @@ export function ga4SkippedBecauseGtm(tracking: { ga4?: string | null; gtm?: stri
 }
 
 /** Agent alert event names still offered and stored (ADR 0005 removed review_requested). */
-export const AGENT_WEBHOOK_EVENTS = ['published', 'blocked', 'token_paused'] as const
+export const AGENT_WEBHOOK_EVENTS = ['published', 'blocked', 'token_paused', 'publish_volume'] as const
 
 export const siteSettingsSchema = z
   .object({
@@ -150,12 +150,12 @@ export const siteSettingsSchema = z
         appConnections: z.boolean().default(true),
         /** Optional alert to an address you choose when an agent publishes, is blocked or is paused (ADR 0018). Changed through /api/v1/agent/webhook. The signing secret is stored encrypted, not here. */
         webhook: z
-          .object({ url: z.string().max(500).nullable().default(null), events: z.array(z.enum(AGENT_WEBHOOK_EVENTS)).max(3).default(['published', 'blocked', 'token_paused']) })
+          .object({ url: z.string().max(500).nullable().default(null), events: z.array(z.enum(AGENT_WEBHOOK_EVENTS)).max(4).default(['published', 'blocked', 'token_paused', 'publish_volume']) })
           .strict()
-          .default({ url: null, events: ['published', 'blocked', 'token_paused'] }),
+          .default({ url: null, events: ['published', 'blocked', 'token_paused', 'publish_volume'] }),
       })
       .strict()
-      .default({ paused: false, appConnections: true, webhook: { url: null, events: ['published', 'blocked', 'token_paused'] } }),
+      .default({ paused: false, appConnections: true, webhook: { url: null, events: ['published', 'blocked', 'token_paused', 'publish_volume'] } }),
     /** Read-only preview links for people with no sign-in (G12). Off until an admin turns it on; SITEBUILDER_PREVIEW_LINKS=0 overrides. */
     previewLinks: z.object({ enabled: z.boolean().default(false) }).strict().default({ enabled: false }),
     /** Liquid Glass on the published site (ADR 0027). Off until an admin turns it on; SITEBUILDER_GLASS=off overrides. */

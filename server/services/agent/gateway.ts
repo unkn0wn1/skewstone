@@ -70,6 +70,7 @@ import {
 } from './changes'
 import { changeScreenPath } from './change-screen'
 import { DEFAULT_LIMITS, effectiveLimits, tokenRules, tokenSiteScope, type SignedInAgent } from './tokens'
+import { publishStatusForJobs } from '../publish-status'
 
 type In<S extends z.ZodType> = z.infer<S>
 import * as S from './schemas'
@@ -204,12 +205,14 @@ export function previewLink(ctx: ServiceCtx, row: Pick<ChangeRow, 'id' | 'status
 export function changeView(ctx: ServiceCtx, agent: SignedInAgent, row0: ChangeRow, evaluation?: ChangeEvaluation) {
   const row = refreshChange(ctx, row0)
   const ev = evaluation ?? (row.status === 'open' && changeTargets(row).length ? evaluateChange(ctx, agent, row) : null)
-  const stored = row.decision as { outcome?: string; reasons?: string[]; ruleIds?: string[]; failure?: string } | null
+  const stored = row.decision as { outcome?: string; reasons?: string[]; ruleIds?: string[]; failure?: string; jobIds?: string[] } | null
+  const live = row.status === 'publishing' && stored?.jobIds?.length ? publishStatusForJobs(ctx, stored.jobIds, 'get_change') : row.status === 'published' ? { status: 'live' as const, message: 'Live', jobId: stored?.jobIds?.[0] ?? '', check: 'get_change' } : null
   return {
     change: {
       id: row.id,
       title: row.title,
       status: row.status,
+      ...(live ? { publish_status: live.status, publish_message: live.message, job_id: live.jobId, check: live.check } : {}),
       reason: row.reason,
       created_at: row.createdAt,
       applied_at: row.appliedAt,
@@ -1309,7 +1312,7 @@ export function previewChange(ctx: ServiceCtx, agent: SignedInAgent, input: In<t
 export function publishChange(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.publishChangeInput>) {
   const row = requireOpenForSend(ctx, agent, input.change_id)
   const r = sendChange(ctx, agent, row, { note: input.note ?? input.reason })
-  return { ...changeView(ctx, agent, r.change), result: { published: r.published } }
+  return { ...changeView(ctx, agent, r.change), result: { published: r.published, status: r.status, job_id: r.jobId, message: r.message, check: r.check, ...(r.estimateSeconds ? { estimate_seconds: r.estimateSeconds } : {}) } }
 }
 
 function requireOpenForSend(ctx: ServiceCtx, agent: SignedInAgent, id: string): ChangeRow {
