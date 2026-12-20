@@ -28,6 +28,7 @@ import { clearPluginRuntimes } from '../server/services/plugins/runtime'
 import { setBlockRegistry } from '../server/utils/state'
 import { setup } from './helpers'
 import { code } from './agent-helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 function ownerMustApproveOrigins(ctx: ReturnType<typeof setup>['ctx']) {
   ctx.db.update(sites).set({ settings: { choices: { plugins: { adminConfirmsOrigins: false } } } }).where(eq(sites.id, ctx.siteId)).run()
@@ -43,7 +44,7 @@ function manifest(id: string, over: Record<string, unknown> = {}) {
     id,
     name: id,
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks', 'settings'],
     csp: { img: [] as string[], frame: [] as string[], script: [] as string[], connect: [] as string[], font: [] as string[] },
     settings: { type: 'object', fields: { tone: { type: 'string', max: 20, default: 'calm' } } },

@@ -8,6 +8,7 @@ import { editTemplate, getTemplate, getTemplateRules, listTemplates } from '../s
 import { publishTemplate } from '../server/services/publish-now'
 import { setBlockRegistry } from '../server/utils/state'
 import { PUBLISH_ALL, drain, world, type World, callOperation } from './agent-helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -34,7 +35,7 @@ function manifest(id: string, version: string, types: string[]) {
     id,
     name: id,
     version,
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [] as string[], frame: [] as string[], script: [] as string[], connect: [] as string[], font: [] as string[] },
     blocks: types.map(block),

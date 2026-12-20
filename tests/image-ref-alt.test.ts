@@ -16,6 +16,7 @@ import { setBlockRegistry } from '../server/utils/state'
 import { publishTemplate } from '../server/services/publish-now'
 import { code, drain, world, type World, callOperation } from './agent-helpers'
 import { IMG } from './helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -188,7 +189,7 @@ describe('writing a section image', () => {
       id: 'photo-note',
       name: 'photo-note',
       version: '1.0.0',
-      sitebuilder: '>=0.1.0 <0.4.0',
+      sitebuilder: fixtureCoreRange,
       permissions: ['blocks'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       blocks: [{

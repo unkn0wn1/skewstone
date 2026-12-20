@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseManifest } from '../../shared/plugins/manifest'
+import { fixtureCoreRange } from '../plugin-core-range'
 
 const files = new Map<string, Buffer>([['note.html', Buffer.from('<section>Hello</section>')]])
 
@@ -8,7 +9,7 @@ function manifest(over: Record<string, unknown> = {}) {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [{

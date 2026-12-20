@@ -23,10 +23,12 @@ The docs site does not render the changelog. Fragments stay in the repository, a
    `## vX.Y.Z (date)` (today's UTC date; pass `--date YYYY-MM-DD` to set it) above the previous release, in
    lexicographic order of the fragment filenames, then deletes those files. With none left it does not change
    CHANGELOG.md, so running it again is safe. The same command pins `deploy/docker-compose.yml` to
-   `ghcr.io/unkn0wn1/skewstone:X.Y.Z` (no leading `v`, matching `package.json`). Bump `version` in `package.json`.
+   `ghcr.io/unkn0wn1/skewstone:X.Y.Z` (no leading `v`, matching `package.json`). The same command refuses to
+   write anything when an official plugin's `sitebuilder` range rejects `X.Y.Z`. Bump `version` in `package.json`.
    Open a PR and merge it when CI is green. When the minor version changes, widen the `sitebuilder` range of every
    official plugin to include it and bump each plugin's `version`: the core refuses a plugin whose range leaves it
-   out, and the demo's golden build stops on one.
+   out, and the demo's golden build stops on one. Unit tests require every official plugin to accept both the
+   version in `package.json` and the next minor, so that widen has to land before the bump.
 2. Tag the merge commit on `main` with an annotated tag and push it:
    `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
    Pushing the tag runs [`.github/workflows/publish-image.yml`](../.github/workflows/publish-image.yml). It builds

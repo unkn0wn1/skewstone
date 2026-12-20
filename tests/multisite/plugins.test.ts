@@ -7,6 +7,7 @@ import { setBlockRegistry } from '../../server/utils/state'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { writeTarGz } from '../../shared/plugins/archive'
 import { setup } from '../helpers'
+import { fixtureCoreRange } from '../plugin-core-range'
 
 afterEach(() => {
   setDefaultPluginSite(null)
@@ -19,7 +20,7 @@ function pack(id: string, version: string, css: string) {
     id,
     name: id,
     version,
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [{

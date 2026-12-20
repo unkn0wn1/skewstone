@@ -80,9 +80,9 @@ describe('convert-plugin-section', () => {
   })
 
   it('converts both plugin sections in one draft, and one undo restores them', async () => {
-    expect(manifestOf('testimonials').version).toBe('1.0.4')
+    expect(manifestOf('testimonials').version).toBe('1.0.5')
     expect(manifestOf('testimonials').blocks[0]!.agent.describe).toBe('Superseded by the core Testimonials section')
-    expect(manifestOf('team-grid').version).toBe('1.0.4')
+    expect(manifestOf('team-grid').version).toBe('1.0.5')
     expect(manifestOf('team-grid').blocks[0]!.agent.describe).toBe('Superseded by the core Team section')
 
     const w = await world()

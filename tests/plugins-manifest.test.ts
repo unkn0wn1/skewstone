@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseManifest } from '../shared/plugins/manifest'
-import { CORE_VERSION, compareSemver, parseSemver, satisfiesCore } from '../shared/plugins/semver'
+import { CORE_VERSION, compareSemver, coreRangeFor, nextCoreMinor, parseSemver, satisfiesCore } from '../shared/plugins/semver'
+import { fixtureCoreRange } from './plugin-core-range'
 
 const files = new Map<string, Buffer>([['note.html', Buffer.from('<section>Hello</section>')]])
 
@@ -23,7 +24,7 @@ function manifest(over: Record<string, unknown> = {}) {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     blocks: [block()],
@@ -174,7 +175,11 @@ describe('plugin manifests', () => {
     expect(parseSemver('01.0.0')).toBeNull()
     expect(compareSemver('1.0.0', '1.0.1')).toBe(-1)
     expect(compareSemver('1.2.0', 'nope')).toBeNull()
-    expect(satisfiesCore('>=0.1.0 <0.4.0')).toBe(true)
-    expect(satisfiesCore('>=0.4.0')).toBe(false)
+    expect(satisfiesCore(fixtureCoreRange)).toBe(true)
+    expect(satisfiesCore(`>=${nextCoreMinor()}`)).toBe(false)
+    expect(nextCoreMinor('0.3.1')).toBe('0.4.0')
+    expect(coreRangeFor('0.1.0', '0.3.1')).toBe('>=0.1.0 <0.4.0')
+    expect(coreRangeFor('0.4.0', '0.3.1')).toBe('>=0.4.0 <0.5.0')
+    expect(coreRangeFor('0.1.0', '0.4.0')).toBe('>=0.1.0 <0.5.0')
   })
 })

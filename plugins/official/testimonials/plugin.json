@@ -1,8 +1,8 @@
 {
   "id": "testimonials",
   "name": "Testimonials",
-  "version": "1.0.4",
-  "sitebuilder": ">=0.1.0 <0.4.0",
+  "version": "1.0.5",
+  "sitebuilder": ">=0.1.0 <0.5.0",
   "permissions": ["blocks"],
   "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
   "blocks": [

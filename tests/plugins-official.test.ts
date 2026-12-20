@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, type KeyObject } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -16,6 +16,7 @@ import {
   verifyIndexSignature,
 } from '../shared/plugins/repo'
 import { emptyPageDoc } from '../shared/page'
+import { CORE_VERSION, nextCoreMinor, satisfiesCore } from '../shared/plugins/semver'
 import { setup } from './helpers'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -59,6 +60,19 @@ afterEach(() => {
 })
 
 describe('official plugin sources', () => {
+  it('accepts this core and the next minor release', () => {
+    const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as { version: string }
+    expect(pkg.version).toBe(CORE_VERSION)
+    const next = nextCoreMinor(pkg.version)
+    const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
+    expect(names).toEqual(expect.arrayContaining(['gift-tiers', 'match-thermometer', 'poster', 'team-grid', 'testimonials']))
+    for (const name of names) {
+      const manifest = JSON.parse(readFileSync(join(official, name, 'plugin.json'), 'utf8')) as { id: string; sitebuilder: string }
+      expect(satisfiesCore(manifest.sitebuilder, pkg.version), `${manifest.id} rejects ${pkg.version}`).toBe(true)
+      expect(satisfiesCore(manifest.sitebuilder, next), `${manifest.id} rejects next release ${next}`).toBe(true)
+    }
+  })
+
   it('packs and renders every official plugin from the source tree', async () => {
     const { readdirSync, statSync } = await import('node:fs')
     const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
@@ -257,7 +271,7 @@ describe('pack and sign scripts', () => {
     const signed = runScript('plugin-sign.ts', [archive, '--out', `${archive}.sig`], childEnv({ SITEBUILDER_PLUGIN_SIGNING_KEY: keyFile }))
     expect(signed.status, signed.stderr).toBe(0)
     expect(signed.stdout).toContain('id: match-thermometer')
-    expect(signed.stdout).toContain('version: 1.1.2')
+    expect(signed.stdout).toContain('version: 1.1.3')
     expect(signed.stdout).toContain(`keyId: ${made.stdout.match(/keyId: ([0-9a-f]{16})/)?.[1]}`)
     expect(signed.stdout.includes('BEGIN')).toBe(false)
     expect(statSync(`${archive}.sig`).mode & 0o777).toBe(0o644)
@@ -267,7 +281,7 @@ describe('pack and sign scripts', () => {
     expect(existsSync(join(out, 'index.json'))).toBe(true)
     expect(existsSync(join(out, 'index.json.sig'))).toBe(true)
     expect(existsSync(join(out, 'index.html'))).toBe(true)
-    expect(existsSync(join(out, 'packages', 'gift-tiers', '1.1.2', 'gift-tiers-1.1.2.tar.gz'))).toBe(true)
+    expect(existsSync(join(out, 'packages', 'gift-tiers', '1.1.3', 'gift-tiers-1.1.3.tar.gz'))).toBe(true)
     const html = readFileSync(join(out, 'index.html'), 'utf8')
     expect(html).toContain('system-ui')
     expect(html).not.toContain('<script')

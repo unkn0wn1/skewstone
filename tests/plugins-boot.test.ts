@@ -16,6 +16,7 @@ import { migratePageDoc, validatePageDoc } from '../shared/page'
 import { officialKeyId, rawEd25519PublicKey, signPluginSignature } from '../shared/plugins/signature'
 import { BUNDLE_ID } from '../shared/theme-css'
 import { setup } from './helpers'
+import { fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -31,7 +32,7 @@ function manifest(over: Record<string, unknown> = {}) {
     id: 'hello-note',
     name: 'Hello note',
     version: '1.0.0',
-    sitebuilder: '>=0.1.0 <0.4.0',
+    sitebuilder: fixtureCoreRange,
     permissions: ['blocks'],
     csp: { img: [] as string[], frame: [] as string[], script: [] as string[], connect: [] as string[], font: [] as string[] },
     blocks: [{

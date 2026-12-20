@@ -1,6 +1,6 @@
 // The plugin starter: a minimal, valid plugin package as text files. Pure (no fs), so the CLI
 // (create-skewstone-plugin), the agent tools and tests all use the same files. Nothing here signs.
-import { CORE_VERSION } from './semver'
+import { CORE_VERSION, nextCoreMinor } from './semver'
 
 export const SCAFFOLD_CATEGORIES = ['Headers', 'Text', 'Media', 'Lists', 'Calls to action', 'Embeds'] as const
 export type ScaffoldCategory = (typeof SCAFFOLD_CATEGORIES)[number]
@@ -37,8 +37,7 @@ function title(id: string): string {
 
 /** The core range a new package should declare: this core's minor line. */
 export function starterCoreRange(core: string = CORE_VERSION): string {
-  const [major = '0', minor = '1'] = core.split('.')
-  return `>=${core} <${major}.${Number(minor) + 1}.0`
+  return `>=${core} <${nextCoreMinor(core)}`
 }
 
 /** Files for a new plugin, keyed by path inside the package. Throws on bad input. */

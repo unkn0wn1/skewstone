@@ -15,6 +15,7 @@ import { setBlockRegistry } from '../server/utils/state'
 import { testPluginEndpoint } from '../app/composables/plugin-endpoint-test'
 import { setup } from './helpers'
 import type { ActingAs } from '../server/services/context'
+import { endpointCoreRange, fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -29,7 +30,7 @@ function contract(over: Record<string, unknown> = {}) {
     id: 'live-total',
     name: 'Live total',
     version: '1.0.0',
-    sitebuilder: '>=0.4.0 <0.5.0',
+    sitebuilder: endpointCoreRange,
     permissions: ['blocks', 'settings'],
     csp: { img: [], frame: [], script: [], connect: [] as string[], font: [] },
     endpoints: [{
@@ -78,7 +79,7 @@ describe('plugin backend contracts', () => {
     const good = checkPluginFiles(filesOf(contract()))
     expect(good.ok).toBe(true)
     if (good.ok) expect(good.manifest.endpoints?.[0]).toMatchObject({ name: 'total', method: 'GET', example: { raised: 1200 } })
-    const old = checkPluginFiles(filesOf(contract({ sitebuilder: '>=0.1.0 <0.4.0' })))
+    const old = checkPluginFiles(filesOf(contract({ sitebuilder: fixtureCoreRange })))
     expect(old.ok).toBe(false)
     if (!old.ok) expect(old.issues.map((issue) => issue.message).join(' ')).toContain('0.4.0')
     const badExample = contract()
@@ -86,7 +87,7 @@ describe('plugin backend contracts', () => {
     const mismatched = checkPluginFiles(filesOf(badExample))
     expect(mismatched.ok).toBe(false)
     const plain = parseManifest({
-      id: 'hello-note', name: 'Hello', version: '1.0.0', sitebuilder: '>=0.1.0 <0.4.0', permissions: ['blocks'],
+      id: 'hello-note', name: 'Hello', version: '1.0.0', sitebuilder: fixtureCoreRange, permissions: ['blocks'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       blocks: [{ type: 'Note', v: 1, label: 'Note', category: 'Text', props: { type: 'object', fields: { heading: { type: 'string', max: 40, required: true } } }, template: 'note.html', example: { heading: 'Hi' } }],
     }, new Map([['note.html', Buffer.from('<p>{{heading}}</p>')]]))

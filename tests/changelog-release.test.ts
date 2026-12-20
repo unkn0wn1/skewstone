@@ -1,10 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { listFragments, pinComposeImage } from '../scripts/changelog-release'
+import { coreRangeFor } from '../shared/plugins/semver'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
 const fragmentDir = 'changes/unreleased'
@@ -107,6 +108,30 @@ describe('changelog-release', () => {
         'ghcr.io/unkn0wn1/skewstone:0.4.0',
       )
       expect(pinComposeImage(dir, '0.4.0')).toBe(false)
+    })
+  })
+
+  it('refuses to fold a release that an official plugin rejects', () => {
+    withDir({ 'note.md': '- **Note.** Still unreleased.\n' }, (dir) => {
+      const pluginDir = join(dir, 'plugins/official/old-range')
+      mkdirSync(pluginDir, { recursive: true })
+      writeFileSync(join(pluginDir, 'plugin.json'), JSON.stringify({ id: 'old-range', sitebuilder: '>=0.1.0 <0.4.0' }))
+      const refused = spawnSync(tsx, [script, '0.4.0', '--date', '2026-12-14'], { cwd: dir, encoding: 'utf8' })
+      expect(refused.status).toBe(1)
+      expect(refused.stderr).toContain('old-range: range ">=0.1.0 <0.4.0" rejects 0.4.0')
+      expect(refused.stderr).toContain('Widen each official plugin')
+      expect(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8')).toBe(CHANGELOG)
+      expect(existsSync(join(dir, fragmentDir, 'note.md'))).toBe(true)
+    })
+  })
+
+  it('folds a release that every official plugin accepts', () => {
+    withDir({ 'note.md': '- **Note.** Folded after the range check.\n' }, (dir) => {
+      const pluginDir = join(dir, 'plugins/official/wide-range')
+      mkdirSync(pluginDir, { recursive: true })
+      writeFileSync(join(pluginDir, 'plugin.json'), JSON.stringify({ id: 'wide-range', sitebuilder: coreRangeFor('0.1.0', '0.4.0') }))
+      const out = run(dir, ['0.4.0', '--date', '2026-12-14'])
+      expect(out).toContain('folded changes/unreleased/note.md into ## v0.4.0 (2026-12-14)')
     })
   })
 

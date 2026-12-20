@@ -4,9 +4,10 @@ import { pluginCatalog } from '../server/services/plugins/catalog'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { blockDefinitions, parseManifest } from '../shared/plugins/manifest'
 import { CORE_GROUPS, blockCatalog, groupCatalog, setPluginCatalog } from '../app/utils/block-fields'
+import { fixtureCoreRange, headingCoreRange } from './plugin-core-range'
 
 const files = new Map([['note.html', Buffer.from('<p>{{heading}}</p>')]])
-function raw(block: Record<string, unknown> = {}, sitebuilder = '>=0.1.1 <0.4.0') {
+function raw(block: Record<string, unknown> = {}, sitebuilder = headingCoreRange) {
   return {
     id: 'hello-note', name: 'Hello note', version: '1.0.0', sitebuilder, permissions: ['blocks'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
@@ -25,7 +26,7 @@ describe('plugin Add-panel heading', () => {
   })
 
   it('refuses a heading when the range still allows core 0.1.0, and a bad heading', () => {
-    const old = parseManifest(raw({ heading: 'Fundraising' }, '>=0.1.0 <0.4.0'), files)
+    const old = parseManifest(raw({ heading: 'Fundraising' }, fixtureCoreRange), files)
     expect(old.ok).toBe(false)
     if (!old.ok) expect(old.issues.map((i) => i.path)).toContain('sitebuilder')
     const bad = parseManifest(raw({ heading: '<b>x</b>' }), files)
@@ -34,7 +35,7 @@ describe('plugin Add-panel heading', () => {
   })
 
   it('a package without heading is unchanged, and old ranges still parse', () => {
-    expect(parseManifest(raw({}, '>=0.1.0 <0.4.0'), files).ok).toBe(true)
+    expect(parseManifest(raw({}, fixtureCoreRange), files).ok).toBe(true)
   })
 
   it('groups the built-in headings in order, then other headings A to Z', () => {

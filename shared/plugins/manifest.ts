@@ -7,7 +7,7 @@ import { PLUGIN_DESCRIBE_MAX, PLUGIN_MAX_BLOCKS, PLUGIN_MAX_SCRIPTS } from './li
 import { compileMigrations, migrationStepIssues, type MigrationMap } from './migrations'
 import { ENDPOINT_CORE_RANGE, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
 import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
-import { CORE_VERSION, compareSemver, parseSemver, satisfiesCore } from './semver'
+import { CORE_VERSION, compareSemver, coreRangeFor, parseSemver, satisfiesCore } from './semver'
 import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
 
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/
@@ -607,11 +607,11 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (typeof raw.version !== 'string' || !parseSemver(raw.version)) issues.push({ path: 'version', message: 'Use a version like 1.2.3.' })
   if (typeof raw.sitebuilder !== 'string' || !coreAcceptsRange(raw.sitebuilder)) issues.push({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
   else if (templatesUseNewSyntax(raw, files) && satisfiesCore(raw.sitebuilder, TEMPLATE_SYNTAX_PREVIOUS)) {
-    issues.push({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder ${TEMPLATE_SYNTAX_MIN_CORE}. Use a range like ">=${TEMPLATE_SYNTAX_MIN_CORE} <0.4.0".` })
+    issues.push({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder ${TEMPLATE_SYNTAX_MIN_CORE}. Use a range like "${coreRangeFor(TEMPLATE_SYNTAX_MIN_CORE)}".` })
   }
   // A heading is new in core 0.1.1. An older core rejects the unknown key, so the range must leave those cores out.
   if (typeof raw.sitebuilder === 'string' && Array.isArray(raw.blocks) && raw.blocks.some((b) => isRecord(b) && b.heading !== undefined) && satisfiesCore(raw.sitebuilder, '0.1.0')) {
-    issues.push({ path: 'sitebuilder', message: `A block uses heading, which needs sitebuilder ${HEADING_MIN_CORE} or newer. Use a range like ">=${HEADING_MIN_CORE} <0.4.0".` })
+    issues.push({ path: 'sitebuilder', message: `A block uses heading, which needs sitebuilder ${HEADING_MIN_CORE} or newer. Use a range like "${coreRangeFor(HEADING_MIN_CORE)}".` })
   }
   if (declaresEndpoint(raw) && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, ENDPOINT_PREVIOUS_CORE)) {
     issues.push({ path: 'sitebuilder', message: `A backend contract needs sitebuilder ${ENDPOINT_MIN_CORE}. Use a range like "${ENDPOINT_CORE_RANGE}".` })

@@ -13,6 +13,7 @@ import { createPublishHandler, currentRelease, rollbackSite, type WriteReleaseIn
 import { publishPage } from '../server/services/publish-now'
 import { setBlockRegistry } from '../server/utils/state'
 import { setup } from './helpers'
+import { endpointCoreRange, fixtureCoreRange } from './plugin-core-range'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -26,7 +27,7 @@ const drain = async (s: ReturnType<typeof setup>) => { while (await runJobsOnce(
 
 function pack() {
   const manifest = {
-    id: 'pin-note', name: 'Pin note', version: '1.0.0', sitebuilder: '>=0.1.0 <0.4.0', permissions: ['blocks', 'settings'],
+    id: 'pin-note', name: 'Pin note', version: '1.0.0', sitebuilder: fixtureCoreRange, permissions: ['blocks', 'settings'],
     csp: { img: [], frame: [], script: [], connect: [], font: [] },
     settings: { type: 'object', fields: { tone: { type: 'string', max: 20, default: 'calm' } } },
     blocks: [{ type: 'Note', v: 1, label: 'Note', category: 'Text', props: { type: 'object', fields: { heading: { type: 'string', max: 80, required: true } } }, template: 'note.html', example: { heading: 'Hello' } }],
@@ -94,7 +95,7 @@ describe('plugin settings pinned on releases', () => {
   it('pins an endpoint address and a rollback restores it', async () => {
     const s = setup()
     const manifest = {
-      id: 'pin-total', name: 'Pin total', version: '1.0.0', sitebuilder: '>=0.4.0 <0.5.0', permissions: ['blocks', 'settings'],
+      id: 'pin-total', name: 'Pin total', version: '1.0.0', sitebuilder: endpointCoreRange, permissions: ['blocks', 'settings'],
       csp: { img: [], frame: [], script: [], connect: [], font: [] },
       endpoints: [{ name: 'total', method: 'GET', params: [], response: { type: 'object', fields: { raised: { type: 'number', required: true } } }, example: { raised: 1 } }],
       settings: { type: 'object', fields: { totalUrl: { type: 'endpoint', endpoint: 'total' } } },
