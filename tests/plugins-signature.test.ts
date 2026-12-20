@@ -36,6 +36,8 @@ describe('plugin signatures', () => {
     const source = readFileSync(new URL('../shared/plugins/keys.ts', import.meta.url), 'utf8')
     expect(source.includes('PRIVATE')).toBe(false)
     expect(source.includes('BEGIN')).toBe(false)
+    expect(OFFICIAL_KEYS).toHaveLength(1)
+    expect(OFFICIAL_KEYS[0]?.id).toBe('522a79c4eb8a02a4')
     for (const key of OFFICIAL_KEYS) {
       const raw = Buffer.from(key.publicKey, 'base64')
       expect(raw).toHaveLength(32)

@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { installPluginArchive } from '../server/services/plugins/install'
+import { listPlugins } from '../server/services/plugins/lifecycle'
+import { bootPlugins } from '../server/services/plugins/load'
 import { testRenderPlugin } from '../server/services/plugins/render-check'
 import { officialKeyId, rawEd25519PublicKey, signPluginSignature, type OfficialKey } from '../shared/plugins/signature'
 import {
@@ -336,6 +338,28 @@ describe('the test official key seam', () => {
     const ignored = await installPluginArchive(crowded.ctx, crowded.admin, archive, signature)
     expect(ignored.trust).toBe('self')
     expect(createHash('sha256').update(key.listed.publicKey).digest('hex').length).toBe(64)
+  })
+
+  it('keeps recorded Official trust after that signing key leaves the official list', async () => {
+    const { key, archive, signature } = signedArchive()
+    process.env.SITEBUILDER_PLUGIN_ALLOW_TEST_KEYS = '1'
+    process.env.SITEBUILDER_PLUGIN_EXTRA_OFFICIAL_KEYS = JSON.stringify([key.listed])
+    const installedWorld = setup()
+    const officialInstall = await installPluginArchive(installedWorld.ctx, installedWorld.admin, archive, signature)
+    expect(officialInstall.trust).toBe('official')
+
+    delete process.env.SITEBUILDER_PLUGIN_EXTRA_OFFICIAL_KEYS
+    expect(listPlugins(installedWorld.ctx, installedWorld.admin).plugins[0]?.trust).toBe('Official')
+    await bootPlugins(installedWorld.ctx.db, installedWorld.ctx.now())
+    expect(listPlugins(installedWorld.ctx, installedWorld.admin).plugins[0]).toMatchObject({
+      pluginId: 'match-thermometer',
+      trust: 'Official',
+      status: 'enabled',
+    })
+
+    const retired = setup()
+    const again = await installPluginArchive(retired.ctx, retired.admin, archive, signature)
+    expect(again.trust).toBe('self')
   })
 })
 
