@@ -24,6 +24,8 @@ const SHOWCASE_CSS = `body{font-size:18px;line-height:1.65}
 .stat-value{font-family:var(--font-serif,inherit);color:var(--accent)}
 .card{display:flex;flex-direction:column;transition:transform .3s,box-shadow .3s}
 .card:hover{transform:translateY(-4px);box-shadow:var(--shadow-raised)}
+.card.sk-bare{padding-inline:.75rem;margin-inline:-.75rem;transition:transform .3s,box-shadow .3s,background-color .3s}
+.card.sk-bare:hover{background:var(--surface);border-radius:var(--radius-card)}
 .card picture{display:block;aspect-ratio:3/2;overflow:hidden}
 .card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .7s}
 .card:hover img{transform:scale(1.04)}
@@ -59,6 +61,10 @@ section.match-block .match-percent::after{content:" of the goal";font-family:sys
 .card picture{aspect-ratio:16/10}
 .split picture::before{right:-8px;bottom:-8px}
 .split-image-left picture::before{left:-8px}
+}
+@media (prefers-reduced-motion:reduce){
+.card:hover{transform:none}
+.card:hover img{transform:none}
 }
 `
 

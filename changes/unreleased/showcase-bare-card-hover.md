@@ -1,0 +1,1 @@
+- **Showcase bare cards keep space inside the hover tile.** A rows card has no padding of its own, so the lift used to raise a tile whose edge sat on the words. The showcase theme now pads those cards and pulls them back by the same amount, so the text still lines up with the heading. On hover the tile takes the card surface and the card radius. Reduced motion skips the lift.
