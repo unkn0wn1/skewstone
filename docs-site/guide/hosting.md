@@ -64,7 +64,9 @@ Cloudflare Access on the builder is optional. Without it, people sign in with a 
 
 ## Node without Docker
 
-Node with systemd and no Docker is not supported. Use Compose.
+Node with systemd and no Docker is not supported as a server install. Use Compose.
+
+A local try on your own machine is the native path in [Get started](/guide/getting-started): Node, `npm run seed`, `npm run dev`. That path runs the builder. It does not start nginx, so it does not serve the published site.
 
 ## Several sites
 

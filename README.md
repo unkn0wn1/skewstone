@@ -63,14 +63,16 @@ See [docs/02-architecture.md](docs/02-architecture.md).
 
 ## Getting started
 
-Needs Node 24. Node 22.22.3 or newer also runs the app.
+Needs Node 24. Node 22.22.3 or a later 22.x also runs the app.
 
-Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)). A private trial can use `--tls internal` and names in `/etc/hosts`. The walkthrough is [Install anywhere](docs-site/guide/hosting.md).
+The local native path is [Get started](docs-site/guide/getting-started.md): clone a tag, `npm install`, `npm run seed`, `npm run dev`. That path runs the builder. Production installs use Docker Compose: [`deploy/quickstart.sh`](deploy/quickstart.sh) sets up a VPS with Caddy for HTTPS ([guide](docs-site/guide/vps.md)); [`deploy/install.sh`](deploy/install.sh) is the longer route with Node on the host ([operations](docs/16-operations.md#install)). A private trial can use `--tls internal` and names in `/etc/hosts`. The walkthrough is [Install anywhere](docs-site/guide/hosting.md).
 
 ```bash
+git clone https://github.com/unkn0wn1/skewstone.git
+cd skewstone
 npm install
 npm run seed       # first site under .data/sites/<id>/, with an admin and a draft home page. No sitebuilder.db.
-npm run dev        # http://localhost:3000, API at /api/v1
+npm run dev        # http://localhost:3000, API at /api/v1. Does not serve the published site.
 npm test           # unit tests
 npm run test:api   # builds, then runs HTTP tests against the built server
 npm run check      # typecheck, unit tests and API tests

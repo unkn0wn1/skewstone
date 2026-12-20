@@ -26,7 +26,7 @@ network (for example a tailnet) is reachable only from desktop or command-line c
 An admin opens **Settings › Agents**. Under **Connect an AI app**, choose **Copy**.
 
 With one site, that address is `/agent/mcp`. With several sites, it is `/agent/s/<slug>/mcp` for the site you are on.
-Paste that address into the app. The address picks the site a call talks to.
+Paste that address into the app. The address picks the site a call talks to. After a second site exists, `/agent/mcp` and `/agent/v1` answer 410 and name the first site's per-site address.
 
 ## 3. Connect an AI app
 
