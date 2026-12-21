@@ -147,6 +147,16 @@ describe('plugin templates', () => {
     expect(html).not.toContain('&lt;strong&gt;')
   })
 
+  it('sets aria-label from a text field', async () => {
+    const html = await draw('<section><div role="region" aria-label="{{heading}}">Hi</div></section>', {
+      data: { props: { heading: 'Snapshots from our rescues' } },
+    })
+    expect(html).toContain('aria-label="Snapshots from our rescues"')
+    expectReject('<section><div role="region" aria-label="{{count}}">Hi</div></section>', 'This value must be text.', [
+      { name: 'count', type: 'number' },
+    ])
+  })
+
   it('rejects unsafe tags, attributes, raw HTML, nested lists and external urls', () => {
     const tags = ['script', 'iframe', 'foreignObject', 'use', 'image', 'a', 'style', 'object', 'embed', 'form', 'input', 'button', 'animate', 'set', 'filter', 'link', 'meta']
     for (const tag of tags) {

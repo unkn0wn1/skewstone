@@ -1,0 +1,1 @@
+- **Plugin aria-label.** A section template may set `aria-label` from a text field.

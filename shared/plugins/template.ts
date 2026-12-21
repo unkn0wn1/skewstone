@@ -1102,6 +1102,13 @@ function checkAttrExpr(tag: string, attr: Attr, scope: ScopeFields, kinds: Kinds
   if (attr.name === 'id') throw new TemplateRejected(attr.line, attr.column, 'An id cannot be a field.')
   if (attr.name === 'clip-path') throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
   if (checkChromeExpr(attr, scope, kinds, surface)) return
+  if (attr.name === 'aria-label') {
+    if (attr.value.kind !== 'path') throw new TemplateRejected(attr.line, attr.column, 'This value must be text.')
+    const kind = kindOf(attr.value.path, scope, kinds)
+    if (kind !== 'string') throw new TemplateRejected(attr.line, attr.column, 'This value must be text.')
+    checkExpr(attr.value, attr, scope, kinds, 'text')
+    return
+  }
   if (!NUMERIC_ATTRS.has(attr.name)) throw new TemplateRejected(attr.line, attr.column, 'This value must be a number.')
   const where = attr.value.kind === 'helper' && NUMBER_HELPERS.has(attr.value.name) ? 'number' : 'number'
   checkExpr(attr.value, attr, scope, kinds, where)
