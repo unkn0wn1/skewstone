@@ -446,4 +446,51 @@ export const PRICING_CASES: SectionCase[] = [
   { name: 'pricing-list', doc: pricingPage('b_pricelist', { heading: 'Fees', layout: 'list', items: listItems }), site: sectionSite() },
 ]
 
-export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES, ...TEXT_IMAGE_STYLE_CASES, ...PRICING_CASES]
+/** Cover options. The default cover stays in the mode fixtures. */
+export const HERO_OPTION_CASES: SectionCase[] = [
+  {
+    name: 'hero-stack-run-in',
+    doc: heroPage('b_herostack', {
+      ...heroSample,
+      heading: 'Street animals need our protection.',
+      subheading: 'Help them today.',
+      phone: 'stack',
+      ink: 'dark',
+      headline: 'run-in',
+      tone: 'neutral',
+      size: 'photo',
+    }),
+    site: sectionSite(),
+  },
+  {
+    name: 'hero-inset-pair',
+    doc: heroPage('b_heroinset', {
+      ...heroSample,
+      heading: 'Every year we rescue more than 15,000 injured animals.',
+      subheading: 'Our mission is to rescue street animals.',
+      frame: 'inset',
+      headline: 'pair',
+      tone: 'neutral',
+      phone: 'stack',
+    }),
+    site: sectionSite(),
+  },
+  {
+    name: 'hero-panel-card',
+    doc: heroPage('b_heropanel', {
+      ...heroSample,
+      heading: 'Sign up for our newsletter',
+      subheading: 'News from the shelter, once a month.',
+      panel: 'card',
+      phone: 'stack',
+      ink: 'dark',
+      align: 'start',
+      place: 'center',
+      tone: 'neutral',
+      size: 'medium',
+    }),
+    site: sectionSite(),
+  },
+]
+
+export const SECTION_CASES: SectionCase[] = [...blockCases, ...HERO_MODE_CASES, ...HERO_LAYOUT_CASES, ...HERO_OPTION_CASES, ...CARD_LAYOUT_CASES, ...DARK_SECTION_CASES, ...STATS_LAYOUT_CASES, ...TEAM_LAYOUT_CASES, ...TESTIMONIAL_CASES, ...TIMELINE_LAYOUT_CASES, ...CTA_LAYOUT_CASES, ...GALLERY_LAYOUT_CASES, ...TEXT_IMAGE_STYLE_CASES, ...PRICING_CASES]
