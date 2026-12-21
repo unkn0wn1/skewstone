@@ -32,6 +32,8 @@ The stored type is `plugin-id/BlockType`. The official gift package is `gift-tie
 
 Templates are logic-less. Text is escaped. HTML and a safe set of SVG tags are allowed. `style`, `href`, `src` and event handlers are not. Links, images and rich text go through helpers. A local id is prefixed per section.
 
+A header or footer template may set `name` on `details`. The value is one token: letters, numbers, `_`, `:` and `-`, up to 64 characters, written in the template. Details that share that name open one at a time. A field cannot set it. The same name groups every `details` on the page.
+
 A link helper draws a button (`<a class="btn">`). A text link draws the same link without that class. Both use the same address check: https, http, mailto, tel, a site path, or a `#` fragment. Anything else is left out. Neither sets `rel` or `target`.
 
 ```

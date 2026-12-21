@@ -721,6 +721,7 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
   if (attr.name === 'class' || attr.name === 'id') {
     if (!CLASS_ID.test(value)) throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   }
+  if (attr.name === 'name' && !CLASS_ID.test(value)) throw new TemplateRejected(attr.line, attr.column, 'This name is not valid.')
   if (surface === 'chrome') checkChromeLiteral(attr, value)
   if (!lower.includes('url(')) {
     if ((tag === 'progress' && (attr.name === 'max' || attr.name === 'value')) && !NUMERIC_LITERAL.test(value)) {
@@ -734,7 +735,7 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
 
 function checkChromeExpr(attr: Attr, scope: ScopeFields, kinds: Kinds, surface: TemplateSurface): boolean {
   if (surface !== 'chrome') return false
-  if (attr.name === 'target' || attr.name === 'rel' || attr.name === 'type') {
+  if (attr.name === 'target' || attr.name === 'rel' || attr.name === 'type' || attr.name === 'name') {
     throw new TemplateRejected(attr.line, attr.column, 'This value must be written out.')
   }
   if (!textAttr(attr.name)) return false

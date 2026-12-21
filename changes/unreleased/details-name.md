@@ -1,0 +1,1 @@
+- **Header and footer plugins can group a disclosure.** A `details` element in that template may set `name` to one written token, so the details that share it open one at a time.
