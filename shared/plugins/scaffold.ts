@@ -87,13 +87,25 @@ function chromeManifest(id: string, name: string, slot: 'header' | 'footer') {
   }
 }
 
+function anchor(id: string, cls: string, current: boolean): string {
+  const aria = current ? ' aria-current="page"' : ''
+  return `<a class="${id}-${cls}" href="{{href}}"${aria}>{{label}}</a>`
+}
+
+/** One label: a link when the item has an address, otherwise plain text. */
+function linkOrPlain(id: string, linkClass: string): string {
+  return `{{#hasHref}}<a class="${id}-${linkClass}" href="{{href}}">{{label}}</a>{{/hasHref}}{{^hasHref}}<span class="${id}-plain">{{label}}</span>{{/hasHref}}`
+}
+
 function primaryItems(id: string): string {
+  const marked = `{{#hasHref}}{{#active}}${anchor(id, 'mark', true)}{{/active}}{{^active}}${anchor(id, 'mark', false)}{{/active}}{{/hasHref}}{{^hasHref}}<span class="${id}-mark">{{label}}</span>{{/hasHref}}`
+  const usual = `{{#hasHref}}{{#active}}${anchor(id, 'on', true)}{{/active}}{{^active}}${anchor(id, 'link', false)}{{/active}}{{/hasHref}}{{^hasHref}}<span class="${id}-plain">{{label}}</span>{{/hasHref}}`
+  const children = `{{#children}}{{#href}}<a class="${id}-child" href="{{href}}">{{label}}</a>{{/href}}{{^href}}<span class="${id}-plain">{{label}}</span>{{/href}}{{/children}}`
   return `{{#menus.primary}}
         <li class="${id}-item">
-          {{#highlight}}<span class="${id}-mark">{{label}}</span>{{/highlight}}
-          {{#hasHref}}{{#active}}<a class="${id}-on" href="{{href}}" aria-current="page">{{label}}</a>{{/active}}{{^active}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/active}}{{/hasHref}}
-          {{^hasHref}}<span class="${id}-plain">{{label}}</span>{{/hasHref}}
-          {{#children}}<a class="${id}-child" href="{{href}}">{{label}}</a>{{/children}}
+          {{#highlight}}${marked}{{/highlight}}
+          {{^highlight}}${usual}{{/highlight}}
+          ${children}
         </li>
       {{/menus.primary}}`
 }
@@ -102,7 +114,7 @@ function headerHtml(id: string): string {
   return `<header class="${id}" data-sticky="{{settings.sticky}}">
   <a class="${id}-home" href="{{site.homeUrl}}">{{site.name}}</a>
   {{#settings.showTagline}}{{#site.tagline}}<p class="${id}-tag">{{site.tagline}}</p>{{/site.tagline}}{{/settings.showTagline}}
-  {{#menus.utility}}<a class="${id}-util" href="{{href}}">{{label}}</a>{{/menus.utility}}
+  {{#menus.utility}}${linkOrPlain(id, 'util')}{{/menus.utility}}
   <nav class="${id}-nav" aria-label="Primary">
     <ul class="${id}-list">
       ${primaryItems(id)}
@@ -124,14 +136,14 @@ function footerHtml(id: string): string {
   <p class="${id}-name">{{site.name}}</p>
   {{#site.tagline}}<p class="${id}-tag">{{site.tagline}}</p>{{/site.tagline}}
   {{#footer.legalText}}<p class="${id}-legal">{{footer.legalText}}</p>{{/footer.legalText}}
-  {{#menus.links}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/menus.links}}
+  {{#menus.links}}${linkOrPlain(id, 'link')}{{/menus.links}}
   {{#menus.extra}}
     <nav class="${id}-extra">
       <h2>{{title}}</h2>
-      {{#items}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/items}}
+      {{#items}}${linkOrPlain(id, 'link')}{{/items}}
     </nav>
   {{/menus.extra}}
-  {{#menus.legal}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/menus.legal}}
+  {{#menus.legal}}${linkOrPlain(id, 'link')}{{/menus.legal}}
   {{#settings.showTrust}}{{#settings.trustNote}}<p class="${id}-trust">{{settings.trustNote}}</p>{{/settings.trustNote}}{{/settings.showTrust}}
 </footer>
 `
@@ -168,7 +180,7 @@ function chromeCss(id: string, slot: 'header' | 'footer'): string {
 function chromeReadme(name: string, id: string, slot: 'header' | 'footer'): string {
   const part = slot === 'header' ? 'Header' : 'Footer'
   const reads = slot === 'header'
-    ? 'It reads site.name, site.homeUrl and site.tagline, menus.primary (highlight, a link or a plain label, and one level of children), menus.utility, and header.cta. Settings: showTagline (on by default) and sticky (off by default). The small-screen menu is a details element, so it works without JavaScript.'
+    ? 'It reads site.name, site.homeUrl and site.tagline, menus.primary (one label each: a highlighted link, a link, or a plain label, and one level of children), menus.utility, and header.cta. Settings: showTagline (on by default) and sticky (off by default). The small-screen menu is a details element, so it works without JavaScript.'
     : 'It reads site.name and site.tagline, menus.links, menus.extra (a title and its items) and menus.legal, and footer.legalText. Settings: showTrust (on by default) and trustNote (default "Registered charity").'
   return `# ${name}\n\nA ${slot} plugin for Skewstone. The site picks it in Site parts, ${part}.\n\n${reads}\n\n- \`plugin.json\`: the manifest. Slot \`${slot}\`.\n- \`chrome.html\`: the template. The root element is one \`<${slot}>\`. Text in \`{{...}}\` is escaped.\n- \`chrome.css\`: scoped to this plugin when a page is drawn. Use the theme variables (\`var(--accent)\`, \`var(--space)\`, \`var(--max)\`, \`var(--muted)\`).\n\nCheck and pack: \`npx create-skewstone-plugin check .\` (add \`--pack ${id}-0.1.0.tar.gz\`).\nInstall it in the builder under Settings, Plugins. It shows as Self-installed. Then choose it under Site parts, ${part}. Official packages are signed separately by the Skewstone maintainers.\n`
 }

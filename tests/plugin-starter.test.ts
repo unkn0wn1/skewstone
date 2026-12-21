@@ -8,6 +8,9 @@ import { checkPluginFiles } from '../shared/plugins/check'
 import { preparePluginArchive } from '../server/services/plugins/install'
 import { testRenderPlugin } from '../server/services/plugins/render-check'
 import { packFiles } from '../server/services/plugins/pack-files'
+import { renderPageHtml } from '../server/services/render'
+import { emptyPageDoc } from '../shared/page'
+import { defaultSitePartDoc, type FooterDoc, type HeaderDoc, type MenuDoc } from '../shared/site-parts'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { main } from '../packages/create-skewstone-plugin/src/cli'
 import { rowIndexFiles } from './fixtures/row-index-plugin'
@@ -58,6 +61,81 @@ describe('scaffoldPlugin', () => {
     const prepared = await preparePluginArchive(packFiles(packable(files)), null)
     expect(prepared.verdict.trust).toBe('self')
     expect(prepared.manifest.slot).toBe(type)
+  })
+
+  it('draws each menu label once and never an anchor without an address', async () => {
+    const headerFiles = scaffoldPlugin({ id: 'hh', type: 'header' })
+    const footerFiles = scaffoldPlugin({ id: 'ff', type: 'footer' })
+    const headerChecked = checkPluginFiles(headerFiles)
+    const footerChecked = checkPluginFiles(footerFiles)
+    expect(headerChecked.ok).toBe(true)
+    expect(footerChecked.ok).toBe(true)
+    if (!headerChecked.ok || !footerChecked.ok) return
+    const toFiles = (files: Record<string, string>) => Object.entries(packable(files)).map(([path, text]) => ({ path, bytes: Buffer.from(text) }))
+    const headerBuilt = await testRenderPlugin({ manifest: headerChecked.manifest, files: toFiles(headerFiles) })
+    const footerBuilt = await testRenderPlugin({ manifest: footerChecked.manifest, files: toFiles(footerFiles) })
+    expect(headerBuilt.ok && headerBuilt.chrome).toBeTruthy()
+    expect(footerBuilt.ok && footerBuilt.chrome).toBeTruthy()
+    if (!headerBuilt.ok || !headerBuilt.chrome || !footerBuilt.ok || !footerBuilt.chrome) return
+    const menu = (items: MenuDoc['items']): MenuDoc => ({ schemaVersion: 1, items })
+    const link = (url: string) => ({ type: 'url' as const, url })
+    const header = { ...(defaultSitePartDoc('header') as HeaderDoc), pluginId: 'hh', menuKey: 'main', utilityMenuKey: 'util' }
+    const footer = {
+      ...(defaultSitePartDoc('footer') as FooterDoc),
+      pluginId: 'ff',
+      linksMenuKey: 'links',
+      legalMenuKey: 'legal',
+      extraMenus: [{ key: 'more', title: 'More' }],
+    }
+    const rendered = await renderPageHtml({
+      doc: emptyPageDoc('Plugin check'),
+      pageId: 'pg_plugincheck',
+      versionId: 'ver_plugincheck',
+      path: '/',
+      site: {
+        name: 'Plugin check',
+        origin: 'https://example.org',
+        titlePattern: '{page}',
+        allowIndexing: false,
+        defaultSocialImage: null,
+        tracking: { ga4: null, gtm: null, plausible: null, cookiebot: null },
+        header: { id: 'sp_header', doc: header },
+        footer: { id: 'sp_footer', doc: footer },
+        banner: null,
+        menus: {
+          main: { id: 'sp_main', doc: menu([
+            { id: 'b_high0001', label: 'Highlighted', target: link('/'), highlight: true, children: [] },
+            { id: 'b_about001', label: 'About', target: link('/about'), children: [{ id: 'b_team0001', label: 'Team', target: link('/about/team') }] },
+            { id: 'b_visit001', label: 'Visit', target: null, children: [] },
+          ]) },
+          util: { id: 'sp_util', doc: menu([{ id: 'b_hours001', label: 'Hours', target: null, children: [] }]) },
+          links: { id: 'sp_links', doc: menu([{ id: 'b_group001', label: 'Group', target: null, children: [] }]) },
+          legal: { id: 'sp_legal', doc: menu([{ id: 'b_terms001', label: 'Terms', target: link('/terms'), children: [] }]) },
+          more: { id: 'sp_more', doc: menu([{ id: 'b_plain001', label: 'Plain', target: null, children: [] }]) },
+        },
+        pagesById: {},
+        media: {},
+        embeds: {},
+        pluginChrome: { hh: headerBuilt.chrome, ff: footerBuilt.chrome },
+      },
+    })
+    const slice = (tag: 'header' | 'footer', id: string) => {
+      const found = rendered.html.match(new RegExp(`<${tag}\\b[^>]*\\bdata-chrome-plugin="${id}"[\\s\\S]*?</${tag}>`))
+      expect(found, `${tag} ${id}`).not.toBeNull()
+      return found![0]
+    }
+    const headerHtml = slice('header', 'hh')
+    const footerHtml = slice('footer', 'ff')
+    const bare = /<a\b(?![^>]*\bhref=)[^>]*>/
+    expect(headerHtml.match(/<a class="hh-mark"[^>]*>Highlighted<\/a>/g)).toHaveLength(2)
+    expect(headerHtml.match(/>Highlighted</g)).toHaveLength(2)
+    expect(headerHtml.match(/<span class="hh-plain">Visit<\/span>/g)).toHaveLength(2)
+    expect(headerHtml).toContain('<span class="hh-plain">Hours</span>')
+    expect(headerHtml).not.toMatch(bare)
+    expect(footerHtml).toContain('<span class="ff-plain">Group</span>')
+    expect(footerHtml).toContain('<span class="ff-plain">Plain</span>')
+    expect(footerHtml).toContain('<a class="ff-link" href="/terms">Terms</a>')
+    expect(footerHtml).not.toMatch(bare)
   })
 
   it('refuses bad input and pins a range for this core minor', () => {
