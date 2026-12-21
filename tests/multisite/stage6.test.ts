@@ -88,10 +88,24 @@ describe('provisioning (gate 3)', () => {
     const rt = pool.get({ id: siteId, slug, storageRef: 'v2', status: 'active' })
     expect(rt.handle.sqlite.prepare('SELECT id FROM sites').all()).toEqual([{ id: siteId }])
     expect((rt.handle.sqlite.prepare('SELECT count(*) AS n FROM templates').get() as { n: number }).n).toBeGreaterThan(0)
+    const parts = rt.handle.sqlite.prepare('SELECT kind, key, published_version_id AS published FROM site_parts ORDER BY kind').all() as { kind: string; key: string; published: string | null }[]
+    expect(parts.map((part) => [part.kind, part.key, part.published != null])).toEqual([
+      ['footer', 'footer', true],
+      ['header', 'header', true],
+      ['menu', 'main', true],
+    ])
+    const headerDoc = JSON.parse((rt.handle.sqlite.prepare("SELECT v.doc AS doc FROM site_parts sp JOIN versions v ON v.id = sp.published_version_id WHERE sp.kind = 'header'").get() as { doc: string }).doc) as { menuKey: string }
+    expect(headerDoc.menuKey).toBe('main')
     expect(install.prepare('SELECT role FROM memberships WHERE site_id = ? AND identity_id = ?').get(siteId, f.people.host.id)).toEqual({ role: 'admin' })
     expect(install.prepare("SELECT hostname FROM domains WHERE site_id = ? AND status = 'active'").get(siteId)).toEqual({ hostname: 'harbour.skewstone.com' })
     // Site #1's file is untouched.
     expect(f.handle.sqlite.prepare('SELECT count(*) AS n FROM sites').get()).toEqual({ n: 1 })
+  })
+
+  it('can skip the starter site parts', () => {
+    const { siteId, slug } = provisionSite(install, pool, f.dir, { name: 'Bare', slug: 'bare', adminIdentityId: f.people.host.id, rootDomain: 'skewstone.com', starterSiteParts: false })
+    const rt = pool.get({ id: siteId, slug, storageRef: 'v2', status: 'active' })
+    expect(rt.handle.sqlite.prepare('SELECT count(*) AS n FROM site_parts').get()).toEqual({ n: 0 })
   })
 
   it('keeps site #1 on the process runtime after its row says v2', () => {

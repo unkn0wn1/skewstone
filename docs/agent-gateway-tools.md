@@ -120,7 +120,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_domains`](#list_domains) | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | [`change_domain`](#change_domain) | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | [`list_sites`](#list_sites) | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
-| [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
+| [`create_site`](#create_site) | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, with starter parts or from a kit. |
 | [`write_secret`](#write_secret) | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | [`update_soul`](#update_soul) | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
 | [`get_site_voice`](#get_site_voice) | site_admin | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
@@ -185,7 +185,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_page_versions`](#list_page_versions) | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | [`restore_page_version`](#restore_page_version) | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | [`delete_media`](#delete_media) | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
-| [`add_site_part`](#add_site_part) | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
+| [`add_site_part`](#add_site_part) | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a header, footer, menu or banner (a draft until edited and published). |
 | [`list_releases`](#list_releases) | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
 | [`rebuild_site`](#rebuild_site) | site_ops | manage | `POST /agent/v1/manage/releases/rebuild` | Re-render every live page into a new release. |
 | [`rollback_site`](#rollback_site) | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |
@@ -1425,10 +1425,10 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 ### Description sent to the AI
 
 ```text
-Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). utility_menu_key (an existing menu) and plugin_id are optional; null or "" clears either. over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
+Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. If the site has no header yet, this creates one in the same change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). utility_menu_key (an existing menu) and plugin_id are optional; null or "" clears either. over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
 Use when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.
 Not when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.
-First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.
+First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. Words and addresses must come from the person. Do not invent them.
 Effect: Changes the header. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_header".
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.
@@ -1465,7 +1465,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 ### Description sent to the AI
 
 ```text
-Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (slot footer in list_plugins or plugin_catalog; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
+Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. A missing footer is created in this change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (slot footer in list_plugins or plugin_catalog; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
 Use when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer. The person asked to use a footer plugin, or to go back to the built-in footer.
 Not when: A link in the footer links column: those are a menu (get_site_part kind "footer" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.
 First: get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole). For a footer plugin, list_plugins or plugin_catalog and use an id whose slot is footer. Contact details and charity numbers must come from the person, word for word. Never guess them.
@@ -2403,7 +2403,7 @@ Example: {}
 
 ## create_site
 
-**Operator only: create a new site, empty or from a kit.**
+**Operator only: create a new site, with starter parts or from a kit.**
 
 Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 
@@ -2420,7 +2420,7 @@ Group: site_admin. Kind: manage. REST: `POST /agent/v1/manage/sites/create`.
 ### Description sent to the AI
 
 ```text
-Operator only: create a new site, empty or from a kit. As Global, Sites. Leave kit out for an empty site, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.
+Operator only: create a new site, with starter parts or from a kit. As Global, Sites. Leave kit out for a site with a live header, footer and main menu, your owner its first admin. With a kit, the site starts from that kit. content false applies only the look (brand, site parts and per-type defaults) and drops menus that would point at a page. A page that fails a blocking check stays a draft; drafts lists that page and the checks. The other pages are published. This does not publish past the check. Deleting the site is the undo. This token does not add the new site to its own list. this_token_can_use, note and next_steps say whether it can work there. A limited token cannot: the owner adds the site in Settings → Agents, or mints a token for it.
 Use when: An operator asked for a new site, or for one that starts from a kit.
 Not when: The owner is not an operator (it refuses). An existing site (there is no kit write for one).
 Effect: LIVE. The site exists at once. Not undoable.
@@ -4069,7 +4069,7 @@ Example: {"media_id":"med_01K...","reason":"The owner asked to delete it."}
 
 ## add_site_part
 
-**Add a new menu or top banner (a draft until edited and published).**
+**Add a header, footer, menu or banner (a draft until edited and published).**
 
 Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/site-parts/add`.
 
@@ -4077,20 +4077,21 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/site-parts/add`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `kind` | one of "menu", "banner" | yes | menu or banner. |
-| `label` | string (max 60 chars) | yes | A short label for people to recognise it. |
+| `kind` | one of "header", "footer", "menu", "banner" | yes | header, footer, menu or banner. A site has one header and one footer. |
+| `label` | string (max 60 chars) | no | A short name, up to 60 characters. Required for a menu or a banner. Leave it out for a header or a footer to use Header or Footer. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Add a new menu or top banner (a draft until edited and published). Creates an extra menu or banner part to edit with the menu and banner tools.
-Use when: The person wants a second menu or a banner that does not exist yet.
-Not when: It already exists (edit it).
+Add a header, footer, menu or banner (a draft until edited and published). Creates a header, a footer, a menu or a banner. A site has one header and one footer; a second is a conflict. Leave the label out for a header or footer to use Header or Footer. A menu key comes from the name. A banner key starts at main.
+Use when: The site has no header or footer yet, or the person wants another menu or a banner.
+Not when: That part already exists and only needs an edit (set_header, set_footer, the menu tools or set_banner).
 Effect: Saves a DRAFT part. Not live until a change that uses it is published.
 Who: Draft tokens. Rule action: "manage_pages".
 Returns: `id`, `key`.
-Example: {"kind":"banner","label":"Appeal banner","reason":"The owner wants a banner."}
+Errors: conflict: This site already has a header or a footer. validation_failed: A menu or a banner needs a name. forbidden: The owner may not add site parts.
+Example: {"kind":"header","reason":"The owner asked for a header."}
 ```
 
 ## list_releases

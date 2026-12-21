@@ -14,6 +14,7 @@ import { AppError } from '../errors'
 import { STARTER_TEMPLATES } from '../seed-data'
 import { createSite } from '../site'
 import type { SitePool } from '../site-pool'
+import { createSitePart } from '../site-parts'
 import { createTemplate } from '../templates'
 import { ensureBuiltinDomain } from './domains'
 import { isReservedSiteSlug } from './hosts'
@@ -30,7 +31,16 @@ export interface ProvisionInput {
   rootDomain?: string | null
   /** Seed the starter page types (default). A site template that brings its own page types turns this off. */
   starterTemplates?: boolean
+  /** Seed the starter header, footer and main menu (default). A kit that brings its own site parts turns this off. */
+  starterSiteParts?: boolean
 }
+
+/** Live parts a blank site starts with. The header document's menu is `main`. */
+const STARTER_SITE_PARTS = [
+  ['header', 'header', 'Header'],
+  ['footer', 'footer', 'Footer'],
+  ['menu', 'main', 'Main menu'],
+] as const
 
 function iso(now: () => Date): string {
   return now().toISOString()
@@ -112,8 +122,9 @@ export function removeMember(install: Database.Database, siteId: string, identit
 
 /**
  * Create a site in the v2 layout. Order: reserve the slug (provisioning), create the file and migrate, seed the site
- * row with the same id and the starter page types, add the first admin, give it its built-in address, then flip it to
- * active. A failure before the site is usable rolls the sites row back and does not hold the slug.
+ * row with the same id, the starter page types and the starter header, footer and main menu, add the first admin,
+ * give it its built-in address, then flip it to active. A failure before the site is usable rolls the sites row back
+ * and does not hold the slug.
  */
 export function provisionSite(install: Database.Database, pool: SitePool, dataRoot: string, input: ProvisionInput, opts: { now?: () => Date } = {}): { siteId: string; slug: string } {
   const now = opts.now ?? (() => new Date())
@@ -130,6 +141,10 @@ export function provisionSite(install: Database.Database, pool: SitePool, dataRo
     createSite(ctx, { id: siteId, name: input.name.trim() })
     addMember(install, pool, siteId, admin.id, 'admin', { now })
     if (input.starterTemplates !== false) for (const [key, rules] of Object.entries(STARTER_TEMPLATES)) createTemplate(ctx, key, rules, admin.id)
+    if (input.starterSiteParts !== false) {
+      const actor = { id: admin.id, role: 'admin' as const, isOperator: false }
+      for (const [kind, key, label] of STARTER_SITE_PARTS) createSitePart(ctx, kind, key, label, actor, { live: true })
+    }
     const version = (rt.handle.sqlite.prepare('SELECT name FROM __migrations ORDER BY name DESC LIMIT 1').get() as { name: string } | undefined)?.name
     if (version) install.prepare(`INSERT OR REPLACE INTO schema_versions (site_id, schema_version, migrated_at) VALUES (?, ?, ?)`).run(siteId, version, iso(now))
     if (input.rootDomain) ensureBuiltinDomain(install, siteId, { rootDomain: input.rootDomain, now })

@@ -38,5 +38,24 @@ export function useSiteParts(open: (path: string) => unknown) {
     }
   }
 
-  return { items, docs, error, loading, newMenuLabel, creating, load, createMenu }
+  async function createSitePart(kind: 'header' | 'footer') {
+    creating.value = true
+    try {
+      const made = await api<{ id: string }>('/site-parts', { method: 'POST', body: { kind, label: kind === 'header' ? 'Header' : 'Footer' } })
+      await open(`/site-parts/${made.id}`)
+    } catch (err) {
+      error.value = err instanceof ApiError ? err.message : `Could not add that ${kind}.`
+      creating.value = false
+    }
+  }
+
+  function createHeader() {
+    return createSitePart('header')
+  }
+
+  function createFooter() {
+    return createSitePart('footer')
+  }
+
+  return { items, docs, error, loading, newMenuLabel, creating, load, createMenu, createHeader, createFooter }
 }

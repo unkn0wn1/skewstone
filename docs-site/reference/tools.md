@@ -25,7 +25,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `list_site_part_versions` | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | `edit_site_part` | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `list_components` | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| `plugin_catalog` | content | read | `GET /agent/v1/plugins/catalog` | Section picker: plugin blocks and the site defaults for a new section. |
+| `plugin_catalog` | content | read | `GET /agent/v1/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
 | `list_page_types` | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | `search_content` | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | `find_links` | content | read | `GET /agent/v1/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -86,7 +86,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `list_domains` | site_admin | read | `GET /agent/v1/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `change_domain` | site_admin | manage | `POST /agent/v1/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `list_sites` | site_admin | read | `GET /agent/v1/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
-| `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
+| `create_site` | site_admin | manage | `POST /agent/v1/manage/sites/create` | Operator only: create a new site, with starter parts or from a kit. |
 | `write_secret` | site_admin | manage | `POST /agent/v1/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `update_soul` | site_admin | manage | `POST /agent/v1/soul` | Change the AI personality the builder assistant uses. |
 | `get_site_voice` | site_admin | read | `GET /agent/v1/site/voice` | Read the house style for published words. |
@@ -126,7 +126,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `define_page_type` | design | manage | `POST /agent/v1/manage/page-types/create` | Create a new page type (template) as a draft. |
 | `update_page_type` | design | manage | `POST /agent/v1/manage/page-types/update` | Change a page type's rules (draft). |
 | `publish_page_type` | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
-| `list_plugins` | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their trust label, settings, site CSS and any waiting proposals. |
+| `list_plugins` | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. |
 | `list_plugin_repository` | plugins | read | `GET /agent/v1/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
 | `scaffold_plugin` | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
 | `validate_plugin` | plugins | read | `POST /agent/v1/manage/plugins/validate` | Check plugin files without installing them. |
@@ -151,7 +151,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `list_page_versions` | site_ops | read | `GET /agent/v1/manage/pages/versions` | List the saved versions of a page. |
 | `restore_page_version` | site_ops | manage | `POST /agent/v1/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | `delete_media` | site_ops | manage | `POST /agent/v1/manage/media/delete` | Move a photo to the media bin. |
-| `add_site_part` | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
+| `add_site_part` | site_ops | manage | `POST /agent/v1/manage/site-parts/add` | Add a header, footer, menu or banner (a draft until edited and published). |
 | `list_releases` | site_ops | read | `GET /agent/v1/manage/releases` | List recent site releases (what has been live). |
 | `rebuild_site` | site_ops | manage | `POST /agent/v1/manage/releases/rebuild` | Re-render every live page into a new release. |
 | `rollback_site` | site_ops | manage | `POST /agent/v1/manage/releases/rollback` | Roll the whole live site back to an earlier release. |

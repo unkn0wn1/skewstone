@@ -28,7 +28,10 @@ function need(principal: Principal, action: Parameters<typeof can>[1], what: str
 
 export const GuiInfraI = {
   listSiteParts: none,
-  addSitePart: z.object({ kind: z.enum(['menu', 'banner']), label: z.string().trim().min(1).max(60) }).strict(),
+  addSitePart: z.object({
+    kind: z.enum(['header', 'footer', 'menu', 'banner']),
+    label: z.string().trim().min(1).max(60).optional(),
+  }).strict(),
   getSitePart: z.object({ site_part_id: z.string().trim().min(1).max(80) }).strict(),
   publishSitePart: z
     .object({

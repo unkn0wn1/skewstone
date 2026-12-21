@@ -66,19 +66,31 @@ export function createSitePart(ctx: ServiceCtx, kind: SitePartKind, key: string,
   })
 }
 
+const SINGLETON_LABEL = { header: 'Header', footer: 'Footer' } as const
+
 /**
- * A new menu or top strip, made from the builder. It starts empty (a strip starts switched off) and is not live until
- * it is approved, so creating one never changes the published site.
+ * A new site part from the builder or an agent. Header and footer are one each per site.
+ * A menu or banner starts empty (a banner starts switched off) and is not live until it is approved,
+ * so creating one never changes the published site. The same `sitePart.edit` check applies to a person and an agent.
  */
-export function addSitePart(ctx: ServiceCtx, actor: ActingAs, input: { kind: 'menu' | 'banner'; label: string }): { id: string; key: string } {
+export function addSitePart(ctx: ServiceCtx, actor: ActingAs, input: { kind: SitePartKind; label?: string }): { id: string; key: string } {
   if (!can(actor, 'sitePart.edit')) throw forbidden('You can\'t add site parts.')
-  const label = input.label.trim()
-  if (!label) throw new AppError('validation_failed', 'Give it a name.', [{ path: 'label', message: 'Give it a name.' }])
+  const trimmed = input.label?.trim() ?? ''
+  if (input.kind === 'header' || input.kind === 'footer') {
+    const existing = ctx.db.select({ id: siteParts.id }).from(siteParts).where(and(eq(siteParts.siteId, ctx.siteId), eq(siteParts.kind, input.kind))).get()
+    if (existing) throw new AppError('conflict', `This site already has a ${input.kind}.`)
+    const label = trimmed || SINGLETON_LABEL[input.kind]
+    const key = input.kind
+    const id = createSitePart(ctx, input.kind, key, label, actor)
+    audit(ctx, actor, 'site_part.created', { type: 'site_part', id }, { kind: input.kind, key })
+    return { id, key }
+  }
+  if (!trimmed) throw new AppError('validation_failed', 'Give it a name.', [{ path: 'label', message: 'Give it a name.' }])
   const taken = new Set(ctx.db.select({ key: siteParts.key, kind: siteParts.kind }).from(siteParts).where(eq(siteParts.siteId, ctx.siteId)).all().filter((p) => p.kind === input.kind).map((p) => p.key))
-  const base = input.kind === 'banner' ? 'main' : label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'menu'
+  const base = input.kind === 'banner' ? 'main' : trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'menu'
   let key = base
   for (let n = 2; taken.has(key); n++) key = `${base}-${n}`
-  const id = createSitePart(ctx, input.kind, key, label, actor)
+  const id = createSitePart(ctx, input.kind, key, trimmed, actor)
   audit(ctx, actor, 'site_part.created', { type: 'site_part', id }, { kind: input.kind, key })
   return { id, key }
 }

@@ -251,4 +251,39 @@ describe('useSiteParts', () => {
     expect(screen.creating.value).toBe(false)
     expect(screen.newMenuLabel.value).toBe('Footer links')
   })
+
+  it('posts a header or a footer and opens the new part', async () => {
+    apiMock.mockResolvedValueOnce({ id: 'sp_header_new' })
+    const screen = screenOf()
+    screen.loading.value = false
+    await screen.createHeader()
+    expect(apiMock).toHaveBeenCalledWith('/site-parts', { method: 'POST', body: { kind: 'header', label: 'Header' } })
+    expect(open).toHaveBeenCalledWith('/site-parts/sp_header_new')
+    expect(screen.creating.value).toBe(true)
+    expect(screen.error.value).toBe('')
+
+    apiMock.mockResolvedValueOnce({ id: 'sp_footer_new' })
+    const footer = screenOf()
+    footer.loading.value = false
+    await footer.createFooter()
+    expect(apiMock).toHaveBeenLastCalledWith('/site-parts', { method: 'POST', body: { kind: 'footer', label: 'Footer' } })
+    expect(open).toHaveBeenLastCalledWith('/site-parts/sp_footer_new')
+    expect(footer.creating.value).toBe(true)
+  })
+
+  it('shows the server message when adding a header or footer fails, and resets creating', async () => {
+    apiMock.mockRejectedValueOnce(new ApiError(409, 'conflict', 'This site already has a header.'))
+    const screen = screenOf()
+    screen.loading.value = false
+    await screen.createHeader()
+    expect(screen.error.value).toBe('This site already has a header.')
+    expect(screen.creating.value).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+
+    apiMock.mockRejectedValueOnce(new Error('offline'))
+    await screen.createFooter()
+    expect(screen.error.value).toBe('Could not add that footer.')
+    expect(screen.creating.value).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+  })
 })
