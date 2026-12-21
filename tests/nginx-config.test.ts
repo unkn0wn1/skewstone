@@ -181,7 +181,11 @@ describe('nginx config', () => {
   it('sends HSTS (max-age only) only when the request came over TLS, and a deny-by-default Permissions-Policy', () => {
     expect(full).toMatch(/map \$http_x_forwarded_proto \$forwarded_proto \{\n {2}"" \$scheme;\n {2}default \$http_x_forwarded_proto;\n\}/)
     expect(full).toMatch(/map \$forwarded_proto \$strict_transport_security \{\n {2}https "max-age=31536000";\n {2}default "";\n\}/)
-    for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb']) expect(PERMISSIONS_POLICY).toContain(`${feature}=()`)
+    const denied = ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'hid', 'midi', 'accelerometer', 'gyroscope', 'magnetometer', 'display-capture', 'idle-detection', 'xr-spatial-tracking']
+    for (const feature of denied) expect(PERMISSIONS_POLICY).toContain(`${feature}=()`)
+    expect(PERMISSIONS_POLICY).not.toContain('bluetooth')
+    expect(publicSite).not.toContain('bluetooth')
+    expect(publicSite).toContain(`add_header Permissions-Policy "${PERMISSIONS_POLICY}" always;`)
     // Features the shipped embeds delegate (the Vimeo embed asks for fullscreen and picture-in-picture) stay at the browser default.
     expect(PERMISSIONS_POLICY).not.toMatch(/fullscreen|picture-in-picture|autoplay/)
     expect(full.match(/add_header Strict-Transport-Security/g)!.length).toBe(full.match(/add_header Permissions-Policy/g)!.length)

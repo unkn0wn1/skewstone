@@ -46,6 +46,7 @@ describe('embed presets', () => {
   it('keeps the original providers on the same src and origin', () => {
     expect(ok(resolveEmbed('youtube', { videoId: 'dQw4w9wgGcQ' })).src).toBe('https://www.youtube-nocookie.com/embed/dQw4w9wgGcQ')
     expect(ok(resolveEmbed('youtube', { videoId: 'dQw4w9wgGcQ' })).frameOrigins).toEqual(['https://www.youtube-nocookie.com'])
+    expect(ok(resolveEmbed('youtube', { videoId: 'dQw4w9wgGcQ' })).referrerPolicy).toBe('strict-origin-when-cross-origin')
     expect(ok(resolveEmbed('tally', { formId: 'abc123' })).src).toBe('https://tally.so/r/abc123')
     expect(ok(resolveEmbed('tally', { formId: 'abc123' })).frameOrigins).toEqual(['https://tally.so'])
     expect(ok(resolveEmbed('google_forms', { formId: 'abc_123' })).src).toBe('https://docs.google.com/forms/d/e/abc_123/viewform?embedded=true')
@@ -60,6 +61,7 @@ describe('embed presets', () => {
     expect(id.frameOrigins).toEqual(['https://player.vimeo.com'])
     expect(id.allow).toBe('fullscreen; picture-in-picture')
     expect(id.sandbox).toBeUndefined()
+    expect(id.referrerPolicy).toBe('no-referrer')
     const link = ok(resolveEmbed('vimeo', { videoId: 'https://vimeo.com/76979871/913062c8ff' }))
     expect(link.src).toBe('https://player.vimeo.com/video/76979871?h=913062c8ff')
     expect(link.config).toEqual({ videoId: '76979871', hash: '913062c8ff' })
@@ -155,6 +157,35 @@ describe('embed registration', () => {
 })
 
 describe('embed rendering', () => {
+  it('sends a strict-origin referrer on a YouTube frame and keeps a generic iframe private', async () => {
+    const youtubeId = 'emb_00000000000000000000000002'
+    const doc = emptyPageDoc('Talk')
+    doc.blocks = [
+      { id: 'b1', type: 'Embed', v: 1, props: { embed: EMB, title: 'A film' } },
+      { id: 'b2', type: 'Embed', v: 1, props: { embed: youtubeId, title: 'A talk' } },
+    ]
+    const rendered = await renderPageHtml({
+      doc,
+      pageId: 'pg_talk',
+      versionId: 'ver_1',
+      path: '/talk',
+      site: site({
+        embeds: {
+          [EMB]: { id: EMB, provider: 'iframe', name: 'Sign up', config: { url: 'https://example.com/form' } },
+          [youtubeId]: { id: youtubeId, provider: 'youtube', name: 'A talk', config: { videoId: 'dQw4w9wgGcQ' } },
+        },
+        embedPolicy: OPEN,
+      }),
+    })
+    const frames = [...rendered.html.matchAll(/<iframe[^>]*>/g)].map((match) => match[0])
+    const youtube = frames.find((frame) => frame.includes('youtube-nocookie.com'))
+    const generic = frames.find((frame) => frame.includes('example.com/form'))
+    expect(youtube).toContain('referrerpolicy="strict-origin-when-cross-origin"')
+    expect(youtube).not.toContain('no-referrer')
+    expect(generic).toContain('referrerpolicy="no-referrer"')
+    expect(generic).not.toContain('strict-origin-when-cross-origin')
+  })
+
   it('adds a Vimeo origin only on the page that renders it', async () => {
     const embeds = { [EMB]: { id: EMB, provider: 'vimeo', name: 'A film', config: { videoId: '76979871' } } }
     const used = emptyPageDoc('Film')
@@ -163,6 +194,8 @@ describe('embed rendering', () => {
     expect(frameSrc(rendered.csp)).toBe('frame-src https://player.vimeo.com')
     expect(rendered.csp).not.toMatch(/script-src[^;]*player\.vimeo\.com/)
     expect(rendered.html).toContain('https://player.vimeo.com/video/76979871')
+    expect(rendered.html).toContain('referrerpolicy="no-referrer"')
+    expect(rendered.html).not.toContain('strict-origin-when-cross-origin')
     expect(rendered.html).not.toContain('sandbox=')
     const plain = emptyPageDoc('Plain')
     plain.blocks = [{ id: 'b1', type: 'RichText', v: 1, props: { content: richTextFromParagraphs(['Hello']) } }]

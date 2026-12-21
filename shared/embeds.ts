@@ -279,7 +279,8 @@ export function resolveEmbed(provider: string, config: Record<string, string>, p
   if (provider === 'youtube') {
     const id = idField(config, 'videoId')
     if (!('id' in id)) return id
-    return view({ videoId: id.id }, `https://www.youtube-nocookie.com/embed/${id.id}`)
+    // YouTube Error 153: the player refuses an embed request that carries no Referer.
+    return view({ videoId: id.id }, `https://www.youtube-nocookie.com/embed/${id.id}`, { referrerPolicy: 'strict-origin-when-cross-origin' })
   }
   if (provider === 'vimeo') return resolveVimeo(config)
   if (provider === 'google_maps') return resolveMaps(config)

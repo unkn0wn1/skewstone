@@ -315,8 +315,25 @@ function widthsForMedia(entry: MediaCatalogEntry | undefined, cropRatio?: string
   return [...DEFAULT_WIDTHS]
 }
 
+/** AVIF and WebP candidates for one picture. pictureVNode and the hero preload both use this. */
+function rasterSources(image: ImageRef, entry: MediaCatalogEntry | undefined, slot?: { width: number; height: number }): { avif: string; webp: string; base: string; fallbackW: number; useCrop: boolean } {
+  const ratio = slot && slot.height ? ratioFor(slot.width, slot.height) : null
+  const useCrop = !!(ratio && entry?.cropRatios.includes(ratio))
+  const base = useCrop && ratio ? `${image.media}-${ratioKey(ratio)}` : image.media
+  const widths = widthsForMedia(entry, useCrop ? ratio : null)
+  const candidate = (ext: 'avif' | 'webp') => widths.map((w) => `/media/${base}-${w}.${ext} ${w}w`).join(', ')
+  return {
+    avif: candidate('avif'),
+    webp: candidate('webp'),
+    base,
+    fallbackW: widths.includes(1280) ? 1280 : widths[widths.length - 1]!,
+    useCrop,
+  }
+}
+
 // 1160px is the viewport where the 70rem wrap, plus two 1.25rem gutters, stops growing.
 const HERO_SIZES = '100vw'
+const HERO_SLOT = { width: 1280, height: 720 }
 const GRID_SIZES = '(min-width: 1160px) 364px, (min-width: 1024px) 33vw, (min-width: 700px) 50vw, 100vw'
 // The first mosaic photo spans two of those columns from 700px. 744 is two 364px columns plus the 16px gap.
 // Below 700px the span stays 1, so the last clause is the full column.
@@ -631,13 +648,11 @@ export function pictureVNode(
       fetchpriority: opts.eager ? 'high' : undefined,
     })
   }
-  const ratio = opts.slot && opts.slot.height ? ratioFor(opts.slot.width, opts.slot.height) : null
-  const useCrop = ratio && entry?.cropRatios.includes(ratio)
-  const base = useCrop ? `${image.media}-${ratioKey(ratio!)}` : image.media
-  const widths = widthsForMedia(entry, useCrop ? ratio : null)
-  const avif = widths.map((w) => `/media/${base}-${w}.avif ${w}w`).join(', ')
-  const webp = widths.map((w) => `/media/${base}-${w}.webp ${w}w`).join(', ')
-  const fallbackW = widths.includes(1280) ? 1280 : widths[widths.length - 1]!
+  const sources = rasterSources(image, entry, opts.slot)
+  const avif = sources.avif
+  const webp = sources.webp
+  const fallbackW = sources.fallbackW
+  const useCrop = sources.useCrop
   const alt = placementAlt(image, entry, opts.altFallback)
   const width = opts.slot?.width ?? entry?.width ?? fallbackW
   const height = opts.slot?.height ?? entry?.height ?? undefined
@@ -649,7 +664,7 @@ export function pictureVNode(
     h('source', { type: 'image/webp', srcset: webp, sizes: opts.sizes }),
     h('img', {
       ...(imgClass ? { class: imgClass } : {}),
-      src: `/media/${base}-${fallbackW}.webp`,
+      src: `/media/${sources.base}-${fallbackW}.webp`,
       alt,
       width,
       height,
@@ -728,7 +743,7 @@ function renderHeroOpen(p: Record<string, unknown>, site: SiteRenderContext, bag
     heroOpenButtons(p, bag),
   ])
   const photo = composition === 'split'
-    ? pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero, class: 'hero-photo', sizes: HALF_SIZES })
+    ? pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: HERO_SLOT, eager: firstHero, class: 'hero-photo', sizes: HALF_SIZES })
     : null
   return h('section', { class: `hero-open hero-${composition}${toneClass}${heroSizeClass(p)}`, 'aria-label': String(p.heading ?? '') }, [copy, photo])
 }
@@ -986,7 +1001,7 @@ function renderVideoHeroSection(
   const filmNodes = videoFilmNodes(extras.film, extras.blockId ?? 'hero', site, bag)
   return h('section', { class: (reserve ? 'hero hero-lead' : 'hero') + sizeClass, 'aria-label': String(heading ?? '') }, [
     ...(reserve ? [reserve] : []),
-    pictureVNode(poster, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
+    pictureVNode(poster, site, bag, { slot: HERO_SLOT, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
     playVideo
       ? h('video', { class: 'hero-video', autoplay: true, muted: true, loop: true, playsinline: true, preload: 'none', 'aria-hidden': 'true' }, [
           h('source', { src: `/media/${videoId}.${ext}`, type: mime, media: '(min-width: 641px)' }),
@@ -1052,7 +1067,7 @@ function renderHeroCarousel(block: StoredBlock, site: SiteRenderContext, bag: Co
         const slideSubheading = slideText(slide.subheading)
         const image = (slide.image as ImageRef | undefined) ?? (p.poster as ImageRef | undefined) ?? (p.image as ImageRef | undefined)
         const children: VNode[] = []
-        const picture = pictureVNode(image, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero && index === 0, class: 'hero-media', sizes: HERO_SIZES })
+        const picture = pictureVNode(image, site, bag, { slot: HERO_SLOT, eager: firstHero && index === 0, class: 'hero-media', sizes: HERO_SIZES })
         if (picture) children.push(picture)
         if (videoMode) {
           const video = carouselVideo(slide, site, bag)
@@ -1226,7 +1241,7 @@ function renderBlock(block: StoredBlock, site: SiteRenderContext, bag: Collector
       }
       return h('section', { class: (reserve ? 'hero hero-lead' : 'hero') + heroSizeClass(p), 'aria-label': String(p.heading ?? '') }, [
         ...(reserve ? [reserve] : []),
-        pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: { width: 1280, height: 720 }, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
+        pictureVNode(p.image as ImageRef | undefined, site, bag, { slot: HERO_SLOT, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
         h('div', { class: 'hero-inner' }, coverHeroInner(p.heading, p.subheading, p.eyebrow, p.cta, p.secondary, bag)),
       ])
     }
@@ -3133,27 +3148,36 @@ export async function renderPageHtml(input: {
   }
 }
 
-function firstHeroPreload(block: StoredBlock, site: SiteRenderContext): string {
-  const props = block.props as { image?: ImageRef; poster?: ImageRef; mode?: unknown; layout?: unknown }
-  if (block.type === 'Hero' && props.layout === 'text') return ''
-  let image = props.image ?? props.poster
-  if (block.type === 'Hero' && props.layout === 'split') image = props.image
-  else if (block.type === 'Hero' && props.mode === 'video') image = props.poster ?? props.image
-  if (block.type === 'Hero' && props.layout !== 'split' && heroCarouselActive(block)) {
-    const first = heroSlides(block.props)[0]
-    image = (first?.image as ImageRef | undefined) ?? props.poster ?? props.image
+/** The photo the first hero actually draws, and the sizes that picture uses. Text has none. */
+function heroLeadPicture(block: StoredBlock): { image: ImageRef | undefined; sizes: string } | null {
+  const props = block.props as Record<string, unknown>
+  if (block.type === 'VideoHero') return { image: props.poster as ImageRef | undefined, sizes: HERO_SIZES }
+  if (block.type !== 'Hero') return null
+  const composition = heroComposition(props)
+  if (composition === 'text') return null
+  if (composition === 'split') return { image: props.image as ImageRef | undefined, sizes: HALF_SIZES }
+  if (props.mode === 'video' || (props.mode === 'video-carousel' && !heroCarouselActive(block))) {
+    return { image: (props.poster as ImageRef | undefined) ?? (props.image as ImageRef | undefined), sizes: HERO_SIZES }
   }
-  if (!image) return ''
+  if (heroCarouselActive(block)) {
+    const first = heroSlides(props)[0]
+    const image = (first?.image as ImageRef | undefined) ?? (props.poster as ImageRef | undefined) ?? (props.image as ImageRef | undefined)
+    return { image, sizes: HERO_SIZES }
+  }
+  return { image: props.image as ImageRef | undefined, sizes: HERO_SIZES }
+}
+
+function firstHeroPreload(block: StoredBlock, site: SiteRenderContext): string {
+  const lead = heroLeadPicture(block)
+  if (!lead?.image) return ''
+  const image = lead.image
   const entry = site.media[image.media]
+  // Same skips as pictureVNode: a missing file, a document, or an SVG is not an AVIF <source>.
   if (!entry && (site.mediaComplete || site.preview)) return ''
-  const ratio = '16:9'
-  const useCrop = entry?.cropRatios.includes(ratio)
-  const base = useCrop ? `${image.media}-${ratioKey(ratio)}` : image.media
-  const widths = widthsForMedia(entry, useCrop ? ratio : null)
-  const w = widths.includes(1280) ? 1280 : widths[widths.length - 1] ?? 1280
-  const small = widths.includes(640) ? 640 : widths[0] ?? w
-  return `<link rel="preload" as="image" href="/media/${base}-${small}.avif" type="image/avif" media="(max-width: 640px)">
-  <link rel="preload" as="image" href="/media/${base}-${w}.avif" type="image/avif" media="(min-width: 641px)">`
+  if (entry?.kind === 'document' || entry?.kind === 'font') return ''
+  if (entry?.kind === 'svg' || entry?.mime === 'image/svg+xml') return ''
+  const sources = rasterSources(image, entry, HERO_SLOT)
+  return `<link rel="preload" as="image" type="image/avif" imagesrcset="${escapeHtml(sources.avif)}" imagesizes="${escapeHtml(lead.sizes)}">`
 }
 
 /** Public origin for sitemaps, robots and canonical URLs. Falls back to PUBLIC_HOST when the site has no primary domain yet. */

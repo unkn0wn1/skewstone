@@ -4,7 +4,7 @@ import { applyPageOps, createPage, undoOp } from '../server/services/pages'
 import { HERO_JS, renderPageHtml, type SiteRenderContext } from '../server/services/render'
 import { addToken, callOperation, code, world, type World } from './agent-helpers'
 import { IMG, setup } from './helpers'
-import { Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID } from '../shared/blocks/library'
+import { Hero, SAMPLE_VIDEO_ID } from '../shared/blocks/library'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { runChecks } from '../shared/checks'
 import { emptyPageDoc } from '../shared/page'
@@ -235,8 +235,15 @@ describe('hero layouts', () => {
         expect(rendered.html).toContain('loading="eager"')
         expect(rendered.html).toContain('fetchpriority="high"')
         expect(rendered.html).toContain(`sizes="${HALF_SIZES}"`)
-        expect(rendered.html).toContain(`<link rel="preload" as="image" href="/media/${SAMPLE_MEDIA_ID}-640.avif"`)
-        expect(rendered.html).toContain(`<link rel="preload" as="image" href="/media/${SAMPLE_MEDIA_ID}-1280.avif"`)
+        const links = [...rendered.html.matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0])
+        expect(links).toHaveLength(1)
+        expect(links[0]).not.toMatch(/\bhref=/)
+        expect(links[0]).toContain('type="image/avif"')
+        expect(links[0]).toContain(`imagesizes="${HALF_SIZES}"`)
+        const picture = rendered.html.match(/<picture class="hero-photo">([\s\S]*?)<\/picture>/)
+        const source = picture?.[1]?.match(/<source type="image\/avif" srcset="([^"]*)" sizes="([^"]*)">/)
+        expect(source?.[2]).toBe(HALF_SIZES)
+        expect(links[0]).toContain(`imagesrcset="${source?.[1]}"`)
         expect(classes).toContain('hero-split')
       }
       expect(rendered.html).toContain('<h1>')

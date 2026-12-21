@@ -136,6 +136,22 @@ describe('composePageFromPlan', () => {
     expect(page.blocks.some((b) => b.type === 'CallToAction' || b.type === 'Hero')).toBe(true)
   })
 
+  it('keeps an Embed on a story when one is registered, and drops it when the page type omits it', () => {
+    const plan = campaignPlan({
+      usage: 'story',
+      template: 'story',
+      sections: [{ type: 'Hero', purpose: '' }, { type: 'Embed', purpose: 'The film' }, { type: 'RichText', purpose: '' }],
+    })
+    const kept = composePageFromPlan(plan, { embeds: [{ id: EMBED, name: 'Rescue film' }], knownTemplates: ['story'] })
+    expect(kept.blocks.map((block) => block.type)).toEqual(['Hero', 'Embed', 'RichText'])
+    const customised = composePageFromPlan(plan, {
+      embeds: [{ id: EMBED, name: 'Rescue film' }],
+      knownTemplates: ['story'],
+      allowedBlocksByTemplate: { story: ['Hero', 'RichText'] },
+    })
+    expect(customised.blocks.map((block) => block.type)).toEqual(['Hero', 'RichText'])
+  })
+
   it('drops blocks a story page type does not allow', () => {
     const page = composePageFromPlan(
       campaignPlan({ usage: 'story', template: 'story', sections: [{ type: 'Hero', purpose: '' }, { type: 'ImpactTiers', purpose: '' }, { type: 'RichText', purpose: '' }] }),
