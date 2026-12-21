@@ -1,0 +1,1 @@
+- **Pick a header or footer plugin in Site parts.** The template choice stays hidden until a matching plugin is turned on, or the part already names one. A missing plugin shows a warning and a button that returns to the built-in part. Agents see each plugin's slot, and the catalog lists header and footer plugins that loaded.

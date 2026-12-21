@@ -3,6 +3,8 @@ import { newId } from '../../../shared/ids'
 import { sameDraft } from '../../../shared/clone'
 import type { FieldIssue } from '../../../shared/issues'
 import { defaultSitePartDoc, migrateSitePartDoc, sitePartLinks, validateSitePartDoc, type FooterDoc, type HeaderDoc, type SitePartDoc, type SitePartKind } from '../../../shared/site-parts'
+import { findPluginByPluginId } from '../../repos/plugins'
+import { getPluginChromeRuntime } from '../plugins/runtime'
 import { restingState, type WorkflowState } from '../../../shared/workflow'
 import {
   findSitePart,
@@ -47,7 +49,47 @@ export function sitePartChecks(ctx: ServiceCtx, kind: SitePartKind, doc: SitePar
   }
   if (kind === 'menu' && (doc as { items: unknown[] }).items.length === 0) warnings.push({ path: 'items', message: 'This menu is empty.' })
   warnMissingMenus(ctx, kind, doc, warnings)
+  warnChromePlugin(ctx, kind, doc, warnings)
   return { blocking, warnings }
+}
+
+/** A missing chrome plugin is a warning. The page still draws the built-in header or footer. */
+function warnChromePlugin(ctx: ServiceCtx, kind: SitePartKind, doc: SitePartDoc, warnings: FieldIssue[]) {
+  if (kind !== 'header' && kind !== 'footer') return
+  const pluginId = (doc as HeaderDoc | FooterDoc).pluginId
+  if (!pluginId) return
+  const row = findPluginByPluginId(ctx.db, ctx.siteId, pluginId)
+  const title = kind === 'header' ? 'Header' : 'Footer'
+  const instead = `The built-in ${kind} will be used instead.`
+  const warn = (message: string) => warnings.push({ path: 'pluginId', message })
+  if (!row) {
+    warn(`${title} plugin "${pluginId}" is not installed. ${instead}`)
+    return
+  }
+  const slot = manifestSlot(row.manifestJson)
+  if (slot !== kind) {
+    warn(`Plugin "${pluginId}" is not a ${kind} plugin. ${instead}`)
+    return
+  }
+  if (row.status === 'pending_owner') {
+    warn(`${title} plugin "${pluginId}" is waiting for owner approval. ${instead}`)
+    return
+  }
+  if (row.status === 'disabled') {
+    const detail = row.statusMessage ? ` (${row.statusMessage})` : ''
+    warn(`${title} plugin "${pluginId}" is turned off${detail}. ${instead}`)
+    return
+  }
+  const runtime = getPluginChromeRuntime(pluginId, ctx.siteId)
+  if (!runtime || runtime.slot !== kind) warn(`${title} plugin "${pluginId}" did not load. ${instead}`)
+}
+
+function manifestSlot(manifest: unknown): 'section' | 'header' | 'footer' {
+  if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest)) {
+    const slot = (manifest as { slot?: unknown }).slot
+    if (slot === 'header' || slot === 'footer' || slot === 'section') return slot
+  }
+  return 'section'
 }
 
 /** New menu references only. menuKey, linksMenuKey and legalMenuKey keep their old silence. */

@@ -1381,7 +1381,7 @@
       "post": {
         "operationId": "edit_site_part",
         "summary": "Replace a site part draft with a whole document.",
-        "description": "Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.\nUse when: The person asked to replace the whole draft of a menu, header, footer or banner.\nNot when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.\nFirst: get_site_part_doc, for the revision and the current document.\nEffect: Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.\nExample: {\"site_part_id\":\"sp_01K\",\"base_revision\":1,\"ops\":[{\"op\":\"replace\",\"doc\":{\"schemaVersion\":1,\"items\":[]}}],\"reason\":\"The owner asked to clear the menu draft.\"}",
+        "description": "Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a chrome plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.\nUse when: The person asked to replace the whole draft of a menu, header, footer or banner.\nNot when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.\nFirst: get_site_part_doc, for the revision and the current document.\nEffect: Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.\nExample: {\"site_part_id\":\"sp_01K\",\"base_revision\":1,\"ops\":[{\"op\":\"replace\",\"doc\":{\"schemaVersion\":1,\"items\":[]}}],\"reason\":\"The owner asked to clear the menu draft.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -1483,7 +1483,7 @@
                             "type": "string"
                           },
                           "additionalProperties": {},
-                          "description": "The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on)."
+                          "description": "The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on). On a header or footer, pluginId names a chrome plugin, or null for the built-in part."
                         }
                       },
                       "required": [
@@ -1622,8 +1622,8 @@
     "/plugins/catalog": {
       "get": {
         "operationId": "plugin_catalog",
-        "summary": "Section picker: plugin blocks and the site defaults for a new section.",
-        "description": "Section picker: plugin blocks and the site defaults for a new section. What the builder shows when someone adds a section. list_components is the props catalogue. list_plugins is what is installed.\nUse when: You need the add-section picker, including plugin blocks and site defaults.\nNot when: You need a section's props: list_components. You need installed plugins: list_plugins.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocks` and `defaults`.\nExample: {}",
+        "summary": "Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults.",
+        "description": "Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or \"\" clears plugin_id and the built-in header or footer is used.\nUse when: You need the add-section picker, including plugin blocks and site defaults. You need the header and footer plugins that are on and loaded.\nNot when: You need a section's props: list_components. You need plugins that are off or waiting: list_plugins.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocks` (each may include `slot` section), `chrome` (pluginId, name, slot, trust, version, overHero, hasSettings) and `defaults`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -1634,7 +1634,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`blocks` and `defaults`.",
+            "description": "`blocks` (each may include `slot` section), `chrome` (pluginId, name, slot, trust, version, overHero, hasSettings) and `defaults`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5098,7 +5098,7 @@
                     ]
                   },
                   "plugin_id": {
-                    "description": "Header plugin id. null or \"\" clears it (the built-in header). Leave out to keep the current plugin.",
+                    "description": "Header plugin id from list_plugins or plugin_catalog (slot header). null or \"\" clears it (the built-in header). Leave out to keep the current plugin.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -5154,7 +5154,7 @@
       "post": {
         "operationId": "set_footer",
         "summary": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number.",
-        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (a footer plugin; null or \"\" clears), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
+        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (slot footer in list_plugins or plugin_catalog; null or \"\" clears), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer. The person asked to use a footer plugin, or to go back to the built-in footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). For a footer plugin, list_plugins or plugin_catalog and use an id whose slot is footer. Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5418,7 +5418,7 @@
                     ]
                   },
                   "plugin_id": {
-                    "description": "Footer plugin id. null or \"\" clears it (the built-in footer). Leave out to keep the current plugin.",
+                    "description": "Footer plugin id from list_plugins or plugin_catalog (slot footer). null or \"\" clears it (the built-in footer). Leave out to keep the current plugin.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -13388,8 +13388,8 @@
     "/manage/plugins": {
       "get": {
         "operationId": "list_plugins",
-        "summary": "List installed plugins, their trust label, settings, site CSS and any waiting proposals.",
-        "description": "List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision.\nUse when: Before changing a plugin, or before writing the backend a block calls.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins`, `proposals`, `leftovers`.\nExample: {}",
+        "summary": "List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals.",
+        "description": "List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or \"\" to use the built-in part.\nUse when: Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -13400,7 +13400,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`plugins`, `proposals`, `leftovers`.",
+            "description": "`plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.",
             "content": {
               "application/json": {
                 "schema": {

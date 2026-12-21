@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Everything at the top of every page, in one place (docs/04-gui.md): the top strip (the banner part),
 // which menu and its look (the only place the menu look is chosen), the button, the small link and the appearance.
+import type { PluginCatalogChrome } from '#shared/blocks/fields'
 import { HEADER_STYLE_HELP, HEADER_STYLE_LABELS, HEADER_STYLES, type BannerDoc, type HeaderDoc, type HeaderStyle, type LinkTarget } from '#shared/site-parts'
 import type { PageOption, SitePartListItem } from '../../utils/site-parts'
 import BannerEditor from './BannerEditor.vue'
+import ChromeTemplateField from './ChromeTemplateField.vue'
 import LinkTargetField from './LinkTargetField.vue'
 
 const props = defineProps<{
@@ -12,6 +14,7 @@ const props = defineProps<{
   menus: SitePartListItem[]
   /** The top strip (banner part), or null when the site has none yet. */
   strip: BannerDoc | null
+  chromePlugins?: PluginCatalogChrome[]
   canEdit?: boolean
   /** Words on the top strip. Defaults to the same as canEdit when omitted. */
   canContent?: boolean
@@ -78,6 +81,7 @@ function setUtilityTarget(target: LinkTarget | null) {
     </UiSection>
 
     <div :class="canEdit === false ? 'pointer-events-none space-y-4 opacity-70' : 'space-y-4'">
+    <ChromeTemplateField kind="header" :plugin-id="modelValue.pluginId" :chrome-plugins="chromePlugins" @update:plugin-id="patch({ pluginId: $event })" />
     <!-- Menu and its look: the one place to choose either -->
     <UiSection title="Menu" description="Which menu the header shows, and how it looks." icon="list" data-section="menu">
       <div>

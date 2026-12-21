@@ -31,6 +31,8 @@ export interface PluginsRow {
   settings: PluginsSetting[]
   endpoints?: PluginEndpoint[]
   blockTypes: string[]
+  /** section, header or footer. Absent on a reply from before chrome plugins. */
+  slot?: 'section' | 'header' | 'footer'
   css: string
 }
 

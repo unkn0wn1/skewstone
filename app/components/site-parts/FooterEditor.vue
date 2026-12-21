@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import type { PluginCatalogChrome } from '#shared/blocks/fields'
 import { emptyRichText, richTextToPlain, type RichTextDoc } from '#shared/richtext'
 import RichTextField from '../editor/RichTextField.vue'
 import { SOCIAL_NETWORKS, type FooterDoc } from '#shared/site-parts'
 import { type SitePartListItem } from '../../utils/site-parts'
+import ChromeTemplateField from './ChromeTemplateField.vue'
 import SocialRow from './SocialRow.vue'
 import { cloneDraft } from '#shared/clone'
 
 const props = defineProps<{
   modelValue: FooterDoc
   menus: SitePartListItem[]
+  chromePlugins?: PluginCatalogChrome[]
   canDesign?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [FooterDoc] }>()
@@ -93,6 +96,13 @@ function removeExtra(index: number) {
 
 <template>
   <div class="space-y-4">
+    <ChromeTemplateField
+      kind="footer"
+      :class="canDesign === false ? 'pointer-events-none opacity-70' : ''"
+      :plugin-id="modelValue.pluginId"
+      :chrome-plugins="chromePlugins"
+      @update:plugin-id="patch({ pluginId: $event })"
+    />
     <UiSection v-if="canDesign !== false" title="Layout and colour" icon="footer">
       <div class="grid grid-cols-1 gap-2">
         <label v-for="o in [{ v: 'columns', t: 'Columns', d: 'Logo and tagline, a contact column, and links with social icons.' }, { v: 'simple', t: 'Simple', d: 'Everything stacked in one column.' }]" :key="o.v" class="flex cursor-pointer gap-3 rounded-lg border border-gray-200 p-3 text-sm has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/60 dark:border-gray-700 dark:has-[:checked]:bg-blue-500/10">

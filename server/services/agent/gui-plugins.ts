@@ -5,7 +5,7 @@ import { can } from '../../../shared/roles'
 import type { ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import { listComponents, readComponentDefaults, saveComponentSettings } from '../components'
-import { pluginCatalog } from '../plugins/catalog'
+import { chromeCatalog, pluginCatalog } from '../plugins/catalog'
 import {
   approvePlugin,
   disablePlugin,
@@ -100,6 +100,6 @@ export const GuiPlugins = {
   pluginCatalog: (ctx: ServiceCtx, principal: Principal) => {
     // Any signed-in builder user (catalog for the section picker).
     if (!principal.actor?.id) throw forbidden()
-    return { blocks: pluginCatalog(ctx.registry), defaults: readComponentDefaults(ctx) }
+    return { blocks: pluginCatalog(ctx.registry), chrome: chromeCatalog(ctx), defaults: readComponentDefaults(ctx) }
   },
 }

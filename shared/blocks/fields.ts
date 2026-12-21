@@ -30,6 +30,18 @@ export interface PluginCatalogBlock {
   sample: Record<string, unknown>
   imageSlots: Record<string, { width: number; height: number }>
   fields: FieldSpec[]
+  slot?: 'section'
+}
+
+/** Loaded header or footer plugin. version is the package version. hasSettings means the package declares a setting. */
+export interface PluginCatalogChrome {
+  pluginId: string
+  name: string
+  slot: 'header' | 'footer'
+  trust: 'Official' | 'Self-installed'
+  version: string
+  overHero: boolean
+  hasSettings: boolean
 }
 
 function labelize(name: string): string {
@@ -347,10 +359,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-/**
- * Every field an agent can send, with a type, an example and one line of meaning.
- * Paths use the same shape as an edit_component set path (`cards.0.title`).
- */
+/** Every field an agent can send, with a type, an example and one line of meaning. Paths match an edit_component set path (`cards.0.title`). */
 export function propFields(schema: object, sample?: unknown, omit: readonly string[] = []): PropField[] {
   const out: PropField[] = []
   const skip = new Set(omit)

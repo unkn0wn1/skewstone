@@ -565,7 +565,7 @@ export const setFooterInput = z
       .nullable()
       .optional()
       .meta({ description: 'Up to 4 extra link columns, each { key, title? }. null or [] clears them. Each key must be an existing menu. Leave out to keep the current list.' }),
-    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Footer plugin id. null or "" clears it (the built-in footer). Leave out to keep the current plugin.' }),
+    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Footer plugin id from list_plugins or plugin_catalog (slot footer). null or "" clears it (the built-in footer). Leave out to keep the current plugin.' }),
     links_title: nullableText(40, 'Heading over the links column. null or "" removes it.'),
     legal_text: nullableText(200, 'The small print line, for example "© 2026 Example Charity". null or "" removes it.'),
     charity_number: nullableText(40, 'The registered charity number, exactly as the person gave it. null or "" removes it.'),
@@ -611,7 +611,7 @@ export const setHeaderInput = z
     appearance: z.enum(['light', 'dark']).optional().meta({ description: '"light" is the bar on the page background. "dark" is the bar on the brand\'s dark ink colour with light text. Leave out to keep it.' }),
     menu_key: z.string().trim().min(1).max(40).optional().meta({ description: 'The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it.' }),
     utility_menu_key: z.string().trim().max(64).nullable().optional().meta({ description: 'The key of an existing menu of utility links. null or "" clears it. The single utility link is separate. Leave out to keep it.' }),
-    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Header plugin id. null or "" clears it (the built-in header). Leave out to keep the current plugin.' }),
+    plugin_id: z.string().trim().max(128).nullable().optional().meta({ description: 'Header plugin id from list_plugins or plugin_catalog (slot header). null or "" clears it (the built-in header). Leave out to keep the current plugin.' }),
     search: z.boolean().optional().meta({ description: 'True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it.' }),
     change_id: changeId,
     reason,
