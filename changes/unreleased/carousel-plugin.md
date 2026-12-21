@@ -1,0 +1,1 @@
+- **Carousel plugin.** Official package `carousel` adds a swipeable slide section that works without JavaScript.
