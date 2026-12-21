@@ -73,6 +73,7 @@ Author allowances that are already a round size (site CSS, one section, the bloc
 | Pricing | `PRICING_CSS_MAX_BYTES` | `PRICING_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Columns | `COLUMNS_CSS_MAX_BYTES` | `COLUMNS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Cover hero copy | `HERO_COVER_CSS_MAX_BYTES` | `HERO_COVER_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
+| Cover hero options | `HERO_OPTIONS_CSS_MAX_BYTES` | `HERO_OPTIONS_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Search section | `SEARCH_CSS_MAX_BYTES` | `SEARCH_CSS`. Inside the block allowance | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | Plugin CSS on a page | `PLUGIN_CSS_PAGE_MAX_BYTES` | Plugin CSS emitted for one page | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) |
 | One plugin CSS file | `PLUGIN_CSS_MAX_BYTES` | One file in a plugin package, so the sheet still fits the page reserve | [tests/theme-budget.test.ts](../tests/theme-budget.test.ts) asserts the page reserve is this size |

@@ -6,6 +6,8 @@ title: Editing overview
 
 Pages are drafts until someone publishes them. The editor and the assistant change the same page model: a list of blocks, such as a hero, text, columns, a gallery, an embed, or Custom HTML when that site setting is on. Columns put ordinary sections side by side, and stack them in the reading order on a narrow screen.
 
+A Hero opens the page. Cover is the default: the words sit on the photo. On a phone you can stack the words above the photo, or put the photo first. You can also choose dark text, where the words sit, a card behind them, a heading and subheading that read as one sentence, an inset frame, and a height that follows the photo. The inspector and the assistant set the same fields.
+
 The assistant uses the same blocks and checks as the person it acts for. Section CSS follows the same edit right as the section (`page.edit`).
 
 A new page starts from a page type. The page type says which blocks are allowed and which ones the page must include. Images come from the media library. The builder makes smaller copies when you upload, so the published page does not serve the original file.
