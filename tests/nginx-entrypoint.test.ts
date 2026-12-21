@@ -98,6 +98,7 @@ function startNginx(tree: Tree, name: string, siteReadOnly: boolean): void {
   containers.add(name)
   docker([
     'run', '-d', '--name', name,
+    '--add-host', 'builder:127.0.0.1',
     '-e', 'PUBLIC_HOST=_',
     '-e', 'BUILDER_HOST=builder.localhost',
     '-e', 'PREVIEW_HOST=preview.localhost',
