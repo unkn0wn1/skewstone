@@ -110,26 +110,31 @@ export function heroComposition(props: Record<string, unknown>): 'cover' | 'spli
   return props.layout === 'split' || props.layout === 'text' ? props.layout : 'cover'
 }
 
+const COVER_ONLY_FIELDS = new Set(['phone', 'ink', 'align', 'place', 'panel', 'frame'])
+const OPEN_HIDDEN_FIELDS = new Set(['mode', 'poster', 'video', 'slides'])
+
+function heroFieldVisible(field: FieldSpec, mode: string, composition: 'cover' | 'split' | 'text'): FieldSpec[] {
+  if (composition !== 'cover') {
+    if (OPEN_HIDDEN_FIELDS.has(field.name) || COVER_ONLY_FIELDS.has(field.name)) return []
+    if (field.name === 'image') return composition === 'split' ? [{ ...field, optional: false }] : []
+    return [field]
+  }
+  if (field.name === 'image') {
+    if (mode !== 'image' && mode !== 'video') return []
+    return [{ ...field, optional: false }]
+  }
+  if ((field.name === 'poster' || field.name === 'video') && mode !== 'video') return []
+  if (field.name === 'slides' && mode !== 'image-carousel' && mode !== 'video-carousel') return []
+  return [field]
+}
+
 /** Fields the inspector shows for the current props. Other section types show every field. */
 export function visibleFieldsForBlock(type: string, props: Record<string, unknown>): FieldSpec[] {
   const fields = fieldsForBlock(type)
   if (type !== 'Hero') return fields
   const mode = heroLayout(props)
   const composition = heroComposition(props)
-  return fields.flatMap((field) => {
-    if (composition !== 'cover') {
-      if (field.name === 'mode' || field.name === 'poster' || field.name === 'video' || field.name === 'slides') return []
-      if (field.name === 'image') return composition === 'split' ? [{ ...field, optional: false }] : []
-    } else if (field.name === 'image') {
-      if (mode !== 'image' && mode !== 'video') return []
-      return [{ ...field, optional: false }]
-    } else if (field.name === 'poster' || field.name === 'video') {
-      if (mode !== 'video') return []
-    } else if (field.name === 'slides' && mode !== 'image-carousel' && mode !== 'video-carousel') {
-      return []
-    }
-    return [field]
-  })
+  return fields.flatMap((field) => heroFieldVisible(field, mode, composition))
 }
 
 /** Slide subfields. A photo carousel hides the video id; a video carousel keeps it. */

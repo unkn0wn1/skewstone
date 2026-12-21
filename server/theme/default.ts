@@ -285,6 +285,7 @@ export const HERO_JS = `// Advances each hero carousel. Without this file the fi
       if (sub) {
         if (!copy) {
           copy = document.createElement('p');
+          if (section.classList.contains('hero-run-in') || section.classList.contains('hero-pair')) copy.className = 'hero-sub';
           var actions = inner.querySelector('.hero-actions');
           var cta = inner.querySelector('a');
           if (actions) inner.insertBefore(copy, actions);

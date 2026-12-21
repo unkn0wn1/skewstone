@@ -1,0 +1,1 @@
+- **Hero cover options.** A cover can stack the words above the photo on a phone, use dark text, place the words, draw a card, run the subheading into the heading, inset the frame, follow the photo's height, and paint a brand tone when the photo does not fill the section. Existing pages stay as they were.

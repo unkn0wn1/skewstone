@@ -10,6 +10,7 @@ import { checkTemplateRules, type TemplateRules } from './templates'
 import { cssCautionWarnings } from './css/cautions'
 import { DEFAULT_CHECK_LEVELS, type CheckLevel, type CheckLevels } from './choices'
 import { imageHasAlt, type ImageAltSource } from './image-ref'
+import { coverToneDrawn, heroHeadline, heroIsCover, openHeroUnusedOptions } from './hero-options'
 
 export interface CheckResult {
   blocking: FieldIssue[]
@@ -25,9 +26,40 @@ const VAGUE_LINK_TEXT = /^(click here|here|read more|more|link)$/i
 
 function coverToneWarning(props: Record<string, unknown>, path: string): FieldIssue | null {
   if (props.tone !== 'neutral' && props.tone !== 'accent') return null
+  if (coverToneDrawn(props)) return null
   return {
     path: `${path}.tone`,
     message: 'A cover hero does not draw the tone. Neutral and accent colour a split or a text hero. The value stays stored.',
+  }
+}
+
+function unusedOptionWarning(props: Record<string, unknown>, path: string): FieldIssue | null {
+  const unused = openHeroUnusedOptions(props)
+  if (!unused.length) return null
+  const list = joinedFields(unused)
+  const plural = unused.length > 1
+  return {
+    path: `${path}.${unused[0]}`,
+    message: `A ${props.layout} hero does not draw ${list}. Use a cover for ${plural ? 'those' : 'that'}, or clear ${plural ? 'them' : 'it'}. The ${plural ? 'values stay' : 'value stays'} stored.`,
+  }
+}
+
+function headlineWarning(props: Record<string, unknown>, path: string): FieldIssue | null {
+  if (heroHeadline(props) === 'lines') return null
+  if (typeof props.subheading === 'string' && props.subheading.trim()) return null
+  return {
+    path: `${path}.headline`,
+    message: 'A run-in or side-by-side headline needs a subheading. The heading stays the h1.',
+  }
+}
+
+function photoSizeWarning(props: Record<string, unknown>, path: string): FieldIssue | null {
+  if (props.size !== 'photo' || !heroIsCover(props)) return null
+  const mode = props.mode
+  if (mode !== 'video' && mode !== 'image-carousel' && mode !== 'video-carousel') return null
+  return {
+    path: `${path}.size`,
+    message: 'Photo height is drawn on a still cover. A video or a carousel keeps its own height. The value stays stored.',
   }
 }
 
@@ -49,18 +81,28 @@ function joinedFields(names: string[]): string {
 /** A cover stores tone and does not draw it. Split and text store mode, video, poster and slides and do not draw them. */
 function heroFieldWarnings(type: string, props: Record<string, unknown>, path: string): FieldIssue[] {
   if (type !== 'Hero') return []
+  const warnings: FieldIssue[] = []
+  const headline = headlineWarning(props, path)
+  if (headline) warnings.push(headline)
   if (props.layout !== 'split' && props.layout !== 'text') {
     const tone = coverToneWarning(props, path)
-    return tone ? [tone] : []
+    if (tone) warnings.push(tone)
+    const photo = photoSizeWarning(props, path)
+    if (photo) warnings.push(photo)
+    return warnings
   }
   const unused = openHeroUnused(props)
-  if (!unused.length) return []
-  const list = joinedFields(unused)
-  const plural = unused.length > 1
-  return [{
-    path: `${path}.${unused[0]}`,
-    message: `A ${props.layout} hero does not draw ${list}. Use a cover for ${plural ? 'those' : 'that'}, or clear ${plural ? 'them' : 'it'}. The ${plural ? 'values stay' : 'value stays'} stored.`,
-  }]
+  if (unused.length) {
+    const list = joinedFields(unused)
+    const plural = unused.length > 1
+    warnings.push({
+      path: `${path}.${unused[0]}`,
+      message: `A ${props.layout} hero does not draw ${list}. Use a cover for ${plural ? 'those' : 'that'}, or clear ${plural ? 'them' : 'it'}. The ${plural ? 'values stay' : 'value stays'} stored.`,
+    })
+  }
+  const options = unusedOptionWarning(props, path)
+  if (options) warnings.push(options)
+  return warnings
 }
 
 function walk(value: unknown, path: string, visit: (value: unknown, path: string) => void) {

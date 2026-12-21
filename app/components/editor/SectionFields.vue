@@ -39,6 +39,19 @@ const HERO_LAYOUT_NAMES: Record<string, string> = {
   'video-carousel': 'Video carousel',
 }
 
+const HERO_FIELD_NAMES: Record<string, Record<string, string>> = {
+  mode: HERO_LAYOUT_NAMES,
+  size: { short: 'Short', medium: 'Medium', tall: 'Tall', full: 'Full screen', photo: 'Follow the photo' },
+  phone: { overlay: 'Words on the photo', stack: 'Words above the photo', photo: 'Photo above the words' },
+  ink: { light: 'Light, with a shade', dark: 'Dark, no shade' },
+  align: { start: 'Start', center: 'Centre', end: 'End' },
+  place: { bottom: 'Bottom', center: 'Centre', top: 'Top' },
+  panel: { none: 'None', card: 'Card' },
+  headline: { lines: 'Separate lines', 'run-in': 'One sentence', pair: 'Side by side' },
+  frame: { bleed: 'Full bleed', inset: 'Inset' },
+  tone: { primary: 'Primary', neutral: 'Warm band', accent: 'Accent' },
+}
+
 const CARD_LAYOUT_NAMES: Record<string, string> = {
   cards: 'Boxed cards',
   plain: 'Plain',
@@ -94,7 +107,10 @@ function enumOptions(field: FieldSpec) {
 }
 
 function optionName(field: FieldSpec, option: string): string {
-  if (props.type === 'Hero' && field.name === 'mode') return HERO_LAYOUT_NAMES[option] ?? option
+  if (props.type === 'Hero') {
+    const namedHero = HERO_FIELD_NAMES[field.name]?.[option]
+    if (namedHero) return namedHero
+  }
   if (props.type === 'CardGrid' && field.name === 'layout') return CARD_LAYOUT_NAMES[option] ?? option
   if (props.type === 'Stats' && field.name === 'layout') return STATS_LAYOUT_NAMES[option] ?? option
   if (props.type === 'Team' && field.name === 'layout') return TEAM_LAYOUT_NAMES[option] ?? option
@@ -111,20 +127,23 @@ function pickerName(field: FieldSpec, option: string): string {
   return named === option.replace(/-/g, ' ') ? layoutValueLabel(option) : named
 }
 
-/** An empty Hero layout displays as Single photo, an empty card layout as Boxed cards, an empty numbers layout as Boxes, an empty team layout as Grid, an empty testimonials layout as Cards, an empty call to action layout as Centred band, an empty text-and-image style as Contained, an empty questions layout as Accordion, and an empty pricing layout as Plans. Stored only when changed. */
+const ENUM_DEFAULTS: Record<string, Record<string, string>> = {
+  Hero: { mode: 'image', phone: 'overlay', ink: 'light', align: 'start', place: 'bottom', panel: 'none', headline: 'lines', frame: 'bleed' },
+  CardGrid: { layout: 'cards', columns: '3' },
+  Stats: { layout: 'boxes' },
+  Team: { layout: 'grid' },
+  Testimonials: { layout: 'cards' },
+  CallToAction: { layout: 'band' },
+  TextAndImage: { style: 'contained' },
+  FAQ: { layout: 'accordion' },
+  Pricing: { layout: 'plans' },
+}
+
+/** An empty enum displays as today's default. Stored only when changed. */
 function enumValue(field: FieldSpec): string {
   const value = textValue(field.path)
-  if (props.type === 'Hero' && field.name === 'mode' && !value) return 'image'
-  if (props.type === 'CardGrid' && field.name === 'layout' && !value) return 'cards'
-  if (props.type === 'CardGrid' && field.name === 'columns' && !value) return '3'
-  if (props.type === 'Stats' && field.name === 'layout' && !value) return 'boxes'
-  if (props.type === 'Team' && field.name === 'layout' && !value) return 'grid'
-  if (props.type === 'Testimonials' && field.name === 'layout' && !value) return 'cards'
-  if (props.type === 'CallToAction' && field.name === 'layout' && !value) return 'band'
-  if (props.type === 'TextAndImage' && field.name === 'style' && !value) return 'contained'
-  if (props.type === 'FAQ' && field.name === 'layout' && !value) return 'accordion'
-  if (props.type === 'Pricing' && field.name === 'layout' && !value) return 'plans'
-  return value
+  if (value) return value
+  return ENUM_DEFAULTS[props.type]?.[field.name] ?? value
 }
 
 function isHeroSlides(field: FieldSpec): boolean {

@@ -1,7 +1,7 @@
 {
   "app/components/editor/SectionFields.vue": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -1537,11 +1537,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    }
-  },
-  "shared/blocks/fields.ts": {
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "shared/blocks/library.ts": {

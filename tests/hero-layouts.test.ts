@@ -334,6 +334,7 @@ describe('hero layouts for an agent', () => {
     expect(described.undo).toEqual({ kind: 'draft' })
     const listed = call(w, 'list_components', { types: ['Hero'] })
     expect(listed.components[0].fields_guidance).toContain('layout is cover, split or text')
+    expect(listed.components[0].fields_guidance).toContain('phone is overlay')
     expect(listed.components[0].use_when).toContain('text when the page should open on a statement')
 
     const hero = call(w, 'get_page', { path: '/events' }).sections.find((section: { type: string }) => section.type === 'Hero')

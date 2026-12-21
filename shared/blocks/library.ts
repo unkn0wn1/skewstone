@@ -18,6 +18,7 @@ import { pageListPropsSchema } from '../page-lists'
 import { stripePaymentLink } from '../stripe-links'
 import { INSTANT_PATTERN } from '../thermometer'
 import { CARD_COLUMNS, CARD_LAYOUTS, CTA_LAYOUTS, FAQ_LAYOUTS, GALLERY_LAYOUTS, HERO_LAYOUTS, HERO_SIZES, PRICING_LAYOUTS, SECTION_SPACES, STATS_LAYOUTS, TEAM_LAYOUTS, TESTIMONIAL_LAYOUTS, TEXT_IMAGE_STYLES, TIMELINE_LAYOUTS } from '../theme-css'
+import { HERO_ALIGNS, HERO_FRAMES, HERO_HEADLINES, HERO_INKS, HERO_PANELS, HERO_PHONES, HERO_PLACES } from '../hero-options'
 
 /** A core block has to declare `tier`. A plugin block calls `defineBlock` in `define.ts` and omits it. */
 function defineBlock<TProps extends z.ZodObject>(def: BlockDefinition<TProps> & { tier: BlockTier }): BlockDefinition<TProps> & { tier: BlockTier } {
@@ -81,7 +82,7 @@ export const Hero = defineBlock({
     useWhen: 'Almost every page, especially campaigns, home and stories. Use cover for a campaign photo, split when the words should sit beside a photo, and text when the page should open on a statement with no photo.',
     pairsWith: ['MatchBanner', 'CallToAction', 'DonationEmbed'],
     avoidWhen: 'The page already has a hero or a video hero. Do not stack two openings. Do not use the same layout as the section just before this one.',
-    fields: 'heading (required, the promise of the page), subheading, optional eyebrow (a short label above the heading), optional cta and optional secondary button, tone from the brand pack, optional size (short, medium, tall or full; left out, the theme decides). layout is cover, split or text. cover is the default: a full-bleed photo with the heading on it. Use cover for a campaign or the home page. The eyebrow and the second button are drawn on a cover photo, a cover video and a cover carousel. split puts the heading beside the photo. Use split for a service, an about page or a venue. text has no photo. Use text for a short inner page or a statement, and omit the photo only then. On split and text, tone colours the band: primary is the page background, neutral is the warm band, accent is the accent colour with its text colour. On cover, tone is stored and not drawn. Split and text do not draw mode, video, poster or slides; those belong on a cover. Frame the photo with its focal point in the media library, not with CSS. On cover, mode is one of four: single photo, single video, photo carousel, or video carousel. Single photo uses the image. Single video uses a poster, a video id, and the photo. Slides need a real photo, and a video carousel slide needs a video from the library. Size applies to every layout, including a carousel. Do not stack a Hero and a VideoHero. Do not invent statistics.',
+    fields: 'heading (required, the promise of the page), subheading, optional eyebrow (a short label above the heading), optional cta and optional secondary button, tone from the brand pack, optional size (short, medium, tall, full or photo; left out, the theme decides). photo follows the picture on a wide screen, still as a min-height so a long heading never clips. layout is cover, split or text. cover is the default: a full-bleed photo with the heading on it. Use cover for a campaign or the home page. The eyebrow and the second button are drawn on a cover photo, a cover video and a cover carousel. split puts the heading beside the photo. Use split for a service, an about page or a venue. text has no photo. Use text for a short inner page or a statement, and omit the photo only then. On split and text, tone colours the band: primary is the page background, neutral is the warm band, accent is the accent colour with its text colour. On a cover, tone paints the band when phone is stack or photo, or when frame is inset; otherwise tone is stored and not drawn. Cover options, all optional: phone is overlay (words on the photo, the default), stack (below 700px the words sit on the tone band above the photo) or photo (below 700px the photo sits above the words). ink is light (today, with the shade) or dark (no shade, with a soft backing so the words stay readable). align is start, center or end, inside the content width. place is bottom, center or top. panel is none or card (a solid card behind the words). headline is lines (today), run-in (heading and subheading read as one sentence; the heading stays the h1) or pair (heading and subheading side by side from 700px). frame is bleed or inset (the content width, with the site margin). Split and text draw headline; they do not draw phone, ink, align, place, panel, frame, mode, video, poster or slides. Frame the photo with its focal point in the media library, not with CSS. On cover, mode is one of four: single photo, single video, photo carousel, or video carousel. Single photo uses the image. Single video uses a poster, a video id, and the photo. Slides need a real photo, and a video carousel slide needs a video from the library. Size applies to every layout, including a carousel; photo is for a still cover. Do not stack a Hero and a VideoHero. Do not invent statistics.',
     good: {
       note: 'A clear promise, a supporting line, a real photo with alt text, and a button that jumps to the donation form.',
       props: { heading: 'Keep them warm this winter', subheading: 'Your gift pays for blankets, food and treatment.', image: sampleImage, cta: { label: 'Donate now', href: '#donate' } },
@@ -109,8 +110,22 @@ export const Hero = defineBlock({
       video: mediaId.optional(),
       poster: imageRef.optional(),
       slides: z.array(heroSlide).max(8).optional(),
-      /** Height: short, medium, tall or full screen. Left out, the theme decides. */
+      /** Height: short, medium, tall, full screen, or photo. Left out, the theme decides. */
       size: z.enum(HERO_SIZES).optional(),
+      /** Below 700px: overlay keeps words on the photo; stack puts words above; photo puts the photo first. */
+      phone: z.enum(HERO_PHONES).optional(),
+      /** Light text with the shade, or dark text with no shade. */
+      ink: z.enum(HERO_INKS).optional(),
+      /** Where the words sit across the content width. */
+      align: z.enum(HERO_ALIGNS).optional(),
+      /** Where the words sit down the photo. */
+      place: z.enum(HERO_PLACES).optional(),
+      /** A solid card behind the words. */
+      panel: z.enum(HERO_PANELS).optional(),
+      /** lines keeps heading then subheading. run-in reads as one sentence. pair sits them side by side. */
+      headline: z.enum(HERO_HEADLINES).optional(),
+      /** bleed is full width. inset uses the content width and the site margin. */
+      frame: z.enum(HERO_FRAMES).optional(),
     })
     .strict()
     .superRefine((value, ctx) => {
