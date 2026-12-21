@@ -96,7 +96,7 @@ export const COLUMNS_CSS_MAX_BYTES = sheetHeadroom(COLUMNS_CSS_BYTES)
 const HERO_COVER_CSS_BYTES = 452
 export const HERO_COVER_CSS_MAX_BYTES = sheetHeadroom(HERO_COVER_CSS_BYTES)
 /** Cover-hero options when this cap was last set. Inside the block allowance. */
-const HERO_OPTIONS_CSS_BYTES = 4_787
+const HERO_OPTIONS_CSS_BYTES = 5_354
 export const HERO_OPTIONS_CSS_MAX_BYTES = sheetHeadroom(HERO_OPTIONS_CSS_BYTES)
 /** Search section sheet when this cap was last set. Inside the block allowance. */
 const SEARCH_CSS_BYTES = 547

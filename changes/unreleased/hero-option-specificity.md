@@ -1,0 +1,1 @@
+- **Hero options and section CSS.** A Hero option such as a panel card no longer outranks that section's own CSS. A plain rule like `& .hero-inner` or `& h1` now overrides the option, with no `&.hero` prefix. A page with no section CSS looks the same.
