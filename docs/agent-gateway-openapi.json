@@ -4302,7 +4302,7 @@
       "post": {
         "operationId": "add_menu_item",
         "summary": "Add an item to a menu.",
-        "description": "Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site.\nUse when: A new page needs a menu entry.\nNot when: The menu already has it (get_site_part first).\nFirst: The page exists (list_pages) or you have the exact address.\nEffect: Adds the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.\nExample: {\"label\":\"Volunteers\",\"url\":\"/volunteers\",\"reason\":\"The owner asked for a menu entry for the new page.\"}",
+        "description": "Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site. highlight true draws a top-level item as an accent. Omit url and page_id only when children are sent, for a dropdown with no link. A sub-item still needs a link.\nUse when: A new page needs a menu entry.\nNot when: The menu already has it (get_site_part first).\nFirst: The page exists (list_pages) or you have the exact address.\nEffect: Adds the item. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now` (highlight true when set; target null when the item is a dropdown with no link).\nExample: {\"label\":\"Volunteers\",\"url\":\"/volunteers\",\"reason\":\"The owner asked for a menu entry for the new page.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -4313,7 +4313,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.",
+            "description": "The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now` (highlight true when set; target null when the item is a dropdown with no link).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4382,8 +4382,42 @@
                     "type": "string",
                     "maxLength": 80
                   },
+                  "highlight": {
+                    "description": "True draws a top-level item as an accent link. Ignored on a sub-item. Leave out for a normal link.",
+                    "type": "boolean"
+                  },
+                  "children": {
+                    "description": "Sub-items created with this top-level item. Each needs url or page_id. A top-level item can omit its own link only when this list is not empty.",
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40,
+                          "description": "The words on the sub-item (1 to 40 characters)."
+                        },
+                        "url": {
+                          "description": "Where the sub-item links. Give this or page_id.",
+                          "type": "string",
+                          "maxLength": 2048
+                        },
+                        "page_id": {
+                          "description": "A page on this site. Give this or url.",
+                          "type": "string",
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "parent_item_id": {
-                    "description": "Put it inside this item as a sub-item (the parent's id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items.",
+                    "description": "Put it inside this item as a sub-item (the parent's id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items. A sub-item cannot have children.",
                     "type": "string",
                     "maxLength": 40
                   },
@@ -4867,7 +4901,7 @@
       "post": {
         "operationId": "set_header",
         "summary": "Change the header button, the small link, style, colours or menu.",
-        "description": "Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
+        "description": "Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon \"heart\". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). utility_menu_key (an existing menu) and plugin_id are optional; null or \"\" clears either. over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.\nUse when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.\nNot when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.\nFirst: get_site_part with kind \"header\", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.\nEffect: Changes the header. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_header\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.header_now`.\nExample: {\"button\":{\"label\":\"Give food\",\"page_id\":\"pg_01K\",\"icon\":\"heart\"},\"over_hero\":true,\"reason\":\"The owner asked for a Give food button with a heart, over the hero.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5051,6 +5085,30 @@
                     "minLength": 1,
                     "maxLength": 40
                   },
+                  "utility_menu_key": {
+                    "description": "The key of an existing menu of utility links. null or \"\" clears it. The single utility link is separate. Leave out to keep it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "plugin_id": {
+                    "description": "Header plugin id. null or \"\" clears it (the built-in header). Leave out to keep the current plugin.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "search": {
                     "description": "True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it.",
                     "type": "boolean"
@@ -5096,7 +5154,7 @@
       "post": {
         "operationId": "set_footer",
         "summary": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number.",
-        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
+        "description": "Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout (\"simple\" or \"columns\"), the appearance (\"light\" or \"dark\"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (a footer plugin; null or \"\" clears), the small print and the charity number. null or \"\" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.\nUse when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.\nNot when: A link in the footer links column: those are a menu (get_site_part kind \"footer\" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.\nFirst: get_site_part with kind \"footer\", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.\nEffect: Changes the footer. DRAFT, inside a change, until publish_change.\nWho: Draft tokens. Rule action: \"edit_footer\".\nReturns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.\nExample: {\"contact\":{\"phone\":\"+91 98290 00000\"},\"reason\":\"The owner gave the new helpline number for the footer.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -5321,6 +5379,50 @@
                       {
                         "type": "string",
                         "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "extra_menus": {
+                    "description": "Up to 4 extra link columns, each { key, title? }. null or [] clears them. Each key must be an existing menu. Leave out to keep the current list.",
+                    "anyOf": [
+                      {
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Key of an existing menu."
+                            },
+                            "title": {
+                              "description": "Optional column title, up to 60 characters.",
+                              "type": "string",
+                              "maxLength": 60
+                            }
+                          },
+                          "required": [
+                            "key"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "plugin_id": {
+                    "description": "Footer plugin id. null or \"\" clears it (the built-in footer). Leave out to keep the current plugin.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
                       },
                       {
                         "type": "null"

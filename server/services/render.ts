@@ -51,7 +51,7 @@ import {
 } from '../../shared/site-parts'
 import { BUNDLE_ID, EMBED_JS, HEADER_JS, HERO_JS, THEME_CSS, THERMOMETER_JS } from '../theme/default'
 import { migrateBrandDoc, validateBrandDoc, type BrandDoc } from '../../shared/brand'
-import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SEARCH_CHROME_CSS, SEARCH_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
+import { BANNER_ACCENT_CSS, BUTTON_ROW_CSS, CARD_LAYOUT_CSS, COLUMNS_CSS, CONTACT_CSS, CTA_LAYOUT_CSS, DEFAULT_THEME_TOKENS, DONATE_PREVIEW_CSS, FAQ_COLUMNS_CSS, FOOTER_COLUMNS_CSS, GALLERY_LAYOUT_CSS, HEART_CSS, HERO_CAROUSEL_CSS, HERO_COVER_CSS, HERO_LAYOUT_CSS, HERO_VIDEO_CSS, LOGO_CLOUD_CSS, OVER_HERO_CSS, PICKER_CSS, PRICING_CSS, PROSE_QUOTE_CSS, RHYTHM_CSS, SEARCH_CHROME_CSS, SEARCH_CSS, SK_PRIMITIVES_CSS, SPACE_CSS, STATS_LAYOUT_CSS, TEAM_CSS, TESTIMONIALS_CSS, TEXT_IMAGE_STYLE_CSS, THERMOMETER_CSS, NAV_CTA_CSS, TILE_CSS, TIMELINE_CSS, UTILITY_CSS, HERO_SIZE_CSS, HERO_SIZES as HERO_SIZE_KEYS, brandChromeCss, darkSectionCss, themeCssFromTokens } from '../../shared/theme-css'
 import { blocksOnPage, renderColumnsBlock } from './render-columns'
 import { themeLayerCss } from '../../shared/themes'
 import { embeds, media, mediaCrops, pages, redirects, siteParts, sites, versions, type ReleaseManifest } from '../db/schema'
@@ -2289,58 +2289,78 @@ function tileImage(image: ImageRef, label: string, site: SiteRenderContext, bag:
   })
 }
 
+function menuHref(target: LinkTarget | null | undefined, label: string, site: SiteRenderContext, bag: Collector): string | null {
+  if (!target) return null
+  return resolveLink(target, label, site, bag).href
+}
+
+function leafLink(href: string | null, label: string, cta?: string): VNode {
+  if (!href) return cta ? h('span', { class: cta }, label) : h('span', label)
+  return h('a', cta ? { class: cta, href } : { href }, label)
+}
+
+function groupTitle(label: string, href: string | null): VNode {
+  const kids = [label, navArrow()]
+  if (!href) return h('span', { class: 'nav-group-title' }, kids)
+  return h('a', { class: 'nav-group-title', href }, kids)
+}
+
+type MenuEntry = MenuDoc['items'][number]
+
 /** Fresh vnodes each call. A vnode cannot sit in both the desktop bar and the phone menu. */
 function menuItems(site: SiteRenderContext, bag: Collector): VNode[] {
   const key = site.header?.doc.menuKey ?? 'main'
   const menu = site.menus[key]
   if (!menu) return []
   const style = menuStyleOf(site)
-  return menu.doc.items.map((item) => {
-    const link = resolveLink(item.target, item.label, site, bag)
-    if (!item.children.length) return h('a', { href: link.href }, item.label)
-    const textLinks = item.children.map((child) => {
-      const c = resolveLink(child.target, child.label, site, bag)
-      return h('li', [h('a', { href: c.href }, child.label)])
-    })
-    const tiles = style === 'mega' ? item.children.filter((child) => child.featured).slice(0, 5) : []
-    const summary = h('summary', [item.label, navChevron()])
-    if (!tiles.length) {
-      if (style !== 'mega') return h('details', [summary, h('ul', textLinks)])
-      return h('details', [
-        summary,
-        h('div', { class: 'nav-drop' }, [
-          h('div', { class: 'nav-drop-in' }, [
-            h('a', { class: 'nav-group-title', href: link.href }, [item.label, navArrow()]),
-            h('ul', { class: 'nav-mega-panel nav-mega-links' }, textLinks),
-          ]),
-        ]),
-      ])
-    }
-    return h('details', [
-      summary,
-      h('div', { class: 'nav-drop' }, [
-        h('div', { class: 'nav-drop-in nav-drop-grid' }, [
-          h(
-            'ul',
-            { class: 'nav-mega-tiles' },
-            tiles.map((child, index) => {
-              const c = resolveLink(child.target, child.label, site, bag)
-              const img = child.image ? tileImage(child.image, child.label, site, bag) : null
-              const size = index < 2 ? 'tile-lg' : 'tile-sm'
-              const className = img ? `tile ${size}` : `tile ${size} tile-text`
-              return h('li', [
-                h('a', { class: className, href: c.href }, img ? [img, h('span', [child.label, navArrow()])] : [h('span', [child.label, navArrow()])]),
-              ])
-            }),
-          ),
-          h('div', { class: 'nav-drop-side' }, [
-            h('a', { class: 'nav-group-title', href: link.href }, [item.label, navArrow()]),
-            h('ul', { class: 'nav-mega-links' }, textLinks),
-          ]),
-        ]),
-      ]),
-    ])
+  return menu.doc.items.map((item) => renderMenuEntry(item, style, site, bag))
+}
+
+function renderMenuEntry(item: MenuEntry, style: HeaderDoc['style'], site: SiteRenderContext, bag: Collector): VNode {
+  const href = menuHref(item.target, item.label, site, bag)
+  const cta = item.highlight ? 'nav-cta' : undefined
+  if (!item.children.length) return leafLink(href, item.label, cta)
+  const kids = [item.label, navChevron()]
+  const summary = cta ? h('summary', { class: cta }, kids) : h('summary', kids)
+  const textLinks = item.children.map((child) => {
+    const childHref = resolveLink(child.target, child.label, site, bag).href
+    return h('li', [h('a', { href: childHref }, child.label)])
   })
+  const tiles = style === 'mega' ? item.children.filter((child) => child.featured).slice(0, 5) : []
+  if (!tiles.length) return plainDrop(style, summary, textLinks, item.label, href)
+  return megaDrop(summary, textLinks, tiles, item.label, href, site, bag)
+}
+
+function plainDrop(style: HeaderDoc['style'], summary: VNode, textLinks: VNode[], label: string, href: string | null): VNode {
+  if (style !== 'mega') return h('details', [summary, h('ul', textLinks)])
+  return h('details', [
+    summary,
+    h('div', { class: 'nav-drop' }, [
+      h('div', { class: 'nav-drop-in' }, [groupTitle(label, href), h('ul', { class: 'nav-mega-panel nav-mega-links' }, textLinks)]),
+    ]),
+  ])
+}
+
+function megaDrop(summary: VNode, textLinks: VNode[], tiles: MenuEntry['children'], label: string, href: string | null, site: SiteRenderContext, bag: Collector): VNode {
+  return h('details', [
+    summary,
+    h('div', { class: 'nav-drop' }, [
+      h('div', { class: 'nav-drop-in nav-drop-grid' }, [
+        h(
+          'ul',
+          { class: 'nav-mega-tiles' },
+          tiles.map((child, index) => {
+            const childHref = resolveLink(child.target, child.label, site, bag).href
+            const img = child.image ? tileImage(child.image, child.label, site, bag) : null
+            const size = index < 2 ? 'tile-lg' : 'tile-sm'
+            const className = img ? `tile ${size}` : `tile ${size} tile-text`
+            return h('li', [h('a', { class: className, href: childHref }, img ? [img, h('span', [child.label, navArrow()])] : [h('span', [child.label, navArrow()])])])
+          }),
+        ),
+        h('div', { class: 'nav-drop-side' }, [groupTitle(label, href), h('ul', { class: 'nav-mega-links' }, textLinks)]),
+      ]),
+    ]),
+  ])
 }
 
 function renderNav(site: SiteRenderContext, bag: Collector): VNode | null {
@@ -2434,12 +2454,16 @@ function reserveNav(site: SiteRenderContext, bag: Collector): VNode | null {
   const menu = site.menus[key]
   if (!menu) return null
   const style = menuStyleOf(site)
-  const items = menu.doc.items.map((item) => {
-    const link = resolveLink(item.target, item.label, site, bag)
-    return h('a', { href: link.href, tabindex: '-1' }, item.label)
-  })
+  const items = menu.doc.items.map((item) => reserveItem(item, site, bag))
   const utility = utilityLink(site, bag, undefined, '-1')
   return h('nav', { class: style === 'mega' ? 'nav nav-mega' : 'nav' }, utility ? [...items, utility] : items)
+}
+
+function reserveItem(item: MenuEntry, site: SiteRenderContext, bag: Collector): VNode {
+  const href = menuHref(item.target, item.label, site, bag)
+  if (!href) return item.highlight ? h('span', { class: 'nav-cta', tabindex: '-1' }, item.label) : h('span', { tabindex: '-1' }, item.label)
+  if (item.highlight) return h('a', { class: 'nav-cta', href, tabindex: '-1' }, item.label)
+  return h('a', { href, tabindex: '-1' }, item.label)
 }
 
 /** Inert copy of the closed bar. The phone panel is omitted. A span stands in for the Menu button, because that
@@ -2612,6 +2636,12 @@ function socialIcon(network: string): VNode {
   return h('svg', { class: 'ico-social', viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false' }, children)
 }
 
+function footerItemLink(item: MenuEntry, site: SiteRenderContext, bag: Collector, arrow: boolean): VNode {
+  if (!item.target) return h('span', item.label)
+  const href = resolveLink(item.target, item.label, site, bag).href
+  return h('a', { href }, arrow ? [item.label, arrowIcon()] : item.label)
+}
+
 function arrowIcon(): VNode {
   return h('svg', { class: 'ico-arrow', viewBox: '0 0 24 24', width: 14, height: 14, 'aria-hidden': 'true', focusable: 'false' }, [
     h('path', { d: 'M9 5l7 7-7 7', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
@@ -2649,7 +2679,7 @@ function renderFooterColumns(site: SiteRenderContext, bag: Collector, doc: Foote
             ? h(
                 'nav',
                 { class: 'ft-links', 'aria-label': doc.linksTitle ?? 'Footer' },
-                links.doc.items.map((item) => h('a', { href: resolveLink(item.target, item.label, site, bag).href }, [item.label, arrowIcon()])),
+                links.doc.items.map((item) => footerItemLink(item, site, bag, true)),
               )
             : null,
           doc.social.length
@@ -2674,7 +2704,7 @@ function renderFooterColumns(site: SiteRenderContext, bag: Collector, doc: Foote
             ? h(
                 'nav',
                 { 'aria-label': 'Legal' },
-                legal.doc.items.map((item) => h('a', { href: resolveLink(item.target, item.label, site, bag).href }, item.label)),
+                legal.doc.items.map((item) => footerItemLink(item, site, bag, false)),
               )
             : null,
         ]),
@@ -2711,10 +2741,7 @@ function renderFooter(site: SiteRenderContext, bag: Collector, footer: SiteRende
         ? h(
             'nav',
             { 'aria-label': 'Legal' },
-            legal.doc.items.map((item) => {
-              const link = resolveLink(item.target, item.label, site, bag)
-              return h('a', { href: link.href }, item.label)
-            }),
+            legal.doc.items.map((item) => footerItemLink(item, site, bag, false)),
           )
         : null,
       doc?.charityNumber ? h('p', `Charity number ${doc.charityNumber}`) : null,
@@ -2914,8 +2941,14 @@ export function shellOptionCss(site: SiteRenderContext): string {
   const banner = site.banner
   if (banner && banner.doc.enabled && banner.doc.message && banner.doc.tone === 'accent') extra += BANNER_ACCENT_CSS
   if (menuHasTiles(site)) extra += TILE_CSS
+  if (menuHasHighlight(site)) extra += NAV_CTA_CSS
   extra += brandChromeCss(site.brand?.tokens, { columns, overHero })
   return extra
+}
+
+function menuHasHighlight(site: SiteRenderContext): boolean {
+  const menu = site.menus[site.header?.doc.menuKey ?? 'main']
+  return !!menu?.doc.items.some((item) => item.highlight === true)
 }
 
 function menuHasTiles(site: SiteRenderContext): boolean {

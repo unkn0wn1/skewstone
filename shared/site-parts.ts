@@ -41,9 +41,24 @@ const menuChild = z
   .object({ id: blockIdSchema, label: label(40), target: linkTargetSchema, image: imageRef.optional(), featured: z.boolean().optional() })
   .strict()
 const menuItem = z
-  .object({ id: blockIdSchema, label: label(40), target: linkTargetSchema, children: z.array(menuChild).max(12).default([]) })
+  .object({
+    id: blockIdSchema,
+    label: label(40),
+    /** Absent or null only when this item has sub-items (a dropdown trigger or a column heading). */
+    target: linkTargetSchema.nullable().optional(),
+    /** Draw this top-level item as an accent link, beside the header button. */
+    highlight: z.boolean().optional(),
+    children: z.array(menuChild).max(12).default([]),
+  })
   .strict()
-  .refine((item) => item.children.filter((c) => c.featured).length <= 5, { message: 'Feature at most 5 tiles per menu item.', path: ['children'] })
+  .superRefine((item, ctx) => {
+    if (item.children.filter((c) => c.featured).length > 5) {
+      ctx.addIssue({ code: 'custom', message: 'Feature at most 5 tiles per menu item.', path: ['children'] })
+    }
+    if (item.children.length === 0 && item.target == null) {
+      ctx.addIssue({ code: 'custom', message: 'Add a link, or give this item sub-items.', path: ['target'] })
+    }
+  })
 
 const uniqueIds = (items: { id: string; children?: { id: string }[] }[]) => {
   const ids = items.flatMap((i) => [i.id, ...(i.children ?? []).map((c) => c.id)])
@@ -66,6 +81,10 @@ export const headerDocSchema = z
     cta: callToAction.nullable().default(null),
     /** A small link, for example "Report an ill or injured animal". A hamburger header draws it twice and CSS shows one. */
     utility: callToAction.nullable().default(null),
+    /** A second menu of short utility links. Null or omitted means there is none. The single `utility` link stays. */
+    utilityMenuKey: z.string().min(1).max(64).nullable().optional(),
+    /** Header chrome plugin. Null or omitted is the built-in header. */
+    pluginId: z.string().min(1).max(128).nullable().optional(),
     appearance: z.enum(['light', 'dark']).default('light'),
     /** Transparent over a hero at the top of the page, solid once scrolled. That page ships the see-through bar in HTML, so it holds without JavaScript. Any other page stays the solid bar. */
     overHero: z.boolean().default(false),
@@ -99,6 +118,10 @@ export const footerDocSchema = z
     /** A menu (by key) shown as arrow links in the third column. */
     linksTitle: z.string().trim().max(40).nullable().default(null),
     linksMenuKey: z.string().min(1).max(40).nullable().default(null),
+    /** More link columns, beside the links menu. At most four. Badges stay in the footer plugin, not here. */
+    extraMenus: z.array(z.object({ key: z.string().min(1).max(64), title: z.string().max(60).optional() }).strict()).max(4).optional(),
+    /** Footer chrome plugin. Null or omitted is the built-in footer. */
+    pluginId: z.string().min(1).max(128).nullable().optional(),
     legalText: z.string().trim().max(200).nullable().default(null),
   })
   .strict()
@@ -151,7 +174,7 @@ export function sitePartLinks(kind: SitePartKind, doc: SitePartDoc): { path: str
   const out: { path: string; label: string; target: LinkTarget }[] = []
   if (kind === 'menu') {
     ;(doc as z.infer<typeof menuDocSchema>).items.forEach((item, i) => {
-      out.push({ path: `items.${i}.target`, label: item.label, target: item.target })
+      if (item.target) out.push({ path: `items.${i}.target`, label: item.label, target: item.target })
       item.children.forEach((c, j) => out.push({ path: `items.${i}.children.${j}.target`, label: c.label, target: c.target }))
     })
   } else if (kind === 'header' || kind === 'banner') {
@@ -173,14 +196,28 @@ function menuTile(child: { image?: unknown; featured?: boolean }): string {
  * A banner’s tone is look; its message, link and on/off are not.
  * A footer’s layout, light or dark, and which menus it shows are look; its words and contact details are not.
  */
+function footerLookChanged(left: FooterDoc, right: FooterDoc): boolean {
+  return JSON.stringify({
+    appearance: left.appearance,
+    layout: left.layout,
+    legalMenuKey: left.legalMenuKey,
+    linksMenuKey: left.linksMenuKey,
+    pluginId: left.pluginId ?? null,
+    extraMenus: left.extraMenus ?? [],
+  }) !== JSON.stringify({
+    appearance: right.appearance,
+    layout: right.layout,
+    legalMenuKey: right.legalMenuKey,
+    linksMenuKey: right.linksMenuKey,
+    pluginId: right.pluginId ?? null,
+    extraMenus: right.extraMenus ?? [],
+  })
+}
+
 export function sitePartWriteNeedsDesign(kind: SitePartKind, before: SitePartDoc, after: SitePartDoc): boolean {
   if (kind === 'header') return !sameDraft(before, after)
   if (kind === 'banner') return (before as BannerDoc).tone !== (after as BannerDoc).tone
-  if (kind === 'footer') {
-    const left = before as FooterDoc
-    const right = after as FooterDoc
-    return left.appearance !== right.appearance || left.layout !== right.layout || left.legalMenuKey !== right.legalMenuKey || left.linksMenuKey !== right.linksMenuKey
-  }
+  if (kind === 'footer') return footerLookChanged(before as FooterDoc, after as FooterDoc)
   const previous = new Map<string, string>()
   for (const item of (before as MenuDoc).items) for (const child of item.children) previous.set(child.id, menuTile(child))
   for (const item of (after as MenuDoc).items) {

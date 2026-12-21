@@ -21,6 +21,15 @@ export function otherActorDraftOp(db: Db, siteId: string, id: string, baseRevisi
     .get()
 }
 
+export function listMenuKeys(db: Db, siteId: string): string[] {
+  return db
+    .select({ key: siteParts.key })
+    .from(siteParts)
+    .where(and(eq(siteParts.siteId, siteId), eq(siteParts.kind, 'menu')))
+    .all()
+    .map((row) => row.key)
+}
+
 export function pagesForLinks(db: Db, siteId: string, ids: string[]) {
   if (!ids.length) return []
   return db

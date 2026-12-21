@@ -237,6 +237,35 @@ describe('set_footer', () => {
     expect(clearedLegal.result.footer_now.linksMenuKey).toBeNull()
   })
 
+  it('sets extra columns and a plugin id, refuses a missing menu, and undo puts the footer back', async () => {
+    const w = await withFooter()
+    const set = call(w, 'set_footer', {
+      extra_menus: [{ key: 'main', title: 'Visit' }, { key: 'main' }],
+      plugin_id: 'footer-columns',
+      reason: REASON,
+    })
+    expect(set.result.changed).toEqual(['extraMenus', 'pluginId'])
+    expect(set.result.footer_now.extraMenus).toEqual([{ key: 'main', title: 'Visit' }, { key: 'main' }])
+    expect(set.result.footer_now.pluginId).toBe('footer-columns')
+    expect(await code(() => call(w, 'set_footer', { extra_menus: [{ key: 'missing' }], reason: REASON }))).toBe('validation_failed')
+    expect(call(w, 'get_site_part', { kind: 'footer' }).document.pluginId).toBe('footer-columns')
+    const cleared = call(w, 'set_footer', { extra_menus: [], plugin_id: null, change_id: set.change.id, reason: REASON })
+    expect(cleared.result.footer_now.extraMenus).toBeUndefined()
+    expect(cleared.result.footer_now.pluginId).toBeNull()
+    const again = call(w, 'set_footer', { extra_menus: [{ key: 'main', title: 'Visit' }], plugin_id: 'footer-columns', change_id: set.change.id, reason: REASON })
+    expect(again.result.footer_now.extraMenus).toEqual([{ key: 'main', title: 'Visit' }])
+    call(w, 'publish_change', { change_id: set.change.id })
+    await drain(w)
+    expect(call(w, 'get_site_part', { kind: 'footer' }).document).toMatchObject({ extraMenus: [{ key: 'main', title: 'Visit' }], pluginId: 'footer-columns' })
+    const undone = await call(w, 'undo_change', { change_id: set.change.id, reason: REASON })
+    expect(undone.result.undo_goes_live).toBe(true)
+    await drain(w)
+    const back = call(w, 'get_site_part', { kind: 'footer' }).document
+    expect(back.extraMenus).toBeUndefined()
+    expect(back.pluginId).toBeUndefined()
+    expect(back.contact.email).toBe('old@example.org')
+  })
+
   it('obeys a deny rule for edit_footer', async () => {
     const w = await withFooter([{ label: 'Leave the footer', actions: ['edit_footer'], result: 'deny' }])
     expect(await code(() => call(w, 'set_footer', { charity_number: '12345', reason: REASON }))).toBe('rule_denied')
@@ -361,5 +390,30 @@ describe('set_header', () => {
     expect(await code(() => call(w, 'set_header', { over_hero: true, reason: REASON }))).toBe('rule_denied')
     expect(call(w, 'get_site_part', { kind: 'header' }).document.overHero).toBe(false)
     expect(call(w, 'list_changes', {}).changes).toHaveLength(0)
+  })
+
+  it('sets a utility menu and a plugin id, refuses a missing menu, and undo restores the header', async () => {
+    const w = await withHeader()
+    const set = call(w, 'set_header', { utility_menu_key: 'main', plugin_id: 'header-bar', reason: REASON })
+    expect(set.result.changed).toEqual(['utilityMenuKey', 'pluginId'])
+    expect(set.result.header_now).toMatchObject({ utilityMenuKey: 'main', pluginId: 'header-bar', utility: HEADER.utility, cta: HEADER.cta })
+    expect(await code(() => call(w, 'set_header', { utility_menu_key: 'missing', reason: REASON }))).toBe('validation_failed')
+    const kept = call(w, 'set_header', { over_hero: true, change_id: set.change.id, reason: REASON })
+    expect(kept.result.header_now).toMatchObject({ utilityMenuKey: 'main', pluginId: 'header-bar', overHero: true })
+    const cleared = call(w, 'set_header', { utility_menu_key: null, plugin_id: '', change_id: set.change.id, reason: REASON })
+    expect(cleared.result.header_now.utilityMenuKey).toBeNull()
+    expect(cleared.result.header_now.pluginId).toBeNull()
+    expect(cleared.result.header_now.utility).toEqual(HEADER.utility)
+    call(w, 'set_header', { utility_menu_key: 'main', plugin_id: 'header-bar', over_hero: false, change_id: set.change.id, reason: REASON })
+    call(w, 'publish_change', { change_id: set.change.id })
+    await drain(w)
+    expect(call(w, 'get_site_part', { kind: 'header' }).document).toMatchObject({ utilityMenuKey: 'main', pluginId: 'header-bar', overHero: false })
+    await call(w, 'undo_change', { change_id: set.change.id, reason: REASON })
+    await drain(w)
+    const back = call(w, 'get_site_part', { kind: 'header' }).document
+    expect(back.utilityMenuKey).toBeUndefined()
+    expect(back.pluginId).toBeUndefined()
+    expect(back.overHero).toBe(false)
+    expect(back.cta).toEqual(HEADER.cta)
   })
 })

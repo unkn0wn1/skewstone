@@ -1288,7 +1288,9 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/add-item`.
 | `label` | string (max 40 chars) | yes | The words on the new item (1 to 40 characters). |
 | `url` | string (max 2048 chars) | no | Where the item links: https://..., /path on this site, mailto: or tel:. Give this or `page_id`. |
 | `page_id` | string (max 80 chars) | no | A page on this site to link to (follows the page if its address changes). Give this or `url`. |
-| `parent_item_id` | string (max 40 chars) | no | Put it inside this item as a sub-item (the parent's id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items. |
+| `highlight` | boolean | no | True draws a top-level item as an accent link. Ignored on a sub-item. Leave out for a normal link. |
+| `children` | array | no | Sub-items created with this top-level item. Each needs url or page_id. A top-level item can omit its own link only when this list is not empty. |
+| `parent_item_id` | string (max 40 chars) | no | Put it inside this item as a sub-item (the parent's id). Leave out for the top level. A menu has at most 12 top-level items and each item at most 12 sub-items. A sub-item cannot have children. |
 | `position` | integer (0..12) | no | Position among its siblings, starting at 0. Default: the end. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -1296,13 +1298,13 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/add-item`.
 ### Description sent to the AI
 
 ```text
-Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site.
+Add an item to a menu. Adds a top-level item or a sub-item that links to an address or a page on this site. highlight true draws a top-level item as an accent. Omit url and page_id only when children are sent, for a dropdown with no link. A sub-item still needs a link.
 Use when: A new page needs a menu entry.
 Not when: The menu already has it (get_site_part first).
 First: The page exists (list_pages) or you have the exact address.
 Effect: Adds the item. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_menu".
-Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now`.
+Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.menu_now` (highlight true when set; target null when the item is a dropdown with no link).
 Example: {"label":"Volunteers","url":"/volunteers","reason":"The owner asked for a menu entry for the new page."}
 ```
 
@@ -1414,6 +1416,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 | `style` | one of "simple", "centred", "mega", "hamburger" | no | The header layout: "simple" (Logo and links in a row, with dropdowns for sub-items.) "centred" (Logo above the menu, centred.) "mega" (Wide dropdown panels for sub-items, still from the same menu tree.) "hamburger" (A Menu button on every screen, including computers.) Leave out to keep it. |
 | `appearance` | one of "light", "dark" | no | "light" is the bar on the page background. "dark" is the bar on the brand's dark ink colour with light text. Leave out to keep it. |
 | `menu_key` | string (max 40 chars) | no | The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it. |
+| `utility_menu_key` | any | no | The key of an existing menu of utility links. null or "" clears it. The single utility link is separate. Leave out to keep it. |
+| `plugin_id` | any | no | Header plugin id. null or "" clears it (the built-in header). Leave out to keep the current plugin. |
 | `search` | boolean | no | True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -1421,7 +1425,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 ### Description sent to the AI
 
 ```text
-Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
+Change the header button, the small link, style, colours or menu. Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). utility_menu_key (an existing menu) and plugin_id are optional; null or "" clears either. over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.
 Use when: The person asked for a Donate or Give button in the header, or to change or remove it. The person asked for a small link above the header, or to remove it. The header should sit see-through over the hero, or go back to solid. The person asked for a different header layout, a dark or light header, or a different menu in it.
 Not when: Menu items: use the menu tools. The logo or brand colours: use edit_brand. A heart on the small utility link: that link has no icon.
 First: get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now. The site must already have a header. Agents cannot create the header part itself. Words and addresses must come from the person. Do not invent them.
@@ -1450,6 +1454,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 | `contact_title` | any | no | Heading over the contact column. null or "" removes it. |
 | `links_menu_key` | any | no | The key of an existing menu shown as the links column. null or "" removes it. Use get_site_part with kind "menu" for the keys. |
 | `legal_menu_key` | any | no | The key of an existing menu shown as the legal links (privacy, terms). null or "" removes it. Same rules as links_menu_key. |
+| `extra_menus` | any | no | Up to 4 extra link columns, each { key, title? }. null or [] clears them. Each key must be an existing menu. Leave out to keep the current list. |
+| `plugin_id` | any | no | Footer plugin id. null or "" clears it (the built-in footer). Leave out to keep the current plugin. |
 | `links_title` | any | no | Heading over the links column. null or "" removes it. |
 | `legal_text` | any | no | The small print line, for example "© 2026 Example Charity". null or "" removes it. |
 | `charity_number` | any | no | The registered charity number, exactly as the person gave it. null or "" removes it. |
@@ -1459,7 +1465,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 ### Description sent to the AI
 
 ```text
-Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
+Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (a footer plugin; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
 Use when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.
 Not when: A link in the footer links column: those are a menu (get_site_part kind "footer" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.
 First: get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.

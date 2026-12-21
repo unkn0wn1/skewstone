@@ -149,4 +149,34 @@ describe('adding site parts and previewing them over HTTP', () => {
     expect(res.body.menuUse).toBe('unused')
     expect(res.body.html).toContain('https://example.org/give')
   })
+
+  it('saves a dropdown-only parent and a highlighted item, and the preview has no empty href', async () => {
+    const parts = (await editor.get('/site-parts')).body.items as { id: string; kind: string; key: string }[]
+    const menu = parts.find((p) => p.kind === 'menu' && p.key === 'main')!
+    const current = (await editor.get(`/site-parts/${menu.id}`)).body
+    const doc = {
+      schemaVersion: 1,
+      items: [
+        { id: 'b_about001', label: 'About us', target: null, children: [{ id: 'b_team0001', label: 'Team', target: { type: 'url', url: '/team' } }] },
+        { id: 'b_give0001', label: 'Give', target: { type: 'url', url: '/give' }, highlight: true, children: [] },
+      ],
+    }
+    const saved = await editor.post(`/site-parts/${menu.id}/ops`, { base_revision: current.revision, ops: [{ op: 'replace', doc }], reason: 'Saved menu "Main menu" in the site-part editor' })
+    expect(saved.status).toBe(200)
+    expect(saved.body.doc.items[0].target).toBeNull()
+    expect(saved.body.doc.items[1].highlight).toBe(true)
+    const leaf = await editor.post(`/site-parts/${menu.id}/ops`, {
+      base_revision: saved.body.revision,
+      ops: [{ op: 'replace', doc: { schemaVersion: 1, items: [{ id: 'b_home0001', label: 'Home', target: null, children: [] }] } }],
+      reason: 'Saved menu "Main menu" in the site-part editor',
+    })
+    expect(leaf.status).toBe(400)
+    expect(leaf.body.error.message).toMatch(/Add a link, or give this item sub-items/)
+    const preview = await editor.post('/preview/site-part', { parts: [{ partId: menu.id, doc }] })
+    expect(preview.status).toBe(200)
+    expect(preview.body.html).not.toContain('href="undefined"')
+    expect(preview.body.html).not.toContain('href=""')
+    expect(preview.body.html).toContain('About us')
+    expect(preview.body.html).toContain('class="nav-cta"')
+  })
 })

@@ -991,12 +991,12 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.addMenuItem(ctx, agent, input),
     doc: {
       summary: 'Add an item to a menu.',
-      what: 'Adds a top-level item or a sub-item that links to an address or a page on this site.',
+      what: 'Adds a top-level item or a sub-item that links to an address or a page on this site. highlight true draws a top-level item as an accent. Omit url and page_id only when children are sent, for a dropdown with no link. A sub-item still needs a link.',
       useWhen: ['A new page needs a menu entry.'],
       dontUseWhen: ['The menu already has it (get_site_part first).'],
       before: ['The page exists (list_pages) or you have the exact address.'],
       effect: DRAFT_EFFECT('Adds the item.'),
-      returns: `${CHANGE_RETURNS} \`result.menu_now\`.`,
+      returns: `${CHANGE_RETURNS} \`result.menu_now\` (highlight true when set; target null when the item is a dropdown with no link).`,
       example: { input: { label: 'Volunteers', url: '/volunteers', reason: 'The owner asked for a menu entry for the new page.' }, note: 'Add a top-level item.' },
     },
   }),
@@ -1068,7 +1068,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.setHeader(ctx, agent, input),
     doc: {
       summary: 'Change the header button, the small link, style, colours or menu.',
-      what: 'Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.',
+      what: 'Changes the site-wide header, with the same rights as its owner in the builder. Only the fields you give change. button creates, replaces or (null) removes the header button: a label plus url or page_id (not both), optionally icon "heart". icon alone changes only the heart on the button that is there. utility is the small link above the bar (no icon). utility_menu_key (an existing menu) and plugin_id are optional; null or "" clears either. over_hero true makes the header see-through over a hero. search true shows a search box once visitor search is on and a published page has a Search section. style is the layout (simple, centred, mega, hamburger), appearance is light or dark, and menu_key picks an existing menu. The logo and brand colours are edit_brand.',
       useWhen: ['The person asked for a Donate or Give button in the header, or to change or remove it.', 'The person asked for a small link above the header, or to remove it.', 'The header should sit see-through over the hero, or go back to solid.', 'The person asked for a different header layout, a dark or light header, or a different menu in it.'],
       dontUseWhen: ['Menu items: use the menu tools.', 'The logo or brand colours: use edit_brand.', 'A heart on the small utility link: that link has no icon.'],
       before: ['get_site_part with kind "header", so you see the button, the small link, the style and the menu as they are now.', 'The site must already have a header. Agents cannot create the header part itself.', 'Words and addresses must come from the person. Do not invent them.'],
@@ -1088,7 +1088,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => G.setFooter(ctx, agent, input),
     doc: {
       summary: 'Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number.',
-      what: 'Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.',
+      what: 'Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (a footer plugin; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.',
       useWhen: ['The contact email, phone or address changed.', 'A social profile was added, moved or closed.', 'The about text, tagline, small print or charity number needs new words.', 'The footer links or legal links should show a menu that already exists.', 'The person wants a dark or light footer.'],
       dontUseWhen: ['A link in the footer links column: those are a menu (get_site_part kind "footer" shows linksMenuKey; use the menu tools).', 'The logo or brand colours: use edit_brand.'],
       before: ['get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole).', 'Contact details and charity numbers must come from the person, word for word. Never guess them.'],
