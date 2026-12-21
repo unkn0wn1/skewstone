@@ -23,6 +23,7 @@ import { applyPluginRegistry } from './load'
 import { allowPluginBlocksOnPageTypes, type PageTypesAllowed } from './page-types'
 import { officialKeys } from './official-keys'
 import { testRenderPlugin } from './render-check'
+import { getPluginChromeRuntime } from './runtime'
 
 export type PluginTrust = 'official' | 'self'
 
@@ -289,8 +290,13 @@ export async function installPluginArchive(
     })
   })
   const registry = await applyPluginRegistry(ctx)
-  const storedType = `${manifest.id}/${manifest.blocks[0]?.type ?? ''}`
-  if (status === 'enabled' && !registry.has(storedType)) reject([{ path: '(plugin)', message: 'This plugin could not be loaded.' }])
+  if (status === 'enabled' && manifest.blocks.length) {
+    const storedType = `${manifest.id}/${manifest.blocks[0]!.type}`
+    if (!registry.has(storedType)) reject([{ path: '(plugin)', message: 'This plugin could not be loaded.' }])
+  }
+  if (status === 'enabled' && manifest.chrome && !getPluginChromeRuntime(manifest.id, ctx.siteId)) {
+    reject([{ path: '(plugin)', message: 'This plugin could not be loaded.' }])
+  }
   if (status === 'pending_owner') {
     return { status: 'needs_owner', id: rowId, pluginId: manifest.id, version: manifest.version, trust: verdict.trust, origins, permissions: manifest.permissions }
   }

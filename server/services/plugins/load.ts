@@ -12,7 +12,7 @@ import type { ServiceCtx } from '../context'
 import { setBlockRegistry, tryDefaultRuntime } from '../../utils/state'
 import { siteIdOfFile, type SiteRuntime } from '../site-runtime'
 import { testRenderPlugin } from './render-check'
-import { clearPluginRuntimes, refreshDefaultPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime } from './runtime'
+import { clearPluginRuntimes, refreshDefaultPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime, type PluginChromeRuntime } from './runtime'
 import { currentSandbox, type Sandbox } from '../demo-sandbox'
 
 const FILE_MISMATCH = 'The stored files do not match this plugin.'
@@ -41,7 +41,7 @@ function bytesOf(value: Buffer | Uint8Array): Buffer {
   return Buffer.isBuffer(value) ? value : Buffer.from(value)
 }
 
-type LoadedPlugin = { ok: true; defs: BlockDefinition[]; blocks: PluginBlockRuntime[] } | { ok: false; message: string }
+type LoadedPlugin = { ok: true; defs: BlockDefinition[]; blocks: PluginBlockRuntime[]; chrome: PluginChromeRuntime | null } | { ok: false; message: string }
 type PluginRow = typeof plugins.$inferSelect
 
 function readPlugin(db: Db, row: PluginRow): { ok: false; message: string } | { ok: true; manifest: PluginManifest; files: { path: string; bytes: Buffer }[] } {
@@ -68,8 +68,8 @@ function readPlugin(db: Db, row: PluginRow): { ok: false; message: string } | { 
   return { ok: true, manifest: parsed.value.manifest, files }
 }
 
-function blocksOf(row: PluginRow, manifest: Parameters<typeof blockDefinitions>[0], blocks: PluginBlockRuntime[]): LoadedPlugin {
-  return { ok: true, defs: blockDefinitions(manifest, row.trust), blocks }
+function blocksOf(row: PluginRow, manifest: Parameters<typeof blockDefinitions>[0], blocks: PluginBlockRuntime[], chrome: PluginChromeRuntime | null): LoadedPlugin {
+  return { ok: true, defs: blockDefinitions(manifest, row.trust), blocks, chrome }
 }
 
 async function loadOne(db: Db, row: PluginRow): Promise<LoadedPlugin> {
@@ -78,7 +78,7 @@ async function loadOne(db: Db, row: PluginRow): Promise<LoadedPlugin> {
     if (!read.ok) return read
     const rendered = await testRenderPlugin({ manifest: read.manifest, files: read.files })
     if (!rendered.ok) return { ok: false, message: rendered.message }
-    return blocksOf(row, read.manifest, rendered.blocks)
+    return blocksOf(row, read.manifest, rendered.blocks, rendered.chrome ?? null)
   } catch {
     return { ok: false, message: LOAD_FAILED }
   }
@@ -95,9 +95,10 @@ function disableRow(db: Db, row: PluginRow, message: string, now: Date): void {
   console.error(JSON.stringify({ level: 'error', msg: 'plugin disabled on boot', pluginId: String(row.pluginId).slice(0, 64) }))
 }
 
-function gather(db: Db, rows: PluginRow[], loaded: LoadedPlugin[], now: Date): { registry: BlockRegistry; runtimes: PluginBlockRuntime[] } {
+function gather(db: Db, rows: PluginRow[], loaded: LoadedPlugin[], now: Date): { registry: BlockRegistry; runtimes: PluginBlockRuntime[]; chrome: PluginChromeRuntime[] } {
   const defs: BlockDefinition[] = []
   const runtimes: PluginBlockRuntime[] = []
+  const chrome: PluginChromeRuntime[] = []
   const seen = new Set<string>()
   rows.forEach((row, index) => {
     const one = loaded[index]
@@ -119,12 +120,17 @@ function gather(db: Db, rows: PluginRow[], loaded: LoadedPlugin[], now: Date): {
       block.siteCss = saved?.css ?? ''
       runtimes.push(block)
     }
+    if (one.chrome) {
+      one.chrome.settings = { ...one.chrome.settings, ...savedDoc }
+      one.chrome.siteCss = saved?.css ?? ''
+      chrome.push(one.chrome)
+    }
   })
-  return { registry: createDefaultRegistry(defs), runtimes }
+  return { registry: createDefaultRegistry(defs), runtimes, chrome }
 }
 
 /** Re-check enabled rows, disable the ones that fail, and return the registry and block runtimes of the rest. */
-export async function loadEnabledPlugins(db: Db, siteId: string, now: Date): Promise<{ registry: BlockRegistry; runtimes: PluginBlockRuntime[] }> {
+export async function loadEnabledPlugins(db: Db, siteId: string, now: Date): Promise<{ registry: BlockRegistry; runtimes: PluginBlockRuntime[]; chrome: PluginChromeRuntime[] }> {
   const rows = enabledRows(db, siteId)
   const loaded: LoadedPlugin[] = []
   for (const row of rows) loaded.push(await loadOne(db, row))
@@ -142,7 +148,7 @@ export function ensureSitePlugins(rt: SiteRuntime, now = new Date()): Promise<vo
   const token = rt.pluginToken
   const job = loadEnabledPlugins(rt.handle.db, rt.siteId, now).then((loaded) => {
     if (rt.pluginToken !== token) return
-    replacePluginRuntimes(loaded.runtimes, rt.siteId)
+    replacePluginRuntimes(loaded.runtimes, rt.siteId, loaded.chrome)
     rt.registry = loaded.registry
   })
   rt.pluginsReady = job
@@ -155,16 +161,20 @@ export function ensureSitePlugins(rt: SiteRuntime, now = new Date()): Promise<vo
 
 /** Re-check enabled rows and make them this site's registry and runtimes. */
 export async function syncEnabledPlugins(db: Db, siteId: string, now: Date): Promise<BlockRegistry> {
-  const { registry, runtimes } = await loadEnabledPlugins(db, siteId, now)
-  replacePluginRuntimes(runtimes, siteId)
+  const { registry, runtimes, chrome } = await loadEnabledPlugins(db, siteId, now)
+  replacePluginRuntimes(runtimes, siteId, chrome)
   return registry
 }
 
 /** Load a demo sandbox's plugins from its own database into the sandbox. Cached until the plugins change. */
 export async function ensureSandboxPlugins(sandbox: Sandbox, now: Date = new Date()): Promise<BlockRegistry> {
   if (sandbox.plugins) return sandbox.plugins.registry
-  const { registry, runtimes } = await loadEnabledPlugins(sandbox.handle.db, sandbox.siteId, now)
-  sandbox.plugins = { registry, runtimes: new Map(runtimes.map((block) => [block.storedType, block])) }
+  const { registry, runtimes, chrome } = await loadEnabledPlugins(sandbox.handle.db, sandbox.siteId, now)
+  sandbox.plugins = {
+    registry,
+    runtimes: new Map(runtimes.map((block) => [block.storedType, block])),
+    chrome: new Map(chrome.map((item) => [item.pluginId, item])),
+  }
   return registry
 }
 

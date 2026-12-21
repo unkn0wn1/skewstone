@@ -20,7 +20,7 @@ import {
 import { basename, dirname, join, relative, sep } from 'node:path'
 import type { BlockRegistry } from '../../shared/blocks/registry'
 import type { DbHandle } from '../db/client'
-import type { PluginBlockRuntime } from './plugins/runtime'
+import type { PluginBlockRuntime, PluginChromeRuntime } from './plugins/runtime'
 import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
 import { loadMigrationsFromDir } from '../db/migrations-fs'
@@ -56,6 +56,7 @@ export interface SandboxMeta {
 export interface SandboxPlugins {
   registry: BlockRegistry
   runtimes: Map<string, PluginBlockRuntime>
+  chrome: Map<string, PluginChromeRuntime>
 }
 
 export interface Sandbox {

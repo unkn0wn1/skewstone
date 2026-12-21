@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { parseManifest } from '../../shared/plugins/manifest'
+import { coreRangeFor } from '../../shared/plugins/semver'
 import { fixtureCoreRange } from '../plugin-core-range'
 
-const files = new Map<string, Buffer>([['note.html', Buffer.from('<section>Hello</section>')]])
+const chromeRange = coreRangeFor('0.4.0')
+
+const files = new Map<string, Buffer>([
+  ['note.html', Buffer.from('<section>Hello</section>')],
+  ['chrome.html', Buffer.from('<header><a href="/">Home</a></header>')],
+])
 
 function manifest(over: Record<string, unknown> = {}) {
   return {
@@ -32,11 +38,15 @@ function issuesOf(raw: unknown) {
 }
 
 describe('plugin slot', () => {
-  it('refuses a plugin that tries to replace the header', () => {
-    const issues = issuesOf(manifest({ slot: 'header' }))
-    expect(issues.some((issue) => issue.path === 'slot' && issue.message.includes('section'))).toBe(true)
-    expect(JSON.stringify(issues).includes('header')).toBe(false)
-    expect(issuesOf(manifest({ slot: 'footer' })).some((issue) => issue.message.includes('section'))).toBe(true)
+  it('rejects an unknown slot without repeating the value', () => {
+    const issues = issuesOf(manifest({ slot: 'sidebar' }))
+    expect(issues.some((issue) => issue.path === 'slot')).toBe(true)
+    expect(JSON.stringify(issues).includes('sidebar')).toBe(false)
+  })
+
+  it('rejects a section plugin that claims the header or the footer', () => {
+    expect(issuesOf(manifest({ slot: 'header' })).length).toBeGreaterThan(0)
+    expect(issuesOf(manifest({ slot: 'footer' })).length).toBeGreaterThan(0)
   })
 
   it('accepts a missing slot and slot section', () => {
@@ -49,5 +59,25 @@ describe('plugin slot', () => {
     expect(section.ok).toBe(true)
     if (!section.ok) return
     expect(section.value.manifest.slot).toBe('section')
+  })
+
+  it('accepts a header or footer when it declares chrome and not blocks', () => {
+    for (const slot of ['header', 'footer'] as const) {
+      const parsed = parseManifest({
+        id: 'harbour-bar',
+        name: 'Harbour bar',
+        version: '1.0.0',
+        sitebuilder: chromeRange,
+        permissions: ['chrome'],
+        csp: { img: [], frame: [], script: [], connect: [], font: [] },
+        slot,
+        chrome: { template: 'chrome.html', ...(slot === 'header' ? { overHero: true } : {}) },
+      }, files)
+      expect(parsed.ok).toBe(true)
+      if (!parsed.ok) return
+      expect(parsed.value.manifest.slot).toBe(slot)
+      expect(parsed.value.manifest.blocks).toEqual([])
+      expect(parsed.value.manifest.chrome?.template).toBe('chrome.html')
+    }
   })
 })

@@ -20,7 +20,7 @@ import { adminConfirmsPluginOrigins, installPluginArchive, type InstallResult } 
 import { allowPluginBlocksOnPageTypes } from './page-types'
 import { officialKeys } from './official-keys'
 import { applyPluginRegistry } from './load'
-import { getPluginRuntime } from './runtime'
+import { getPluginChromeRuntime, getPluginRuntime } from './runtime'
 
 const CONFIRM_PHRASE = 'remove plugin data'
 
@@ -409,6 +409,22 @@ export async function savePluginCss(ctx: ServiceCtx, actor: ActingAs, id: string
   const row = requirePlugin(ctx, id)
   const manifest = asManifest(row)
   const text = typeof css === 'string' ? css.trim() : ''
+  if (text && (manifest.slot === 'header' || manifest.slot === 'footer')) {
+    try {
+      const emitted = sanitizeCss(text, { scope: 'chrome', chromePluginId: manifest.id, mode: 'emit' })
+      const own = getPluginChromeRuntime(manifest.id, ctx.siteId)?.css ?? ''
+      const ownBytes = own ? Buffer.byteLength(sanitizeCss(own, { scope: 'chrome', chromePluginId: manifest.id, mode: 'emit' }), 'utf8') : 0
+      if (ownBytes + Buffer.byteLength(emitted, 'utf8') > PLUGIN_CSS_PAGE_MAX_BYTES) {
+        throw new CssRejected(1, 1, `This plugin's CSS and the package's own are over the ${PLUGIN_CSS_PAGE_MAX_BYTES.toLocaleString('en-GB')} byte limit.`)
+      }
+    } catch (error) {
+      if (error instanceof CssRejected) {
+        const message = cssIssueMessage(error)
+        throw new AppError('validation_failed', message, [{ path: 'css', message }])
+      }
+      throw error
+    }
+  }
   if (text) {
     for (const block of manifest.blocks) {
       const storedType = `${row.pluginId}/${block.type}`

@@ -3,8 +3,9 @@
 // test render on top (server/services/plugins/render-check.ts).
 import { CssRejected, cssIssueMessage, sanitizeCss } from '../css/sanitize'
 import type { FieldIssue } from '../issues'
+import { compileChromeTemplate } from './chrome-template'
 import { parseManifest, type PluginManifest } from './manifest'
-import { compileObjectSchema } from './schema-subset'
+import { compileObjectSchema, type CompiledField } from './schema-subset'
 import { compileTemplate, TemplateRejected, type TemplateSetting } from './template'
 
 export type PluginCheck = { ok: true; manifest: PluginManifest } | { ok: false; issues: FieldIssue[] }
@@ -28,12 +29,44 @@ export function settingInfo(manifest: PluginManifest): { values: Record<string, 
   return { values, kinds }
 }
 
+function chromeSettings(manifest: PluginManifest): CompiledField[] {
+  if (!manifest.settings) return []
+  return compileObjectSchema(manifest.settings, { path: 'settings', mode: 'settings' }).fields
+}
+
 function utf8(bytes: Buffer | undefined): string | null {
   if (!bytes) return null
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
     return null
+  }
+}
+
+function checkChromeFiles(manifest: PluginManifest, files: Map<string, Buffer>, issues: FieldIssue[]) {
+  if (!manifest.chrome || (manifest.slot !== 'header' && manifest.slot !== 'footer')) return
+  const chrome = manifest.chrome
+  const source = utf8(files.get(chrome.template))
+  if (source === null) {
+    issues.push({ path: chrome.template, message: 'This template is missing or not UTF-8.' })
+  } else {
+    try {
+      compileChromeTemplate(source, { slot: manifest.slot, settings: chromeSettings(manifest) })
+    } catch (error) {
+      if (error instanceof TemplateRejected) issues.push({ path: chrome.template, message: `Line ${error.line}, column ${error.column}: ${error.message}` })
+      else throw error
+    }
+  }
+  if (!chrome.css) return
+  const css = utf8(files.get(chrome.css))
+  if (css === null) issues.push({ path: chrome.css, message: 'This CSS file is missing or not UTF-8.' })
+  else {
+    try {
+      sanitizeCss(css, { scope: 'chrome', chromePluginId: manifest.id, mode: 'check' })
+    } catch (error) {
+      if (error instanceof CssRejected) issues.push({ path: chrome.css, message: cssIssueMessage(error) })
+      else throw error
+    }
   }
 }
 
@@ -80,5 +113,6 @@ export function checkPluginFiles(input: ReadonlyMap<string, Buffer | string> | R
       else throw error
     }
   }
+  checkChromeFiles(manifest, files, issues)
   return issues.length ? { ok: false, issues } : { ok: true, manifest }
 }
