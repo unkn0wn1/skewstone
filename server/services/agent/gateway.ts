@@ -205,7 +205,7 @@ function nextSteps(row: ChangeRow, ev: ChangeEvaluation | null): string[] {
   if (row.status === 'open') {
     if (!ev || !ev.targets.length) return ['This change has no edits yet. Make an edit with one of the edit tools, passing change_id so it lands here.']
     if (ev.blocking.length) return [`Fix these problems first: ${ev.blocking.slice(0, 3).map((b) => b.message).join(' | ')}. Then call preview_change again.`, `Or call discard_change with change_id "${id}" to throw it away.`]
-    if (ev.targets.every((t) => t.unchanged)) return [`Nothing differs from what is live. Call discard_change with change_id "${id}" to close it.`]
+    if (ev.targets.every((t) => t.unchanged)) return [`Nothing differs from what is live: the edits are already live. Call discard_change with change_id "${id}" to close it. The live site stays as it is.`]
     if (ev.decision.outcome === 'deny') return [`A rule on this token refuses this change: ${ev.decision.reasons[0]}. Call discard_change with change_id "${id}" and tell the person.`]
     return [`Tell the person what changed, and show the draft with preview_screenshot (change_id "${id}") before you publish. A link with no sign-in is create_preview_link. For a big change or several pages, check with them first. That is a suggestion, not a rule: nothing stops you. When it is right, call publish_change with change_id "${id}". It goes live as the person you act for.`, `Or keep editing (pass change_id) or call discard_change.`]
   }
@@ -1395,9 +1395,9 @@ function requireOpenForSend(ctx: ServiceCtx, agent: SignedInAgent, id: string): 
 
 export function discardChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.discardChangeInput>) {
   if (agent.token.access !== 'draft') throw new AppError('forbidden', 'This token is read-only.')
-  const row = discardChange(ctx, agent, input.change_id)
+  const { change: row, alreadyLive, message } = discardChange(ctx, agent, input.change_id)
   if (input.reason) audit(ctx, agent.actor, 'agent.change.discard_reason', { type: 'agent_change', id: row.id }, { tokenId: agent.token.id, reason: input.reason })
-  return { ...changeView(ctx, agent, row), result: { discarded: true } }
+  return { ...changeView(ctx, agent, row), result: { discarded: true, already_live: alreadyLive.length > 0, message } }
 }
 
 export async function undoChangeFor(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.undoChangeInput>) {

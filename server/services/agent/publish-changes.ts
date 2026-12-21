@@ -8,6 +8,7 @@ import { assertMayPublishChanges } from '../policy/publish-changes'
 import {
   authorOf,
   changeTargets,
+  type SentChange,
   evaluateChange,
   evaluateTargets,
   requireChange,
@@ -26,6 +27,8 @@ export interface PublishChangesResult {
   estimate_seconds?: number
   change_ids: string[]
 }
+
+type BatchPublishes = Map<string, SentChange['subs'][number]>
 
 function openOrThrow(row: ChangeRow): void {
   if (row.status !== 'open') {
@@ -51,14 +54,15 @@ function refuseIfBlocked(ctx: ServiceCtx, principal: Principal, row: ChangeRow):
   if (ev.blocking.length) throw new AppError('validation_failed', 'The change has problems that must be fixed before it can be published. Edit the change to fix them, then try again.', ev.blocking)
 }
 
-function sendOne(ctx: ServiceCtx, principal: Principal, row: ChangeRow, note?: string) {
+function sendOne(ctx: ServiceCtx, principal: Principal, row: ChangeRow, batchPublishes: BatchPublishes, note?: string) {
+  const opts = { note, skipPublishCount: true, batchPublishes }
   if (principal.tokenId) {
-    return sendAuthoredChange(ctx, authorOf(requireAgentToken(ctx, principal)), row, { note, skipPublishCount: true })
+    return sendAuthoredChange(ctx, authorOf(requireAgentToken(ctx, principal)), row, opts)
   }
   const own = row.tokenId == null && row.ownerUserId === principal.actor.id
-  if (own) return sendAuthoredChange(ctx, { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }, row, { note, skipPublishCount: true })
+  if (own) return sendAuthoredChange(ctx, { actor: principal.actor, token: null, sessionId: principal.sessionId ?? null }, row, opts)
   const token = row.tokenId ? tokenRow(ctx, row.tokenId) : null
-  return sendAuthoredChange(ctx, { actor: principal.actor, token, sessionId: principal.sessionId ?? null }, row, { note, adminActor: principal.actor, skipPublishCount: true })
+  return sendAuthoredChange(ctx, { actor: principal.actor, token, sessionId: principal.sessionId ?? null }, row, { ...opts, adminActor: principal.actor })
 }
 
 /** Queue every listed change, then report one status for the merged publish. */
@@ -73,8 +77,10 @@ export function publishChanges(ctx: ServiceCtx, principal: Principal, input: { c
       refuseIfBlocked(ctx, principal, row)
       return row
     })
+    // Each page or part goes live once per batch; changes that share it follow the same publish.
+    const batchPublishes: BatchPublishes = new Map()
     const jobIds: string[] = []
-    for (const row of rows) jobIds.push(...sendOne(ctx, principal, row, input.note).subs.map((s) => s.jobId))
+    for (const row of rows) jobIds.push(...sendOne(ctx, principal, row, batchPublishes, input.note).subs.map((s) => s.jobId))
     const live = publishStatusForJobs(ctx, jobIds, 'get_change')
     return {
       published: true as const,
