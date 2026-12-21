@@ -1,0 +1,128 @@
+.carousel-wrap {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--space), var(--max));
+  margin: 0 auto;
+  padding: var(--section-y) 0;
+}
+.carousel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 1.25rem;
+}
+.carousel-head h2 {
+  margin: 0;
+  font-size: var(--fs-h2);
+  line-height: 1.15;
+}
+.carousel-head a {
+  color: var(--accent);
+  font-weight: 700;
+}
+.carousel-track {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.carousel-track:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.carousel-track ul {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.35rem;
+}
+.carousel-track li {
+  flex: 0 0 82%;
+  min-width: 0;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.carousel-track picture,
+.carousel-track img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.style-card li {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.style-card img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.style-card .carousel-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.05rem 1.15rem;
+}
+.style-card h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  line-height: 1.2;
+}
+.style-card p {
+  margin: 0;
+  color: var(--muted);
+}
+.style-card .btn { align-self: flex-start; margin-top: 0.35rem; }
+.style-photo li {
+  position: relative;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--ink);
+}
+.style-photo img {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.style-photo .carousel-copy {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 2.4rem 1rem 1rem;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 78%, transparent));
+  color: var(--paper);
+}
+.style-photo h3,
+.style-photo p { margin: 0; color: var(--paper); }
+.style-photo h3 { font-size: var(--fs-h3); }
+.style-photo .btn { align-self: flex-start; }
+@media (min-width: 700px) {
+  .carousel-track li { flex-basis: calc((100% - 1rem) / 2); }
+  .vis-1 .carousel-track li { flex-basis: 100%; }
+}
+@media (min-width: 1024px) {
+  .vis-1 .carousel-track li { flex-basis: 100%; }
+  .vis-2 .carousel-track li { flex-basis: calc((100% - 1rem) / 2); }
+  .vis-3 .carousel-track li { flex-basis: calc((100% - 2rem) / 3); }
+  .vis-4 .carousel-track li { flex-basis: calc((100% - 3rem) / 4); }
+}
+@media (min-width: 1200px) {
+  .carousel-track ul { gap: 1.15rem; }
+  .vis-2 .carousel-track li { flex-basis: calc((100% - 1.15rem) / 2); }
+  .vis-3 .carousel-track li { flex-basis: calc((100% - 2.3rem) / 3); }
+  .vis-4 .carousel-track li { flex-basis: calc((100% - 3.45rem) / 4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-track { scroll-behavior: auto; }
+}
