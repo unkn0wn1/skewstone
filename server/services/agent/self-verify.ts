@@ -6,7 +6,7 @@ import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
 import type { ChangePreviewOverlay } from '../draft-preview'
 import { getPage, requirePage } from '../pages'
-import { renderSessionPreview, type PreviewResult } from '../preview'
+import { pageForPhotograph, renderSessionPreview, type PreviewResult } from '../preview'
 import { requireSitePart } from '../site-parts'
 import { checksFor } from '../reviews'
 import { changeTargets, requireOwnChange, type ChangeRow } from './changes'
@@ -29,29 +29,58 @@ function needRead(actor: ActingAs, action: Action, what: string) {
   if (!can(actor, action)) throw forbidden(`Your role may not ${what}.`)
 }
 
+/** A change whose drafts are a header, a footer, or both, and nothing else. */
+function headerOrFooterOnly(row: ChangeRow): boolean {
+  const targets = changeTargets(row)
+  return targets.length > 0 && targets.every((t) => t.type === 'site_part' && (t.partKind === 'header' || t.partKind === 'footer'))
+}
+
+function homeOrFirstPage(ctx: ServiceCtx): string {
+  const page = pageForPhotograph(ctx)
+  if (!page) throw new AppError('invalid_state', 'This site has no page to photograph.')
+  return page.id
+}
+
+/**
+ * The page a change photograph draws. A header or footer change, with no page drafts, uses `/`
+ * (or the first page) unless the caller names a page. That named page need not be in the change.
+ */
+function resolveChangeTarget(
+  ctx: ServiceCtx,
+  actor: ActingAs,
+  row: ChangeRow,
+  input: { page_id?: string; path?: string },
+  sitePartBackdrop: boolean,
+): { target: SelfVerifyTarget; change: ChangeRow } {
+  const pages = changeTargets(row).filter((t) => t.type === 'page')
+  const backdrop = sitePartBackdrop && headerOrFooterOnly(row)
+  if (input.page_id || input.path) {
+    const page = resolvePage(ctx, { page_id: input.page_id, path: input.path })
+    if (!backdrop && !pages.some((t) => t.id === page.id)) {
+      throw new AppError('validation_failed', `Page ${page.path} is not part of change ${row.id}.`, [{ path: 'page_id', message: 'Not in this change.' }])
+    }
+    needRead(actor, 'page.read', 'read this draft')
+    return { target: { kind: 'page', pageId: page.id }, change: row }
+  }
+  if (!pages.length) {
+    if (!backdrop) throw new AppError('invalid_state', 'This change has no page drafts to check. Edit a page first, or pass a page_id.')
+    needRead(actor, 'page.read', 'read this draft')
+    return { target: { kind: 'page', pageId: homeOrFirstPage(ctx) }, change: row }
+  }
+  needRead(actor, 'page.read', 'read this draft')
+  return { target: { kind: 'page', pageId: pages[0]!.id }, change: row }
+}
+
 export function resolveSelfVerifyTarget(
   ctx: ServiceCtx,
   actor: ActingAs,
   input: { change_id?: string; page_id?: string; path?: string },
-  opts: { agent?: SignedInAgent; sessionId?: string } = {},
+  opts: { agent?: SignedInAgent; sessionId?: string; sitePartBackdrop?: boolean } = {},
 ): { target: SelfVerifyTarget; change?: ChangeRow } {
   if (input.change_id) {
     if (!opts.agent) throw new AppError('validation_failed', 'change_id is for agent tokens. Pass page_id or path, or call from a chat session.')
     const row = requireOwnChange(ctx, opts.agent, input.change_id)
-    const pages = changeTargets(row).filter((t) => t.type === 'page')
-    if (input.page_id || input.path) {
-      const page = resolvePage(ctx, { page_id: input.page_id, path: input.path })
-      if (!pages.some((t) => t.id === page.id)) {
-        throw new AppError('validation_failed', `Page ${page.path} is not part of change ${row.id}.`, [{ path: 'page_id', message: 'Not in this change.' }])
-      }
-      needRead(actor, 'page.read', 'read this draft')
-      return { target: { kind: 'page', pageId: page.id }, change: row }
-    }
-    if (!pages.length) {
-      throw new AppError('invalid_state', 'This change has no page drafts to check. Edit a page first, or pass a page_id.')
-    }
-    needRead(actor, 'page.read', 'read this draft')
-    return { target: { kind: 'page', pageId: pages[0]!.id }, change: row }
+    return resolveChangeTarget(ctx, actor, row, input, opts.sitePartBackdrop === true)
   }
 
   if (input.page_id || input.path) {
@@ -159,7 +188,7 @@ export async function previewScreenshotFromPrincipal(
   input: { change_id?: string; page_id?: string; path?: string; device?: string; width?: number; widths?: number[] },
   agent?: SignedInAgent,
 ) {
-  const { target, change } = resolveSelfVerifyTarget(ctx, principal.actor, input, { agent, sessionId: principal.sessionId })
+  const { target, change } = resolveSelfVerifyTarget(ctx, principal.actor, input, { agent, sessionId: principal.sessionId, sitePartBackdrop: true })
   const { change_id: _c, page_id: _p, path: _path, ...previewArgs } = input
   const result = await previewScreenshotForTarget(ctx, target, previewArgs, {
     filesDir: ctx.filesDir,

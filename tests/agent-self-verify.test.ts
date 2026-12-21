@@ -8,9 +8,10 @@ import { handleRpc, type RpcRequest } from '../server/services/agent/mcp'
 import { chatPrincipal, invoke, OPERATIONS } from '../server/services/agent/operations'
 import { startAiSession, runTool } from '../server/services/ai'
 import { setPreviewCamera } from '../server/services/preview-camera'
-import { publishSitePart } from '../server/services/publish-now'
+import { applyPageOps, createPage } from '../server/services/pages'
+import { publishPage, publishSitePart } from '../server/services/publish-now'
 import { createSitePart, editSitePart } from '../server/services/site-parts'
-import { defaultSitePartDoc, type FooterDoc } from '../shared/site-parts'
+import { defaultSitePartDoc, type FooterDoc, type HeaderDoc } from '../shared/site-parts'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { callOperation, drain, world } from './agent-helpers'
 
@@ -153,5 +154,74 @@ describe('self-verify operations', () => {
     expect(shotHtml).not.toContain('href="/adopt"')
     expect(plain.result.structuredContent.note).toContain('the draft footer')
     expect(plain.result.structuredContent.note).toContain('not live yet')
+  })
+
+  it('photographs / when a change only drafts the header or footer', async () => {
+    const w = await world()
+    const { page: home } = createPage(w.ctx, w.editor, { title: 'Home', template: 'standard', slug: '' })
+    applyPageOps(w.ctx, w.editor, home.id, 0, [
+      { op: 'add_block', block: { type: 'RichText', props: { content: richTextFromParagraphs(['Welcome home']) } } },
+    ])
+    publishPage(w.ctx, w.admin2, home.id)
+    const headerId = createSitePart(w.ctx, 'header', 'header', 'Header')
+    const header = defaultSitePartDoc('header') as HeaderDoc
+    header.cta = { label: 'Live give', target: { type: 'url', url: 'https://example.org/live' } }
+    editSitePart(w.ctx, w.admin, headerId, 0, header)
+    publishSitePart(w.ctx, w.admin, headerId)
+    const footerId = createSitePart(w.ctx, 'footer', 'footer', 'Footer')
+    const footer = defaultSitePartDoc('footer') as FooterDoc
+    footer.text = richTextFromParagraphs(['The live footer stays'])
+    editSitePart(w.ctx, w.admin, footerId, 0, footer)
+    publishSitePart(w.ctx, w.admin, footerId)
+    await drain(w)
+
+    const call = (name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
+    const reason = 'The owner asked for new header and footer words.'
+    const edited = call('set_header', { button: { label: 'Draft give', url: 'https://example.org/draft' }, reason })
+    const changeId = edited.change.id as string
+    call('set_footer', { change_id: changeId, text_markdown: 'The shelter footer draft', reason })
+
+    const shoot = async (args: Record<string, unknown>) =>
+      (await handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'preview_screenshot', arguments: { device: 'desktop', ...args } }))) as any
+
+    const homeShot = await shoot({ change_id: changeId })
+    expect(homeShot.result.isError).toBe(false)
+    expect(homeShot.result.structuredContent.change_id).toBe(changeId)
+    expect(shotHtml).toContain('Welcome home')
+    expect(shotHtml).toContain('Draft give')
+    expect(shotHtml).toContain('The shelter footer draft')
+    expect(shotHtml).not.toContain('Live give')
+    expect(shotHtml).not.toContain('The live footer stays')
+    expect(homeShot.result.structuredContent.note).toContain('the draft header')
+    expect(homeShot.result.structuredContent.note).toContain('the draft footer')
+
+    const explicitHome = await shoot({ change_id: changeId, path: '/' })
+    expect(explicitHome.result.isError).toBe(false)
+    expect(shotHtml).toContain('Welcome home')
+    expect(shotHtml).toContain('Draft give')
+
+    const eventsShot = await shoot({ change_id: changeId, path: '/events' })
+    expect(eventsShot.result.isError).toBe(false)
+    expect(shotHtml).toContain('>Events<')
+    expect(shotHtml).toContain('Draft give')
+    expect(shotHtml).toContain('The shelter footer draft')
+    expect(shotHtml).not.toContain('Welcome home')
+
+    const checks = (await handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'run_checks', arguments: { change_id: changeId } }))) as any
+    expect(checks.result.isError).toBe(true)
+    expect(checks.result.content[0].text).toContain('This change has no page drafts to check')
+    const checksPath = (await handleRpc(w.ctx, w.agent, rpc('tools/call', { name: 'run_checks', arguments: { change_id: changeId, path: '/' } }))) as any
+    expect(checksPath.result.isError).toBe(true)
+    expect(checksPath.result.content[0].text).toContain('is not part of change')
+
+    const menu = call('add_menu_item', { label: 'Clinic', url: '/events', reason })
+    const menuShot = await shoot({ change_id: menu.change.id })
+    expect(menuShot.result.isError).toBe(true)
+    expect(menuShot.result.content[0].text).toContain('This change has no page drafts to check')
+
+    const pageEdit = call('edit_text', { path: '/events', find: 'Events', replace: 'Our events', reason })
+    const foreign = await shoot({ change_id: pageEdit.change.id, path: '/' })
+    expect(foreign.result.isError).toBe(true)
+    expect(foreign.result.content[0].text).toContain('Page / is not part of change')
   })
 })

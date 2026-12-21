@@ -1,0 +1,1 @@
+- **A header or footer draft can be photographed on the home page.** `preview_screenshot` with a change that only drafts the header or footer draws `/`, or the path you pass, with those drafts applied.

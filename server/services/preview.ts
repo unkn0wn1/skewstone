@@ -142,13 +142,14 @@ async function previewHtml(ctx: ServiceCtx, session: PreviewSession, overlay?: C
 /** The home page, else the first page, drawn with the unpublished brand. An empty page still shows that brand. */
 async function brandPreviewHtml(ctx: ServiceCtx): Promise<DraftPreviewRender> {
   const brand = readBrandDoc(ctx, getOrCreateBrand(ctx))
-  const page = pageForBrand(ctx)
+  const page = pageForPhotograph(ctx)
   if (!page) return renderDraftPreview(ctx, emptyPageDoc('Home'), { path: '/', brand })
   const { doc } = getPage(ctx, page.id)
   return renderDraftPreview(ctx, doc, { pageId: page.id, path: page.path, brand })
 }
 
-function pageForBrand(ctx: ServiceCtx): { id: string; path: string } | null {
+/** The home page, else the first page. A brand photograph and a header or footer photograph share this. */
+export function pageForPhotograph(ctx: ServiceCtx): { id: string; path: string } | null {
   const rows = ctx.db
     .select({ id: pages.id, path: pages.path })
     .from(pages)
