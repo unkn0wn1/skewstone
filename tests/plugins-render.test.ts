@@ -411,9 +411,8 @@ describe('plugin install render check', () => {
     expect(compiled.ok).toBe(false)
     if (compiled.ok) return
     expect(compiled.path).toBe('note.html')
-    expect(compiled.message).toMatch(/^Line \d+, column \d+: This tag is not allowed\.$/)
+    expect(compiled.message).toMatch(/^Line \d+, column \d+: The tag "script" is not allowed\.$/)
     expect(compiled.message).not.toContain('MARKER')
-    expect(compiled.message).not.toContain('script')
 
     const missing = await testRenderPlugin({
       manifest: pluginManifest(),

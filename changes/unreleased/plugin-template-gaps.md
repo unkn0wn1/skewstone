@@ -1,0 +1,1 @@
+- **Header and footer templates can mark the active item, link a contact address, and nest menus.** A class can hold several tokens. A class token or an attribute can depend on a field. A link can be `mailto:` or `tel:` plus a text field. Menus can nest three levels. A package that uses any of this sets `sitebuilder` to a range that leaves 0.4.0 out.

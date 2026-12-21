@@ -8,7 +8,8 @@ import { compileMigrations, migrationStepIssues, type MigrationMap } from './mig
 import { ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
 import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
 import { CORE_VERSION, compareSemver, coreRangeFor, parseSemver, satisfiesCore } from './semver'
-import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
+import { chromeContextFields } from './chrome-template'
+import { templateRequiresCurrentSyntax, templateRequiresGapSyntax, type TemplateSetting } from './template'
 
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/
 const BLOCK_TYPE_RE = /^[A-Z][A-Za-z0-9]{0,23}$/
@@ -34,6 +35,13 @@ const TEMPLATE_SYNTAX_PREVIOUS = '0.3.0'
 /** Header and footer plugins. A range must leave 0.3.1 out, the same cliff as a backend contract. */
 export const CHROME_MIN_CORE = '0.4.0'
 const CHROME_PREVIOUS_CORE = '0.3.1'
+/**
+ * Several class tokens, conditional classes and attributes, mailto: and tel: prefixes,
+ * and a third list level. Released 0.4.0 cannot render them. While package.json is still
+ * 0.4.0, a range that starts at 0.4.1 is accepted so the package can be checked.
+ */
+export const TEMPLATE_GAPS_MIN_CORE = '0.4.1'
+const TEMPLATE_GAPS_PREVIOUS = '0.4.0'
 export type PluginPermission = (typeof PERMISSIONS)[number]
 export type PluginSlot = 'section' | 'header' | 'footer'
 
@@ -594,7 +602,8 @@ function coreAcceptsRange(range: string): boolean {
   if (satisfiesCore(range)) return true
   // While package.json is still behind a floor, a package that asks for that core is for this checkout.
   if (aheadOfThisCheckout(range, TEMPLATE_SYNTAX_MIN_CORE, TEMPLATE_SYNTAX_PREVIOUS)) return true
-  return aheadOfThisCheckout(range, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE)
+  if (aheadOfThisCheckout(range, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE)) return true
+  return aheadOfThisCheckout(range, TEMPLATE_GAPS_MIN_CORE, TEMPLATE_GAPS_PREVIOUS)
 }
 
 function templatesUseNewSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> | null): boolean {
@@ -612,6 +621,45 @@ function templatesUseNewSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> 
     })) return true
   }
   return false
+}
+
+function templatesUseGapSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> | null): boolean {
+  if (!files || !isRecord(raw)) return false
+  if (blocksUseGapSyntax(raw, files)) return true
+  return chromeUsesGapSyntax(raw, files)
+}
+
+function blocksUseGapSyntax(raw: Record<string, unknown>, files: ReadonlyMap<string, Buffer>): boolean {
+  if (!Array.isArray(raw.blocks)) return false
+  const settings = settingKinds(raw.settings)
+  for (const block of raw.blocks) {
+    if (!isRecord(block) || typeof block.template !== 'string') continue
+    const bytes = files.get(block.template)
+    if (!bytes) continue
+    const compiled = compileObjectSchema(block.props, { path: 'props', mode: 'block' })
+    if (templateRequiresGapSyntax(bytes.toString('utf8'), {
+      fields: compiled.fields,
+      computed: computedKinds(block.computed),
+      settings,
+      surface: 'section',
+    })) return true
+  }
+  return false
+}
+
+function chromeUsesGapSyntax(raw: Record<string, unknown>, files: ReadonlyMap<string, Buffer>): boolean {
+  const slot = raw.slot
+  if (slot !== 'header' && slot !== 'footer') return false
+  if (!isRecord(raw.chrome) || typeof raw.chrome.template !== 'string') return false
+  const bytes = files.get(raw.chrome.template)
+  if (!bytes) return false
+  const settings = isRecord(raw.settings) ? compileObjectSchema(raw.settings, { path: 'settings', mode: 'settings' }).fields : []
+  return templateRequiresGapSyntax(bytes.toString('utf8'), {
+    fields: chromeContextFields(slot, settings),
+    computed: [],
+    settings: settingKinds(raw.settings),
+    surface: 'chrome',
+  })
 }
 
 function settingKinds(settings: unknown): TemplateSetting[] {
@@ -661,6 +709,9 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (typeof raw.sitebuilder !== 'string' || !coreAcceptsRange(raw.sitebuilder)) issues.push({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
   else if (templatesUseNewSyntax(raw, files) && satisfiesCore(raw.sitebuilder, TEMPLATE_SYNTAX_PREVIOUS)) {
     issues.push({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder ${TEMPLATE_SYNTAX_MIN_CORE}. Use a range like "${coreRangeFor(TEMPLATE_SYNTAX_MIN_CORE)}".` })
+  }
+  if (typeof raw.sitebuilder === 'string' && templatesUseGapSyntax(raw, files) && satisfiesCore(raw.sitebuilder, TEMPLATE_GAPS_PREVIOUS)) {
+    issues.push({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder ${TEMPLATE_GAPS_MIN_CORE}. Use a range like "${coreRangeFor(TEMPLATE_GAPS_MIN_CORE)}".` })
   }
   // A heading is new in core 0.1.1. An older core rejects the unknown key, so the range must leave those cores out.
   if (typeof raw.sitebuilder === 'string' && Array.isArray(raw.blocks) && raw.blocks.some((b) => isRecord(b) && b.heading !== undefined) && satisfiesCore(raw.sitebuilder, '0.1.0')) {
