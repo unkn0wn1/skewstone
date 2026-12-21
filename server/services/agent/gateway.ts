@@ -82,7 +82,7 @@ const GATEWAY_VERSION = '1'
  * Site kits are not on the site yet, so this names the brand tools a person already has.
  */
 export const DESIGN_HINT =
-  'Design is part of the job. Read sitebuilder://guide/design. Before building, agree a look with the person: colours, fonts and shape (edit_brand). Vary section layouts so pages do not all open with a photo hero and a grid of boxed cards. When a default does not suit the brand, change it: edit_brand customCss for the whole site, set_component_style for every section of a type, set_block_css for one section. Keep text contrast and visible focus; the publish checks still run.'
+  'Design is part of the job. Read sitebuilder://guide/design. Before building, agree a look with the person: colours, fonts and shape (edit_brand). Vary section layouts so pages do not all open with a photo hero and a grid of boxed cards. When a default does not suit the brand, change it: edit_brand customCss for the whole site, set_component_style for every section of a type, set_block_css for one section. Layouts switch at 480, 700, 1024 and 1200px. Keep text contrast and visible focus; the publish checks still run.'
 
 /** The draft look Brand and Design shows, plus which section types have CSS on the Sections screen. Read-only: it does not create a brand. */
 export function designState(ctx: ServiceCtx) {
