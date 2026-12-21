@@ -51,7 +51,7 @@ function writeIfChanged(path: string, text: string): boolean {
 
 // HSTS (the map is in deploy/nginx.conf.template) and a deny-by-default Permissions-Policy. Locations that set their own
 // add_header drop the server-level ones, so these go in every location as well.
-export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), idle-detection=(), xr-spatial-tracking=()'
+export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), idle-detection=(), xr-spatial-tracking=()'
 const SECURITY_HEADERS = [
   'add_header Strict-Transport-Security $strict_transport_security always;',
   `add_header Permissions-Policy "${PERMISSIONS_POLICY}" always;`,

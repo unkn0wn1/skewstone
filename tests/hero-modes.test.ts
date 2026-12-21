@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, VideoHero } from '../shared/blocks/library'
+import { Hero, SAMPLE_VIDEO_ID, VideoHero } from '../shared/blocks/library'
 import { emptyPageDoc } from '../shared/page'
 import { HERO_CAROUSEL_CSS, HERO_VIDEO_CSS, THEME_CSS } from '../shared/theme-css'
 import { HERO_JS, renderPageHtml, styleHash } from '../server/services/render'
@@ -29,6 +29,14 @@ function heroSection(html: string): string {
   const start = html.indexOf('<section class="hero"')
   const end = html.indexOf('</section>', start)
   return html.slice(start, end + '</section>'.length)
+}
+
+function heroAvifSource(html: string): { srcset: string; sizes: string } {
+  const picture = html.match(/<picture class="hero-(?:media|photo)">([\s\S]*?)<\/picture>/)
+  if (!picture) throw new Error('missing hero picture')
+  const source = picture[1]!.match(/<source type="image\/avif" srcset="([^"]*)" sizes="([^"]*)">/)
+  if (!source) throw new Error('missing avif source')
+  return { srcset: source[1]!, sizes: source[2]! }
 }
 
 function heroDoc(id: string, props: Record<string, unknown>, type = 'Hero') {
@@ -191,25 +199,30 @@ describe('hero modes', () => {
     expect(HERO_JS.toLowerCase()).not.toContain('scroll')
   })
 
-  it('preloads a leading image hero, video hero, and carousel as AVIF at both widths', async () => {
-    const base = `/media/${SAMPLE_MEDIA_ID}`
+  it('preloads the same AVIF source the hero picture renders', async () => {
     const cases = [
       HERO_MODE_CASES.find((entry) => entry.name === 'hero-image')!,
+      HERO_MODE_CASES.find((entry) => entry.name === 'hero-video')!,
+      HERO_MODE_CASES.find((entry) => entry.name === 'hero-image-carousel')!,
+      HERO_MODE_CASES.find((entry) => entry.name === 'hero-video-carousel')!,
       {
         name: 'video-hero',
         doc: heroDoc('b_videohero', VideoHero.sample as Record<string, unknown>, 'VideoHero'),
         site,
       },
-      HERO_MODE_CASES.find((entry) => entry.name === 'hero-image-carousel')!,
     ]
     for (const entry of cases) {
       const rendered = await renderPageHtml({ ...SECTION_RENDER, doc: entry.doc, site: entry.site })
       const links = [...rendered.html.matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0])
-      expect(links, entry.name).toEqual([
-        `<link rel="preload" as="image" href="${base}-640.avif" type="image/avif" media="(max-width: 640px)">`,
-        `<link rel="preload" as="image" href="${base}-1280.avif" type="image/avif" media="(min-width: 641px)">`,
-      ])
-      expect(links.some((link) => /href="[^"]+\.webp"/.test(link)), entry.name).toBe(false)
+      expect(links, entry.name).toHaveLength(1)
+      const link = links[0]!
+      expect(link, entry.name).not.toMatch(/\bhref=/)
+      expect(link, entry.name).not.toMatch(/\bmedia=/)
+      const source = heroAvifSource(rendered.html)
+      expect(link, entry.name).toContain('type="image/avif"')
+      expect(link, entry.name).toContain(`imagesrcset="${source.srcset}"`)
+      expect(link, entry.name).toContain(`imagesizes="${source.sizes}"`)
+      expect(source.sizes, entry.name).toBe('100vw')
     }
   })
 })

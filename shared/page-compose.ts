@@ -110,6 +110,7 @@ const STORY_ALLOWED = new Set([
   'TextAndImage',
   'Image',
   'Gallery',
+  'Embed',
   'Quote',
   'CallToAction',
   'DonationEmbed',

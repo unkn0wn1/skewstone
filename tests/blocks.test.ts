@@ -5,7 +5,10 @@ import { createDefaultRegistry, createRegistry } from '../shared/blocks/registry
 import { CORE_BLOCKS, Divider, Hero, SAMPLE_MEDIA_ID, SAMPLE_VIDEO_ID, Spacer, STARTER_BLOCKS, VideoHero } from '../shared/blocks/library'
 import { SECTION_CASES } from './fixtures/sections-default/cases'
 import { describeProps } from '../shared/blocks/fields'
+import { STARTER_TEMPLATES } from '../server/services/seed-data'
+import { getTemplateRules } from '../server/services/templates'
 import { checkTemplateRules, withLibraryBlockUpdates } from '../shared/templates'
+import { setup } from './helpers'
 import { migratePageDoc, PageMigrationError } from '../shared/page'
 
 describe('block registry', () => {
@@ -141,6 +144,22 @@ describe('template library updates', () => {
     expect(story.allowedBlocks).not.toContain('Testimonials')
     expect(story.allowedBlocks).not.toContain('Timeline')
     expect(story.allowedBlocks).not.toContain('Pricing')
+  })
+
+  it('lets a new story page type include an Embed, and leaves an older story list alone', () => {
+    expect(STARTER_TEMPLATES.story?.allowedBlocks).toContain('Embed')
+    const index = STARTER_TEMPLATES.story!.allowedBlocks.indexOf('Gallery')
+    expect(STARTER_TEMPLATES.story!.allowedBlocks[index + 1]).toBe('Embed')
+    const w = setup()
+    expect(getTemplateRules(w.ctx, 'story')?.allowedBlocks).toContain('Embed')
+    const older = withLibraryBlockUpdates({
+      schemaVersion: 1,
+      label: 'Story',
+      allowedBlocks: ['Hero', 'VideoHero', 'RichText', 'TextAndImage', 'Image', 'Gallery', 'Quote', 'CallToAction', 'DonationEmbed'],
+      requiredBlocks: ['RichText'],
+      startingBlocks: [],
+    })
+    expect(older.allowedBlocks).not.toContain('Embed')
   })
 })
 
