@@ -90,7 +90,7 @@ describe('off-scale breakpoint warnings', () => {
 
   it('keeps official plugin CSS on the scale', () => {
     const official = join(dirname(fileURLToPath(import.meta.url)), '../plugins/official')
-    for (const id of ['poster', 'match-thermometer', 'gift-tiers']) {
+    for (const id of ['carousel', 'poster', 'match-thermometer', 'gift-tiers']) {
       const packed = packSource(join(official, id))
       const checked = checkPluginFiles(new Map(packed.files.map((file) => [file.path, file.bytes])))
       expect(checked.ok, id).toBe(true)

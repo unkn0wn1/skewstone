@@ -66,7 +66,7 @@ describe('official plugin sources', () => {
     const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as { version: string }
     expect(pkg.version).toBe(CORE_VERSION)
     const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
-    expect(names).toEqual(expect.arrayContaining(['gift-tiers', 'match-thermometer', 'poster', 'team-grid', 'testimonials']))
+    expect(names).toEqual(expect.arrayContaining(['carousel', 'gift-tiers', 'match-thermometer', 'poster', 'team-grid', 'testimonials']))
     for (const name of names) {
       const manifest = JSON.parse(readFileSync(join(official, name, 'plugin.json'), 'utf8')) as { id: string; sitebuilder: string }
       expect(satisfiesCore(manifest.sitebuilder, pkg.version), `${manifest.id} rejects ${pkg.version}`).toBe(true)
@@ -82,7 +82,7 @@ describe('official plugin sources', () => {
     const { readdirSync, statSync } = await import('node:fs')
     const names = readdirSync(official).filter((name) => statSync(join(official, name)).isDirectory()).sort()
     expect(names.length).toBeGreaterThanOrEqual(4)
-    expect(names).toEqual(expect.arrayContaining(['gift-tiers', 'match-thermometer', 'testimonials', 'team-grid']))
+    expect(names).toEqual(expect.arrayContaining(['carousel', 'gift-tiers', 'match-thermometer', 'testimonials', 'team-grid']))
     for (const name of names) {
       const packed = packSource(join(official, name))
       expect(packed.manifest.id).toBe(name)

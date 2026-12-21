@@ -1,0 +1,73 @@
+{
+  "id": "carousel",
+  "name": "Carousel",
+  "version": "1.0.0",
+  "sitebuilder": ">=0.3.1 <0.5.0",
+  "permissions": ["blocks"],
+  "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
+  "blocks": [
+    {
+      "type": "Carousel",
+      "v": 1,
+      "label": "Carousel",
+      "category": "Media",
+      "props": {
+        "type": "object",
+        "fields": {
+          "heading": { "type": "string", "max": 80 },
+          "more": { "type": "link" },
+          "visible": { "type": "enum", "options": ["1", "2", "3", "4"], "default": "3" },
+          "style": { "type": "enum", "options": ["card", "photo"], "default": "card" },
+          "slides": {
+            "type": "list",
+            "max": 12,
+            "required": true,
+            "item": {
+              "type": "object",
+              "fields": {
+                "image": { "type": "image", "required": true },
+                "title": { "type": "string", "max": 80 },
+                "text": { "type": "string", "max": 200 },
+                "link": { "type": "link" }
+              }
+            }
+          }
+        }
+      },
+      "template": "carousel.html",
+      "css": "carousel.css",
+      "example": {
+        "heading": "Recent stories",
+        "more": { "label": "See all stories", "href": "/stories" },
+        "visible": "3",
+        "style": "card",
+        "slides": [
+          {
+            "image": { "media": "med_00000000000000000000000001", "alt": "A volunteer sitting with a rescued dog" },
+            "title": "A quiet afternoon",
+            "text": "The dog rested in the shade after a long walk.",
+            "link": { "label": "Read more", "href": "/stories/quiet-afternoon" }
+          },
+          {
+            "image": { "media": "med_00000000000000000000000001", "alt": "A rescued puppy wrapped in a blanket" },
+            "title": "Warm and safe",
+            "text": "The puppy slept through the first night in care.",
+            "link": { "label": "Read more", "href": "/stories/warm-and-safe" }
+          },
+          {
+            "image": { "media": "med_00000000000000000000000001", "alt": "A calf standing in the sanctuary yard" },
+            "title": "Out in the yard",
+            "text": "The calf walked the yard on the third morning.",
+            "link": { "label": "Read more", "href": "/stories/out-in-the-yard" }
+          }
+        ]
+      },
+      "imageSlots": { "slides.image": { "width": 960, "height": 720 } },
+      "agent": {
+        "writable": true,
+        "describe": "A swipeable row of 2 to 12 slides. Each slide needs a photo and may have a title, short text and a link. Card style suits stories; photo style suits a picture gallery."
+      }
+    }
+  ],
+  "head": []
+}

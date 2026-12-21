@@ -1,0 +1,49 @@
+<section>
+  <div class="carousel-wrap style-{{style}} vis-{{visible}}">
+    {{#heading}}
+    <div class="carousel-head">
+      <h2>{{heading}}</h2>
+      {{#more}}{{textlink more}}{{/more}}
+    </div>
+    {{/heading}}
+    {{^heading}}
+    {{#more}}
+    <div class="carousel-head">
+      {{textlink more}}
+    </div>
+    {{/more}}
+    {{/heading}}
+    {{#heading}}
+    <div class="carousel-track" role="region" aria-label="{{heading}}">
+      <ul>
+        {{#slides}}
+        <li>
+          {{image image}}
+          <div class="carousel-copy">
+            {{#title}}<h3>{{title}}</h3>{{/title}}
+            {{#text}}<p>{{text}}</p>{{/text}}
+            {{#link}}{{link link}}{{/link}}
+          </div>
+        </li>
+        {{/slides}}
+      </ul>
+    </div>
+    {{/heading}}
+    {{^heading}}
+    <div class="carousel-track" role="region" aria-label="Slides">
+      <ul>
+        {{#slides}}
+        <li>
+          {{image image}}
+          <div class="carousel-copy">
+            {{#title}}<h3>{{title}}</h3>{{/title}}
+            {{#text}}<p>{{text}}</p>{{/text}}
+            {{#link}}{{link link}}{{/link}}
+          </div>
+        </li>
+        {{/slides}}
+      </ul>
+    </div>
+    {{/heading}}
+  </div>
+</section>
