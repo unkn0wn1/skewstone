@@ -369,6 +369,28 @@ http {
     expect(rendered.html).toContain('href="/about-us"')
   })
 
+  it('keeps the query string and fragment when it rewrites an internal link to the live path', async () => {
+    const doc = emptyPageDoc('Karma')
+    doc.blocks = [
+      { id: 'b_cta1', type: 'CallToAction', v: 1, props: { heading: 'Sponsor Karma', button: { label: 'Sponsor Karma', href: '/old-sponsorship?projectCode=karma&animalName=Karma' }, tone: 'accent' } },
+      { id: 'b_cta2', type: 'CallToAction', v: 1, props: { heading: 'Questions', button: { label: 'FAQs', href: 'https://example.org/faqs#visit' }, tone: 'accent' } },
+    ]
+    const rendered = await renderPageHtml({
+      doc,
+      pageId: 'pg_karma',
+      versionId: 'ver_1',
+      path: '/karma',
+      site: site({
+        origin: 'https://example.org',
+        pagesById: { pg_pay: { path: '/sponsorship', title: 'Sponsorship' }, pg_faqs: { path: '/faqs', title: 'FAQs' }, pg_karma: { path: '/karma', title: 'Karma' } },
+        pathAliases: new Map([['/old-sponsorship', 'pg_pay']]),
+      }),
+    })
+    expect(rendered.deps.linkedPageIds).toEqual(expect.arrayContaining(['pg_pay', 'pg_faqs']))
+    expect(rendered.html).toContain('href="/sponsorship?projectCode=karma&amp;animalName=Karma"')
+    expect(rendered.html).toContain('href="/faqs#visit"')
+  })
+
   it('renders the brand logo in the header with the site name as alt text, and favicon links', async () => {
     const logoId = 'med_00000000000000000000000009'
     const rendered = await renderPageHtml({

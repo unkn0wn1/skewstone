@@ -61,7 +61,7 @@ import { widthsFor } from './media'
 import { builtInConsentBanner, FATHOM_SCRIPT_ORIGIN, readSettings, trackingNeedsConsent, trackingScriptHosts, trackingUsesGoogle, type SiteSettings, type TrackingScript } from '../../shared/settings'
 import { renderRobotsTxt } from '../../shared/robots'
 import { customHtmlSources } from './custom-html'
-import { aliasesFromRedirects, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
+import { aliasesFromRedirects, hrefQueryAndHash, pageIdByPath, pageIdForHref, pathForPageId } from '../../shared/internal-links'
 import { folderFeedHrefs, pageListPropsSchema, queryPageList, type PageListEntry } from '../../shared/page-lists'
 import { headerSearchOn, searchFormNode, searchSectionNode } from './render-search'
 import { searchTargetPath } from '../../shared/search-index'
@@ -251,7 +251,8 @@ function resolvedHref(href: string, bag: Collector): string {
   const id = pageIdForHref(href, bag.pageIdByPath, bag.origin, bag.aliases)
   if (!id) return href
   bag.linkedPageIds.add(id)
-  return pathForPageId(bag.pageIdByPath, id) ?? href
+  const live = pathForPageId(bag.pageIdByPath, id)
+  return live ? live + hrefQueryAndHash(href) : href
 }
 
 export function escapeHtml(s: string): string {

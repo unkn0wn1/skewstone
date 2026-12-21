@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectLinkedPageIds, internalSitePath, pageIdByPath, pageIdForHref, pathAliases } from '../shared/internal-links'
+import { collectLinkedPageIds, hrefQueryAndHash, internalSitePath, pageIdByPath, pageIdForHref, pathAliases } from '../shared/internal-links'
 
 describe('internal site links', () => {
   it('keeps site paths and same-origin URLs, and ignores the rest', () => {
@@ -12,6 +12,13 @@ describe('internal site links', () => {
     expect(internalSitePath('mailto:hi@example.org')).toBeNull()
     expect(internalSitePath('tel:+441234')).toBeNull()
     expect(internalSitePath('//evil.example/x')).toBeNull()
+  })
+
+  it('reads the query string and fragment of an href', () => {
+    expect(hrefQueryAndHash('/sponsorship?projectCode=karma&animalName=Karma')).toBe('?projectCode=karma&animalName=Karma')
+    expect(hrefQueryAndHash('/faqs#visit')).toBe('#visit')
+    expect(hrefQueryAndHash('https://example.org/a?b=1#c')).toBe('?b=1#c')
+    expect(hrefQueryAndHash('/about-us')).toBe('')
   })
 
   it('collects page ids from hrefs and page targets', () => {

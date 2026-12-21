@@ -1,0 +1,1 @@
+- **Links keep their parameters.** A published link to another page on the site keeps its query string and `#` anchor, so `/sponsorship?projectCode=karma` reaches the page with its parameters.

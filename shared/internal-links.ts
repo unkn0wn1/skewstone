@@ -25,6 +25,13 @@ export function internalSitePath(href: string, origin?: string | null): string |
   }
 }
 
+/** The query string and fragment of an href, as written (`?a=1#b`), or ''. */
+export function hrefQueryAndHash(href: string): string {
+  const raw = href.trim()
+  const at = raw.search(/[?#]/)
+  return at < 0 ? '' : raw.slice(at)
+}
+
 export function pageIdByPath(pages: Record<string, { path: string }>): Map<string, string> {
   return new Map(Object.entries(pages).map(([id, page]) => [page.path, id]))
 }
