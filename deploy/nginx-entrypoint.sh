@@ -1,13 +1,18 @@
 #!/bin/sh
-# Substitute the hostnames, make sure nginx can start before the first publish,
-# watch the current symlink and the live maps, then run nginx in the foreground.
+# Substitute the hostnames, watch the current symlink and the live maps, then run nginx
+# in the foreground. The empty site/current bootstrap is only for the pre-move paths
+# (public-site.default.conf). After the move, edge/public-site.conf names the v2 release.
 set -eu
 TEMPLATE=/etc/nginx/templates/default.conf.template
 OUT=/etc/nginx/conf.d/default.conf
 SITE=/var/lib/sitebuilder/site
 CURRENT="$SITE/current"
+# Same path write_public_site uses. Present after the v2 move; absent on a pre-move install.
+PUBLIC_SITE_SRC=/etc/nginx/sites-edge/public-site.conf
 
-if [ ! -e "$CURRENT" ]; then
+# Bootstrap only when the pre-move include will be served. The site volume is read-only
+# in Compose, and after the move nothing reads site/current.
+if [ ! -e "$CURRENT" ] && [ ! -f "$PUBLIC_SITE_SRC" ]; then
   if ! mkdir -p "$SITE/releases/.bootstrap" 2>/dev/null; then
     echo "site/current is missing and the site volume is not writable." >&2
     echo "The installer should create an empty bootstrap release (see prepareInstallDir)." >&2
@@ -30,7 +35,6 @@ envsubst '${PUBLIC_HOST} ${BUILDER_HOST} ${PREVIEW_HOST}' < "$TEMPLATE" > "$OUT"
 # pre-move paths in public-site.default.conf keep the public site up. A failed nginx -t puts the
 # previous include back, so a bad write does not become the running config.
 PUBLIC_SITE=/etc/nginx/public-site.conf
-PUBLIC_SITE_SRC=/etc/nginx/sites-edge/public-site.conf
 PUBLIC_SITE_DEFAULT=/etc/nginx/public-site.default.conf
 write_public_site() {
   src=$PUBLIC_SITE_DEFAULT

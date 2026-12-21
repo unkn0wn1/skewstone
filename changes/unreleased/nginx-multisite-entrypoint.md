@@ -1,0 +1,1 @@
+- After the v2 move, nginx starts even when the legacy site/current link is gone.
