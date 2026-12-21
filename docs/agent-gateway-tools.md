@@ -162,7 +162,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`publish_page_type`](#publish_page_type) | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
 | [`list_plugins`](#list_plugins) | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. |
 | [`list_plugin_repository`](#list_plugin_repository) | plugins | read | `GET /agent/v1/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
-| [`scaffold_plugin`](#scaffold_plugin) | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
+| [`scaffold_plugin`](#scaffold_plugin) | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal block, header or footer package. |
 | [`validate_plugin`](#validate_plugin) | plugins | read | `POST /agent/v1/manage/plugins/validate` | Check plugin files without installing them. |
 | [`install_plugin`](#install_plugin) | plugins | manage | `POST /agent/v1/manage/plugins/install` | Install a declarative plugin from text files, as a self-installed plugin. |
 | [`install_plugin_from_repository`](#install_plugin_from_repository) | plugins | manage | `POST /agent/v1/manage/plugins/install-from-repository` | Install a plugin from the signed plugin repository. |
@@ -3470,7 +3470,7 @@ Example: {}
 
 ## scaffold_plugin
 
-**Start a new plugin: returns the files of a minimal, valid package.**
+**Start a new plugin: returns the files of a minimal block, header or footer package.**
 
 Group: plugins. Kind: read. REST: `POST /agent/v1/manage/plugins/scaffold`.
 
@@ -3479,8 +3479,9 @@ Group: plugins. Kind: read. REST: `POST /agent/v1/manage/plugins/scaffold`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `plugin_id` | string | yes | New package id: a letter, then lowercase letters, numbers or hyphens. |
+| `type` | one of "block", "header", "footer" | no | block, header or footer. Default block. |
 | `name` | string (max 60 chars) | no | Display name. |
-| `block` | string | no | Block type, capitalised. Default Note. |
+| `block` | string | no | Block type, capitalised. Default Note. Only for a block plugin. |
 | `label` | string (max 40 chars) | no | Add-panel label. |
 | `category` | one of "Headers", "Text", "Media", "Lists", "Calls to action", "Embeds" | no | Add-panel category. Default Text. |
 | `heading` | string (max 24 chars) | no | Optional Add-panel heading of its own. |
@@ -3489,7 +3490,7 @@ Group: plugins. Kind: read. REST: `POST /agent/v1/manage/plugins/scaffold`.
 ### Description sent to the AI
 
 ```text
-Start a new plugin: returns the files of a minimal, valid package. Same files as npx create-skewstone-plugin. Saves nothing.
+Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.
 Use when: No installed or repository plugin does what is wanted.
 Not when: One already does.
 Effect: Nothing changes. Safe to call at any time.

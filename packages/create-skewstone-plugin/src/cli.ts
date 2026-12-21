@@ -5,20 +5,31 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { checkPluginFiles } from '../../../shared/plugins/check'
 import { writeTarGz } from '../../../shared/plugins/archive'
 import { contentHash } from '../../../shared/plugins/hash'
-import { SCAFFOLD_CATEGORIES, scaffoldPlugin, type ScaffoldCategory } from '../../../shared/plugins/scaffold'
+import { SCAFFOLD_CATEGORIES, SCAFFOLD_TYPES, scaffoldPlugin, type ScaffoldCategory, type ScaffoldType } from '../../../shared/plugins/scaffold'
 
 const HELP = `Usage:
-  create-skewstone-plugin <dir> [--id acme-note] [--name "Acme note"] [--block Note] [--label "Note"]
-                                [--category Text] [--heading "Fundraising"] [--description "..."]
+  create-skewstone-plugin <dir> [--id acme-note] [--name "Acme note"] [--type block|header|footer]
+                                [--block Note] [--label "Note"] [--category Text]
+                                [--heading "Fundraising"] [--description "..."]
   create-skewstone-plugin check <dir> [--pack out.tar.gz]
 
 Creates plugin.json, a template, CSS and a README in <dir>, then checks them.
+--type block (the default) writes a section. --type header writes a header plugin.
+--type footer writes a footer plugin. The site picks it in Site parts, Header or Footer.
 "check" validates the manifest, templates and CSS, and with --pack writes the archive to install as Self-installed.
 Categories: ${SCAFFOLD_CATEGORIES.join(', ')}. This tool never signs; Official packages are signed by the maintainers.`
 
 function arg(argv: string[], flag: string): string | undefined {
   const i = argv.indexOf(flag)
   return i >= 0 ? argv[i + 1] : undefined
+}
+
+function readType(argv: string[]): ScaffoldType | undefined {
+  const i = argv.indexOf('--type')
+  if (i < 0) return undefined
+  const value = argv[i + 1]
+  if (value !== undefined && !value.startsWith('-') && (SCAFFOLD_TYPES as readonly string[]).includes(value)) return value as ScaffoldType
+  throw new Error('--type: use block, header or footer.')
 }
 
 // The files a package may hold (as plugin-pack reads them). README.md and anything else stay out of the archive.
@@ -43,7 +54,9 @@ export function check(dir: string, pack?: string, log = console.log, err = conso
     for (const issue of result.issues) err(`✗ ${issue.path}: ${issue.message}`)
     return 1
   }
-  log(`✓ ${result.manifest.id} ${result.manifest.version}: ${result.manifest.blocks.length} block(s) pass the manifest, template and CSS checks.`)
+  const slot = result.manifest.slot
+  const summary = slot === 'header' || slot === 'footer' ? `${slot} plugin passes` : `${result.manifest.blocks.length} block(s) pass`
+  log(`✓ ${result.manifest.id} ${result.manifest.version}: ${summary} the manifest, template and CSS checks.`)
   if (pack) {
     const records = [...files.entries()].map(([path, bytes]) => ({ path, bytes }))
     const out = resolve(pack)
@@ -77,6 +90,7 @@ export function main(argv: string[], log = console.log, err = console.error): nu
   try {
     files = scaffoldPlugin({
       id: arg(argv, '--id') ?? basename(dir).toLowerCase(),
+      type: readType(argv),
       name: arg(argv, '--name'),
       block: arg(argv, '--block'),
       label: arg(argv, '--label'),

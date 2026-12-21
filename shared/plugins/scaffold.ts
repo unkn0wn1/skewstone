@@ -5,9 +5,14 @@ import { CORE_VERSION, nextCoreMinor } from './semver'
 export const SCAFFOLD_CATEGORIES = ['Headers', 'Text', 'Media', 'Lists', 'Calls to action', 'Embeds'] as const
 export type ScaffoldCategory = (typeof SCAFFOLD_CATEGORIES)[number]
 
+export const SCAFFOLD_TYPES = ['block', 'header', 'footer'] as const
+export type ScaffoldType = (typeof SCAFFOLD_TYPES)[number]
+
 export interface ScaffoldInput {
   /** Package id: a letter, then lowercase letters, numbers or hyphens (2 to 32). */
   id: string
+  /** Missing means a section (block) plugin. */
+  type?: ScaffoldType
   name?: string
   /** Block type, capitalised (for example Note). */
   block?: string
@@ -21,13 +26,31 @@ export interface ScaffoldInput {
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/
 const BLOCK_RE = /^[A-Z][A-Za-z0-9]{0,39}$/
 
+function isScaffoldType(value: string): value is ScaffoldType {
+  return (SCAFFOLD_TYPES as readonly string[]).includes(value)
+}
+
+function chromeOnlyProblems(input: ScaffoldInput): string[] {
+  const out: string[] = []
+  if (input.block !== undefined) out.push('block: only for a block plugin.')
+  if (input.label !== undefined) out.push('label: only for a block plugin.')
+  if (input.category !== undefined) out.push('category: only for a block plugin.')
+  if (input.heading !== undefined) out.push('heading: only for a block plugin.')
+  return out
+}
+
 export function scaffoldProblems(input: ScaffoldInput): string[] {
   const out: string[] = []
   if (!ID_RE.test(input.id)) out.push('id: use a letter, then lowercase letters, numbers or hyphens (2 to 32).')
-  if (input.block !== undefined && !BLOCK_RE.test(input.block)) out.push('block: start with a capital letter; letters and numbers only.')
-  if (input.category !== undefined && !SCAFFOLD_CATEGORIES.includes(input.category)) out.push(`category: use one of ${SCAFFOLD_CATEGORIES.join(', ')}.`)
+  if (input.type !== undefined && !isScaffoldType(input.type)) out.push('type: use block, header or footer.')
+  const chrome = input.type === 'header' || input.type === 'footer'
+  if (chrome) out.push(...chromeOnlyProblems(input))
+  else {
+    if (input.block !== undefined && !BLOCK_RE.test(input.block)) out.push('block: start with a capital letter; letters and numbers only.')
+    if (input.category !== undefined && !SCAFFOLD_CATEGORIES.includes(input.category)) out.push(`category: use one of ${SCAFFOLD_CATEGORIES.join(', ')}.`)
+  }
   if (input.name !== undefined && (input.name.trim().length < 1 || input.name.length > 60)) out.push('name: 1 to 60 characters.')
-  if (input.label !== undefined && (input.label.trim().length < 1 || input.label.length > 40)) out.push('label: 1 to 40 characters.')
+  if (!chrome && input.label !== undefined && (input.label.trim().length < 1 || input.label.length > 40)) out.push('label: 1 to 40 characters.')
   return out
 }
 
@@ -40,10 +63,131 @@ export function starterCoreRange(core: string = CORE_VERSION): string {
   return `>=${core} <${nextCoreMinor(core)}`
 }
 
+const HEADER_SETTINGS = {
+  showTagline: { type: 'boolean', default: true },
+  sticky: { type: 'boolean', default: false },
+}
+
+const FOOTER_SETTINGS = {
+  showTrust: { type: 'boolean', default: true },
+  trustNote: { type: 'string', max: 80, default: 'Registered charity' },
+}
+
+function chromeManifest(id: string, name: string, slot: 'header' | 'footer') {
+  return {
+    id,
+    name,
+    version: '0.1.0',
+    sitebuilder: starterCoreRange(),
+    slot,
+    permissions: ['chrome', 'settings'],
+    csp: { img: [], frame: [], script: [], connect: [], font: [] },
+    chrome: { template: 'chrome.html', css: 'chrome.css' },
+    settings: { type: 'object', fields: slot === 'header' ? HEADER_SETTINGS : FOOTER_SETTINGS },
+  }
+}
+
+function primaryItems(id: string): string {
+  return `{{#menus.primary}}
+        <li class="${id}-item">
+          {{#highlight}}<span class="${id}-mark">{{label}}</span>{{/highlight}}
+          {{#hasHref}}{{#active}}<a class="${id}-on" href="{{href}}" aria-current="page">{{label}}</a>{{/active}}{{^active}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/active}}{{/hasHref}}
+          {{^hasHref}}<span class="${id}-plain">{{label}}</span>{{/hasHref}}
+          {{#children}}<a class="${id}-child" href="{{href}}">{{label}}</a>{{/children}}
+        </li>
+      {{/menus.primary}}`
+}
+
+function headerHtml(id: string): string {
+  return `<header class="${id}" data-sticky="{{settings.sticky}}">
+  <a class="${id}-home" href="{{site.homeUrl}}">{{site.name}}</a>
+  {{#settings.showTagline}}{{#site.tagline}}<p class="${id}-tag">{{site.tagline}}</p>{{/site.tagline}}{{/settings.showTagline}}
+  {{#menus.utility}}<a class="${id}-util" href="{{href}}">{{label}}</a>{{/menus.utility}}
+  <nav class="${id}-nav" aria-label="Primary">
+    <ul class="${id}-list">
+      ${primaryItems(id)}
+    </ul>
+  </nav>
+  <details class="${id}-menu">
+    <summary>Menu</summary>
+    <ul class="${id}-list">
+      ${primaryItems(id)}
+    </ul>
+  </details>
+  {{#header.cta}}<a class="${id}-cta" href="{{header.cta.href}}">{{header.cta.label}}</a>{{/header.cta}}
+</header>
+`
+}
+
+function footerHtml(id: string): string {
+  return `<footer class="${id}">
+  <p class="${id}-name">{{site.name}}</p>
+  {{#site.tagline}}<p class="${id}-tag">{{site.tagline}}</p>{{/site.tagline}}
+  {{#footer.legalText}}<p class="${id}-legal">{{footer.legalText}}</p>{{/footer.legalText}}
+  {{#menus.links}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/menus.links}}
+  {{#menus.extra}}
+    <nav class="${id}-extra">
+      <h2>{{title}}</h2>
+      {{#items}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/items}}
+    </nav>
+  {{/menus.extra}}
+  {{#menus.legal}}<a class="${id}-link" href="{{href}}">{{label}}</a>{{/menus.legal}}
+  {{#settings.showTrust}}{{#settings.trustNote}}<p class="${id}-trust">{{settings.trustNote}}</p>{{/settings.trustNote}}{{/settings.showTrust}}
+</footer>
+`
+}
+
+function chromeCss(id: string, slot: 'header' | 'footer'): string {
+  const lines = [
+    `.${id} {`,
+    '  width: min(100% - 2 * var(--space), var(--max));',
+    '  margin: 0 auto;',
+    '  padding: var(--space) 0;',
+    '}',
+    `.${id}-tag, .${id}-legal, .${id}-trust { color: var(--muted); margin: 0; }`,
+    `.${id}-link, .${id}-cta, .${id}-mark { color: var(--accent); }`,
+  ]
+  if (slot === 'header') {
+    lines.push(
+      `.${id} { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }`,
+      `.${id}[data-sticky=true] { position: sticky; top: 0; }`,
+      `.${id}-list { display: flex; gap: var(--space); margin: 0; padding: 0; list-style: none; }`,
+      `.${id}-menu { display: none; }`,
+      '@media (max-width: 40rem) {',
+      `  .${id}-nav { display: none; }`,
+      `  .${id}-menu { display: block; }`,
+      `  .${id}-list { display: block; }`,
+      '}',
+    )
+  } else {
+    lines.push(`.${id}-extra { margin-top: var(--space); }`, `.${id}-extra h2 { margin: 0 0 0.5rem; }`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
+function chromeReadme(name: string, id: string, slot: 'header' | 'footer'): string {
+  const part = slot === 'header' ? 'Header' : 'Footer'
+  const reads = slot === 'header'
+    ? 'It reads site.name, site.homeUrl and site.tagline, menus.primary (highlight, a link or a plain label, and one level of children), menus.utility, and header.cta. Settings: showTagline (on by default) and sticky (off by default). The small-screen menu is a details element, so it works without JavaScript.'
+    : 'It reads site.name and site.tagline, menus.links, menus.extra (a title and its items) and menus.legal, and footer.legalText. Settings: showTrust (on by default) and trustNote (default "Registered charity").'
+  return `# ${name}\n\nA ${slot} plugin for Skewstone. The site picks it in Site parts, ${part}.\n\n${reads}\n\n- \`plugin.json\`: the manifest. Slot \`${slot}\`.\n- \`chrome.html\`: the template. The root element is one \`<${slot}>\`. Text in \`{{...}}\` is escaped.\n- \`chrome.css\`: scoped to this plugin when a page is drawn. Use the theme variables (\`var(--accent)\`, \`var(--space)\`, \`var(--max)\`, \`var(--muted)\`).\n\nCheck and pack: \`npx create-skewstone-plugin check .\` (add \`--pack ${id}-0.1.0.tar.gz\`).\nInstall it in the builder under Settings, Plugins. It shows as Self-installed. Then choose it under Site parts, ${part}. Official packages are signed separately by the Skewstone maintainers.\n`
+}
+
+function chromePlugin(input: ScaffoldInput, slot: 'header' | 'footer'): Record<string, string> {
+  const name = input.name?.trim() || title(input.id)
+  return {
+    'plugin.json': `${JSON.stringify(chromeManifest(input.id, name, slot), null, 2)}\n`,
+    'chrome.html': slot === 'header' ? headerHtml(input.id) : footerHtml(input.id),
+    'chrome.css': chromeCss(input.id, slot),
+    'README.md': chromeReadme(name, input.id, slot),
+  }
+}
+
 /** Files for a new plugin, keyed by path inside the package. Throws on bad input. */
 export function scaffoldPlugin(input: ScaffoldInput): Record<string, string> {
   const problems = scaffoldProblems(input)
   if (problems.length) throw new Error(problems.join(' '))
+  if (input.type === 'header' || input.type === 'footer') return chromePlugin(input, input.type)
   const block = input.block ?? 'Note'
   const file = block.toLowerCase()
   const name = input.name?.trim() || title(input.id)

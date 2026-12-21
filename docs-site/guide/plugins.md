@@ -133,7 +133,7 @@ Use a core layout first (list_components). Use a plugin section only when none o
 
 ## Start a plugin
 
-`npm run create-plugin -- <dir> --block Note --category Text` (or `npx create-skewstone-plugin <dir>`, which is on npm) writes a minimal package: `plugin.json`, a template, CSS and a README. `npm run plugin-check -- <dir> --pack out.tgz` runs the manifest, template and CSS checks and packs the archive; the full test render runs at install. Agents use `scaffold_plugin` and `validate_plugin` (the same scaffold and checks, plus the install test render). Neither signs: the result installs as Self-installed.
+`npm run create-plugin -- <dir> --block Note --category Text` (or `npx create-skewstone-plugin <dir>`, which is on npm) writes a section plugin: `plugin.json`, a template, CSS and a README. `--type header` writes a header plugin and `--type footer` writes a footer plugin. The default is a section. The site picks a header or footer plugin in Site parts. `npm run plugin-check -- <dir> --pack out.tgz` runs the manifest, template and CSS checks and packs the archive; the full test render runs at install. Agents use `scaffold_plugin` (optional `type`: `block`, `header` or `footer`) and `validate_plugin` (the same scaffold and checks, plus the install test render). Neither signs: the result installs as Self-installed.
 
 ## Pack and sign
 

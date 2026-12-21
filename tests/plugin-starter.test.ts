@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { scaffoldPlugin, scaffoldProblems, starterCoreRange } from '../shared/plugins/scaffold'
 import { checkPluginFiles } from '../shared/plugins/check'
 import { preparePluginArchive } from '../server/services/plugins/install'
+import { testRenderPlugin } from '../server/services/plugins/render-check'
 import { packFiles } from '../server/services/plugins/pack-files'
 import { ADMIN_OPERATIONS } from '../server/services/agent/admin-operations'
 import { main } from '../packages/create-skewstone-plugin/src/cli'
@@ -35,9 +36,41 @@ describe('scaffoldPlugin', () => {
     expect(prepared.manifest.blocks[0]).toMatchObject({ type: 'Note', heading: 'Fundraising', category: 'Text' })
   })
 
+  it('treats an omitted type as a block and keeps the same four files', () => {
+    const id = 'acme-note'
+    expect(scaffoldPlugin({ id })).toEqual(scaffoldPlugin({ id, type: 'block' }))
+    expect(Object.keys(scaffoldPlugin({ id })).sort()).toEqual(['README.md', 'note.css', 'note.html', 'plugin.json'])
+  })
+
+  it.each(['header', 'footer'] as const)('makes a %s package that passes the static check, the test render and the pack', async (type) => {
+    const id = `acme-${type}`
+    const files = scaffoldPlugin({ id, type })
+    expect(Object.keys(files).sort()).toEqual(['README.md', 'chrome.css', 'chrome.html', 'plugin.json'])
+    const checked = checkPluginFiles(files)
+    expect(checked.ok).toBe(true)
+    if (!checked.ok) return
+    expect(checked.manifest.slot).toBe(type)
+    expect(files['chrome.html']).toMatch(new RegExp(`^<${type} `))
+    expect(files['chrome.html']).not.toContain('data-chrome-plugin')
+    const packed = Object.entries(packable(files)).map(([path, text]) => ({ path, bytes: Buffer.from(text) }))
+    const rendered = await testRenderPlugin({ manifest: checked.manifest, files: packed })
+    expect(rendered.ok).toBe(true)
+    const prepared = await preparePluginArchive(packFiles(packable(files)), null)
+    expect(prepared.verdict.trust).toBe('self')
+    expect(prepared.manifest.slot).toBe(type)
+  })
+
   it('refuses bad input and pins a range for this core minor', () => {
     expect(scaffoldProblems({ id: 'Bad Id' }).length).toBeGreaterThan(0)
     expect(scaffoldProblems({ id: 'ok-id', category: 'Nope' as never }).length).toBeGreaterThan(0)
+    expect(scaffoldProblems({ id: 'ok-id', type: 'sidebar' as never })).toContain('type: use block, header or footer.')
+    expect(() => scaffoldPlugin({ id: 'ok-id', type: 'sidebar' as never })).toThrow(/type: use block, header or footer/)
+    expect(scaffoldProblems({ id: 'ok-id', type: 'header', block: 'Note', label: 'L', category: 'Text', heading: 'H' })).toEqual([
+      'block: only for a block plugin.',
+      'label: only for a block plugin.',
+      'category: only for a block plugin.',
+      'heading: only for a block plugin.',
+    ])
     expect(starterCoreRange('0.1.1')).toBe('>=0.1.1 <0.2.0')
   })
 
@@ -67,6 +100,35 @@ describe('create-skewstone-plugin CLI', () => {
     mkdirSync(join(root, 'empty'))
     expect(main(['check', join(root, 'empty')], log, log)).not.toBe(0)
   })
+
+  it('scaffolds a header, a footer and a block, and refuses a bad or bare --type', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sbp-'))
+    const out: string[] = []
+    const err: string[] = []
+    const log = (s: string) => out.push(s)
+    const error = (s: string) => err.push(s)
+    const header = join(root, 'acme-header')
+    expect(main([header, '--type', 'header'], log, error)).toBe(0)
+    expect(JSON.parse(readFileSync(join(header, 'plugin.json'), 'utf8')).slot).toBe('header')
+    expect(out.some((line) => line.includes('header plugin passes'))).toBe(true)
+    expect(out.some((line) => line.includes('0 block(s)'))).toBe(false)
+    const footer = join(root, 'acme-footer')
+    expect(main([footer, '--type', 'footer'], log, error)).toBe(0)
+    expect(JSON.parse(readFileSync(join(footer, 'plugin.json'), 'utf8')).slot).toBe('footer')
+    expect(out.some((line) => line.includes('footer plugin passes'))).toBe(true)
+    const block = join(root, 'acme-note')
+    expect(main([block, '--type', 'block'], log, error)).toBe(0)
+    const manifest = JSON.parse(readFileSync(join(block, 'plugin.json'), 'utf8'))
+    expect(manifest.blocks[0].type).toBe('Note')
+    expect(manifest.slot).toBeUndefined()
+    expect(out.some((line) => line.includes('1 block(s) pass'))).toBe(true)
+    for (const args of [['--type', 'sidebar'], ['--type'], ['--type', '--name']]) {
+      const dir = join(root, args.join('-').replace(/[^a-z-]/g, ''))
+      expect(main([dir, ...args], log, error)).toBe(2)
+      expect(existsSync(dir)).toBe(false)
+    }
+    expect(err.some((line) => line.includes('--type: use block, header or footer.'))).toBe(true)
+  })
 })
 
 describe('scaffold_plugin / validate_plugin agent tools', () => {
@@ -84,6 +146,15 @@ describe('scaffold_plugin / validate_plugin agent tools', () => {
 
   it('needs plugin install rights', () => {
     expect(() => op('scaffold_plugin').run({} as never, agent('viewer'), { plugin_id: 'acme-note' } as never)).toThrow(/may not/)
+  })
+
+  it.each(['header', 'footer'] as const)('scaffolds a %s package that validate_plugin accepts', async (type) => {
+    const pluginId = `acme-${type}`
+    expect(op('scaffold_plugin').input.safeParse({ plugin_id: pluginId, type }).success).toBe(true)
+    const { files } = await op('scaffold_plugin').run({} as never, agent('designer'), { plugin_id: pluginId, type } as never) as { files: Record<string, string> }
+    const ok = await op('validate_plugin').run({} as never, agent('designer'), { files } as never) as Record<string, unknown>
+    expect(ok).toMatchObject({ ok: true, pluginId, trust: 'self' })
+    expect(JSON.parse(files['plugin.json']!).slot).toBe(type)
   })
 })
 
