@@ -1,0 +1,1 @@
+- **Blank sites start with a header, footer and main menu, and a missing header or footer can be added.** A site created without a kit gets those parts live. Site parts, the API and an agent can add a header or footer when the site has none. A second header or footer is refused.

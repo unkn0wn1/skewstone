@@ -25,7 +25,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** o
 | `GET` | `/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | `POST` | `/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `GET` | `/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| `GET` | `/plugins/catalog` | Section picker: plugin blocks and the site defaults for a new section. |
+| `GET` | `/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
 | `GET` | `/page-types` | The page types (templates) and which sections each allows or requires. |
 | `GET` | `/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | `GET` | `/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -86,7 +86,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** o
 | `GET` | `/manage/domains` | List this site's addresses and the DNS records for a new one. |
 | `POST` | `/manage/domains/change` | Add, confirm, fail, make primary, or remove a site address. |
 | `GET` | `/manage/sites` | List the sites your owner can open, with their role on each and whether this token can use it. |
-| `POST` | `/manage/sites/create` | Operator only: create a new site, empty or from a kit. |
+| `POST` | `/manage/sites/create` | Operator only: create a new site, with starter parts or from a kit. |
 | `POST` | `/manage/secrets` | Store an API key or secret (write-only). It can never be read back. |
 | `POST` | `/soul` | Change the AI personality the builder assistant uses. |
 | `GET` | `/site/voice` | Read the house style for published words. |
@@ -126,9 +126,9 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** o
 | `POST` | `/manage/page-types/create` | Create a new page type (template) as a draft. |
 | `POST` | `/manage/page-types/update` | Change a page type's rules (draft). |
 | `POST` | `/manage/page-types/publish` | Publish a page type draft. |
-| `GET` | `/manage/plugins` | List installed plugins, their trust label, settings, site CSS and any waiting proposals. |
+| `GET` | `/manage/plugins` | List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. |
 | `GET` | `/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
-| `POST` | `/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
+| `POST` | `/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal block, header or footer package. |
 | `POST` | `/manage/plugins/validate` | Check plugin files without installing them. |
 | `POST` | `/manage/plugins/install` | Install a declarative plugin from text files, as a self-installed plugin. |
 | `POST` | `/manage/plugins/install-from-repository` | Install a plugin from the signed plugin repository. |
@@ -151,7 +151,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** o
 | `GET` | `/manage/pages/versions` | List the saved versions of a page. |
 | `POST` | `/manage/pages/restore-version` | Restore an older version of a page as the new draft. |
 | `POST` | `/manage/media/delete` | Move a photo to the media bin. |
-| `POST` | `/manage/site-parts/add` | Add a new menu or top banner (a draft until edited and published). |
+| `POST` | `/manage/site-parts/add` | Add a header, footer, menu or banner (a draft until edited and published). |
 | `GET` | `/manage/releases` | List recent site releases (what has been live). |
 | `POST` | `/manage/releases/rebuild` | Re-render every live page into a new release. |
 | `POST` | `/manage/releases/rollback` | Roll the whole live site back to an earlier release. |

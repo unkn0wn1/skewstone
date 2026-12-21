@@ -12,7 +12,7 @@ The product name is Skewstone. The repository, the package format and the signat
 
 ## Manifest
 
-`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range. While the core is 0.x, the upper bound is the next minor: on this 0.4.0 checkout that is `<0.5.0`, so a range such as `>=0.1.0 <0.5.0`. `permissions` lists `blocks`, and `head` or `settings` only when the package uses those. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting:
+`plugin.json` is the manifest. The id is a short name: a letter, then lowercase letters, numbers or hyphens. `version` is `1.2.3`. `sitebuilder` is a core range. While the core is 0.x, the upper bound is the next minor: on this 0.4.0 checkout that is `<0.5.0`, so a range such as `>=0.1.0 <0.5.0`. `permissions` lists `blocks` for a section, or `chrome` for a header or footer, and `head` or `settings` only when the package uses those. `blocks` and `chrome` are mutually exclusive. A header or footer package sets `slot` to `header` or `footer`, sets `permissions` to include `chrome`, and sets `chrome.template` to an html file. `chrome.css` is optional. `chrome.overHero` is optional and only on a header. The range must leave 0.3.1 out, for example `>=0.4.0 <0.5.0`. Omitted `slot` is still a section. `csp` lists https origins for images, frames, scripts, connections and fonts. Each list is a host only: no path, no wildcard, written as `https://cdn.example.com`. A capital, a trailing slash, or `:443` is refused, and the message names the form to write. Each list can be empty. A head link may use a site path or an https address on one of those origins, or a text setting:
 
 ```
 {{settings.name}}
@@ -31,6 +31,8 @@ The stored type is `plugin-id/BlockType`. The official gift package is `gift-tie
 ## Templates
 
 Templates are logic-less. Text is escaped. HTML and a safe set of SVG tags are allowed. `style`, `href`, `src` and event handlers are not. Links, images and rich text go through helpers. A local id is prefixed per section.
+
+A header or footer template may set `name` on `details`. The value is one token: letters, numbers, `_`, `:` and `-`, up to 64 characters, written in the template. Details that share that name open one at a time. A field cannot set it. The same name groups every `details` on the page.
 
 A link helper draws a button (`<a class="btn">`). A text link draws the same link without that class. Both use the same address check: https, http, mailto, tel, a site path, or a `#` fragment. Anything else is left out. Neither sets `rel` or `target`.
 
@@ -171,7 +173,7 @@ A migration is a list of `rename`, `delete` and `set` steps, keyed by block type
 
 ## When to add a plugin
 
-Use a core layout first (list_components). Use a plugin section only when none of those layouts draw the structure. Do not use a plugin for the header, the menu, or the footer. Do not write site CSS to fake a structure the HTML does not have.
+Use a core layout first (list_components). Use a plugin section only when none of those layouts draw the structure. A header or footer plugin replaces that part of the shell when the site part names its id. Leave the id empty and the built-in header or footer is drawn. Do not write site CSS to fake a structure the HTML does not have.
 
 ## Start a plugin
 

@@ -70,7 +70,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
   let corporateId = ''
   try {
     const actor: ActingAs = { id: userId, role: 'admin', isOperator: true }
-    const first = provisionSite(install, pool, golden, { name: RIVERSIDE_NAME, slug: riversideSlug, adminIdentityId: userId, rootDomain, starterTemplates: false }, { now })
+    const first = provisionSite(install, pool, golden, { name: RIVERSIDE_NAME, slug: riversideSlug, adminIdentityId: userId, rootDomain, starterTemplates: false, starterSiteParts: false }, { now })
     riversideId = first.siteId
     const riversideDomain = addCustomDomain(install, riversideId, riversideHost, { now })
     confirmDomain(install, riversideId, riversideDomain.id, { now })
@@ -79,7 +79,7 @@ export async function buildDemoGolden(demoRoot: string, opts: { readOnly?: boole
     riversideRt.handle.sqlite.prepare('UPDATE sites SET settings = ? WHERE id = ?').run(JSON.stringify({ seo: { allowIndexing: false, robotsTxt: 'User-agent: *\nDisallow: /\n' } }), riversideId)
     await applyKit(SITE_KITS.riverside, riversideRt.ctx(now), actor, { mediaDir: riversidePaths.media, siteRoot: riversidePaths.root, adminUrl: `${adminOrigin}/pages`, buildDate: now() })
 
-    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: userId, rootDomain, starterTemplates: false }, { now })
+    const created = provisionSite(install, pool, golden, { name: CORPORATE_NAME, slug: CORPORATE_SLUG, adminIdentityId: userId, rootDomain, starterTemplates: false, starterSiteParts: false }, { now })
     corporateId = created.siteId
     const domain = addCustomDomain(install, corporateId, corporateHost, { now })
     confirmDomain(install, corporateId, domain.id, { now })

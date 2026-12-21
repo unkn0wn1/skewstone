@@ -153,6 +153,19 @@ describe('chrome templates and CSS', () => {
     })).toThrow(/Lists can nest 3 levels/)
   })
 
+  it('groups details with a written name', async () => {
+    const html = await draw('<header><details name="nav-menu"><summary>Menu</summary></details></header>', {})
+    expect(html).toContain('<details name="nav-menu">')
+    const reject = (source: string, message: string) => {
+      expect(() => compileChromeTemplate(source, { slot: 'header' })).toThrow(message)
+    }
+    reject('<header><details name="main menu"><summary>Menu</summary></details></header>', 'This name is not valid.')
+    reject('<header><details name=""><summary>Menu</summary></details></header>', 'This name is not valid.')
+    reject('<header><details name="javascript:x"><summary>Menu</summary></details></header>', 'Only a local reference is allowed here.')
+    reject('<header><details name="{{site.name}}"><summary>Menu</summary></details></header>', 'This value must be written out.')
+    reject('<header name="nav-menu">Hi</header>', 'This attribute is not allowed.')
+  })
+
   it('drops an unsafe href at render time', async () => {
     const html = await draw('<header><a href="{{site.name}}">{{site.name}}</a></header>', {
       site: { name: 'javascript:alert(1)', tagline: '', homeUrl: '/', origin: '', logo: null, darkLogo: null, hasLogo: false },

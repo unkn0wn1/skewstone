@@ -1016,6 +1016,7 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
   if (attr.name === 'id' && !CLASS_ID.test(value)) {
     throw new TemplateRejected(attr.line, attr.column, `The id "${clipToken(value)}" is not valid. Use letters, numbers, _, : or -.`)
   }
+  if (attr.name === 'name' && !CLASS_ID.test(value)) throw new TemplateRejected(attr.line, attr.column, 'This name is not valid.')
   if (surface === 'chrome') checkChromeLiteral(attr, value)
   if (!lower.includes('url(')) {
     if ((tag === 'progress' && (attr.name === 'max' || attr.name === 'value')) && !NUMERIC_LITERAL.test(value)) {
@@ -1061,7 +1062,7 @@ function checkPrefixedHref(attr: Attr, scope: ScopeFields, kinds: Kinds, surface
 
 function checkChromeExpr(attr: Attr, scope: ScopeFields, kinds: Kinds, surface: TemplateSurface): boolean {
   if (surface !== 'chrome') return false
-  if (attr.name === 'target' || attr.name === 'rel' || attr.name === 'type') {
+  if (attr.name === 'target' || attr.name === 'rel' || attr.name === 'type' || attr.name === 'name') {
     throw new TemplateRejected(attr.line, attr.column, 'This value must be written out.')
   }
   if (!textAttr(attr.name)) return false

@@ -36,7 +36,7 @@ export async function publishKitSnapshot(kit: SiteKit, out: string): Promise<Kit
     .prepare("INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, 'active', 1, ?, NULL)")
     .run(userId, `${kit.key}-kit@example.com`, `${kit.label} kit`, hashPassword(`${kit.key}-kit-publish`), now().toISOString())
   try {
-    const created = provisionSite(install, pool, out, { name: kit.label, slug: kit.key, adminIdentityId: userId, rootDomain: 'skewstone.example', starterTemplates: false }, { now })
+    const created = provisionSite(install, pool, out, { name: kit.label, slug: kit.key, adminIdentityId: userId, rootDomain: 'skewstone.example', starterTemplates: false, starterSiteParts: false }, { now })
     const paths = v2SitePaths(out, created.siteId)
     const rt = pool.get({ id: created.siteId, slug: created.slug, storageRef: 'v2', status: 'active' })
     const actor: ActingAs = { id: userId, role: 'admin', isOperator: false }

@@ -125,7 +125,10 @@ describe('adding site parts and previewing them over HTTP', () => {
     const part = (await editor.get(`/site-parts/${a.body.id}`)).body.part
     expect(part.kind).toBe('menu')
     expect(part.workflowState).toBe('draft')
-    expect((await editor.post('/site-parts', { kind: 'footer', label: 'Nope' })).status).toBe(400)
+    // Seed already created the one header and the one footer. A second is a conflict. An unknown kind is refused.
+    expect((await editor.post('/site-parts', { kind: 'footer', label: 'Nope' })).status).toBe(409)
+    expect((await editor.post('/site-parts', { kind: 'header' })).status).toBe(409)
+    expect((await editor.post('/site-parts', { kind: 'widget', label: 'Nope' })).status).toBe(400)
   })
 
   it('previews a draft top strip on a real page, and rejects an invalid draft', async () => {
