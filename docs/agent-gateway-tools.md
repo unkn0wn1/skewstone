@@ -3894,21 +3894,21 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/create`.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `provider` | string (max 40 chars) | yes | virtuous, youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe. |
+| `provider` | string (max 40 chars) | yes | virtuous (Virtuous CRM), virtuous_raise (Virtuous Raise), youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe. |
 | `name` | string (max 100 chars) | yes | A name, in plain words. |
-| `config` | object | yes | formId, videoId, url or eventId. |
+| `config` | object | yes | formId, videoId, url or eventId. virtuous_raise also needs organizationId. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Register an embed or donation form. Registers an embed for sections.
+Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).
 Use when: The person gave you an id or address to register.
 Not when: It is already registered (list_embeds).
 Effect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_embeds".
 Returns: The embed.
-Example: {"provider":"tally","name":"Volunteer form","config":{"formId":"abc123"},"reason":"The owner asked to add the volunteer form."}
+Example: {"provider":"virtuous_raise","name":"Raise donation form","config":{"formId":"36fcf9de-35e9-4677-a1dc-028df57e538d","organizationId":"41058"},"reason":"The owner asked to add the Raise donation form."}
 ```
 
 ## delete_page

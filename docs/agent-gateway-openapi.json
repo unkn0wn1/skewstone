@@ -8774,6 +8774,7 @@
                           "type": "string",
                           "enum": [
                             "virtuous",
+                            "virtuous_raise",
                             "youtube",
                             "tally",
                             "google_forms",
@@ -15124,7 +15125,7 @@
       "post": {
         "operationId": "create_embed",
         "summary": "Register an embed or donation form.",
-        "description": "Register an embed or donation form. Registers an embed for sections.\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_embeds\".\nReturns: The embed.\nExample: {\"provider\":\"tally\",\"name\":\"Volunteer form\",\"config\":{\"formId\":\"abc123\"},\"reason\":\"The owner asked to add the volunteer form.\"}",
+        "description": "Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_embeds\".\nReturns: The embed.\nExample: {\"provider\":\"virtuous_raise\",\"name\":\"Raise donation form\",\"config\":{\"formId\":\"36fcf9de-35e9-4677-a1dc-028df57e538d\",\"organizationId\":\"41058\"},\"reason\":\"The owner asked to add the Raise donation form.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -15171,12 +15172,13 @@
           }
         },
         "x-example-input": {
-          "provider": "tally",
-          "name": "Volunteer form",
+          "provider": "virtuous_raise",
+          "name": "Raise donation form",
           "config": {
-            "formId": "abc123"
+            "formId": "36fcf9de-35e9-4677-a1dc-028df57e538d",
+            "organizationId": "41058"
           },
-          "reason": "The owner asked to add the volunteer form."
+          "reason": "The owner asked to add the Raise donation form."
         },
         "requestBody": {
           "required": true,
@@ -15189,7 +15191,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 40,
-                    "description": "virtuous, youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe."
+                    "description": "virtuous (Virtuous CRM), virtuous_raise (Virtuous Raise), youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe."
                   },
                   "name": {
                     "type": "string",
@@ -15207,7 +15209,7 @@
                       "type": "string",
                       "maxLength": 4000
                     },
-                    "description": "formId, videoId, url or eventId."
+                    "description": "formId, videoId, url or eventId. virtuous_raise also needs organizationId."
                   },
                   "reason": {
                     "type": "string",
@@ -15228,12 +15230,13 @@
                 "additionalProperties": false
               },
               "example": {
-                "provider": "tally",
-                "name": "Volunteer form",
+                "provider": "virtuous_raise",
+                "name": "Raise donation form",
                 "config": {
-                  "formId": "abc123"
+                  "formId": "36fcf9de-35e9-4677-a1dc-028df57e538d",
+                  "organizationId": "41058"
                 },
-                "reason": "The owner asked to add the volunteer form."
+                "reason": "The owner asked to add the Raise donation form."
               }
             }
           }

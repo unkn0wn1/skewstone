@@ -111,7 +111,7 @@ In the spirit of doing one thing well, the list is deliberately lean. Anything t
 
 | Feature | Description | Priority | Where in the GUI |
 | --- | --- | --- | --- |
-| Donation form embeds | Register Virtuous forms by name, place with a block | must | Forms and embeds, DonationEmbed block |
+| Donation form embeds | Register Virtuous CRM or Virtuous Raise forms by name, place with a block | must | Forms and embeds, DonationEmbed block |
 | Embed allow-list | Which providers pages may use. A generic iframe is limited to `choices.embedHosts` unless `choices.embedAnyHost` is on | must | Settings > Security (admin) |
 | Generic embeds | YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or any https page on an allowed host | must | Forms and embeds, Embed block |
 | Contact and volunteer forms | Embed an allow-listed form tool (Virtuous, Tally, Google Forms, Mailchimp, Calendly). A native form needs a server endpoint and is not planned | must (as embed) | Forms and embeds, Embed block |

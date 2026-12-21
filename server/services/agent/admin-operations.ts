@@ -212,9 +212,9 @@ const I = {
   pluginRef: ident('The plugin id (like "acme-note") from list_plugins.', 'acme-note'),
   createRedirect: z.object({ from_path: z.string().max(300).meta({ description: 'The old address, starting with /.' }), to_path: z.string().max(500).meta({ description: 'Where it goes: an address on this site or a full https link.' }), status_code: z.union([z.literal(301), z.literal(302)]).optional(), reason }).strict(),
   createEmbed: z.object({
-    provider: z.string().min(1).max(40).meta({ description: 'virtuous, youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe.' }),
+    provider: z.string().min(1).max(40).meta({ description: 'virtuous (Virtuous CRM), virtuous_raise (Virtuous Raise), youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe.' }),
     name: z.string().trim().min(1).max(100),
-    config: z.record(z.string().max(40), z.string().max(4000)).meta({ description: 'formId, videoId, url or eventId.' }),
+    config: z.record(z.string().max(40), z.string().max(4000)).meta({ description: 'formId, videoId, url or eventId. virtuous_raise also needs organizationId.' }),
     reason,
   }).strict(),
   pageVersion: ident('The version id from list_page_versions.', 'ver_01K...'),
@@ -1075,9 +1075,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: createEmbedUndo,
     run: (ctx, agent, input) => createEmbed(ctx, actorOf(agent), input),
     summary: 'Register an embed or donation form.',
-    what: 'Registers an embed for sections.',
+    what: 'Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).',
     use: 'The person gave you an id or address to register.', not: 'It is already registered (list_embeds).', effect: 'LIVE for sections; pages change only when published.', returns: 'The embed.',
-    hint: HINT_SECURITY, example: { provider: 'tally', name: 'Volunteer form', config: { formId: 'abc123' }, reason: 'The owner asked to add the volunteer form.' },
+    hint: HINT_SECURITY, example: { provider: 'virtuous_raise', name: 'Raise donation form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' }, reason: 'The owner asked to add the Raise donation form.' },
   }),
   // ------------------------------------------------------------------ pages and media
   m({

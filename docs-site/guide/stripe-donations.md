@@ -32,6 +32,6 @@ On the page, add **Stripe donation**.
 
 Publish the page and click an amount. It opens the Stripe page for that link. The published page does not load Stripe’s JavaScript.
 
-Skewstone still has no shop, cart, or payments engine. A donation form from another provider, such as Virtuous, stays a separate section.
+Skewstone still has no shop, cart, or payments engine. A donation form from another provider, such as Virtuous CRM or Virtuous Raise, stays a separate section. See [Donation forms](/guide/donation-forms).
 
 Next: [Review and publish](/guide/review-and-publish).

@@ -167,6 +167,7 @@ describe('useEmbeds', () => {
     expect(screen.items.value).toEqual([film])
     expect(screen.name.value).toBe('')
     expect(screen.input.value).toBe('')
+    expect(screen.organizationId.value).toBe('')
     expect(screen.provider.value).toBe('vimeo')
     expect(screen.error.value).toBe('')
     expect(screen.busy.value).toBe(false)
@@ -242,5 +243,21 @@ describe('useEmbeds', () => {
     expect(screen.items.value).toEqual([film])
     expect(screen.busy.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('posts a Raise form id with the organisation id', async () => {
+    const screen = useEmbeds()
+    screen.provider.value = 'virtuous_raise'
+    screen.name.value = 'Raise form'
+    screen.input.value = '36fcf9de-35e9-4677-a1dc-028df57e538d'
+    screen.organizationId.value = '41058'
+    apiMock.mockResolvedValueOnce({})
+    apiMock.mockResolvedValueOnce(embeds({ allowedProviders: ['virtuous_raise'] }))
+    await screen.add()
+    expect(apiMock).toHaveBeenCalledWith('/embeds', {
+      method: 'POST',
+      body: { provider: 'virtuous_raise', name: 'Raise form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' } },
+    })
+    expect(screen.organizationId.value).toBe('')
   })
 })

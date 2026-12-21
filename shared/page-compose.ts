@@ -65,6 +65,8 @@ const TYPE_ALIASES: Record<string, string> = {
   donation: 'DonationEmbed',
   form: 'DonationEmbed',
   virtuous: 'DonationEmbed',
+  virtuousraise: 'DonationEmbed',
+  virtuous_raise: 'DonationEmbed',
   embed: 'Embed',
   impacttiers: 'ImpactTiers',
   impact: 'ImpactTiers',
@@ -161,7 +163,7 @@ function hasImages(opts: ComposeOptions): boolean {
 function pickEmbed(plan: PagePlan, opts: ComposeOptions): ComposeEmbed | null {
   const wanted = plan.cta.embedId
   if (wanted && opts.embeds?.some((e) => e.id === wanted)) return opts.embeds.find((e) => e.id === wanted)!
-  const virtuous = opts.embeds?.find((e) => /virtuous/i.test(`${e.name} ${e.kind ?? ''}`))
+  const virtuous = opts.embeds?.find((e) => /virtuous|raise/i.test(`${e.name} ${e.kind ?? ''}`))
   if (virtuous && plan.cta.kind === 'donation') return virtuous
   return opts.embeds?.[0] ?? null
 }

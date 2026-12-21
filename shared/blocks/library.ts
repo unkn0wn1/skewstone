@@ -591,11 +591,11 @@ export const DonationEmbed = defineBlock({
   category: 'Embeds',
   tier: 'starter',
   ai: {
-    purpose: 'The registered donation form (for example Virtuous) on the page.',
-    useWhen: 'The page should take a gift, and a form is already registered under Forms and embeds.',
+    purpose: 'The registered donation form on the page: Virtuous CRM or Virtuous Raise.',
+    useWhen: 'The page should take a gift, and a CRM or Raise form is already registered under Forms and embeds. Pick the provider that matches the product the organisation uses.',
     pairsWith: ['ImpactTiers', 'DonationProgress', 'MatchBanner', 'CallToAction', 'TrustStrip'],
-    avoidWhen: 'No form is registered — use a CallToAction that links to donate instead. Never paste embed code.',
-    fields: 'embed id from the registered list, optional heading, anchor (usually donate), optional currency symbol for the preview amounts (match the page, for example £).',
+    avoidWhen: 'No form is registered — use a CallToAction that links to donate instead. Never paste embed code. Do not register a Raise form as Virtuous CRM, or a CRM form as Raise.',
+    fields: 'embed id from the registered list, optional heading, anchor (usually donate), optional currency symbol for the preview amounts (match the page, for example £). Raise reads projectCode and other documented params from the page URL.',
     good: {
       note: 'The registered donation form, anchored at #donate, placed after the story and amounts.',
       props: { heading: 'Give now', embed: SAMPLE_EMBED_ID, anchor: 'donate' },

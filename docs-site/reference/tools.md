@@ -25,7 +25,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `list_site_part_versions` | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | `edit_site_part` | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `list_components` | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| `plugin_catalog` | content | read | `GET /agent/v1/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
+| `plugin_catalog` | content | read | `GET /agent/v1/plugins/catalog` | Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults. |
 | `list_page_types` | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | `search_content` | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | `find_links` | content | read | `GET /agent/v1/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
