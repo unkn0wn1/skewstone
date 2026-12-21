@@ -51,6 +51,7 @@ describe('plugin catalog', () => {
       category: 'Text',
       trust: 'Official',
       version: 1,
+      slot: 'section',
       sample: { heading: 'Hello', raised: 12 },
       imageSlots: { photo: { width: 800, height: 600 } },
     })

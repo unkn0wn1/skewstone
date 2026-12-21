@@ -59,7 +59,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_site_part_versions`](#list_site_part_versions) | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | [`edit_site_part`](#edit_site_part) | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | [`list_components`](#list_components) | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| [`plugin_catalog`](#plugin_catalog) | content | read | `GET /agent/v1/plugins/catalog` | Section picker: plugin blocks and the site defaults for a new section. |
+| [`plugin_catalog`](#plugin_catalog) | content | read | `GET /agent/v1/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
 | [`list_page_types`](#list_page_types) | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | [`search_content`](#search_content) | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | [`find_links`](#find_links) | content | read | `GET /agent/v1/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -160,7 +160,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`define_page_type`](#define_page_type) | design | manage | `POST /agent/v1/manage/page-types/create` | Create a new page type (template) as a draft. |
 | [`update_page_type`](#update_page_type) | design | manage | `POST /agent/v1/manage/page-types/update` | Change a page type's rules (draft). |
 | [`publish_page_type`](#publish_page_type) | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
-| [`list_plugins`](#list_plugins) | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their trust label, settings, site CSS and any waiting proposals. |
+| [`list_plugins`](#list_plugins) | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. |
 | [`list_plugin_repository`](#list_plugin_repository) | plugins | read | `GET /agent/v1/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
 | [`scaffold_plugin`](#scaffold_plugin) | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
 | [`validate_plugin`](#validate_plugin) | plugins | read | `POST /agent/v1/manage/plugins/validate` | Check plugin files without installing them. |
@@ -643,7 +643,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/site-parts/{site_part_id}/ops
 ### Description sent to the AI
 
 ```text
-Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change.
+Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a chrome plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.
 Use when: The person asked to replace the whole draft of a menu, header, footer or banner.
 Not when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.
 First: get_site_part_doc, for the revision and the current document.
@@ -681,7 +681,7 @@ Example: {"detail":"summary"}
 
 ## plugin_catalog
 
-**Section picker: plugin blocks and the site defaults for a new section.**
+**Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults.**
 
 Group: content. Kind: read. REST: `GET /agent/v1/plugins/catalog`.
 
@@ -692,12 +692,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Section picker: plugin blocks and the site defaults for a new section. What the builder shows when someone adds a section. list_components is the props catalogue. list_plugins is what is installed.
-Use when: You need the add-section picker, including plugin blocks and site defaults.
-Not when: You need a section's props: list_components. You need installed plugins: list_plugins.
+Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or "" clears plugin_id and the built-in header or footer is used.
+Use when: You need the add-section picker, including plugin blocks and site defaults. You need the header and footer plugins that are on and loaded.
+Not when: You need a section's props: list_components. You need plugins that are off or waiting: list_plugins.
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `blocks` and `defaults`.
+Returns: `blocks` (each may include `slot` section), `chrome` (pluginId, name, slot, trust, version, overHero, hasSettings) and `defaults`.
 Example: {}
 ```
 
@@ -1417,7 +1417,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/header`.
 | `appearance` | one of "light", "dark" | no | "light" is the bar on the page background. "dark" is the bar on the brand's dark ink colour with light text. Leave out to keep it. |
 | `menu_key` | string (max 40 chars) | no | The key of an existing menu that the header shows. Use get_site_part with kind "menu" for the keys. Leave out to keep it. |
 | `utility_menu_key` | any | no | The key of an existing menu of utility links. null or "" clears it. The single utility link is separate. Leave out to keep it. |
-| `plugin_id` | any | no | Header plugin id. null or "" clears it (the built-in header). Leave out to keep the current plugin. |
+| `plugin_id` | any | no | Header plugin id from list_plugins or plugin_catalog (slot header). null or "" clears it (the built-in header). Leave out to keep the current plugin. |
 | `search` | boolean | no | True shows a search box in the header, once visitor search is on and a published page has a Search section. False removes that box. Leave out to keep it. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -1455,7 +1455,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 | `links_menu_key` | any | no | The key of an existing menu shown as the links column. null or "" removes it. Use get_site_part with kind "menu" for the keys. |
 | `legal_menu_key` | any | no | The key of an existing menu shown as the legal links (privacy, terms). null or "" removes it. Same rules as links_menu_key. |
 | `extra_menus` | any | no | Up to 4 extra link columns, each { key, title? }. null or [] clears them. Each key must be an existing menu. Leave out to keep the current list. |
-| `plugin_id` | any | no | Footer plugin id. null or "" clears it (the built-in footer). Leave out to keep the current plugin. |
+| `plugin_id` | any | no | Footer plugin id from list_plugins or plugin_catalog (slot footer). null or "" clears it (the built-in footer). Leave out to keep the current plugin. |
 | `links_title` | any | no | Heading over the links column. null or "" removes it. |
 | `legal_text` | any | no | The small print line, for example "© 2026 Example Charity". null or "" removes it. |
 | `charity_number` | any | no | The registered charity number, exactly as the person gave it. null or "" removes it. |
@@ -1465,10 +1465,10 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/footer`.
 ### Description sent to the AI
 
 ```text
-Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (a footer plugin; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
-Use when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer.
+Change the footer words, contact, social links, tagline, layout, appearance (light or dark), menus or charity number. Changes the site-wide footer. Only the fields you give change. You can set the layout ("simple" or "columns"), the appearance ("light" or "dark"), the tagline, the column headings, which existing menu fills the links column (links_menu_key) or the legal links (legal_menu_key), extra_menus (up to 4 { key, title? }; null or [] clears; each key must exist), plugin_id (slot footer in list_plugins or plugin_catalog; null or "" clears), the small print and the charity number. null or "" clears a menu key. The logo and brand colours are edit_brand. Links inside those menus are menu items: use the menu tools.
+Use when: The contact email, phone or address changed. A social profile was added, moved or closed. The about text, tagline, small print or charity number needs new words. The footer links or legal links should show a menu that already exists. The person wants a dark or light footer. The person asked to use a footer plugin, or to go back to the built-in footer.
 Not when: A link in the footer links column: those are a menu (get_site_part kind "footer" shows linksMenuKey; use the menu tools). The logo or brand colours: use edit_brand.
-First: get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole). Contact details and charity numbers must come from the person, word for word. Never guess them.
+First: get_site_part with kind "footer", so you see what is there now (especially the social list, which you send back whole). For a footer plugin, list_plugins or plugin_catalog and use an id whose slot is footer. Contact details and charity numbers must come from the person, word for word. Never guess them.
 Effect: Changes the footer. DRAFT, inside a change, until publish_change.
 Who: Draft tokens. Rule action: "edit_footer".
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.changed` (the fields changed) and `result.footer_now`.
@@ -3424,7 +3424,7 @@ Example: {"key":"campaign","reason":"The owner approved the new rules."}
 
 ## list_plugins
 
-**List installed plugins, their trust label, settings, site CSS and any waiting proposals.**
+**List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals.**
 
 Group: plugins. Kind: read. REST: `GET /agent/v1/manage/plugins`.
 
@@ -3435,12 +3435,12 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-List installed plugins, their trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision.
-Use when: Before changing a plugin, or before writing the backend a block calls.
+List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.
+Use when: Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.
 Not when: You want the plugin store (list_plugin_repository).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `plugins`, `proposals`, `leftovers`.
+Returns: `plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.
 Example: {}
 ```
 

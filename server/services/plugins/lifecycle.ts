@@ -51,6 +51,8 @@ export interface PluginListItem {
   endpoints: PluginEndpoint[]
   /** Block types this plugin adds, as stored on pages ("plugin-id/Type"). */
   blockTypes: string[]
+  /** Where this package is drawn. Omitted on an old manifest means a page section. */
+  slot: 'section' | 'header' | 'footer'
   /** The site's own CSS for this plugin's blocks, on top of the package's. Empty when there is none. */
   css: string
 }
@@ -72,6 +74,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function trustLabel(trust: 'official' | 'self'): TrustLabel {
   return trust === 'official' ? 'Official' : 'Self-installed'
+}
+
+function chromeSlot(slot: string | undefined): 'section' | 'header' | 'footer' {
+  return slot === 'header' || slot === 'footer' ? slot : 'section'
 }
 
 function asManifest(row: PluginRow): PluginManifest {
@@ -269,6 +275,7 @@ export function listPlugins(ctx: ServiceCtx, actor: ActingAs): { plugins: Plugin
       settings: settingFields(asManifest(row), docs.get(row.pluginId) ?? {}),
       endpoints: asManifest(row).endpoints ?? [],
       blockTypes: asManifest(row).blocks.map((block) => `${row.pluginId}/${block.type}`),
+      slot: chromeSlot(asManifest(row).slot),
       css: sheets.get(row.pluginId) ?? '',
     })),
     // Proposals and left-behind data are install decisions: admin only.

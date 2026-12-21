@@ -9,7 +9,7 @@ import { defineOperation, type Principal, type ServiceCtx } from '../define'
 
 const replaceOp = z.object({
   op: z.literal('replace').meta({ description: 'Replace the whole draft. This is the only op.' }),
-  doc: z.record(z.string(), z.unknown()).meta({ description: 'The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on).' }),
+  doc: z.record(z.string(), z.unknown()).meta({ description: 'The full document, with the same camelCase keys get_site_part_doc returned (schemaVersion, and so on). On a header or footer, pluginId names a chrome plugin, or null for the built-in part.' }),
 }).strict()
 
 export const editSitePartInput = z.object({

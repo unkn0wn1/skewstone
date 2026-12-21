@@ -126,6 +126,13 @@ onMounted(() => {
   void load()
   if (actions.value.install) void loadCatalogue()
 })
+
+watch(plugins, () => {
+  if (!import.meta.client) return
+  const id = window.location.hash.replace(/^#/, '')
+  if (!id.startsWith('plugin-')) return
+  nextTick(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
+})
 </script>
 
 <template>
@@ -226,7 +233,7 @@ onMounted(() => {
       <section class="space-y-4">
         <h2 class="m-0 text-lg font-semibold text-gray-900 dark:text-gray-100">Installed</h2>
         <p v-if="!plugins.length" class="m-0 text-sm text-gray-500 dark:text-gray-400">No plugins are installed.</p>
-        <article v-for="plugin in plugins" :key="plugin.id" :data-testid="`plugin-card-${plugin.pluginId}`" class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+        <article v-for="plugin in plugins" :id="`plugin-${plugin.pluginId}`" :key="plugin.id" :data-testid="`plugin-card-${plugin.pluginId}`" class="scroll-mt-6 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
           <h3 class="m-0 text-base font-semibold text-gray-900 dark:text-gray-100">{{ plugin.name }}</h3>
           <p class="mt-1 mb-0 text-sm text-gray-600 dark:text-gray-400">{{ plugin.pluginId }}, version {{ plugin.version }}, {{ plugin.trust }}</p>
           <p class="mt-2 mb-0 text-sm text-gray-700 dark:text-gray-300">Permissions: {{ plugin.permissions.join(', ') }}</p>

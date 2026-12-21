@@ -889,9 +889,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'list_plugins', action: 'manage_plugins', read: true, path: '/manage/plugins', input: I.listPlugins,
     run: (ctx, agent) => { need(agent, 'plugin.configure', 'see plugins'); return listPlugins(ctx, actorOf(agent)) },
-    summary: 'List installed plugins, their trust label, settings, site CSS and any waiting proposals.',
-    what: 'Returns installed plugins with status, permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision.', use: 'Before changing a plugin, or before writing the backend a block calls.', not: 'You want the plugin store (list_plugin_repository).',
-    returns: '`plugins`, `proposals`, `leftovers`.', example: {},
+    summary: 'List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals.',
+    what: 'Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.', use: 'Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.', not: 'You want the plugin store (list_plugin_repository).',
+    returns: '`plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.', example: {},
   }),
   m({
     name: 'list_plugin_repository', action: 'manage_plugins', read: true, path: '/manage/plugins/repository', input: I.listRepo,

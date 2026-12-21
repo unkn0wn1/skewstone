@@ -13,7 +13,7 @@ import RenderedPage from '../../components/preview/RenderedPage.vue'
 definePageMeta({ layout: 'builder' })
 
 const route = useRoute()
-const { editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canDesign, canContent, addStrip } = useSitePartScreen()
+const { editor, strip, stripId, loading, loadError, pages, parts, chromePlugins, addingStrip, canDesign, canContent, addStrip } = useSitePartScreen()
 const device = ref<Device>(import.meta.client && window.innerWidth < 768 ? 'mobile' : 'desktop')
 const previewPageId = ref('')
 const mobileView = ref<'edit' | 'preview'>('edit')
@@ -198,6 +198,7 @@ async function onSubmit() {
             :pages="pages"
             :menus="parts"
             :strip="(strip.doc.value as BannerDoc | null) ?? null"
+            :chrome-plugins="chromePlugins.filter((plugin) => plugin.slot === 'header')"
             :can-edit="canDesign"
             :can-content="canContent"
             :adding-strip="addingStrip"
@@ -206,7 +207,7 @@ async function onSubmit() {
             @add-strip="addStrip"
           />
           <MenuEditor v-else-if="kind === 'menu'" :model-value="editor.doc.value as MenuDoc" :pages="pages" :can-design="canDesign" @update:model-value="onDoc" @focus="focusItem = $event" />
-          <FooterEditor v-else-if="kind === 'footer'" :model-value="editor.doc.value as FooterDoc" :menus="parts" :can-design="canDesign" @update:model-value="onDoc" />
+          <FooterEditor v-else-if="kind === 'footer'" :model-value="editor.doc.value as FooterDoc" :menus="parts" :chrome-plugins="chromePlugins.filter((plugin) => plugin.slot === 'footer')" :can-design="canDesign" @update:model-value="onDoc" />
           <UiSection
             v-else-if="kind === 'banner'"
             title="Top strip"

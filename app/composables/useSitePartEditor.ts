@@ -1,3 +1,4 @@
+import type { PluginCatalogChrome } from '#shared/blocks/fields'
 import { api, ApiError } from '../utils/api'
 import { canPublish as stateAllowsSubmit } from '#shared/workflow'
 import type { BannerDoc, SitePartDoc } from '#shared/site-parts'
@@ -179,15 +180,21 @@ export function useSitePartScreen() {
   const loadError = ref('')
   const pages = ref<PageOption[]>([])
   const parts = ref<SitePartListItem[]>([])
+  const chromePlugins = ref<PluginCatalogChrome[]>([])
   const addingStrip = ref(false)
 
   async function load() {
     loading.value = true
     loadError.value = ''
     try {
-      const [pageData, partData] = await Promise.all([api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'), api<{ items: SitePartListItem[] }>('/site-parts')])
+      const [pageData, partData, catalog] = await Promise.all([
+        api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'),
+        api<{ items: SitePartListItem[] }>('/site-parts'),
+        api<{ chrome?: PluginCatalogChrome[] }>('/plugins/catalog'),
+      ])
       pages.value = pageData.items
       parts.value = partData.items
+      chromePlugins.value = catalog.chrome ?? []
       const me = partData.items.find((part) => part.id === id.value)
       const header = partData.items.find((part) => part.kind === 'header')
       if (me?.kind === 'banner' && header) {
@@ -224,5 +231,5 @@ export function useSitePartScreen() {
 
   watch(id, () => void load(), { immediate: true })
 
-  return { id, editor, strip, stripId, loading, loadError, pages, parts, addingStrip, canEdit: editor.canDesign, canDesign: editor.canDesign, canContent: editor.canContent, addStrip, load }
+  return { id, editor, strip, stripId, loading, loadError, pages, parts, chromePlugins, addingStrip, canEdit: editor.canDesign, canDesign: editor.canDesign, canContent: editor.canContent, addStrip, load }
 }
