@@ -1272,9 +1272,72 @@ export const PRICING_CSS = `
 /** Hero `size`. Only on pages with a sized hero, so other pages stay byte-identical. Beats a theme's default hero height.
  * With the header drawn over the hero, the height includes the header. Short and medium let the hero row shrink to
  * fit; tall and full keep the base minimum for the hero row as well. */
-export const HERO_SIZES = ['short', 'medium', 'tall', 'full'] as const
+export const HERO_SIZES = ['short', 'medium', 'tall', 'full', 'photo'] as const
 export type HeroSize = (typeof HERO_SIZES)[number]
 export const HERO_SIZE_CSS = `.hero.hero-short{min-height:min(46vh,26rem)}.hero.hero-medium{min-height:min(68vh,36rem)}.hero.hero-tall{min-height:min(90vh,54rem)}.hero.hero-full{min-height:100vh;min-height:100svh}.hero-lead.hero-short,.hero-lead.hero-medium{grid-template-rows:auto 1fr}@media (max-width:${MD_MAX}px){.hero.hero-short{min-height:min(40svh,20rem)}.hero.hero-medium{min-height:min(56svh,26rem)}.hero.hero-tall{min-height:min(82svh,38rem)}}`
+
+/** Cover options: phone stack, ink, place, panel, headline, inset, photo height.
+ *  Emitted only when a Hero uses one, so a default cover stays byte-identical.
+ *  Selectors stay at (0, 2, 1) or below. Logical properties keep RTL. Media queries use the shared scale. */
+export const HERO_OPTIONS_CSS = `
+.hero.hero-ink-dark{color:var(--ink)}
+.hero.hero-ink-dark::after,.hero.hero-ink-dark .hero-inner::before{background:none}
+.hero.hero-ink-dark p{color:var(--ink)}
+.hero.hero-ink-dark .hero-inner{background:color-mix(in srgb,var(--paper) 78%,transparent);padding:1.25rem 1.5rem}
+.hero.hero-ink-dark .hero-ghost{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 55%,transparent);--btn-hover:color-mix(in srgb,var(--ink) 10%,transparent)}
+.hero.hero-align-center{text-align:center}
+.hero.hero-align-end{text-align:end}
+.hero.hero-align-center .hero-inner,.hero.hero-align-end .hero-inner{display:flex;flex-direction:column}
+.hero.hero-align-center .hero-inner{align-items:center}
+.hero.hero-align-end .hero-inner{align-items:end}
+.hero.hero-align-center h1,.hero.hero-align-end h1,.hero.hero-align-center p,.hero.hero-align-end p{max-width:none}
+.hero.hero-place-top{align-items:flex-start}
+.hero.hero-place-center{align-items:center}
+.hero-lead.hero-place-top .hero-inner{align-self:start;margin-block:8vh 0}
+.hero-lead.hero-place-center .hero-inner{align-self:center;margin-block:0}
+.hero.hero-place-top .hero-inner{margin-block:8vh 0}
+.hero.hero-place-center .hero-inner{margin-block:0}
+.hero.hero-panel .hero-inner{background:var(--surface);color:var(--ink);padding:2.25rem;max-width:36rem}
+.hero.hero-panel h1,.hero.hero-panel p{color:var(--ink);text-shadow:none}
+.hero.hero-panel .hero-inner::before{background:none}
+.hero.hero-panel .hero-ghost{color:var(--ink);border-color:var(--line);--btn-hover:var(--band)}
+.hero.hero-run-in h1,.hero.hero-run-in .hero-sub{display:inline;max-width:none}
+.hero.hero-run-in .hero-sub{font-family:inherit;font-size:var(--fs-display);line-height:1.05;letter-spacing:-.01em;margin:0;color:inherit}
+.hero.hero-ink-dark.hero-run-in .hero-sub,.hero.hero-panel.hero-run-in .hero-sub{color:var(--ink)}
+.hero.hero-run-in .hero-sub::before{content:" ";white-space:pre}
+.hero.hero-run-in .hero-inner>.btn,.hero.hero-run-in .hero-actions{display:flex;margin-top:1.1rem}
+.hero.hero-pair .hero-inner{display:grid;gap:1.25rem 2rem;align-items:start}
+.hero.hero-pair h1,.hero.hero-pair .hero-sub{max-width:none;margin:0}
+.hero.hero-pair .hero-sub{color:inherit;font-size:clamp(1.05rem,1.6vw,1.35rem);line-height:1.4}
+.hero.hero-inset{width:min(100% - 2 * var(--space),var(--max));margin-inline:auto}
+.hero.hero-band{background:var(--band)}
+.hero.hero-accent{background:var(--accent)}
+.hero.hero-photo{min-height:0;display:grid}
+.hero.hero-photo .hero-media,.hero.hero-photo .hero-video{position:relative;inset:auto;grid-area:1/1;max-height:min(70vh,36rem)}
+.hero.hero-photo .hero-media img{position:relative;width:100%;height:auto;max-height:min(70vh,36rem);object-fit:cover}
+.hero.hero-photo .hero-inner{grid-area:1/1;align-self:end}
+.hero-open.hero-run-in h1,.hero-open.hero-run-in .hero-sub{display:inline;max-width:none}
+.hero-open.hero-run-in .hero-sub{color:var(--ink);margin:0}
+.hero-open.hero-run-in .hero-sub::before{content:" ";white-space:pre}
+.hero-open.hero-pair .hero-copy{display:grid;gap:1rem 2rem}
+@media (min-width:${MD}px){
+.hero.hero-pair .hero-inner{grid-template-columns:1fr 1fr}
+.hero.hero-pair .hero-actions,.hero.hero-pair .btn,.hero.hero-pair .eyebrow{grid-column:1/-1}
+.hero-open.hero-pair .hero-copy{grid-template-columns:1fr 1fr}
+}
+@media (max-width:${MD_MAX}px){
+.hero.hero-phone-stack,.hero.hero-phone-photo{display:flex;flex-direction:column;align-items:stretch;min-height:0;color:var(--ink)}
+.hero.hero-phone-stack{flex-direction:column-reverse}
+.hero.hero-phone-stack::after,.hero.hero-phone-photo::after,.hero.hero-phone-stack .hero-inner::before,.hero.hero-phone-photo .hero-inner::before{background:none}
+.hero.hero-phone-stack .hero-media,.hero.hero-phone-photo .hero-media,.hero.hero-phone-stack .hero-video,.hero.hero-phone-photo .hero-video{position:relative;inset:auto;width:100%;height:min(62vw,22rem);z-index:auto}
+.hero.hero-phone-stack .hero-media img,.hero.hero-phone-photo .hero-media img{position:relative;height:100%}
+.hero.hero-phone-stack .hero-inner,.hero.hero-phone-photo .hero-inner{width:auto;margin:0;padding:2rem var(--space);background:transparent}
+.hero.hero-panel.hero-phone-stack .hero-inner,.hero.hero-panel.hero-phone-photo .hero-inner{background:var(--surface);margin-inline:var(--space);padding:1.75rem}
+.hero.hero-phone-stack h1,.hero.hero-phone-photo h1,.hero.hero-phone-stack p,.hero.hero-phone-photo p{color:inherit;max-width:none}
+.hero.hero-phone-stack.hero-accent,.hero.hero-phone-photo.hero-accent{color:var(--accent-ink)}
+.hero-lead.hero-phone-stack,.hero-lead.hero-phone-photo{display:flex;grid-template-rows:none}
+}
+`
 
 /** Side-by-side sections. Emitted only when a page has a Columns section.
  *  From 700px, `grid-column` follows `data-col`, so the document order can be the stack.
