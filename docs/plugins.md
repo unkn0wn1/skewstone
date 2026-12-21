@@ -72,7 +72,7 @@ class="tth-link tth-parent"
 class="mcf-col mcf-nav"
 ```
 
-A class token can appear only when a field is present. The section sits inside the quoted class. Put one space before the token so it does not join the token in front of it. The field must exist and must not be a list. `{{^field}}` is the opposite. There is no section inside a section here.
+A class token can appear only when a field is present. The section sits inside the quoted class. Put one space before the token so it does not join the token in front of it. The field must exist and must not be a list. The caret form (<code v-pre>{{^field}}</code>) is the opposite. There is no section inside a section here.
 
 ```
 class="tth-link{{#active}} is-active{{/active}}{{#highlight}} is-cta{{/highlight}}"

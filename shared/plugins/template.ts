@@ -500,10 +500,20 @@ class Parser {
     this.bump()
     const prefixed = this.readPrefixedHref(at, quote, attrName)
     if (prefixed) return prefixed
+    if (attrName.toLowerCase() === 'class') return this.readClassValue(at, quote)
     this.skipSpace()
     if (this.startsWith('{{')) return this.readWholeExpr(at, quote, attrName)
-    if (attrName.toLowerCase() === 'class') return this.readClassAttr(at, quote)
     return this.readLiteralAttr(at, quote, attrName)
+  }
+
+  /** `{{#` and `{{^` open a class section. A bare `{{field}}` stays a whole expression and is refused later. */
+  private readClassValue(at: { line: number; column: number }, quote: string): AttrValue {
+    if (this.startsWith('{{{')) this.fail(this.pos(), 'This template cannot include raw HTML.')
+    this.skipSpace()
+    if (this.startsWith('{{{')) this.fail(this.pos(), 'This template cannot include raw HTML.')
+    if (this.startsWith('{{#') || this.startsWith('{{^')) return this.readClassAttr(at, quote)
+    if (this.startsWith('{{')) return this.readWholeExpr(at, quote, 'class')
+    return this.readClassAttr(at, quote)
   }
 
   private readPrefixedHref(at: { line: number; column: number }, quote: string, attrName: string): PrefixedHref | null {

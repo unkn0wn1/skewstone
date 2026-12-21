@@ -298,6 +298,25 @@ describe('header and footer template gaps', () => {
     expect(social).toContain('data-network="x"')
   })
 
+  it('renders a class section that starts the class value only when the field is active', async () => {
+    const props = shellProps()
+    const leading = await draw('<header>{{#menus.primary}}<a class="{{#active}}is-active{{/active}} tth-link" href="{{href}}">{{label}}</a>{{/menus.primary}}</header>', props)
+    const only = await draw('<header>{{#menus.primary}}<a class="{{#active}}is-active{{/active}}" href="{{href}}">{{label}}</a>{{/menus.primary}}</header>', props)
+    const inverse = await draw('<header>{{#menus.primary}}<a class="{{^active}}is-idle{{/active}}" href="{{href}}">{{label}}</a>{{/menus.primary}}</header>', props)
+    const anchors = (html: string) => html.match(/<a\b[^>]*>[^<]*<\/a>/g) ?? []
+    const [giveLead, aboutLead] = anchors(leading)
+    expect(giveLead).toContain('class="is-active tth-link"')
+    expect(aboutLead).toContain('class="tth-link"')
+    expect(aboutLead).not.toContain('is-active')
+    const [giveOnly, aboutOnly] = anchors(only)
+    expect(giveOnly).toContain('class="is-active"')
+    expect(aboutOnly).not.toContain('is-active')
+    const [giveIdle, aboutIdle] = anchors(inverse)
+    expect(giveIdle).not.toContain('is-idle')
+    expect(aboutIdle).toContain('class="is-idle"')
+    expect(() => compileChromeTemplate('<header><a class="{{active}}" href="/">Hi</a></header>', { slot: 'header' })).toThrow(/A class cannot be only \{\{active\}\}/)
+  })
+
   it('names the tag, attribute, token, section or rule when a template is refused', () => {
     const reject = (source: string, pattern: RegExp) => {
       expect(() => compileChromeTemplate(source, { slot: 'footer' })).toThrow(pattern)
