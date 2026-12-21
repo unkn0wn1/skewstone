@@ -1,0 +1,1 @@
+- **Responsive widths.** Core sections, the header and the footer now share one scale: 480, 700, 1024 and 1200px. Some sections that used to switch at 640, 760 or 800px now switch at 700px. At exactly 700px a few rules no longer apply both the narrow and the wide layout. Plugin check and install warn when a stylesheet uses another screen width; existing plugins still install.

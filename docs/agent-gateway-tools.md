@@ -3519,7 +3519,7 @@ Use when: After scaffold_plugin or an edit.
 Not when: Installing now (install_plugin checks too).
 Effect: Nothing changes. Safe to call at any time.
 Who: Read-only tokens too.
-Returns: `ok`, then `issues` or `pluginId`, `version`, `blocks`.
+Returns: `ok`, then `issues` or `pluginId`, `version`, `blocks`, and `warnings` when CSS uses a screen width that is not 480, 700, 1024 or 1200px.
 Example: {"files":{"plugin.json":"{\"id\":\"acme-note\"}","note.html":"<p>Hi</p>"}}
 ```
 

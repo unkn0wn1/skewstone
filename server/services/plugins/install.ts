@@ -7,6 +7,7 @@ import { newId } from '../../../shared/ids'
 import type { FieldIssue } from '../../../shared/issues'
 import { ArchiveError, readTarGz } from '../../../shared/plugins/archive'
 import { contentHash, type ContentHash } from '../../../shared/plugins/hash'
+import { checkPluginFiles } from '../../../shared/plugins/check'
 import { parseManifest, type PluginManifest, type PluginOrigin } from '../../../shared/plugins/manifest'
 import { compileObjectSchema } from '../../../shared/plugins/schema-subset'
 import { compareSemver } from '../../../shared/plugins/semver'
@@ -28,7 +29,7 @@ import { getPluginChromeRuntime } from './runtime'
 export type PluginTrust = 'official' | 'self'
 
 export type InstallResult =
-  | { status: 'enabled'; id: string; pluginId: string; version: string; trust: PluginTrust; pageTypes: PageTypesAllowed }
+  | { status: 'enabled'; id: string; pluginId: string; version: string; trust: PluginTrust; pageTypes: PageTypesAllowed; warnings: FieldIssue[] }
   | {
       status: 'needs_owner'
       id: string
@@ -37,6 +38,7 @@ export type InstallResult =
       trust: PluginTrust
       origins: PluginOrigin[]
       permissions: string[]
+      warnings: FieldIssue[]
     }
   | {
       status: 'needs_trust'
@@ -48,6 +50,7 @@ export type InstallResult =
       permissions: string[]
       /** True when the retry should also send confirmOrigins. Nothing is stored yet. */
       needsOriginConfirm: boolean
+      warnings: FieldIssue[]
     }
   | {
       status: 'needs_origin_confirm'
@@ -56,6 +59,7 @@ export type InstallResult =
       trust: PluginTrust
       origins: PluginOrigin[]
       permissions: string[]
+      warnings: FieldIssue[]
     }
 
 export interface InstallPluginOptions {
@@ -134,6 +138,7 @@ export interface PreparedPlugin {
   manifest: PluginManifest
   origins: PluginOrigin[]
   verdict: { trust: PluginTrust; keyId: string | null }
+  warnings: FieldIssue[]
 }
 
 /** Read, hash, parse, check trust, and test-render. Does not write a plugin row. */
@@ -162,7 +167,8 @@ export async function preparePluginArchive(archive: Buffer, signature: Buffer | 
   if (!verdict.ok) reject([{ path: 'signature', message: verdict.message || SIGNATURE_UNREADABLE }])
   const rendered = await testRenderPlugin({ manifest, files })
   if (!rendered.ok) reject([{ path: rendered.path, message: rendered.message }])
-  return { files, hashed, manifest, origins, verdict: { trust: verdict.trust, keyId: verdict.keyId } }
+  const checked = checkPluginFiles(new Map(files.map((file) => [file.path, file.bytes])))
+  return { files, hashed, manifest, origins, verdict: { trust: verdict.trust, keyId: verdict.keyId }, warnings: checked.warnings }
 }
 
 export async function installPluginArchive(
@@ -174,7 +180,7 @@ export async function installPluginArchive(
 ): Promise<InstallResult> {
   if (!can(actor, 'plugin.install')) throw forbidden()
   const prepared = await preparePluginArchive(archive, signature)
-  const { files, hashed, manifest, origins, verdict } = prepared
+  const { files, hashed, manifest, origins, verdict, warnings } = prepared
 
   const existing = ctx.db
     .select()
@@ -210,6 +216,7 @@ export async function installPluginArchive(
       origins,
       permissions: manifest.permissions,
       needsOriginConfirm,
+      warnings,
     }
   }
   let status: 'pending_owner' | 'enabled' = 'enabled'
@@ -223,6 +230,7 @@ export async function installPluginArchive(
           trust: verdict.trust,
           origins,
           permissions: manifest.permissions,
+          warnings,
         }
       }
     } else {
@@ -298,13 +306,13 @@ export async function installPluginArchive(
     reject([{ path: '(plugin)', message: 'This plugin could not be loaded.' }])
   }
   if (status === 'pending_owner') {
-    return { status: 'needs_owner', id: rowId, pluginId: manifest.id, version: manifest.version, trust: verdict.trust, origins, permissions: manifest.permissions }
+    return { status: 'needs_owner', id: rowId, pluginId: manifest.id, version: manifest.version, trust: verdict.trust, origins, permissions: manifest.permissions, warnings }
   }
   // New sections (all of them on a first install, only the new ones on an upgrade) are allowed on every page type.
   const before = new Set(existing ? previousBlockTypes(existing.manifestJson, manifest.id) : [])
   const pageTypes = allowPluginBlocksOnPageTypes(ctx, actor, manifest.blocks.map((block) => `${manifest.id}/${block.type}`).filter((type) => !before.has(type)))
   queuePluginRebuild(ctx, actor)
-  return { status: 'enabled', id: rowId, pluginId: manifest.id, version: manifest.version, trust: verdict.trust, pageTypes }
+  return { status: 'enabled', id: rowId, pluginId: manifest.id, version: manifest.version, trust: verdict.trust, pageTypes, warnings }
 }
 
 function previousBlockTypes(manifestJson: unknown, pluginId: string): string[] {

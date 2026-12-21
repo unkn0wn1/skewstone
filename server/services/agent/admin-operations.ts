@@ -933,7 +933,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       if (!checked.ok) return { ok: false, issues: checked.issues }
       try {
         const prepared = await preparePluginArchive(packFiles(files), null)
-        return { ok: true, pluginId: prepared.manifest.id, version: prepared.manifest.version, blocks: prepared.manifest.blocks.map((b) => `${prepared.manifest.id}/${b.type}`), trust: 'self' }
+        return { ok: true, pluginId: prepared.manifest.id, version: prepared.manifest.version, blocks: prepared.manifest.blocks.map((b) => `${prepared.manifest.id}/${b.type}`), trust: 'self', warnings: prepared.warnings }
       } catch (error) {
         if (error instanceof AppError) return { ok: false, issues: error.fields?.length ? error.fields : [{ path: '', message: error.message }] }
         throw error
@@ -942,7 +942,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     summary: 'Check plugin files without installing them.',
     what: 'The checks and test render install runs. Saves nothing; never signs.',
     use: 'After scaffold_plugin or an edit.', not: 'Installing now (install_plugin checks too).',
-    returns: '`ok`, then `issues` or `pluginId`, `version`, `blocks`.', example: { files: { 'plugin.json': '{"id":"acme-note"}', 'note.html': '<p>Hi</p>' } },
+    returns: '`ok`, then `issues` or `pluginId`, `version`, `blocks`, and `warnings` when CSS uses a screen width that is not 480, 700, 1024 or 1200px.', example: { files: { 'plugin.json': '{"id":"acme-note"}', 'note.html': '<p>Hi</p>' } },
   }),
   m({
     name: 'install_plugin', action: 'manage_plugins', path: '/manage/plugins/install', input: I.installPlugin,

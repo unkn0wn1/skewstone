@@ -52,8 +52,10 @@ export function check(dir: string, pack?: string, log = console.log, err = conso
   const result = checkPluginFiles(files)
   if (!result.ok) {
     for (const issue of result.issues) err(`✗ ${issue.path}: ${issue.message}`)
+    for (const warning of result.warnings) err(`! ${warning.path}: ${warning.message}`)
     return 1
   }
+  for (const warning of result.warnings) log(`! ${warning.path}: ${warning.message}`)
   const slot = result.manifest.slot
   const summary = slot === 'header' || slot === 'footer' ? `${slot} plugin passes` : `${result.manifest.blocks.length} block(s) pass`
   log(`✓ ${result.manifest.id} ${result.manifest.version}: ${summary} the manifest, template and CSS checks.`)

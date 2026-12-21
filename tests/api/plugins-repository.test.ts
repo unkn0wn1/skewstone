@@ -118,7 +118,7 @@ describe('plugin repository API', () => {
     writeTree(join(root, 'bad-archive'), key)
     writeTree(join(root, 'bad-index'), key)
     writeTree(join(root, 'missing-sig'), key)
-    const archivePath = join(root, 'bad-archive/packages/match-thermometer/1.1.3/match-thermometer-1.1.3.tar.gz')
+    const archivePath = join(root, 'bad-archive/packages/match-thermometer/1.1.4/match-thermometer-1.1.4.tar.gz')
     const changed = readTarGz(readFileSync(archivePath)).files.map((file) =>
       file.path === 'thermometer.html' ? { path: file.path, bytes: Buffer.concat([file.bytes, Buffer.from(' ')]) } : file,
     )
@@ -193,13 +193,13 @@ describe('plugin repository API', () => {
     const pat = new Client(server.baseUrl)
     await pat.login('pat-repo@example.org', PASSWORD)
     expect((await pat.get('/plugins/repository')).status).toBe(403)
-    expect((await pat.post('/plugins/repository/install', { id: 'match-thermometer', version: '1.1.3' })).status).toBe(403)
+    expect((await pat.post('/plugins/repository/install', { id: 'match-thermometer', version: '1.1.4' })).status).toBe(403)
   })
 
   it('refuses a tampered archive and leaves no plugin row', async () => {
     const refused = await admin.post('/plugins/repository/install', {
       id: 'match-thermometer',
-      version: '1.1.3',
+      version: '1.1.4',
       repoUrl: `${fixture.url}/bad-archive`,
     })
     expect(refused.status).toBe(400)
@@ -224,11 +224,11 @@ describe('plugin repository API', () => {
   })
 
   it('an editor installs match-thermometer as Official and the install is audited', async () => {
-    const installed = await editor.post('/plugins/repository/install', { id: 'match-thermometer', version: '1.1.3' })
+    const installed = await editor.post('/plugins/repository/install', { id: 'match-thermometer', version: '1.1.4' })
     expect(installed.status).toBe(200)
-    expect(installed.body).toMatchObject({ status: 'enabled', pluginId: 'match-thermometer', trust: 'official', version: '1.1.3' })
+    expect(installed.body).toMatchObject({ status: 'enabled', pluginId: 'match-thermometer', trust: 'official', version: '1.1.4' })
     const rows = await editor.get('/plugins')
-    expect(rows.body.plugins).toEqual([expect.objectContaining({ pluginId: 'match-thermometer', trust: 'Official', version: '1.1.3' })])
+    expect(rows.body.plugins).toEqual([expect.objectContaining({ pluginId: 'match-thermometer', trust: 'Official', version: '1.1.4' })])
     const origin = new URL(fixture.url).origin
     expect(auditRows(server.dir, 'plugin.installed')).toEqual([
       expect.objectContaining({ via: 'repository', repo: origin, trust: 'official', pluginId: 'match-thermometer' }),

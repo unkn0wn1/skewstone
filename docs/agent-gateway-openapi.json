@@ -13644,7 +13644,7 @@
       "post": {
         "operationId": "validate_plugin",
         "summary": "Check plugin files without installing them.",
-        "description": "Check plugin files without installing them. The checks and test render install runs. Saves nothing; never signs.\nUse when: After scaffold_plugin or an edit.\nNot when: Installing now (install_plugin checks too).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `ok`, then `issues` or `pluginId`, `version`, `blocks`.\nExample: {\"files\":{\"plugin.json\":\"{\\\"id\\\":\\\"acme-note\\\"}\",\"note.html\":\"<p>Hi</p>\"}}",
+        "description": "Check plugin files without installing them. The checks and test render install runs. Saves nothing; never signs.\nUse when: After scaffold_plugin or an edit.\nNot when: Installing now (install_plugin checks too).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `ok`, then `issues` or `pluginId`, `version`, `blocks`, and `warnings` when CSS uses a screen width that is not 480, 700, 1024 or 1200px.\nExample: {\"files\":{\"plugin.json\":\"{\\\"id\\\":\\\"acme-note\\\"}\",\"note.html\":\"<p>Hi</p>\"}}",
         "tags": [
           "Read"
         ],
@@ -13655,7 +13655,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`ok`, then `issues` or `pluginId`, `version`, `blocks`.",
+            "description": "`ok`, then `issues` or `pluginId`, `version`, `blocks`, and `warnings` when CSS uses a screen width that is not 480, 700, 1024 or 1200px.",
             "content": {
               "application/json": {
                 "schema": {

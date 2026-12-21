@@ -1,6 +1,8 @@
 // Default public theme and the small client island for registered embeds.
 // Inlined into each HTML page (CSS) or written once per release (embed.js).
 // This is the hand-written v1 render bundle; a Vite compile step can replace it later (ADR 0004).
+import { BREAKPOINTS } from '../../shared/breakpoints'
+
 export { BUNDLE_ID, THEME_CSS } from '../../shared/theme-css'
 
 export const EMBED_JS = `// Tiny client island: load a registered Virtuous form when it is close to view,
@@ -213,7 +215,7 @@ export const HERO_JS = `// Advances each hero carousel. Without this file the fi
     if (controls) controls.hidden = false;
     section.classList.add('js-hero');
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var wide = window.matchMedia('(min-width: 641px)').matches;
+    var wide = window.matchMedia('(min-width: ${BREAKPOINTS.md}px)').matches;
     var prev = section.querySelector('.hero-prev');
     var nextBtn = section.querySelector('.hero-next');
     var pauseBtn = section.querySelector('.hero-pause');

@@ -16,7 +16,7 @@ npx create-skewstone-plugin check . --pack ../acme-note.tgz
   - `--type`: `block` (the default), `header` or `footer`. A header or footer package is chrome: one template, CSS and settings. The site picks it in Site parts, Header or Footer. `--block`, `--label`, `--category` and `--heading` are only for a section.
   - `--category`: one of `Headers`, `Text`, `Media`, `Lists`, `Calls to action`, `Embeds` (quote the two-word one: `--category "Calls to action"`)
   - `--heading`: an optional Add-panel heading of its own (core 0.1.1 or newer)
-- `create-skewstone-plugin check <dir> [--pack <file.tgz>]` runs the manifest, template and CSS checks. With `--pack` it writes the archive and prints its content hash.
+- `create-skewstone-plugin check <dir> [--pack <file.tgz>]` runs the manifest, template and CSS checks. With `--pack` it writes the archive and prints its content hash. A min-width or max-width that is not 480, 700, 1024 or 1200px (or the matching max-width one pixel less) prints a warning and still passes.
 
 ## Scripts and limits
 

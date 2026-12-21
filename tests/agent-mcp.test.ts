@@ -283,7 +283,7 @@ describe('process is hinted to the AI, never enforced', () => {
     // Adding a layout adds the variant name there. It must not raise DESIGN_GUIDE_MAX_CHARS.
     expect(guide.length).toBeLessThanOrEqual(DESIGN_GUIDE_MAX_CHARS)
     // Today's size.
-    expect(guide.length).toBe(7_920)
+    expect(guide.length).toBe(7_935)
     expect(guide).toContain('Do not use a plugin for the header')
     const catalogue = designLayoutCatalogue()
     expect(guide).toContain(catalogue)

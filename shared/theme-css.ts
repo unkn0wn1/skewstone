@@ -1,5 +1,14 @@
 // Public theme CSS. Used by the publish renderer and the editor canvas.
+import { BREAKPOINTS, breakpointMax } from './breakpoints'
 import { hostedFontFaceCss, type HostedFontKey } from './fonts'
+
+const MD = BREAKPOINTS.md
+const LG = BREAKPOINTS.lg
+const XL = BREAKPOINTS.xl
+const SM_MAX = breakpointMax('sm')
+const MD_MAX = breakpointMax('md')
+const LG_MAX = breakpointMax('lg')
+const XL_MAX = breakpointMax('xl')
 
 export const DEFAULT_THEME_TOKENS = {
   ink: '#1f1b16',
@@ -253,14 +262,14 @@ a { color:var(--accent);}
 .site-header-dark:has(details[open]) { background:var(--ink);color:var(--paper);}
 .site-header:has(details[open]) .nav > a, .site-header:has(details[open]) .nav > details > summary { text-shadow:none;}
 .site-header:has(details[open]) > .site-header-inner > .cta-btn { border-color:transparent;box-shadow:none;}
-@media (max-width:1023px) {
+@media (max-width:${LG_MAX}px) {
   .site-logo { width:auto;height:auto;max-height:2.75rem;max-width:calc(100vw - 16rem);}
   .site-header:not(.site-header-hamburger) > .site-header-inner > .nav:not(.nav-hamburger) { display:none;}
   .site-header-centred .site-header-inner { flex-direction:row;}
   .site-header:not(.site-header-hamburger) > .site-header-inner > .cta-btn { margin-left:auto;}
   .site-header:not(.site-header-hamburger) .nav-hamburger { display:contents;}
 }
-@media (min-width:1024px) {
+@media (min-width:${LG}px) {
   .site-header:not(.site-header-hamburger) > .site-header-inner { flex-wrap:nowrap;}
   .site-header-inner > .nav:not(.nav-hamburger) { flex-wrap:nowrap;}
   .site-header:not(.site-header-hamburger) .nav-hamburger { display:none;}
@@ -281,10 +290,10 @@ a { color:var(--accent);}
 .nav a, .nav summary { font-weight:500;color:var(--muted);text-decoration:none;cursor:pointer;list-style:none;}
 .nav > a, .nav > details > summary { display:flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;font-weight:700;font-size:16px;white-space:nowrap;border-radius:var(--radius-pill);}
 .nav-mega-links { list-style:none;margin:0;padding:0;position:static;border:0;box-shadow:none;background:transparent;min-width:0;display:block;}
-@media (min-width:1200px) {
+@media (min-width:${XL}px) {
   .nav > a, .nav > details > summary { padding:0 5px;}
 }
-@media (max-width:1199px) {
+@media (max-width:${XL_MAX}px) {
   .nav { gap:2px;}
   .nav > a, .nav > details > summary { padding:0 3px;font-size:14px;gap:2px;}
   .site-header-inner { gap:8px;}
@@ -310,7 +319,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .cta-band h2 { font-size: clamp(30px, 7.5vw, 52px); line-height: 1.08; letter-spacing: -0.015em; }
 .cta-band p { font-size: clamp(17px, 2.4vw, 20px); }
 :where(.cta-band) .btn { min-height: 60px; font-size: 20px; }
-@media (max-width: 480px) {
+@media (max-width: ${SM_MAX}px) {
   :where(.cta-band) .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -342,7 +351,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .quote { border-left:4px solid var(--decor);margin:0;padding:.25rem 0 .25rem 1.25rem;font-size:clamp(22px, 3.2vw, 32px);font-weight:800;line-height:1.15;}
 .quote footer { margin-top:.75rem;color:var(--muted);font-size:var(--fs-body);font-weight:600;}
 .quote + .btn, .before-after + .btn { margin-top: 1.5rem; }
-@media (min-width:700px) {
+@media (min-width:${MD}px) {
   .split { grid-template-columns:1fr 1fr;}
   .split-image-left .split-copy { order:2;}
   .gallery { grid-template-columns:1fr 1fr;}
@@ -350,7 +359,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
   .before-after { grid-template-columns:1fr 1fr;}
   .trust-groups { grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr));align-items:start;}
 }
-@media (min-width:1024px) {
+@media (min-width:${LG}px) {
   .gallery { grid-template-columns:1fr 1fr 1fr;}
   .cards, .tiers { grid-template-columns:1fr 1fr 1fr;}
 }
@@ -363,7 +372,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .card, .tier { overflow:hidden;}
 .stats > div { background:var(--paper);padding:1rem;}
 .card-body { padding:16px;}
-@media (min-width:760px) {
+@media (min-width:${MD}px) {
   .card-body { padding:22px;}
 }
 .cta-band { background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)));padding:var(--section-y) 0;text-align:center;}
@@ -382,7 +391,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .site-footer a { color:inherit;}
 .site-footer nav[aria-label="Legal"] { display:flex;flex-wrap:wrap;gap:.35rem 1rem;}
 .footer-social { display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0;}
-@media (max-width: 640px), (prefers-reduced-motion: reduce) {
+@media (max-width: ${MD_MAX}px), (prefers-reduced-motion: reduce) {
   .hero-video { display:none;}
 }
 
@@ -431,10 +440,10 @@ export const HEART_CSS = `
 export const UTILITY_CSS = `
 .util { font-size:.9rem;font-weight:600;color:var(--muted);white-space:nowrap;text-decoration:none;}
 .site-header-dark .util { color:var(--paper);}
-@media (max-width: 1023px) {
+@media (max-width: ${LG_MAX}px) {
   .site-header-hamburger .util-bar { display: none; }
 }
-@media (min-width: 1024px) {
+@media (min-width: ${LG}px) {
   .site-header-hamburger .nav-panel .util-drawer { display: none; }
 }
 `
@@ -464,8 +473,8 @@ export const SEARCH_CHROME_CSS = `
 .site-header .site-search button{cursor:pointer}
 .site-header .site-search input:focus-visible,.site-header .site-search button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 .site-search .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media (max-width:1023px){.site-header-inner>.site-search-bar{display:none}}
-@media (min-width:1024px){.nav-panel .site-search-drawer{display:none}}
+@media (max-width:${LG_MAX}px){.site-header-inner>.site-search-bar{display:none}}
+@media (min-width:${LG}px){.nav-panel .site-search-drawer{display:none}}
 `
 
 export const BANNER_ACCENT_CSS = `
@@ -498,7 +507,7 @@ export const FOOTER_COLUMNS_CSS = `
 .ft-base p { margin:0;}
 .ft-legal { display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:.35rem 1rem;min-width:0;}
 .ft-legal nav { display:flex;flex-wrap:wrap;gap:.35rem 1rem;}
-@media (max-width:800px) { .ft-grid { grid-template-columns:1fr;gap:2rem;} .ft-wrap { padding-top:2.25rem;} }
+@media (max-width:${MD_MAX}px) { .ft-grid { grid-template-columns:1fr;gap:2rem;} .ft-wrap { padding-top:2.25rem;} }
 `
 
 /** See-through bar when the page emits .js-over (a leading hero). The bar sticks inside .over-frame, over the hero.
@@ -528,7 +537,7 @@ header.site-header-over.js-over { position:sticky;top:0;z-index:50;align-self:st
 .hero-lead { display:grid;grid-template-rows:auto minmax(min(70vh,36rem),auto);min-height:0;}
 .hero-lead .hero-inner { grid-row:2;align-self:end;}
 .hero-reserve { visibility:hidden;border-bottom:0;grid-row:1;}
-@media (min-width:1024px){.hero-reserve:not(.site-header-hamburger) .reserve-menu{display:none}}
+@media (min-width:${LG}px){.hero-reserve:not(.site-header-hamburger) .reserve-menu{display:none}}
 `
 
 /** Photo tiles beside the links in a mega panel. Appended only when a mega menu actually has tiles. */
@@ -545,7 +554,7 @@ export const TILE_CSS = `
 .nav-mega-tiles .tile:focus-visible { outline:3px solid var(--accent);outline-offset:2px;}
 .site-header-dark .nav-mega-tiles .tile { color:var(--ink);}
 .site-header-dark .nav-mega-tiles .tile-text { background:var(--band);color:var(--ink);}
-@media (max-width:1023px) {
+@media (max-width:${LG_MAX}px) {
   .nav-hamburger .nav-mega-tiles { grid-template-columns:1fr 1fr;gap:10px;}
   .nav-hamburger .nav-mega-tiles > li { grid-column:auto;}
   .nav-hamburger .nav-mega-tiles .tile img { aspect-ratio:3/2;border-radius:10px;}
@@ -596,7 +605,7 @@ export const HERO_CAROUSEL_CSS = `
 .hero-carousel .hero-dot[aria-current="true"]::after { background:var(--paper);transform:scale(1.45);}
 .hero-carousel .hero-sr, .hero-carousel .hero-live { position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;clip:rect(0, 0, 0, 0);white-space:nowrap;}
 .hero-carousel [hidden] { display:none;}
-@media (max-width:640px) {
+@media (max-width:${MD_MAX}px) {
   .hero-carousel .hero-controls { gap:0;padding:.15rem .2rem;}
   .hero-carousel :is(.hero-prev, .hero-next, .hero-pause) { width:44px;height:44px;}
   .hero-carousel .hero-dot { width:24px;min-width:24px;min-height:24px;}
@@ -653,10 +662,10 @@ export const THERMOMETER_CSS = `
 .th-bar-svg { display:block;width:100%;height:auto;overflow:visible;}
 .th-bar-svg text { font-family:system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size:14px;font-weight:800;fill:#fff;}
 .th-scale { display:grid;grid-template-columns:repeat(4, 1fr);text-align:right;font-size:13px;font-weight:700;color:var(--muted);margin-top:6px;}
-@media (min-width:760px) {
+@media (min-width:${MD}px) {
 .th { grid-template-columns:200px 1fr;grid-template-areas:"gauge hd" "gauge info";align-items:start;padding:28px 32px;gap:8px 36px;}
 }
-@media (max-width:759px) {
+@media (max-width:${MD_MAX}px) {
 .th-tubewrap { display:none;}
 .th-bar { display:block;}
 .th-gauge { align-items:stretch;}
@@ -695,7 +704,7 @@ ${pickerWhen('checked', '.ga-stage .ga-f:nth-of-type')} { display:block;}
 ${pickerWhen('checked', '.ga-foot .ga-give:nth-of-type')} { display:inline-flex;}
 ${pickerWhen('checked', '.ga-list .ga-l:nth-of-type')} { border-color:var(--accent);background:color-mix(in srgb, var(--highlight) 55%, #fff);box-shadow:var(--shadow-selected);}
 ${pickerWhen('focus-visible', '.ga-list .ga-l:nth-of-type')} { outline:3px solid var(--ink);outline-offset:2px;}
-@media (min-width:760px) {
+@media (min-width:${MD}px) {
 .ga { grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr);grid-template-areas:"list stage" "foot stage";padding:22px;gap:22px;align-items:start;}
 .ga-foot { flex-direction:row;align-items:center;flex-wrap:wrap;gap:12px 16px;}
 }
@@ -715,7 +724,7 @@ export const RHYTHM_CSS = `
 /** Button group: a row of the existing button styles that stacks on a narrow screen. Appended only when a page has a ButtonGroup. */
 export const BUTTON_ROW_CSS = `
 .btn-row{display:flex;flex-wrap:wrap;gap:.75rem;margin:0;padding:0;list-style:none}
-@media (max-width:480px){
+@media (max-width:${SM_MAX}px){
 .btn-row{flex-direction:column}
 }
 `
@@ -847,18 +856,18 @@ export const HERO_LAYOUT_CSS = `
 :where(.hero-open).hero-medium{min-height:min(68vh,36rem)}
 :where(.hero-open).hero-tall{min-height:min(90vh,54rem)}
 :where(.hero-open).hero-full{min-height:100vh;min-height:100svh}
-@media (min-width:700px){
+@media (min-width:${MD}px){
   .hero-split{grid-template-columns:1fr 1fr;min-height:min(70vh,36rem)}
   :where(.hero-split) .hero-copy{max-width:none;padding-inline:max(var(--space),calc((100vw - var(--max)) / 2)) clamp(2rem,4vw,4rem)}
   :where(.hero-split) picture{height:100%;min-height:100%}
   :where(.hero-split) img{height:100%;aspect-ratio:auto}
 }
-@media (max-width:700px){
+@media (max-width:${MD_MAX}px){
   :where(.hero-open).hero-short{min-height:min(40svh,20rem)}
   :where(.hero-open).hero-medium{min-height:min(56svh,26rem)}
   :where(.hero-open).hero-tall{min-height:min(82svh,38rem)}
 }
-@media (max-width:480px){
+@media (max-width:${SM_MAX}px){
   :where(.hero-open) .hero-actions{flex-direction:column;align-items:stretch}
   :where(.hero-open) .hero-btn{width:100%}
 }
@@ -872,7 +881,7 @@ export const HERO_COVER_CSS = `
 .hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
 .hero-ghost{background:transparent;color:var(--paper);border:2px solid color-mix(in srgb,var(--paper) 72%,transparent);--btn-hover:color-mix(in srgb,var(--paper) 16%,transparent)}
 :where(.hero) p.eyebrow{margin:0 0 .5rem}
-@media (max-width:700px){
+@media (max-width:${MD_MAX}px){
   :where(.hero) .hero-actions{flex-direction:column;align-items:stretch}
   :where(.hero) :where(.hero-actions) .btn{width:100%}
 }
@@ -881,10 +890,10 @@ export const HERO_COVER_CSS = `
 /** Column counts, card treatments, media ratios and a text link. Emitted only when a section on the page uses one.
  *  Selectors stay at (0, 1, 1) or below. No comma inside :where(), so the canvas scoper can prefix each selector. */
 export const SK_PRIMITIVES_CSS = `
-@media (min-width:700px){
+@media (min-width:${MD}px){
 .sk-c2,.sk-c4{grid-template-columns:1fr 1fr}
 }
-@media (min-width:1024px){
+@media (min-width:${LG}px){
 .sk-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .sk-flat{background:transparent;border:0;box-shadow:none}
@@ -927,7 +936,7 @@ export const CARD_LAYOUT_CSS = `
 :where(.cards-rows) .card-body{padding:0}
 :where(.cards-rows) h3{margin:0}
 :where(.cards-rows) picture.sk-r43{aspect-ratio:4/3;border-radius:var(--radius-media)}
-@media (min-width:700px){
+@media (min-width:${MD}px){
 :where(.cards-rows) .cards-row-photo{grid-template-columns:11rem minmax(0,1fr)}
 }
 .card-label{margin:0 0 .4rem}
@@ -955,7 +964,7 @@ export const TEAM_CSS = `
 :where(.team-names) li{margin:0}
 .team-name{margin:0;font-weight:800}
 .team-role{margin:0;color:var(--muted)}
-@media (min-width:700px){
+@media (min-width:${MD}px){
 .team-names{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 `
@@ -1087,7 +1096,7 @@ export const STATS_LAYOUT_CSS = `
 :where(.stats-open) .stat-label{display:block;max-width:16ch;margin:.35rem auto 0;line-height:1.35}
 :where(.stats-band) .stat-value,:where(.stats-band) .stat-label{color:inherit}
 :where(.stats-open) div.stats-rule{border-left:1px solid var(--stats-rule)}
-@media (max-width:700px){
+@media (max-width:${MD_MAX}px){
 :where(.stats-open) .stats{grid-template-columns:1fr}
 :where(.stats-open) div.stats-rule{border-left:0;border-top:1px solid var(--stats-rule)}
 }
@@ -1148,7 +1157,7 @@ export const CTA_LAYOUT_CSS = `
 :where(.cta-open) .btn{min-height:48px;justify-self:var(--cta-btn-place,auto)}
 :where(.cta-panel) .wrap{max-width:36rem;background:var(--cta-card, var(--surface));padding:clamp(1.75rem,3vw,2.5rem);border:1px solid color-mix(in srgb, currentColor 28%, transparent);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
 :where(.cta-panel) h2,:where(.cta-panel) p{margin-inline:auto}
-@media (max-width:700px){
+@media (max-width:${MD_MAX}px){
 :where(.cta-open) .wrap{grid-template-columns:1fr}
 :where(.cta-open) .btn{width:100%;justify-self:stretch}
 }
@@ -1167,7 +1176,7 @@ export type GalleryLayout = (typeof GALLERY_LAYOUTS)[number]
  *  No comma inside :where(), so the canvas scoper can prefix each selector. */
 export const GALLERY_LAYOUT_CSS = `
 .gallery-open{--gallery-span:1}
-@media (min-width:700px){
+@media (min-width:${MD}px){
 .gallery-mosaic{--gallery-span:2}
 }
 :where(.gallery-open) > :first-child{grid-column:span var(--gallery-span);grid-row:span var(--gallery-span)}
@@ -1194,13 +1203,13 @@ export const TEXT_IMAGE_STYLE_CSS = `
 :where(.split-open) .split picture{display:block;min-width:0;max-width:none}
 :where(.split-open) .split img{display:block;width:100%;object-fit:cover;aspect-ratio:4/3;border-radius:var(--split-radius)}
 :where(.split-overlap) .split-copy{position:relative;z-index:1;color:var(--ink);padding:clamp(1.25rem,3vw,2.25rem);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
-@media (min-width:700px){
+@media (min-width:${MD}px){
 :where(.split-open) picture{width:calc(100% + var(--split-pull));justify-self:start}
 :where(.split-open) :where(.split-image-left) picture{justify-self:end}
 :where(.split-overlap) .split-copy{margin-inline-end:calc(-1 * var(--split-card))}
 :where(.split-overlap) :where(.split-image-left) .split-copy{margin-inline:calc(-1 * var(--split-card)) 0}
 }
-@media (max-width:699px){
+@media (max-width:${MD_MAX}px){
 :where(.split-open) picture{width:calc(100% + 2 * var(--split-pull));margin-inline:calc(-1 * var(--split-pull))}
 :where(.split-overlap) picture{margin-block-start:calc(-1 * var(--split-card))}
 }
@@ -1255,7 +1264,7 @@ export const PRICING_CSS = `
 :where(.price-list) .tier-amount{margin:0 0 0 auto;font-size:var(--fs-body)}
 :where(.price-list) .price-period{margin:0}
 :where(.price-list) .price-note,:where(.price-list) .price-features,:where(.price-list) .btn{flex-basis:100%}
-@media (min-width:1024px){
+@media (min-width:${LG}px){
 .price-four{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 `
@@ -1265,7 +1274,7 @@ export const PRICING_CSS = `
  * fit; tall and full keep the base minimum for the hero row as well. */
 export const HERO_SIZES = ['short', 'medium', 'tall', 'full'] as const
 export type HeroSize = (typeof HERO_SIZES)[number]
-export const HERO_SIZE_CSS = `.hero.hero-short{min-height:min(46vh,26rem)}.hero.hero-medium{min-height:min(68vh,36rem)}.hero.hero-tall{min-height:min(90vh,54rem)}.hero.hero-full{min-height:100vh;min-height:100svh}.hero-lead.hero-short,.hero-lead.hero-medium{grid-template-rows:auto 1fr}@media (max-width:700px){.hero.hero-short{min-height:min(40svh,20rem)}.hero.hero-medium{min-height:min(56svh,26rem)}.hero.hero-tall{min-height:min(82svh,38rem)}}`
+export const HERO_SIZE_CSS = `.hero.hero-short{min-height:min(46vh,26rem)}.hero.hero-medium{min-height:min(68vh,36rem)}.hero.hero-tall{min-height:min(90vh,54rem)}.hero.hero-full{min-height:100vh;min-height:100svh}.hero-lead.hero-short,.hero-lead.hero-medium{grid-template-rows:auto 1fr}@media (max-width:${MD_MAX}px){.hero.hero-short{min-height:min(40svh,20rem)}.hero.hero-medium{min-height:min(56svh,26rem)}.hero.hero-tall{min-height:min(82svh,38rem)}}`
 
 /** Side-by-side sections. Emitted only when a page has a Columns section.
  *  From 700px, `grid-column` follows `data-col`, so the document order can be the stack.
@@ -1279,7 +1288,7 @@ export const COLUMNS_CSS = `
 .sk-col[data-align=middle]{align-self:center}
 .sk-col[data-align=bottom]{align-self:end}
 .sk-col:empty{display:none}
-@media (min-width:700px){
+@media (min-width:${MD}px){
 .sk-columns[data-ratio="1:1"]{grid-template-columns:1fr 1fr}
 .sk-columns[data-ratio="2:1"]{grid-template-columns:2fr 1fr}
 .sk-columns[data-ratio="1:2"]{grid-template-columns:1fr 2fr}

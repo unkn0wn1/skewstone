@@ -30,7 +30,7 @@ test('static button group is a row on a wide screen and a stack on a narrow one,
   const html = await rendered('default')
   expect(html).toContain('<a class="btn" href="#donate">Donate</a>')
   expect(html).toContain('<a class="btn-secondary" href="/our-work">Our work</a>')
-  expect(html).toContain('@media (max-width:480px)')
+  expect(html).toContain('@media (max-width:479px)')
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.setContent(html, { waitUntil: 'domcontentloaded' })
