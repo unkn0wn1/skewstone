@@ -9,10 +9,10 @@ import { BUNDLE_ID } from '../../../shared/theme-css'
 import type { Db } from '../../db/client'
 import { pluginFiles, pluginSettings, plugins } from '../../db/schema'
 import type { ServiceCtx } from '../context'
-import { setBlockRegistry } from '../../utils/state'
+import { setBlockRegistry, tryDefaultRuntime } from '../../utils/state'
 import { siteIdOfFile, type SiteRuntime } from '../site-runtime'
-import { compiledPluginBlocks, testRenderPlugin } from './render-check'
-import { clearPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime } from './runtime'
+import { testRenderPlugin } from './render-check'
+import { clearPluginRuntimes, refreshDefaultPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime } from './runtime'
 import { currentSandbox, type Sandbox } from '../demo-sandbox'
 
 const FILE_MISMATCH = 'The stored files do not match this plugin.'
@@ -84,18 +84,6 @@ async function loadOne(db: Db, row: PluginRow): Promise<LoadedPlugin> {
   }
 }
 
-function loadOneCompiled(db: Db, row: PluginRow): LoadedPlugin {
-  try {
-    const read = readPlugin(db, row)
-    if (!read.ok) return read
-    const compiled = compiledPluginBlocks({ manifest: read.manifest, files: read.files })
-    if (!compiled.ok) return { ok: false, message: compiled.message }
-    return blocksOf(row, read.manifest, compiled.blocks)
-  } catch {
-    return { ok: false, message: LOAD_FAILED }
-  }
-}
-
 function enabledRows(db: Db, siteId: string): PluginRow[] {
   const rows = db.select().from(plugins).where(and(eq(plugins.siteId, siteId), eq(plugins.status, 'enabled'))).all()
   rows.sort((a, b) => (a.pluginId < b.pluginId ? -1 : a.pluginId > b.pluginId ? 1 : 0))
@@ -143,21 +131,26 @@ export async function loadEnabledPlugins(db: Db, siteId: string, now: Date): Pro
   return gather(db, rows, loaded, now)
 }
 
-function loadEnabledPluginsSync(db: Db, siteId: string, now: Date): { registry: BlockRegistry; runtimes: PluginBlockRuntime[] } {
-  const rows = enabledRows(db, siteId)
-  return gather(db, rows, rows.map((row) => loadOneCompiled(db, row)), now)
-}
-
 /**
- * Put this site's enabled plugins on its runtime. Called when the pool opens the site, so the registry
- * is ready before the request continues. Install already test-rendered the package; this compiles it again.
- * Demo sandboxes keep their plugins on the sandbox.
+ * Run the boot check for this open: render each enabled plugin, disable a row that fails, and keep the result
+ * on the runtime. Idempotent per open. A plugin change that lands first is left in place.
+ * Demo sandboxes keep their plugins on the sandbox, not on this runtime.
  */
-export function attachEnabledPlugins(rt: SiteRuntime): void {
-  if (currentSandbox()) return
-  const loaded = loadEnabledPluginsSync(rt.handle.db, rt.siteId, new Date())
-  replacePluginRuntimes(loaded.runtimes, rt.siteId)
-  rt.registry = loaded.registry
+export function ensureSitePlugins(rt: SiteRuntime, now = new Date()): Promise<void> {
+  if (currentSandbox()) return Promise.resolve()
+  if (rt.pluginsReady) return rt.pluginsReady
+  const token = rt.pluginToken
+  const job = loadEnabledPlugins(rt.handle.db, rt.siteId, now).then((loaded) => {
+    if (rt.pluginToken !== token) return
+    replacePluginRuntimes(loaded.runtimes, rt.siteId)
+    rt.registry = loaded.registry
+  })
+  rt.pluginsReady = job
+  job.catch((error: unknown) => {
+    if (rt.pluginsReady === job) rt.pluginsReady = null
+    console.error(JSON.stringify({ level: 'error', msg: 'plugins did not load', siteId: rt.siteId, error: error instanceof Error ? error.message : String(error) }))
+  })
+  return job
 }
 
 /** Re-check enabled rows and make them this site's registry and runtimes. */
@@ -196,6 +189,13 @@ export async function bootPlugins(db: Db, now: Date = new Date()): Promise<void>
   if (!siteId) {
     clearPluginRuntimes()
     setBlockRegistry(createDefaultRegistry())
+    return
+  }
+  const rt = tryDefaultRuntime()
+  if (rt?.siteId === siteId) {
+    await ensureSitePlugins(rt, now)
+    refreshDefaultPluginRuntimes()
+    setBlockRegistry(rt.registry, siteId)
     return
   }
   setBlockRegistry(await syncEnabledPlugins(db, siteId, now), siteId)

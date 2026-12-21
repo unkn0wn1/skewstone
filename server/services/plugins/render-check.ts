@@ -120,18 +120,6 @@ function minimalSite(pluginBlocks: Record<string, PluginBlockRuntime>): SiteRend
   }
 }
 
-/** Compile every block. The install and boot paths then draw one example page; opening a site does not. */
-export function compiledPluginBlocks(input: RenderCheckInput): RenderCheckResult {
-  const settings = settingInfo(input.manifest)
-  const blocks: PluginBlockRuntime[] = []
-  for (const block of input.manifest.blocks) {
-    const built = compileBlock(input.manifest, block, input.files, settings)
-    if ('ok' in built) return built
-    blocks.push(built)
-  }
-  return { ok: true, blocks }
-}
-
 export async function testRenderPlugin(input: RenderCheckInput): Promise<RenderCheckResult> {
   const settings = settingInfo(input.manifest)
   const blocks: PluginBlockRuntime[] = []

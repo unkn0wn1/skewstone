@@ -1,10 +1,10 @@
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { auditEvents, pluginFiles, pluginSettings, plugins, sites, versions } from '../server/db/schema'
 import { installPluginArchive } from '../server/services/plugins/install'
-import { bootPlugins, effectiveBundleId } from '../server/services/plugins/load'
+import { bootPlugins, effectiveBundleId, ensureSitePlugins } from '../server/services/plugins/load'
 import { clearPluginRuntimes, getPluginRuntime } from '../server/services/plugins/runtime'
 import { AppError } from '../server/services/errors'
 import { getBlockRegistry, setBlockRegistry } from '../server/utils/state'
@@ -258,6 +258,35 @@ describe('plugin install and boot', () => {
     expect(ctx.db.select().from(pluginFiles).where(eq(pluginFiles.pluginId, 'alpha-note')).all().length).toBeGreaterThan(0)
     expect(lines.some((line) => line.includes('plugin disabled on boot') && line.includes('alpha-note'))).toBe(true)
     expect(lines.join('\n').includes('<section>')).toBe(false)
+  })
+
+  it('opening a site disables a plugin whose rendered page exceeds the plugin CSS reserve', async () => {
+    const { ctx, admin, runtime } = setup()
+    const doc = manifest({ blocks: [{ ...manifest().blocks[0], css: 'note.css' }] })
+    await installPluginArchive(ctx, admin, writeTarGz([
+      { path: 'plugin.json', bytes: Buffer.from(JSON.stringify(doc)) },
+      { path: 'note.html', bytes: Buffer.from('<section>Hello</section>') },
+      { path: 'note.css', bytes: Buffer.from('.m{color:#112233}') },
+    ]), null)
+    const rules = Array.from({ length: 900 }, (_, i) => `.m${i}{color:#112233}`).join('')
+    const files = ctx.db.select().from(pluginFiles).where(eq(pluginFiles.pluginId, 'hello-note')).all()
+    const next = files.map((file) => ({
+      path: file.path,
+      bytes: file.path === 'note.css' ? Buffer.from(rules) : Buffer.from(file.bytes),
+    }))
+    ctx.db.update(plugins).set({ contentHash: contentHash(next).hex }).where(eq(plugins.pluginId, 'hello-note')).run()
+    for (const file of next) {
+      ctx.db.update(pluginFiles).set({
+        bytes: file.bytes,
+        size: file.bytes.length,
+        sha256: createHash('sha256').update(file.bytes).digest('hex'),
+      }).where(and(eq(pluginFiles.siteId, ctx.siteId), eq(pluginFiles.pluginId, 'hello-note'), eq(pluginFiles.path, file.path))).run()
+    }
+    await ensureSitePlugins(runtime)
+    const row = ctx.db.select().from(plugins).where(eq(plugins.pluginId, 'hello-note')).get()
+    expect(row?.status).toBe('disabled')
+    expect(row?.statusMessage).toBe("This page's plugin CSS is over the limit.")
+    expect(runtime.registry.has('hello-note/Note')).toBe(false)
   })
 
   it('builds a bundle id from enabled plugins without changing the theme id', () => {

@@ -49,7 +49,14 @@ async function agent(method: string, path: string, body?: Record<string, unknown
     },
     body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
   })
-  const payload = await res.json() as { error?: { message?: string }; blocks?: { type: string }[]; components?: { type: string }[]; page_types?: { key: string; allowed_section_types: string[] }[]; result?: { page_id?: string } }
+  const payload = await res.json() as {
+    error?: { message?: string }
+    blocks?: { type: string }[]
+    components?: { type: string }[]
+    page_types?: { key: string; allowed_section_types: string[] }[]
+    result?: { page_id?: string }
+    doc?: { allowedBlocks?: string[] }
+  }
   return { ok: res.ok && !payload.error, status: res.status, body: payload }
 }
 
@@ -90,10 +97,40 @@ describe('plugin blocks on a site created after boot', () => {
     expect(installed.ok, JSON.stringify(installed.body)).toBe(true)
     expect(installed.body).toMatchObject({ status: 'enabled', pluginId: 'aau-sponsorship-bar' })
 
+    // update_page_type checks the runtime registry (assertKnownBlocks), which is what the Page Types screen edits.
+    // install publishes every page type, so the draft stays locked until that job finishes.
+    const story = await agent('GET', 'harbour/v1/manage/page-types/get?key=story')
+    expect(story.ok, JSON.stringify(story.body)).toBe(true)
+    const storyBlocks = [...new Set([...(story.body.doc?.allowedBlocks ?? []), TYPE])]
+    const storyUpdate = () => agent('POST', 'harbour/v1/manage/page-types/update', { key: 'story', set: { allowedBlocks: storyBlocks }, reason: REASON })
+    let updated = await storyUpdate()
+    for (let i = 0; i < 40 && !updated.ok && (updated.body.error?.message ?? '').includes('being published'); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      updated = await storyUpdate()
+    }
+    expect(updated.ok, JSON.stringify(updated.body)).toBe(true)
+    const foreignStory = await agent('GET', `${firstSlug}/v1/manage/page-types/get?key=story`)
+    expect(foreignStory.ok, JSON.stringify(foreignStory.body)).toBe(true)
+    const foreignType = await agent('POST', `${firstSlug}/v1/manage/page-types/update`, {
+      key: 'story',
+      set: { allowedBlocks: [...new Set([...(foreignStory.body.doc?.allowedBlocks ?? []), TYPE])] },
+      reason: REASON,
+    })
+    expect(foreignType.ok, JSON.stringify(foreignType.body)).toBe(false)
+    expect(foreignType.body.error?.message ?? '').toContain('not in the library')
+
+    // The page type editor reads this catalogue, not list_page_types.
+    const gui = await m.op.get<{ blocks?: { type: string }[] }>('/s/harbour/plugins/catalog')
+    expect(gui.status, JSON.stringify(gui.body)).toBe(200)
+    expect((gui.body.blocks ?? []).map((block) => block.type)).toContain(TYPE)
+    const otherGui = await m.op.get<{ blocks?: { type: string }[] }>(`/s/${firstSlug}/plugins/catalog`)
+    expect(otherGui.status, JSON.stringify(otherGui.body)).toBe(200)
+    expect((otherGui.body.blocks ?? []).map((block) => block.type)).not.toContain(TYPE)
+
     expect(await seesBlock('harbour')).toBe(true)
     const allowed = (installed.body as { pageTypes?: { allowed?: string[] } }).pageTypes?.allowed ?? []
     expect(allowed).toContain('standard')
-    // The allowed lists are published by a job, so the catalogue is ahead of list_page_types by one worker tick.
+    // install writes the draft and queues a publish. list_page_types reads the published rules, so it can lag one worker tick.
     let listed = false
     for (let i = 0; i < 40 && !listed; i++) {
       const pageTypes = await agent('GET', 'harbour/v1/page-types')

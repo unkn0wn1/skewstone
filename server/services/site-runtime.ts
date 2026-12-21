@@ -19,6 +19,11 @@ export function siteIdOfFile(db: Db): string | null {
 }
 
 export class SiteRuntime {
+  /** Bumped when a plugin change writes this runtime, so an in-flight open load does not overwrite it. */
+  pluginToken = 0
+  /** The boot-equivalent plugin check for this open, or null until the pool starts one. */
+  pluginsReady: Promise<void> | null = null
+
   constructor(
     readonly siteId: string,
     readonly paths: SitePaths,

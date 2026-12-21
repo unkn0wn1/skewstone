@@ -80,6 +80,12 @@ export async function drainSite(ctx: ServiceCtx, handlers: JobHandlers, lanes?: 
   while (await runJobsOnce(ctx, handlers, lanes)) {}
 }
 
+/** Wait for the open's plugin check, then drain. The registry on the context is the one the check produced. */
+export async function drainReady(rt: SiteRuntime, handlers: JobHandlers, lanes?: Lane[]): Promise<void> {
+  if (rt.pluginsReady) await rt.pluginsReady
+  await drainSite(rt.ctx(), handlers, lanes)
+}
+
 /**
  * Run queued jobs for every active site, including the one that used to be site #1.
  * The daily backup is queued once, on the backup home, before the sites are drained.
@@ -90,6 +96,7 @@ export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandl
   for (const site of activeSites(ms.install)) {
     try {
       const rt = ms.pool.get(site)
+      if (rt.pluginsReady) await rt.pluginsReady
       runtimes.set(site.id, rt)
       opened.push(rt.ctx())
     } catch (error) {

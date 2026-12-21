@@ -12,7 +12,7 @@ import { databaseToOpen, isSqliteFile } from '../services/multisite/move-open'
 import { ensureV2PublicInclude, moveLegacySite } from '../services/multisite/move-site'
 import { multisiteEnabled, setSessionsRevokedListener } from '../services/multisite/principal'
 import { setMultisite } from '../services/multisite/state'
-import { setLoadPluginsOnOpen, SitePool } from '../services/site-pool'
+import { SitePool } from '../services/site-pool'
 import { processRuntime, setDbHandle, setOnlySiteLookup, setSiteRuntimeLookup } from '../utils/state'
 
 /** Local and non-Compose starts still need these directories. Compose uses the prepare service: nginx can create the bind mounts as root before Node runs. */
@@ -72,6 +72,8 @@ export default defineNitroPlugin(async () => {
       migrations: () => files,
       opened: processRuntime,
       hasPendingJobs: (rt) => !!rt.handle.sqlite.prepare("SELECT 1 FROM jobs WHERE state IN ('queued', 'running') LIMIT 1").get(),
+      // Same plugin check as boot. The request middleware and the worker await it; get() itself stays synchronous.
+      loadPlugins: true,
     })
     setMultisite({ install, pool, dataRoot, rootDomain: process.env.SITEBUILDER_SITES_ROOT_DOMAIN ?? null })
     setOnlySiteLookup(() => {
@@ -84,7 +86,6 @@ export default defineNitroPlugin(async () => {
         return null
       }
     })
-    setLoadPluginsOnOpen(true)
     setSiteRuntimeLookup((siteId) => pool.runtimeOf(siteId))
     setSessionsRevokedListener((userId) => revokeInstallSessionsFor(install, userId))
     ensureV2PublicInclude(install, dataRoot, process.env)

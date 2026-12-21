@@ -96,34 +96,25 @@ export function siteRoot(): string {
   return (defaultRuntime?.paths ?? openedPaths ?? legacySitePaths(path)).root
 }
 
-function takeRegistry(rt: SiteRuntime, next: BlockRegistry, seen: Set<SiteRuntime>): void {
-  if (seen.has(rt)) return
-  seen.add(rt)
+function assignRegistry(rt: SiteRuntime | null, next: BlockRegistry, siteId?: string): void {
+  if (!rt || (siteId && rt.siteId !== siteId)) return
+  rt.pluginToken += 1
   rt.registry = next
+  if (rt.pluginsReady) rt.pluginsReady = Promise.resolve()
 }
 
-function sameSite(rt: SiteRuntime | null, siteId?: string): rt is SiteRuntime {
-  return !!rt && (!siteId || rt.siteId === siteId)
-}
-
-function writesDefault(siteId: string | undefined, pooled: SiteRuntime | null): boolean {
-  if (!siteId) return true
-  const defaultId = defaultRuntime?.siteId ?? pooled?.siteId
-  return !defaultId || siteId === defaultId
-}
-
-/** Set a site's registry. Without a site id, or for the default site, it is also the process default. */
+/**
+ * Set a site's registry. With no site id, or for the default site, it is also the process default.
+ * The process runtime, the oldest pooled site and the pool lookup can be the same object; writing twice is harmless.
+ */
 export function setBlockRegistry(next: BlockRegistry, siteId?: string) {
   const pooled = onlySite?.() ?? null
   const named = siteId ? siteRuntimeLookup?.(siteId) ?? null : null
-  const seen = new Set<SiteRuntime>()
-  if (writesDefault(siteId, pooled)) {
-    registry = next
-    if (sameSite(defaultRuntime, siteId)) takeRegistry(defaultRuntime, next, seen)
-    if (sameSite(pooled, siteId)) takeRegistry(pooled, next, seen)
-  }
-  if (named) takeRegistry(named, next, seen)
-  else if (siteId && sameSite(pooled, siteId)) takeRegistry(pooled, next, seen)
+  const defaultId = defaultRuntime?.siteId ?? pooled?.siteId
+  const writesProcess = !siteId || !defaultId || siteId === defaultId
+  if (writesProcess) registry = next
+  const targets = [writesProcess ? defaultRuntime : null, writesProcess ? pooled : null, named ?? (siteId ? pooled : null)]
+  for (const rt of targets) assignRegistry(rt, next, siteId)
 }
 
 export function getBlockRegistry(): BlockRegistry {

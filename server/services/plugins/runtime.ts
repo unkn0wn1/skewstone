@@ -42,6 +42,13 @@ export function replacePluginRuntimes(blocks: readonly PluginBlockRuntime[], sit
   if (!siteId || defaultSite === null || siteId === defaultSite) current = next
 }
 
+/** Copy the default site's map back onto `current` after a load that ran before the default site was chosen. */
+export function refreshDefaultPluginRuntimes(): void {
+  if (!defaultSite) return
+  const site = bySite.get(defaultSite)
+  if (site) current = site
+}
+
 export function clearPluginRuntimes(siteId?: string): void {
   if (siteId) {
     bySite.delete(siteId)
