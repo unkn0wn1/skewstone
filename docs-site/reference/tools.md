@@ -128,7 +128,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `publish_page_type` | design | manage | `POST /agent/v1/manage/page-types/publish` | Publish a page type draft. |
 | `list_plugins` | plugins | read | `GET /agent/v1/manage/plugins` | List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. |
 | `list_plugin_repository` | plugins | read | `GET /agent/v1/manage/plugins/repository` | List the plugins offered by the official plugin repository. |
-| `scaffold_plugin` | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal, valid package. |
+| `scaffold_plugin` | plugins | read | `POST /agent/v1/manage/plugins/scaffold` | Start a new plugin: returns the files of a minimal block, header or footer package. |
 | `validate_plugin` | plugins | read | `POST /agent/v1/manage/plugins/validate` | Check plugin files without installing them. |
 | `install_plugin` | plugins | manage | `POST /agent/v1/manage/plugins/install` | Install a declarative plugin from text files, as a self-installed plugin. |
 | `install_plugin_from_repository` | plugins | manage | `POST /agent/v1/manage/plugins/install-from-repository` | Install a plugin from the signed plugin repository. |

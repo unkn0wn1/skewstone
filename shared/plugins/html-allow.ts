@@ -61,6 +61,9 @@ const ANCHOR_ATTRS = ['href', 'target', 'rel', 'aria-current', 'aria-label', 'ar
 
 const BUTTON_ATTRS = ['type', 'aria-expanded', 'aria-controls', 'aria-haspopup', 'aria-label', 'class', 'id', 'role']
 
+/** Exclusive accordion group. A literal token, same shape as a class. */
+const DETAILS_ATTRS = ['name']
+
 /** `data-` names a chrome template may set. The runtime wrapper owns the two reserved names. */
 const DATA_ATTR = /^data-[a-z][a-z0-9-]{0,31}$/
 const RESERVED_DATA = new Set(['data-sb-plugin', 'data-chrome-plugin'])
@@ -167,7 +170,7 @@ export function canonicalAttr(tag: string, raw: string, surface: TemplateSurface
   if (surface === 'chrome') {
     if (RESERVED_DATA.has(lower)) return null
     if (DATA_ATTR.test(lower)) return lower
-    const own = tag === 'a' ? ANCHOR_ATTRS : tag === 'button' ? BUTTON_ATTRS : null
+    const own = tag === 'a' ? ANCHOR_ATTRS : tag === 'button' ? BUTTON_ATTRS : tag === 'details' ? DETAILS_ATTRS : null
     if (own) {
       const found = own.find((item) => item.toLowerCase() === lower)
       if (found) return found
