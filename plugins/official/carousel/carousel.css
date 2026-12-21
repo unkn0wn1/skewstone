@@ -172,11 +172,7 @@
   }
   .carousel-track::scroll-button(inline-start):disabled,
   .carousel-track::scroll-button(inline-end):disabled {
-    background: color-mix(in srgb, var(--paper) 82%, var(--ink));
-    color: var(--ink);
-    border-color: var(--ink);
-    opacity: 1;
-    cursor: default;
+    visibility: hidden;
   }
   .carousel-track::scroll-marker-group {
     display: flex;

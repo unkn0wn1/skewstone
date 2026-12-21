@@ -241,7 +241,7 @@ The official `carousel` package adds a `Carousel` section (`carousel/Carousel`).
 
 The published markup is a horizontal list with CSS scroll snap. It works with no JavaScript: swipe on a touch screen, tab to the track, and use the arrow keys. When there is more than one slide, every width shows a peek of the next slide, including `visible` `1` on a wide screen. From 700px a tablet shows at most two slides plus that peek. From 1024px the `visible` count applies, still with a peek. The package ships no script, so install does not ask to trust scripts. There is no autoplay.
 
-Where the browser supports CSS Overflow 5, `::scroll-button` draws previous and next controls on the photo row and `::scroll-marker` draws up to 12 dots on one row. Card slides keep those arrows on the photo, above the title and text. Other browsers keep the peek, swipe and scroll. The track is a named region: the section heading when there is one, otherwise `Slides`. Each slide is a list item. A section template may set `aria-label` from a text field.
+Where the browser supports CSS Overflow 5, `::scroll-button` draws previous and next controls on the photo row and `::scroll-marker` draws up to 12 dots on one row. Card slides keep those arrows on the photo, above the title and text. A disabled arrow is hidden. Other browsers keep the peek, swipe and scroll. The track is a named region: the section heading when there is one, otherwise `Slides`. Each slide is a list item. A section template may set `aria-label` from a text field.
 
 ## Superseded official packages
 

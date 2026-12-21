@@ -113,7 +113,7 @@ describe('carousel plugin', () => {
     expect(text).toContain('width: 24px')
     expect(text).toContain('width: 44px')
     expect(text).toContain('flex-wrap: nowrap')
-    expect(text).toContain('opacity: 1')
+    expect(text).toContain('visibility: hidden')
     expect(readFileSync(join(dir, 'carousel.html'), 'utf8').includes('<script')).toBe(false)
   })
 
