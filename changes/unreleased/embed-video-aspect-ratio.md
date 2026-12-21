@@ -1,0 +1,1 @@
+- **YouTube and Vimeo embeds.** YouTube and Vimeo embeds now keep a 16:9 shape instead of a fixed 320px height.

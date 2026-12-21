@@ -46,6 +46,11 @@ export const EMBED_PROVIDER_LABELS: Record<EmbedProvider, string> = {
   iframe: 'Any https page (generic iframe)',
 }
 
+/** YouTube and Vimeo are 16:9 video. Forms, maps and the generic iframe keep the plain frame. */
+export function embedIsVideo(provider: string): boolean {
+  return provider === 'youtube' || provider === 'vimeo'
+}
+
 export const EMBED_INPUT_HINTS: Record<EmbedProvider, string> = {
   virtuous: 'The Virtuous form id.',
   youtube: 'The YouTube video id.',

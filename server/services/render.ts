@@ -26,7 +26,7 @@ import {
   tubeLayout,
 } from '../../shared/thermometer'
 import { readEmbedChoices, type EmbedHostPolicy } from '../../shared/choices-embeds'
-import { embedIsSample, resolveEmbed } from '../../shared/embeds'
+import { embedIsSample, embedIsVideo, resolveEmbed } from '../../shared/embeds'
 import { virtuousPrefill } from '../../shared/donate-prefill'
 import { clientReferenceForPath, stripeDonationHref } from '../../shared/stripe-links'
 import type { ImageRef } from '../../shared/blocks/define'
@@ -2183,7 +2183,7 @@ function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderC
   const frame =
     src && title
       ? h('iframe', {
-          class: 'embed-frame',
+          class: embedIsVideo(embed.provider) ? 'embed-frame embed-frame-video' : 'embed-frame',
           src,
           title,
           loading: 'lazy',

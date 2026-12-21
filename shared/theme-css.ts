@@ -376,6 +376,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .embed { background:var(--band);padding:3.5rem 0;}
 .donate-box { padding:1.5rem;min-height:12rem;border:2px solid var(--highlight);}
 .embed-frame { width:100%;min-height:20rem;border:0;}
+.embed-frame-video { aspect-ratio:16 / 9;height:auto;min-height:0;}
 .embed-fallback { margin:0;}
 .site-footer { padding:2rem 0 3rem;color:var(--muted);font-size:.9rem;border-top:1px solid var(--line);margin-top:2rem;}
 .site-footer a { color:inherit;}

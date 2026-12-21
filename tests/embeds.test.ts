@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readEmbedChoices } from '../shared/choices-embeds'
-import { embedIsSample, GENERIC_IFRAME_SANDBOX, resolveEmbed, SAMPLE_CALENDLY_URL, SAMPLE_FORM_ID, SAMPLE_MAP_URL, type EmbedResolution } from '../shared/embeds'
-import { settingsPatchSchema } from '../shared/settings'
+import { embedIsSample, embedIsVideo, GENERIC_IFRAME_SANDBOX, resolveEmbed, SAMPLE_CALENDLY_URL, SAMPLE_FORM_ID, SAMPLE_MAP_URL, type EmbedResolution } from '../shared/embeds'
+import { EMBED_PROVIDER_KEYS, settingsPatchSchema } from '../shared/settings'
 import { emptyPageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
 import { renderPageHtml, type SiteRenderContext } from '../server/services/render'
@@ -43,6 +43,20 @@ function frameSrc(csp: string) {
 }
 
 describe('embed presets', () => {
+  it('treats only YouTube and Vimeo as 16:9 video', () => {
+    expect(EMBED_PROVIDER_KEYS.filter((provider) => embedIsVideo(provider))).toEqual(['youtube', 'vimeo'])
+    expect(EMBED_PROVIDER_KEYS.filter((provider) => !embedIsVideo(provider))).toEqual([
+      'virtuous',
+      'tally',
+      'google_forms',
+      'google_maps',
+      'calendly',
+      'mailchimp',
+      'eventbrite',
+      'iframe',
+    ])
+  })
+
   it('keeps the original providers on the same src and origin', () => {
     expect(ok(resolveEmbed('youtube', { videoId: 'dQw4w9wgGcQ' })).src).toBe('https://www.youtube-nocookie.com/embed/dQw4w9wgGcQ')
     expect(ok(resolveEmbed('youtube', { videoId: 'dQw4w9wgGcQ' })).frameOrigins).toEqual(['https://www.youtube-nocookie.com'])

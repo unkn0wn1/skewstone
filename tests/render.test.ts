@@ -315,6 +315,46 @@ http {
     expect(rendered.html).toContain('youtube-nocookie.com/embed/dQw4w9wgGcQ')
   })
 
+  it('gives YouTube and Vimeo a 16:9 frame and leaves maps and forms on the plain frame', async () => {
+    const youtubeId = 'emb_00000000000000000000000001'
+    const vimeoId = 'emb_00000000000000000000000002'
+    const mapsId = 'emb_00000000000000000000000003'
+    const tallyId = 'emb_00000000000000000000000004'
+    const doc = emptyPageDoc('Media')
+    doc.blocks = [
+      { id: 'b1', type: 'Embed', v: 1, props: { embed: youtubeId, title: 'A talk' } },
+      { id: 'b2', type: 'Embed', v: 1, props: { embed: vimeoId, title: 'A film' } },
+      { id: 'b3', type: 'Embed', v: 1, props: { embed: mapsId, title: 'A map' } },
+      { id: 'b4', type: 'Embed', v: 1, props: { embed: tallyId, title: 'A form' } },
+    ]
+    const rendered = await renderPageHtml({
+      doc,
+      pageId: 'pg_media',
+      versionId: 'ver_1',
+      path: '/media',
+      site: site({
+        embeds: {
+          [youtubeId]: { id: youtubeId, provider: 'youtube', name: 'A talk', config: { videoId: 'dQw4w9wgGcQ' } },
+          [vimeoId]: { id: vimeoId, provider: 'vimeo', name: 'A film', config: { videoId: '76979871' } },
+          [mapsId]: { id: mapsId, provider: 'google_maps', name: 'A map', config: { url: 'https://www.google.com/maps/embed?pb=abc123' } },
+          [tallyId]: { id: tallyId, provider: 'tally', name: 'A form', config: { formId: 'abc123' } },
+        },
+      }),
+    })
+    const frames = [...rendered.html.matchAll(/<iframe\b[^>]*>/g)].map((match) => match[0])
+    const frameFor = (src: string) => frames.find((frame) => frame.includes(src))
+    expect(frameFor('youtube-nocookie.com')).toContain('class="embed-frame embed-frame-video"')
+    expect(frameFor('player.vimeo.com')).toContain('class="embed-frame embed-frame-video"')
+    const maps = frameFor('google.com/maps')
+    const tally = frameFor('tally.so')
+    expect(maps).toContain('class="embed-frame"')
+    expect(maps).not.toContain('embed-frame-video')
+    expect(tally).toContain('class="embed-frame"')
+    expect(tally).not.toContain('embed-frame-video')
+    expect(THEME_CSS).toContain('.embed-frame-video { aspect-ratio:16 / 9;height:auto;min-height:0;}')
+    expect(THEME_CSS).toContain('.embed-frame { width:100%;min-height:20rem;border:0;}')
+  })
+
   it('records ids of internal pages a CTA or path link points to', async () => {
     const doc = emptyPageDoc('Home')
     doc.blocks = [{ id: 'b_cta1', type: 'CallToAction', v: 1, props: { heading: 'Read more', button: { label: 'About us', href: '/about-us' }, tone: 'accent' } }]
