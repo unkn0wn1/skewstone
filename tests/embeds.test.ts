@@ -47,6 +47,7 @@ describe('embed presets', () => {
     expect(EMBED_PROVIDER_KEYS.filter((provider) => embedIsVideo(provider))).toEqual(['youtube', 'vimeo'])
     expect(EMBED_PROVIDER_KEYS.filter((provider) => !embedIsVideo(provider))).toEqual([
       'virtuous',
+      'virtuous_raise',
       'tally',
       'google_forms',
       'google_maps',
@@ -67,6 +68,17 @@ describe('embed presets', () => {
     expect(ok(resolveEmbed('google_forms', { formId: 'abc_123' })).frameOrigins).toEqual(['https://docs.google.com'])
     expect(ok(resolveEmbed('virtuous', { formId: 'winter2026' })).src).toBeNull()
     expect(resolveEmbed('youtube', { videoId: 'not a url' }).ok).toBe(false)
+  })
+
+  it('accepts a Raise form id and organisation id, and refuses script-like values', () => {
+    const view = ok(resolveEmbed('virtuous_raise', { formId: '36FCF9DE-35E9-4677-A1DC-028DF57E538D', organizationId: '41058' }))
+    expect(view.src).toBeNull()
+    expect(view.config).toEqual({ formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' })
+    expect(resolveEmbed('virtuous_raise', { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d' }).ok).toBe(false)
+    expect(resolveEmbed('virtuous_raise', { formId: 'winter2026', organizationId: '41058' }).ok).toBe(false)
+    expect(resolveEmbed('virtuous_raise', { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d"><script>', organizationId: '41058' }).ok).toBe(false)
+    expect(resolveEmbed('virtuous_raise', { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058;alert(1)' }).ok).toBe(false)
+    expect(ok(resolveEmbed('virtuous_raise', { formId: SAMPLE_FORM_ID })).src).toBeNull()
   })
 
   it('resolves Vimeo from an id, a link, or an unlisted hash', () => {
@@ -280,6 +292,38 @@ describe('embed rendering', () => {
     })
     expect(live.html).toContain('data-embed="virtuous"')
     expect(live.csp).toContain('cdn.virtuoussoftware.com')
+    expect(live.csp).not.toContain('cdn.virtuousraise.org')
+
+    const raiseDoc = emptyPageDoc('Give')
+    raiseDoc.blocks = [{ id: 'b1', type: 'DonationEmbed', v: 1, props: { embed: EMB, heading: 'Give', currency: '$' } }]
+    const raise = await renderPageHtml({
+      doc: raiseDoc,
+      pageId: 'pg_raise',
+      versionId: 'ver_1',
+      path: '/give',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'virtuous_raise', name: 'Raise form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' } } } }),
+    })
+    expect(raise.html).toContain('data-embed="virtuous-raise"')
+    expect(raise.html).toContain('data-rd="36fcf9de-35e9-4677-a1dc-028df57e538d"')
+    expect(raise.html).toContain('data-organizationid="41058"')
+    expect(raise.html).toContain('src="/embed.js"')
+    expect(raise.csp).toContain('https://cdn.virtuousraise.org')
+    expect(raise.csp).toContain('https://public-api.raisedonors.com')
+    expect(raise.csp).toContain('https://js.stripe.com')
+    expect(raise.csp).toMatch(/style-src[^;]*'unsafe-inline'/)
+    expect(raise.csp).not.toMatch(/style-src[^;]*sha256-/)
+    expect(raise.csp).not.toContain('cdn.virtuoussoftware.com')
+    expect(raise.csp).not.toContain('unsafe-eval')
+
+    const other = await renderPageHtml({
+      doc: emptyPageDoc('About'),
+      pageId: 'pg_about',
+      versionId: 'ver_1',
+      path: '/about',
+      site: site({ embeds: { [EMB]: { id: EMB, provider: 'virtuous_raise', name: 'Raise form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' } } } }),
+    })
+    expect(other.csp).not.toContain('cdn.virtuousraise.org')
+    expect(other.csp).not.toContain('unsafe-inline')
 
     const mapDoc = emptyPageDoc('Map')
     mapDoc.blocks = [{ id: 'b1', type: 'Embed', v: 1, props: { embed: EMB, title: 'Map' } }]

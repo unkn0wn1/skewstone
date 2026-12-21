@@ -103,6 +103,7 @@ describe('useSecuritySettings', () => {
     await screen.load()
     expect(screen.allowed.value).toEqual({
       virtuous: false,
+      virtuous_raise: false,
       youtube: true,
       tally: false,
       google_forms: false,
