@@ -13,6 +13,7 @@ import {
   type TemplateHooks,
   type TemplateSetting,
 } from '../shared/plugins/template'
+import { coreRangeFor } from '../shared/plugins/semver'
 import { fixtureCoreRange, syntaxCoreRange } from './plugin-core-range'
 
 const heading: CompiledField = { name: 'heading', type: 'string' }
@@ -64,7 +65,7 @@ function expectReject(source: string, message: string, fields?: CompiledField[],
   expect(error.column).toBeGreaterThan(0)
   expect(error.message).toBe(message)
   expect(error.message).not.toContain('MARKER')
-  expect(error.message).not.toContain('<')
+  expect(error.message.length).toBeLessThan(240)
 }
 
 async function htmlOf(render: CompiledTemplate, data: Partial<TemplateData> = {}, used: TemplateHooks = hooks): Promise<string> {
@@ -149,11 +150,15 @@ describe('plugin templates', () => {
   it('rejects unsafe tags, attributes, raw HTML, nested lists and external urls', () => {
     const tags = ['script', 'iframe', 'foreignObject', 'use', 'image', 'a', 'style', 'object', 'embed', 'form', 'input', 'button', 'animate', 'set', 'filter', 'link', 'meta']
     for (const tag of tags) {
-      expectReject(`<section><${tag}>MARKER</${tag}></section>`, 'This tag is not allowed.')
-      expectReject(`<svg viewBox="0 0 10 10"><${tag}>MARKER</${tag}></svg>`, 'This tag is not allowed.', [])
+      expectReject(`<section><${tag}>MARKER</${tag}></section>`, `The tag "${tag}" is not allowed.`)
+      expectReject(`<svg viewBox="0 0 10 10"><${tag}>MARKER</${tag}></svg>`, `The tag "${tag}" is not allowed.`, [])
     }
-    for (const attr of ['onclick', 'onfocus', 'style', 'href', 'src', 'srcset', 'formaction']) {
-      expectReject(`<section ${attr}="MARKER">Hi</section>`, 'This attribute is not allowed.')
+    for (const attr of ['onclick', 'onfocus']) {
+      expectReject(`<section ${attr}="MARKER">Hi</section>`, `The attribute "${attr}" is not allowed on section. Event handlers are not allowed.`)
+    }
+    expectReject('<section style="MARKER">Hi</section>', 'The attribute "style" is not allowed on section. Inline style is not allowed.')
+    for (const attr of ['href', 'src', 'srcset', 'formaction']) {
+      expectReject(`<section ${attr}="MARKER">Hi</section>`, `The attribute "${attr}" is not allowed on section.`)
     }
     expectReject('<svg viewBox="0 0 10 10"><rect clip-path="url(https://evil.example/MARKER)" width="10" height="10"></rect></svg>', 'Only a local reference is allowed here.', [])
     expectReject('<svg viewBox="0 0 10 10"><rect clip-path="url( https://evil.example/MARKER )" width="10" height="10"></rect></svg>', 'Only a local reference is allowed here.', [])
@@ -162,14 +167,14 @@ describe('plugin templates', () => {
     expectReject('<section>One</section><p>MARKER</p>', 'Use one root element.')
     expectReject('<ul>{{#a}}<li>{{#b}}MARKER{{/b}}</li>{{/a}}</ul>', 'A list cannot contain another list.', lists)
     expectReject('<ul>{{#a}}<li>{{^name}}{{#b}}MARKER{{/b}}{{/name}}</li>{{/a}}</ul>', 'A list cannot contain another list.', lists)
-    expectReject('<section class="one" class="MARKER">Hi</section>', 'This attribute is repeated.')
-    expectReject('<section><p>MARKER', 'Close the open tag.')
-    expectReject('<section><p>MARKER</div></section>', 'This closing tag does not match.')
-    expectReject('<section>{{#items}}<span>MARKER</span>', 'Close the open tag.', lists)
-    expectReject('<section>{{/items}}MARKER</section>', 'This closing tag does not match.', lists)
+    expectReject('<section class="one" class="MARKER">Hi</section>', 'The attribute "class" is repeated.')
+    expectReject('<section><p>MARKER', 'Close the <p> tag.')
+    expectReject('<section><p>MARKER</div></section>', 'The closing tag </div> does not match <p>.')
+    expectReject('<section>{{#items}}<span>MARKER</span>', 'Close the {{#items}} section.', lists)
+    expectReject('<section>{{/items}}MARKER</section>', 'The closing tag {{/items}} does not match an open section.', lists)
     expectReject('<section><div id="tube"></div><div id="tube">MARKER</div></section>', 'This id is already used.', [])
     expectReject('<section>{{#items}}<div id="tube">MARKER</div>{{/items}}</section>', 'An id cannot sit inside a list.', lists)
-    expectReject('<section class="not valid">MARKER</section>', 'This class or id is not valid.')
+    expectReject('<section class="bad!">MARKER</section>', 'The class "bad!" is not valid. Use letters, numbers, _, : or -.')
     expectReject('<p>{{fill}}</p>', 'This value cannot be shown as text.', amounts, [fill])
     expectReject('<p>{{missing}}</p>', 'This field is not on the block.')
     expectReject('<p>{{svg-scale raised goal 0}}</p>', 'This helper is not valid.', amounts)
@@ -460,14 +465,34 @@ describe('enum class binding', () => {
       '<section class="box-{{layout}}{{tone}}"></section>',
       two,
       { layout: 'split', tone: 'quiet' },
-    )).toContain('This template is not valid.')
+    )).toContain('A class binding needs a prefix, as in tone-{{field}}.')
 
     // A class that is only a binding has no literal prefix, so it stays rejected.
     expect(templateIssue(
       '<section class="{{layout}}"></section>',
       { layout: { type: 'enum', options: ['split', 'stack'], required: true } },
       { layout: 'split' },
-    )).toContain('This class or id is not valid.')
+    )).toContain('A class cannot be only {{layout}}.')
+  })
+
+  it('renders several literal class tokens', async () => {
+    const html = await draw('<section class="a b c"><p class="one two">Hi</p></section>')
+    expect(html).toContain('class="a b c"')
+    expect(html).toContain('class="one two"')
+  })
+
+  it('asks for core 0.4.1 when a class has several tokens', () => {
+    const template = '<section class="a b c">Hi</section>'
+    const fields = { heading: { type: 'string', max: 80 } }
+    const old = checkPluginFiles(layoutPackage(template, fields, {}))
+    expect(old.ok).toBe(false)
+    if (!old.ok) {
+      expect(old.issues).toContainEqual({ path: 'sitebuilder', message: `This template uses syntax from sitebuilder 0.4.1. Use a range like "${coreRangeFor('0.4.1')}".` })
+    }
+    const next = checkPluginFiles(layoutPackage(template, fields, {}, coreRangeFor('0.4.1')))
+    expect(next.ok).toBe(true)
+    const single = checkPluginFiles(layoutPackage('<section class="one">Hi</section>', fields, {}))
+    expect(single.ok).toBe(true)
   })
 
   it('renders static classes beside one or more bindings', async () => {
@@ -491,13 +516,13 @@ describe('enum class binding', () => {
 
   it('keeps every other class form rejected', () => {
     const tone: CompiledField = { name: 'tone', type: 'enum', options: ['quiet', 'loud'] }
-    expectReject('<section class="layout-{{layout}}{{tone}}">Hi</section>', 'This template is not valid.', [layoutChoice, tone])
-    expectReject('<section class="{{layout}}">Hi</section>', 'This class or id is not valid.', [layoutChoice])
-    expectReject('<section class="{{layout}}-box">Hi</section>', 'This template is not valid.', [layoutChoice])
-    expectReject('<section id="pre-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
-    expectReject('<section class="not valid- {{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice])
-    expectReject('<section class="hs {{tone}}">Hi</section>', 'This template is not valid.', [tone])
-    expectReject('<section class="tone-{{tone}}  layout-{{layout}}">Hi</section>', 'This template is not valid.', [layoutChoice, tone])
+    expectReject('<section class="layout-{{layout}}{{tone}}">Hi</section>', 'A class binding needs a prefix, as in tone-{{field}}.', [layoutChoice, tone])
+    expectReject('<section class="{{layout}}">Hi</section>', 'A class cannot be only {{layout}}. Use a prefix, as in tone-{{layout}}.', [layoutChoice])
+    expectReject('<section class="{{layout}}-box">Hi</section>', 'Only a whole {{field}} is allowed in class.', [layoutChoice])
+    expectReject('<section id="pre-{{layout}}">Hi</section>', 'Only a whole {{field}} is allowed in id.', [layoutChoice])
+    expectReject('<section class="not valid- {{layout}}">Hi</section>', 'A class binding needs a prefix, as in tone-{{field}}.', [layoutChoice])
+    expectReject('<section class="hs {{tone}}">Hi</section>', 'A class binding needs a prefix, as in tone-{{field}}.', [tone])
+    expectReject('<section class="tone-{{tone}}  layout-{{layout}}">Hi</section>', 'Separate class tokens with a single space.', [layoutChoice, tone])
     expectReject('<section class="tone-{{tone}} javascript:alert">Hi</section>', 'Only a local reference is allowed here.', [tone])
     expectReject('<section class="hs tone-{{heading}}">Hi</section>', 'The field heading is not a choice.')
     expectReject('<section class="javascript:{{layout}}">Hi</section>', 'Only a local reference is allowed here.', [layoutChoice])
@@ -518,7 +543,7 @@ describe('enum class binding', () => {
     const messy: CompiledField = { name: 'layout', type: 'enum', options: ['split', 'not valid'] }
     expectReject('<section class="layout-{{layout}}">Hi</section>', 'The choice "not valid" on layout is not a valid class.', [messy])
     const thirteen = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm'].map((token) => `${token}-{{layout}}`).join(' ')
-    expectReject(`<section class="${thirteen}">Hi</section>`, 'This template is not valid.', [layoutChoice])
+    expectReject(`<section class="${thirteen}">Hi</section>`, 'A class can have at most 12 tokens.', [layoutChoice])
   })
 
   it('asks for core 0.3.1 when a template uses a plain link, a presence section or several class bindings', () => {

@@ -44,9 +44,9 @@ A section keeps its inside when the field is present. The caret form is the oppo
 {{^field}}...{{/field}}
 ```
 
-A list is present when it has an item. A yes/no field is present when it is yes. Text and a choice are present when they are not empty. A number is present when it is a finite number, including 0. An image is present when it has a media id. A link is present when it has a label and an address the helpers would draw. Rich text is present when the document has content. A group and a match-fill result cannot be a section. A list still cannot contain another list. An id inside a list is still refused. An id inside one of the other sections is allowed, because that section is drawn at most once.
+A list is present when it has an item. A yes/no field is present when it is yes. Text and a choice are present when they are not empty. A number is present when it is a finite number, including 0. An image is present when it has a media id. A link is present when it has a label and an address the helpers would draw. Rich text is present when the document has content. A group and a match-fill result cannot be a section. In a section template a list still cannot contain another list. An id inside a list is still refused. An id inside one of the other sections is allowed, because that section is drawn at most once.
 
-A class can mix static classes and prefixed bindings, separated by a single space. Each binding is one class token immediately followed by the field. The field is an enum on the block: a top-level prop, a field of a group, or a field of the current list item. A setting or a computed value is refused. Every option must be a class token (letters, numbers, `_`, `:` and `-`, up to 64 characters). A static token, and a prefix plus an option, is refused when it contains `javascript:` or `vbscript:`. The published class is those tokens joined by a space. Each binding becomes its prefix plus the chosen option, escaped like any other attribute. When the prop is missing, that binding is the prefix alone. A class with no binding is still one token, so `class="one two"` is refused. A value that is only the field, a space before the braces, text glued to a binding, or a binding on `id`, is refused.
+A class can mix static classes and prefixed bindings, separated by a single space. Each binding is one class token immediately followed by the field. The field is an enum on the block: a top-level prop, a field of a group, or a field of the current list item. A setting or a computed value is refused. Every option must be a class token (letters, numbers, `_`, `:` and `-`, up to 64 characters). A static token, and a prefix plus an option, is refused when it contains `javascript:` or `vbscript:`. The published class is those tokens joined by a space. Each binding becomes its prefix plus the chosen option, escaped like any other attribute. When the prop is missing, that binding is the prefix alone. A class with no binding is one or more of those tokens, at most 12, so `class="one two"` is allowed. A value that is only the field, a space before the braces, text glued to a binding, or a binding on `id`, is refused.
 
 ```
 class="index tone-{{tone}} tail row-{{layout}}"
@@ -62,6 +62,48 @@ class="poster layout-{{layout}}"
 A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.5.0` on this checkout. The checker fills the upper bound from the core version (the next minor). This checkout is 0.4.0 and accepts that range. A released 0.3.0 install refuses it, so the template is not installed where it cannot be drawn.
 
 An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum.
+
+### Header and footer templates
+
+Several class tokens, a conditional class, and a conditional attribute work in a section template too. `mailto:` and `tel:` prefixes, and lists nested three deep, are only for a header or footer template. A package that uses any of these sets `sitebuilder` to a range that leaves 0.4.0 out, such as `>=0.4.1 <0.5.0` on this checkout. This 0.4.0 checkout accepts that range. A released 0.4.0 install refuses it.
+
+Several class tokens, with no field:
+
+```
+class="tth-link tth-parent"
+class="mcf-col mcf-nav"
+```
+
+A class token can appear only when a field is present. The section sits inside the quoted class. Put one space before the token so it does not join the token in front of it. The field must exist and must not be a list. The caret form (<code v-pre>{{^field}}</code>) is the opposite. There is no section inside a section here.
+
+```
+class="tth-link{{#active}} is-active{{/active}}{{#highlight}} is-cta{{/highlight}}"
+```
+
+An attribute can sit in the same kind of section, between the other attributes of the tag. The inside is only complete attributes with quoted values. `id` cannot be conditional. The same attribute name cannot appear twice on the tag.
+
+```
+<a class="tth-link{{#active}} is-active{{/active}}" href="{{href}}"{{#active}} aria-current="page"{{/active}}>{{label}}</a>
+```
+
+A header or footer link can put `mailto:` or `tel:` in front of one text field. The prefix is lowercase, and nothing follows the field. The address is checked when the page is drawn. An email needs one `@`, with text on both sides and no spaces or quotes. `?`, `&`, `#` and `%` are percent-encoded so they cannot add mail headers. A phone keeps digits and `+-.()`, and spaces are dropped. Anything else leaves `href` off.
+
+```
+<a href="mailto:{{footer.contact.email}}">Email</a>
+<a href="tel:{{footer.contact.phone}}">Call</a>
+```
+
+Lists can nest three levels in a header or footer template. That is an extra menu, its items, and their children. A fourth level is refused. A section template still cannot nest lists.
+
+```
+{{#menus.extra}}{{#items}}{{#children}}<a href="{{href}}">{{label}}</a>{{/children}}{{/items}}{{/menus.extra}}
+```
+
+A social link can take its network from the list. The network is a fixed choice, so a prefix plus that choice stays one class token. `data-network` carries the same choice. Plugin CSS is scoped around the header or footer, and the class name in the template is the class name in the CSS.
+
+```
+{{#footer.social}}<a class="mcf-social-link social-{{network}}" data-network="{{network}}" href="{{url}}">{{label}}</a>{{/footer.social}}
+```
 
 The check runs with the manifest check. A field that is not an enum is refused by name (`The field heading is not a choice.`). An option that is not a class token is refused by name, and the message includes the field and the option (`The choice "not valid" on layout is not a valid class.`).
 
