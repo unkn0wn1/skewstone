@@ -30,7 +30,7 @@ An admin can turn **Liquid Glass** on for a site in **Settings, Releases** (off 
 
 An admin can turn on visitor search in **Settings, SEO and redirects** (**Let visitors search this site**). The published site then searches in the browser. A page marked noindex, or hidden from site search, stays out of that search.
 
-Donation forms, videos, maps and sign-up forms are embeds from a provider you already use, such as Virtuous, Vimeo or Mailchimp. A generic iframe can frame any https page whose host an admin has allowed under Settings, Security. To take a gift with your own Stripe account, add a Stripe donation section: it is only links to Payment Links you create. See [Take donations with Stripe Payment Links](/guide/stripe-donations). Skewstone does not take the payment itself.
+Donation forms, videos, maps and sign-up forms are embeds from a provider you already use. Virtuous CRM and Virtuous Raise are different products: register the matching provider under Forms and embeds. See [Donation forms](/guide/donation-forms). A generic iframe can frame any https page whose host an admin has allowed under Settings, Security. To take a gift with your own Stripe account, add a Stripe donation section: it is only links to Payment Links you create. See [Take donations with Stripe Payment Links](/guide/stripe-donations). Skewstone does not take the payment itself.
 
 ## Compare a rebuild with the old site
 

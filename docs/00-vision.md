@@ -36,7 +36,7 @@ Skewstone does one thing: lets people build and update fast, beautiful websites 
 These are kept out of core so core stays small and fast. They are not bans: plugins, embeds and your own code are welcome, and the owner decides (no-nanny, 7 Dec 2026).
 
 - **No marketplace run by us.** Official plugins are signed by the Skewstone maintainers. Anyone can build and install their own Self-installed plugins. Install needs a role that may install plugins (editor and up), same for a person or their AI.
-- **No payments engine.** A Stripe donation section may link to the owner's own Stripe Payment Links (one-time, a customer-chosen amount, or monthly). Skewstone does not call Stripe, hold keys, or take the payment. Embedded forms such as Virtuous stay as they are. Shops, carts and checkout are still out.
+- **No payments engine.** A Stripe donation section may link to the owner's own Stripe Payment Links (one-time, a customer-chosen amount, or monthly). Skewstone does not call Stripe, hold keys, or take the payment. Embedded forms such as Virtuous CRM and Virtuous Raise stay as they are. Shops, carts and checkout are still out.
 - **No ecommerce in core.** No shop, cart, stock or checkout. Embed a dedicated shop if needed.
 - **No visitor accounts or memberships in core.** No logins, paywalls or member areas on the public site.
 - **No comments or forums in core.** Embed a tool such as giscus if you want them.

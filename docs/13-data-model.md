@@ -56,7 +56,7 @@ erDiagram
 | `review_comments` | Old review comments, kept readable. Nothing writes new ones |
 | `media` | File details, size, dimensions, hash, alt text or decorative flag, focal point, placeholder, dominant colour, processing state |
 | `media_crops` | Approved crops: ratio key, breakpoint key (`all` in v1), rectangle in original pixels, who approved |
-| `embeds` | Registered donation forms and other embeds by name: provider and config (for example a Virtuous form id) |
+| `embeds` | Registered donation forms and other embeds by name: provider and config (for example a Virtuous CRM form id, or a Raise form id and organisation id) |
 | `redirects` | From path, to path, 301 or 302, source (`manual`, `slug_change`, `unpublish`) |
 | `releases` | Each publish or rollback: state, kind, manifest (exact version ids, bundle id, and `renderedWith`, the app version that rendered the files), who, review, self-approved, error. `renderedWith` is missing on older releases. A rollback copies the target release's value |
 | `jobs` | Background work: kind, payload, state, run at, attempts, lease, last error, result ([ADR 0009](decisions/0009-sqlite-drizzle-and-jobs.md)) |
