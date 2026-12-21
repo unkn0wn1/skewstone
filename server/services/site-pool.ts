@@ -9,9 +9,17 @@ import type { MigrationFile } from '../db/migrate'
 import { AppError } from './errors'
 import { backupBeforePeopleStubDrop, linkInstall } from './install-db'
 import { v2SitePaths, type StorageRef } from './multisite/site-paths'
+import { attachEnabledPlugins } from './plugins/load'
 import { SiteRuntime } from './site-runtime'
 
 export interface PoolSite { id: string; slug: string; storageRef: StorageRef; status: string }
+
+let loadPluginsOnOpen = false
+
+/** The running server turns this on. Tests and the demo sandbox leave it off so opening a site does not reload plugins. */
+export function setLoadPluginsOnOpen(next: boolean): void {
+  loadPluginsOnOpen = next
+}
 
 export class SitePool {
   private open = new Map<string, SiteRuntime>()
@@ -29,6 +37,13 @@ export class SitePool {
       hasPendingJobs?: (rt: SiteRuntime) => boolean
     },
   ) {}
+
+  /** An already-open runtime, including the process file. Does not open or migrate. */
+  runtimeOf(siteId: string): SiteRuntime | null {
+    const current = this.opts.opened?.() ?? null
+    if (current?.siteId === siteId) return current
+    return this.open.get(siteId) ?? null
+  }
 
   /** The runtime for a site row, opening (and migrating) it on first use. */
   get(site: PoolSite): SiteRuntime {
@@ -56,6 +71,7 @@ export class SitePool {
     const rt = new SiteRuntime(site.id, paths, handle, createDefaultRegistry())
     this.open.set(site.id, rt)
     this.evict()
+    if (loadPluginsOnOpen && this.open.has(site.id)) attachEnabledPlugins(rt)
     return rt
   }
 

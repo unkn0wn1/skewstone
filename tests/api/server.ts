@@ -14,6 +14,8 @@ export interface TestServer {
   dir: string
   outbox: string
   stop(): Promise<void>
+  /** Stop this process and start it again on the same port and database. */
+  restart(): Promise<void>
   logs(): string
 }
 
@@ -62,26 +64,44 @@ export async function startServer(extraEnv: Record<string, string | undefined> =
     if (seed.status !== 0) throw new Error(`Seed failed: ${seed.stderr}`)
   }
   let output = ''
-  const child: ChildProcess = spawn(process.execPath, ['.output/server/index.mjs'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
-  child.stdout!.on('data', (d) => (output += d))
-  child.stderr!.on('data', (d) => (output += d))
-  const exited = new Promise<number | null>((resolve) => child.on('exit', resolve))
-  for (let i = 0; i < 100; i++) {
-    if (child.exitCode !== null) throw new Error(`Server exited: ${output}`)
-    try {
-      const health = await fetch(`${baseUrl}/api/health`)
-      // Read the body. Leaving it unread keeps the socket busy and the next request waits.
-      await health.arrayBuffer().catch(() => {})
-      if (health.ok) break
-    } catch {}
-    await new Promise((r) => setTimeout(r, 100))
-    if (i === 99) throw new Error(`Server did not start: ${output}`)
+  let child: ChildProcess
+  let exited: Promise<number | null>
+
+  function launch(): void {
+    output = ''
+    child = spawn(process.execPath, ['.output/server/index.mjs'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout!.on('data', (d) => (output += d))
+    child.stderr!.on('data', (d) => (output += d))
+    exited = new Promise((resolve) => child.on('exit', resolve))
   }
+
+  async function untilHealthy(): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      if (child.exitCode !== null) throw new Error(`Server exited: ${output}`)
+      try {
+        const health = await fetch(`${baseUrl}/api/health`)
+        // Read the body. Leaving it unread keeps the socket busy and the next request waits.
+        await health.arrayBuffer().catch(() => {})
+        if (health.ok) return
+      } catch {}
+      await new Promise((r) => setTimeout(r, 100))
+    }
+    throw new Error(`Server did not start: ${output}`)
+  }
+
+  launch()
+  await untilHealthy()
   return {
     baseUrl,
     dir,
     outbox,
     logs: () => output,
+    async restart() {
+      if (child.exitCode === null) child.kill('SIGTERM')
+      await exited
+      launch()
+      await untilHealthy()
+    },
     async stop() {
       if (child.exitCode === null) child.kill('SIGTERM')
       await exited

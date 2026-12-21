@@ -17,10 +17,16 @@ let path = ':memory:'
 
 let openedPaths: SitePaths | null = null
 let onlySite: (() => SiteRuntime | null) | null = null
+let siteRuntimeLookup: ((siteId: string) => SiteRuntime | null) | null = null
 
 /** The boot plugin registers this so a process with no site file of its own can still serve its one site. */
 export function setOnlySiteLookup(next: (() => SiteRuntime | null) | null): void {
   onlySite = next
+}
+
+/** The boot plugin registers this so a plugin change can reach the runtime the pool already has open. */
+export function setSiteRuntimeLookup(next: ((siteId: string) => SiteRuntime | null) | null): void {
+  siteRuntimeLookup = next
 }
 
 export function setDbHandle(h: DbHandle, dbFile: string, paths?: SitePaths) {
@@ -90,16 +96,34 @@ export function siteRoot(): string {
   return (defaultRuntime?.paths ?? openedPaths ?? legacySitePaths(path)).root
 }
 
+function takeRegistry(rt: SiteRuntime, next: BlockRegistry, seen: Set<SiteRuntime>): void {
+  if (seen.has(rt)) return
+  seen.add(rt)
+  rt.registry = next
+}
+
+function sameSite(rt: SiteRuntime | null, siteId?: string): rt is SiteRuntime {
+  return !!rt && (!siteId || rt.siteId === siteId)
+}
+
+function writesDefault(siteId: string | undefined, pooled: SiteRuntime | null): boolean {
+  if (!siteId) return true
+  const defaultId = defaultRuntime?.siteId ?? pooled?.siteId
+  return !defaultId || siteId === defaultId
+}
+
 /** Set a site's registry. Without a site id, or for the default site, it is also the process default. */
 export function setBlockRegistry(next: BlockRegistry, siteId?: string) {
   const pooled = onlySite?.() ?? null
-  if (siteId && defaultRuntime && siteId !== defaultRuntime.siteId) {
-    if (pooled && siteId === pooled.siteId) pooled.registry = next
-    return
+  const named = siteId ? siteRuntimeLookup?.(siteId) ?? null : null
+  const seen = new Set<SiteRuntime>()
+  if (writesDefault(siteId, pooled)) {
+    registry = next
+    if (sameSite(defaultRuntime, siteId)) takeRegistry(defaultRuntime, next, seen)
+    if (sameSite(pooled, siteId)) takeRegistry(pooled, next, seen)
   }
-  registry = next
-  if (defaultRuntime) defaultRuntime.registry = next
-  if (pooled && (!siteId || siteId === pooled.siteId)) pooled.registry = next
+  if (named) takeRegistry(named, next, seen)
+  else if (siteId && sameSite(pooled, siteId)) takeRegistry(pooled, next, seen)
 }
 
 export function getBlockRegistry(): BlockRegistry {

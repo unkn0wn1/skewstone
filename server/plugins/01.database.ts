@@ -12,8 +12,8 @@ import { databaseToOpen, isSqliteFile } from '../services/multisite/move-open'
 import { ensureV2PublicInclude, moveLegacySite } from '../services/multisite/move-site'
 import { multisiteEnabled, setSessionsRevokedListener } from '../services/multisite/principal'
 import { setMultisite } from '../services/multisite/state'
-import { SitePool } from '../services/site-pool'
-import { processRuntime, setDbHandle, setOnlySiteLookup } from '../utils/state'
+import { setLoadPluginsOnOpen, SitePool } from '../services/site-pool'
+import { processRuntime, setDbHandle, setOnlySiteLookup, setSiteRuntimeLookup } from '../utils/state'
 
 /** Local and non-Compose starts still need these directories. Compose uses the prepare service: nginx can create the bind mounts as root before Node runs. */
 function ensureV2Dirs(legacyPath: string, dataRoot: string): void {
@@ -84,6 +84,8 @@ export default defineNitroPlugin(async () => {
         return null
       }
     })
+    setLoadPluginsOnOpen(true)
+    setSiteRuntimeLookup((siteId) => pool.runtimeOf(siteId))
     setSessionsRevokedListener((userId) => revokeInstallSessionsFor(install, userId))
     ensureV2PublicInclude(install, dataRoot, process.env)
     console.info(JSON.stringify({ level: 'info', msg: 'site pool on: short addresses follow the session, sites under /s/<slug>', dataRoot }))

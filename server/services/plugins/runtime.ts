@@ -25,7 +25,7 @@ export interface PluginBlockRuntime {
 
 // Multisite stage 4 (ADR 0025): runtimes are kept per site, so site A's plugin blocks never appear on or clash with
 // site B's, and two versions of one plugin can be loaded at once. `current` is the default (legacy) site's map, read by
-// callers that do not say which site they mean.
+// callers that do not say which site they mean. A named site never falls through to `current`.
 const bySite = new Map<string, Map<string, PluginBlockRuntime>>()
 let defaultSite: string | null = null
 let current = new Map<string, PluginBlockRuntime>()
@@ -56,18 +56,19 @@ export function getPluginRuntime(storedType: string, siteId?: string): PluginBlo
   // In demo mode each visitor's plugins live in their own sandbox database, not in the process map.
   const sandbox = currentSandbox()
   if (sandbox) return sandbox.plugins?.runtimes.get(storedType)
-  if (siteId) {
-    const site = bySite.get(siteId)
-    if (site) return site.get(storedType)
-  }
+  if (siteId) return bySite.get(siteId)?.get(storedType)
   return current.get(storedType)
 }
 
-/** A site's plugin blocks for a render context, or undefined when that site has no loaded map (then the default applies). */
+/**
+ * A site's plugin blocks for a render context.
+ * Undefined in a demo sandbox, so the renderer reads that sandbox's own map.
+ * An empty object when this site has no loaded map, so it does not render another site's blocks.
+ */
 export function pluginRuntimesFor(siteId: string): Record<string, PluginBlockRuntime> | undefined {
   if (currentSandbox()) return undefined
   const site = bySite.get(siteId)
-  return site ? Object.fromEntries(site) : undefined
+  return site ? Object.fromEntries(site) : {}
 }
 
 export type { ComputedValue }
