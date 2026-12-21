@@ -161,7 +161,11 @@ function applyInstallResult(state: PluginsState, data: Record<string, unknown>, 
   }
   state.trustHold.value = null
   state.originHold.value = null
-  state.notice.value = data.status === 'needs_owner' ? 'Installed. An owner has to approve this plugin before it can load those addresses.' : 'Installed and turned on.'
+  const installed = data.status === 'needs_owner' ? 'Installed. An owner has to approve this plugin before it can load those addresses.' : 'Installed and turned on.'
+  const warnings = Array.isArray(data.warnings)
+    ? data.warnings.flatMap((item) => (item && typeof item === 'object' && typeof (item as { message?: unknown }).message === 'string' ? [(item as { message: string }).message] : []))
+    : []
+  state.notice.value = warnings.length ? `${installed} ${warnings.join(' ')}` : installed
   return false
 }
 
