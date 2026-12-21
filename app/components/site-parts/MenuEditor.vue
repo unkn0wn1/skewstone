@@ -172,7 +172,7 @@ function setAlt(index: number, childIndex: number, alt: string) {
           <LinkTargetField :model-value="item.target ?? null" :pages="pages" :allow-none="item.children.length > 0" @update:model-value="setItem(index, { target: $event })" />
           <p v-if="!item.target && !item.children.length" class="m-0 text-xs text-red-700 dark:text-red-300">Add a link, or give this item sub-items.</p>
           <p v-if="linkHint[item.id]" class="m-0 text-xs text-amber-800 dark:text-amber-200">{{ linkHint[item.id] }}</p>
-          <label class="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
+          <label class="mr-4 inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
             <input
               type="checkbox"
               class="rounded border-gray-300 text-blue-600 dark:border-gray-600"
