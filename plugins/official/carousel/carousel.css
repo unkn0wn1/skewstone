@@ -1,10 +1,10 @@
 .carousel-wrap {
-  position: relative;
   box-sizing: border-box;
   width: min(100% - 2 * var(--space), var(--max));
   margin: 0 auto;
   padding: var(--section-y) 0;
 }
+.carousel-stage { position: relative; }
 .carousel-head {
   display: flex;
   flex-wrap: wrap;
@@ -23,7 +23,6 @@
   font-weight: 700;
 }
 .carousel-track {
-  position: relative;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
@@ -147,7 +146,7 @@
   .carousel-track::scroll-button(inline-start) {
     content: "‹" / "Previous photo";
     position: absolute;
-    top: calc(50% - 1.6rem);
+    top: 50%;
     left: 0.4rem;
     z-index: 1;
     translate: 0 -50%;
@@ -155,10 +154,16 @@
   .carousel-track::scroll-button(inline-end) {
     content: "›" / "Next photo";
     position: absolute;
-    top: calc(50% - 1.6rem);
+    top: 50%;
     right: 0.4rem;
     z-index: 1;
     translate: 0 -50%;
+  }
+  .style-card .carousel-track li:first-child img { anchor-name: --carousel-photo; }
+  .style-card .carousel-track::scroll-button(inline-start),
+  .style-card .carousel-track::scroll-button(inline-end) {
+    position-anchor: --carousel-photo;
+    top: anchor(center);
   }
   .carousel-track::scroll-button(inline-start):focus-visible,
   .carousel-track::scroll-button(inline-end):focus-visible {
@@ -167,25 +172,29 @@
   }
   .carousel-track::scroll-button(inline-start):disabled,
   .carousel-track::scroll-button(inline-end):disabled {
-    opacity: 0.4;
+    background: color-mix(in srgb, var(--paper) 82%, var(--ink));
+    color: var(--ink);
+    border-color: var(--ink);
+    opacity: 1;
     cursor: default;
   }
   .carousel-track::scroll-marker-group {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 0.15rem;
-    margin: 0.75rem 0 0;
+    gap: 0;
+    margin: 0.65rem calc(-1 * var(--space)) 0;
   }
   .carousel-track li::scroll-marker {
     content: "";
     box-sizing: border-box;
-    width: 44px;
-    height: 44px;
-    padding: 16px;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    padding: 7px;
     border: 0;
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--muted) 45%, var(--paper));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 55%, var(--paper));
     background-clip: content-box;
     cursor: pointer;
   }

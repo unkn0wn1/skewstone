@@ -1,7 +1,7 @@
 {
   "id": "carousel",
   "name": "Carousel",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "sitebuilder": ">=0.3.1 <0.5.0",
   "permissions": ["blocks"],
   "csp": { "img": [], "frame": [], "script": [], "connect": [], "font": [] },
