@@ -163,7 +163,7 @@ describe('chrome templates and CSS', () => {
     reject('<header><details name=""><summary>Menu</summary></details></header>', 'This name is not valid.')
     reject('<header><details name="javascript:x"><summary>Menu</summary></details></header>', 'Only a local reference is allowed here.')
     reject('<header><details name="{{site.name}}"><summary>Menu</summary></details></header>', 'This value must be written out.')
-    reject('<header name="nav-menu">Hi</header>', 'This attribute is not allowed.')
+    reject('<header name="nav-menu">Hi</header>', 'The attribute "name" is not allowed on header.')
   })
 
   it('drops an unsafe href at render time', async () => {
