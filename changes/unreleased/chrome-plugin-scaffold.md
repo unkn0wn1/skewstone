@@ -1,0 +1,1 @@
+- **Header and footer plugin starter.** `create-skewstone-plugin --type header` or `--type footer` writes a chrome package. `scaffold_plugin` takes the same `type`. The default is still a section.

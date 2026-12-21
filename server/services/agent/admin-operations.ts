@@ -42,7 +42,7 @@ import { approvePlugin, disablePlugin, enablePlugin, listPlugins, rejectPluginPr
 import { installPluginArchive, preparePluginArchive } from '../plugins/install'
 import { checkPluginFiles } from '../../../shared/plugins/check'
 import { saveComponentSettings } from '../components'
-import { SCAFFOLD_CATEGORIES, scaffoldPlugin } from '../../../shared/plugins/scaffold'
+import { SCAFFOLD_CATEGORIES, SCAFFOLD_TYPES, scaffoldPlugin } from '../../../shared/plugins/scaffold'
 import { installFromRepository, listRepository, RepoError } from '../plugins/repository'
 import { packFiles } from '../plugins/pack-files'
 import { createRedirect, deleteRedirect, listRedirects } from '../redirects'
@@ -903,8 +903,9 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'scaffold_plugin', action: 'manage_plugins', read: true, method: 'POST', path: '/manage/plugins/scaffold',
     input: z.object({
       plugin_id: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/).meta({ description: 'New package id: a letter, then lowercase letters, numbers or hyphens.', examples: ['acme-note'] }),
+      type: z.enum(SCAFFOLD_TYPES).optional().meta({ description: 'block, header or footer. Default block.' }),
       name: z.string().trim().min(1).max(60).optional().meta({ description: 'Display name.' }),
-      block: z.string().regex(/^[A-Z][A-Za-z0-9]{0,39}$/).optional().meta({ description: 'Block type, capitalised. Default Note.' }),
+      block: z.string().regex(/^[A-Z][A-Za-z0-9]{0,39}$/).optional().meta({ description: 'Block type, capitalised. Default Note. Only for a block plugin.' }),
       label: z.string().trim().min(1).max(40).optional().meta({ description: 'Add-panel label.' }),
       category: z.enum(SCAFFOLD_CATEGORIES).optional().meta({ description: 'Add-panel category. Default Text.' }),
       heading: z.string().trim().min(1).max(24).optional().meta({ description: 'Optional Add-panel heading of its own.' }),
@@ -912,10 +913,10 @@ export const ADMIN_OPERATIONS: Operation[] = [
     }).strict(),
     run: (_ctx, agent, input) => {
       need(agent, 'plugin.install', 'make plugins')
-      return { files: scaffoldPlugin({ id: input.plugin_id, name: input.name, block: input.block, label: input.label, category: input.category, heading: input.heading, description: input.description }) }
+      return { files: scaffoldPlugin({ id: input.plugin_id, type: input.type, name: input.name, block: input.block, label: input.label, category: input.category, heading: input.heading, description: input.description }) }
     },
-    summary: 'Start a new plugin: returns the files of a minimal, valid package.',
-    what: 'Same files as npx create-skewstone-plugin. Saves nothing.',
+    summary: 'Start a new plugin: returns the files of a minimal block, header or footer package.',
+    what: 'Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.',
     use: 'No installed or repository plugin does what is wanted.', not: 'One already does.',
     returns: '`files` (path to text). Edit, validate_plugin, then install_plugin.', example: { plugin_id: 'acme-note', block: 'Note', category: 'Text' },
   }),

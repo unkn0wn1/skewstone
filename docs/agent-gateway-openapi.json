@@ -13508,8 +13508,8 @@
     "/manage/plugins/scaffold": {
       "post": {
         "operationId": "scaffold_plugin",
-        "summary": "Start a new plugin: returns the files of a minimal, valid package.",
-        "description": "Start a new plugin: returns the files of a minimal, valid package. Same files as npx create-skewstone-plugin. Saves nothing.\nUse when: No installed or repository plugin does what is wanted.\nNot when: One already does.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `files` (path to text). Edit, validate_plugin, then install_plugin.\nExample: {\"plugin_id\":\"acme-note\",\"block\":\"Note\",\"category\":\"Text\"}",
+        "summary": "Start a new plugin: returns the files of a minimal block, header or footer package.",
+        "description": "Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.\nUse when: No installed or repository plugin does what is wanted.\nNot when: One already does.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `files` (path to text). Edit, validate_plugin, then install_plugin.\nExample: {\"plugin_id\":\"acme-note\",\"block\":\"Note\",\"category\":\"Text\"}",
         "tags": [
           "Read"
         ],
@@ -13575,6 +13575,15 @@
                       "acme-note"
                     ]
                   },
+                  "type": {
+                    "description": "block, header or footer. Default block.",
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "header",
+                      "footer"
+                    ]
+                  },
                   "name": {
                     "description": "Display name.",
                     "type": "string",
@@ -13582,7 +13591,7 @@
                     "maxLength": 60
                   },
                   "block": {
-                    "description": "Block type, capitalised. Default Note.",
+                    "description": "Block type, capitalised. Default Note. Only for a block plugin.",
                     "type": "string",
                     "pattern": "^[A-Z][A-Za-z0-9]{0,39}$"
                   },
