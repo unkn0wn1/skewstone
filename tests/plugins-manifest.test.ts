@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parseManifest } from '../shared/plugins/manifest'
+import { parseManifest, SETTINGS_MEDIA_MIN_CORE } from '../shared/plugins/manifest'
+import { compileObjectSchema } from '../shared/plugins/schema-subset'
 import { CORE_VERSION, compareSemver, coreRangeFor, nextCoreMinor, parseSemver, satisfiesCore } from '../shared/plugins/semver'
 import { fixtureCoreRange } from './plugin-core-range'
 
@@ -181,5 +182,68 @@ describe('plugin manifests', () => {
     expect(coreRangeFor('0.1.0', '0.3.1')).toBe('>=0.1.0 <0.4.0')
     expect(coreRangeFor('0.4.0', '0.3.1')).toBe('>=0.4.0 <0.5.0')
     expect(coreRangeFor('0.1.0', '0.4.0')).toBe('>=0.1.0 <0.5.0')
+  })
+
+  it('accepts image, link and list settings above 20 fields, and refuses them on a reply', () => {
+    const range = coreRangeFor(SETTINGS_MEDIA_MIN_CORE)
+    const strings = Object.fromEntries(Array.from({ length: 18 }, (_, index) => [`n${index}`, { type: 'string', max: 8 }]))
+    const settings = {
+      type: 'object',
+      fields: {
+        logo: { type: 'image' },
+        more: { type: 'link' },
+        badges: {
+          type: 'list',
+          max: 12,
+          item: {
+            type: 'object',
+            fields: {
+              logo: { type: 'image' },
+              name: { type: 'string', max: 80 },
+              more: { type: 'link' },
+            },
+          },
+        },
+        ...strings,
+      },
+    }
+    const parsed = parseManifest(manifest({
+      sitebuilder: range,
+      permissions: ['blocks', 'settings'],
+      settings,
+      blocks: [block({ imageSlots: { logo: { width: 320, height: 80 }, 'badges.logo': { width: 160, height: 80 } } })],
+    }), files)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.value.manifest.blocks[0]?.imageSlots).toEqual({
+      logo: { width: 320, height: 80 },
+      'badges.logo': { width: 160, height: 80 },
+    })
+
+    const old = issuesOf(manifest({
+      permissions: ['blocks', 'settings'],
+      settings: { type: 'object', fields: { logo: { type: 'image' } } },
+    }))
+    expect(old.some((issue) => issue.path === 'sitebuilder' && issue.message.includes(SETTINGS_MEDIA_MIN_CORE))).toBe(true)
+
+    const tooMany = issuesOf(manifest({
+      sitebuilder: range,
+      permissions: ['blocks', 'settings'],
+      settings: { type: 'object', fields: Object.fromEntries(Array.from({ length: 41 }, (_, index) => [`n${index}`, { type: 'string', max: 8 }])) },
+    }))
+    expect(tooMany).toContainEqual(expect.objectContaining({ message: 'There are too many fields.' }))
+
+    const reply = compileObjectSchema(
+      { type: 'object', fields: { logo: { type: 'image' } } },
+      { path: 'response', mode: 'settings', allowEndpoint: false },
+    )
+    expect(reply.schema).toBeNull()
+    expect(reply.issues).toContainEqual({ path: 'response.fields.logo', message: 'Settings only allow text, numbers, yes or no, and choices.' })
+
+    const group = compileObjectSchema(
+      { type: 'object', fields: { card: { type: 'object', fields: { name: { type: 'string', max: 10 } } } } },
+      { path: 'settings', mode: 'settings' },
+    )
+    expect(group.issues[0]?.message).toBe('Settings only allow text, numbers, yes or no, choices, an image, a link, or a list.')
   })
 })

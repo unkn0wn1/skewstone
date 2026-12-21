@@ -59,7 +59,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`list_site_part_versions`](#list_site_part_versions) | content | read | `GET /agent/v1/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | [`edit_site_part`](#edit_site_part) | content | draft | `POST /agent/v1/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | [`list_components`](#list_components) | content | read | `GET /agent/v1/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| [`plugin_catalog`](#plugin_catalog) | content | read | `GET /agent/v1/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
+| [`plugin_catalog`](#plugin_catalog) | content | read | `GET /agent/v1/plugins/catalog` | Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults. |
 | [`list_page_types`](#list_page_types) | content | read | `GET /agent/v1/page-types` | The page types (templates) and which sections each allows or requires. |
 | [`search_content`](#search_content) | content | read | `GET /agent/v1/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | [`find_links`](#find_links) | content | read | `GET /agent/v1/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |
@@ -643,7 +643,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/site-parts/{site_part_id}/ops
 ### Description sent to the AI
 
 ```text
-Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a chrome plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.
+Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a Header / Footer plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.
 Use when: The person asked to replace the whole draft of a menu, header, footer or banner.
 Not when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.
 First: get_site_part_doc, for the revision and the current document.
@@ -681,7 +681,7 @@ Example: {"detail":"summary"}
 
 ## plugin_catalog
 
-**Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults.**
+**Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults.**
 
 Group: content. Kind: read. REST: `GET /agent/v1/plugins/catalog`.
 
@@ -692,7 +692,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or "" clears plugin_id and the built-in header or footer is used.
+Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or "" clears plugin_id and the built-in header or footer is used.
 Use when: You need the add-section picker, including plugin blocks and site defaults. You need the header and footer plugins that are on and loaded.
 Not when: You need a section's props: list_components. You need plugins that are off or waiting: list_plugins.
 Effect: Nothing changes. Safe to call at any time.
@@ -1256,7 +1256,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/remove-item`.
 | --- | --- | --- | --- |
 | `menu_key` | string (default "main", max 40 chars) | no | Which menu. Default "main". Other menus (for example "legal") are listed by get_site_part with kind "menu". |
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
-| `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
+| `label` | string (max 80 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `remove_children` | boolean | no | Default false. If the item has sub-items you must set true to remove them with it. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
@@ -1285,7 +1285,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/add-item`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `menu_key` | string (default "main", max 40 chars) | no | Which menu. Default "main". Other menus (for example "legal") are listed by get_site_part with kind "menu". |
-| `label` | string (max 40 chars) | yes | The words on the new item (1 to 40 characters). |
+| `label` | string (max 80 chars) | yes | The words on the new item (1 to 80 characters). |
 | `url` | string (max 2048 chars) | no | Where the item links: https://..., /path on this site, mailto: or tel:. Give this or `page_id`. |
 | `page_id` | string (max 80 chars) | no | A page on this site to link to (follows the page if its address changes). Give this or `url`. |
 | `highlight` | boolean | no | True draws a top-level item as an accent link. Ignored on a sub-item. Leave out for a normal link. |
@@ -1320,8 +1320,8 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/rename-item`.
 | --- | --- | --- | --- |
 | `menu_key` | string (default "main", max 40 chars) | no | Which menu. Default "main". Other menus (for example "legal") are listed by get_site_part with kind "menu". |
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
-| `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
-| `new_label` | string (max 40 chars) | yes | The new words (1 to 40 characters). |
+| `label` | string (max 80 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
+| `new_label` | string (max 80 chars) | yes | The new words (1 to 80 characters). |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
@@ -1350,7 +1350,7 @@ Group: content. Kind: draft. REST: `POST /agent/v1/edits/menu/set-tile`.
 | --- | --- | --- | --- |
 | `menu_key` | string (default "main", max 40 chars) | no | Which menu. Default "main". Other menus (for example "legal") are listed by get_site_part with kind "menu". |
 | `item_id` | string (max 40 chars) | no | The menu item id from get_site_part (kind "menu"). Give this or `label`. |
-| `label` | string (max 40 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
+| `label` | string (max 80 chars) | no | The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids. |
 | `featured` | boolean | no | True shows this sub-item as a photo tile in the mega menu. False removes that flag. Leave out to keep it. At most 5 tiles per menu item. |
 | `image` | any | no | The tile photo: { "media_id" } when the library photo already has alt text or is decorative, or { "media_id", "alt" }, or { "media_id", "decorative": true }. null removes the photo. Leave out to keep it. A photo with no alt text, and not decorative, is refused. Alt text you set here is kept; otherwise the library alt text is used. |
 | `change_id` | string (max 80 chars) | no | An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended. |
@@ -3435,7 +3435,7 @@ No inputs.
 ### Description sent to the AI
 
 ```text
-List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.
+List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a Header / Footer plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.
 Use when: Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.
 Not when: You want the plugin store (list_plugin_repository).
 Effect: Nothing changes. Safe to call at any time.
@@ -3490,7 +3490,7 @@ Group: plugins. Kind: read. REST: `POST /agent/v1/manage/plugins/scaffold`.
 ### Description sent to the AI
 
 ```text
-Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.
+Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a Header / Footer plugin. Omit type for a block. Saves nothing.
 Use when: No installed or repository plugin does what is wanted.
 Not when: One already does.
 Effect: Nothing changes. Safe to call at any time.
@@ -3641,14 +3641,14 @@ Group: plugins. Kind: manage. REST: `POST /agent/v1/manage/plugins/settings`.
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `plugin_id` | string (max 80 chars) | yes | The plugin id (like "acme-note") from list_plugins. |
-| `settings` | object | yes | Setting values by key, as listed in list_plugins. |
+| `settings` | object | yes | Setting values by key, as listed in list_plugins. Keys you leave out stay as they are. null clears a key. A field with a default then uses that default. A list you send replaces that whole list. |
 | `confirm_origins` | boolean | no | True once the person agrees to a new https address this save would let the published page call. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.
+Save a plugin's settings. Validates and saves setting values for one plugin. Keys left out of settings stay. null clears a key, and a field with a default then uses that default. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.
 Use when: The person asked to change a plugin setting.
 Not when: The setting is not in list_plugins for that plugin.
 Effect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.

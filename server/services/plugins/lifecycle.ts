@@ -5,7 +5,7 @@ import { hasPrefix } from '../../../shared/ids'
 import { zodIssues, type FieldIssue } from '../../../shared/issues'
 import { checkEndpointReply, type PluginEndpoint } from '../../../shared/plugins/endpoint'
 import { cspOriginList, headLinkAllowed, headSettingName, type PluginManifest, type PluginOrigin } from '../../../shared/plugins/manifest'
-import { compileObjectSchema } from '../../../shared/plugins/schema-subset'
+import { compileObjectSchema, type CompiledSchema } from '../../../shared/plugins/schema-subset'
 import { decideTrust } from '../../../shared/plugins/signature'
 import { CssRejected, cssIssueMessage, PLUGIN_CSS_PAGE_MAX_BYTES, sanitizeCss } from '../../../shared/css/sanitize'
 import { can } from '../../../shared/roles'
@@ -26,12 +26,22 @@ const CONFIRM_PHRASE = 'remove plugin data'
 
 export type TrustLabel = 'Official' | 'Self-installed'
 
+export interface PluginSettingItemField {
+  key: string
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'image' | 'link'
+  options?: string[]
+}
+
 export interface PluginSettingField {
   key: string
-  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint'
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint' | 'image' | 'link' | 'list'
   /** The backend name, when type is endpoint. */
   endpoint?: string
   options?: string[]
+  /** List cap, when type is list. */
+  max?: number
+  /** Fields on each list item, when type is list. */
+  item?: PluginSettingItemField[]
   value: unknown
 }
 
@@ -168,25 +178,47 @@ function proposalTrust(row: typeof pluginProposals.$inferSelect): TrustLabel {
   return verdict.ok ? trustLabel(verdict.trust) : 'Self-installed'
 }
 
+function storedAt(doc: Record<string, unknown>, key: string): { present: boolean; value: unknown } {
+  const present = Object.prototype.hasOwnProperty.call(doc, key)
+  return { present, value: present ? doc[key] : null }
+}
+
+function listItemFields(children: { name: string; type: string; options?: string[] }[]): PluginSettingItemField[] {
+  const items: PluginSettingItemField[] = []
+  for (const child of children) {
+    if (child.type !== 'string' && child.type !== 'number' && child.type !== 'boolean' && child.type !== 'enum' && child.type !== 'image' && child.type !== 'link') continue
+    items.push({ key: child.name, type: child.type, ...(child.options ? { options: child.options } : {}) })
+  }
+  return items
+}
+
+function oneSetting(field: { key: string; hasDefault: boolean; defaultValue?: unknown }, node: Record<string, unknown>, doc: Record<string, unknown>, children: { name: string; type: string; options?: string[] }[]): PluginSettingField | null {
+  const type = node.type
+  const { present, value } = storedAt(doc, field.key)
+  if (type === 'endpoint' && typeof node.endpoint === 'string') return { key: field.key, type: 'endpoint', endpoint: node.endpoint, value }
+  if (type === 'image' || type === 'link') return { key: field.key, type, value }
+  if (type === 'list') {
+    const max = typeof node.max === 'number' ? node.max : undefined
+    return { key: field.key, type: 'list', ...(max === undefined ? {} : { max }), item: listItemFields(children), value: present ? value : [] }
+  }
+  if (type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') return null
+  const options = type === 'enum' && Array.isArray(node.options) ? node.options.filter((item): item is string => typeof item === 'string') : undefined
+  const fallback = field.hasDefault ? (field.defaultValue ?? null) : null
+  return { key: field.key, type, ...(options ? { options } : {}), value: present ? value : fallback }
+}
+
 function settingFields(manifest: PluginManifest, doc: Record<string, unknown>): PluginSettingField[] {
   if (!manifest.settings) return []
   const compiled = compileObjectSchema(manifest.settings, { path: 'settings', mode: 'settings' })
   if (!compiled.schema) return []
   const rawFields = isRecord(manifest.settings) && isRecord(manifest.settings.fields) ? manifest.settings.fields : {}
+  const described = new Map(compiled.fields.map((field) => [field.name, field]))
   const fields: PluginSettingField[] = []
   for (const field of compiled.settingsFields) {
     const node = rawFields[field.key]
     if (!isRecord(node)) continue
-    const type = node.type
-    if (type === 'endpoint' && typeof node.endpoint === 'string') {
-      const value = Object.prototype.hasOwnProperty.call(doc, field.key) ? doc[field.key] : null
-      fields.push({ key: field.key, type: 'endpoint', endpoint: node.endpoint, value })
-      continue
-    }
-    if (type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') continue
-    const options = type === 'enum' && Array.isArray(node.options) ? node.options.filter((item): item is string => typeof item === 'string') : undefined
-    const value = Object.prototype.hasOwnProperty.call(doc, field.key) ? doc[field.key] : field.hasDefault ? (field.defaultValue ?? null) : null
-    fields.push({ key: field.key, type, ...(options ? { options } : {}), value })
+    const describedField = oneSetting(field, node, doc, described.get(field.key)?.children ?? [])
+    if (describedField) fields.push(describedField)
   }
   return fields
 }
@@ -329,6 +361,45 @@ export async function disablePlugin(ctx: ServiceCtx, actor: ActingAs, id: string
   return { status: 'disabled' as const, id: row.id, pluginId: row.pluginId, pageIds }
 }
 
+/**
+ * Shallow merge. Keys left out stay. null clears a known key, and a default fills it again afterwards.
+ * A list or object sent for a key replaces that value. Unknown keys fail.
+ */
+function mergePluginSettings(previous: unknown, incoming: unknown, compiled: CompiledSchema): { ok: true; doc: Record<string, unknown> } | { ok: false; issues: FieldIssue[] } {
+  if (!compiled.schema) return { ok: false, issues: [{ path: 'settings', message: 'This plugin has no settings.' }] }
+  if (!isRecord(incoming)) return { ok: false, issues: [{ path: 'settings', message: 'Settings must be an object.' }] }
+  const schema = compiled.schema
+  const prev = isRecord(previous) ? previous : {}
+  const known = new Map(compiled.settingsFields.map((field) => [field.key, field]))
+  const merged: Record<string, unknown> = {}
+  for (const field of compiled.settingsFields) {
+    if (!Object.prototype.hasOwnProperty.call(prev, field.key)) continue
+    const parsed = field.schema.safeParse(prev[field.key])
+    if (parsed.success) merged[field.key] = parsed.data
+  }
+  const issues: FieldIssue[] = []
+  for (const key of Object.keys(incoming)) {
+    if (!known.has(key)) {
+      issues.push({ path: key, message: 'This plugin has no setting by that name.' })
+      continue
+    }
+    if (incoming[key] === null) {
+      delete merged[key]
+      continue
+    }
+    if (incoming[key] === undefined) continue
+    merged[key] = incoming[key]
+  }
+  if (issues.length) return { ok: false, issues }
+  const parsed = schema.safeParse(merged)
+  if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) }
+  const saved: Record<string, unknown> = isRecord(parsed.data) ? { ...parsed.data } : {}
+  for (const field of compiled.settingsFields) {
+    if (!Object.prototype.hasOwnProperty.call(saved, field.key) && field.hasDefault) saved[field.key] = field.defaultValue
+  }
+  return { ok: true, doc: saved }
+}
+
 export async function uninstallPlugin(ctx: ServiceCtx, actor: ActingAs, id: string) {
   requireInstaller(actor)
   const row = requirePlugin(ctx, id)
@@ -349,25 +420,23 @@ export async function savePluginSettings(ctx: ServiceCtx, actor: ActingAs, id: s
   if (!manifest.settings) throw new AppError('validation_failed', 'This plugin has no settings.', [{ path: 'settings', message: 'This plugin has no settings.' }])
   const compiled = compileObjectSchema(manifest.settings, { path: 'settings', mode: 'settings' })
   if (!compiled.schema) throw new AppError('validation_failed', 'This plugin has no settings.', [{ path: 'settings', message: 'This plugin has no settings.' }])
-  const parsed = compiled.schema.safeParse(doc)
-  if (!parsed.success) {
-    const fields = scrubIssues(zodIssues(parsed.error), doc)
-    throw new AppError('validation_failed', fields[0]?.message ?? 'These settings were rejected.', fields)
-  }
-  const saved: Record<string, unknown> = isRecord(parsed.data) ? { ...parsed.data } : {}
-  for (const field of compiled.settingsFields) {
-    if (!Object.prototype.hasOwnProperty.call(saved, field.key) && field.hasDefault) saved[field.key] = field.defaultValue
-  }
-  const headIssues = scrubIssues(headSettingIssues(manifest, saved, publicOriginOf(ctx)), doc)
-  if (headIssues.length) throw new AppError('validation_failed', headIssues[0]?.message ?? 'These settings were rejected.', headIssues)
   const existingDoc = ctx.db
     .select()
     .from(pluginSettings)
     .where(and(eq(pluginSettings.siteId, ctx.siteId), eq(pluginSettings.pluginId, row.pluginId)))
     .get()
+  const previous = isRecord(existingDoc?.doc) ? existingDoc.doc : {}
+  const merged = mergePluginSettings(previous, doc, compiled)
+  if (!merged.ok) {
+    const fields = scrubIssues(merged.issues, doc)
+    throw new AppError('validation_failed', fields[0]?.message ?? 'These settings were rejected.', fields)
+  }
+  const saved = merged.doc
+  const headIssues = scrubIssues(headSettingIssues(manifest, saved, publicOriginOf(ctx)), doc)
+  if (headIssues.length) throw new AppError('validation_failed', headIssues[0]?.message ?? 'These settings were rejected.', headIssues)
   const reviewed = reviewEndpointSave({
     manifest,
-    previous: isRecord(existingDoc?.doc) ? existingDoc.doc : {},
+    previous,
     next: saved,
     siteOrigin: publicOriginOf(ctx),
     actor,

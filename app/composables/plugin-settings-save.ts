@@ -1,4 +1,5 @@
-import type { PluginsIssue, PluginsRow } from './usePlugins'
+import type { PluginDraftValue, PluginImageDraft, PluginItemDraft, PluginLinkDraft } from './plugin-settings-draft'
+import type { PluginsIssue, PluginsRow, PluginsSetting, PluginsSettingItem } from './usePlugins'
 import { api, ApiError } from '../utils/api'
 
 function issuesFrom(err: unknown): PluginsIssue[] {
@@ -13,16 +14,77 @@ function issuesFrom(err: unknown): PluginsIssue[] {
   return parsed.length ? parsed : [{ path: '(error)', message: err.message }]
 }
 
-function settingsBody(plugin: PluginsRow, text: (id: string, key: string) => string, checked: (id: string, key: string) => boolean): Record<string, unknown> {
-  const settings: Record<string, unknown> = {}
-  for (const field of plugin.settings) {
-    if (field.type === 'boolean') settings[field.key] = checked(plugin.id, field.key)
-    else if (field.type === 'number') {
-      const raw = text(plugin.id, field.key).trim()
-      if (raw === '') continue
-      settings[field.key] = Number(raw)
-    } else settings[field.key] = text(plugin.id, field.key)
+function asText(value: PluginDraftValue | undefined): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function isImageDraft(value: unknown): value is PluginImageDraft {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && typeof (value as { media?: unknown }).media === 'string'
+}
+
+function isLinkDraft(value: unknown): value is PluginLinkDraft {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && typeof (value as { label?: unknown }).label === 'string' && typeof (value as { href?: unknown }).href === 'string'
+}
+
+function imagePayload(image: PluginImageDraft): Record<string, unknown> | null {
+  if (!image.media) return null
+  const out: Record<string, unknown> = { media: image.media }
+  if (image.decorative) out.decorative = true
+  else if (image.alt.trim()) out.alt = image.alt.trim()
+  return out
+}
+
+function linkPayload(link: PluginLinkDraft): Record<string, unknown> | null {
+  if (!link.label.trim() && !link.href.trim()) return null
+  return { label: link.label, href: link.href }
+}
+
+function serializeItem(children: PluginsSettingItem[], row: PluginItemDraft): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const child of children) {
+    const value = row[child.key]
+    if (child.type === 'boolean') {
+      out[child.key] = value === true
+      continue
+    }
+    if (child.type === 'number') {
+      const raw = typeof value === 'string' ? value.trim() : ''
+      if (raw !== '') out[child.key] = Number(raw)
+      continue
+    }
+    if (child.type === 'image') {
+      const image = imagePayload(isImageDraft(value) ? value : { media: '', alt: '' })
+      if (image) out[child.key] = image
+      continue
+    }
+    if (child.type === 'link') {
+      const link = linkPayload(isLinkDraft(value) ? value : { label: '', href: '' })
+      if (link) out[child.key] = link
+      continue
+    }
+    out[child.key] = typeof value === 'string' ? value : ''
   }
+  return out
+}
+
+function serializeSetting(field: PluginsSetting, value: PluginDraftValue | undefined): unknown {
+  if (field.type === 'boolean') return value === true
+  if (field.type === 'number') {
+    const raw = asText(value).trim()
+    return raw === '' ? null : Number(raw)
+  }
+  if (field.type === 'image') return imagePayload(isImageDraft(value) ? value : { media: '', alt: '' })
+  if (field.type === 'link') return linkPayload(isLinkDraft(value) ? value : { label: '', href: '' })
+  if (field.type === 'list') {
+    const rows = Array.isArray(value) ? value : []
+    return rows.map((row) => serializeItem(field.item ?? [], row))
+  }
+  return asText(value)
+}
+
+function settingsBody(plugin: PluginsRow, draft: Record<string, PluginDraftValue> | undefined): Record<string, unknown> {
+  const settings: Record<string, unknown> = {}
+  for (const field of plugin.settings) settings[field.key] = serializeSetting(field, draft?.[field.key])
   return settings
 }
 
@@ -35,8 +97,7 @@ export interface EndpointHold {
 export async function savePluginDraft(opts: {
   plugin: PluginsRow
   confirmOrigins: boolean
-  text: (id: string, key: string) => string
-  checked: (id: string, key: string) => boolean
+  draft: Record<string, PluginDraftValue> | undefined
   setErrors: (issues: PluginsIssue[]) => void
   setNotice: (text: string) => void
   setBusy: (busy: boolean) => void
@@ -49,7 +110,7 @@ export async function savePluginDraft(opts: {
   try {
     const result = await api<Record<string, unknown>>(`/plugins/${opts.plugin.id}/settings`, {
       method: 'PUT',
-      body: { settings: settingsBody(opts.plugin, opts.text, opts.checked), ...(opts.confirmOrigins ? { confirmOrigins: true } : {}) },
+      body: { settings: settingsBody(opts.plugin, opts.draft), ...(opts.confirmOrigins ? { confirmOrigins: true } : {}) },
     })
     if (result.status === 'needs_origin_confirm' && Array.isArray(result.origins)) {
       opts.setHold({ pluginId: opts.plugin.id, origins: result.origins.filter((item): item is string => typeof item === 'string') })

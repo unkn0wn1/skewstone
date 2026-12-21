@@ -170,6 +170,42 @@ describe('site parts saved before the optional shell fields', () => {
     expect(sitePartLinks('header', parsedOld.doc).map((l) => l.path)).toEqual(['cta.target'])
   })
 
+  it('allows an 80 character menu label and a 60 character utility link', () => {
+    const long = 'a'.repeat(80)
+    const menu = validateSitePartDoc('menu', {
+      schemaVersion: 1,
+      items: [{
+        id: 'b_long0001',
+        label: long,
+        target: { type: 'url', url: '/' },
+        children: [{ id: 'b_sub00001', label: long, target: { type: 'url', url: '/a' } }],
+      }],
+    })
+    expect(menu.ok).toBe(true)
+    expect(validateSitePartDoc('menu', {
+      schemaVersion: 1,
+      items: [{ id: 'b_long0001', label: 'a'.repeat(81), target: { type: 'url', url: '/' } }],
+    }).ok).toBe(false)
+    expect(validateSitePartDoc('header', {
+      schemaVersion: 1,
+      utility: { label: 'u'.repeat(60), target: { type: 'url', url: '/' }, icon: 'heart' },
+    }).ok).toBe(true)
+    expect(validateSitePartDoc('header', {
+      schemaVersion: 1,
+      utility: { label: 'u'.repeat(61), target: { type: 'url', url: '/' } },
+    }).ok).toBe(false)
+    expect(validateSitePartDoc('header', {
+      schemaVersion: 1,
+      cta: { label: 'c'.repeat(31), target: { type: 'url', url: '/' } },
+    }).ok).toBe(false)
+    expect(validateSitePartDoc('banner', {
+      schemaVersion: 1,
+      enabled: true,
+      message: 'Hi',
+      link: { label: 'c'.repeat(31), target: { type: 'url', url: '/' } },
+    }).ok).toBe(false)
+  })
+
   it('parses headers and menus saved before see-through and photo tiles', () => {
     const header = validateSitePartDoc('header', oldHeader)
     const headerBare = validateSitePartDoc('header', { schemaVersion: 1 })

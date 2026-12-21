@@ -30,3 +30,6 @@ export const PLUGIN_MAX_BLOCKS = 32
 export const PLUGIN_MAX_SCRIPTS = 8
 
 export const PLUGIN_DESCRIBE_MAX = 200
+
+/** Plugin settings fields, including each field inside a list. A backend reply stays at 16. */
+export const PLUGIN_SETTINGS_MAX_FIELDS = 40

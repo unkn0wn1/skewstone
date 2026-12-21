@@ -76,7 +76,8 @@ const page = z
   })
   .strict()
 
-const link = z.object({ label: z.string().trim().min(1).max(40), page: key, icon: z.enum(['heart']).optional() }).strict()
+const ctaLink = z.object({ label: z.string().trim().min(1).max(40), page: key, icon: z.enum(['heart']).optional() }).strict()
+const utilityLink = z.object({ label: z.string().trim().min(1).max(60), page: key, icon: z.enum(['heart']).optional() }).strict()
 
 const newsPost = z
   .object({
@@ -121,8 +122,8 @@ export const siteKitSchema = z
             appearance: z.enum(['light', 'dark']),
             overHero: z.boolean(),
             menuKey: key,
-            cta: link.nullable(),
-            utility: link.nullable(),
+            cta: ctaLink.nullable(),
+            utility: utilityLink.nullable(),
           })
           .strict(),
         footer: z
@@ -175,7 +176,7 @@ export const siteKitSchema = z
           )
           .optional(),
         media: z.array(media).min(1),
-        menus: z.record(key, z.array(z.object({ label: z.string().trim().min(1).max(40), page: key }).strict()).min(1).max(12)),
+        menus: z.record(key, z.array(z.object({ label: z.string().trim().min(1).max(80), page: key }).strict()).min(1).max(12)),
         banner: z
           .object({
             enabled: z.boolean(),

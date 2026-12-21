@@ -4,17 +4,26 @@ import { apiBase } from '../utils/site-scope'
 import type { SettingsPayload } from '../utils/settings'
 import type { PluginEndpoint } from '../../shared/plugins/endpoint'
 import { savePluginDraft, type EndpointHold } from './plugin-settings-save'
+import { draftValue, type PluginDraftValue } from './plugin-settings-draft'
 
 export interface PluginsOrigin {
   directive: string
   origin: string
 }
 
+export interface PluginsSettingItem {
+  key: string
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'image' | 'link'
+  options?: string[]
+}
+
 export interface PluginsSetting {
   key: string
-  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint'
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint' | 'image' | 'link' | 'list'
   endpoint?: string
   options?: string[]
+  max?: number
+  item?: PluginsSettingItem[]
   value: unknown
 }
 
@@ -86,7 +95,7 @@ interface PluginsState {
   catalogueLoading: Ref<boolean>
   catalogueErrors: Ref<PluginsIssue[]>
   installErrors: Ref<PluginsIssue[]>
-  drafts: Record<string, Record<string, string | boolean>>
+  drafts: Record<string, Record<string, PluginDraftValue>>
   cssDrafts: Record<string, string>
   confirmPhrase: Record<string, string>
   archiveFile: Ref<File | null>
@@ -115,11 +124,8 @@ function fillDrafts(state: PluginsState, rows: PluginsRow[]) {
   for (const key of Object.keys(state.drafts)) delete state.drafts[key]
   for (const key of Object.keys(state.cssDrafts)) delete state.cssDrafts[key]
   for (const plugin of rows) {
-    const draft: Record<string, string | boolean> = {}
-    for (const field of plugin.settings) {
-      if (field.type === 'boolean') draft[field.key] = field.value === true
-      else draft[field.key] = field.value == null ? '' : String(field.value)
-    }
+    const draft: Record<string, PluginDraftValue> = {}
+    for (const field of plugin.settings) draft[field.key] = draftValue(field)
     state.drafts[plugin.id] = draft
     state.cssDrafts[plugin.id] = plugin.css ?? ''
   }
@@ -303,8 +309,7 @@ async function saveSettings(state: PluginsState, plugin: PluginsRow, confirmOrig
   await savePluginDraft({
     plugin,
     confirmOrigins,
-    text: (id, key) => textValue(state, id, key),
-    checked: (id, key) => checked(state, id, key),
+    draft: state.drafts[plugin.id],
     setErrors: (issues) => { state.cardErrors.value = { ...state.cardErrors.value, [plugin.id]: issues } },
     setNotice: (text) => { state.notice.value = text },
     setBusy: (busy) => { state.busy.value = busy },
@@ -354,7 +359,7 @@ function createPluginsState(): PluginsState {
     catalogueLoading: ref(false),
     catalogueErrors: ref<PluginsIssue[]>([]),
     installErrors: ref<PluginsIssue[]>([]),
-    drafts: reactive<Record<string, Record<string, string | boolean>>>({}),
+    drafts: reactive<Record<string, Record<string, PluginDraftValue>>>({}),
     cssDrafts: reactive<Record<string, string>>({}),
     confirmPhrase: reactive<Record<string, string>>({}),
     archiveFile: ref<File | null>(null),

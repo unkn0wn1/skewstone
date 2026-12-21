@@ -6,7 +6,8 @@ import type { FieldIssue } from '../issues'
 import { PLUGIN_DESCRIBE_MAX, PLUGIN_MAX_BLOCKS, PLUGIN_MAX_SCRIPTS } from './limits'
 import { compileMigrations, migrationStepIssues, type MigrationMap } from './migrations'
 import { ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE, declaresEndpoint, readEndpointContract, type PluginEndpoint } from './endpoint'
-import { compileObjectSchema, resolveScalarProp, type CompiledField } from './schema-subset'
+import { compileObjectSchema, resolveScalarProp, type CompiledField, type CompiledSchema } from './schema-subset'
+import { settingTemplateFields } from './setting-fields'
 import { CORE_VERSION, compareSemver, coreRangeFor, parseSemver, satisfiesCore } from './semver'
 import { chromeContextFields } from './chrome-template'
 import { templateRequiresCurrentSyntax, templateRequiresGapSyntax, type TemplateSetting } from './template'
@@ -42,6 +43,12 @@ const CHROME_PREVIOUS_CORE = '0.3.1'
  */
 export const TEMPLATE_GAPS_MIN_CORE = '0.4.1'
 const TEMPLATE_GAPS_PREVIOUS = '0.4.0'
+/**
+ * Image, link and list settings, and more than 20 settings fields. Core 0.4.0 rejects them at parse.
+ * While package.json is still 0.4.0, a range that starts at 0.4.1 is accepted so the package can be checked.
+ */
+export const SETTINGS_MEDIA_MIN_CORE = '0.4.1'
+const SETTINGS_MEDIA_PREVIOUS = '0.4.0'
 export type PluginPermission = (typeof PERMISSIONS)[number]
 export type PluginSlot = 'section' | 'header' | 'footer'
 
@@ -419,7 +426,7 @@ function hasCycle(fields: ComputedField[]): boolean {
   return fields.some((field) => visit(field.name))
 }
 
-function readBlock(raw: unknown, index: number, id: string, files: ReadonlyMap<string, Buffer> | null, stringSettings: Set<string>, issues: FieldIssue[]): PluginBlock | null {
+function readBlock(raw: unknown, index: number, id: string, files: ReadonlyMap<string, Buffer> | null, stringSettings: Set<string>, settingsImages: Set<string>, issues: FieldIssue[]): PluginBlock | null {
   const path = `blocks.${index}`
   if (!isRecord(raw)) {
     issues.push({ path, message: 'This block is not valid.' })
@@ -502,8 +509,8 @@ function readBlock(raw: unknown, index: number, id: string, files: ReadonlyMap<s
     else {
       imageSlots = {}
       for (const key of Object.keys(raw.imageSlots)) {
-        if (!compiled.imagePaths.has(key)) {
-          issues.push({ path: `${path}.imageSlots.${key}`, message: 'This image slot is not an image prop.' })
+        if (!compiled.imagePaths.has(key) && !settingsImages.has(key)) {
+          issues.push({ path: `${path}.imageSlots.${key}`, message: 'This image slot is not an image.' })
           continue
         }
         const slot = raw.imageSlots[key]
@@ -603,7 +610,8 @@ function coreAcceptsRange(range: string): boolean {
   // While package.json is still behind a floor, a package that asks for that core is for this checkout.
   if (aheadOfThisCheckout(range, TEMPLATE_SYNTAX_MIN_CORE, TEMPLATE_SYNTAX_PREVIOUS)) return true
   if (aheadOfThisCheckout(range, ENDPOINT_MIN_CORE, ENDPOINT_PREVIOUS_CORE)) return true
-  return aheadOfThisCheckout(range, TEMPLATE_GAPS_MIN_CORE, TEMPLATE_GAPS_PREVIOUS)
+  if (aheadOfThisCheckout(range, TEMPLATE_GAPS_MIN_CORE, TEMPLATE_GAPS_PREVIOUS)) return true
+  return aheadOfThisCheckout(range, SETTINGS_MEDIA_MIN_CORE, SETTINGS_MEDIA_PREVIOUS)
 }
 
 function templatesUseNewSyntax(raw: unknown, files: ReadonlyMap<string, Buffer> | null): boolean {
@@ -663,13 +671,14 @@ function chromeUsesGapSyntax(raw: Record<string, unknown>, files: ReadonlyMap<st
 }
 
 function settingKinds(settings: unknown): TemplateSetting[] {
-  if (!isRecord(settings) || !isRecord(settings.fields)) return []
-  const kinds: TemplateSetting[] = []
-  for (const [name, field] of Object.entries(settings.fields)) {
-    if (!isRecord(field)) continue
-    if (field.type === 'string' || field.type === 'number' || field.type === 'boolean' || field.type === 'enum') kinds.push({ name, type: field.type })
-  }
-  return kinds
+  return settingTemplateFields(settings)
+}
+
+function settingsNeedMediaCore(raw: unknown, compiled: CompiledSchema): boolean {
+  if (compiled.fieldCount > 20) return true
+  if (compiled.fields.some((field) => field.type === 'image' || field.type === 'link' || field.type === 'list')) return true
+  if (!isRecord(raw) || !isRecord(raw.fields)) return false
+  return Object.values(raw.fields).some((field) => isRecord(field) && (field.type === 'image' || field.type === 'link' || field.type === 'list'))
 }
 
 function computedKinds(raw: unknown): ComputedField[] {
@@ -748,7 +757,11 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   }
   const settingsCompiled = raw.settings === undefined ? null : compileObjectSchema(raw.settings, { path: 'settings', mode: 'settings' })
   if (settingsCompiled) issues.push(...settingsCompiled.issues)
+  if (settingsCompiled && settingsNeedMediaCore(raw.settings, settingsCompiled) && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, SETTINGS_MEDIA_PREVIOUS)) {
+    issues.push({ path: 'sitebuilder', message: `Image, link and list settings, and more than 20 settings fields, need sitebuilder ${SETTINGS_MEDIA_MIN_CORE}. Use a range like "${coreRangeFor(SETTINGS_MEDIA_MIN_CORE)}".` })
+  }
   const stringSettings = stringSettingNames(isRecord(raw.settings) ? raw.settings : undefined)
+  const settingsImages = settingsCompiled?.imagePaths ?? new Set<string>()
   const cspOrigins = new Set<string>(csp ? [...csp.img, ...csp.frame, ...csp.script, ...csp.connect, ...csp.font] : [])
   const chrome = readChrome(chromeSlot || raw.chrome !== undefined ? raw.chrome : undefined, slot, files, issues)
   if (chromeSlot) {
@@ -760,7 +773,7 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   const seenTypes = new Set<string>()
   if (!chromeSlot && Array.isArray(raw.blocks)) {
     raw.blocks.forEach((block, index) => {
-      const parsed = readBlock(block, index, typeof raw.id === 'string' ? raw.id : '', files, stringSettings, issues)
+      const parsed = readBlock(block, index, typeof raw.id === 'string' ? raw.id : '', files, stringSettings, settingsImages, issues)
       if (!parsed) return
       if (seenTypes.has(parsed.type)) issues.push({ path: `blocks.${index}.type`, message: 'Two blocks in this plugin use the same name.' })
       seenTypes.add(parsed.type)

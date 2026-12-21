@@ -1057,7 +1057,7 @@ export function stagePages(ctx: ServiceCtx, author: ChangeAuthor, input: In<type
       if (p.sections.length) inPage(i, p.title, offset, () => h.editPage(page.id, 'create_page', p.sections.map((sec) => ({ op: 'add_block' as const, block: { type: sec.type, props: withComponentDefaults(ctx, sec.type, sec.props) } }))))
       if (p.ref) byRef.set(p.ref, page.id)
       const row = requirePage(ctx, page.id)
-      made.push({ ref: p.ref ?? null, page_id: page.id, path: row.path, title: page.title, page_type: page.template, ...(p.menu ? { menu: { menu_key: p.menu.menu_key, label: p.menu.label ?? p.title.slice(0, 40), under_label: p.menu.under_label } } : {}) })
+      made.push({ ref: p.ref ?? null, page_id: page.id, path: row.path, title: page.title, page_type: page.template, ...(p.menu ? { menu: { menu_key: p.menu.menu_key, label: p.menu.label ?? p.title.slice(0, 80), under_label: p.menu.under_label } } : {}) })
     }
     const menuKeys = [...new Set(made.flatMap((m) => (m.menu ? [m.menu.menu_key] : [])))]
     const menus: string[] = []

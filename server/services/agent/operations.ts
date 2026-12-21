@@ -527,7 +527,7 @@ export const OPERATIONS: Operation[] = [
     run: (ctx, agent, input) => definedOperation('edit_site_part')!.execute(ctx, agentPrincipal(agent, 'rest'), input),
     doc: {
       summary: 'Replace a site part draft with a whole document.',
-      what: 'Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a chrome plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.',
+      what: 'Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a Header / Footer plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.',
       useWhen: ['The person asked to replace the whole draft of a menu, header, footer or banner.'],
       dontUseWhen: ['You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner.', 'You want it live: publish_site_part after the draft is saved.'],
       before: ['get_site_part_doc, for the revision and the current document.'],
@@ -569,7 +569,7 @@ export const OPERATIONS: Operation[] = [
     runGui: GuiPlugins.pluginCatalog,
     run: (ctx, agent) => GuiPlugins.pluginCatalog(ctx, agentPrincipal(agent, 'rest')),
     doc: {
-      summary: 'Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults.',
+      summary: 'Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults.',
       what: 'What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or "" clears plugin_id and the built-in header or footer is used.',
       useWhen: ['You need the add-section picker, including plugin blocks and site defaults.', 'You need the header and footer plugins that are on and loaded.'],
       dontUseWhen: ['You need a section\'s props: list_components.', 'You need plugins that are off or waiting: list_plugins.'],

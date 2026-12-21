@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { PluginDraftValue } from '../../../composables/plugin-settings-draft'
 import type { PluginsRow, PluginsSetting } from '../../../composables/usePlugins'
+import PluginSettingsFields from '../../../components/settings/PluginSettingsFields.vue'
 import { testPluginEndpoint } from '../../../composables/plugin-endpoint-test'
 import SettingsNav from '../../../components/settings/SettingsNav.vue'
 
@@ -54,7 +56,6 @@ const {
   addPlugin,
   run,
   textValue,
-  checked,
   saveSettings,
   saveCss,
   removeData,
@@ -87,17 +88,10 @@ function onInstallSubmit() {
   return addPlugin()
 }
 
-function setText(id: string, key: string, value: unknown) {
+function setDraft(id: string, key: string, value: PluginDraftValue) {
   const draft = drafts[id]
   if (!draft) return
-  draft[key] = typeof value === 'string' ? value : String(value ?? '')
-}
-
-function onCheck(id: string, key: string, event: Event) {
-  const target = event.target
-  const draft = drafts[id]
-  if (!(target instanceof HTMLInputElement) || !draft) return
-  draft[key] = target.checked
+  draft[key] = value
 }
 
 function setPhrase(id: string, value: unknown) {
@@ -264,31 +258,15 @@ watch(plugins, () => {
 
           <form v-if="plugin.settings.length" class="mt-4 space-y-3" @submit.prevent="saveSettings(plugin)">
             <h4 class="m-0 text-sm font-semibold text-gray-900 dark:text-gray-100">Settings</h4>
-            <template v-for="field in plugin.settings" :key="field.key">
-              <FwbSelect
-                v-if="field.type === 'enum'"
-                :model-value="textValue(plugin.id, field.key)"
-                :label="field.key"
-                :options="(field.options ?? []).map((option) => ({ name: option, value: option }))"
-                @update:model-value="setText(plugin.id, field.key, $event)"
-              />
-              <label v-else-if="field.type === 'boolean'" class="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
-                <input :checked="checked(plugin.id, field.key)" type="checkbox" class="rounded border-gray-300 dark:border-gray-600" @change="onCheck(plugin.id, field.key, $event)" />
-                {{ field.key }}
-              </label>
-              <div v-else class="space-y-2">
-                <FwbInput
-                  :model-value="textValue(plugin.id, field.key)"
-                  :type="field.type === 'number' ? 'number' : 'text'"
-                  :label="field.type === 'endpoint' ? `${field.key} (https or a path on this site)` : field.key"
-                  @update:model-value="setText(plugin.id, field.key, $event)"
-                />
-                <div v-if="field.type === 'endpoint'" class="flex flex-wrap items-center gap-2">
-                  <FwbButton type="button" color="light" :disabled="busy" @click="onTest(plugin, field)">Test connection</FwbButton>
-                  <p v-if="endpointNotes[`${plugin.id}:${field.key}`]" class="m-0 text-sm text-gray-700 dark:text-gray-300">{{ endpointNotes[`${plugin.id}:${field.key}`] }}</p>
-                </div>
-              </div>
-            </template>
+            <PluginSettingsFields
+              :plugin-id="plugin.id"
+              :fields="plugin.settings"
+              :draft="drafts[plugin.id] ?? {}"
+              :busy="busy"
+              :endpoint-notes="endpointNotes"
+              @update="(key, value) => setDraft(plugin.id, key, value)"
+              @test="onTest(plugin, $event)"
+            />
             <p v-if="endpointHold?.pluginId === plugin.id" class="m-0 text-sm text-gray-700 dark:text-gray-300">This save would let the published page call {{ endpointHold.origins.join(', ') }}.</p>
             <div class="flex flex-wrap gap-2">
               <FwbButton type="submit" :disabled="busy">Save</FwbButton>

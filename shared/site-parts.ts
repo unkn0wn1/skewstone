@@ -38,12 +38,12 @@ export type LinkTarget = z.infer<typeof linkTargetSchema>
 
 // A child can be a featured photo tile in a mega panel. Additive fields, so stored menus stay valid.
 const menuChild = z
-  .object({ id: blockIdSchema, label: label(40), target: linkTargetSchema, image: imageRef.optional(), featured: z.boolean().optional() })
+  .object({ id: blockIdSchema, label: label(80), target: linkTargetSchema, image: imageRef.optional(), featured: z.boolean().optional() })
   .strict()
 const menuItem = z
   .object({
     id: blockIdSchema,
-    label: label(40),
+    label: label(80),
     /** Absent or null only when this item has sub-items (a dropdown trigger or a column heading). */
     target: linkTargetSchema.nullable().optional(),
     /** Draw this top-level item as an accent link, beside the header button. */
@@ -71,16 +71,16 @@ export const menuDocSchema = z
   .refine((d) => uniqueIds(d.items), { message: 'Menu item ids must be unique.' })
 
 /** `icon: 'heart'` draws a small heart before the label (used on Donate buttons). */
-const callToAction = z.object({ label: label(30), target: linkTargetSchema, icon: z.enum(['heart']).optional() }).strict()
+const callToAction = (max: number) => z.object({ label: label(max), target: linkTargetSchema, icon: z.enum(['heart']).optional() }).strict()
 
 export const headerDocSchema = z
   .object({
     schemaVersion: z.literal(1),
     style: z.enum(['simple', 'centred', 'mega', 'hamburger']).default('simple'),
     menuKey: z.string().min(1).max(40).default('main'),
-    cta: callToAction.nullable().default(null),
+    cta: callToAction(30).nullable().default(null),
     /** A small link, for example "Report an ill or injured animal". A hamburger header draws it twice and CSS shows one. */
-    utility: callToAction.nullable().default(null),
+    utility: callToAction(60).nullable().default(null),
     /** A second menu of short utility links. Null or omitted means there is none. The single `utility` link stays. */
     utilityMenuKey: z.string().min(1).max(64).nullable().optional(),
     /** Header chrome plugin. Null or omitted is the built-in header. */
@@ -131,7 +131,7 @@ export const bannerDocSchema = z
     schemaVersion: z.literal(1),
     enabled: z.boolean().default(false),
     message: z.string().trim().max(160, { message: 'Keep the banner under 160 characters.' }).default(''),
-    link: callToAction.nullable().default(null),
+    link: callToAction(30).nullable().default(null),
     tone: z.enum(['info', 'urgent', 'celebrate', 'accent']).default('info'),
   })
   .strict()

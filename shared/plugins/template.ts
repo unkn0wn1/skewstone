@@ -42,10 +42,8 @@ export interface TemplateData {
   blockSlug: string
 }
 
-export interface TemplateSetting {
-  name: string
-  type: 'string' | 'number' | 'boolean' | 'enum'
-}
+/** A setting the template may name. Same shape as a prop field, including list children. */
+export type TemplateSetting = CompiledField
 
 export interface CompileTemplateInput {
   fields: CompiledField[]
@@ -768,7 +766,7 @@ function kindOf(path: string, scope: ScopeFields, kinds: Kinds): ValueKind | nul
     return computed.op === 'money' ? 'string' : 'number'
   }
   const setting = kinds.settings.find((field) => field.name === head)
-  if (setting && parts.length === 1) return setting.type
+  if (setting) return walkField(setting, parts.slice(1))
   return null
 }
 
@@ -885,10 +883,22 @@ function sectionFrame(node: Extract<AstNode, { kind: 'section' }>, scope: ScopeF
   if (kind === 'list' && !node.inverse && listDepth > maxList) throw new TemplateRejected(node.line, node.column, listLimitMessage(surface))
   const next: ScopeFields = { item: scope.item, listName: scope.listName }
   if (node.inverse || kind !== 'list') return { scope: next, depth: listDepth }
-  const field = findCompiled(node.name, scope, kinds)
+  const field = listField(node.name, scope, kinds)
   next.item = field?.children ?? []
   next.listName = node.name
   return { scope: next, depth: listDepth + 1 }
+}
+
+/** A list section may be a dotted prop path, or a settings field. Class bindings stay on findCompiled. */
+function listField(name: string, scope: ScopeFields, kinds: Kinds): CompiledField | null {
+  const prop = findCompiled(name, scope, kinds)
+  if (prop) return prop
+  if (scope.item) return null
+  const parts = name.split('.')
+  const head = parts[0]
+  if (!head) return null
+  const setting = kinds.settings.find((field) => field.name === head)
+  return setting ? descend(setting, parts.slice(1)) : null
 }
 
 function findCompiled(path: string, scope: ScopeFields, kinds: Kinds): CompiledField | null {
@@ -1333,7 +1343,7 @@ function walkSyntax(nodes: AstNode[], scope: ScopeFields, kinds: Kinds): boolean
       if (kind && PRESENCE_KINDS.has(kind)) return true
       const next: ScopeFields = { item: scope.item, listName: scope.listName }
       if (!node.inverse && kind === 'list') {
-        const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+        const field = listField(node.name, scope, kinds)
         next.item = field?.children ?? []
         next.listName = node.name
       }
@@ -1392,7 +1402,7 @@ function gapScope(node: Extract<AstNode, { kind: 'section' }>, scope: ScopeField
   const kind = kindOf(node.name, scope, kinds)
   const next: ScopeFields = { item: scope.item, listName: scope.listName }
   if (node.inverse || kind !== 'list') return { scope: next, depth: listDepth }
-  const field = findCompiled(node.name, scope, kinds)
+  const field = listField(node.name, scope, kinds)
   next.item = field?.children ?? []
   next.listName = node.name
   return { scope: next, depth: listDepth + 1 }
@@ -1444,7 +1454,7 @@ function collectIds(nodes: AstNode[], ids: Set<string>, listDepth: number, scope
       const next: ScopeFields = { item: scope.item, listName: scope.listName }
       let nextDepth = listDepth
       if (!node.inverse && kind === 'list') {
-        const field = findCompiled(node.name, scope, kinds)
+        const field = listField(node.name, scope, kinds)
         next.item = field?.children ?? []
         next.listName = node.name
         nextDepth = listDepth + 1

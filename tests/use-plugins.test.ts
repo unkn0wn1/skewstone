@@ -583,7 +583,7 @@ describe('usePlugins', () => {
     expect(screen.busy.value).toBe(false)
   })
 
-  it('saves settings from the drafts, skipping an empty number', async () => {
+  it('saves settings from the drafts, and sends null for an empty number', async () => {
     apiMock.mockResolvedValueOnce(listed({ plugins: [note] }))
     const screen = usePlugins()
     await screen.load()
@@ -616,7 +616,7 @@ describe('usePlugins', () => {
     await screen.saveSettings(note)
     expect(apiMock).toHaveBeenNthCalledWith(4, '/plugins/row_note/settings', {
       method: 'PUT',
-      body: { settings: { on: true, title: '', tone: 'plain', flag: false } },
+      body: { settings: { on: true, count: null, title: '', tone: 'plain', flag: false } },
     })
 
     const live = screen.drafts[note.id]
@@ -634,6 +634,49 @@ describe('usePlugins', () => {
     expect(screen.cardErrors.value.row_note).toEqual([{ path: '(error)', message: 'Something went wrong.' }])
     expect(screen.drafts[note.id]?.title).toBe('kept')
     expect(apiMock).toHaveBeenCalledTimes(7)
+  })
+
+  it('sends an image, a link and a list, and null when a logo or link is cleared', async () => {
+    const logo = 'med_00000000000000000000000001'
+    const badges: PluginsRow = {
+      ...note,
+      id: 'row_badges',
+      settings: [
+        { key: 'logo', type: 'image', value: { media: logo, alt: 'Gift Aid' } },
+        { key: 'more', type: 'link', value: { label: 'Read', href: '/read' } },
+        {
+          key: 'badges',
+          type: 'list',
+          max: 4,
+          item: [
+            { key: 'logo', type: 'image' },
+            { key: 'name', type: 'string' },
+            { key: 'more', type: 'link' },
+          ],
+          value: [{ logo: { media: logo, alt: 'Gift Aid' }, name: 'Gift Aid', more: { label: 'Gift Aid', href: '/gift-aid' } }],
+        },
+      ],
+    }
+    apiMock.mockResolvedValueOnce(listed({ plugins: [badges] }))
+    const screen = usePlugins()
+    await screen.load()
+    expect(screen.drafts[badges.id]?.logo).toEqual({ media: logo, alt: 'Gift Aid' })
+    const draft = screen.drafts[badges.id]
+    if (!draft || !Array.isArray(draft.badges)) throw new Error('missing draft')
+    draft.logo = { media: '', alt: '' }
+    draft.more = { label: '', href: '' }
+    apiMock.mockResolvedValueOnce({}).mockResolvedValueOnce(listed({ plugins: [badges] }))
+    await screen.saveSettings(badges)
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/plugins/row_badges/settings', {
+      method: 'PUT',
+      body: {
+        settings: {
+          logo: null,
+          more: null,
+          badges: [{ logo: { media: logo, alt: 'Gift Aid' }, name: 'Gift Aid', more: { label: 'Gift Aid', href: '/gift-aid' } }],
+        },
+      },
+    })
   })
 
   it('saves plugin css, including an empty sheet', async () => {

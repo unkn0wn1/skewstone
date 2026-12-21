@@ -1381,7 +1381,7 @@
       "post": {
         "operationId": "edit_site_part",
         "summary": "Replace a site part draft with a whole document.",
-        "description": "Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a chrome plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.\nUse when: The person asked to replace the whole draft of a menu, header, footer or banner.\nNot when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.\nFirst: get_site_part_doc, for the revision and the current document.\nEffect: Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.\nExample: {\"site_part_id\":\"sp_01K\",\"base_revision\":1,\"ops\":[{\"op\":\"replace\",\"doc\":{\"schemaVersion\":1,\"items\":[]}}],\"reason\":\"The owner asked to clear the menu draft.\"}",
+        "description": "Replace a site part draft with a whole document. Saves a new draft of a menu, header, footer or banner. The live site does not change until the part is published. add_menu_item, remove_menu_item, rename_menu_item, set_header, set_footer and set_banner change one field inside a content change. This replaces the whole draft, the same save the builder uses, and it does not open a content change. On a header or footer document, pluginId (string or null) names a Header / Footer plugin. null clears it and the built-in part is used. Find chrome plugins with list_plugins or plugin_catalog, and keep the ones whose slot is header or footer.\nUse when: The person asked to replace the whole draft of a menu, header, footer or banner.\nNot when: You are changing one menu item or one field: add_menu_item, set_header, set_footer or set_banner. You want it live: publish_site_part after the draft is saved.\nFirst: get_site_part_doc, for the revision and the current document.\nEffect: Needs DRAFT access and sitePart.content. A change to the look needs sitePart.edit, as in the builder. Saves a draft. Not live until published. Undo does not apply to this save; publish_site_part is the undoable step.\nWho: Draft tokens. Rule action: \"edit_menu\".\nReturns: `revision`, `doc`, `warnings`, `reviewWithdrawn`.\nErrors: conflict: Someone else saved since base_revision. forbidden: You may not edit site parts. validation_failed: The document is not valid for this kind of part.\nExample: {\"site_part_id\":\"sp_01K\",\"base_revision\":1,\"ops\":[{\"op\":\"replace\",\"doc\":{\"schemaVersion\":1,\"items\":[]}}],\"reason\":\"The owner asked to clear the menu draft.\"}",
         "tags": [
           "Edit (drafts)"
         ],
@@ -1622,8 +1622,8 @@
     "/plugins/catalog": {
       "get": {
         "operationId": "plugin_catalog",
-        "summary": "Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults.",
-        "description": "Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or \"\" clears plugin_id and the built-in header or footer is used.\nUse when: You need the add-section picker, including plugin blocks and site defaults. You need the header and footer plugins that are on and loaded.\nNot when: You need a section's props: list_components. You need plugins that are off or waiting: list_plugins.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocks` (each may include `slot` section), `chrome` (pluginId, name, slot, trust, version, overHero, hasSettings) and `defaults`.\nExample: {}",
+        "summary": "Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults.",
+        "description": "Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults. What the builder shows when someone adds a section, plus enabled header and footer plugins that loaded. list_components is the props catalogue. list_plugins is everything installed, including plugins that are off. chrome lists only header and footer plugins that loaded on this site. Apply one with set_header or set_footer plugin_id, or set pluginId on the document with edit_site_part. null or \"\" clears plugin_id and the built-in header or footer is used.\nUse when: You need the add-section picker, including plugin blocks and site defaults. You need the header and footer plugins that are on and loaded.\nNot when: You need a section's props: list_components. You need plugins that are off or waiting: list_plugins.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `blocks` (each may include `slot` section), `chrome` (pluginId, name, slot, trust, version, overHero, hasSettings) and `defaults`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -4112,15 +4112,15 @@
                               "maxLength": 40
                             },
                             "label": {
-                              "description": "The words on the menu item. Default: the page title (cut to 40 characters).",
+                              "description": "The words on the menu item. Default: the page title (cut to 80 characters).",
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 40
+                              "maxLength": 80
                             },
                             "under_label": {
                               "description": "Put the item under this existing top-level item (exact words, case-insensitive). Leave out for the top level.",
                               "type": "string",
-                              "maxLength": 40
+                              "maxLength": 80
                             }
                           },
                           "additionalProperties": false
@@ -4260,7 +4260,7 @@
                   "label": {
                     "description": "The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids.",
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 80
                   },
                   "remove_children": {
                     "description": "Default false. If the item has sub-items you must set true to remove them with it.",
@@ -4369,8 +4369,8 @@
                   "label": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40,
-                    "description": "The words on the new item (1 to 40 characters)."
+                    "maxLength": 80,
+                    "description": "The words on the new item (1 to 80 characters)."
                   },
                   "url": {
                     "description": "Where the item links: https://..., /path on this site, mailto: or tel:. Give this or `page_id`.",
@@ -4396,8 +4396,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 40,
-                          "description": "The words on the sub-item (1 to 40 characters)."
+                          "maxLength": 80,
+                          "description": "The words on the sub-item (1 to 80 characters)."
                         },
                         "url": {
                           "description": "Where the sub-item links. Give this or page_id.",
@@ -4537,13 +4537,13 @@
                   "label": {
                     "description": "The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids.",
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 80
                   },
                   "new_label": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 40,
-                    "description": "The new words (1 to 40 characters)."
+                    "maxLength": 80,
+                    "description": "The new words (1 to 80 characters)."
                   },
                   "change_id": {
                     "description": "An open change to add this edit to, previewed and published together. Leave out to start a new one. Published, discarded or undone changes cannot be extended.",
@@ -4659,7 +4659,7 @@
                   "label": {
                     "description": "The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids.",
                     "type": "string",
-                    "maxLength": 40
+                    "maxLength": 80
                   },
                   "featured": {
                     "description": "True shows this sub-item as a photo tile in the mega menu. False removes that flag. Leave out to keep it. At most 5 tiles per menu item.",
@@ -4972,8 +4972,8 @@
                           "label": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 30,
-                            "description": "The words on the small link (1 to 30 characters)."
+                            "maxLength": 60,
+                            "description": "The words on the small link (1 to 60 characters)."
                           },
                           "url": {
                             "description": "An address starting with https://, http://, mailto:, tel: or /.",
@@ -13389,7 +13389,7 @@
       "get": {
         "operationId": "list_plugins",
         "summary": "List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals.",
-        "description": "List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or \"\" to use the built-in part.\nUse when: Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.\nExample: {}",
+        "description": "List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals. Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a Header / Footer plugin. Use plugin_id on set_header or set_footer to apply one, or null or \"\" to use the built-in part.\nUse when: Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.\nNot when: You want the plugin store (list_plugin_repository).\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.\nExample: {}",
         "tags": [
           "Read"
         ],
@@ -13509,7 +13509,7 @@
       "post": {
         "operationId": "scaffold_plugin",
         "summary": "Start a new plugin: returns the files of a minimal block, header or footer package.",
-        "description": "Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.\nUse when: No installed or repository plugin does what is wanted.\nNot when: One already does.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `files` (path to text). Edit, validate_plugin, then install_plugin.\nExample: {\"plugin_id\":\"acme-note\",\"block\":\"Note\",\"category\":\"Text\"}",
+        "description": "Start a new plugin: returns the files of a minimal block, header or footer package. Same files as npx create-skewstone-plugin. Pass type header or footer for a Header / Footer plugin. Omit type for a block. Saves nothing.\nUse when: No installed or repository plugin does what is wanted.\nNot when: One already does.\nEffect: Nothing changes. Safe to call at any time.\nWho: Read-only tokens too.\nReturns: `files` (path to text). Edit, validate_plugin, then install_plugin.\nExample: {\"plugin_id\":\"acme-note\",\"block\":\"Note\",\"category\":\"Text\"}",
         "tags": [
           "Read"
         ],
@@ -14172,7 +14172,7 @@
       "post": {
         "operationId": "save_plugin_settings",
         "summary": "Save a plugin's settings.",
-        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
+        "description": "Save a plugin's settings. Validates and saves setting values for one plugin. Keys left out of settings stay. null clears a key, and a field with a default then uses that default. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.\nUse when: The person asked to change a plugin setting.\nNot when: The setting is not in list_plugins for that plugin.\nEffect: LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.\nWho: Draft tokens. Rule action: \"manage_plugins\".\nReturns: The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status \"needs_origin_confirm\" with the origins an admin must allow. Do not report that change as live.\nExample: {\"plugin_id\":\"acme-note\",\"settings\":{\"greeting\":\"Hello\"},\"reason\":\"The owner asked to change the greeting.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -14247,7 +14247,7 @@
                       "type": "string"
                     },
                     "additionalProperties": {},
-                    "description": "Setting values by key, as listed in list_plugins."
+                    "description": "Setting values by key, as listed in list_plugins. Keys you leave out stay as they are. null clears a key. A field with a default then uses that default. A list you send replaces that whole list."
                   },
                   "confirm_origins": {
                     "description": "True once the person agrees to a new https address this save would let the published page call.",

@@ -894,7 +894,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
     name: 'list_plugins', action: 'manage_plugins', read: true, path: '/manage/plugins', input: I.listPlugins,
     run: (ctx, agent) => { need(agent, 'plugin.configure', 'see plugins'); return listPlugins(ctx, actorOf(agent)) },
     summary: 'List installed plugins, their slot, trust label, settings, site CSS and any waiting proposals.',
-    what: 'Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a chrome plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.', use: 'Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.', not: 'You want the plugin store (list_plugin_repository).',
+    what: 'Returns installed plugins with status, slot (section, header or footer), permissions, outside origins, settings and any backend contract (endpoints), plus old proposals waiting for a decision. slot header or footer is a Header / Footer plugin. Use plugin_id on set_header or set_footer to apply one, or null or "" to use the built-in part.', use: 'Before changing a plugin, before writing the backend a block calls, or to find a header or footer plugin.', not: 'You want the plugin store (list_plugin_repository).',
     returns: '`plugins` (each includes `slot`: section, header or footer), `proposals`, `leftovers`.', example: {},
   }),
   m({
@@ -920,7 +920,7 @@ export const ADMIN_OPERATIONS: Operation[] = [
       return { files: scaffoldPlugin({ id: input.plugin_id, type: input.type, name: input.name, block: input.block, label: input.label, category: input.category, heading: input.heading, description: input.description }) }
     },
     summary: 'Start a new plugin: returns the files of a minimal block, header or footer package.',
-    what: 'Same files as npx create-skewstone-plugin. Pass type header or footer for a chrome plugin. Omit type for a block. Saves nothing.',
+    what: 'Same files as npx create-skewstone-plugin. Pass type header or footer for a Header / Footer plugin. Omit type for a block. Saves nothing.',
     use: 'No installed or repository plugin does what is wanted.', not: 'One already does.',
     returns: '`files` (path to text). Edit, validate_plugin, then install_plugin.', example: { plugin_id: 'acme-note', block: 'Note', category: 'Text' },
   }),
@@ -981,13 +981,13 @@ export const ADMIN_OPERATIONS: Operation[] = [
   m({
     name: 'save_plugin_settings', action: 'manage_plugins', path: '/manage/plugins/settings', input: z.object({
       plugin_id: I.pluginRef,
-      settings: z.record(z.string(), z.unknown()).meta({ description: 'Setting values by key, as listed in list_plugins.' }),
+      settings: z.record(z.string(), z.unknown()).meta({ description: 'Setting values by key, as listed in list_plugins. Keys you leave out stay as they are. null clears a key. A field with a default then uses that default. A list you send replaces that whole list.' }),
       confirm_origins: z.boolean().optional().meta({ description: 'True once the person agrees to a new https address this save would let the published page call.' }),
       reason,
     }).strict(),
     undo: savePluginSettingsUndo,
     run: (ctx, agent, input) => savePluginSettings(ctx, actorOf(agent), input.plugin_id, input.settings, input.confirm_origins === true),
-    summary: 'Save a plugin\'s settings.', what: 'Validates and saves setting values for one plugin. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.',
+    summary: 'Save a plugin\'s settings.', what: 'Validates and saves setting values for one plugin. Keys left out of settings stay. null clears a key, and a field with a default then uses that default. A new https address needs confirm_origins, unless an owner is saving it. Public pages that use it are rebuilt.',
     use: 'The person asked to change a plugin setting.', not: 'The setting is not in list_plugins for that plugin.', effect: 'LIVE when the values are stored, and public pages are rebuilt. Not live while a new address still needs allowing.', returns: 'The saved settings. When the settings add a backend address that has not been allowed yet, nothing is saved and it returns status "needs_origin_confirm" with the origins an admin must allow. Do not report that change as live.',
     example: { plugin_id: 'acme-note', settings: { greeting: 'Hello' }, reason: 'The owner asked to change the greeting.' },
   }),

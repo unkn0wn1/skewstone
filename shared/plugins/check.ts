@@ -6,27 +6,19 @@ import type { FieldIssue } from '../issues'
 import { compileChromeTemplate } from './chrome-template'
 import { parseManifest, type PluginManifest } from './manifest'
 import { compileObjectSchema, type CompiledField } from './schema-subset'
+import { templateFieldsFrom } from './setting-fields'
 import { compileTemplate, TemplateRejected, type TemplateSetting } from './template'
 
 export type PluginCheck = { ok: true; manifest: PluginManifest } | { ok: false; issues: FieldIssue[] }
 
 export function settingInfo(manifest: PluginManifest): { values: Record<string, unknown>; kinds: TemplateSetting[] } {
   const values: Record<string, unknown> = {}
-  const kinds: TemplateSetting[] = []
-  if (!manifest.settings) return { values, kinds }
+  if (!manifest.settings) return { values, kinds: [] }
   const compiled = compileObjectSchema(manifest.settings, { path: 'settings', mode: 'settings' })
   for (const field of compiled.settingsFields) {
     if (field.hasDefault) values[field.key] = field.defaultValue
   }
-  const rawFields = manifest.settings && typeof manifest.settings === 'object' ? (manifest.settings as { fields?: unknown }).fields : undefined
-  if (rawFields && typeof rawFields === 'object') {
-    for (const [name, field] of Object.entries(rawFields)) {
-      if (!field || typeof field !== 'object') continue
-      const type = (field as { type?: unknown }).type
-      if (type === 'string' || type === 'number' || type === 'boolean' || type === 'enum') kinds.push({ name, type })
-    }
-  }
-  return { values, kinds }
+  return { values, kinds: templateFieldsFrom(manifest.settings, compiled) }
 }
 
 function chromeSettings(manifest: PluginManifest): CompiledField[] {

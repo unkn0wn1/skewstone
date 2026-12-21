@@ -54,7 +54,7 @@ function directive(csp: string, name: string): string {
   return part.replace(/;$/, '')
 }
 
-function runtime(source: string, fields: CompiledField[], over: Partial<PluginBlockRuntime> = {}, imageSlots?: Record<string, { width: number; height: number }>): PluginBlockRuntime {
+function runtime(source: string, fields: CompiledField[], over: Partial<PluginBlockRuntime> = {}, imageSlots?: Record<string, { width: number; height: number }>, settingKinds: CompiledField[] = []): PluginBlockRuntime {
   const { render: _render, ...rest } = over
   return {
     storedType: 'hello-note/Note',
@@ -64,7 +64,7 @@ function runtime(source: string, fields: CompiledField[], over: Partial<PluginBl
     csp: { img: [], frame: [], connect: [], font: [] },
     settings: {},
     computed: rest.computed ?? [],
-    render: compileTemplate(source, { fields, computed: rest.computed ?? [], imageSlots }),
+    render: compileTemplate(source, { fields, computed: rest.computed ?? [], imageSlots, settings: settingKinds }),
     ...(imageSlots ? { imageSlots } : {}),
     ...rest,
   }
@@ -125,6 +125,38 @@ describe('plugin pages', () => {
     expect(directive(plain.csp, 'font-src')).toBe("font-src 'self'")
     expect(plain.deps.bundleId).toBe(BUNDLE_ID)
     expect(plain.deps.bundleId).toBe('theme-default-5')
+  })
+
+  it('draws an uploaded badge logo from plugin settings', async () => {
+    const doc = emptyPageDoc('Badges')
+    doc.blocks = [{ id: 'b_badge0001', type: 'hello-note/Note', v: 1, props: { heading: 'Hello' } }]
+    const badges: CompiledField = {
+      name: 'badges',
+      type: 'list',
+      children: [
+        { name: 'logo', type: 'image' },
+        { name: 'more', type: 'link' },
+      ],
+    }
+    const block = runtime(
+      '<ul>{{#badges}}<li>{{image logo}}{{textlink more}}</li>{{/badges}}</ul>',
+      [],
+      {
+        settings: {
+          badges: [{
+            logo: IMG,
+            more: { label: 'Gift Aid', href: '/gift-aid' },
+          }],
+        },
+      },
+      { 'badges.logo': { width: 160, height: 80 } },
+      [badges],
+    )
+    const html = (await render(doc, { pluginBlocks: { 'hello-note/Note': block } })).html
+    expect(html).toContain(`/media/${IMG.media}`)
+    expect(html).toContain('width="160"')
+    expect(html).toContain('height="80"')
+    expect(html).toContain('href="/gift-aid"')
   })
 
   it('emits plugin CSS once, before section CSS, and prefixes clip ids per section', async () => {
