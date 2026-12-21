@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { cloneVNode, createSSRApp, defineComponent, h, type VNode } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { BREAKPOINTS } from '../../shared/breakpoints'
 import { sanitizeBadgeHtml } from '../../shared/badge-html'
 import { COMPONENT_CSS_PAGE_MAX_BYTES, CssRejected, PLUGIN_CSS_PAGE_MAX_BYTES, sanitizeCss, STYLE_MAX_BYTES } from '../../shared/css/sanitize'
 import { componentCss as componentCssFor } from '../../shared/css/component'
@@ -1009,7 +1010,7 @@ function renderVideoHeroSection(
     pictureVNode(poster, site, bag, { slot: HERO_SLOT, eager: firstHero, class: 'hero-media', sizes: HERO_SIZES }),
     playVideo
       ? h('video', { class: 'hero-video', autoplay: true, muted: true, loop: true, playsinline: true, preload: 'none', 'aria-hidden': 'true' }, [
-          h('source', { src: `/media/${videoId}.${ext}`, type: mime, media: '(min-width: 641px)' }),
+          h('source', { src: `/media/${videoId}.${ext}`, type: mime, media: `(min-width: ${BREAKPOINTS.md}px)` }),
         ])
       : null,
     h('div', { class: 'hero-inner' }, coverHeroInner(heading, subheading, extras.eyebrow, cta, extras.secondary, bag, filmNodes[0] ? [filmNodes[0]] : [])),

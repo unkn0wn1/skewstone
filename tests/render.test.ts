@@ -166,7 +166,7 @@ describe('public-site renderer', () => {
     expect(rendered.html).toContain('autoplay')
     expect(rendered.html).toContain('muted')
     expect(rendered.html).toContain('/media/med_00000000000000000000000002.mp4')
-    expect(rendered.html).toContain('media="(min-width: 641px)"')
+    expect(rendered.html).toContain('media="(min-width: 700px)"')
     expect(rendered.html).toContain(`/media/${IMG.media}-1280.webp`)
     expect(rendered.deps.media).toEqual(expect.arrayContaining([IMG.media, 'med_00000000000000000000000002']))
   })

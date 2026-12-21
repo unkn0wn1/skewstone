@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-J2/aHyfMsDDalX3VqyRX5yNfIk81KBUaslBVopBp1SY='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-CFE8YFwD9NXFl46dtOY0QmWuMlFnSxvTE7B55s1fiCM='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -158,7 +158,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .cta-band h2 { font-size: clamp(30px, 7.5vw, 52px); line-height: 1.08; letter-spacing: -0.015em; }
 .cta-band p { font-size: clamp(17px, 2.4vw, 20px); }
 :where(.cta-band) .btn { min-height: 60px; font-size: 20px; }
-@media (max-width: 480px) {
+@media (max-width: 479px) {
   :where(.cta-band) .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -211,7 +211,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .card, .tier { overflow:hidden;}
 .stats > div { background:var(--paper);padding:1rem;}
 .card-body { padding:16px;}
-@media (min-width:760px) {
+@media (min-width:700px) {
   .card-body { padding:22px;}
 }
 .cta-band { background:linear-gradient(180deg, var(--paper), var(--band) 46%, color-mix(in srgb, var(--highlight) 32%, var(--band)));padding:var(--section-y) 0;text-align:center;}
@@ -230,7 +230,7 @@ details[open] > summary .nav-chev { transform:rotate(180deg);}
 .site-footer a { color:inherit;}
 .site-footer nav[aria-label="Legal"] { display:flex;flex-wrap:wrap;gap:.35rem 1rem;}
 .footer-social { display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0;}
-@media (max-width: 640px), (prefers-reduced-motion: reduce) {
+@media (max-width: 699px), (prefers-reduced-motion: reduce) {
   .hero-video { display:none;}
 }
 

@@ -1,5 +1,10 @@
 // Built-in themes: a named design layer that sits between the base styles and the site's own CSS.
 // brand.theme picks one. The site's customCss still loads after it, so a site can adjust any theme.
+import { BREAKPOINTS, breakpointMax } from './breakpoints'
+
+const MD_MAX = breakpointMax('md')
+const LG = BREAKPOINTS.lg
+const LG_MAX = breakpointMax('lg')
 
 export const THEME_KEYS = ['default', 'showcase'] as const
 export type ThemeKey = (typeof THEME_KEYS)[number]
@@ -41,8 +46,8 @@ const SHOWCASE_CSS = `body{font-size:18px;line-height:1.65}
 .gallery{grid-template-columns:1fr 1fr}
 .gallery picture{display:block;overflow:hidden;aspect-ratio:1;border-radius:var(--radius-media)}
 .gallery img{width:100%;height:100%;object-fit:cover}
-@media (max-width:1023px){.gallery:has(> :nth-child(3):last-child) > :first-child{grid-column:1/-1;aspect-ratio:16/10}}
-@media (min-width:1024px){.gallery{grid-template-columns:repeat(3,1fr)}.gallery:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}}
+@media (max-width:${LG_MAX}px){.gallery:has(> :nth-child(3):last-child) > :first-child{grid-column:1/-1;aspect-ratio:16/10}}
+@media (min-width:${LG}px){.gallery{grid-template-columns:repeat(3,1fr)}.gallery:has(> :nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}}
 .quote{border:0;position:relative;padding:2.4rem 0 0;font-family:var(--font-serif,inherit);font-weight:600;font-size:clamp(24px,3.4vw,38px);line-height:1.2}
 .quote::before{content:"\\201C";position:absolute;top:-.35rem;font-size:4.5rem;line-height:1;color:var(--decor)}
 .faq{max-width:52rem}
@@ -55,7 +60,7 @@ const SHOWCASE_CSS = `body{font-size:18px;line-height:1.65}
 .faq details>.prose{padding:0 1.4rem 1.3rem;max-width:none}
 :where(.cta-band).tone-accent{background:radial-gradient(90% 120% at 88% 0%,color-mix(in srgb,var(--highlight) 36%,var(--accent)),transparent 58%),linear-gradient(160deg,var(--accent),var(--accent-strong))}
 section.match-block .match-percent::after{content:" of the goal";font-family:system-ui,sans-serif;font-size:clamp(16px,1.6vw,20px);font-weight:600;color:var(--muted)}
-@media (max-width:700px){
+@media (max-width:${MD_MAX}px){
 .hero::after{background:linear-gradient(to top,color-mix(in srgb,var(--ink) 82%,transparent),color-mix(in srgb,var(--ink) 48%,transparent) 42%,transparent 72%),linear-gradient(to bottom,color-mix(in srgb,var(--ink) 48%,transparent),transparent 24%)}
 .hero .btn,:where(.cta-band) .btn{width:100%}
 .card picture{aspect-ratio:16/10}
