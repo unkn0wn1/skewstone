@@ -16,7 +16,7 @@ export const SAMPLE_CALENDLY_URL = 'https://calendly.com/your-name/30min'
 export function embedIsSample(provider: string, config: Record<string, unknown>): boolean {
   const formId = typeof config.formId === 'string' ? config.formId.trim() : ''
   const url = typeof config.url === 'string' ? config.url.trim() : ''
-  if ((provider === 'virtuous' || provider === 'tally' || provider === 'google_forms') && formId === SAMPLE_FORM_ID) return true
+  if ((provider === 'virtuous' || provider === 'virtuous_raise' || provider === 'tally' || provider === 'google_forms') && formId === SAMPLE_FORM_ID) return true
   if (provider === 'google_maps' && url === SAMPLE_MAP_URL) return true
   if (provider === 'calendly' && url === SAMPLE_CALENDLY_URL) return true
   return false
@@ -25,6 +25,10 @@ export function embedIsSample(provider: string, config: Record<string, unknown>)
 export const GENERIC_IFRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups'
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/
+/** Raise form ids are UUIDs from the embed snippet's data-rd attribute. */
+const RAISE_FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Raise organisation ids are the numeric data-organizationId from the same snippet. */
+const RAISE_ORG_ID = /^[1-9][0-9]{0,11}$/
 const VIMEO_ID = /^\d{1,12}$/
 const VIMEO_HASH = /^[A-Za-z0-9]{4,32}$/
 const EVENT_ID = /^\d{6,20}$/
@@ -34,7 +38,8 @@ const CALENDLY_SEGMENT = /^[A-Za-z0-9_-]{1,80}$/
 const EVENTBRITE_TLDS = ['com', 'co.uk', 'ca', 'com.au', 'ie', 'de', 'fr', 'es', 'nl', 'be', 'ch', 'at', 'it', 'se', 'dk', 'fi', 'pt', 'pl', 'sg', 'hk', 'co.nz', 'com.br', 'com.mx', 'cl', 'com.ar']
 
 export const EMBED_PROVIDER_LABELS: Record<EmbedProvider, string> = {
-  virtuous: 'Virtuous donation forms',
+  virtuous: 'Virtuous CRM donation forms',
+  virtuous_raise: 'Virtuous Raise donation forms',
   youtube: 'YouTube',
   tally: 'Tally forms',
   google_forms: 'Google Forms',
@@ -52,7 +57,8 @@ export function embedIsVideo(provider: string): boolean {
 }
 
 export const EMBED_INPUT_HINTS: Record<EmbedProvider, string> = {
-  virtuous: 'The Virtuous form id.',
+  virtuous: 'The Virtuous CRM form id (data-vform). This is not a Raise form.',
+  virtuous_raise: 'The Raise form id from the embed snippet (data-rd). It looks like 36fcf9de-35e9-4677-a1dc-028df57e538d.',
   youtube: 'The YouTube video id.',
   tally: 'The Tally form id.',
   google_forms: 'The Google Forms id (the part after /d/e/).',
@@ -66,7 +72,7 @@ export const EMBED_INPUT_HINTS: Record<EmbedProvider, string> = {
 
 export interface EmbedView {
   config: Record<string, string>
-  /** Null for Virtuous, which is a script island rather than an iframe. */
+  /** Null for Virtuous CRM and Virtuous Raise, which are script islands rather than iframes. */
   src: string | null
   frameOrigins: string[]
   referrerPolicy: 'no-referrer' | 'strict-origin-when-cross-origin'
@@ -131,6 +137,15 @@ function idField(config: Record<string, string>, key: string): EmbedResolution |
   const id = (config[key] ?? '').trim()
   if (!ID.test(id)) return fail(`Add a valid ${key}.`, `config.${key}`)
   return { ok: true, id }
+}
+
+function resolveRaise(config: Record<string, string>): EmbedResolution {
+  const formId = (config.formId ?? '').trim()
+  if (formId === SAMPLE_FORM_ID) return view({ formId }, null)
+  if (!RAISE_FORM_ID.test(formId)) return fail('Add the Raise form id from the embed snippet (data-rd).', 'config.formId')
+  const organizationId = (config.organizationId ?? '').trim()
+  if (!RAISE_ORG_ID.test(organizationId)) return fail('Add the Raise organisation id from the embed snippet (data-organizationId).', 'config.organizationId')
+  return view({ formId: formId.toLowerCase(), organizationId }, null)
 }
 
 function resolveVimeo(config: Record<string, string>): EmbedResolution {
@@ -274,6 +289,7 @@ export function resolveEmbed(provider: string, config: Record<string, string>, p
   const long = tooLong(config)
   if (long) return long
   if (!(EMBED_PROVIDER_KEYS as readonly string[]).includes(provider)) return fail(`"${provider}" isn't a supported provider.`, 'provider')
+  if (provider === 'virtuous_raise') return resolveRaise(config)
   if (provider === 'virtuous' || provider === 'tally' || provider === 'google_forms') {
     const id = idField(config, 'formId')
     if (!('id' in id)) return id
@@ -295,8 +311,14 @@ export function resolveEmbed(provider: string, config: Record<string, string>, p
   return resolveIframe(config, { embedHosts: policy.embedHosts ?? [], embedAnyHost: policy.embedAnyHost ?? false })
 }
 
-/** The one field the Forms screen sends for each provider. */
-export function embedInputConfig(provider: string, raw: string): Record<string, string> {
+/** True for the two Virtuous donation products, which load a script rather than an iframe. */
+export function embedIsDonationScript(provider: string): boolean {
+  return provider === 'virtuous' || provider === 'virtuous_raise'
+}
+
+/** The one field the Forms screen sends for each provider. Raise also needs organizationId. */
+export function embedInputConfig(provider: string, raw: string, organizationId = ''): Record<string, string> {
+  if (provider === 'virtuous_raise') return { formId: raw, organizationId }
   if (provider === 'youtube' || provider === 'vimeo') return { videoId: raw }
   if (provider === 'virtuous' || provider === 'tally' || provider === 'google_forms') return { formId: raw }
   if (provider === 'eventbrite') return { eventId: raw }

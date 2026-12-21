@@ -105,6 +105,38 @@ const VIRTUOUS_FRAME_ORIGINS = [
   'https://newassets.hcaptcha.com',
 ] as const
 const VIRTUOUS_FONT_ORIGINS = ['https://cdnjs.cloudflare.com'] as const
+const VIRTUOUS_RAISE_SCRIPT = 'https://cdn.virtuousraise.org/embed/embed.js'
+// Origins a Virtuous Raise embed uses to draw a Stripe form. Applied only on pages
+// that render a Raise embed. The loader injects <style> tags, so those pages
+// cannot keep the theme style hash: a hash makes the browser ignore 'unsafe-inline'.
+const VIRTUOUS_RAISE_SCRIPT_ORIGINS = [
+  'https://cdn.virtuousraise.org',
+  'https://js.stripe.com',
+  'https://m.stripe.network',
+  'https://www.google.com',
+  'https://www.gstatic.com',
+] as const
+const VIRTUOUS_RAISE_STYLE_ORIGINS = [
+  'https://cdn.virtuousraise.org',
+  'https://fonts.googleapis.com',
+  'https://www.gstatic.com',
+] as const
+const VIRTUOUS_RAISE_CONNECT_ORIGINS = [
+  'https://cdn.virtuousraise.org',
+  'https://public-api.raisedonors.com',
+  'https://js.stripe.com',
+  'https://m.stripe.com',
+  'https://r.stripe.com',
+  'https://www.google.com',
+] as const
+const VIRTUOUS_RAISE_FRAME_ORIGINS = [
+  'https://js.stripe.com',
+  'https://hooks.stripe.com',
+  'https://m.stripe.network',
+  'https://www.google.com',
+] as const
+const VIRTUOUS_RAISE_FONT_ORIGINS = ['https://cdn.virtuousraise.org', 'https://fonts.gstatic.com'] as const
+const VIRTUOUS_RAISE_IMG_ORIGINS = ['https://www.gstatic.com', 'https://cdn.virtuousraise.org'] as const
 const DEFAULT_WIDTHS = [320, 640, 960, 1280]
 
 export interface PageDependencies {
@@ -222,6 +254,7 @@ interface Collector {
   scriptHashes: Set<string>
   needsEmbedJs: boolean
   needsVirtuousEmbed: boolean
+  needsVirtuousRaiseEmbed: boolean
   needsHeaderJs: boolean
   needsSearchJs: boolean
   needsHeroJs: boolean
@@ -242,7 +275,7 @@ interface Collector {
 }
 
 function newCollector(site: SiteRenderContext, now = new Date()): Collector {
-  return { media: new Set(), links: new Set(), linkedPageIds: new Set(), siteParts: new Set(), scriptSrcs: new Set(), styleSrcs: new Set(), frameSrcs: new Set(), imgSrcs: new Set(), fontSrcs: new Set(), connectSrcs: new Set(), scriptHashes: new Set(), needsEmbedJs: false, needsVirtuousEmbed: false, needsHeaderJs: false, needsSearchJs: false, needsHeroJs: false, needsThermometerJs: false, needsGlassJs: false, glassPlugins: new Set(), focal: new Map(), now, pageIdByPath: pageIdByPath(site.pagesById), origin: site.origin, aliases: site.pathAliases ?? new Map(), pagePath: '' }
+  return { media: new Set(), links: new Set(), linkedPageIds: new Set(), siteParts: new Set(), scriptSrcs: new Set(), styleSrcs: new Set(), frameSrcs: new Set(), imgSrcs: new Set(), fontSrcs: new Set(), connectSrcs: new Set(), scriptHashes: new Set(), needsEmbedJs: false, needsVirtuousEmbed: false, needsVirtuousRaiseEmbed: false, needsHeaderJs: false, needsSearchJs: false, needsHeroJs: false, needsThermometerJs: false, needsGlassJs: false, glassPlugins: new Set(), focal: new Map(), now, pageIdByPath: pageIdByPath(site.pagesById), origin: site.origin, aliases: site.pathAliases ?? new Map(), pagePath: '' }
 }
 
 /** Record an internal target and return the href that should be written (the live path, if known). */
@@ -2134,7 +2167,7 @@ function donatePreview(symbol: string): VNode {
 
 /** A starter-kit sample: the static donation preview, or a line of text. No third-party script and no iframe. */
 function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: string, heading: VNode | null, anchor: string | undefined): VNode {
-  if (type === 'DonationEmbed' && provider === 'virtuous') {
+  if (type === 'DonationEmbed' && (provider === 'virtuous' || provider === 'virtuous_raise')) {
     const symbol = typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : '£'
     return h('section', { class: 'donate' + backgroundClass(p), id: anchor }, [
       h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'Sample form. Replace your-form before publishing.'), donatePreview(symbol)]),
@@ -2169,6 +2202,36 @@ function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderC
       h('div', { class: 'wrap' }, [
         heading,
         h('div', { class: 'donate-box', 'data-embed': 'virtuous', 'data-src': VIRTUOUS_SCRIPT, 'data-vform': formId }, [
+          h('p', { class: 'donate-prefill-hint', hidden: true, 'data-donate-hint': 'true' }),
+          donatePreview(typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : donateSymbol(embed.config)),
+        ]),
+      ]),
+    ])
+  }
+  if (embed.provider === 'virtuous_raise') {
+    const checked: Record<string, string> = {}
+    for (const [key, value] of Object.entries(embed.config)) if (typeof value === 'string') checked[key] = value
+    const resolved = resolveEmbed('virtuous_raise', checked)
+    if (!resolved.ok) {
+      return h('section', { class: (type === 'DonationEmbed' ? 'donate' : 'embed') + backgroundClass(p), id: anchor }, [
+        h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'This form is not available.')]),
+      ])
+    }
+    bag.needsEmbedJs = true
+    bag.needsVirtuousRaiseEmbed = true
+    bag.scriptSrcs.add(VIRTUOUS_RAISE_SCRIPT)
+    const formId = resolved.view.config.formId ?? ''
+    const organizationId = resolved.view.config.organizationId ?? ''
+    return h('section', { class: 'donate' + backgroundClass(p), id: anchor }, [
+      h('div', { class: 'wrap' }, [
+        heading,
+        h('div', {
+          class: 'donate-box',
+          'data-embed': 'virtuous-raise',
+          'data-src': VIRTUOUS_RAISE_SCRIPT,
+          'data-rd': formId,
+          'data-organizationid': organizationId,
+        }, [
           h('p', { class: 'donate-prefill-hint', hidden: true, 'data-donate-hint': 'true' }),
           donatePreview(typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : donateSymbol(embed.config)),
         ]),
@@ -3011,6 +3074,17 @@ export function buildCsp(bag: Collector, tracking: SiteSettings['tracking'], css
     for (const origin of VIRTUOUS_CONNECT_ORIGINS) connect.add(origin)
     for (const origin of VIRTUOUS_FRAME_ORIGINS) frames.add(origin)
     for (const origin of VIRTUOUS_FONT_ORIGINS) fonts.add(origin)
+  }
+  if (bag.needsVirtuousRaiseEmbed) {
+    // Raise injects style tags whose content varies per form. A hash would disable 'unsafe-inline'.
+    styles.delete(styleHash(css))
+    styles.add("'unsafe-inline'")
+    for (const origin of VIRTUOUS_RAISE_SCRIPT_ORIGINS) scripts.add(origin)
+    for (const origin of VIRTUOUS_RAISE_STYLE_ORIGINS) styles.add(origin)
+    for (const origin of VIRTUOUS_RAISE_CONNECT_ORIGINS) connect.add(origin)
+    for (const origin of VIRTUOUS_RAISE_FRAME_ORIGINS) frames.add(origin)
+    for (const origin of VIRTUOUS_RAISE_FONT_ORIGINS) fonts.add(origin)
+    for (const origin of VIRTUOUS_RAISE_IMG_ORIGINS) images.add(origin)
   }
   for (const src of bag.scriptSrcs) {
     try {

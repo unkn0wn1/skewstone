@@ -5,11 +5,12 @@ import { BREAKPOINTS } from '../../shared/breakpoints'
 
 export { BUNDLE_ID, THEME_CSS } from '../../shared/theme-css'
 
-export const EMBED_JS = `// Tiny client island: load a registered Virtuous form when it is close to view,
+export const EMBED_JS = `// Tiny client island: load a registered Virtuous CRM or Raise form when it is close to view,
 // pre-fill it from impact-tier clicks, and tick down any countdown blocks.
 // Third-party scripts are not part of our JavaScript budget.
-// Virtuous Raise pre-fill: URL params amount and frequency take precedence over
-// window.RaiseDonorsForms.settings.giftInfo. See https://apidocs.raisedonors.com/
+// Virtuous Raise reads amount, frequency, projectCode and other documented params
+// from the page URL. A static page keeps the query string, so no rewrite is needed.
+// See https://apidocs.raisedonors.com/
 function applyDonatePrefill(prefill) {
   if (!prefill.amount && !prefill.frequency) return;
   var forms = window.RaiseDonorsForms || {};
@@ -65,6 +66,26 @@ function loadVirtuous(root) {
   root.append(script);
 }
 
+function loadVirtuousRaise(root) {
+  if (!(root instanceof HTMLElement) || root.dataset.loaded) return;
+  root.dataset.loaded = "1";
+  var src = root.dataset.src;
+  if (!src) return;
+  var script = document.createElement("script");
+  script.src = src;
+  script.async = true;
+  // Raise reads data-rd and data-organizationid with getAttribute. A hyphenated
+  // data-organization-id does not match, so set the names the loader asks for.
+  if (root.getAttribute("data-rd")) script.setAttribute("data-rd", root.getAttribute("data-rd"));
+  var orgId = root.getAttribute("data-organizationid") || root.getAttribute("data-organization-id");
+  if (orgId) script.setAttribute("data-organizationid", orgId);
+  script.setAttribute("data-type", "form");
+  script.onload = function () {
+    watchProvider(root);
+  };
+  root.append(script);
+}
+
 // Hide the static preview only once the provider has drawn a real form
 // in the box. A loaded script with a bad or demo form id draws nothing,
 // so the preview stays instead of leaving an empty white box.
@@ -97,7 +118,8 @@ function remountVirtuous(root) {
     if (node.classList.contains("embed-fallback") || node.classList.contains("donate-preview") || node.hasAttribute("data-donate-hint")) continue;
     node.remove();
   }
-  loadVirtuous(root);
+  if (root.dataset.embed === "virtuous-raise") loadVirtuousRaise(root);
+  else loadVirtuous(root);
 }
 
 function prefillFromElement(el) {
@@ -108,22 +130,26 @@ function prefillFromElement(el) {
   };
 }
 
-function observeVirtuous(root) {
+function observeVirtuous(root, load) {
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
       if (entries.some(function (e) { return e.isIntersecting; })) {
         io.disconnect();
-        loadVirtuous(root);
+        load(root);
       }
     }, { rootMargin: "200px" });
     io.observe(root);
   } else {
-    loadVirtuous(root);
+    load(root);
   }
 }
 
 for (var root of document.querySelectorAll("[data-embed=virtuous]")) {
-  if (root instanceof HTMLElement) observeVirtuous(root);
+  if (root instanceof HTMLElement) observeVirtuous(root, loadVirtuous);
+}
+
+for (var raiseRoot of document.querySelectorAll("[data-embed=virtuous-raise]")) {
+  if (raiseRoot instanceof HTMLElement) observeVirtuous(raiseRoot, loadVirtuousRaise);
 }
 
 document.addEventListener("click", function (event) {
@@ -134,7 +160,7 @@ document.addEventListener("click", function (event) {
   var prefill = prefillFromElement(link);
   applyDonatePrefill(prefill);
   showDonateHint(prefill);
-  var box = document.querySelector("[data-embed=virtuous]");
+  var box = document.querySelector("[data-embed=virtuous], [data-embed=virtuous-raise]");
   if (box instanceof HTMLElement && box.dataset.loaded) remountVirtuous(box);
   event.preventDefault();
   var dest = box instanceof HTMLElement ? box : document.getElementById("donate");

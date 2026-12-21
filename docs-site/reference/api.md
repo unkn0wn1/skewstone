@@ -25,7 +25,7 @@ Generated from `docs/agent-gateway-openapi.json`. This reference lists **192** o
 | `GET` | `/site-parts/{site_part_id}/versions` | List the saved versions of one site part. |
 | `POST` | `/site-parts/{site_part_id}/ops` | Replace a site part draft with a whole document. |
 | `GET` | `/components` | The section types a page can be built from, with guidance and the exact props of each. |
-| `GET` | `/plugins/catalog` | Section picker and chrome plugins: blocks, loaded header and footer plugins, and site defaults. |
+| `GET` | `/plugins/catalog` | Section picker and Header / Footer plugins: blocks, loaded header and footer plugins, and site defaults. |
 | `GET` | `/page-types` | The page types (templates) and which sections each allows or requires. |
 | `GET` | `/search` | Find words anywhere on the site: every page, the header, footer, menus and banner. |
 | `GET` | `/links` | Find every link to an address across the whole site, including buttons, menus and the footer. |

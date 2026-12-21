@@ -188,7 +188,7 @@ function alreadyCovered(id: BriefQuestion['id'], blob: string): boolean {
     case 'content':
       return /\bphoto|\bstory\b|\bnotes\b|\bi have\b|\bform\b|\blater\b/.test(blob)
     case 'cta':
-      return /\bdonate\b|\bdonation\b|\bvirtuous\b|\bno ask\b|\bcall to action\b|\bgive\b/.test(blob)
+      return /\bdonate\b|\bdonation\b|\bvirtuous\b|\braise\b|\bno ask\b|\bcall to action\b|\bgive\b/.test(blob)
     case 'look':
       return /\btone\b|\burgent\b|\bcalm\b|\bcelebrat|\bhopeful\b|\bbrand\b|\blook\b|\bfeel\b|\bfactual\b/.test(blob)
     default:

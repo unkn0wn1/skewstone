@@ -10,7 +10,7 @@ import { choicesSchema } from './choices'
 
 const id = (re: RegExp, example: string) => z.string().trim().regex(re, `Should look like ${example}.`)
 
-export const EMBED_PROVIDER_KEYS = ['virtuous', 'youtube', 'tally', 'google_forms', 'vimeo', 'google_maps', 'calendly', 'mailchimp', 'eventbrite', 'iframe'] as const
+export const EMBED_PROVIDER_KEYS = ['virtuous', 'virtuous_raise', 'youtube', 'tally', 'google_forms', 'vimeo', 'google_maps', 'calendly', 'mailchimp', 'eventbrite', 'iframe'] as const
 
 /** Hosted Fathom. Page views are an image request; the departure ping is sendBeacon. Both use this origin. */
 export const FATHOM_SCRIPT_ORIGIN = 'https://cdn.usefathom.com'
