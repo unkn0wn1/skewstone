@@ -21,10 +21,12 @@ export function useEmbeds() {
   const name = ref('')
   const provider = ref<string>('vimeo')
   const input = ref('')
+  const organizationId = ref('')
   const resolved = computed(() => {
     const raw = input.value.trim()
     if (!raw) return null
-    return resolveEmbed(provider.value, embedInputConfig(provider.value, input.value), { embedHosts: embedHosts.value, embedAnyHost: embedAnyHost.value })
+    if (provider.value === 'virtuous_raise' && !organizationId.value.trim()) return null
+    return resolveEmbed(provider.value, embedInputConfig(provider.value, input.value, organizationId.value), { embedHosts: embedHosts.value, embedAnyHost: embedAnyHost.value })
   })
 
   async function load() {
@@ -49,9 +51,10 @@ export function useEmbeds() {
     busy.value = true
     error.value = ''
     try {
-      await api('/embeds', { method: 'POST', body: { provider: provider.value, name: name.value.trim(), config: embedInputConfig(provider.value, input.value) } })
+      await api('/embeds', { method: 'POST', body: { provider: provider.value, name: name.value.trim(), config: embedInputConfig(provider.value, input.value, organizationId.value) } })
       name.value = ''
       input.value = ''
+      organizationId.value = ''
       await load()
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not add that embed.'
@@ -73,5 +76,5 @@ export function useEmbeds() {
     }
   }
 
-  return { items, allowedProviders, loading, busy, error, name, provider, input, resolved, load, add, remove }
+  return { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, resolved, load, add, remove }
 }

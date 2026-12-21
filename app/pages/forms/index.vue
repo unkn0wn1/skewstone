@@ -5,7 +5,7 @@ import { EMBED_PROVIDER_KEYS } from '#shared/settings'
 
 definePageMeta({ layout: 'builder' })
 
-const { items, allowedProviders, loading, busy, error, name, provider, input, resolved, load, add, remove: deleteEmbed } = useEmbeds()
+const { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, resolved, load, add, remove: deleteEmbed } = useEmbeds()
 
 const providers = computed(() => EMBED_PROVIDER_KEYS.filter((key) => allowedProviders.value.includes(key)))
 const hint = computed(() => EMBED_INPUT_HINTS[provider.value as EmbedProvider] ?? '')
@@ -27,7 +27,7 @@ function summary(item: EmbedItem): string {
   if (typeof config.url === 'string') return config.url
   if (typeof config.videoId === 'string') return config.hash ? `${config.videoId} (${config.hash})` : config.videoId
   if (typeof config.eventId === 'string') return `${config.host ?? 'eventbrite'} ${config.eventId}`
-  if (typeof config.formId === 'string') return config.formId
+  if (typeof config.formId === 'string') return config.organizationId ? `${config.formId} · org ${config.organizationId}` : config.formId
   return item.provider
 }
 
@@ -68,10 +68,14 @@ onMounted(load)
             <option v-for="key in providers" :key="key" :value="key">{{ EMBED_PROVIDER_LABELS[key] }}</option>
           </select>
         </label>
-        <label class="mb-1 grid gap-1 text-sm font-medium text-gray-900 dark:text-gray-100">URL or id
+        <label class="mb-1 grid gap-1 text-sm font-medium text-gray-900 dark:text-gray-100">{{ provider === 'virtuous_raise' ? 'Raise form id' : 'URL or id' }}
           <input v-model="input" required data-testid="embed-input" class="rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal dark:border-gray-600 dark:bg-gray-800" />
         </label>
         <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">{{ hint }}</p>
+        <label v-if="provider === 'virtuous_raise'" class="mb-1 grid gap-1 text-sm font-medium text-gray-900 dark:text-gray-100">Organisation id
+          <input v-model="organizationId" required data-testid="embed-org-id" class="rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal dark:border-gray-600 dark:bg-gray-800" />
+        </label>
+        <p v-if="provider === 'virtuous_raise'" class="mb-3 text-sm text-gray-500 dark:text-gray-400">The number from data-organizationId in the Raise embed snippet. Register this site’s domain in Raise before the form will show. Use Virtuous CRM only for the older virtuous.embed.min.js forms.</p>
         <p v-if="resolved && !resolved.ok" class="mb-3 text-sm text-red-700 dark:text-red-400">{{ resolved.error }}</p>
         <p v-else-if="resolved?.ok && !resolved.view.src" class="mb-3 text-sm text-gray-500 dark:text-gray-400">This form loads on the published page, not in this preview.</p>
         <iframe v-if="preview" data-testid="embed-preview" class="mb-4 w-full rounded-lg border border-gray-200 dark:border-gray-700" style="min-height: 20rem" v-bind="previewAttrs" />
