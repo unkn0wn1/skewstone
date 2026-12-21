@@ -99,6 +99,7 @@ const SHEET_ORDER = [
   'glass',
   'hero-size',
   'site',
+  'plugin-carousel',
   'plugin-gift-tiers',
   'plugin-match-thermometer',
   'plugin-poster',
