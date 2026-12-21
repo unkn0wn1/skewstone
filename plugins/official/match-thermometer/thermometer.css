@@ -58,7 +58,7 @@
   font-variant-numeric: tabular-nums;
 }
 .match-percent span { color: var(--accent); }
-@media (max-width: 480px) {
+@media (max-width: 479px) {
   .match-layout { gap: 1rem; }
   .match-svg { width: 32px; height: 256px; }
   .match-stats { gap: 0.6rem; }

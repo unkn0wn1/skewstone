@@ -1,5 +1,6 @@
 // The plugin starter: a minimal, valid plugin package as text files. Pure (no fs), so the CLI
 // (create-skewstone-plugin), the agent tools and tests all use the same files. Nothing here signs.
+import { breakpointMax } from '../breakpoints'
 import { CORE_VERSION, nextCoreMinor } from './semver'
 
 export const SCAFFOLD_CATEGORIES = ['Headers', 'Text', 'Media', 'Lists', 'Calls to action', 'Embeds'] as const
@@ -165,7 +166,7 @@ function chromeCss(id: string, slot: 'header' | 'footer'): string {
       `.${id}[data-sticky=true] { position: sticky; top: 0; }`,
       `.${id}-list { display: flex; gap: var(--space); margin: 0; padding: 0; list-style: none; }`,
       `.${id}-menu { display: none; }`,
-      '@media (max-width: 40rem) {',
+      `@media (max-width: ${breakpointMax('md')}px) {`,
       `  .${id}-nav { display: none; }`,
       `  .${id}-menu { display: block; }`,
       `  .${id}-list { display: block; }`,
