@@ -37,7 +37,7 @@ import { applyPropPatch, topLevelPropUpdate } from './prop-patch'
 import { sectionsNow } from './sections-now'
 import { isSafeHref } from '../../../shared/richtext'
 import { can, type Action } from '../../../shared/roles'
-import { validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
+import { defaultSitePartDoc, validateSitePartDoc, type MenuDoc, type SitePartDoc, type SitePartKind, type BannerDoc, type FooterDoc, type HeaderDoc } from '../../../shared/site-parts'
 import { readSettings } from '../../../shared/settings'
 import { brandPacks, pages, sites, siteParts } from '../../db/schema'
 import { defaultBrandDoc, type BrandDoc } from '../../../shared/brand'
@@ -50,7 +50,7 @@ import type { ActingAs } from '../context'
 import { createPage, getPage, listPages, readDoc, requirePage } from '../pages'
 import { getTemplateRules, listTemplates } from '../templates'
 import { getMedia } from '../media'
-import { getSitePart, readSitePartDoc } from '../site-parts'
+import { addSitePart, getSitePart, readSitePartDoc } from '../site-parts'
 import {
   changeTargets,
   discardChange,
@@ -146,12 +146,37 @@ function allParts(ctx: ServiceCtx) {
   return ctx.db.select().from(siteParts).where(eq(siteParts.siteId, ctx.siteId)).all()
 }
 
-function findPart(ctx: ServiceCtx, kind: SitePartKind, key?: string) {
+function maybeFindPart(ctx: ServiceCtx, kind: SitePartKind, key?: string) {
   const parts = allParts(ctx).filter((p) => p.kind === kind && (!key || p.key === key))
-  const part = parts.sort((a, b) => (a.key === 'main' ? -1 : b.key === 'main' ? 1 : a.key.localeCompare(b.key)))[0]
+  return parts.sort((a, b) => (a.key === 'main' ? -1 : b.key === 'main' ? 1 : a.key.localeCompare(b.key)))[0] ?? null
+}
+
+function draftDoc<T extends SitePartDoc>(ctx: ServiceCtx, existing: ReturnType<typeof maybeFindPart>, kind: SitePartKind): T {
+  return structuredClone(existing ? readSitePartDoc(ctx, existing) : defaultSitePartDoc(kind)) as T
+}
+
+/** Validate first, then create a missing header or footer inside the change so a bad input leaves no row. */
+function editOrCreatePart(
+  ctx: ServiceCtx,
+  agent: SignedInAgent,
+  existing: { id: string } | null,
+  kind: 'header' | 'footer',
+  action: 'edit_header' | 'edit_footer',
+  input: { change_id?: string; reason: string },
+  title: string,
+  doc: SitePartDoc,
+) {
+  return runInChange(ctx, agent, { changeId: input.change_id, title, reason: input.reason }, (h) => {
+    const partId = existing?.id ?? addSitePart(ctx, agent.actor, { kind }).id
+    return h.editPart(partId, action, doc)
+  })
+}
+
+function findPart(ctx: ServiceCtx, kind: SitePartKind, key?: string) {
+  const part = maybeFindPart(ctx, kind, key)
   if (!part) {
     const any = allParts(ctx).some((p) => p.kind === kind)
-    if (!any) throw new AppError('not_found', `This site has no ${kind} at all yet. Agents cannot create one. Tell the person an admin must add a ${kind} in Site parts first.`)
+    if (!any) throw new AppError('not_found', `This site has no ${kind} yet. Create one with add_site_part.`)
     throw new AppError('not_found', `This site has no ${kind} called "${key}". Use get_site_part with kind "${kind}" without a key for the main one.`)
   }
   return part
@@ -1200,8 +1225,8 @@ export function setBanner(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
 
 /** Change the header as its owner could: the button (create, replace, remove), its heart, the small utility link, see-through, style, appearance and menu. */
 export function setHeader(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.setHeaderInput>) {
-  const part = findPart(ctx, 'header')
-  const header = structuredClone(readSitePartDoc(ctx, part)) as HeaderDoc
+  const existing = maybeFindPart(ctx, 'header')
+  const header = draftDoc<HeaderDoc>(ctx, existing, 'header')
   const changed: string[] = []
   if (input.button !== undefined) {
     if (input.button === null) header.cta = null
@@ -1246,7 +1271,7 @@ export function setHeader(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
   }
   const valid = validateSitePartDoc('header', header)
   if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
-  const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Change the header (${changed.join(', ')})`, reason: input.reason }, (h) => h.editPart(part.id, 'edit_header', valid.doc))
+  const done = editOrCreatePart(ctx, agent, existing, 'header', 'edit_header', input, `Change the header (${changed.join(', ')})`, valid.doc)
   return { ...editView(ctx, agent, done.change), result: { changed, header_now: valid.doc } }
 }
 
@@ -1298,8 +1323,8 @@ function applyExtraMenus(ctx: ServiceCtx, footer: FooterDoc, rows: { key: string
 
 /** Change the footer's words, details, layout and appearance. Brand colours and the logo are edit_brand. */
 export function setFooter(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeof S.setFooterInput>) {
-  const part = findPart(ctx, 'footer')
-  const footer = structuredClone(readSitePartDoc(ctx, part)) as FooterDoc
+  const existing = maybeFindPart(ctx, 'footer')
+  const footer = draftDoc<FooterDoc>(ctx, existing, 'footer')
   const changed: string[] = []
   if (input.text_markdown !== undefined) {
     if (input.text_markdown === null || !input.text_markdown.trim()) footer.text = null
@@ -1341,7 +1366,7 @@ export function setFooter(ctx: ServiceCtx, agent: SignedInAgent, input: In<typeo
   if (!changed.length) throw new AppError('validation_failed', 'Say what to change: text_markdown, contact, social, layout, tagline, contact_title, links_title, links_menu_key, legal_menu_key, extra_menus, plugin_id, legal_text or charity_number.', [{ path: '(input)', message: 'Nothing to change.' }])
   const valid = validateSitePartDoc('footer', footer)
   if (!valid.ok) throw new AppError('validation_failed', valid.issues[0]!.message, valid.issues)
-  const done = runInChange(ctx, agent, { changeId: input.change_id, title: `Change the footer (${changed.join(', ')})`, reason: input.reason }, (h) => h.editPart(part.id, 'edit_footer', valid.doc))
+  const done = editOrCreatePart(ctx, agent, existing, 'footer', 'edit_footer', input, `Change the footer (${changed.join(', ')})`, valid.doc)
   return { ...editView(ctx, agent, done.change), result: { changed, footer_now: valid.doc } }
 }
 

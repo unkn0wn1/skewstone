@@ -4,7 +4,9 @@ import { and, eq } from 'drizzle-orm'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
-import { auditEvents } from '../../server/db/schema'
+import { auditEvents, siteParts } from '../../server/db/schema'
+import { readSitePartDoc } from '../../server/services/site-parts'
+import type { HeaderDoc } from '../../shared/site-parts'
 import { changeScreenPath } from '../../server/services/agent/change-screen'
 import { listOpsFor } from '../../server/services/agent/discovery'
 import { guiPrincipal, invoke, OPERATIONS } from '../../server/services/agent/operations'
@@ -108,6 +110,14 @@ describe('list_sites and create_site on MCP (ADR 0031)', () => {
     expect(tool.map((e) => (e.details as { tool: string }).tool)).toContain('create_site')
     const L = pool.get({ id: created.siteId, slug: created.slug, storageRef: 'v2', status: 'active' }).ctx()
     expect(authenticateAgent(L, secret, null).actor).toMatchObject({ id: host.id, isOperator: true })
+    const seeded = L.db.select().from(siteParts).all()
+    expect(seeded.map((part) => [part.kind, part.key, part.publishedVersionId != null]).sort()).toEqual([
+      ['footer', 'footer', true],
+      ['header', 'header', true],
+      ['menu', 'main', true],
+    ])
+    const header = seeded.find((part) => part.kind === 'header')
+    expect(header && (readSitePartDoc(L, header) as HeaderDoc).menuKey).toBe('main')
     // The same op from the builder: one implementation.
     const fromBuilder = invoke(A, guiPrincipal(host), 'create_site', { name: 'Quay' }) as { slug: string }
     expect(fromBuilder.slug).toBe('quay')

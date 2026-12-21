@@ -7,7 +7,7 @@ import { HEADER_STYLE_LABELS, type BannerDoc, type FooterDoc, type HeaderDoc, ty
 definePageMeta({ layout: 'builder' })
 
 const capabilities = useCapabilities()
-const { items, docs, error, loading, newMenuLabel, creating, load, createMenu } = useSiteParts(navigateTo)
+const { items, docs, error, loading, newMenuLabel, creating, load, createMenu, createHeader, createFooter } = useSiteParts(navigateTo)
 const showNewMenu = ref(false)
 const canEdit = computed(() => capabilities.can('sitePart.edit'))
 onMounted(load)
@@ -45,10 +45,10 @@ const STRIP_TONE: Record<string, string> = { accent: 'bg-orange-700', info: 'bg-
     <div v-if="loading" class="space-y-4">
       <div v-for="n in 3" :key="n" class="h-40 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" />
     </div>
-    <UiEmptyState v-else-if="!items.length" icon="parts" title="No site parts yet" description="Setup adds a header, a main menu and a footer. Run setup again, or ask an admin." />
+    <UiEmptyState v-else-if="!items.length && !canEdit" icon="parts" title="No site parts yet" description="This site has no header, menus or footer yet. A designer or an admin can add them." />
     <div v-else class="space-y-10">
       <!-- Top of every page -->
-      <section>
+      <section v-if="header || canEdit">
         <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Top of every page</h2>
         <UiCard v-if="header" :to="`/site-parts/${header.id}`" flush class="overflow-hidden">
           <!-- A small drawing of the top of the page, from the drafts -->
@@ -82,6 +82,11 @@ const STRIP_TONE: Record<string, string> = { accent: 'bg-orange-700', info: 'bg-
             </div>
           </div>
         </UiCard>
+        <UiCard v-else-if="canEdit" tone="muted" class="items-center justify-center text-center">
+          <span class="grid size-10 place-items-center rounded-full bg-white text-gray-500 shadow-sm dark:bg-gray-800"><UiIcon name="plus" /></span>
+          <p class="mt-3 mb-3 text-sm text-gray-600 dark:text-gray-400">This site has no header yet.</p>
+          <FwbButton :disabled="creating" @click="createHeader">Add header</FwbButton>
+        </UiCard>
       </section>
 
       <!-- Menus -->
@@ -113,9 +118,9 @@ const STRIP_TONE: Record<string, string> = { accent: 'bg-orange-700', info: 'bg-
       </section>
 
       <!-- Bottom of every page -->
-      <section v-if="footer">
+      <section v-if="footer || canEdit">
         <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Bottom of every page</h2>
-        <UiCard :to="`/site-parts/${footer.id}`">
+        <UiCard v-if="footer" :to="`/site-parts/${footer.id}`">
           <div class="flex flex-wrap items-start gap-4">
             <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"><UiIcon name="footer" /></span>
             <div class="min-w-0 flex-1">
@@ -131,6 +136,11 @@ const STRIP_TONE: Record<string, string> = { accent: 'bg-orange-700', info: 'bg-
               <span class="inline-flex items-center gap-1"><UiIcon name="clock" :size="13" /> {{ timeAgo(footer.updatedAt) }}</span>
             </div>
           </div>
+        </UiCard>
+        <UiCard v-else tone="muted" class="items-center justify-center text-center">
+          <span class="grid size-10 place-items-center rounded-full bg-white text-gray-500 shadow-sm dark:bg-gray-800"><UiIcon name="plus" /></span>
+          <p class="mt-3 mb-3 text-sm text-gray-600 dark:text-gray-400">This site has no footer yet.</p>
+          <FwbButton :disabled="creating" @click="createFooter">Add footer</FwbButton>
         </UiCard>
       </section>
     </div>

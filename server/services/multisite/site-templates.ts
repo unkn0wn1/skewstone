@@ -59,6 +59,8 @@ export async function provisionFromKit(
       rootDomain: input.rootDomain,
       // A full kit brings its own page types. Look-only keeps the starter types and skips the kit's pages.
       starterTemplates: !content,
+      // applyKit creates the header, footer, main menu and banner. Seeding them here would hit the unique key.
+      starterSiteParts: false,
     },
     { now },
   )

@@ -362,7 +362,6 @@ describe('set_header', () => {
     expect(call(w, 'list_changes', {}).changes).toHaveLength(0)
     expect(call(w2, 'list_changes', {}).changes).toHaveLength(0)
     const bare = await world(PUBLISH_ALL)
-    expect(await code(() => call(bare, 'set_header', { over_hero: true, reason: REASON }))).toBe('not_found')
     expect(await code(() => call(bare, 'get_site_part', { kind: 'header' }))).toBe('not_found')
   })
 
