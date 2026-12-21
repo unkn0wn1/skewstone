@@ -17,10 +17,16 @@ let path = ':memory:'
 
 let openedPaths: SitePaths | null = null
 let onlySite: (() => SiteRuntime | null) | null = null
+let siteRuntimeLookup: ((siteId: string) => SiteRuntime | null) | null = null
 
 /** The boot plugin registers this so a process with no site file of its own can still serve its one site. */
 export function setOnlySiteLookup(next: (() => SiteRuntime | null) | null): void {
   onlySite = next
+}
+
+/** The boot plugin registers this so a plugin change can reach the runtime the pool already has open. */
+export function setSiteRuntimeLookup(next: ((siteId: string) => SiteRuntime | null) | null): void {
+  siteRuntimeLookup = next
 }
 
 export function setDbHandle(h: DbHandle, dbFile: string, paths?: SitePaths) {
@@ -90,16 +96,25 @@ export function siteRoot(): string {
   return (defaultRuntime?.paths ?? openedPaths ?? legacySitePaths(path)).root
 }
 
-/** Set a site's registry. Without a site id, or for the default site, it is also the process default. */
+function assignRegistry(rt: SiteRuntime | null, next: BlockRegistry, siteId?: string): void {
+  if (!rt || (siteId && rt.siteId !== siteId)) return
+  rt.pluginToken += 1
+  rt.registry = next
+  if (rt.pluginsReady) rt.pluginsReady = Promise.resolve()
+}
+
+/**
+ * Set a site's registry. With no site id, or for the default site, it is also the process default.
+ * The process runtime, the oldest pooled site and the pool lookup can be the same object; writing twice is harmless.
+ */
 export function setBlockRegistry(next: BlockRegistry, siteId?: string) {
   const pooled = onlySite?.() ?? null
-  if (siteId && defaultRuntime && siteId !== defaultRuntime.siteId) {
-    if (pooled && siteId === pooled.siteId) pooled.registry = next
-    return
-  }
-  registry = next
-  if (defaultRuntime) defaultRuntime.registry = next
-  if (pooled && (!siteId || siteId === pooled.siteId)) pooled.registry = next
+  const named = siteId ? siteRuntimeLookup?.(siteId) ?? null : null
+  const defaultId = defaultRuntime?.siteId ?? pooled?.siteId
+  const writesProcess = !siteId || !defaultId || siteId === defaultId
+  if (writesProcess) registry = next
+  const targets = [writesProcess ? defaultRuntime : null, writesProcess ? pooled : null, named ?? (siteId ? pooled : null)]
+  for (const rt of targets) assignRegistry(rt, next, siteId)
 }
 
 export function getBlockRegistry(): BlockRegistry {

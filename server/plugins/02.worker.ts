@@ -6,7 +6,7 @@ import { ensureSandboxPlugins } from '../services/plugins/load'
 import { ensureSandboxMultisite } from '../services/demo-multisite'
 import type { JobHandlers } from '../services/jobs'
 import { useMultisite } from '../services/multisite/state'
-import { buildHandlers, drainOtherSites, drainSite, jobLanes, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
+import { buildHandlers, drainOtherSites, drainReady, drainSite, jobLanes, queueUpgradeRerendersFromProcess } from '../services/worker-handlers'
 import { tryDefaultRuntime, useServiceCtx } from '../utils/state'
 
 export default defineNitroPlugin((nitro) => {
@@ -70,7 +70,7 @@ export default defineNitroPlugin((nitro) => {
           upgradesQueued = true
           queueUpgradeRerendersFromProcess()
         }
-        await drainSite(runtime.ctx(), handlers, jobLanes())
+        await drainReady(runtime, handlers, jobLanes())
         return
       }
       if (!upgradesQueued) {

@@ -4,15 +4,15 @@ import { and, eq } from 'drizzle-orm'
 import type { BlockDefinition } from '../../../shared/blocks/define'
 import { createDefaultRegistry, type BlockRegistry } from '../../../shared/blocks/registry'
 import { contentHash } from '../../../shared/plugins/hash'
-import { blockDefinitions, parseManifest } from '../../../shared/plugins/manifest'
+import { blockDefinitions, parseManifest, type PluginManifest } from '../../../shared/plugins/manifest'
 import { BUNDLE_ID } from '../../../shared/theme-css'
 import type { Db } from '../../db/client'
 import { pluginFiles, pluginSettings, plugins } from '../../db/schema'
 import type { ServiceCtx } from '../context'
-import { setBlockRegistry } from '../../utils/state'
-import { siteIdOfFile } from '../site-runtime'
+import { setBlockRegistry, tryDefaultRuntime } from '../../utils/state'
+import { siteIdOfFile, type SiteRuntime } from '../site-runtime'
 import { testRenderPlugin } from './render-check'
-import { clearPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime } from './runtime'
+import { clearPluginRuntimes, refreshDefaultPluginRuntimes, replacePluginRuntimes, setDefaultPluginSite, type PluginBlockRuntime } from './runtime'
 import { currentSandbox, type Sandbox } from '../demo-sandbox'
 
 const FILE_MISMATCH = 'The stored files do not match this plugin.'
@@ -41,85 +41,119 @@ function bytesOf(value: Buffer | Uint8Array): Buffer {
   return Buffer.isBuffer(value) ? value : Buffer.from(value)
 }
 
-async function loadOne(db: Db, row: typeof plugins.$inferSelect): Promise<{ ok: true; defs: BlockDefinition[]; blocks: PluginBlockRuntime[] } | { ok: false; message: string }> {
+type LoadedPlugin = { ok: true; defs: BlockDefinition[]; blocks: PluginBlockRuntime[] } | { ok: false; message: string }
+type PluginRow = typeof plugins.$inferSelect
+
+function readPlugin(db: Db, row: PluginRow): { ok: false; message: string } | { ok: true; manifest: PluginManifest; files: { path: string; bytes: Buffer }[] } {
+  if (row.trust !== 'official' && row.trust !== 'self') return { ok: false, message: MANIFEST_INVALID }
+  const stored = db.select().from(pluginFiles).where(and(eq(pluginFiles.siteId, row.siteId), eq(pluginFiles.pluginId, row.pluginId))).all()
+  const files = stored.map((file) => ({ path: file.path, bytes: bytesOf(file.bytes) }))
+  const hashed = contentHash(files)
+  if (hashed.hex !== row.contentHash) return { ok: false, message: FILE_MISMATCH }
+  for (const file of stored) {
+    const digest = createHash('sha256').update(bytesOf(file.bytes)).digest('hex')
+    if (digest !== file.sha256) return { ok: false, message: FILE_MISMATCH }
+  }
+  const manifestFile = files.find((file) => file.path === 'plugin.json')
+  if (!manifestFile) return { ok: false, message: MANIFEST_INVALID }
+  let raw: unknown
   try {
-    if (row.trust !== 'official' && row.trust !== 'self') return { ok: false, message: MANIFEST_INVALID }
-    const stored = db
-      .select()
-      .from(pluginFiles)
-      .where(and(eq(pluginFiles.siteId, row.siteId), eq(pluginFiles.pluginId, row.pluginId)))
-      .all()
-    const files = stored.map((file) => ({ path: file.path, bytes: bytesOf(file.bytes) }))
-    const hashed = contentHash(files)
-    if (hashed.hex !== row.contentHash) return { ok: false, message: FILE_MISMATCH }
-    for (const file of stored) {
-      const digest = createHash('sha256').update(bytesOf(file.bytes)).digest('hex')
-      if (digest !== file.sha256) return { ok: false, message: FILE_MISMATCH }
-    }
-    const manifestFile = files.find((file) => file.path === 'plugin.json')
-    if (!manifestFile) return { ok: false, message: MANIFEST_INVALID }
-    let raw: unknown
-    try {
-      raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestFile.bytes))
-    } catch {
-      return { ok: false, message: MANIFEST_INVALID }
-    }
-    const parsed = parseManifest(raw, new Map(files.map((file) => [file.path, file.bytes])))
-    if (!parsed.ok) return { ok: false, message: parsed.issues[0]?.message ?? MANIFEST_INVALID }
-    if (parsed.value.manifest.id !== row.pluginId || parsed.value.manifest.version !== row.version) return { ok: false, message: MANIFEST_INVALID }
-    const rendered = await testRenderPlugin({ manifest: parsed.value.manifest, files })
+    raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifestFile.bytes))
+  } catch {
+    return { ok: false, message: MANIFEST_INVALID }
+  }
+  const parsed = parseManifest(raw, new Map(files.map((file) => [file.path, file.bytes])))
+  if (!parsed.ok) return { ok: false, message: parsed.issues[0]?.message ?? MANIFEST_INVALID }
+  if (parsed.value.manifest.id !== row.pluginId || parsed.value.manifest.version !== row.version) return { ok: false, message: MANIFEST_INVALID }
+  return { ok: true, manifest: parsed.value.manifest, files }
+}
+
+function blocksOf(row: PluginRow, manifest: Parameters<typeof blockDefinitions>[0], blocks: PluginBlockRuntime[]): LoadedPlugin {
+  return { ok: true, defs: blockDefinitions(manifest, row.trust), blocks }
+}
+
+async function loadOne(db: Db, row: PluginRow): Promise<LoadedPlugin> {
+  try {
+    const read = readPlugin(db, row)
+    if (!read.ok) return read
+    const rendered = await testRenderPlugin({ manifest: read.manifest, files: read.files })
     if (!rendered.ok) return { ok: false, message: rendered.message }
-    return { ok: true, defs: blockDefinitions(parsed.value.manifest, row.trust), blocks: rendered.blocks }
+    return blocksOf(row, read.manifest, rendered.blocks)
   } catch {
     return { ok: false, message: LOAD_FAILED }
   }
 }
 
-/** Re-check enabled rows, disable the ones that fail, and return the registry and block runtimes of the rest. */
-export async function loadEnabledPlugins(db: Db, siteId: string, now: Date): Promise<{ registry: BlockRegistry; runtimes: PluginBlockRuntime[] }> {
+function enabledRows(db: Db, siteId: string): PluginRow[] {
   const rows = db.select().from(plugins).where(and(eq(plugins.siteId, siteId), eq(plugins.status, 'enabled'))).all()
   rows.sort((a, b) => (a.pluginId < b.pluginId ? -1 : a.pluginId > b.pluginId ? 1 : 0))
+  return rows
+}
+
+function disableRow(db: Db, row: PluginRow, message: string, now: Date): void {
+  db.update(plugins).set({ status: 'disabled', statusMessage: message.slice(0, 300), updatedAt: now.toISOString() }).where(eq(plugins.id, row.id)).run()
+  console.error(JSON.stringify({ level: 'error', msg: 'plugin disabled on boot', pluginId: String(row.pluginId).slice(0, 64) }))
+}
+
+function gather(db: Db, rows: PluginRow[], loaded: LoadedPlugin[], now: Date): { registry: BlockRegistry; runtimes: PluginBlockRuntime[] } {
   const defs: BlockDefinition[] = []
   const runtimes: PluginBlockRuntime[] = []
   const seen = new Set<string>()
-  for (const row of rows) {
-    const loaded = await loadOne(db, row)
-    if (!loaded.ok) {
-      const message = loaded.message.slice(0, 300)
-      db.update(plugins)
-        .set({ status: 'disabled', statusMessage: message, updatedAt: now.toISOString() })
-        .where(eq(plugins.id, row.id))
-        .run()
-      console.error(JSON.stringify({ level: 'error', msg: 'plugin disabled on boot', pluginId: String(row.pluginId).slice(0, 64) }))
-      continue
+  rows.forEach((row, index) => {
+    const one = loaded[index]
+    if (!one?.ok) {
+      disableRow(db, row, one?.message ?? LOAD_FAILED, now)
+      return
     }
-    const fresh = loaded.defs.filter((def) => !seen.has(def.type))
-    if (fresh.length !== loaded.defs.length) {
-      db.update(plugins)
-        .set({ status: 'disabled', statusMessage: 'This block type is already registered.', updatedAt: now.toISOString() })
-        .where(eq(plugins.id, row.id))
-        .run()
-      console.error(JSON.stringify({ level: 'error', msg: 'plugin disabled on boot', pluginId: String(row.pluginId).slice(0, 64) }))
-      continue
+    const fresh = one.defs.filter((def) => !seen.has(def.type))
+    if (fresh.length !== one.defs.length) {
+      disableRow(db, row, 'This block type is already registered.', now)
+      return
     }
     for (const def of fresh) seen.add(def.type)
     defs.push(...fresh)
-    const saved = db
-      .select()
-      .from(pluginSettings)
-      .where(and(eq(pluginSettings.siteId, row.siteId), eq(pluginSettings.pluginId, row.pluginId)))
-      .get()
+    const saved = db.select().from(pluginSettings).where(and(eq(pluginSettings.siteId, row.siteId), eq(pluginSettings.pluginId, row.pluginId))).get()
     const savedDoc = saved?.doc && typeof saved.doc === 'object' && !Array.isArray(saved.doc) ? saved.doc : {}
-    for (const block of loaded.blocks) {
+    for (const block of one.blocks) {
       block.settings = { ...block.settings, ...savedDoc }
       block.siteCss = saved?.css ?? ''
       runtimes.push(block)
     }
-  }
+  })
   return { registry: createDefaultRegistry(defs), runtimes }
 }
 
-/** Re-check enabled rows and make them the process-wide registry and runtimes. */
+/** Re-check enabled rows, disable the ones that fail, and return the registry and block runtimes of the rest. */
+export async function loadEnabledPlugins(db: Db, siteId: string, now: Date): Promise<{ registry: BlockRegistry; runtimes: PluginBlockRuntime[] }> {
+  const rows = enabledRows(db, siteId)
+  const loaded: LoadedPlugin[] = []
+  for (const row of rows) loaded.push(await loadOne(db, row))
+  return gather(db, rows, loaded, now)
+}
+
+/**
+ * Run the boot check for this open: render each enabled plugin, disable a row that fails, and keep the result
+ * on the runtime. Idempotent per open. A plugin change that lands first is left in place.
+ * Demo sandboxes keep their plugins on the sandbox, not on this runtime.
+ */
+export function ensureSitePlugins(rt: SiteRuntime, now = new Date()): Promise<void> {
+  if (currentSandbox()) return Promise.resolve()
+  if (rt.pluginsReady) return rt.pluginsReady
+  const token = rt.pluginToken
+  const job = loadEnabledPlugins(rt.handle.db, rt.siteId, now).then((loaded) => {
+    if (rt.pluginToken !== token) return
+    replacePluginRuntimes(loaded.runtimes, rt.siteId)
+    rt.registry = loaded.registry
+  })
+  rt.pluginsReady = job
+  job.catch((error: unknown) => {
+    if (rt.pluginsReady === job) rt.pluginsReady = null
+    console.error(JSON.stringify({ level: 'error', msg: 'plugins did not load', siteId: rt.siteId, error: error instanceof Error ? error.message : String(error) }))
+  })
+  return job
+}
+
+/** Re-check enabled rows and make them this site's registry and runtimes. */
 export async function syncEnabledPlugins(db: Db, siteId: string, now: Date): Promise<BlockRegistry> {
   const { registry, runtimes } = await loadEnabledPlugins(db, siteId, now)
   replacePluginRuntimes(runtimes, siteId)
@@ -155,6 +189,13 @@ export async function bootPlugins(db: Db, now: Date = new Date()): Promise<void>
   if (!siteId) {
     clearPluginRuntimes()
     setBlockRegistry(createDefaultRegistry())
+    return
+  }
+  const rt = tryDefaultRuntime()
+  if (rt?.siteId === siteId) {
+    await ensureSitePlugins(rt, now)
+    refreshDefaultPluginRuntimes()
+    setBlockRegistry(rt.registry, siteId)
     return
   }
   setBlockRegistry(await syncEnabledPlugins(db, siteId, now), siteId)
