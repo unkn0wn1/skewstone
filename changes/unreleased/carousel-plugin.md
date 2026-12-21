@@ -1,1 +1,1 @@
-- **Carousel plugin.** Official package `carousel` adds a swipeable slide section that works without JavaScript.
+- **Carousel plugin.** Official package `carousel` adds a swipeable slide section that works without JavaScript. A peek of the next slide shows at every width, and browsers that support CSS carousel controls also get previous, next and dots.

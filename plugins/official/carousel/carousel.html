@@ -13,13 +13,14 @@
     </div>
     {{/more}}
     {{/heading}}
-    <div class="carousel-track" role="region" aria-label="Carousel">
+    {{#heading}}
+    <div class="carousel-track" role="region" aria-label="{{heading}}">
       <ul>
         {{#slides}}
         <li>
           {{image image}}
           <div class="carousel-copy">
-            {{#heading}}<h3>{{heading}}</h3>{{/heading}}
+            {{#title}}<h3>{{title}}</h3>{{/title}}
             {{#text}}<p>{{text}}</p>{{/text}}
             {{#link}}{{link link}}{{/link}}
           </div>
@@ -27,5 +28,22 @@
         {{/slides}}
       </ul>
     </div>
+    {{/heading}}
+    {{^heading}}
+    <div class="carousel-track" role="region" aria-label="Slides">
+      <ul>
+        {{#slides}}
+        <li>
+          {{image image}}
+          <div class="carousel-copy">
+            {{#title}}<h3>{{title}}</h3>{{/title}}
+            {{#text}}<p>{{text}}</p>{{/text}}
+            {{#link}}{{link link}}{{/link}}
+          </div>
+        </li>
+        {{/slides}}
+      </ul>
+    </div>
+    {{/heading}}
   </div>
 </section>

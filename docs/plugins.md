@@ -34,6 +34,8 @@ A header or footer template may set `name` on `details`. The value is one token:
 
 A link helper draws a button (`<a class="btn">`). A text link draws the same link without that class. Both use the same address check: https, http, mailto, tel, a site path, or a `#` fragment. Anything else is left out. Neither sets `rel` or `target`.
 
+`aria-label` may be a whole text field, for example `aria-label="{{heading}}"`. Other attributes still take a literal, except the numeric attributes on SVG and `progress`.
+
 ```
 {{link field}}
 {{textlink field}}
@@ -235,11 +237,11 @@ The in-app catalogue is Settings, Plugins, under **Add from the Skewstone reposi
 
 ## Carousel
 
-The official `carousel` package adds a `Carousel` section (`carousel/Carousel`). An editor fills a list of 2 to 12 slides. Each slide needs a library image with alt text, and may have a heading, a short line of text, and a link. The section may have a heading and a "see all" link. `visible` is how many slides a wide screen shows at once (`1`, `2`, `3` or `4`). `style` is `card` (photo, heading, text and button) or `photo` (the picture fills the slide, with the caption on the image).
+The official `carousel` package adds a `Carousel` section (`carousel/Carousel`). An editor fills a list of 2 to 12 slides. Each slide needs a library image with alt text, and may have a title, a short line of text, and a link. The section may have a heading and a "see all" link. `visible` is how many slides a wide screen shows at once (`1`, `2`, `3` or `4`). `style` is `card` (photo, heading, text and button) or `photo` (the picture fills the slide, with the caption on the image).
 
-The published markup is a horizontal list with CSS scroll snap. It works with no JavaScript: swipe on a touch screen, and tab through the slide links. Phones show one slide and a peek of the next. From 700px a tablet shows at most two. From 1024px the `visible` count applies. The package ships no script, so install does not ask to trust scripts. There is no autoplay.
+The published markup is a horizontal list with CSS scroll snap. It works with no JavaScript: swipe on a touch screen, tab to the track, and use the arrow keys. When there is more than one slide, every width shows a peek of the next slide, including `visible` `1` on a wide screen. From 700px a tablet shows at most two slides plus that peek. From 1024px the `visible` count applies, still with a peek. The package ships no script, so install does not ask to trust scripts. There is no autoplay.
 
-A section template cannot set `tabindex` or draw a `<button>`, so the track is named with `role="region"` and `aria-label`, and each slide is a list item. Previous, next and dots would need plugin JavaScript. A self-installed package that ships scripts stays at `needs_trust` until the installer sets `trust_scripts`. An Official signature skips that step. This package stays CSS-only so a self-install does not have to trust scripts.
+Where the browser supports CSS Overflow 5, `::scroll-button` draws previous and next controls and `::scroll-marker` draws dots. Other browsers keep the peek, swipe and scroll. The track is a named region: the section heading when there is one, otherwise `Slides`. Each slide is a list item. A section template may set `aria-label` from a text field.
 
 ## Superseded official packages
 

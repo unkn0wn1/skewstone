@@ -27,7 +27,7 @@ const hooks: TemplateHooks = {
 function slide(heading: string) {
   return {
     image,
-    heading,
+    title: heading,
     text: 'A short line about this slide.',
     link: { label: 'Read more', href: '/stories/one' },
   }
@@ -50,7 +50,8 @@ describe('carousel plugin', () => {
     const source = readFileSync(join(dir, block.template), 'utf8')
     expect(source).toContain('class="carousel-wrap style-{{style}} vis-{{visible}}"')
     expect(source).toContain('role="region"')
-    expect(source).toContain('aria-label="Carousel"')
+    expect(source).toContain('aria-label="{{heading}}"')
+    expect(source).toContain('aria-label="Slides"')
     expect(source.includes('<script')).toBe(false)
     const compiled = compileObjectSchema(block.props, { path: 'props', mode: 'block' })
     expect(compiled.issues).toEqual([])
@@ -70,6 +71,7 @@ describe('carousel plugin', () => {
     expect(card).toContain('Recent stories')
     expect(card).toContain('See all stories')
     expect(card).toContain('<li>')
+    expect(card).toContain('aria-label="Recent stories"')
     expect(card).not.toContain('style-photo')
     const photo = await html('photo', '1')
     expect(photo).toContain('carousel-wrap style-photo vis-1')
@@ -101,6 +103,9 @@ describe('carousel plugin', () => {
     expect(text).toContain('@media (min-width: 1024px)')
     expect(text).toContain('@media (min-width: 1200px)')
     expect(text).toContain('scroll-snap-type: x mandatory')
+    expect(text).toContain('::scroll-button(inline-start)')
+    expect(text).toContain('::scroll-marker-group')
+    expect(text).toContain('@supports selector(::scroll-marker)')
     expect(readFileSync(join(dir, 'carousel.html'), 'utf8').includes('<script')).toBe(false)
   })
 
@@ -135,7 +140,7 @@ describe('carousel plugin', () => {
     })
     expect(html.html).toContain('Recent stories')
     expect(html.html).toContain('A quiet afternoon')
-    expect(html.html).toContain('aria-label="Carousel"')
+    expect(html.html).toContain('aria-label="Recent stories"')
     expect(html.html).not.toContain('<script src="/plugins/carousel')
   })
 })

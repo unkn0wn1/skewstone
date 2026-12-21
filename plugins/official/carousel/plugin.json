@@ -26,7 +26,7 @@
               "type": "object",
               "fields": {
                 "image": { "type": "image", "required": true },
-                "heading": { "type": "string", "max": 80 },
+                "title": { "type": "string", "max": 80 },
                 "text": { "type": "string", "max": 200 },
                 "link": { "type": "link" }
               }
@@ -44,19 +44,19 @@
         "slides": [
           {
             "image": { "media": "med_00000000000000000000000001", "alt": "A volunteer sitting with a rescued dog" },
-            "heading": "A quiet afternoon",
+            "title": "A quiet afternoon",
             "text": "The dog rested in the shade after a long walk.",
             "link": { "label": "Read more", "href": "/stories/quiet-afternoon" }
           },
           {
             "image": { "media": "med_00000000000000000000000001", "alt": "A rescued puppy wrapped in a blanket" },
-            "heading": "Warm and safe",
+            "title": "Warm and safe",
             "text": "The puppy slept through the first night in care.",
             "link": { "label": "Read more", "href": "/stories/warm-and-safe" }
           },
           {
             "image": { "media": "med_00000000000000000000000001", "alt": "A calf standing in the sanctuary yard" },
-            "heading": "Out in the yard",
+            "title": "Out in the yard",
             "text": "The calf walked the yard on the third morning.",
             "link": { "label": "Read more", "href": "/stories/out-in-the-yard" }
           }
@@ -65,7 +65,7 @@
       "imageSlots": { "slides.image": { "width": 960, "height": 720 } },
       "agent": {
         "writable": true,
-        "describe": "A swipeable row of 2 to 12 slides. Each slide needs a photo and may have a heading, short text and a link. Card style suits stories; photo style suits a picture gallery."
+        "describe": "A swipeable row of 2 to 12 slides. Each slide needs a photo and may have a title, short text and a link. Card style suits stories; photo style suits a picture gallery."
       }
     }
   ],
