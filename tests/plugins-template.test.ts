@@ -269,6 +269,37 @@ describe('plugin templates', () => {
     expect(slots.seen).toEqual({ width: 640, height: 480 })
   })
 
+  it('draws badge logos and links from settings', async () => {
+    const badges: CompiledField = {
+      name: 'badges',
+      type: 'list',
+      children: [
+        { name: 'logo', type: 'image' },
+        { name: 'name', type: 'string' },
+        { name: 'more', type: 'link' },
+      ],
+    }
+    const html = await draw('<ul>{{#badges}}<li>{{image logo}}<span>{{name}}</span>{{textlink more}}</li>{{/badges}}</ul>', {
+      fields: [],
+      settings: [badges],
+      imageSlots: { 'badges.logo': { width: 160, height: 80 } },
+      data: {
+        settings: {
+          badges: [{
+            logo: { media: 'med_00000000000000000000000001', alt: 'Gift Aid' },
+            name: 'Gift Aid',
+            more: { label: 'Gift Aid', href: '/gift-aid' },
+          }],
+        },
+      },
+    })
+    expect(html).toContain('width="160"')
+    expect(html).toContain('height="80"')
+    expect(html).toContain('>Gift Aid<')
+    expect(html).toContain('href="/gift-aid"')
+    expectReject('<ul>{{#badges}}<li class="tone-{{tone}}">{{name}}</li>{{/badges}}</ul>', 'The field tone is not a choice.', [], [], [badges, { name: 'tone', type: 'enum', options: ['plain'] }])
+  })
+
   it('draws a plain link with the same address check as a button', async () => {
     const more: CompiledField = { name: 'more', type: 'link' }
     const html = await draw('<p>{{link more}}{{textlink more}}</p>', {

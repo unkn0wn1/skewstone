@@ -421,8 +421,8 @@ export const createPagesInput = z
             menu: z
               .object({
                 menu_key: z.string().trim().max(40).default('main').meta({ description: 'Which menu. Default "main".' }),
-                label: z.string().trim().min(1).max(40).optional().meta({ description: 'The words on the menu item. Default: the page title (cut to 40 characters).' }),
-                under_label: z.string().trim().max(40).optional().meta({ description: 'Put the item under this existing top-level item (exact words, case-insensitive). Leave out for the top level.' }),
+                label: z.string().trim().min(1).max(80).optional().meta({ description: 'The words on the menu item. Default: the page title (cut to 80 characters).' }),
+                under_label: z.string().trim().max(80).optional().meta({ description: 'Put the item under this existing top-level item (exact words, case-insensitive). Leave out for the top level.' }),
               })
               .strict()
               .optional()
@@ -443,7 +443,7 @@ const menuRef = {
 }
 const itemRef = {
   item_id: z.string().trim().max(40).optional().meta({ description: 'The menu item id from get_site_part (kind "menu"). Give this or `label`.' }),
-  label: z.string().trim().max(40).optional().meta({ description: 'The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids.' }),
+  label: z.string().trim().max(80).optional().meta({ description: 'The words on the menu item (case-insensitive, exact). If two items share the words you get an error listing their ids.' }),
 }
 const itemTarget = {
   url: z.string().trim().max(2048).optional().meta({ description: 'Where the item links: https://..., /path on this site, mailto: or tel:. Give this or `page_id`.' }),
@@ -457,7 +457,7 @@ export const removeMenuItemInput = z
   .refine(hasItem, { message: 'Give item_id or label.' })
 const menuChildInput = z
   .object({
-    label: z.string().trim().min(1).max(40).meta({ description: 'The words on the sub-item (1 to 40 characters).' }),
+    label: z.string().trim().min(1).max(80).meta({ description: 'The words on the sub-item (1 to 80 characters).' }),
     url: z.string().trim().max(2048).optional().meta({ description: 'Where the sub-item links. Give this or page_id.' }),
     page_id: z.string().trim().max(80).optional().meta({ description: 'A page on this site. Give this or url.' }),
   })
@@ -467,7 +467,7 @@ const menuChildInput = z
 export const addMenuItemInput = z
   .object({
     ...menuRef,
-    label: z.string().trim().min(1).max(40).meta({ description: 'The words on the new item (1 to 40 characters).' }),
+    label: z.string().trim().min(1).max(80).meta({ description: 'The words on the new item (1 to 80 characters).' }),
     ...itemTarget,
     highlight: z.boolean().optional().meta({ description: 'True draws a top-level item as an accent link. Ignored on a sub-item. Leave out for a normal link.' }),
     children: z.array(menuChildInput).max(12).optional().meta({ description: 'Sub-items created with this top-level item. Each needs url or page_id. A top-level item can omit its own link only when this list is not empty.' }),
@@ -485,7 +485,7 @@ export const addMenuItemInput = z
     } else if (!v.url && !v.page_id && !v.children?.length) ctx.addIssue({ code: 'custom', message: 'Add a link, or give this item sub-items.' })
   })
 export const renameMenuItemInput = z
-  .object({ ...menuRef, ...itemRef, new_label: z.string().trim().min(1).max(40).meta({ description: 'The new words (1 to 40 characters).' }), change_id: changeId, reason })
+  .object({ ...menuRef, ...itemRef, new_label: z.string().trim().min(1).max(80).meta({ description: 'The new words (1 to 80 characters).' }), change_id: changeId, reason })
   .strict()
   .refine(hasItem, { message: 'Give item_id or label.' })
 
@@ -576,7 +576,7 @@ export const setFooterInput = z
 
 const utilityLink = z
   .object({
-    label: z.string().trim().min(1).max(30).meta({ description: 'The words on the small link (1 to 30 characters).' }),
+    label: z.string().trim().min(1).max(60).meta({ description: 'The words on the small link (1 to 60 characters).' }),
     url: z.string().trim().max(2048).optional().meta({ description: 'An address starting with https://, http://, mailto:, tel: or /.' }),
     page_id: z.string().trim().max(80).optional().meta({ description: 'The id of a page on this site, instead of url. Use list_pages for ids.' }),
   })

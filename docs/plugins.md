@@ -24,6 +24,8 @@ A block may also set `heading`, its own Add-panel heading (letters, numbers, spa
 
 The stored type is `plugin-id/BlockType`. The official gift package is `gift-tiers` with block type `Tiers`, stored as `gift-tiers/Tiers`. That is a new plugin. It is not the core Gift picker.
 
+`settings` is one object. Each field is text, a number, yes or no, a choice, an image, a link, or a list of those. A list holds at most 20 items, and an item is not itself a list. The object holds at most 40 fields, and each field inside a list counts. An image is a media id from the library, with optional alt text. A link is a label and an address. `imageSlots` may name a settings image, including one inside a list (`badges.logo`), with a width and a height, so a badge is not drawn at the default photo size. An image, a link, a list, or more than 20 fields needs sitebuilder 0.4.1, so the range must leave 0.4.0 out, such as `>=0.4.1 <0.5.0` on this checkout. A reply from a backend stays text, numbers, yes or no, and choices, at most 16 fields. Saving settings merges into the values already stored. A key left out stays. `null` clears that key, and a field with a default then uses the default. A list you send replaces that whole list.
+
 ## Templates
 
 Templates are logic-less. Text is escaped. HTML and a safe set of SVG tags are allowed. `style`, `href`, `src` and event handlers are not. Links, images and rich text go through helpers. A local id is prefixed per section.
@@ -61,7 +63,7 @@ class="poster layout-{{layout}}"
 
 A plain link, a section on an image, link, rich text or number, a static class after a binding, or more than one binding, needs core 0.3.1. A package that uses any of those sets `sitebuilder` to a range that leaves 0.3.0 out, such as `>=0.3.1 <0.5.0` on this checkout. The checker fills the upper bound from the core version (the next minor). This checkout is 0.4.0 and accepts that range. A released 0.3.0 install refuses it, so the template is not installed where it cannot be drawn.
 
-An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum.
+An enum on a block may set `default` to one of its options. Other block fields may not set a default. Settings may still default a string, number, yes/no or enum. An image, a link or a list has no default.
 
 ### Header and footer templates
 

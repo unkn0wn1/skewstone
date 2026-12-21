@@ -162,6 +162,7 @@ function setAlt(index: number, childIndex: number, alt: string) {
             :value="item.label"
             class="min-w-0 flex-1 rounded-md border-0 bg-transparent px-1 py-1 text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-blue-500 dark:text-white"
             :aria-label="`Menu item ${index + 1} label`"
+            maxlength="80"
             @input="setItem(index, { label: ($event.target as HTMLInputElement).value })"
           />
           <button type="button" class="grid size-7 place-items-center rounded-md text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-800" title="Move up" :disabled="index === 0" @click="moveItem(index, -1)"><UiIcon name="up" :size="15" /></button>
@@ -190,6 +191,7 @@ function setAlt(index: number, childIndex: number, alt: string) {
                   :value="child.label"
                   class="min-w-0 flex-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                   :aria-label="`Sub-item ${childIndex + 1} of ${item.label}`"
+                  maxlength="80"
                   @input="setChild(index, childIndex, { label: ($event.target as HTMLInputElement).value })"
                 />
                 <button type="button" class="grid size-7 place-items-center rounded-md text-gray-500 hover:bg-white disabled:opacity-30 dark:hover:bg-gray-900" title="Move up" :disabled="childIndex === 0" @click="moveChild(index, childIndex, -1)"><UiIcon name="up" :size="14" /></button>

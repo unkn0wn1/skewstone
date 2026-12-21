@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { imageRef, linkRef } from '../blocks/define'
 import type { FieldIssue } from '../issues'
 import { richTextDoc } from '../richtext'
+import { PLUGIN_SETTINGS_MAX_FIELDS } from './limits'
 
 const BANNED = new Set(['$ref', 'oneOf', 'allOf', 'not', 'pattern', 'format', 'additionalProperties'])
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]{0,40}$/
@@ -32,6 +33,8 @@ export interface CompiledSchema {
   names: Set<string>
   imagePaths: Set<string>
   settingsFields: SettingsField[]
+  /** Fields walked, including nested ones. A failed field still counts. */
+  fieldCount: number
 }
 
 interface CompileOpts {
@@ -135,8 +138,8 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     return null
   }
   if (type === 'endpoint') return compileEndpointSetting(node, path, name, walk)
-  if (walk.mode === 'settings' && type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') {
-    walk.issues.push({ path, message: 'Settings only allow text, numbers, yes or no, and choices.' })
+  if (walk.mode === 'settings' && !settingsTypeAllowed(type, walk)) {
+    walk.issues.push({ path, message: settingsTypeMessage(walk) })
     return null
   }
   if (scalarOnly && (type === 'object' || type === 'list')) {
@@ -228,6 +231,7 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
   if (type === 'link' || type === 'image' || type === 'richtext') {
     const schema = type === 'link' ? linkRef : type === 'image' ? imageRef : richTextDoc
     if (type === 'image') walk.imagePaths.add(prefix ? `${prefix}.${name}` : name)
+    if (walk.collectSettings && (type === 'image' || type === 'link')) walk.settingsFields.push({ key: name, schema, hasDefault: false })
     return { schema: wrap(schema, required), field: { name, type } }
   }
 
@@ -243,8 +247,9 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     }
     const item = compileObject(node.item, `${path}.item`, depth + 1, prefix ? `${prefix}.${name}` : name, true, walk)
     if (!item) return null
-    const schema = wrap(z.array(item.schema).max(max, { message: `Use at most ${max} items.` }), required)
-    return { schema, field: { name, type: 'list', children: item.fields } }
+    const items = z.array(item.schema).max(max, { message: `Use at most ${max} items.` })
+    if (walk.collectSettings) walk.settingsFields.push({ key: name, schema: items, hasDefault: false })
+    return { schema: wrap(items, required), field: { name, type: 'list', children: item.fields } }
   }
 
   if (depth >= 4) {
@@ -339,7 +344,7 @@ export function compileObjectSchema(raw: unknown, opts: CompileOpts): CompiledSc
     names: new Set(),
     imagePaths: new Set(),
     count: 0,
-    max: opts.mode === 'settings' ? (opts.allowEndpoint === false ? 16 : 20) : 40,
+    max: opts.mode === 'settings' ? (opts.allowEndpoint === false ? 16 : PLUGIN_SETTINGS_MAX_FIELDS) : 40,
     mode: opts.mode,
     settingsFields: [],
     collectSettings: opts.mode === 'settings',
@@ -353,7 +358,21 @@ export function compileObjectSchema(raw: unknown, opts: CompileOpts): CompiledSc
     names: walk.names,
     imagePaths: walk.imagePaths,
     settingsFields: walk.settingsFields,
+    fieldCount: walk.count,
   }
+}
+
+const PLUGIN_SETTING_TYPES = new Set(['string', 'number', 'boolean', 'enum', 'image', 'link', 'list'])
+const REPLY_SETTING_TYPES = new Set(['string', 'number', 'boolean', 'enum'])
+
+function settingsTypeAllowed(type: string, walk: Walk): boolean {
+  return (walk.allowEndpoint ? PLUGIN_SETTING_TYPES : REPLY_SETTING_TYPES).has(type)
+}
+
+function settingsTypeMessage(walk: Walk): string {
+  return walk.allowEndpoint
+    ? 'Settings only allow text, numbers, yes or no, choices, an image, a link, or a list.'
+    : 'Settings only allow text, numbers, yes or no, and choices.'
 }
 
 /** String or number prop, not through a list. Null when the path is not that. */

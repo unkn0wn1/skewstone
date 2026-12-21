@@ -28,6 +28,8 @@ import { setup } from './helpers'
 import type { ServiceCtx } from '../server/services/context'
 import type { ActingAs } from '../server/services/context'
 import { fixtureCoreRange } from './plugin-core-range'
+import { SETTINGS_MEDIA_MIN_CORE } from '../shared/plugins/manifest'
+import { coreRangeFor } from '../shared/plugins/semver'
 
 afterEach(() => {
   setBlockRegistry(createDefaultRegistry())
@@ -395,6 +397,106 @@ describe('plugin lifecycle', () => {
     expect(removed[0]?.details).toMatchObject({ pluginId: 'hello-note', doc: { headline: 'Keep me', tone: 'calm' } })
     expect(ctx.db.select().from(jobs).where(eq(jobs.kind, 'backup')).all()).toHaveLength(0)
     expect(getPage(ctx, page.page.id).doc.blocks.some((block) => block.type === 'hello-note/Note')).toBe(true)
+  })
+
+  it('merges a partial settings save and clears a key with null', async () => {
+    const { ctx, admin } = setup()
+    const installed = await installPluginArchive(ctx, admin, pack(settingsDoc({
+      settings: {
+        type: 'object',
+        fields: {
+          headline: { type: 'string', max: 40, default: 'Hi' },
+          tone: { type: 'string', max: 20, default: 'calm' },
+          note: { type: 'string', max: 40 },
+        },
+      },
+    })), null)
+    if (installed.status !== 'enabled') throw new Error(installed.status)
+    await savePluginSettings(ctx, admin, installed.id, { headline: 'Keep me', note: 'Stay' })
+    await savePluginSettings(ctx, admin, installed.id, { headline: 'Next' })
+    const stored = () => ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'hello-note')).get()?.doc as Record<string, unknown>
+    expect(stored()).toMatchObject({ headline: 'Next', tone: 'calm', note: 'Stay' })
+    await savePluginSettings(ctx, admin, installed.id, { note: null })
+    expect(stored().note).toBeUndefined()
+    expect(stored().headline).toBe('Next')
+    await savePluginSettings(ctx, admin, installed.id, { headline: null })
+    expect(stored().headline).toBe('Hi')
+    const unknown = await catchError(() => savePluginSettings(ctx, admin, installed.id, { missing: 'x' }))
+    expect(unknown.code).toBe('validation_failed')
+    expect(unknown.message).toBe('This plugin has no setting by that name.')
+    expect(stored()).toMatchObject({ headline: 'Hi', tone: 'calm' })
+    expect(stored().note).toBeUndefined()
+  })
+
+  it('installs badge settings and keeps a logo when a later save omits it', async () => {
+    const { ctx, admin } = setup()
+    const logo = { media: 'med_00000000000000000000000001', alt: 'Gift Aid' }
+    const doc = manifest({
+      id: 'badge-note',
+      sitebuilder: coreRangeFor(SETTINGS_MEDIA_MIN_CORE),
+      permissions: ['blocks', 'settings'],
+      settings: {
+        type: 'object',
+        fields: {
+          headline: { type: 'string', max: 40, default: 'Hi' },
+          logo: { type: 'image' },
+          more: { type: 'link' },
+          badges: {
+            type: 'list',
+            max: 4,
+            item: {
+              type: 'object',
+              fields: {
+                logo: { type: 'image' },
+                name: { type: 'string', max: 40 },
+                more: { type: 'link' },
+              },
+            },
+          },
+        },
+      },
+      blocks: [{
+        type: 'Note',
+        v: 1,
+        label: 'Note',
+        category: 'Text',
+        props: { type: 'object', fields: { heading: { type: 'string', max: 80, required: true } } },
+        template: 'note.html',
+        example: { heading: 'Hello' },
+        imageSlots: { 'badges.logo': { width: 160, height: 80 } },
+      }],
+    })
+    const html = '<ul>{{#badges}}<li>{{image logo}}{{textlink more}}</li>{{/badges}}</ul>'
+    const installed = await installPluginArchive(ctx, admin, pack(doc, html), null)
+    if (installed.status !== 'enabled') throw new Error(installed.status)
+    await savePluginSettings(ctx, admin, installed.id, {
+      logo,
+      more: { label: 'Read', href: '/read' },
+      badges: [{ logo, name: 'Gift Aid', more: { label: 'Gift Aid', href: '/gift-aid' } }],
+    })
+    await savePluginSettings(ctx, admin, installed.id, { headline: 'Badges' })
+    const stored = () => ctx.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, 'badge-note')).get()?.doc as Record<string, unknown>
+    expect(stored().logo).toEqual(logo)
+    expect(stored().badges).toEqual([{ logo, name: 'Gift Aid', more: { label: 'Gift Aid', href: '/gift-aid' } }])
+    expect(stored().headline).toBe('Badges')
+    const listed = listPlugins(ctx, admin)
+    expect(listed.plugins.find((plugin) => plugin.pluginId === 'badge-note')?.settings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'logo', type: 'image', value: logo }),
+      expect.objectContaining({ key: 'more', type: 'link' }),
+      expect.objectContaining({
+        key: 'badges',
+        type: 'list',
+        max: 4,
+        item: [
+          { key: 'logo', type: 'image' },
+          { key: 'name', type: 'string' },
+          { key: 'more', type: 'link' },
+        ],
+      }),
+    ]))
+    await savePluginSettings(ctx, admin, installed.id, { logo: null })
+    expect(stored().logo).toBeUndefined()
+    expect(stored().headline).toBe('Badges')
   })
 
   it('lists proposals and lets a person approve or reject them', async () => {
