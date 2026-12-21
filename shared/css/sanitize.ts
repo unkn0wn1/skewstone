@@ -55,14 +55,19 @@ const SCAN_PATTERNS: { test: (flat: string) => boolean; message: string; siteOk?
 /** A core block type name. Plugin types (with a slash) use the plugin scope. */
 export const CORE_BLOCK_TYPE = /^[A-Z][A-Za-z0-9]{0,39}$/
 
+/** A plugin id. Chrome CSS is scoped to `[data-chrome-plugin="<id>"]`. */
+const PLUGIN_ID = /^[a-z][a-z0-9-]{1,31}$/
+
 export interface SanitizeOptions {
-  /** `type`: the site's CSS for one core section type, scoped to [data-sb-type]. */
-  scope: 'section' | 'site' | 'plugin' | 'type'
+  /** `type`: the site's CSS for one core section type, scoped to [data-sb-type]. `chrome`: a header or footer plugin. */
+  scope: 'section' | 'site' | 'plugin' | 'type' | 'chrome'
   sectionId?: string
   /** Core block type, for example Quote. Required when emitting type CSS. */
   blockType?: string
   /** Stored block type, for example hello-note/Note. Required when emitting plugin CSS. */
   pluginType?: string
+  /** Plugin id. Required when scope is chrome. */
+  chromePluginId?: string
   mode: 'check' | 'emit'
 }
 
@@ -156,7 +161,7 @@ function utf8Bytes(source: string): number {
 }
 
 function assertBytes(source: string, scope: SanitizeOptions['scope']) {
-  const cap = scope === 'site' ? SITE_CSS_MAX_BYTES : scope === 'plugin' ? PLUGIN_CSS_MAX_BYTES : scope === 'type' ? COMPONENT_CSS_MAX_BYTES : SECTION_CSS_MAX_BYTES
+  const cap = scope === 'site' ? SITE_CSS_MAX_BYTES : scope === 'plugin' || scope === 'chrome' ? PLUGIN_CSS_MAX_BYTES : scope === 'type' ? COMPONENT_CSS_MAX_BYTES : SECTION_CSS_MAX_BYTES
   if (utf8Bytes(source) > cap) {
     const shown = cap.toLocaleString('en-GB')
     throw new CssRejected(1, 1, `Custom CSS is limited to ${shown} bytes.`)
@@ -431,7 +436,15 @@ function beltGenerated(css: string): string {
  * `check` parses and rejects, then returns the author's text unchanged.
  * `emit` does that again, prefixes a section, and returns the generated CSS.
  */
+function assertChromeId(options: SanitizeOptions) {
+  if (options.scope !== 'chrome') return
+  if (!options.chromePluginId || !PLUGIN_ID.test(options.chromePluginId)) {
+    throw new CssRejected(1, 1, 'This plugin id is not valid.')
+  }
+}
+
 export function sanitizeCss(source: string, options: SanitizeOptions): string {
+  assertChromeId(options)
   assertBytes(source, options.scope)
   assertNoRawAngle(source)
   const scanned = scanSource(source, options.scope)
@@ -454,6 +467,10 @@ export function sanitizeCss(source: string, options: SanitizeOptions): string {
     if (!options.blockType || !CORE_BLOCK_TYPE.test(options.blockType)) throw new CssRejected(1, 1, 'This block type is not valid.')
     const slug = `sbt-${options.blockType.toLowerCase()}`
     prefixSectionCss(ast, slug, { attribute: 'data-sb-type', value: options.blockType, keyframePrefix: slug })
+  }
+  if (options.scope === 'chrome' && options.chromePluginId) {
+    const slug = `sbc-${options.chromePluginId}`
+    prefixSectionCss(ast, slug, { attribute: 'data-chrome-plugin', value: options.chromePluginId, keyframePrefix: slug })
   }
   return beltGenerated(generate(ast))
 }

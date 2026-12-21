@@ -1,0 +1,1 @@
+- **Swappable header and footer plugins.** A package can set `slot` to `header` or `footer` and ship a `chrome` template instead of blocks. The page draws that template when the header or footer names the plugin, and falls back to the built-in part when the plugin is missing, disabled, or the wrong slot. Section plugins are unchanged.

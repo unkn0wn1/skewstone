@@ -12,6 +12,7 @@ import {
   canonicalAttr,
   canonicalTag,
   pluginElementId,
+  type TemplateSurface,
 } from './html-allow'
 
 export class TemplateRejected extends Error {
@@ -51,7 +52,11 @@ export interface CompileTemplateInput {
   computed: ComputedField[]
   settings?: TemplateSetting[]
   imageSlots?: Record<string, { width: number; height: number }>
+  /** Chrome templates may use header and footer tags, links, and one nested menu list. */
+  surface?: TemplateSurface
 }
+
+const SAFE_REL = new Set(['noopener', 'noreferrer', 'nofollow', 'me'])
 
 export type CompiledTemplate = (data: TemplateData, hooks: TemplateHooks) => VNode
 
@@ -103,7 +108,10 @@ class Parser {
   private line = 1
   private column = 1
 
-  constructor(private readonly source: string) {}
+  constructor(
+    private readonly source: string,
+    private readonly surface: TemplateSurface = 'section',
+  ) {}
 
   parse(): AstNode[] {
     return this.parseContent({ endTag: null, section: null, inSvg: false })
@@ -200,7 +208,7 @@ class Parser {
     if (sigil === '#' || sigil === '^' || sigil === '/') {
       const kind = this.bump()
       this.skipSpace()
-      const name = this.readIdent(at)
+      const name = this.readSectionName(at)
       this.skipSpace()
       this.expect('}}', at)
       if (kind === '/') {
@@ -301,6 +309,18 @@ class Parser {
     return token
   }
 
+  /** Section names are one field. A chrome template may walk `menus.primary`. */
+  private readSectionName(at: { line: number; column: number }): string {
+    const first = this.readIdent(at)
+    if (this.surface !== 'chrome') return first
+    const parts = [first]
+    while (this.peek() === '.') {
+      this.bump()
+      parts.push(this.readIdent(at))
+    }
+    return parts.join('.')
+  }
+
   private isIdentStart(ch: string): boolean {
     return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_'
   }
@@ -324,7 +344,7 @@ class Parser {
     this.skipSpace()
     if (this.peek() !== '>') this.fail(at, 'This template is not valid.')
     this.bump()
-    const tag = canonicalTag(raw, inSvg)
+    const tag = canonicalTag(raw, inSvg, this.surface)
     if (!tag) this.fail(at, 'This tag is not allowed.')
     const childSvg = inSvg || tag === 'svg'
     const children = selfClose || VOID_TAGS.has(tag) ? [] : this.parseContent({ endTag: tag, section: null, inSvg: childSvg })
@@ -347,7 +367,7 @@ class Parser {
     this.skipSpace()
     if (this.peek() !== '>') this.fail(at, 'This template is not valid.')
     this.bump()
-    return canonicalTag(name, true) ?? canonicalTag(name, false) ?? name.toLowerCase()
+    return canonicalTag(name, true, this.surface) ?? canonicalTag(name, false, this.surface) ?? name.toLowerCase()
   }
 
   private parseAttrs(at: { line: number; column: number }): Attr[] {
@@ -587,7 +607,7 @@ function checkElementHelper(
   pathArg(expr.args[0], expected)
 }
 
-function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<string>, listDepth: number): void {
+function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<string>, listDepth: number, surface: TemplateSurface): void {
   for (const node of nodes) {
     if (node.kind === 'text') continue
     if (node.kind === 'mustache') {
@@ -596,29 +616,32 @@ function validate(nodes: AstNode[], scope: ScopeFields, kinds: Kinds, ids: Set<s
       continue
     }
     if (node.kind === 'section') {
-      const next = sectionFrame(node, scope, kinds, listDepth)
-      validate(node.children, next.scope, kinds, ids, next.depth)
+      const next = sectionFrame(node, scope, kinds, listDepth, surface)
+      validate(node.children, next.scope, kinds, ids, next.depth, surface)
       continue
     }
     for (const attr of node.attrs) {
-      const canonical = canonicalAttr(node.tag, attr.name)
+      const canonical = canonicalAttr(node.tag, attr.name, surface)
       if (!canonical) throw new TemplateRejected(attr.line, attr.column, 'This attribute is not allowed.')
       attr.name = canonical
       if (isClassBind(attr.value)) checkClassBind(attr, scope, kinds)
-      else if (typeof attr.value === 'string') checkLiteralAttr(node.tag, attr, ids, listDepth)
-      else checkAttrExpr(node.tag, attr, scope, kinds)
+      else if (typeof attr.value === 'string') checkLiteralAttr(node.tag, attr, ids, listDepth, surface)
+      else checkAttrExpr(node.tag, attr, scope, kinds, surface)
     }
-    validate(node.children, scope, kinds, ids, listDepth)
+    validate(node.children, scope, kinds, ids, listDepth, surface)
   }
 }
 
-function sectionFrame(node: Extract<AstNode, { kind: 'section' }>, scope: ScopeFields, kinds: Kinds, listDepth: number): { scope: ScopeFields; depth: number } {
+function sectionFrame(node: Extract<AstNode, { kind: 'section' }>, scope: ScopeFields, kinds: Kinds, listDepth: number, surface: TemplateSurface): { scope: ScopeFields; depth: number } {
   const kind = kindOf(node.name, scope, kinds)
-  if (!kind || !SECTION_KINDS.has(kind)) throw new TemplateRejected(node.line, node.column, 'This field is not on the block.')
-  if (kind === 'list' && !node.inverse && listDepth > 0) throw new TemplateRejected(node.line, node.column, 'A list cannot contain another list.')
+  const allowed = !!kind && (SECTION_KINDS.has(kind) || (surface === 'chrome' && kind === 'object'))
+  if (!allowed) throw new TemplateRejected(node.line, node.column, 'This field is not on the block.')
+  // A menu item may hold one list of children. A section template still cannot nest lists.
+  const maxList = surface === 'chrome' ? 1 : 0
+  if (kind === 'list' && !node.inverse && listDepth > maxList) throw new TemplateRejected(node.line, node.column, 'A list cannot contain another list.')
   const next: ScopeFields = { item: scope.item, listName: scope.listName }
   if (node.inverse || kind !== 'list') return { scope: next, depth: listDepth }
-  const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+  const field = findCompiled(node.name, scope, kinds)
   next.item = field?.children ?? []
   next.listName = node.name
   return { scope: next, depth: listDepth + 1 }
@@ -672,7 +695,23 @@ function checkClassBind(attr: Attr, scope: ScopeFields, kinds: Kinds): void {
   }
 }
 
-function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth: number): void {
+function checkChromeLiteral(attr: Attr, value: string): void {
+  if (attr.name === 'href' && !isSafeHref(value)) throw new TemplateRejected(attr.line, attr.column, 'This address is not allowed.')
+  if (attr.name === 'target' && value !== '_blank') throw new TemplateRejected(attr.line, attr.column, 'This target is not allowed.')
+  if (attr.name === 'type' && value !== 'button') throw new TemplateRejected(attr.line, attr.column, 'This button type is not allowed.')
+  if (attr.name === 'rel') {
+    const tokens = value.split(' ')
+    if (!tokens.length || tokens.some((token) => token === '' || !SAFE_REL.has(token))) {
+      throw new TemplateRejected(attr.line, attr.column, 'This rel is not allowed.')
+    }
+  }
+}
+
+function textAttr(name: string): boolean {
+  return name === 'href' || name.startsWith('aria-') || name.startsWith('data-')
+}
+
+function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth: number, surface: TemplateSurface = 'section'): void {
   const value = attr.value
   if (typeof value !== 'string') return
   const lower = value.toLowerCase()
@@ -682,6 +721,7 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
   if (attr.name === 'class' || attr.name === 'id') {
     if (!CLASS_ID.test(value)) throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   }
+  if (surface === 'chrome') checkChromeLiteral(attr, value)
   if (!lower.includes('url(')) {
     if ((tag === 'progress' && (attr.name === 'max' || attr.name === 'value')) && !NUMERIC_LITERAL.test(value)) {
       throw new TemplateRejected(attr.line, attr.column, 'This value must be a number.')
@@ -692,11 +732,28 @@ function checkLiteralAttr(tag: string, attr: Attr, ids: Set<string>, _listDepth:
   if (!match || !ids.has(match[1] ?? '')) throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
 }
 
-function checkAttrExpr(tag: string, attr: Attr, scope: ScopeFields, kinds: Kinds): void {
+function checkChromeExpr(attr: Attr, scope: ScopeFields, kinds: Kinds, surface: TemplateSurface): boolean {
+  if (surface !== 'chrome') return false
+  if (attr.name === 'target' || attr.name === 'rel' || attr.name === 'type') {
+    throw new TemplateRejected(attr.line, attr.column, 'This value must be written out.')
+  }
+  if (!textAttr(attr.name)) return false
+  if (typeof attr.value === 'string' || isClassBind(attr.value) || attr.value.kind !== 'path') {
+    throw new TemplateRejected(attr.line, attr.column, 'This value must be written out.')
+  }
+  const kind = kindOf(attr.value.path, scope, kinds)
+  const hrefOk = attr.name === 'href' && kind === 'string'
+  const textOk = attr.name !== 'href' && isTextKind(kind)
+  if (!hrefOk && !textOk) throw new TemplateRejected(attr.line, attr.column, 'This value cannot be shown as text.')
+  return true
+}
+
+function checkAttrExpr(tag: string, attr: Attr, scope: ScopeFields, kinds: Kinds, surface: TemplateSurface = 'section'): void {
   if (typeof attr.value === 'string') return
   if (isClassBind(attr.value)) throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   if (attr.name === 'class' || attr.name === 'id') throw new TemplateRejected(attr.line, attr.column, 'This class or id is not valid.')
   if (attr.name === 'clip-path') throw new TemplateRejected(attr.line, attr.column, 'Only a local reference is allowed here.')
+  if (checkChromeExpr(attr, scope, kinds, surface)) return
   if (!NUMERIC_ATTRS.has(attr.name)) throw new TemplateRejected(attr.line, attr.column, 'This value must be a number.')
   const where = attr.value.kind === 'helper' && NUMBER_HELPERS.has(attr.value.name) ? 'number' : 'number'
   checkExpr(attr.value, attr, scope, kinds, where)
@@ -790,53 +847,70 @@ function sectionActive(value: unknown): boolean {
   return record.type === 'doc' && Array.isArray(record.content) && record.content.length > 0
 }
 
-function renderNodes(nodes: AstNode[], scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots']): (string | VNode)[] {
+function objectPresent(value: unknown): boolean {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function renderNodes(nodes: AstNode[], scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots'], schema: ScopeFields, kinds: Kinds): (string | VNode)[] {
   const children: (string | VNode)[] = []
-  for (const node of nodes) pushChild(children, renderNode(node, scope, data, hooks, slots))
+  for (const node of nodes) pushChild(children, renderNode(node, scope, data, hooks, slots, schema, kinds))
   return children
 }
 
-function renderNode(node: AstNode, scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots']): Child {
+function renderSection(node: Extract<AstNode, { kind: 'section' }>, scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots'], schema: ScopeFields, kinds: Kinds): Child {
+  const value = lookup(node.name, scope, data)
+  const kind = kindOf(node.name, schema, kinds)
+  const active = kind === 'object' ? objectPresent(value) : sectionActive(value)
+  if (node.inverse) {
+    if (active) return null
+    return renderNodes(node.children, scope, data, hooks, slots, schema, kinds)
+  }
+  if (Array.isArray(value)) return renderList(node, value, data, hooks, slots, schema, kinds)
+  if (!active) return null
+  return renderNodes(node.children, scope, data, hooks, slots, schema, kinds)
+}
+
+function renderList(node: Extract<AstNode, { kind: 'section' }>, value: unknown[], data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots'], schema: ScopeFields, kinds: Kinds): Child {
+  const items = value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
+  if (!items.length) return null
+  const field = findCompiled(node.name, schema, kinds)
+  const nextSchema: ScopeFields = { item: field?.children ?? [], listName: node.name }
+  return items.flatMap((item) => renderNodes(node.children, { item, listName: node.name }, data, hooks, slots, nextSchema, kinds))
+}
+
+function writeAttr(props: Record<string, string | number>, attr: Attr, scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots']): void {
+  if (isClassBind(attr.value)) {
+    props[attr.name] = attr.value.pieces.map((piece) => {
+      if (piece.kind === 'text') return piece.text
+      const chosen = lookup(piece.path, scope, data)
+      return piece.prefix + (typeof chosen === 'string' ? chosen : '')
+    }).join(' ')
+    return
+  }
+  if (attr.name === 'href') {
+    const raw = typeof attr.value === 'string' ? attr.value : textOf(evalExpr(attr.value, scope, data, hooks, slots))
+    if (isSafeHref(raw)) props.href = raw
+    return
+  }
+  if (typeof attr.value === 'string') {
+    if (attr.name === 'id') props.id = pluginElementId(data.blockSlug, data.sectionId, attr.value)
+    else {
+      const match = LOCAL_URL.exec(attr.value)
+      props[attr.name] = match?.[1] ? `url(#${pluginElementId(data.blockSlug, data.sectionId, match[1])})` : attr.value
+    }
+    return
+  }
+  const value = evalExpr(attr.value, scope, data, hooks, slots)
+  props[attr.name] = typeof value === 'number' && Number.isFinite(value) ? value : textOf(value)
+}
+
+function renderNode(node: AstNode, scope: RenderScope, data: TemplateData, hooks: TemplateHooks, slots: CompileTemplateInput['imageSlots'], schema: ScopeFields, kinds: Kinds): Child {
   if (node.kind === 'text') return node.text
   if (node.kind === 'mustache') return evalExpr(node.expr, scope, data, hooks, slots)
-  if (node.kind === 'section') {
-    const value = lookup(node.name, scope, data)
-    const active = sectionActive(value)
-    if (node.inverse) {
-      if (active) return null
-      return renderNodes(node.children, scope, data, hooks, slots)
-    }
-    if (Array.isArray(value)) {
-      const items = value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
-      if (!items.length) return null
-      return items.flatMap((item) => renderNodes(node.children, { item, listName: node.name }, data, hooks, slots))
-    }
-    if (!active) return null
-    return renderNodes(node.children, scope, data, hooks, slots)
-  }
+  if (node.kind === 'section') return renderSection(node, scope, data, hooks, slots, schema, kinds)
   const props: Record<string, string | number> = {}
-  for (const attr of node.attrs) {
-    if (isClassBind(attr.value)) {
-      props[attr.name] = attr.value.pieces.map((piece) => {
-        if (piece.kind === 'text') return piece.text
-        const chosen = lookup(piece.path, scope, data)
-        return piece.prefix + (typeof chosen === 'string' ? chosen : '')
-      }).join(' ')
-      continue
-    }
-    if (typeof attr.value === 'string') {
-      if (attr.name === 'id') props.id = pluginElementId(data.blockSlug, data.sectionId, attr.value)
-      else {
-        const match = LOCAL_URL.exec(attr.value)
-        props[attr.name] = match?.[1] ? `url(#${pluginElementId(data.blockSlug, data.sectionId, match[1])})` : attr.value
-      }
-      continue
-    }
-    const value = evalExpr(attr.value, scope, data, hooks, slots)
-    if (typeof value === 'number' && Number.isFinite(value)) props[attr.name] = value
-    else props[attr.name] = textOf(value)
-  }
-  const children = renderNodes(node.children, scope, data, hooks, slots)
+  for (const attr of node.attrs) writeAttr(props, attr, scope, data, hooks, slots)
+  const children = renderNodes(node.children, scope, data, hooks, slots, schema, kinds)
   return children.length ? h(node.tag, props, children) : h(node.tag, props)
 }
 
@@ -890,18 +964,20 @@ export function templateRequiresCurrentSyntax(source: string, input: CompileTemp
 }
 
 export function compileTemplate(source: string, input: CompileTemplateInput): CompiledTemplate {
-  const parser = new Parser(source)
+  const surface = input.surface ?? 'section'
+  const parser = new Parser(source, surface)
   const nodes = parser.parse()
   const root = singleRoot(nodes)
   const kinds: Kinds = { fields: input.fields, computed: input.computed, settings: input.settings ?? [] }
   const ids = new Set<string>()
+  const rootScope: ScopeFields = { item: null, listName: null }
   // Ids are collected while attributes are checked, and url(#id) needs the set first.
   // A first walk records ids, a second walk checks urls. validate does both in one walk,
   // so a forward reference to an id declared later would fail. Collect ids first.
-  collectIds(nodes, ids, 0, { item: null, listName: null }, kinds)
-  validate(nodes, { item: null, listName: null }, kinds, ids, 0)
+  collectIds(nodes, ids, 0, rootScope, kinds)
+  validate(nodes, rootScope, kinds, ids, 0, surface)
   return (data, hooks) => {
-    const vnode = renderNode(root, { item: null, listName: null }, data, hooks, input.imageSlots)
+    const vnode = renderNode(root, { item: null, listName: null }, data, hooks, input.imageSlots, rootScope, kinds)
     if (!vnode || typeof vnode === 'string' || Array.isArray(vnode)) throw new TemplateRejected(1, 1, 'Use one root element.')
     return vnode
   }
@@ -923,7 +999,7 @@ function collectIds(nodes: AstNode[], ids: Set<string>, listDepth: number, scope
       const next: ScopeFields = { item: scope.item, listName: scope.listName }
       let nextDepth = listDepth
       if (!node.inverse && kind === 'list') {
-        const field = (scope.item ?? kinds.fields).find((item) => item.name === node.name)
+        const field = findCompiled(node.name, scope, kinds)
         next.item = field?.children ?? []
         next.listName = node.name
         nextDepth = listDepth + 1

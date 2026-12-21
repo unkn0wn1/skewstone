@@ -52,6 +52,21 @@ export const VOID_TAGS = new Set(['br', 'hr'])
 
 const GLOBAL_ATTRS = ['class', 'id', 'aria-hidden', 'aria-label', 'role']
 
+/** Semantic tags a header or footer template may add. Section templates stay on HTML_TAGS. */
+const CHROME_TAGS = new Set(['footer', 'nav', 'a', 'button', 'details', 'summary'])
+
+const CHROME_ARIA = ['aria-expanded', 'aria-controls', 'aria-current', 'aria-haspopup']
+
+const ANCHOR_ATTRS = ['href', 'target', 'rel', 'aria-current', 'aria-label', 'aria-expanded', 'class', 'id', 'role']
+
+const BUTTON_ATTRS = ['type', 'aria-expanded', 'aria-controls', 'aria-haspopup', 'aria-label', 'class', 'id', 'role']
+
+/** `data-` names a chrome template may set. The runtime wrapper owns the two reserved names. */
+const DATA_ATTR = /^data-[a-z][a-z0-9-]{0,31}$/
+const RESERVED_DATA = new Set(['data-sb-plugin', 'data-chrome-plugin'])
+
+export type TemplateSurface = 'section' | 'chrome'
+
 const SVG_ATTRS = [
   'viewBox',
   'width',
@@ -132,10 +147,11 @@ export function pluginElementId(blockSlug: string, sectionId: string, localId: s
   return `p${blockSlug}-${sectionId}-${localId}`
 }
 
-export function canonicalTag(raw: string, inSvg: boolean): string | null {
+export function canonicalTag(raw: string, inSvg: boolean, surface: TemplateSurface = 'section'): string | null {
   const lower = raw.toLowerCase()
   if (!inSvg) {
     if (HTML_TAGS.has(lower)) return lower
+    if (surface === 'chrome' && CHROME_TAGS.has(lower)) return lower
     if (lower === 'svg') return 'svg'
     return null
   }
@@ -145,9 +161,21 @@ export function canonicalTag(raw: string, inSvg: boolean): string | null {
   return null
 }
 
-export function canonicalAttr(tag: string, raw: string): string | null {
+export function canonicalAttr(tag: string, raw: string, surface: TemplateSurface = 'section'): string | null {
   const lower = raw.toLowerCase()
-  if (lower.startsWith('on') || REJECTED_ATTRS.has(lower)) return null
+  if (lower.startsWith('on') || lower === 'style') return null
+  if (surface === 'chrome') {
+    if (RESERVED_DATA.has(lower)) return null
+    if (DATA_ATTR.test(lower)) return lower
+    const own = tag === 'a' ? ANCHOR_ATTRS : tag === 'button' ? BUTTON_ATTRS : null
+    if (own) {
+      const found = own.find((item) => item.toLowerCase() === lower)
+      if (found) return found
+    }
+    const aria = CHROME_ARIA.find((item) => item.toLowerCase() === lower)
+    if (aria) return aria
+  }
+  if (REJECTED_ATTRS.has(lower)) return null
   const list = tag === 'progress' ? PROGRESS_ATTRS : SVG_TAGS.has(tag) ? SVG_ATTRS : GLOBAL_ATTRS
   return list.find((item) => item.toLowerCase() === lower) ?? null
 }

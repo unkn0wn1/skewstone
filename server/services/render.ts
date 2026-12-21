@@ -39,7 +39,7 @@ import { pluginTypeSlug } from '../../shared/plugins/html-allow'
 import { endpointPublish } from '../../shared/plugins/endpoint'
 import { cspOriginList, headLinkAllowed, headSettingName } from '../../shared/plugins/manifest'
 import type { TemplateHooks } from '../../shared/plugins/template'
-import { getPluginRuntime, pluginRuntimesFor, type PluginBlockRuntime } from './plugins/runtime'
+import { getPluginChromeRuntime, getPluginRuntime, pluginChromeRuntimesFor, pluginRuntimesFor, type PluginBlockRuntime, type PluginChromeRuntime } from './plugins/runtime'
 import {
   migrateSitePartDoc,
   type BannerDoc,
@@ -193,6 +193,11 @@ export interface SiteRenderContext {
   embedPolicy?: EmbedHostPolicy
   /** When set, plugin blocks are drawn from this map and the process registry is left alone. */
   pluginBlocks?: Record<string, PluginBlockRuntime>
+  /**
+   * Header and footer plugins for this site. Undefined in a demo sandbox (the renderer reads that sandbox's map).
+   * An empty object means this site has none: do not fall back to another site.
+   */
+  pluginChrome?: Record<string, PluginChromeRuntime>
   /** The site's CSS per section type (component_settings): the release's pin, or the saved CSS in a preview. */
   componentCss?: Record<string, string>
   /** Liquid Glass (ADR 0027): the site toggle and per-type settings. Missing or disabled: no hooks, byte-identical. */
@@ -1143,6 +1148,21 @@ function missingPluginNote(): VNode {
   return h('section', { class: 'section' }, [h('div', { class: 'wrap' }, [h('p', MISSING_PLUGIN_TEXT)])])
 }
 
+function pluginHooks(site: SiteRenderContext, bag: Collector): TemplateHooks {
+  return {
+    richtext: (value) => {
+      if (!value || typeof value !== 'object' || (value as { type?: unknown }).type !== 'doc' || !Array.isArray((value as { content?: unknown }).content)) return null
+      const nodes = renderRichText(value as RichTextDoc, bag)
+      return nodes.length ? nodes : null
+    },
+    image: (value, slot) => {
+      if (!value || typeof value !== 'object' || typeof (value as { media?: unknown }).media !== 'string') return null
+      return pictureVNode(value as ImageRef, site, bag, { slot, sizes: `(min-width: 1160px) ${slot.width}px, 100vw` })
+    },
+    link: (value, plain) => pluginLinkNode(value, bag, plain),
+  }
+}
+
 function pluginLinkNode(value: unknown, bag: Collector, plain = false): VNode | null {
   if (!value || typeof value !== 'object') return null
   const label = (value as { label?: unknown }).label
@@ -1169,18 +1189,6 @@ function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Col
   for (const origin of runtime.csp.connect) bag.connectSrcs.add(origin)
   for (const origin of runtime.csp.script ?? []) bag.scriptSrcs.add(origin)
   const props = block.props as Record<string, unknown>
-  const hooks: TemplateHooks = {
-    richtext: (value) => {
-      if (!value || typeof value !== 'object' || (value as { type?: unknown }).type !== 'doc' || !Array.isArray((value as { content?: unknown }).content)) return null
-      const nodes = renderRichText(value as RichTextDoc, bag)
-      return nodes.length ? nodes : null
-    },
-    image: (value, slot) => {
-      if (!value || typeof value !== 'object' || typeof (value as { media?: unknown }).media !== 'string') return null
-      return pictureVNode(value as ImageRef, site, bag, { slot, sizes: `(min-width: 1160px) ${slot.width}px, 100vw` })
-    },
-    link: (value, plain) => pluginLinkNode(value, bag, plain),
-  }
   const vnode = runtime.render(
     {
       props,
@@ -1189,7 +1197,7 @@ function renderPluginBlock(block: StoredBlock, site: SiteRenderContext, bag: Col
       sectionId: block.id,
       blockSlug: pluginTypeSlug(block.type),
     },
-    hooks,
+    pluginHooks(site, bag),
   )
   let drawn = vnode
   if (runtime.css || runtime.siteCss || authoredCss(site.componentCss?.[block.type])) {
@@ -2567,6 +2575,218 @@ function organizationJsonLd(site: SiteRenderContext, bag: Collector): string {
   return `<script type="application/ld+json">${json}</script>`
 }
 
+/** A chrome plugin only when it is loaded for this site and it fills the slot the part asked for. */
+function pluginChromeRuntime(site: SiteRenderContext, pluginId: string | null | undefined, slot: 'header' | 'footer'): PluginChromeRuntime | undefined {
+  if (!pluginId) return undefined
+  const runtime = site.pluginChrome ? site.pluginChrome[pluginId] : getPluginChromeRuntime(pluginId)
+  if (!runtime || runtime.slot !== slot) return undefined
+  return runtime
+}
+
+function activeChrome(site: SiteRenderContext): PluginChromeRuntime[] {
+  const header = pluginChromeRuntime(site, site.header?.doc.pluginId, 'header')
+  const footer = pluginChromeRuntime(site, site.footer?.doc.pluginId, 'footer')
+  const out: PluginChromeRuntime[] = []
+  if (header) out.push(header)
+  if (footer && footer.pluginId !== header?.pluginId) out.push(footer)
+  return out
+}
+
+function addChromeOrigins(runtime: PluginChromeRuntime, site: SiteRenderContext, bag: Collector): void {
+  for (const origin of runtime.csp.img) bag.imgSrcs.add(origin)
+  for (const origin of runtime.csp.font) bag.fontSrcs.add(origin)
+  for (const origin of runtime.csp.frame) bag.frameSrcs.add(origin)
+  for (const origin of runtime.csp.connect) bag.connectSrcs.add(origin)
+  if (!site.preview) for (const origin of runtime.csp.script) bag.scriptSrcs.add(origin)
+}
+
+function logoImage(site: SiteRenderContext, id: string | null | undefined): ImageRef | null {
+  if (!id) return null
+  const entry = site.media[id]
+  if (!entry || entry.kind === 'video' || entry.kind === 'document' || entry.kind === 'font') return null
+  const alt = entry.alt?.trim() || site.name
+  return alt ? { media: id, alt } : { media: id }
+}
+
+interface ChromeMenuChild {
+  id: string
+  label: string
+  href: string
+  active: boolean
+  featured: boolean
+  image: ImageRef | null
+}
+
+interface ChromeMenuItem {
+  id: string
+  label: string
+  href: string
+  hasHref: boolean
+  highlight: boolean
+  active: boolean
+  hasChildren: boolean
+  children: ChromeMenuChild[]
+}
+
+function chromeMenuItems(menu: { id: string; doc: MenuDoc } | undefined, site: SiteRenderContext, bag: Collector): ChromeMenuItem[] {
+  if (!menu) return []
+  bag.siteParts.add(menu.id)
+  return menu.doc.items.map((item) => {
+    const href = item.target ? resolveLink(item.target, item.label, site, bag).href : ''
+    const children = (item.children ?? []).map((child) => {
+      const childHref = resolveLink(child.target, child.label, site, bag).href
+      return {
+        id: child.id,
+        label: child.label,
+        href: childHref,
+        active: childHref === bag.pagePath,
+        featured: child.featured === true,
+        image: child.image ?? null,
+      }
+    })
+    return {
+      id: item.id,
+      label: item.label,
+      href,
+      hasHref: href.length > 0,
+      highlight: item.highlight === true,
+      active: href === bag.pagePath || children.some((child) => child.active),
+      hasChildren: children.length > 0,
+      children,
+    }
+  })
+}
+
+function siteTagline(site: SiteRenderContext): string {
+  const tagline = site.footer?.doc.tagline
+  if (!tagline) return ''
+  return tagline.accent ? `${tagline.lead} ${tagline.accent}` : tagline.lead
+}
+
+function chromeSite(site: SiteRenderContext): Record<string, unknown> {
+  const logo = logoImage(site, site.brand?.logoMediaId)
+  const darkLogo = logoImage(site, site.brand?.logoDarkMediaId)
+  return {
+    name: site.name,
+    tagline: siteTagline(site),
+    homeUrl: '/',
+    origin: site.origin ?? '',
+    logo,
+    darkLogo,
+    hasLogo: !!(logo || darkLogo),
+  }
+}
+
+function chromePage(doc: PageDoc, bag: Collector): Record<string, unknown> {
+  return { path: bag.pagePath, title: doc.seo.title?.trim() || doc.title, isHome: bag.pagePath === '/' }
+}
+
+function chromeMenus(site: SiteRenderContext, bag: Collector, header: HeaderDoc | undefined, footer: FooterDoc | undefined) {
+  const menu = (key: string | null | undefined) => (key ? chromeMenuItems(site.menus[key], site, bag) : [])
+  return {
+    primary: chromeMenuItems(site.menus[header?.menuKey ?? 'main'], site, bag),
+    utility: menu(header?.utilityMenuKey),
+    links: menu(footer?.linksMenuKey),
+    legal: menu(footer?.legalMenuKey),
+    extra: (footer?.extraMenus ?? []).map((entry) => ({
+      key: entry.key,
+      title: entry.title ?? '',
+      items: chromeMenuItems(site.menus[entry.key], site, bag),
+    })),
+  }
+}
+
+function chromeAction(link: { label: string; href: string } | null, icon: string | undefined) {
+  if (!link) return null
+  return { label: link.label, href: link.href, icon: icon ?? '' }
+}
+
+function chromeHeaderFields(site: SiteRenderContext, bag: Collector, header: HeaderDoc | undefined, overHero: boolean) {
+  const cta = header?.cta ? resolveLink(header.cta.target, header.cta.label, site, bag) : null
+  const utility = header?.utility ? resolveLink(header.utility.target, header.utility.label, site, bag) : null
+  return {
+    style: header?.style ?? 'simple',
+    appearance: header?.appearance ?? 'light',
+    overHero,
+    search: headerSearchOn(site) !== null,
+    menuKey: header?.menuKey ?? 'main',
+    utilityMenuKey: header?.utilityMenuKey ?? '',
+    cta: chromeAction(cta, header?.cta?.icon),
+    utility: chromeAction(utility, header?.utility?.icon),
+  }
+}
+
+function blank(value: string | null | undefined): string {
+  return value ?? ''
+}
+
+function chromeContact(footer: FooterDoc | undefined) {
+  return {
+    email: blank(footer?.contact?.email),
+    phone: blank(footer?.contact?.phone),
+    address: blank(footer?.contact?.address),
+  }
+}
+
+function chromeSocial(footer: FooterDoc | undefined) {
+  return (footer?.social ?? []).map((item) => ({
+    network: item.network,
+    url: item.url,
+    label: SOCIAL_LABELS[item.network] ?? item.network,
+  }))
+}
+
+function chromeFooterFields(footer: FooterDoc | undefined) {
+  return {
+    appearance: footer?.appearance ?? 'light',
+    layout: footer?.layout ?? 'simple',
+    charityNumber: blank(footer?.charityNumber),
+    contactTitle: blank(footer?.contactTitle),
+    linksTitle: blank(footer?.linksTitle),
+    legalText: blank(footer?.legalText),
+    tagline: footer?.tagline ?? null,
+    contact: chromeContact(footer),
+    social: chromeSocial(footer),
+    text: footer?.text ?? null,
+  }
+}
+
+/** Values a chrome template may read. Paths match chromeContextFields. */
+function buildChromeContext(doc: PageDoc, site: SiteRenderContext, bag: Collector, runtime: PluginChromeRuntime): Record<string, unknown> {
+  const header = site.header?.doc
+  const footer = site.footer?.doc
+  const context: Record<string, unknown> = {
+    site: chromeSite(site),
+    page: chromePage(doc, bag),
+    menus: chromeMenus(site, bag, header, footer),
+    settings: runtime.settings,
+  }
+  if (runtime.slot === 'header') context.header = chromeHeaderFields(site, bag, header, !!header?.overHero || runtime.overHero)
+  else context.footer = chromeFooterFields(footer)
+  return context
+}
+
+function stampChrome(vnode: VNode, pluginId: string): VNode {
+  if (typeof vnode.type === 'string') return cloneVNode(vnode, { 'data-chrome-plugin': pluginId })
+  return h('div', { 'data-chrome-plugin': pluginId }, [vnode])
+}
+
+function renderChromePart(runtime: PluginChromeRuntime, doc: PageDoc, site: SiteRenderContext, bag: Collector): VNode {
+  addChromeOrigins(runtime, site, bag)
+  const drawn = runtime.render(
+    {
+      props: buildChromeContext(doc, site, bag, runtime),
+      computed: {},
+      settings: runtime.settings,
+      sectionId: `chrome-${runtime.slot}`,
+      blockSlug: `sbc-${runtime.pluginId}`,
+    },
+    pluginHooks(site, bag),
+  )
+  const part = runtime.slot === 'header' ? 'SiteHeader' : 'SiteFooter'
+  return withPartGlass(part, site, bag, stampChrome(drawn, runtime.pluginId)) ?? stampChrome(drawn, runtime.pluginId)
+}
+
 function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNode {
   const banner = site.banner
   if (banner) {
@@ -2578,12 +2798,14 @@ function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNo
   const footer = site.footer
   if (footer) bag.siteParts.add(footer.id)
 
+  const activeHeaderChrome = pluginChromeRuntime(site, header?.doc.pluginId, 'header')
+  const activeFooterChrome = pluginChromeRuntime(site, footer?.doc.pluginId, 'footer')
   const bannerLink = showBanner && banner.doc.link ? resolveLink(banner.doc.link.target, banner.doc.link.label, site, bag) : null
   const headerCta = header?.doc.cta ? resolveLink(header.doc.cta.target, header.doc.cta.label, site, bag) : null
-  const overHero = !!header?.doc.overHero
+  const overHero = !!header?.doc.overHero || !!activeHeaderChrome?.overHero
   if (overHero) bag.needsHeaderJs = true
   const seeThrough = leadingOverHero(doc, overHero)
-  const reserveForFirst = seeThrough && doc.blocks[0] && !heroCarouselActive(doc.blocks[0]) ? reserveBar(site, bag) : null
+  const reserveForFirst = !activeHeaderChrome && seeThrough && doc.blocks[0] && !heroCarouselActive(doc.blocks[0]) ? reserveBar(site, bag) : null
   let firstHero = true
   const menuKey = site.header?.doc.menuKey ?? 'main'
   // Two copies, one hidden by UTILITY_CSS: the drawer below 1024, the bar from 1024 up.
@@ -2591,18 +2813,20 @@ function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNo
   const mobileNav = renderMobileNav(site, bag)
   const searchAction = headerSearchOn(site)
 
-  const headerNode = withPartGlass('SiteHeader', site, bag, h('header', { class: headerClass(menuStyleOf(site), site.header?.doc.appearance, overHero, seeThrough) }, [
-    h('div', { class: 'site-header-inner' }, [
-      h('a', { class: 'site-title', href: '/' }, logoOrName(site, bag, { dark: site.header?.doc.appearance === 'dark' })),
-      renderNav(site, bag),
-      ...(searchAction ? [searchFormNode(searchAction, 'bar')] : []),
-      ...(barUtility ? [barUtility] : []),
-      headerCta
-        ? h('a', { class: 'cta-btn', href: headerCta.href }, header?.doc.cta?.icon === 'heart' ? [heartIcon(), h('span', headerCta.label)] : headerCta.label)
-        : null,
-      ...(mobileNav ? [mobileNav] : []),
-    ]),
-  ]))
+  const headerNode = activeHeaderChrome
+    ? renderChromePart(activeHeaderChrome, doc, site, bag)
+    : withPartGlass('SiteHeader', site, bag, h('header', { class: headerClass(menuStyleOf(site), site.header?.doc.appearance, overHero, seeThrough) }, [
+        h('div', { class: 'site-header-inner' }, [
+          h('a', { class: 'site-title', href: '/' }, logoOrName(site, bag, { dark: site.header?.doc.appearance === 'dark' })),
+          renderNav(site, bag),
+          ...(searchAction ? [searchFormNode(searchAction, 'bar')] : []),
+          ...(barUtility ? [barUtility] : []),
+          headerCta
+            ? h('a', { class: 'cta-btn', href: headerCta.href }, header?.doc.cta?.icon === 'heart' ? [heartIcon(), h('span', headerCta.label)] : headerCta.label)
+            : null,
+          ...(mobileNav ? [mobileNav] : []),
+        ]),
+      ]))
   const mainNode = h(
     'main',
     { id: 'main' },
@@ -2627,7 +2851,7 @@ function renderShell(doc: PageDoc, site: SiteRenderContext, bag: Collector): VNo
         ])
       : null,
     ...(Array.isArray(framed) ? framed : [framed]),
-    withPartGlass('SiteFooter', site, bag, renderFooter(site, bag, footer)),
+    activeFooterChrome ? renderChromePart(activeFooterChrome, doc, site, bag) : withPartGlass('SiteFooter', site, bag, renderFooter(site, bag, footer)),
   ])
 }
 
@@ -2943,11 +3167,16 @@ export const CONSENT_CSS =
   '.sk-consent button:focus-visible,.sk-consent-link:focus-visible{outline:3px solid #2563eb;outline-offset:2px}' +
   '.sk-consent-footer{margin:.5rem 0 0;text-align:center}.sk-consent-link{font:inherit;font-size:.875rem;background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer}'
 
+function headerWantsOverHero(site: SiteRenderContext): boolean {
+  const plugin = pluginChromeRuntime(site, site.header?.doc.pluginId, 'header')
+  return !!site.header?.doc.overHero || !!plugin?.overHero
+}
+
 /** CSS for optional shell parts. Empty when every option is left at its default, so the style tag stays byte-identical. */
 export function shellOptionCss(site: SiteRenderContext): string {
   let extra = ''
   const columns = site.footer?.doc.layout === 'columns'
-  const overHero = !!site.header?.doc.overHero
+  const overHero = headerWantsOverHero(site)
   if (site.header?.doc.cta?.icon === 'heart') extra += HEART_CSS
   if (site.header?.doc.utility) extra += UTILITY_CSS
   if (headerSearchOn(site)) extra += SEARCH_CHROME_CSS
@@ -2973,6 +3202,13 @@ function menuHasTiles(site: SiteRenderContext): boolean {
 }
 
 
+function emitScopedChromeCss(runtime: PluginChromeRuntime): string {
+  let css = ''
+  if (runtime.css) css += sanitizeCss(runtime.css, { scope: 'chrome', chromePluginId: runtime.pluginId, mode: 'emit' })
+  if (runtime.siteCss) css += sanitizeCss(runtime.siteCss, { scope: 'chrome', chromePluginId: runtime.pluginId, mode: 'emit' })
+  return css
+}
+
 function emitPluginCss(doc: PageDoc, site: SiteRenderContext): string {
   let css = ''
   const seen = new Set<string>()
@@ -2984,6 +3220,7 @@ function emitPluginCss(doc: PageDoc, site: SiteRenderContext): string {
     if (runtime.css) css += sanitizeCss(runtime.css, { scope: 'plugin', pluginType: block.type, mode: 'emit' })
     if (runtime.siteCss) css += sanitizeCss(runtime.siteCss, { scope: 'plugin', pluginType: block.type, mode: 'emit' })
   }
+  for (const runtime of activeChrome(site)) css += emitScopedChromeCss(runtime)
   if (Buffer.byteLength(css, 'utf8') > PLUGIN_CSS_PAGE_MAX_BYTES) throw new CssRejected(1, 1, "This page's plugin CSS is over the limit.")
   return css
 }
@@ -3005,7 +3242,32 @@ function pluginScriptTags(doc: PageDoc, site: SiteRenderContext): string {
     seen.add(runtime.pluginId)
     for (const src of runtime.scripts ?? []) tags.push(`<script src="${escapeHtml(src)}" defer></script>`)
   }
+  if (!site.preview) {
+    for (const runtime of activeChrome(site)) {
+      if (seen.has(runtime.pluginId)) continue
+      seen.add(runtime.pluginId)
+      for (const src of runtime.scripts) tags.push(`<script src="${escapeHtml(src)}" defer></script>`)
+    }
+  }
   return tags.length ? '\n  ' + tags.join('\n  ') : ''
+}
+
+function emitHeadTags(tags: PluginBlockRuntime['head'] | PluginChromeRuntime['head'], settings: Record<string, unknown>, csp: PluginChromeRuntime['csp'], site: SiteRenderContext): string {
+  let html = ''
+  for (const tag of tags) {
+    if (tag.tag === 'meta') {
+      const content = escapeHtml(headText(tag.content, settings))
+      if (tag.name) html += `<meta name="${escapeHtml(tag.name)}" content="${content}">\n  `
+      else if (tag.property) html += `<meta property="${escapeHtml(tag.property)}" content="${content}">\n  `
+    } else {
+      const href = headText(tag.href, settings)
+      // Preconnect and alternate are not covered by the page policy, so an address outside this plugin's declared origins is left out.
+      if (!headLinkAllowed(href, cspOriginList(csp), site.origin)) continue
+      const rel = tag.rel === 'preconnect' ? 'preconnect' : 'alternate'
+      html += `<link rel="${rel}" href="${escapeHtml(href)}">\n  `
+    }
+  }
+  return html
 }
 
 function emitPluginHead(doc: PageDoc, site: SiteRenderContext): string {
@@ -3015,19 +3277,12 @@ function emitPluginHead(doc: PageDoc, site: SiteRenderContext): string {
     const runtime = pluginBlockRuntime(site, block.type)
     if (!runtime || seen.has(runtime.pluginId)) continue
     seen.add(runtime.pluginId)
-    for (const tag of runtime.head) {
-      if (tag.tag === 'meta') {
-        const content = escapeHtml(headText(tag.content, runtime.settings))
-        if (tag.name) html += `<meta name="${escapeHtml(tag.name)}" content="${content}">\n  `
-        else if (tag.property) html += `<meta property="${escapeHtml(tag.property)}" content="${content}">\n  `
-      } else {
-        const href = headText(tag.href, runtime.settings)
-        // Preconnect and alternate are not covered by the page policy, so an address outside this plugin's declared origins is left out.
-        if (!headLinkAllowed(href, cspOriginList(runtime.csp), site.origin)) continue
-        const rel = tag.rel === 'preconnect' ? 'preconnect' : 'alternate'
-        html += `<link rel="${rel}" href="${escapeHtml(href)}">\n  `
-      }
-    }
+    html += emitHeadTags(runtime.head, runtime.settings, { img: runtime.csp.img, frame: runtime.csp.frame, script: runtime.csp.script ?? [], connect: runtime.csp.connect, font: runtime.csp.font }, site)
+  }
+  for (const runtime of activeChrome(site)) {
+    if (seen.has(runtime.pluginId)) continue
+    seen.add(runtime.pluginId)
+    html += emitHeadTags(runtime.head, runtime.settings, runtime.csp, site)
   }
   return html
 }
@@ -3324,6 +3579,7 @@ export function loadSiteRenderContext(ctx: ServiceCtx, manifest: ReleaseManifest
     embeds: embedCatalog,
     embedPolicy: readEmbedChoices(settings.choices),
     pluginBlocks: pluginRuntimesFor(ctx.siteId),
+    pluginChrome: pluginChromeRuntimesFor(ctx.siteId),
     componentCss: manifest.componentCss ?? {},
     glass: glassRenderConfig(settings.glass?.enabled === true, manifest.componentGlass ?? {}),
     ...(settings.search.enabled ? { search: { enabled: true as const, targetPath: searchTargetOf(ctx, manifest) } } : {}),

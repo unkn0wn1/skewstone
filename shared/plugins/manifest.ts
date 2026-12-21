@@ -13,7 +13,7 @@ import { templateRequiresCurrentSyntax, type TemplateSetting } from './template'
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/
 const BLOCK_TYPE_RE = /^[A-Z][A-Za-z0-9]{0,23}$/
 const CATEGORIES = ['Headers', 'Text', 'Media', 'Calls to action', 'Embeds', 'Lists'] as const
-const PERMISSIONS = ['blocks', 'head', 'settings'] as const
+const PERMISSIONS = ['blocks', 'chrome', 'head', 'settings'] as const
 const CSP_DIRS = ['img', 'frame', 'script', 'connect', 'font'] as const
 const COMPUTED_NAME = /^[a-z][a-zA-Z0-9]{0,31}$/
 const SETTINGS_REF = /^\{\{settings\.([a-z][a-zA-Z0-9]{0,31})\}\}$/
@@ -31,7 +31,18 @@ export const HEADING_MIN_CORE = '0.1.1'
  */
 export const TEMPLATE_SYNTAX_MIN_CORE = '0.3.1'
 const TEMPLATE_SYNTAX_PREVIOUS = '0.3.0'
+/** Header and footer plugins. A range must leave 0.3.1 out, the same cliff as a backend contract. */
+export const CHROME_MIN_CORE = '0.4.0'
+const CHROME_PREVIOUS_CORE = '0.3.1'
 export type PluginPermission = (typeof PERMISSIONS)[number]
+export type PluginSlot = 'section' | 'header' | 'footer'
+
+export interface PluginChrome {
+  template: string
+  css?: string
+  /** Draw the header over a leading hero. Only a header plugin may set this. */
+  overHero?: boolean
+}
 export type ComputedOp = 'percent' | 'svg-scale' | 'money' | 'add' | 'subtract' | 'min' | 'match-fill'
 
 export interface ComputedField {
@@ -89,8 +100,10 @@ export interface PluginManifest {
   scripts: string[]
   blocks: PluginBlock[]
   head: PluginHead[]
-  /** Where the block is drawn. Only a page section. Omitted means section. */
-  slot: 'section'
+  /** Where the plugin is drawn. Omitted means a page section. */
+  slot: PluginSlot
+  /** Header or footer markup. Mutually exclusive with blocks. */
+  chrome?: PluginChrome
   settings?: Record<string, unknown>
   /** Backends the block calls. The address is an endpoint setting, not part of this contract. */
   endpoints?: PluginEndpoint[]
@@ -102,7 +115,7 @@ export interface ParsedManifest {
   origins: PluginOrigin[]
 }
 
-const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'endpoints', 'migrations', 'slot']
+const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'endpoints', 'migrations', 'slot', 'chrome']
 const SCRIPT_SEGMENT = /^[A-Za-z0-9._~-]+$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -195,11 +208,51 @@ function fileReady(files: ReadonlyMap<string, Buffer> | null, path: string, issu
 }
 
 /** Same-origin script files. Absent means none. A path must stay inside a quoted src attribute. */
-/** A plugin fills a page section. Anything else, including a header, is refused. */
-function readSlot(raw: unknown, issues: FieldIssue[]): 'section' {
+/** Omitted means a page section. An unknown slot is refused without repeating the value. */
+function readSlot(raw: unknown, issues: FieldIssue[]): PluginSlot {
   if (raw === undefined || raw === 'section') return 'section'
-  issues.push({ path: 'slot', message: 'A plugin fills a section.' })
+  if (raw === 'header' || raw === 'footer') return raw
+  issues.push({ path: 'slot', message: 'Use section, header or footer.' })
   return 'section'
+}
+
+const CHROME_KEYS = ['template', 'css', 'overHero']
+
+function readChrome(raw: unknown, slot: PluginSlot, files: ReadonlyMap<string, Buffer> | null, issues: FieldIssue[]): PluginChrome | undefined {
+  if (slot === 'section') {
+    if (raw !== undefined) issues.push({ path: 'chrome', message: 'A section plugin cannot include chrome.' })
+    return undefined
+  }
+  if (!isRecord(raw)) {
+    issues.push({ path: 'chrome', message: 'Add a chrome block with a template.' })
+    return undefined
+  }
+  const before = issues.length
+  for (const key of Object.keys(raw)) {
+    if (!CHROME_KEYS.includes(key)) issues.push({ path: `chrome.${key}`, message: 'This field is not allowed.' })
+  }
+  const template = relativeFile(raw.template, '.html')
+  if (!template) issues.push({ path: 'chrome.template', message: 'Point this at an html file inside the package.' })
+  else fileReady(files, template, 'chrome.template', 'This template is empty.', issues)
+  let css: string | undefined
+  if (raw.css !== undefined) {
+    const cssPath = relativeFile(raw.css, '.css')
+    if (!cssPath) issues.push({ path: 'chrome.css', message: 'Point this at a css file inside the package.' })
+    else {
+      fileReady(files, cssPath, 'chrome.css', 'This CSS file is empty.', issues)
+      css = cssPath
+    }
+  }
+  if (raw.overHero !== undefined) {
+    if (slot === 'footer') issues.push({ path: 'chrome.overHero', message: 'overHero is only for a header.' })
+    else if (typeof raw.overHero !== 'boolean') issues.push({ path: 'chrome.overHero', message: 'Say yes or no.' })
+  }
+  if (!template || issues.length > before) return undefined
+  return {
+    template,
+    ...(css ? { css } : {}),
+    ...(raw.overHero === true ? { overHero: true } : {}),
+  }
 }
 
 function readScripts(raw: unknown, files: ReadonlyMap<string, Buffer> | null, issues: FieldIssue[]): string[] {
@@ -616,13 +669,17 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (declaresEndpoint(raw) && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, ENDPOINT_PREVIOUS_CORE)) {
     issues.push({ path: 'sitebuilder', message: `A backend contract needs sitebuilder ${ENDPOINT_MIN_CORE}. Use a range like "${coreRangeFor(ENDPOINT_MIN_CORE)}".` })
   }
+  const chromeSlot = slot === 'header' || slot === 'footer'
+  if (chromeSlot && typeof raw.sitebuilder === 'string' && satisfiesCore(raw.sitebuilder, CHROME_PREVIOUS_CORE)) {
+    issues.push({ path: 'sitebuilder', message: `A header or footer plugin needs sitebuilder ${CHROME_MIN_CORE}. Use a range like "${coreRangeFor(CHROME_MIN_CORE)}".` })
+  }
   let permissions: PluginPermission[] = []
   if (!Array.isArray(raw.permissions) || raw.permissions.length < 1 || raw.permissions.length > 3) issues.push({ path: 'permissions', message: 'List the permissions this plugin needs.' })
   else {
     const seen = new Set<string>()
     for (const permission of raw.permissions) {
       if (typeof permission !== 'string' || !PERMISSIONS.includes(permission as PluginPermission) || seen.has(permission)) {
-        issues.push({ path: 'permissions', message: 'Permissions can only be blocks, head and settings.' })
+        issues.push({ path: 'permissions', message: 'Permissions can only be blocks, chrome, head and settings.' })
         permissions = []
         break
       }
@@ -642,10 +699,15 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   if (settingsCompiled) issues.push(...settingsCompiled.issues)
   const stringSettings = stringSettingNames(isRecord(raw.settings) ? raw.settings : undefined)
   const cspOrigins = new Set<string>(csp ? [...csp.img, ...csp.frame, ...csp.script, ...csp.connect, ...csp.font] : [])
-  if (!Array.isArray(raw.blocks) || raw.blocks.length < 1 || raw.blocks.length > PLUGIN_MAX_BLOCKS) issues.push({ path: 'blocks', message: `A plugin needs between 1 and ${PLUGIN_MAX_BLOCKS} blocks.` })
+  const chrome = readChrome(chromeSlot || raw.chrome !== undefined ? raw.chrome : undefined, slot, files, issues)
+  if (chromeSlot) {
+    if (raw.blocks !== undefined) issues.push({ path: 'blocks', message: 'A header or footer plugin cannot include blocks.' })
+  } else if (!Array.isArray(raw.blocks) || raw.blocks.length < 1 || raw.blocks.length > PLUGIN_MAX_BLOCKS) {
+    issues.push({ path: 'blocks', message: `A plugin needs between 1 and ${PLUGIN_MAX_BLOCKS} blocks.` })
+  }
   const blocks: PluginBlock[] = []
   const seenTypes = new Set<string>()
-  if (Array.isArray(raw.blocks)) {
+  if (!chromeSlot && Array.isArray(raw.blocks)) {
     raw.blocks.forEach((block, index) => {
       const parsed = readBlock(block, index, typeof raw.id === 'string' ? raw.id : '', files, stringSettings, issues)
       if (!parsed) return
@@ -687,7 +749,13 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   for (const block of blocks) {
     if (block.v > 1) issues.push(...migrationStepIssues(block.v, migrations?.[block.type], `migrations.${block.type}`))
   }
-  if (blocks.length && !permissions.includes('blocks')) issues.push({ path: 'permissions', message: 'Add the blocks permission.' })
+  if (slot === 'section') {
+    if (!permissions.includes('blocks')) issues.push({ path: 'permissions', message: 'Add the blocks permission.' })
+    if (permissions.includes('chrome')) issues.push({ path: 'permissions', message: 'A section plugin cannot use the chrome permission.' })
+  } else if (chromeSlot) {
+    if (!permissions.includes('chrome')) issues.push({ path: 'permissions', message: 'Add the chrome permission.' })
+    if (permissions.includes('blocks')) issues.push({ path: 'permissions', message: 'A header or footer plugin cannot use the blocks permission.' })
+  }
   if (head.length && !permissions.includes('head')) issues.push({ path: 'permissions', message: 'Add the head permission to use head tags.' })
   if (raw.settings !== undefined && !permissions.includes('settings')) issues.push({ path: 'permissions', message: 'Add the settings permission to use settings.' })
   const endpoints = readEndpointContract(raw, permissions, issues)
@@ -703,9 +771,10 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
     permissions,
     csp,
     scripts,
-    blocks,
+    blocks: chromeSlot ? [] : blocks,
     head,
     slot,
+    ...(chrome ? { chrome } : {}),
     ...(isRecord(raw.settings) ? { settings: raw.settings } : {}),
     ...(endpoints.length ? { endpoints } : {}),
     ...(migrations ? { migrations } : {}),
