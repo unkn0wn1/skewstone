@@ -28,6 +28,7 @@
     "agent-docs": "tsx scripts/agent-docs.ts",
     "plugin-keygen": "tsx scripts/plugin-keygen.ts",
     "plugin-pack": "tsx scripts/plugin-pack.ts",
+    "compare-widths": "tsx scripts/compare-widths.ts",
     "plugin-sign": "tsx scripts/plugin-sign.ts",
     "plugin-repo-build": "tsx scripts/plugin-repo-build.ts",
     "soul-default": "tsx scripts/soul-default.ts",

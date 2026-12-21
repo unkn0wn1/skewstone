@@ -1,0 +1,1 @@
+- **Compare a rebuild at fixed widths.** `npm run compare-widths` photographs a reference page and a Skewstone page side by side at a handful of screen widths, writes labelled PNGs, and reports visible horizontal overflow.

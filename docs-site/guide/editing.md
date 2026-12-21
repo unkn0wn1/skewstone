@@ -32,4 +32,14 @@ An admin can turn on visitor search in **Settings, SEO and redirects** (**Let vi
 
 Donation forms, videos, maps and sign-up forms are embeds from a provider you already use, such as Virtuous, Vimeo or Mailchimp. A generic iframe can frame any https page whose host an admin has allowed under Settings, Security. To take a gift with your own Stripe account, add a Stripe donation section: it is only links to Payment Links you create. See [Take donations with Stripe Payment Links](/guide/stripe-donations). Skewstone does not take the payment itself.
 
+## Compare a rebuild with the old site
+
+When you are moving an existing site into Skewstone, check a handful of widths rather than chasing pixel match at every size. From a checkout of this repository:
+
+```bash
+npm run compare-widths -- https://old.example.org/ https://new.example.org/
+```
+
+That writes one side-by-side PNG per width (360, 390, 768, 1024, 1366 and 1920 by default) under `./compare/<timestamp>/`, with the old page on the left. Pass one URL to photograph a single page. `--widths`, `--height` (0 keeps the full page) and `--out` change the defaults. If a cookie banner covers the old site, hide it with `--dismiss "#CybotCookiebotDialog"` or another selector. The command also prints whether either page scrolls sideways, and names a few visible elements that stick out.
+
 Next: [Review and publish](/guide/review-and-publish).
