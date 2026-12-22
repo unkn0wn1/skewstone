@@ -57,7 +57,7 @@ import {
 const GENERATED_ID = /\b(?:med|emb)_[0-9A-Z]{26}\b|\bb_[a-z0-9]{4,16}\b/g
 const STYLE_TAG = /<style\b([^>]*)>([\s\S]*?)<\/style>/gi
 const HASHED_CSS = /([\w-]+)\.[a-f0-9]{8,}\.css/g
-const BODY_FONT = 'font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;'
+const BODY_FONT = 'font-family:var(--font-body);'
 
 /** Emission order. The placeholder lists a page's sheets in this order. */
 const SHEET_ORDER = [

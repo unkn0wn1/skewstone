@@ -121,6 +121,8 @@ Computed fields are a closed set: `percent`, `svg-scale`, `money`, `add`, `subtr
 
 Plugin CSS is checked by the same sanitiser as site CSS. No `@import`, no `url(` except a site media path or a small data image, no `expression`, no `javascript:`. Class and element selectors are scoped to the block when the page is drawn. The page keeps a `PLUGIN_CSS_PAGE_MAX_BYTES` reserve for plugin CSS, so one plugin CSS file stays `PLUGIN_CSS_MAX_BYTES` (`shared/budgets.ts`): a larger sheet would pass the archive and then fail when the page is drawn. See [11-theming.md](https://github.com/unkn0wn1/skewstone/blob/main/docs/11-theming.md).
 
+Plugin CSS can use the theme variables on `:root`, including `--font-body` and `--font-heading`. `--font-heading` is the brand heading font, or the body font when the brand has no heading font. Do not copy a font stack into plugin CSS if the text should follow the brand.
+
 Use the same screen widths as the core sections: `min-width` 480, 700, 1024 or 1200px, and the matching `max-width` one pixel less (479, 699, 1023, 1199). The header starter switches its menu at 699px. `npm run plugin-check` and install warn when a plugin stylesheet uses another min-width or max-width. The warning does not refuse the package.
 
 A package may have 32 blocks and 128 files. The archive stays 1 MiB gzip and 2 MiB inflated. One file stays 256 KiB, except the tighter caps on `plugin.json`, templates and CSS. The agent install tool still accepts at most 32 text files and 512 KiB.

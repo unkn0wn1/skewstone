@@ -76,7 +76,7 @@ Published layouts switch at four min-widths in `shared/breakpoints.ts`: 480px (`
 
 ### Hosted fonts
 
-The brand pack's `fonts.hosted` turns on self-hosted families from `shared/fonts.ts`: `source-serif-4` and `fraunces` (serif), `inter`, `atkinson-hyperlegible`, `manrope` and `space-grotesk` (sans). A site may load any three. More than two is a warning (the first page is slower), not a block. A fourth is refused. Each is the Latin subset in regular and bold, WOFF2, under the SIL Open Font License (files and licences in `assets/fonts`). The theme CSS gets `@font-face` rules with `font-display: swap` pointing at `/fonts/<file>`, every release that uses them gets the files in `/fonts/`, and the builder serves the same files for previews. Nothing loads from a third party, so `font-src 'self'` is enough. Name the family in `fonts.body` or `fonts.heading` (each font's `stack` is a ready value with fallbacks), for example `{ "heading": "\"Source Serif 4\", Georgia, serif", "hosted": ["source-serif-4"] }`. Without `hosted`, nothing changes.
+The brand pack's `fonts.hosted` turns on self-hosted families from `shared/fonts.ts`: `source-serif-4` and `fraunces` (serif), `inter`, `atkinson-hyperlegible`, `manrope` and `space-grotesk` (sans). A site may load any three. More than two is a warning (the first page is slower), not a block. A fourth is refused. Each is the Latin subset in regular and bold, WOFF2, under the SIL Open Font License (files and licences in `assets/fonts`). The theme CSS gets `@font-face` rules with `font-display: swap` pointing at `/fonts/<file>`, every release that uses them gets the files in `/fonts/`, and the builder serves the same files for previews. Nothing loads from a third party, so `font-src 'self'` is enough. Name the family in `fonts.body` or `fonts.heading` (each font's `stack` is a ready value with fallbacks), for example `{ "heading": "\"Source Serif 4\", Georgia, serif", "hosted": ["source-serif-4"] }`. Those stacks are written to `:root` as `--font-body` and `--font-heading`. Without `hosted`, nothing changes.
 
 A face that is not on that list is an uploaded WOFF2. `upload_media` stores the file (the same limit as a document). The organisation is responsible for the licence. Site-wide `customCss` then loads it, and only there:
 
@@ -114,8 +114,12 @@ Every `src` `url()` must match `/media/med_<id>.woff2`, where `<id>` is 26 chara
 | `--fs-stat` | `clamp(19px, 5.6vw, 26px)` | Stat values |
 | `--fs-eyebrow` | `13px` | Eyebrows |
 | `--section-y` | `clamp(48px, 6vw, 72px)` | Section, call-to-action and donate padding |
+| `--font-body` | `fonts.body`, or `system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif` | Body copy. `body` sets `font-family: var(--font-body)` |
+| `--font-heading` | `fonts.heading`, or `var(--font-body)` when heading is unset | `h1`–`h4` and `.site-title` |
 
 `--max` (`70rem`) and `--space` (`1.25rem`) set the column width and the page inset.
+
+Site CSS, section CSS and plugin CSS should use `var(--font-body)` and `var(--font-heading)` rather than naming a family. A brand with no heading font still defines `--font-heading`, as the body font, so a heading stays on the body face.
 
 ### Shape
 

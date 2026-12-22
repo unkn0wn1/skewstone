@@ -25,6 +25,9 @@ export const DEFAULT_THEME_TOKENS = {
 } as const
 export type ThemeTokens = { [K in keyof typeof DEFAULT_THEME_TOKENS]: string }
 
+export const DEFAULT_BODY_FONT = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+export type ThemeFonts = { body: string; heading: string | null; hosted?: readonly HostedFontKey[] }
+
 export const BUNDLE_ID = "theme-default-5"
 
 /** Brand shape. The first value of each list is today's look. An absent shape uses these and adds no rules. */
@@ -152,8 +155,9 @@ function shapeOf<T>(map: Record<string, T>, key: string | undefined, fallback: s
 
 /** The single :root block. themeCssFromTokens replaces this whole block, so derived values stay with the brand tokens.
  *  An absent shape, or the default shape, writes today's values so the sheet stays byte-identical.
- *  --fs-h3 is clamp(20px, 4.5vw, 28px): a step between the 17px body and the section h2 scale. */
-function rootBlock(tokens: ThemeTokens, shape?: BrandShape): string {
+ *  --fs-h3 is clamp(20px, 4.5vw, 28px): a step between the 17px body and the section h2 scale.
+ *  --font-heading is var(--font-body) when the brand has no heading font. */
+function rootBlock(tokens: ThemeTokens, shape?: BrandShape, fonts?: ThemeFonts): string {
   const corners = shapeOf(SHAPE_CORNER_CSS, shape?.corners, 'soft')
   const controls = shapeOf(SHAPE_CONTROL_CSS, shape?.controls, 'pill')
   const shadow = shapeOf(SHAPE_SHADOW_CSS, shape?.shadow, 'soft')
@@ -191,6 +195,8 @@ function rootBlock(tokens: ThemeTokens, shape?: BrandShape): string {
   --section-y: ${density};
   --max: 70rem;
   --space: 1.25rem;
+  --font-body: ${fonts?.body || DEFAULT_BODY_FONT};
+  --font-heading: ${fonts?.heading || 'var(--font-body)'};
 }`
 }
 
@@ -208,8 +214,9 @@ function shapeRules(shape?: BrandShape): string {
 export const THEME_CSS = `${rootBlock(DEFAULT_THEME_TOKENS)}
 *, *::before, *::after { box-sizing:border-box;}
 html { color-scheme:light;}
-body{margin:0;font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size:var(--fs-body);line-height:var(--lh-body);color:var(--ink);background:var(--paper);}
+body{margin:0;font-family:var(--font-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--ink);background:var(--paper);}
 h1, h2, h3, h4 { font-weight:800;letter-spacing:-.02em;}
+.site-title, h1, h2, h3, h4 { font-family:var(--font-heading);}
 img, video { max-width:100%;height:auto;}
 a { color:var(--accent);}
 .skip { position:absolute;left:-999px;top:0;}
@@ -770,12 +777,11 @@ export const DONATE_PREVIEW_CSS = `
 `
 
 /** Build public CSS from a brand pack, keeping the default rules and swapping tokens, fonts and shape.
+ *  Fonts go into --font-body and --font-heading. With no heading font, --font-heading is var(--font-body).
  *  Replaces the whole :root block, including --highlight and the derived variables.
  *  Heading and framed-photo rules are appended only when those shape fields are not today's values. */
-export function themeCssFromTokens(tokens: ThemeTokens, fonts?: { body: string; heading: string | null; hosted?: readonly HostedFontKey[] }, shape?: BrandShape): string {
-  let css = hostedFontFaceCss(fonts?.hosted) + THEME_CSS.replace(/:root \{[^}]+\}/, rootBlock(tokens, shape))
-  if (fonts?.body) css = css.replace(/font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;/, `font-family: ${fonts.body};`)
-  if (fonts?.heading) css += `\nh1, h2, h3, h4, .site-title, .hero h1 { font-family: ${fonts.heading}; }\n`
+export function themeCssFromTokens(tokens: ThemeTokens, fonts?: ThemeFonts, shape?: BrandShape): string {
+  let css = hostedFontFaceCss(fonts?.hosted) + THEME_CSS.replace(/:root \{[^}]+\}/, () => rootBlock(tokens, shape, fonts))
   const extra = shapeRules(shape)
   if (extra) css += (css.endsWith('\n') ? '' : '\n') + extra
   return css
