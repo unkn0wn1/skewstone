@@ -43,6 +43,11 @@ describe('pages over HTTP', () => {
     const sub = await editor.post(`/pages/${id}/publish`, { note: 'Ready' })
     expect(sub.status).toBe(200)
     expect((await admin2.get('/reviews')).body.items.map((r: { id: string }) => r.id)).toContain(sub.body.reviewId)
+    // The operation owns the query schema (ADR 0052): a known state filters, an unknown one is refused.
+    expect((await admin2.get('/reviews?state=published')).status).toBe(200)
+    const badState = await admin2.get('/reviews?state=bogus')
+    expect(badState.status).toBe(400)
+    expect(badState.body.error.code).toBe('validation_failed')
     expect((await editor.job(sub.body.jobId)).state).toBe('done')
     const live = await editor.get(`/pages/${id}`)
     expect(live.body.page.workflowState).toBe('published')
