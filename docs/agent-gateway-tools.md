@@ -179,6 +179,7 @@ MCP `tools/list` is the core set (get_site, list_ops, describe_op), plus `load_t
 | [`delete_redirect`](#delete_redirect) | site_ops | manage | `POST /agent/v1/manage/redirects/delete` | Delete a redirect. |
 | [`list_embeds`](#list_embeds) | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | [`create_embed`](#create_embed) | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
+| [`update_embed`](#update_embed) | site_ops | manage | `POST /agent/v1/manage/embeds/update` | Set a Raise form kind. |
 | [`delete_page`](#delete_page) | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
 | [`restore_page_from_bin`](#restore_page_from_bin) | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Restore a page from the bin by undoing its delete. |
 | [`unpublish_page`](#unpublish_page) | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |
@@ -3896,19 +3897,45 @@ Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/create`.
 | --- | --- | --- | --- |
 | `provider` | string (max 40 chars) | yes | virtuous (Virtuous CRM), virtuous_raise (Virtuous Raise), youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe. |
 | `name` | string (max 100 chars) | yes | A name, in plain words. |
-| `config` | object | yes | formId, videoId, url or eventId. virtuous_raise also needs organizationId. |
+| `config` | object | yes | formId, videoId, url or eventId. virtuous_raise also needs organizationId. virtuous_raise kind is donation (default) or lead. |
 | `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
 
 ### Description sent to the AI
 
 ```text
-Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).
+Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId). A Raise form defaults to kind donation. Set config.kind to lead for a newsletter or other sign-up.
 Use when: The person gave you an id or address to register.
 Not when: It is already registered (list_embeds).
 Effect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.
 Who: Draft tokens. Rule action: "manage_embeds".
 Returns: The embed.
 Example: {"provider":"virtuous_raise","name":"Raise donation form","config":{"formId":"36fcf9de-35e9-4677-a1dc-028df57e538d","organizationId":"41058"},"reason":"The owner asked to add the Raise donation form."}
+```
+
+## update_embed
+
+**Set a Raise form kind.**
+
+Group: site_ops. Kind: manage. REST: `POST /agent/v1/manage/embeds/update`.
+
+### Inputs
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `embed_id` | string (max 80 chars) | yes | The embed id from list_embeds or embed_screen. |
+| `kind` | one of "donation", "lead" | yes | donation keeps the donation box. lead draws an ordinary embed, for a newsletter or other sign-up. Only a Virtuous Raise form has this kind. |
+| `reason` | string (max 500 chars) | yes | Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret. |
+
+### Description sent to the AI
+
+```text
+Set a Raise form kind. Changes a registered Virtuous Raise form between donation and lead. Donation keeps the donation box. Lead draws an ordinary embed. Pages change when they are published again.
+Use when: The person asked to mark a Raise form as a newsletter or other sign-up, or to put a lead form back to donation.
+Not when: You want to register a form: create_embed. The embed is not Virtuous Raise.
+Effect: LIVE for the registered form. Pages change only when published.
+Who: Draft tokens. Rule action: "manage_embeds".
+Returns: `id`, `kind`.
+Example: {"embed_id":"emb_01K...","kind":"lead","reason":"The owner asked to treat the Raise newsletter as a lead form."}
 ```
 
 ## delete_page

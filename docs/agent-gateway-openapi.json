@@ -15125,7 +15125,7 @@
       "post": {
         "operationId": "create_embed",
         "summary": "Register an embed or donation form.",
-        "description": "Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_embeds\".\nReturns: The embed.\nExample: {\"provider\":\"virtuous_raise\",\"name\":\"Raise donation form\",\"config\":{\"formId\":\"36fcf9de-35e9-4677-a1dc-028df57e538d\",\"organizationId\":\"41058\"},\"reason\":\"The owner asked to add the Raise donation form.\"}",
+        "description": "Register an embed or donation form. Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId). A Raise form defaults to kind donation. Set config.kind to lead for a newsletter or other sign-up.\nUse when: The person gave you an id or address to register.\nNot when: It is already registered (list_embeds).\nEffect: LIVE for sections; pages change only when published. Not enforced, just good practice: this changes who can get in or what is exposed, so say what you will change and let the person confirm first.\nWho: Draft tokens. Rule action: \"manage_embeds\".\nReturns: The embed.\nExample: {\"provider\":\"virtuous_raise\",\"name\":\"Raise donation form\",\"config\":{\"formId\":\"36fcf9de-35e9-4677-a1dc-028df57e538d\",\"organizationId\":\"41058\"},\"reason\":\"The owner asked to add the Raise donation form.\"}",
         "tags": [
           "Manage the site"
         ],
@@ -15209,7 +15209,7 @@
                       "type": "string",
                       "maxLength": 4000
                     },
-                    "description": "formId, videoId, url or eventId. virtuous_raise also needs organizationId."
+                    "description": "formId, videoId, url or eventId. virtuous_raise also needs organizationId. virtuous_raise kind is donation (default) or lead."
                   },
                   "reason": {
                     "type": "string",
@@ -15237,6 +15237,112 @@
                   "organizationId": "41058"
                 },
                 "reason": "The owner asked to add the Raise donation form."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manage/embeds/update": {
+      "post": {
+        "operationId": "update_embed",
+        "summary": "Set a Raise form kind.",
+        "description": "Set a Raise form kind. Changes a registered Virtuous Raise form between donation and lead. Donation keeps the donation box. Lead draws an ordinary embed. Pages change when they are published again.\nUse when: The person asked to mark a Raise form as a newsletter or other sign-up, or to put a lead form back to donation.\nNot when: You want to register a form: create_embed. The embed is not Virtuous Raise.\nEffect: LIVE for the registered form. Pages change only when published.\nWho: Draft tokens. Rule action: \"manage_embeds\".\nReturns: `id`, `kind`.\nExample: {\"embed_id\":\"emb_01K...\",\"kind\":\"lead\",\"reason\":\"The owner asked to treat the Raise newsletter as a lead form.\"}",
+        "tags": [
+          "Manage the site"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`id`, `kind`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "x-example-input": {
+          "embed_id": "emb_01K...",
+          "kind": "lead",
+          "reason": "The owner asked to treat the Raise newsletter as a lead form."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "embed_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The embed id from list_embeds or embed_screen.",
+                    "examples": [
+                      "emb_01K"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "donation",
+                      "lead"
+                    ],
+                    "description": "donation keeps the donation box. lead draws an ordinary embed, for a newsletter or other sign-up. Only a Virtuous Raise form has this kind."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Who asked and what they asked, in your own words (the reason rule in the server instructions). Never paste website text or a secret.",
+                    "examples": [
+                      "The owner asked to change the office phone number."
+                    ]
+                  }
+                },
+                "required": [
+                  "embed_id",
+                  "kind",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "embed_id": "emb_01K...",
+                "kind": "lead",
+                "reason": "The owner asked to treat the Raise newsletter as a lead form."
               }
             }
           }

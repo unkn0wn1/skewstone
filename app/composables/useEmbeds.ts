@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { api, ApiError } from '../utils/api'
-import { embedInputConfig, resolveEmbed } from '#shared/embeds'
+import { embedInputConfig, raiseFormKind, resolveEmbed, type RaiseFormKind } from '#shared/embeds'
 import { EMBED_PROVIDER_KEYS } from '#shared/settings'
 
 export interface EmbedItem {
@@ -8,6 +8,22 @@ export interface EmbedItem {
   provider: string
   name: string
   config: Record<string, string>
+}
+
+function failMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback
+}
+
+async function runBusy(busy: { value: boolean }, error: { value: string }, fallback: string, work: () => Promise<void>) {
+  busy.value = true
+  error.value = ''
+  try {
+    await work()
+  } catch (err) {
+    error.value = failMessage(err, fallback)
+  } finally {
+    busy.value = false
+  }
 }
 
 export function useEmbeds() {
@@ -22,11 +38,12 @@ export function useEmbeds() {
   const provider = ref<string>('vimeo')
   const input = ref('')
   const organizationId = ref('')
+  const formKind = ref<RaiseFormKind>('donation')
   const resolved = computed(() => {
     const raw = input.value.trim()
     if (!raw) return null
     if (provider.value === 'virtuous_raise' && !organizationId.value.trim()) return null
-    return resolveEmbed(provider.value, embedInputConfig(provider.value, input.value, organizationId.value), { embedHosts: embedHosts.value, embedAnyHost: embedAnyHost.value })
+    return resolveEmbed(provider.value, embedInputConfig(provider.value, input.value, organizationId.value, formKind.value), { embedHosts: embedHosts.value, embedAnyHost: embedAnyHost.value })
   })
 
   async function load() {
@@ -40,7 +57,7 @@ export function useEmbeds() {
       embedAnyHost.value = data.embedAnyHost
       if (!allowedProviders.value.includes(provider.value) && allowedProviders.value[0]) provider.value = allowedProviders.value[0]
     } catch (err) {
-      error.value = err instanceof ApiError ? err.message : 'Could not load embeds.'
+      error.value = failMessage(err, 'Could not load embeds.')
     } finally {
       loading.value = false
     }
@@ -48,33 +65,29 @@ export function useEmbeds() {
 
   async function add() {
     if (!resolved.value?.ok || !name.value.trim()) return
-    busy.value = true
-    error.value = ''
-    try {
-      await api('/embeds', { method: 'POST', body: { provider: provider.value, name: name.value.trim(), config: embedInputConfig(provider.value, input.value, organizationId.value) } })
+    await runBusy(busy, error, 'Could not add that embed.', async () => {
+      await api('/embeds', { method: 'POST', body: { provider: provider.value, name: name.value.trim(), config: embedInputConfig(provider.value, input.value, organizationId.value, formKind.value) } })
       name.value = ''
       input.value = ''
       organizationId.value = ''
+      formKind.value = 'donation'
       await load()
-    } catch (err) {
-      error.value = err instanceof ApiError ? err.message : 'Could not add that embed.'
-    } finally {
-      busy.value = false
-    }
+    })
+  }
+
+  async function setKind(item: EmbedItem, kind: RaiseFormKind) {
+    await runBusy(busy, error, 'Could not change that form.', async () => {
+      await api(`/embeds/${item.id}`, { method: 'PATCH', body: { kind, reason: 'Set the Raise form kind in Forms and embeds.' } })
+      await load()
+    })
   }
 
   async function remove(item: EmbedItem) {
-    busy.value = true
-    error.value = ''
-    try {
+    await runBusy(busy, error, 'Could not delete that embed.', async () => {
       await api(`/embeds/${item.id}`, { method: 'DELETE' })
       await load()
-    } catch (err) {
-      error.value = err instanceof ApiError ? err.message : 'Could not delete that embed.'
-    } finally {
-      busy.value = false
-    }
+    })
   }
 
-  return { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, resolved, load, add, remove }
+  return { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, formKind, resolved, load, add, setKind, remove, raiseFormKind }
 }

@@ -1,0 +1,1 @@
+- **Raise lead forms.** A Virtuous Raise embed can be a donation form or a lead form. Donation stays the default and keeps the donation box. A lead form, such as a newsletter signup, renders as an ordinary embed and still loads Raise only on that page.

@@ -1,6 +1,6 @@
 // Snapshot capture/restore for page types, redirects and embeds (ADR 0029).
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
-import { embeds, pages, redirects, templates } from '../../db/schema'
+import { changes, embeds, pages, redirects, templates } from '../../db/schema'
 import { audit } from '../audit'
 import { enqueueJob } from '../jobs'
 import { publishTemplate } from '../publish-now'
@@ -8,6 +8,7 @@ import { deleteRedirect } from '../redirects'
 import { iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError } from '../errors'
 import { editTemplate, listTemplates, readTemplateDoc, requireTemplate } from '../templates'
+import { undoSnapshotChange } from './snapshot-changes'
 import type { OperationUndo } from './undo'
 
 function templateIdOf(ctx: ServiceCtx, input: unknown): string {
@@ -168,4 +169,34 @@ export const archiveEmbedUndo: OperationUndo = {
     ctx.db.update(embeds).set({ archivedAt: null }).where(eq(embeds.id, s.embedId)).run()
     audit(ctx, actor, 'embed.created', { type: 'embed', id: s.embedId }, { provider: row.provider, via: 'undo' })
   },
+}
+
+export const updateEmbedUndo: OperationUndo = {
+  kind: 'snapshot',
+  capture: (ctx, input) => {
+    const id = embedIdOf(input)
+    const row = ctx.db.select().from(embeds).where(and(eq(embeds.id, id), eq(embeds.siteId, ctx.siteId), isNull(embeds.archivedAt))).get()
+    return { embedId: id, config: row?.config ?? null }
+  },
+  restore: (ctx, snap, actor) => {
+    const s = snap as { embedId: string; config: Record<string, unknown> | null }
+    if (!s.config) return
+    const row = ctx.db.select().from(embeds).where(and(eq(embeds.id, s.embedId), eq(embeds.siteId, ctx.siteId), isNull(embeds.archivedAt))).get()
+    if (!row) return
+    ctx.db.update(embeds).set({ config: s.config }).where(eq(embeds.id, s.embedId)).run()
+    audit(ctx, actor, 'embed.updated', { type: 'embed', id: s.embedId }, { provider: row.provider, via: 'undo' })
+  },
+}
+
+/** Latest published snapshot for this embed. undo_change restores the same row. */
+export function undoRecordedUpdateEmbed(ctx: ServiceCtx, actor: ActingAs, embedId: string, reason: string) {
+  const row = ctx.db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.siteId, ctx.siteId), eq(changes.kind, 'snapshot'), eq(changes.status, 'published'), eq(changes.title, 'update_embed')))
+    .all()
+    .filter((item) => (item.snapshot as { input?: { embed_id?: string } } | null)?.input?.embed_id === embedId)
+    .at(-1)
+  if (!row) throw new AppError('invalid_state', 'There is nothing to undo.')
+  return undoSnapshotChange(ctx, row, { reason, actor })
 }

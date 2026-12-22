@@ -4,7 +4,7 @@ title: Tools
 
 # Agent tools
 
-Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools. The count is produced by the generator.
+Generated from `docs/agent-gateway-tools.md`. This reference lists **193** tools. The count is produced by the generator.
 
 | Tool | Kind | REST | What it does |
 | --- | --- | --- | --- |
@@ -145,6 +145,7 @@ Generated from `docs/agent-gateway-tools.md`. This reference lists **192** tools
 | `delete_redirect` | site_ops | manage | `POST /agent/v1/manage/redirects/delete` | Delete a redirect. |
 | `list_embeds` | site_ops | read | `GET /agent/v1/manage/embeds` | List registered donation forms and embeds. |
 | `create_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/create` | Register an embed or donation form. |
+| `update_embed` | site_ops | manage | `POST /agent/v1/manage/embeds/update` | Set a Raise form kind. |
 | `delete_page` | site_ops | manage | `POST /agent/v1/manage/pages/delete` | Move a page to the bin (taking it offline if it was live). |
 | `restore_page_from_bin` | site_ops | manage | `POST /agent/v1/manage/pages/restore` | Restore a page from the bin by undoing its delete. |
 | `unpublish_page` | site_ops | manage | `POST /agent/v1/manage/pages/unpublish` | Take a live page offline, optionally forwarding its address. |

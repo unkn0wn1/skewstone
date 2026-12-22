@@ -30,7 +30,7 @@ These become the brand's design tokens, and every block uses them.
 
 - Pick which page templates staff can use (for example Home, Standard, Campaign or donation, Story, News post, Event).
 - For each template, choose which blocks are allowed and any required blocks (a campaign page must include a donation embed, for example).
-- Register donation forms and other embeds (a Virtuous CRM form id, a Virtuous Raise form id and organisation id, a YouTube or Vimeo video, a Google Map, a Calendly, Mailchimp or Eventbrite link, or an https page) so editors and the agent can pick them by name rather than pasting code. After setup, editors register more in **Forms and embeds**. An admin chooses which providers are allowed, and which hosts a generic iframe may use, in Settings > Security. Leaving the provider list unset allows every known provider. A generic iframe is limited to that host list unless any https host is turned on.
+- Register donation forms and other embeds (a Virtuous CRM form id, a Virtuous Raise form id and organisation id, and whether that Raise form is donation or lead, a YouTube or Vimeo video, a Google Map, a Calendly, Mailchimp or Eventbrite link, or an https page) so editors and the agent can pick them by name rather than pasting code. After setup, editors register more in **Forms and embeds**. An admin chooses which providers are allowed, and which hosts a generic iframe may use, in Settings > Security. Leaving the provider list unset allows every known provider. A generic iframe is limited to that host list unless any https host is turned on.
 
 ## Step 4: Integrations
 

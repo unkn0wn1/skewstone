@@ -180,7 +180,7 @@ export const AGENT_BUDGET_TOKENS = {
   /** One load_tools reply: at most 8 tool schemas, plus a margin. */
   workingSet: 18_000,
   /** Every guide and recipe, including the server instructions again. */
-  guides: 18_108,
+  guides: 18_118,
   /** get_site for one token, including its rules. */
   rules: 10_000,
   /** Ready-made behaviours. Not built. Reserved so the next feature does not take another line's cap. */
@@ -188,14 +188,14 @@ export const AGENT_BUDGET_TOKENS = {
   /** Site voice at the validator's cap, including the framing line. */
   siteVoice: 541,
   /** Unallocated, so one item can grow without taking from the others. */
-  headroom: 63_351,
+  headroom: 63_341,
 } as const
 
 /** Same number as AGENT_BUDGET_TOKENS.defaultToolList. Not a second copy. */
 export const DEFAULT_TOOL_LIST_TOKENS = AGENT_BUDGET_TOKENS.defaultToolList
 
 /** Soft target for list_ops JSON. A tool result, not part of the static load. */
-export const LIST_OPS_TOKENS = 6_220
+export const LIST_OPS_TOKENS = 6_250
 
 /** Claude Code cuts a tool description and the server instructions at this many characters. */
 export const TOOL_DESCRIPTION_MAX_CHARS = 2048

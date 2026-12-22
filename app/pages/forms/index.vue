@@ -5,7 +5,7 @@ import { EMBED_PROVIDER_KEYS } from '#shared/settings'
 
 definePageMeta({ layout: 'builder' })
 
-const { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, resolved, load, add, remove: deleteEmbed } = useEmbeds()
+const { items, allowedProviders, loading, busy, error, name, provider, input, organizationId, formKind, resolved, load, add, setKind, remove: deleteEmbed, raiseFormKind } = useEmbeds()
 
 const providers = computed(() => EMBED_PROVIDER_KEYS.filter((key) => allowedProviders.value.includes(key)))
 const hint = computed(() => EMBED_INPUT_HINTS[provider.value as EmbedProvider] ?? '')
@@ -27,7 +27,10 @@ function summary(item: EmbedItem): string {
   if (typeof config.url === 'string') return config.url
   if (typeof config.videoId === 'string') return config.hash ? `${config.videoId} (${config.hash})` : config.videoId
   if (typeof config.eventId === 'string') return `${config.host ?? 'eventbrite'} ${config.eventId}`
-  if (typeof config.formId === 'string') return config.organizationId ? `${config.formId} · org ${config.organizationId}` : config.formId
+  if (typeof config.formId === 'string') {
+    const ids = config.organizationId ? `${config.formId} · org ${config.organizationId}` : config.formId
+    return item.provider === 'virtuous_raise' ? `${ids} · ${raiseFormKind(config)}` : ids
+  }
   return item.provider
 }
 
@@ -38,7 +41,7 @@ onMounted(load)
 
 <template>
   <div class="sb-page">
-    <UiPageHeader title="Forms and embeds" description="Register a form or embed by name, then place it with the Embed or Donation form section." />
+    <UiPageHeader title="Forms and embeds" description="Register a form or embed by name, then place it with the Embed or Donation form section. A Raise lead form uses Embed." />
     <p class="mb-6 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
       Which providers and hosts pages may use is set in <NuxtLink to="/settings/security" class="text-blue-700 underline dark:text-blue-400">Settings › Security</NuxtLink>.
     </p>
@@ -53,7 +56,15 @@ onMounted(load)
             <p class="m-0 text-sm text-gray-500 dark:text-gray-400">{{ EMBED_PROVIDER_LABELS[item.provider as EmbedProvider] ?? item.provider }}</p>
             <p class="m-0 break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ summary(item) }}</p>
           </div>
-          <FwbButton size="xs" color="red" :disabled="busy" data-testid="embed-delete" @click="remove(item)">Delete</FwbButton>
+          <div class="flex flex-wrap items-center gap-2">
+            <label v-if="item.provider === 'virtuous_raise'" class="grid gap-1 text-xs font-medium text-gray-700 dark:text-gray-300">Kind
+              <select :value="raiseFormKind(item.config)" :disabled="busy" data-testid="embed-kind-row" class="rounded-lg border border-gray-300 bg-white p-1 font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-white" @change="setKind(item, ($event.target as HTMLSelectElement).value === 'lead' ? 'lead' : 'donation')">
+                <option value="donation">Donation</option>
+                <option value="lead">Lead</option>
+              </select>
+            </label>
+            <FwbButton size="xs" color="red" :disabled="busy" data-testid="embed-delete" @click="remove(item)">Delete</FwbButton>
+          </div>
         </li>
       </ul>
       <p class="mb-4 max-w-2xl text-xs text-gray-500 dark:text-gray-400">Deleting an embed takes it off the list. A page that already uses it keeps it until that page is published again.</p>
@@ -76,6 +87,13 @@ onMounted(load)
           <input v-model="organizationId" required data-testid="embed-org-id" class="rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal dark:border-gray-600 dark:bg-gray-800" />
         </label>
         <p v-if="provider === 'virtuous_raise'" class="mb-3 text-sm text-gray-500 dark:text-gray-400">The number from data-organizationId in the Raise embed snippet. Register this site’s domain in Raise before the form will show. Use Virtuous CRM only for the older virtuous.embed.min.js forms.</p>
+        <label v-if="provider === 'virtuous_raise'" class="mb-3 grid gap-1 text-sm font-medium text-gray-900 dark:text-gray-100">Kind
+          <select v-model="formKind" data-testid="embed-kind" class="rounded-lg border border-gray-300 bg-white p-2 font-normal dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+            <option value="donation">Donation form</option>
+            <option value="lead">Lead form</option>
+          </select>
+        </label>
+        <p v-if="provider === 'virtuous_raise'" class="mb-3 text-sm text-gray-500 dark:text-gray-400">A donation form keeps the donation box. A lead form, such as a newsletter signup, is an ordinary embed.</p>
         <p v-if="resolved && !resolved.ok" class="mb-3 text-sm text-red-700 dark:text-red-400">{{ resolved.error }}</p>
         <p v-else-if="resolved?.ok && !resolved.view.src" class="mb-3 text-sm text-gray-500 dark:text-gray-400">This form loads on the published page, not in this preview.</p>
         <iframe v-if="preview" data-testid="embed-preview" class="mb-4 w-full rounded-lg border border-gray-200 dark:border-gray-700" style="min-height: 20rem" v-bind="previewAttrs" />

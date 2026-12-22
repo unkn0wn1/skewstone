@@ -27,7 +27,7 @@ import {
   tubeLayout,
 } from '../../shared/thermometer'
 import { readEmbedChoices, type EmbedHostPolicy } from '../../shared/choices-embeds'
-import { embedIsSample, embedIsVideo, resolveEmbed } from '../../shared/embeds'
+import { embedIsSample, embedIsVideo, raiseFormKind, resolveEmbed } from '../../shared/embeds'
 import { virtuousPrefill } from '../../shared/donate-prefill'
 import { clientReferenceForPath, stripeDonationHref } from '../../shared/stripe-links'
 import type { ImageRef } from '../../shared/blocks/define'
@@ -2178,8 +2178,9 @@ function donatePreview(symbol: string): VNode {
 }
 
 /** A starter-kit sample: the static donation preview, or a line of text. No third-party script and no iframe. */
-function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: string, heading: VNode | null, anchor: string | undefined): VNode {
-  if (type === 'DonationEmbed' && (provider === 'virtuous' || provider === 'virtuous_raise')) {
+function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: string, heading: VNode | null, anchor: string | undefined, config: Record<string, unknown> = {}): VNode {
+  const donationSample = type === 'DonationEmbed' && (provider === 'virtuous' || (provider === 'virtuous_raise' && raiseFormKind(config) === 'donation'))
+  if (donationSample) {
     const symbol = typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : '£'
     return h('section', { class: 'donate' + backgroundClass(p), id: anchor }, [
       h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'Sample form. Replace your-form before publishing.'), donatePreview(symbol)]),
@@ -2194,6 +2195,46 @@ function renderSampleEmbed(type: string, p: Record<string, unknown>, provider: s
   return h('section', { class: 'embed' + backgroundClass(p), id: anchor }, [h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, note)])])
 }
 
+function raiseStringConfig(config: Record<string, unknown>): Record<string, string> {
+  const checked: Record<string, string> = {}
+  for (const [key, value] of Object.entries(config)) if (typeof value === 'string') checked[key] = value
+  return checked
+}
+
+function raiseIsland(formId: string, organizationId: string, donation: boolean, preview: VNode | null): VNode {
+  const attrs = {
+    'data-embed': 'virtuous-raise',
+    'data-src': VIRTUOUS_RAISE_SCRIPT,
+    'data-rd': formId,
+    'data-organizationid': organizationId,
+  }
+  if (!donation) return h('div', attrs)
+  return h('div', { class: 'donate-box', ...attrs }, [
+    h('p', { class: 'donate-prefill-hint', hidden: true, 'data-donate-hint': 'true' }),
+    preview,
+  ])
+}
+
+function renderRaiseEmbed(type: string, p: Record<string, unknown>, embed: EmbedCatalogEntry, heading: VNode | null, anchor: string | undefined, bag: Collector): VNode {
+  const lead = raiseFormKind(embed.config) === 'lead'
+  const resolved = resolveEmbed('virtuous_raise', raiseStringConfig(embed.config))
+  if (!resolved.ok) {
+    const missing = lead || type !== 'DonationEmbed' ? 'embed' : 'donate'
+    return h('section', { class: missing + backgroundClass(p), id: anchor }, [
+      h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'This form is not available.')]),
+    ])
+  }
+  bag.needsEmbedJs = true
+  bag.needsVirtuousRaiseEmbed = true
+  bag.scriptSrcs.add(VIRTUOUS_RAISE_SCRIPT)
+  const formId = resolved.view.config.formId ?? ''
+  const organizationId = resolved.view.config.organizationId ?? ''
+  const preview = lead ? null : donatePreview(typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : donateSymbol(embed.config))
+  return h('section', { class: (lead ? 'embed' : 'donate') + backgroundClass(p), id: anchor }, [
+    h('div', { class: 'wrap' }, [heading, raiseIsland(formId, organizationId, !lead, preview)]),
+  ])
+}
+
 function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderContext, bag: Collector): VNode {
   const id = String(p.embed ?? '')
   const embed = site.embeds[id]
@@ -2204,7 +2245,7 @@ function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderC
       h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'This form is not available.')]),
     ])
   }
-  if (embedIsSample(embed.provider, embed.config)) return renderSampleEmbed(type, p, embed.provider, heading, anchor)
+  if (embedIsSample(embed.provider, embed.config)) return renderSampleEmbed(type, p, embed.provider, heading, anchor, embed.config)
   if (embed.provider === 'virtuous') {
     bag.needsEmbedJs = true
     bag.needsVirtuousEmbed = true
@@ -2220,36 +2261,7 @@ function renderEmbed(type: string, p: Record<string, unknown>, site: SiteRenderC
       ]),
     ])
   }
-  if (embed.provider === 'virtuous_raise') {
-    const checked: Record<string, string> = {}
-    for (const [key, value] of Object.entries(embed.config)) if (typeof value === 'string') checked[key] = value
-    const resolved = resolveEmbed('virtuous_raise', checked)
-    if (!resolved.ok) {
-      return h('section', { class: (type === 'DonationEmbed' ? 'donate' : 'embed') + backgroundClass(p), id: anchor }, [
-        h('div', { class: 'wrap' }, [heading, h('p', { class: 'embed-fallback' }, 'This form is not available.')]),
-      ])
-    }
-    bag.needsEmbedJs = true
-    bag.needsVirtuousRaiseEmbed = true
-    bag.scriptSrcs.add(VIRTUOUS_RAISE_SCRIPT)
-    const formId = resolved.view.config.formId ?? ''
-    const organizationId = resolved.view.config.organizationId ?? ''
-    return h('section', { class: 'donate' + backgroundClass(p), id: anchor }, [
-      h('div', { class: 'wrap' }, [
-        heading,
-        h('div', {
-          class: 'donate-box',
-          'data-embed': 'virtuous-raise',
-          'data-src': VIRTUOUS_RAISE_SCRIPT,
-          'data-rd': formId,
-          'data-organizationid': organizationId,
-        }, [
-          h('p', { class: 'donate-prefill-hint', hidden: true, 'data-donate-hint': 'true' }),
-          donatePreview(typeof p.currency === 'string' && p.currency.trim() && !/[\s<>]/.test(p.currency) ? p.currency.trim() : donateSymbol(embed.config)),
-        ]),
-      ]),
-    ])
-  }
+  if (embed.provider === 'virtuous_raise') return renderRaiseEmbed(type, p, embed, heading, anchor, bag)
   const config: Record<string, string> = {}
   for (const [key, value] of Object.entries(embed.config)) if (typeof value === 'string') config[key] = value
   const resolved = resolveEmbed(embed.provider, config, site.embedPolicy ?? {})

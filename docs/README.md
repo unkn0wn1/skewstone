@@ -27,7 +27,7 @@ The public, shorter guide is at [docs.skewstone.com](https://docs.skewstone.com)
 | [how-to/multisite-go-live.md](how-to/multisite-go-live.md) | Switch several sites on for an install: flags, nginx, edge config, wildcard DNS and tunnel, with a rollback for each step |
 | [how-to/video-hero.md](how-to/video-hero.md) | Encode and add a looping video hero with a poster and an optional film with sound |
 | [how-to/compare-widths.md](how-to/compare-widths.md) | Compare an old site and a Skewstone page at a fixed set of widths |
-| [../docs-site/guide/donation-forms.md](../docs-site/guide/donation-forms.md) | Register Virtuous CRM or Virtuous Raise donation forms (user guide) |
+| [../docs-site/guide/donation-forms.md](../docs-site/guide/donation-forms.md) | Register Virtuous CRM or Virtuous Raise forms, including a Raise lead form (user guide) |
 | [../docs-site/guide/stripe-donations.md](../docs-site/guide/stripe-donations.md) | Take donations with links to your own Stripe Payment Links (user guide) |
 
 ## Reference: look it up

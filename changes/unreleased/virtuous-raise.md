@@ -1,1 +1,1 @@
-- **Virtuous Raise donation forms.** Register a Raise form with its form id and organisation id, place it with Donation form or Embed, and the published page loads Raise only on that page.
+- **Virtuous Raise forms.** Register a Raise form with its form id and organisation id, place it with Donation form or Embed, and the published page loads Raise only on that page. A Raise form is a donation form unless it is marked as a lead form.

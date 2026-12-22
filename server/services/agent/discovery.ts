@@ -52,6 +52,7 @@ const RIGHT_OVERRIDE: Record<string, Action | null> = {
   list_embeds: 'embed.read',
   embed_screen: 'embed.read',
   create_embed: 'embed.manage',
+  update_embed: 'embed.manage',
   list_templates: 'template.read',
   list_template_versions: 'template.read',
   list_component_styles: 'template.edit',

@@ -256,8 +256,22 @@ describe('useEmbeds', () => {
     await screen.add()
     expect(apiMock).toHaveBeenCalledWith('/embeds', {
       method: 'POST',
-      body: { provider: 'virtuous_raise', name: 'Raise form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' } },
+      body: { provider: 'virtuous_raise', name: 'Raise form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058', kind: 'donation' } },
     })
     expect(screen.organizationId.value).toBe('')
+    expect(screen.formKind.value).toBe('donation')
+  })
+
+  it('patches a Raise form kind', async () => {
+    const screen = useEmbeds()
+    const item = { id: 'emb_raise', provider: 'virtuous_raise', name: 'Newsletter', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058', kind: 'donation' } }
+    apiMock.mockResolvedValueOnce({})
+    apiMock.mockResolvedValueOnce(embeds({ items: [{ ...item, config: { ...item.config, kind: 'lead' } }], allowedProviders: ['virtuous_raise'] }))
+    await screen.setKind(item, 'lead')
+    expect(apiMock).toHaveBeenCalledWith('/embeds/emb_raise', {
+      method: 'PATCH',
+      body: { kind: 'lead', reason: 'Set the Raise form kind in Forms and embeds.' },
+    })
+    expect(screen.items.value[0]?.config.kind).toBe('lead')
   })
 })
