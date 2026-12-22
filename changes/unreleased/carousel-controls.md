@@ -1,0 +1,1 @@
+- **Carousel controls.** Previous and next sit on the photo row, and up to 12 dots fit on one row on a narrow phone. A disabled arrow is hidden, so only a usable arrow shows.
