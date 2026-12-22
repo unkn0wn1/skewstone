@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-LTwaN4v6c0VZKkpQYBt/VaBF0Miww+Z/eGNuq1fizPA='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-j8RJwebBXPEYoUSw0N7iSHcxd4lVD+Ug8D6x0wuoLE8='; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
   <title>Sections | Example charity</title>
   
   
@@ -44,11 +44,14 @@
   --section-y: clamp(48px, 6vw, 72px);
   --max: 70rem;
   --space: 1.25rem;
+  --font-body: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: var(--font-body);
 }
 *, *::before, *::after { box-sizing:border-box;}
 html { color-scheme:light;}
-body{margin:0;font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;font-size:var(--fs-body);line-height:var(--lh-body);color:var(--ink);background:var(--paper);}
+body{margin:0;font-family:var(--font-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--ink);background:var(--paper);}
 h1, h2, h3, h4 { font-weight:800;letter-spacing:-.02em;}
+.site-title, h1, h2, h3, h4 { font-family:var(--font-heading);}
 img, video { max-width:100%;height:auto;}
 a { color:var(--accent);}
 .skip { position:absolute;left:-999px;top:0;}

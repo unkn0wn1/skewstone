@@ -1905,7 +1905,7 @@ First: preview_change and read `if_you_publish`.
 Effect: LIVE. The public site changes within seconds, the audit log records the publish (as the person, via "token"), and the owner is emailed. Check with get_change that status is "published". Undo with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
 Who: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.
 Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.published`, `result.status` (`queued`, `publishing` or `live`), `result.job_id`, `result.message`, `result.check` (call get_change).
-Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
+Errors: rule_denied: A rule refuses this change. Do not retry. Discard it and tell the person. invalid_state: The change is not open, or its edits are already live (another publish sent them). In the second case call discard_change to close it; the live site stays as it is. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
 Example: {"change_id":"chg_01K"}
 ```
 
@@ -1926,14 +1926,14 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/publish`.
 ### Description sent to the AI
 
 ```text
-Publish several open changes together as one rebuild. Publishes every listed change. Checks still run per change, and a failing check refuses that change before anything is queued. The publishes wait on the site queue and go live as one rebuild. The reply says queued, publishing or live.
+Publish several open changes together as one rebuild. Publishes every listed change. Checks still run per change, and a failing check refuses that change before anything is queued. The publishes wait on the site queue and go live as one rebuild. The reply says queued, publishing or live. When several of the changes edited the same page or site part, it goes live once with all of their edits, and each change is marked published.
 Use when: The person asked to put several changes live. A redesign is split across several changes.
 Not when: There is one change: publish_change. A change is already live: undo_change.
 First: Each change_id is open, and preview_change says it can go live.
-Effect: LIVE. The public site changes when the merged publish finishes. Check with get_change. Undo each change with undo_change. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
+Effect: LIVE. The public site changes when the merged publish finishes. Check with get_change. Undo each change with undo_change. Changes that shared a page went live as one version, so undoing one of them puts that page back to what was live before the batch; later undos of the others on that page are refused because it has moved on. Not enforced, just good practice: for a big change or several pages, show the person a preview and get a yes before publishing.
 Who: Draft tokens. Publishes as the token owner: needs the same rights the owner has in the builder.
 Returns: `published`, `status` (`queued`, `publishing` or `live`), `job_id`, `message`, `check`, `change_ids`, and `estimate_seconds` when queued.
-Errors: rule_denied: A rule refuses one of the changes. Nothing in the batch is published. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
+Errors: rule_denied: A rule refuses one of the changes. Nothing in the batch is published. invalid_state: A change is not open, has nothing to publish, or one of its pages is already being published by another call. Nothing in the batch is published. rate_limited: This token hit the server publish ceiling. Wait the seconds it says.
 Example: {"change_ids":["chg_01K"],"reason":"The owner asked to put the redesign live."}
 ```
 
@@ -2141,14 +2141,14 @@ Group: content. Kind: decide. REST: `POST /agent/v1/changes/{change_id}/discard`
 ### Description sent to the AI
 
 ```text
-Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were. Menus and other edits are put back first. Pages this change created are removed, inner pages before the pages that contain them, but only if nobody else has edited the other drafts since. The change is marked discarded.
-Use when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake.
+Throw away an open change you do not want. Live pages are untouched. Puts the drafts the change made back to how they were. Menus and other edits are put back first. Pages this change created are removed, inner pages before the pages that contain them, but only if nobody else has edited the other drafts since. The change is marked discarded. A page or site part whose draft already matches what is live holds nothing to take back (for example, another publish already sent these edits), so it is left as it is and the change still closes; result.message says so.
+Use when: The person changed their mind. preview_change says refused and nothing can fix it. You made a mistake. The change is still open but its edits are already live.
 Not when: The change is already live: use undo_change. You want to keep the drafts: leave the change open.
 First: The change is open.
 Effect: Only drafts change. The live site is never touched.
 Who: Draft tokens, own changes only.
-Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did).
-Errors: conflict: Someone has edited a draft you touched since. It is left as it is. Tell the person. invalid_state: The change is not open.
+Returns: The change reply (see EDIT REPLIES in sitebuilder://guide/overview) plus `result` (what this call did). `result.discarded`, `result.already_live` (true when something was left as it was because it is already live), `result.message`.
+Errors: conflict: Someone has edited a draft you touched since, and that draft is not live. It is left as it is. Tell the person. invalid_state: The change is not open.
 Example: {"change_id":"chg_01K"}
 ```
 

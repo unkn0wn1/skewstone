@@ -14,35 +14,39 @@
     {{/more}}
     {{/heading}}
     {{#heading}}
-    <div class="carousel-track" role="region" aria-label="{{heading}}">
-      <ul>
-        {{#slides}}
-        <li>
-          {{image image}}
-          <div class="carousel-copy">
-            {{#title}}<h3>{{title}}</h3>{{/title}}
-            {{#text}}<p>{{text}}</p>{{/text}}
-            {{#link}}{{link link}}{{/link}}
-          </div>
-        </li>
-        {{/slides}}
-      </ul>
+    <div class="carousel-stage">
+      <div class="carousel-track" role="region" aria-label="{{heading}}">
+        <ul>
+          {{#slides}}
+          <li>
+            {{image image}}
+            <div class="carousel-copy">
+              {{#title}}<h3>{{title}}</h3>{{/title}}
+              {{#text}}<p>{{text}}</p>{{/text}}
+              {{#link}}{{link link}}{{/link}}
+            </div>
+          </li>
+          {{/slides}}
+        </ul>
+      </div>
     </div>
     {{/heading}}
     {{^heading}}
-    <div class="carousel-track" role="region" aria-label="Slides">
-      <ul>
-        {{#slides}}
-        <li>
-          {{image image}}
-          <div class="carousel-copy">
-            {{#title}}<h3>{{title}}</h3>{{/title}}
-            {{#text}}<p>{{text}}</p>{{/text}}
-            {{#link}}{{link link}}{{/link}}
-          </div>
-        </li>
-        {{/slides}}
-      </ul>
+    <div class="carousel-stage">
+      <div class="carousel-track" role="region" aria-label="Slides">
+        <ul>
+          {{#slides}}
+          <li>
+            {{image image}}
+            <div class="carousel-copy">
+              {{#title}}<h3>{{title}}</h3>{{/title}}
+              {{#text}}<p>{{text}}</p>{{/text}}
+              {{#link}}{{link link}}{{/link}}
+            </div>
+          </li>
+          {{/slides}}
+        </ul>
+      </div>
     </div>
     {{/heading}}
   </div>

@@ -137,9 +137,9 @@ describe('theme budget', () => {
     const chrome = brandChromeCss({ logoPill: '#123456' }, { columns: true, overHero: true })
     const longestHosted = longestHostedKeys()
     expect(longestHosted).toEqual(['atkinson-hyperlegible', 'source-serif-4', 'space-grotesk'])
-    const heading = `\nh1, h2, h3, h4, .site-title, .hero h1 { font-family: ${'A'.repeat(160)}; }\n`
+    // Fonts rewrite two :root values. The default heading value is var(--font-body).
     const fontReserve = utf8(themeCssFromTokens(DEFAULT_THEME_TOKENS, { body: 'B'.repeat(160), heading: 'A'.repeat(160), hosted: longestHosted })) - utf8(THEME_CSS)
-    expect(fontReserve).toBe(utf8(hostedFontFaceCss(longestHosted)) + utf8(heading) + (160 - utf8(DEFAULT_BODY)))
+    expect(fontReserve).toBe(utf8(hostedFontFaceCss(longestHosted)) + (160 - utf8(DEFAULT_BODY)) + (160 - utf8('var(--font-body)')))
     expect(utf8(CONSENT_CSS) + utf8(chrome) + fontReserve).toBeLessThanOrEqual(CHROME_CSS_MAX_BYTES)
 
     const focal26 = utf8(focalRule(100, 100)) + 25 * utf8(focalRule(100, 99))

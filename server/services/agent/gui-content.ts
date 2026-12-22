@@ -179,8 +179,8 @@ export const GuiContent = {
       result: { undone: r.published, undo_goes_live: r.published, original_change_id: input.change_id, pages_taken_offline: r.pagesTakenOffline },
     })),
   discardChange: (ctx: ServiceCtx, principal: Principal, input: { change_id: string; reason?: string }) => {
-    const row = discardAuthoredChange(ctx, sessionAuthor(principal), input.change_id)
-    return { result: { discarded: true, status: row.status } }
+    const { change: row, alreadyLive, message } = discardAuthoredChange(ctx, sessionAuthor(principal), input.change_id)
+    return { result: { discarded: true, status: row.status, alreadyLive: alreadyLive.length > 0, message } }
   },
   checkpointPage: (ctx: ServiceCtx, principal: Principal, input: { page_id?: string; pageId?: string; summary: string }) =>
     checkpoint(ctx, principal.actor, inputId(input, ['pageId', 'page_id']), input.summary),

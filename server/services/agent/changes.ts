@@ -138,7 +138,7 @@ export function retitleChange(ctx: ServiceCtx, id: string, title: string): void 
 /** Drop the open kit-look change, if it is still open. */
 export function discardOpenChangeTitled(ctx: ServiceCtx, agent: SignedInAgent, title: string): void {
   const row = ctx.db.select().from(changes).where(and(eq(changes.siteId, ctx.siteId), eq(changes.title, title), eq(changes.status, 'open'))).get()
-  if (row) discardChange(ctx, agent, row.id)
+  if (row) discardChange(ctx, agent, row.id).change
 }
 
 function requireOwned(ctx: ServiceCtx, author: ChangeAuthor, id: string): ChangeRow {
@@ -494,6 +494,8 @@ interface SendOptions {
   overrideReason?: string
   /** publish_changes counts one publish for the batch. */
   skipPublishCount?: boolean
+  /** publish_changes: targets already put on their way by an earlier change in the same batch, so a page several changes edited goes live once. */
+  batchPublishes?: Map<string, SentChange['subs'][number]>
 }
 
 export interface SentChange {
@@ -535,7 +537,7 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
       throw new AppError('rule_denied', ev.decision.reasons[0] ?? 'A rule on this token does not allow this change.', undefined, { reasons: ev.decision.reasons })
     }
     if (!ev.targets.length) throw new AppError('invalid_state', 'This change has no edits yet. Make an edit first.')
-    if (ev.targets.every((t) => t.unchanged)) throw new AppError('invalid_state', 'Nothing in this change differs from what is live, so there is nothing to publish. Use discard_change to close it.')
+    if (ev.targets.every((t) => t.unchanged)) throw new AppError('invalid_state', 'The edits in this change are already live, so there is nothing to publish. Call discard_change to close it; the live site stays as it is.')
     if (ev.blocking.length && !opts.overrideReason) throw new AppError('validation_failed', 'The change has problems that must be fixed before it can be published. Edit the change to fix them, then try again.', ev.blocking)
     if (author.token && !opts.adminActor && !opts.skipPublishCount) assertCanPublish(ctx, author.token)
 
@@ -550,11 +552,14 @@ export function sendAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, row: C
     for (const t of targets) {
       const evalT = ev.targets.find((e) => e.target.id === t.id && e.target.type === t.type)!
       if (evalT.unchanged) continue
-      const before = t.type === 'page' ? requirePage(ctx, t.id).publishedVersionId : requireSitePart(ctx, t.id).publishedVersionId
-      t.beforePublishedVersionId = before
-      const sub = t.type === 'page' ? publishPage(ctx, actor, t.id, how) : publishSitePart(ctx, actor, t.id, how)
+      const batchKey = `${t.type}:${t.id}`
+      const shared = opts.batchPublishes?.get(batchKey)
+      // The live pointer only moves when the job runs, so every change in the batch records the same starting version.
+      t.beforePublishedVersionId = t.type === 'page' ? requirePage(ctx, t.id).publishedVersionId : requireSitePart(ctx, t.id).publishedVersionId
+      const sub = shared ?? (t.type === 'page' ? publishPage(ctx, actor, t.id, how) : publishSitePart(ctx, actor, t.id, how))
       t.reviewId = sub.reviewId
       t.afterVersionId = sub.versionId
+      opts.batchPublishes?.set(batchKey, { type: t.type, id: t.id, publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings })
       jobIds.push(sub.jobId)
       subs.push({ type: t.type, id: t.id, publishId: sub.publishId, reviewId: sub.reviewId, versionId: sub.versionId, jobId: sub.jobId, summary: sub.summary, warnings: sub.warnings })
     }
@@ -664,16 +669,43 @@ function pagesDeepestFirst(ctx: ServiceCtx, targets: ChangeTarget[]): ChangeTarg
   return [...targets].sort((a, b) => (depthOf.get(b.id) ?? 0) - (depthOf.get(a.id) ?? 0))
 }
 
+/** A draft that matches what is live holds nothing of this change to take back: its edits went live with another publish, or were replaced. */
+function draftMatchesLive(ctx: ServiceCtx, t: ChangeTarget): boolean {
+  // Pages this change created are removed by the discard, so they are never "already live" here.
+  if (t.created) return false
+  if (t.type === 'page') {
+    const page = requirePage(ctx, t.id)
+    return !!page.publishedVersionId && !pageHasPendingDraft(ctx, page)
+  }
+  const part = requireSitePart(ctx, t.id)
+  return !!part.publishedVersionId && !partHasPendingDraft(ctx, part)
+}
+
+export interface DiscardedChange {
+  change: ChangeRow
+  /** Labels of the pages and parts left as they are, because their draft already matched what is live. */
+  alreadyLive: string[]
+  message: string
+}
+
+function discardMessage(targets: number, alreadyLive: string[]): string {
+  if (!alreadyLive.length) return 'The drafts are back to how they were before this change. The live site was not touched.'
+  if (alreadyLive.length === targets) return 'Nothing was taken back: the edits in this change are already live (another publish sent them). The change is closed. To take them off the live site, publish a new change or use undo_change on the change that sent them.'
+  return `The other drafts are back to how they were. Already live, so left as they are: ${alreadyLive.join(', ')}. The live site was not touched.`
+}
+
 /** Throw away an open change: take the agent's edits back out of the drafts. Refused if someone else has touched them since. */
-export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string) {
+export function discardChange(ctx: ServiceCtx, agent: SignedInAgent, changeId: string): DiscardedChange {
   return discardAuthoredChange(ctx, authorOf(agent), changeId)
 }
 
-export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, changeId: string) {
+export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, changeId: string): DiscardedChange {
   return inTx(ctx, () => {
     const row = requireOwned(ctx, author, changeId)
     if (row.status !== 'open') throw new AppError('invalid_state', `Change ${row.id} is "${row.status}". Only an open change can be discarded. To take back something that is live, use undo_change.`, undefined, { status: row.status })
-    const targets = changeTargets(row)
+    const all = changeTargets(row)
+    const live = all.filter((t) => draftMatchesLive(ctx, t))
+    const targets = all.filter((t) => !live.includes(t))
     const conflicts: string[] = []
     for (const t of targets) {
       if (t.created) continue
@@ -699,8 +731,9 @@ export function discardAuthoredChange(ctx: ServiceCtx, author: ChangeAuthor, cha
     }
     for (const t of pagesDeepestFirst(ctx, targets.filter((t) => t.type === 'page' && t.created))) binPage(ctx, author.actor, t.id)
     ctx.db.update(changes).set({ status: 'discarded', updatedAt: iso(ctx) }).where(eq(changes.id, row.id)).run()
-    audit(ctx, author.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id })
-    return requireChange(ctx, row.id)
+    const alreadyLive = live.map((t) => t.label)
+    audit(ctx, author.actor, 'agent.change.discarded', { type: 'agent_change', id: row.id }, alreadyLive.length ? { alreadyLive: live.map((t) => ({ type: t.type, id: t.id })) } : undefined)
+    return { change: requireChange(ctx, row.id), alreadyLive, message: discardMessage(all.length, alreadyLive) }
   })
 }
 

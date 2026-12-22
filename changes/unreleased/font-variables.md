@@ -1,0 +1,1 @@
+- **Brand font variables.** The theme sheet defines `--font-body` and `--font-heading` on `:root`, and the body and heading rules read them. Site, section and plugin CSS can follow the brand fonts. A brand with no heading font sets `--font-heading` to the body font.

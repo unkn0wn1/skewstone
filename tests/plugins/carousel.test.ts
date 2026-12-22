@@ -68,6 +68,7 @@ describe('carousel plugin', () => {
     }
     const card = await html('card', '3')
     expect(card).toContain('carousel-wrap style-card vis-3')
+    expect(card).toContain('carousel-stage')
     expect(card).toContain('Recent stories')
     expect(card).toContain('See all stories')
     expect(card).toContain('<li>')
@@ -91,6 +92,7 @@ describe('carousel plugin', () => {
     if (!omitted.success) return
     expect(omitted.data).toMatchObject({ visible: '3', style: 'card' })
     expect(packed.manifest.scripts).toEqual([])
+    expect(packed.manifest.version).toBe('1.0.1')
   })
 
   it('keeps the CSS under the page cap and on the breakpoint scale', () => {
@@ -106,6 +108,12 @@ describe('carousel plugin', () => {
     expect(text).toContain('::scroll-button(inline-start)')
     expect(text).toContain('::scroll-marker-group')
     expect(text).toContain('@supports selector(::scroll-marker)')
+    expect(text).toContain('.carousel-stage { position: relative; }')
+    expect(text).toContain('li:first-child img { anchor-name: --carousel-photo; }')
+    expect(text).toContain('width: 24px')
+    expect(text).toContain('width: 44px')
+    expect(text).toContain('flex-wrap: nowrap')
+    expect(text).toContain('visibility: hidden')
     expect(readFileSync(join(dir, 'carousel.html'), 'utf8').includes('<script')).toBe(false)
   })
 
