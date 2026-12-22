@@ -29,6 +29,9 @@ const ID = /^[A-Za-z0-9_-]{1,100}$/
 const RAISE_FORM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Raise organisation ids are the numeric data-organizationId from the same snippet. */
 const RAISE_ORG_ID = /^[1-9][0-9]{0,11}$/
+/** A Raise embed is a donation box unless staff mark it as a lead form. */
+export const RAISE_FORM_KINDS = ['donation', 'lead'] as const
+export type RaiseFormKind = (typeof RAISE_FORM_KINDS)[number]
 const VIMEO_ID = /^\d{1,12}$/
 const VIMEO_HASH = /^[A-Za-z0-9]{4,32}$/
 const EVENT_ID = /^\d{6,20}$/
@@ -39,7 +42,7 @@ const EVENTBRITE_TLDS = ['com', 'co.uk', 'ca', 'com.au', 'ie', 'de', 'fr', 'es',
 
 export const EMBED_PROVIDER_LABELS: Record<EmbedProvider, string> = {
   virtuous: 'Virtuous CRM donation forms',
-  virtuous_raise: 'Virtuous Raise donation forms',
+  virtuous_raise: 'Virtuous Raise forms',
   youtube: 'YouTube',
   tally: 'Tally forms',
   google_forms: 'Google Forms',
@@ -58,7 +61,7 @@ export function embedIsVideo(provider: string): boolean {
 
 export const EMBED_INPUT_HINTS: Record<EmbedProvider, string> = {
   virtuous: 'The Virtuous CRM form id (data-vform). This is not a Raise form.',
-  virtuous_raise: 'The Raise form id from the embed snippet (data-rd). It looks like 36fcf9de-35e9-4677-a1dc-028df57e538d.',
+  virtuous_raise: 'The Raise form id from the embed snippet (data-rd). It looks like 36fcf9de-35e9-4677-a1dc-028df57e538d. Mark a newsletter or other sign-up as a lead form.',
   youtube: 'The YouTube video id.',
   tally: 'The Tally form id.',
   google_forms: 'The Google Forms id (the part after /d/e/).',
@@ -139,13 +142,27 @@ function idField(config: Record<string, string>, key: string): EmbedResolution |
   return { ok: true, id }
 }
 
+/** Missing or blank kind is donation, so an existing Raise embed keeps the donation box. */
+export function raiseFormKind(config: Record<string, unknown>): RaiseFormKind {
+  return config.kind === 'lead' ? 'lead' : 'donation'
+}
+
+function readRaiseKind(config: Record<string, string>): RaiseFormKind | EmbedResolution {
+  const raw = (config.kind ?? '').trim()
+  if (!raw || raw === 'donation') return 'donation'
+  if (raw === 'lead') return 'lead'
+  return fail('Choose donation or lead for this Raise form.', 'config.kind')
+}
+
 function resolveRaise(config: Record<string, string>): EmbedResolution {
+  const kind = readRaiseKind(config)
+  if (typeof kind !== 'string') return kind
   const formId = (config.formId ?? '').trim()
-  if (formId === SAMPLE_FORM_ID) return view({ formId }, null)
+  if (formId === SAMPLE_FORM_ID) return view({ formId, kind }, null)
   if (!RAISE_FORM_ID.test(formId)) return fail('Add the Raise form id from the embed snippet (data-rd).', 'config.formId')
   const organizationId = (config.organizationId ?? '').trim()
   if (!RAISE_ORG_ID.test(organizationId)) return fail('Add the Raise organisation id from the embed snippet (data-organizationId).', 'config.organizationId')
-  return view({ formId: formId.toLowerCase(), organizationId }, null)
+  return view({ formId: formId.toLowerCase(), organizationId, kind }, null)
 }
 
 function resolveVimeo(config: Record<string, string>): EmbedResolution {
@@ -316,9 +333,9 @@ export function embedIsDonationScript(provider: string): boolean {
   return provider === 'virtuous' || provider === 'virtuous_raise'
 }
 
-/** The one field the Forms screen sends for each provider. Raise also needs organizationId. */
-export function embedInputConfig(provider: string, raw: string, organizationId = ''): Record<string, string> {
-  if (provider === 'virtuous_raise') return { formId: raw, organizationId }
+/** The one field the Forms screen sends for each provider. Raise also needs organizationId and may set kind. */
+export function embedInputConfig(provider: string, raw: string, organizationId = '', kind = ''): Record<string, string> {
+  if (provider === 'virtuous_raise') return kind ? { formId: raw, organizationId, kind } : { formId: raw, organizationId }
   if (provider === 'youtube' || provider === 'vimeo') return { videoId: raw }
   if (provider === 'virtuous' || provider === 'tally' || provider === 'google_forms') return { formId: raw }
   if (provider === 'eventbrite') return { eventId: raw }

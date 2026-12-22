@@ -609,7 +609,7 @@ export const DonationEmbed = defineBlock({
     purpose: 'The registered donation form on the page: Virtuous CRM or Virtuous Raise.',
     useWhen: 'The page should take a gift, and a CRM or Raise form is already registered under Forms and embeds. Pick the provider that matches the product the organisation uses.',
     pairsWith: ['ImpactTiers', 'DonationProgress', 'MatchBanner', 'CallToAction', 'TrustStrip'],
-    avoidWhen: 'No form is registered — use a CallToAction that links to donate instead. Never paste embed code. Do not register a Raise form as Virtuous CRM, or a CRM form as Raise.',
+    avoidWhen: 'No form is registered — use a CallToAction that links to donate instead. Never paste embed code. Do not register a Raise form as Virtuous CRM, or a CRM form as Raise. A Raise lead form belongs in an Embed section.',
     fields: 'embed id from the registered list, optional heading, anchor (usually donate), optional currency symbol for the preview amounts (match the page, for example £). Raise reads projectCode and other documented params from the page URL.',
     good: {
       note: 'The registered donation form, anchored at #donate, placed after the story and amounts.',
@@ -642,8 +642,8 @@ export const Embed = defineBlock({
   category: 'Embeds',
   tier: 'starter',
   ai: {
-    purpose: 'A registered third-party embed that is not the donation form: YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, or a generic https iframe.',
-    useWhen: 'One of those is already registered under Forms and embeds.',
+    purpose: 'A registered third-party embed that is not the donation form: YouTube, Vimeo, Google Maps, Calendly, Mailchimp, Eventbrite, Tally, Google Forms, a Virtuous Raise lead form, or a generic https iframe.',
+    useWhen: 'One of those is already registered under Forms and embeds. A Raise newsletter or other sign-up is a lead form and belongs here.',
     pairsWith: ['RichText'],
     avoidWhen: 'It is a donation form (use DonationEmbed), or you would have to paste raw code.',
     fields: 'embed id, title.',

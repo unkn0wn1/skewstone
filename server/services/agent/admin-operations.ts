@@ -88,6 +88,7 @@ import {
 import {
   archiveEmbedUndo,
   createEmbedUndo,
+  updateEmbedUndo,
   createRedirectUndo,
   deleteRedirectUndo,
   publishPageTypeUndo,
@@ -214,7 +215,7 @@ const I = {
   createEmbed: z.object({
     provider: z.string().min(1).max(40).meta({ description: 'virtuous (Virtuous CRM), virtuous_raise (Virtuous Raise), youtube, vimeo, google_maps, calendly, mailchimp, eventbrite, tally, google_forms, iframe.' }),
     name: z.string().trim().min(1).max(100),
-    config: z.record(z.string().max(40), z.string().max(4000)).meta({ description: 'formId, videoId, url or eventId. virtuous_raise also needs organizationId.' }),
+    config: z.record(z.string().max(40), z.string().max(4000)).meta({ description: 'formId, videoId, url or eventId. virtuous_raise also needs organizationId. virtuous_raise kind is donation (default) or lead.' }),
     reason,
   }).strict(),
   pageVersion: ident('The version id from list_page_versions.', 'ver_01K...'),
@@ -1075,9 +1076,21 @@ export const ADMIN_OPERATIONS: Operation[] = [
     undo: createEmbedUndo,
     run: (ctx, agent, input) => createEmbed(ctx, actorOf(agent), input),
     summary: 'Register an embed or donation form.',
-    what: 'Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId).',
+    what: 'Registers an embed for sections. Use provider virtuous for Virtuous CRM (data-vform) and virtuous_raise for Virtuous Raise (data-rd plus data-organizationId). A Raise form defaults to kind donation. Set config.kind to lead for a newsletter or other sign-up.',
     use: 'The person gave you an id or address to register.', not: 'It is already registered (list_embeds).', effect: 'LIVE for sections; pages change only when published.', returns: 'The embed.',
     hint: HINT_SECURITY, example: { provider: 'virtuous_raise', name: 'Raise donation form', config: { formId: '36fcf9de-35e9-4677-a1dc-028df57e538d', organizationId: '41058' }, reason: 'The owner asked to add the Raise donation form.' },
+  }),
+  m({
+    name: 'update_embed', action: 'manage_embeds', path: '/manage/embeds/update', undo: updateEmbedUndo,
+    input: z.object({ embed_id: z.string(), kind: z.string(), reason }).strict(),
+    run: () => { throw new Error('update_embed is not bound') },
+    summary: 'Set a Raise form kind.',
+    what: 'Changes a registered Virtuous Raise form between donation and lead. Donation keeps the donation box. Lead draws an ordinary embed. Pages change when they are published again.',
+    use: 'The person asked to mark a Raise form as a newsletter or other sign-up, or to put a lead form back to donation.',
+    not: 'You want to register a form: create_embed. The embed is not Virtuous Raise.',
+    effect: 'LIVE for the registered form. Pages change only when published.',
+    returns: '`id`, `kind`.',
+    example: { embed_id: 'emb_01K...', kind: 'lead', reason: 'The owner asked to treat the Raise newsletter as a lead form.' },
   }),
   // ------------------------------------------------------------------ pages and media
   m({
