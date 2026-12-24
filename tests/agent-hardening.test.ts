@@ -1,4 +1,7 @@
 // Phase 6 hardening: alerts (webhook), the untrusted-content notice, rendered previews, the audit list and presets.
+import http from 'node:http'
+import net from 'node:net'
+import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { jobs } from '../server/db/schema'
 import { carriesSiteContent, NO_SITE_CONTENT, OPERATIONS, SITE_CONTENT_NOTICE } from '../server/services/agent/operations'
@@ -85,6 +88,57 @@ describe('webhook settings and sending', () => {
   it('signs as sha256 HMAC over "<timestamp>.<body>"', () => {
     expect(signBody('s3cret-value', '1700000000', '{}')).toMatch(/^sha256=[0-9a-f]{64}$/)
     expect(signBody('s3cret-value', '1700000000', '{}')).not.toBe(signBody('s3cret-value', '1700000001', '{}'))
+  })
+
+  it('delivers through the pinned transport when SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP=1 and blocks DNS rebinding', async () => {
+    const received: string[] = []
+    const server = http.createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      req.on('end', () => {
+        received.push(Buffer.concat(chunks).toString('utf8'))
+        res.writeHead(204)
+        res.end()
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
+
+    let tcpConnections = 0
+    const trap = net.createServer((socket) => {
+      tcpConnections++
+      socket.destroy()
+    })
+    await new Promise<void>((resolve) => trap.listen(0, '127.0.0.1', resolve))
+    const trapPort = (trap.address() as AddressInfo).port
+
+    const prevAllowHttp = process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP
+    try {
+      process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP = '1'
+      const w = await world()
+      setWebhook(w.ctx, w.admin, { url: `http://127.0.0.1:${port}/alerts`, events: ['published'] })
+      queueTestWebhook(w.ctx, w.admin)
+      await runAll(w, { ...handlers, agent_webhook: createWebhookHandler() } as any)
+      expect(received).toHaveLength(1)
+      expect(JSON.parse(received[0]!)).toMatchObject({ event: 'test' })
+
+      delete process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP
+      setWebhook(w.ctx, w.admin, { url: `https://rebind-hook.example:${trapPort}/alerts`, events: ['published'] })
+      queueTestWebhook(w.ctx, w.admin)
+      let lookups = 0
+      await runAll(w, {
+        ...handlers,
+        agent_webhook: createWebhookHandler({ resolve: async () => (++lookups === 1 ? ['93.184.216.34'] : ['127.0.0.1']) }),
+      } as any)
+      expect(lookups).toBe(2)
+      expect(tcpConnections).toBe(0)
+      expect(queued(w).at(-1)!.lastError).toMatch(/inside this network/)
+    } finally {
+      if (prevAllowHttp === undefined) delete process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP
+      else process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP = prevAllowHttp
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      await new Promise<void>((resolve) => trap.close(() => resolve()))
+    }
   })
 })
 
