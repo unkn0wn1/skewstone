@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { createRenderer, defineComponent, effectScope } from 'vue'
 import { cloneDraft } from '#shared/clone'
 import { defaultBrandDoc, type BrandDoc } from '#shared/brand'
 import { ApiError, api } from '../app/utils/api'
@@ -54,6 +54,30 @@ function refresh(over: { pack?: Partial<BrandEditorPack>; review?: { id: string 
 function screenOf(canEdit: () => unknown = () => true) {
   const scope = effectScope()
   return scope.run(() => useBrandEditor(canEdit))!
+}
+
+function mountScreen(canEdit: () => unknown = () => true) {
+  let result!: ReturnType<typeof useBrandEditor>
+  const { createApp } = createRenderer({
+    patchProp() {},
+    insert() {},
+    remove() {},
+    createElement: (tag) => ({ tag }),
+    createText: (text) => ({ text }),
+    createComment: (text) => ({ text }),
+    setText() {},
+    setElementText() {},
+    parentNode: () => null,
+    nextSibling: () => null,
+  })
+  const app = createApp(defineComponent({
+    setup() {
+      result = useBrandEditor(canEdit)
+      return () => null
+    },
+  }))
+  app.mount({ tag: 'root' })
+  return { screen: result, unmount: () => app.unmount() }
 }
 
 async function loaded(canEdit: () => unknown = () => true) {
@@ -866,5 +890,72 @@ describe('useBrandEditor', () => {
     expect(screen.pack.value?.workflowState).toBe('approved')
     expect(apiMock.mock.calls.filter((call) => call[0] === '/brand')).toHaveLength(76)
     expect(apiMock.mock.calls.some((call) => call[0] === '/manage/brand/replace')).toBe(false)
+  })
+
+  it('serializes edits that arrive during an in-flight save with the updated revision and never displays saved prematurely', async () => {
+    const screen = await loaded()
+    vi.useFakeTimers()
+    const first = { ...cloneDraft(screen.doc.value), tokens: { ...screen.doc.value.tokens, ink: '#112233' } }
+    const second = { ...first, tokens: { ...first.tokens, ink: '#445566' } }
+
+    let resolveSave1: (value: unknown) => void = () => {}
+    let resolveSave2: (value: unknown) => void = () => {}
+    apiMock
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSave1 = resolve }))
+      .mockResolvedValueOnce(refresh())
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSave2 = resolve }))
+      .mockResolvedValueOnce(refresh())
+
+    screen.doc.value = first
+    screen.scheduleSave()
+    await vi.advanceTimersByTimeAsync(600)
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/manage/brand/replace', {
+      method: 'POST',
+      body: { base_revision: 4, doc: first, reason: 'Autosaved the brand in Brand and Design' },
+    })
+
+    // Second edit arrives while save #1 is in flight.
+    screen.doc.value = second
+    screen.scheduleSave()
+    resolveSave1({ revision: 5, doc: first, warnings: [] })
+    await vi.waitFor(() => expect(apiMock).toHaveBeenCalledTimes(3))
+    expect(screen.saveStatus.value).toBe('saving')
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/manage/brand/replace', {
+      method: 'POST',
+      body: { base_revision: 5, doc: second, reason: 'Autosaved the brand in Brand and Design' },
+    })
+
+    resolveSave2({ revision: 6, doc: second, warnings: [] })
+    await vi.waitFor(() => expect(screen.saveStatus.value).toBe('saved'))
+    expect(apiMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('flushes pending edits on unmount and skips flushing when clean', async () => {
+    vi.useFakeTimers()
+    apiMock.mockResolvedValueOnce(payload())
+    const mounted = mountScreen()
+    await mounted.screen.load()
+    apiMock.mockReset()
+
+    const edited = { ...cloneDraft(mounted.screen.doc.value), tokens: { ...mounted.screen.doc.value.tokens, ink: '#123456' } }
+    apiMock.mockResolvedValueOnce({ revision: 5, doc: edited, warnings: [] }).mockResolvedValueOnce(refresh())
+    mounted.screen.doc.value = edited
+    mounted.screen.scheduleSave()
+    mounted.unmount()
+    await vi.waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2))
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/manage/brand/replace', {
+      method: 'POST',
+      body: { base_revision: 4, doc: edited, reason: 'Autosaved the brand in Brand and Design' },
+    })
+
+    apiMock.mockReset()
+    apiMock.mockResolvedValueOnce(payload())
+    const clean = mountScreen()
+    await clean.screen.load()
+    apiMock.mockReset()
+    clean.unmount()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(apiMock).not.toHaveBeenCalled()
   })
 })

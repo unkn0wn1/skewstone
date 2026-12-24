@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createRenderer, defineComponent } from 'vue'
 import { ApiError, api } from '../app/utils/api'
 import { useAgentChange, type Preview, type PreviewItem } from '../app/composables/useAgentChange'
 
@@ -58,7 +59,33 @@ const parts = {
   ],
 }
 
+function mountChange(id: () => string = () => 'chg_1') {
+  let result!: ReturnType<typeof useAgentChange>
+  const { createApp } = createRenderer({
+    patchProp() {},
+    insert() {},
+    remove() {},
+    createElement: (tag) => ({ tag }),
+    createText: (text) => ({ text }),
+    createComment: (text) => ({ text }),
+    setText() {},
+    setElementText() {},
+    parentNode: () => null,
+    nextSibling: () => null,
+  })
+  const app = createApp(defineComponent({
+    setup() {
+      result = useAgentChange(id)
+      return () => null
+    },
+  }))
+  app.mount({ tag: 'root' })
+  return { screen: result, unmount: () => app.unmount() }
+}
+
 afterEach(() => {
+  vi.clearAllTimers()
+  vi.useRealTimers()
   apiMock.mockReset()
 })
 
@@ -251,5 +278,35 @@ describe('useAgentChange', () => {
     expect(screen.menus.value).toEqual({ main: mainDoc })
     expect(screen.loading.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(12)
+  })
+
+  it('stops polling when unmounted', async () => {
+    vi.useFakeTimers()
+    const publishing: Preview = { ...preview([homePage]), change: { ...change, status: 'publishing' } }
+    apiMock.mockResolvedValue(publishing)
+    const mounted = mountChange()
+    await mounted.screen.load()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(400)
+    expect(apiMock).toHaveBeenCalledTimes(2)
+
+    mounted.unmount()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(apiMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops polling after the 150-poll cap while still publishing', async () => {
+    vi.useFakeTimers()
+    const publishing: Preview = { ...preview([homePage]), change: { ...change, status: 'publishing' } }
+    apiMock.mockResolvedValue(publishing)
+    const mounted = mountChange()
+    await mounted.screen.load()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+
+    // Advance well past 150 * 400ms = 60_000ms.
+    await vi.advanceTimersByTimeAsync(80_000)
+    expect(apiMock).toHaveBeenCalledTimes(151)
+    mounted.unmount()
   })
 })

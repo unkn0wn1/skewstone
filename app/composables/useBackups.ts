@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 
 export interface BackupSettings {
@@ -39,6 +39,27 @@ export interface BackupStatus {
   defaultDir: string
 }
 
+async function runBackupAction<T>(
+  state: { busy: Ref<boolean>; error: Ref<string>; saved: Ref<string> },
+  fn: () => Promise<T>,
+  done: string,
+  failed: string,
+): Promise<T | null> {
+  state.busy.value = true
+  state.error.value = ''
+  state.saved.value = ''
+  try {
+    const result = await fn()
+    state.saved.value = done
+    return result
+  } catch (err) {
+    state.error.value = err instanceof ApiError ? err.message : failed
+    return null
+  } finally {
+    state.busy.value = false
+  }
+}
+
 export function useBackups() {
   const loading = ref(true)
   const busy = ref(false)
@@ -50,6 +71,21 @@ export function useBackups() {
   const keyShown = ref<{ key: string; fingerprint: string } | null>(null)
   const confirmReplace = ref(false)
   const copied = ref(false)
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
+
+  function clearReloadTimer() {
+    if (!reloadTimer) return
+    clearTimeout(reloadTimer)
+    reloadTimer = null
+  }
+
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => {
+      disposed = true
+      clearReloadTimer()
+    })
+  }
 
   function apply(data: BackupStatus) {
     status.value = data
@@ -69,21 +105,7 @@ export function useBackups() {
     }
   }
 
-  async function run<T>(fn: () => Promise<T>, done: string, failed: string): Promise<T | null> {
-    busy.value = true
-    error.value = ''
-    saved.value = ''
-    try {
-      const result = await fn()
-      saved.value = done
-      return result
-    } catch (err) {
-      error.value = err instanceof ApiError ? err.message : failed
-      return null
-    } finally {
-      busy.value = false
-    }
-  }
+  const run = <T>(fn: () => Promise<T>, done: string, failed: string) => runBackupAction({ busy, error, saved }, fn, done, failed)
 
   async function saveSettings() {
     const data = await run(() => api<BackupStatus>('/backups/settings', { method: 'PUT', body: { dir: dir.value.trim() || null, encrypt: encrypt.value } }), 'Backup settings saved.', 'Could not save the backup settings.')
@@ -102,7 +124,12 @@ export function useBackups() {
 
   async function backUpNow() {
     await run(() => api('/backups', { method: 'POST', body: {} }), 'A backup has been queued. Its result appears below when it finishes.', 'Could not start a backup.')
-    setTimeout(load, 4000)
+    if (disposed) return
+    clearReloadTimer()
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null
+      if (!disposed) void load()
+    }, 4000)
   }
 
   return {

@@ -23,11 +23,6 @@
       "count": 2
     }
   },
-  "app/composables/useSitePartEditor.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "app/pages/brand/index.vue": {
     "max-lines": {
       "count": 1

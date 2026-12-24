@@ -355,12 +355,28 @@ function previewOf(path: string) {
   return id ? previews.value[id] : undefined
 }
 
+const refreshTimers = new Set<ReturnType<typeof setTimeout>>()
+
+function clearRefreshTimers() {
+  for (const timer of refreshTimers) clearTimeout(timer)
+  refreshTimers.clear()
+}
+
 // The crop's files are made in the background; ask the canvas to fetch the photo again now and once they are ready.
 function onCropApproved() {
   cropFor.value = null
   mediaVersion.value++
-  for (const ms of [1500, 4000]) setTimeout(() => mediaVersion.value++, ms)
+  clearRefreshTimers()
+  for (const ms of [1500, 4000]) {
+    const timer = setTimeout(() => {
+      refreshTimers.delete(timer)
+      mediaVersion.value++
+    }, ms)
+    refreshTimers.add(timer)
+  }
 }
+
+onBeforeUnmount(clearRefreshTimers)
 
 function openCrop(field: FieldSpec) {
   const id = textValue(`${field.path}.media`)

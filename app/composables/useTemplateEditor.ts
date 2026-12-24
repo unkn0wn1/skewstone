@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { cloneDraft } from '#shared/clone'
 import type { PluginCatalogBlock } from '#shared/blocks/fields'
@@ -7,6 +7,7 @@ import type { WorkflowState } from '#shared/workflow'
 import { setPluginCatalog } from '../utils/block-fields'
 import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch, type PublishSnapshot, type PublishWatchResult } from './usePublishWatch'
+import { useAutosave, type UseAutosaveReturn } from './useAutosave'
 
 export interface TemplateRow {
   id: string
@@ -42,7 +43,7 @@ interface State {
   review: Ref<{ id: string } | null>
   saveStatus: Ref<'saved' | 'saving' | 'error' | ''>
   edited: Ref<boolean>
-  pending: boolean
+  autosave: UseAutosaveReturn
   submitting: Ref<boolean>
   showSubmit: Ref<boolean>
   submitNote: Ref<string>
@@ -70,6 +71,7 @@ async function loadTemplate(state: State, opts?: { quiet?: boolean }) {
     revision.value = data.revision
     review.value = data.review
     edited.value = data.template.draftVersionId !== data.template.publishedVersionId
+    state.autosave.reset()
   } catch (err) {
     if (opts?.quiet) throw err
     error.value = err instanceof ApiError ? err.message : 'Could not load this page type.'
@@ -78,33 +80,41 @@ async function loadTemplate(state: State, opts?: { quiet?: boolean }) {
   }
 }
 
-async function saveTemplate(state: State) {
+function createTemplateAutosave(state: State): UseAutosaveReturn {
   const { doc, canEdit, saveStatus, error, revision, edited, pack, review, id } = state
-  if (!doc.value || !canEdit() || !state.pending) return
-  state.pending = false
-  saveStatus.value = 'saving'
-  error.value = ''
-  try {
-    const result = await api<TemplateSave>(`/templates/${id()}/ops`, {
-      method: 'POST',
-      body: { baseRevision: revision.value, ops: [{ op: 'replace', doc: cloneDraft(doc.value) }] },
-    })
-    revision.value = result.revision
-    doc.value = result.doc
-    edited.value = true
-    if (pack.value) {
-      pack.value.label = result.doc.label
-      if (result.reviewWithdrawn) {
-        pack.value.workflowState = pack.value.publishedVersionId ? 'published' : 'draft'
-        review.value = null
+  return useAutosave<TemplateSave>({
+    delayMs: 400,
+    canSave: () => Boolean(doc.value && canEdit()),
+    save() {
+      const sending = cloneDraft(doc.value!)
+      saveStatus.value = 'saving'
+      error.value = ''
+      return api<TemplateSave>(`/templates/${id()}/ops`, {
+        method: 'POST',
+        body: { baseRevision: revision.value, ops: [{ op: 'replace', doc: sending }] },
+      })
+    },
+    onSaved(result, { superseded }) {
+      revision.value = result.revision
+      edited.value = true
+      if (pack.value) {
+        pack.value.label = result.doc.label
+        if (result.reviewWithdrawn) {
+          pack.value.workflowState = pack.value.publishedVersionId ? 'published' : 'draft'
+          review.value = null
+        }
       }
-    }
-    saveStatus.value = 'saved'
-  } catch (err) {
-    saveStatus.value = 'error'
-    error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save this page type.'
-    if (err instanceof ApiError && err.code === 'conflict') await loadTemplate(state)
-  }
+      if (!superseded) {
+        doc.value = result.doc
+        saveStatus.value = 'saved'
+      }
+    },
+    async onError(err) {
+      saveStatus.value = 'error'
+      error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save this page type.'
+      if (err instanceof ApiError && err.code === 'conflict') await loadTemplate(state)
+    },
+  })
 }
 
 async function publishTemplate(state: State) {
@@ -113,7 +123,7 @@ async function publishTemplate(state: State) {
   error.value = ''
   publishNotice.value = ''
   try {
-    if (state.pending) await saveTemplate(state)
+    await state.autosave.flush()
     const note = submitNote.value.trim() ? { note: submitNote.value.trim() } : {}
     let queued: unknown
     try {
@@ -166,22 +176,17 @@ export function useTemplateEditor(id: () => string, canEdit: () => unknown, askO
   const submitNote = ref('')
   const { notice: publishNotice, afterPublish } = usePublishWatch()
   const state: State = {
-    id, canEdit, askOverride, loading, error, pack, doc, revision, review, saveStatus, edited, pending: false,
+    id, canEdit, askOverride, loading, error, pack, doc, revision, review, saveStatus, edited,
+    autosave: null as unknown as UseAutosaveReturn,
     submitting, showSubmit, submitNote, publishNotice, afterPublish,
   }
+  state.autosave = createTemplateAutosave(state)
   const hasChanges = computed(() => edited.value || (!!pack.value && pack.value.draftVersionId !== pack.value.publishedVersionId))
-  let timer: ReturnType<typeof setTimeout> | null = null
 
   function queueSave() {
     if (!canEdit()) return
-    state.pending = true
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => { void saveTemplate(state) }, 400)
+    state.autosave.schedule()
   }
-
-  onBeforeUnmount(() => {
-    if (timer) clearTimeout(timer)
-  })
 
   return {
     loading, error, pack, doc, review, saveStatus, submitting, showSubmit, submitNote, publishNotice, hasChanges, queueSave,
