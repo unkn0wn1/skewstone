@@ -90,9 +90,9 @@ onMounted(load)
         <FwbSelect :model-value="provider" label="Provider" :options="[...PROVIDERS]" @update:model-value="onProviderChange(String($event))" />
       </div>
 
-      <div class="mb-4">
-        <FwbInput v-model="baseUrl" label="Base URL" :placeholder="provider === 'custom' ? 'https://example.com/v1' : 'Leave blank to use the provider default'" />
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Needed for a custom or local server. For the named providers, leave this blank unless you have a reason to change it.</p>
+      <div v-if="provider === 'custom'" class="mb-4">
+        <FwbInput v-model="baseUrl" label="Base URL" placeholder="https://example.com/v1" required />
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">HTTPS address for your OpenAI-compatible server. Changing the base URL clears any saved API key.</p>
       </div>
 
       <div v-if="provider === 'xai'" class="mb-4">

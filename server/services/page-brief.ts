@@ -278,7 +278,7 @@ async function callModel(ctx: ServiceCtx, actor: ActingAs, sessionId: string, sy
       ],
     })
   } catch (error) {
-    recordProviderFailure(ctx.now().getTime())
+    recordProviderFailure(ctx.now().getTime(), ctx.siteId)
     const message = error instanceof ProviderError || error instanceof AppError ? error.message : "The assistant isn't available right now. Everything else works as normal."
     return { error: message }
   }

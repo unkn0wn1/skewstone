@@ -3,6 +3,8 @@
 // See docs/12-ai-harness.md#bring-your-own-model.
 import { readFileSync } from 'node:fs'
 import type { SiteSettings } from '../../shared/settings'
+import { demoMode } from './demo-mode'
+import { fetchSafely, type Resolver } from './net-guard'
 
 export interface ToolCall {
   id: string
@@ -68,10 +70,14 @@ export const PROVIDER_BASE_URLS: Record<Exclude<SiteSettings['ai']['provider'], 
   anthropic: 'https://api.anthropic.com/v1',
 }
 
+export function allowPrivateAiBaseUrl(): boolean {
+  return process.env.SITEBUILDER_AI_ALLOW_PRIVATE_BASE_URL === '1' && !demoMode()
+}
+
 export function defaultBaseUrl(provider: SiteSettings['ai']['provider'], override: string | null): string | null {
-  if (override) return override.replace(/\/+$/, '')
-  if (provider === 'custom') return null
-  return PROVIDER_BASE_URLS[provider]
+  if (provider !== 'custom') return PROVIDER_BASE_URLS[provider]
+  const trimmed = override?.trim()
+  return trimmed ? trimmed.replace(/\/+$/, '') : null
 }
 
 type FetchFn = typeof fetch
@@ -79,12 +85,19 @@ type FetchFn = typeof fetch
 export function openAiCompatibleProvider(opts: {
   baseUrl: string
   apiKey: string
+  provider?: SiteSettings['ai']['provider']
+  allowPrivate?: boolean
   extraHeaders?: Record<string, string>
   fetch?: FetchFn
+  resolve?: Resolver
   timeoutMs?: number
 }): ModelProvider {
   const baseUrl = opts.baseUrl.replace(/\/+$/, '')
-  const fetchFn = opts.fetch ?? fetch
+  const useCustomFetch = opts.fetch !== undefined && opts.fetch !== globalThis.fetch
+  const allowPrivate =
+    opts.provider !== undefined
+      ? opts.provider === 'custom' && (opts.allowPrivate ?? allowPrivateAiBaseUrl())
+      : (opts.allowPrivate ?? false)
   const timeoutMs = opts.timeoutMs ?? 30_000
 
   async function complete(req: ChatRequest): Promise<ChatResult> {
@@ -93,22 +106,31 @@ export function openAiCompatibleProvider(opts: {
     const signal = req.signal
       ? AbortSignal.any([req.signal, controller.signal])
       : controller.signal
+    const url = `${baseUrl}/chat/completions`
+    const init: RequestInit = {
+      method: 'POST',
+      signal,
+      redirect: 'manual',
+      headers: {
+        authorization: `Bearer ${opts.apiKey}`,
+        'content-type': 'application/json',
+        ...opts.extraHeaders,
+      },
+      body: JSON.stringify({
+        model: req.model,
+        messages: req.messages.map(toApiMessage),
+        ...(req.tools?.length ? { tools: req.tools, tool_choice: 'auto' } : {}),
+        temperature: 0.3,
+      }),
+    }
     try {
-      const res = await fetchFn(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        signal,
-        headers: {
-          authorization: `Bearer ${opts.apiKey}`,
-          'content-type': 'application/json',
-          ...opts.extraHeaders,
-        },
-        body: JSON.stringify({
-          model: req.model,
-          messages: req.messages.map(toApiMessage),
-          ...(req.tools?.length ? { tools: req.tools, tool_choice: 'auto' } : {}),
-          temperature: 0.3,
-        }),
-      })
+      const res = useCustomFetch
+        ? await opts.fetch!(url, init)
+        : await fetchSafely(url, init, { allowPrivate, resolve: opts.resolve, urlOpts: { field: 'ai.baseUrl' } })
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => {})
+        throw new ProviderError(`The model provider returned a redirect (${res.status}), which is not allowed.`, res.status)
+      }
       const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>
       if (!res.ok) {
         const err = raw.error as { message?: string } | undefined
@@ -117,7 +139,9 @@ export function openAiCompatibleProvider(opts: {
       return parseCompletion(raw)
     } catch (error) {
       if (error instanceof ProviderError) throw error
-      if (error instanceof Error && error.name === 'AbortError') throw new ProviderError('The model provider timed out.')
+      if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+        throw new ProviderError('The model provider timed out.')
+      }
       throw new ProviderError(error instanceof Error ? error.message : 'The model provider could not be reached.')
     } finally {
       clearTimeout(timer)

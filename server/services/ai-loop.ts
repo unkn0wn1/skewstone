@@ -6,7 +6,7 @@ import { sites } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { addAiUsage, appendAiMessage, cancelAiSession, chatToolsAvailable, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession, type ToolResult } from './ai'
 import { buildTurnMessages, type ChatHistoryItem } from './ai-context'
-import { extraHeadersFor, mockProvider, openAiCompatibleProvider, ProviderError, defaultBaseUrl, providerFromEnvMock, type ChatMessage, type ModelProvider } from './ai-provider'
+import { extraHeadersFor, mockProvider, openAiCompatibleProvider, PROVIDER_BASE_URLS, ProviderError, defaultBaseUrl, providerFromEnvMock, type ChatMessage, type ModelProvider } from './ai-provider'
 import { chatToolsFor } from './ai-tools-schema'
 import { getSecret, hasSecret, secretKeyFromEnv } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
@@ -29,8 +29,8 @@ export type AiEvent =
 export type AiLimitReason = 'request' | 'session' | 'monthly' | 'steps'
 
 const cancelFlags = new Set<string>()
-const recentFailures: number[] = []
-let pausedUntil = 0
+const DEFAULT_BREAKER_SITE = '__default__'
+const siteBreakers = new Map<string, { failures: number[]; pausedUntil: number }>()
 
 export function requestAiCancel(sessionId: string) {
   cancelFlags.add(sessionId)
@@ -40,20 +40,31 @@ export function clearAiCancel(sessionId: string) {
   cancelFlags.delete(sessionId)
 }
 
-export function resetAiCircuitBreaker() {
-  recentFailures.length = 0
-  pausedUntil = 0
+export function resetAiCircuitBreaker(siteId?: string) {
+  if (siteId === undefined) siteBreakers.clear()
+  else siteBreakers.delete(siteId)
 }
 
-export function recordProviderFailure(nowMs: number) {
-  recentFailures.push(nowMs)
+export function recordProviderFailure(nowMs: number, siteId = DEFAULT_BREAKER_SITE) {
+  let entry = siteBreakers.get(siteId)
+  if (!entry) {
+    entry = { failures: [], pausedUntil: 0 }
+    siteBreakers.set(siteId, entry)
+  }
+  entry.failures.push(nowMs)
   const windowStart = nowMs - 5 * 60_000
-  while (recentFailures.length && recentFailures[0]! < windowStart) recentFailures.shift()
-  if (recentFailures.length >= 3) pausedUntil = nowMs + 2 * 60_000
+  while (entry.failures.length && entry.failures[0]! < windowStart) entry.failures.shift()
+  if (entry.failures.length >= 3) entry.pausedUntil = nowMs + 2 * 60_000
 }
 
-export function providerPaused(nowMs: number): boolean {
-  return nowMs < pausedUntil
+export function providerPaused(nowMs: number, siteId = DEFAULT_BREAKER_SITE): boolean {
+  const entry = siteBreakers.get(siteId)
+  if (!entry) return false
+  if (nowMs < entry.pausedUntil) return true
+  if (!entry.failures.length || entry.failures[entry.failures.length - 1]! < nowMs - 5 * 60_000) {
+    siteBreakers.delete(siteId)
+  }
+  return false
 }
 
 export interface ResolvedAi {
@@ -76,7 +87,7 @@ export function resolveAi(ctx: ServiceCtx): ResolvedAi {
   const baseUrl = defaultBaseUrl(settings.provider, settings.baseUrl)
   let reason: ResolvedAi['reason'] = 'ready'
   if (!settings.enabled) reason = 'off'
-  else if (providerPaused(ctx.now().getTime())) reason = 'paused'
+  else if (providerPaused(ctx.now().getTime(), ctx.siteId)) reason = 'paused'
   else if (monthCapMicros > 0 && monthMicros >= monthCapMicros) reason = 'monthly'
   else if (!settings.model) reason = 'no_model'
   else if (!mock && !hasKey) reason = 'no_key'
@@ -121,7 +132,7 @@ export function resolveProvider(ctx: ServiceCtx, resolved: ResolvedAi, injected?
   const baseUrl = resolved.baseUrl
   if (!baseUrl) throw new AppError('ai_unavailable', unavailableMessage('no_model'))
   if (resolved.settings.provider === 'xai' && isXaiOauthConnected(ctx)) {
-    return xaiOauthModelProvider(ctx, baseUrl)
+    return xaiOauthModelProvider(ctx)
   }
   let key: string | null = null
   try {
@@ -132,15 +143,21 @@ export function resolveProvider(ctx: ServiceCtx, resolved: ResolvedAi, injected?
   if (!key) throw new AppError('ai_unavailable', unavailableMessage('no_key'))
   return openAiCompatibleProvider({
     baseUrl,
+    provider: resolved.settings.provider,
     apiKey: key,
     extraHeaders: extraHeadersFor(resolved.settings.provider),
   })
 }
 
-function xaiOauthModelProvider(ctx: ServiceCtx, baseUrl: string): ModelProvider {
+function xaiOauthModelProvider(ctx: ServiceCtx): ModelProvider {
   const complete: ModelProvider['complete'] = async (req) => {
     const call = async (token: string) =>
-      openAiCompatibleProvider({ baseUrl, apiKey: token, extraHeaders: extraHeadersFor('xai') }).complete(req)
+      openAiCompatibleProvider({
+        baseUrl: PROVIDER_BASE_URLS.xai,
+        provider: 'xai',
+        apiKey: token,
+        extraHeaders: extraHeadersFor('xai'),
+      }).complete(req)
     try {
       return await call(await xaiOauthAccessToken(ctx))
     } catch (error) {
@@ -289,7 +306,7 @@ export async function* runAiTurn(
       try {
         result = await provider.complete({ model, messages, tools })
       } catch (error) {
-        recordProviderFailure(ctx.now().getTime())
+        recordProviderFailure(ctx.now().getTime(), ctx.siteId)
         const message = error instanceof ProviderError ? error.message : "The assistant isn't available right now. Everything else works as normal."
         yield { type: 'finished', reason: 'unavailable', message: /timeout|reach|provider/i.test(message) ? "The assistant isn't available right now. Everything else works as normal." : message }
         return
@@ -409,7 +426,7 @@ export async function testAiConnection(ctx: ServiceCtx, opts: { provider?: Model
       tokensOut: result.usage.tokensOut,
     }
   } catch (error) {
-    recordProviderFailure(ctx.now().getTime())
+    recordProviderFailure(ctx.now().getTime(), ctx.siteId)
     if (error instanceof AppError) throw error
     const message = error instanceof ProviderError ? error.message : "The assistant isn't available right now. Everything else works as normal."
     throw new AppError('ai_unavailable', /timeout|reach|provider/i.test(message) ? "The assistant isn't available right now. Everything else works as normal." : message)

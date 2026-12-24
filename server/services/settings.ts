@@ -10,8 +10,10 @@ import { inTx, type ActingAs, type ServiceCtx } from './context'
 import { demoMode } from './demo-mode'
 import { AppError, forbidden } from './errors'
 import { sanitizeRobotsTxt } from '../../shared/robots'
-import { USER_SECRET_NAMES } from './auth'
+import { allowPrivateAiBaseUrl } from './ai-provider'
+import { deleteSecret, hasSecret, USER_SECRET_NAMES } from './auth'
 import { enqueueJob } from './jobs'
+import { checkPublicUrl } from './net-guard'
 import { useMultisite } from './multisite/state'
 import { currentRelease } from './publish'
 import { primaryHostOf } from './site-host'
@@ -73,6 +75,25 @@ function publishedSearchMissing(ctx: ServiceCtx): boolean {
   return true
 }
 
+function normaliseAiPatch(before: SiteSettings['ai'], patchAi: NonNullable<SettingsPatch['ai']>): NonNullable<SettingsPatch['ai']> {
+  const nextProvider = patchAi.provider ?? before.provider
+  const explicitBaseUrl = 'baseUrl' in patchAi && patchAi.baseUrl !== undefined
+  if (nextProvider !== 'custom') {
+    if (explicitBaseUrl && patchAi.baseUrl !== null) {
+      throw new AppError('validation_failed', 'Custom base URL is only allowed when provider is custom.', [
+        { path: 'ai.baseUrl', message: 'Custom base URL is only allowed when provider is custom.' },
+      ])
+    }
+    return { ...patchAi, baseUrl: null }
+  }
+  const nextBaseUrl = explicitBaseUrl ? patchAi.baseUrl : before.baseUrl
+  if (nextBaseUrl != null) {
+    const cleaned = checkPublicUrl(nextBaseUrl, { allowHttp: allowPrivateAiBaseUrl(), field: 'ai.baseUrl' })
+    return { ...patchAi, baseUrl: cleaned }
+  }
+  return patchAi
+}
+
 export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: SettingsPatch) {
   if (!can(actor, 'settings.manage')) throw forbidden()
   if (demoMode()) {
@@ -102,6 +123,9 @@ export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: Settings
     if (rest.mail && 'googleWorkspaceDomain' in rest.mail) {
       rest.mail = { ...rest.mail, googleWorkspaceDomain: parseWorkspaceDomain(rest.mail.googleWorkspaceDomain) }
     }
+    if (rest.ai) {
+      rest.ai = normaliseAiPatch(before.ai, rest.ai)
+    }
     const settings = mergeSettings(before, rest)
     const nextName = name !== undefined ? name : site.name
     const nextDomain = primaryDomain !== undefined ? primaryDomain : site.primaryDomain
@@ -110,13 +134,19 @@ export function updateSettings(ctx: ServiceCtx, actor: ActingAs, patch: Settings
       .set({ settings, ...(name !== undefined ? { name } : {}), ...(primaryDomain !== undefined ? { primaryDomain } : {}) })
       .where(eq(sites.id, ctx.siteId))
       .run()
+    const aiKeyCleared = settings.ai.baseUrl !== before.ai.baseUrl && hasSecret(ctx, 'ai_api_key')
+    if (aiKeyCleared) deleteSecret(ctx, 'ai_api_key')
     const projectionChanged =
       renderProjection({ name: site.name, primaryDomain: site.primaryDomain, settings: before }) !==
       renderProjection({ name: nextName, primaryDomain: nextDomain, settings })
     // A running rebuild does not count: one more queued job reads the latest settings when it runs.
     const rebuilding = projectionChanged && currentRelease(ctx) ? queueSettingsRebuild(ctx, actor) : false
     // Tag Manager can load any script, so its changes are called out in the audit log (ADR 0011).
-    audit(ctx, actor, 'settings.updated', { type: 'site', id: ctx.siteId }, { changed: Object.keys(patch), gtmChanged: patch.tracking?.gtm !== undefined && patch.tracking.gtm !== before.tracking.gtm })
+    audit(ctx, actor, 'settings.updated', { type: 'site', id: ctx.siteId }, {
+      changed: Object.keys(patch),
+      gtmChanged: patch.tracking?.gtm !== undefined && patch.tracking.gtm !== before.tracking.gtm,
+      ...(aiKeyCleared ? { aiApiKeyCleared: true } : {}),
+    })
     return { ...getSettings(ctx), rebuilding }
   })
 }

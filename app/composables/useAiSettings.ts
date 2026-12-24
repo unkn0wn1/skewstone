@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import type { SettingsPayload } from '../utils/settings'
 import { penceToPounds, poundsToPence } from '#shared/ai-pricing'
@@ -57,6 +57,7 @@ function newState() {
     xaiExpiresAt: ref(0),
     xaiPollError: ref(''),
     pollTimer: null as ReturnType<typeof setTimeout> | null,
+    disposed: false,
   }
 }
 
@@ -125,6 +126,7 @@ function onProviderChange(state: State, value: string) {
     state.model.value = PROVIDER_DEFAULT_MODELS[next] ?? state.model.value
   }
   state.provider.value = next
+  if (next !== 'custom') state.baseUrl.value = ''
   if (next === 'xai') void loadModels(state)
 }
 
@@ -154,18 +156,14 @@ async function save(state: State) {
   }
   state.saving.value = true
   try {
-    if (state.keyValue.value.trim()) {
-      await api('/settings/secrets/ai_api_key', { method: 'PUT', body: { value: state.keyValue.value.trim() } })
-      state.keySet.value = true
-      state.keyValue.value = ''
-    }
-    await api('/settings', {
+    const nextBaseUrl = state.provider.value === 'custom' ? (state.baseUrl.value.trim() || null) : null
+    const updated = await api<Partial<SettingsPayload>>('/settings', {
       method: 'PATCH',
       body: {
         ai: {
           enabled: state.enabled.value,
           provider: state.provider.value,
-          baseUrl: state.baseUrl.value.trim() || null,
+          baseUrl: nextBaseUrl,
           model: state.model.value.trim(),
           smallModel: state.smallModel.value.trim() || null,
           monthlyCapPence,
@@ -174,6 +172,14 @@ async function save(state: State) {
         },
       },
     })
+    if (updated?.secretsSet && typeof updated.secretsSet.ai_api_key === 'boolean') {
+      state.keySet.value = updated.secretsSet.ai_api_key
+    }
+    if (state.keyValue.value.trim()) {
+      await api('/settings/secrets/ai_api_key', { method: 'PUT', body: { value: state.keyValue.value.trim() } })
+      state.keySet.value = true
+      state.keyValue.value = ''
+    }
     state.saved.value = 'Saved.'
     if (state.provider.value === 'xai') await loadModels(state)
   } catch (err) {
@@ -223,6 +229,7 @@ async function startXaiSignIn(state: State) {
   state.saved.value = ''
   try {
     const data = await api<XaiStart>('/settings/ai/xai/start', { method: 'POST', body: {} })
+    if (state.disposed) return
     state.xaiPendingId.value = data.pendingId
     state.xaiUserCode.value = data.userCode
     state.xaiVerificationUri.value = data.verificationUri
@@ -231,19 +238,22 @@ async function startXaiSignIn(state: State) {
     state.xaiConnecting.value = true
     schedulePoll(state, data.interval)
   } catch (err) {
+    if (state.disposed) return
     state.xaiPollError.value = err instanceof ApiError ? err.message : 'Could not start sign-in with xAI.'
   }
 }
 
 function schedulePoll(state: State, interval: number) {
   clearPoll(state)
+  if (state.disposed) return
   state.pollTimer = setTimeout(() => void pollXaiSignIn(state), Math.max(1, interval) * 1000)
 }
 
 async function pollXaiSignIn(state: State) {
-  if (!state.xaiPendingId.value) return
+  if (state.disposed || !state.xaiPendingId.value) return
   try {
     const data = await api<XaiPoll>('/settings/ai/xai/poll', { method: 'POST', body: { pendingId: state.xaiPendingId.value } })
+    if (state.disposed) return
     if (data.status === 'pending') {
       schedulePoll(state, data.interval ?? 5)
       return
@@ -259,6 +269,7 @@ async function pollXaiSignIn(state: State) {
     resetDeviceFlow(state)
     state.xaiPollError.value = data.message || 'Sign-in with xAI did not finish.'
   } catch (err) {
+    if (state.disposed) return
     resetDeviceFlow(state)
     state.xaiPollError.value = err instanceof ApiError ? err.message : 'Could not finish sign-in with xAI.'
   }
@@ -299,7 +310,12 @@ export function useAiSettings() {
     if (state.model.value && !ids.includes(state.model.value)) ids.push(state.model.value)
     return ids.map((id) => ({ value: id, name: id }))
   })
-  onBeforeUnmount(() => clearPoll(state))
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => {
+      state.disposed = true
+      clearPoll(state)
+    })
+  }
   return {
     loading: state.loading,
     saving: state.saving,

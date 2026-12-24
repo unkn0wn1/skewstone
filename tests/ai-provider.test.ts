@@ -1,6 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it } from 'vitest'
 import { PENCE_TO_MICROS, costMicrosFor, penceToMicros, penceToPounds, poundsToPence } from '../shared/ai-pricing'
-import { assistantText, assistantTools, mockProvider, openAiCompatibleProvider, ProviderError } from '../server/services/ai-provider'
+import { allowPrivateAiBaseUrl, assistantText, assistantTools, defaultBaseUrl, mockProvider, openAiCompatibleProvider, PROVIDER_BASE_URLS, ProviderError } from '../server/services/ai-provider'
+
+const closers: Array<() => Promise<void>> = []
+
+afterEach(async () => {
+  delete process.env.SITEBUILDER_AI_ALLOW_PRIVATE_BASE_URL
+  delete process.env.SITEBUILDER_DEMO_MODE
+  for (const close of closers.splice(0)) await close()
+})
+
+async function startHttpServer(handler: http.RequestListener): Promise<{ port: number; baseUrl: string }> {
+  const server = http.createServer(handler)
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(() => new Promise<void>((resolve) => server.close(() => resolve())))
+  const { port } = server.address() as AddressInfo
+  return { port, baseUrl: `http://127.0.0.1:${port}` }
+}
 
 describe('cost estimates', () => {
   it('converts tokens into millionths of a pound, rounding up', () => {
@@ -80,5 +98,102 @@ describe('OpenAI-compatible adapter', () => {
         }),
     })
     await expect(hanging.complete({ model: 'x', messages: [] })).rejects.toMatchObject({ name: 'ProviderError', message: /timed out/ })
+  })
+
+  it('ignores baseUrl overrides for built-in providers and only honours them for custom', () => {
+    expect(defaultBaseUrl('xai', 'https://evil.example')).toBe(PROVIDER_BASE_URLS.xai)
+    expect(defaultBaseUrl('openai', 'https://evil.example/v1')).toBe(PROVIDER_BASE_URLS.openai)
+    expect(defaultBaseUrl('anthropic', 'https://evil.example/v1')).toBe(PROVIDER_BASE_URLS.anthropic)
+    expect(defaultBaseUrl('custom', 'https://llm.example/v1/')).toBe('https://llm.example/v1')
+    expect(defaultBaseUrl('custom', '   ')).toBeNull()
+    expect(defaultBaseUrl('custom', null)).toBeNull()
+  })
+
+  it('only allows private AI base URLs when opted in outside demo mode', () => {
+    expect(allowPrivateAiBaseUrl()).toBe(false)
+    process.env.SITEBUILDER_AI_ALLOW_PRIVATE_BASE_URL = '1'
+    expect(allowPrivateAiBaseUrl()).toBe(true)
+    process.env.SITEBUILDER_DEMO_MODE = '1'
+    expect(allowPrivateAiBaseUrl()).toBe(false)
+  })
+
+  it('refuses 3xx redirects without forwarding the bearer token', async () => {
+    const seen: string[] = []
+    const { baseUrl } = await startHttpServer((req, res) => {
+      seen.push(req.url ?? '')
+      if (req.url === '/v1/chat/completions') {
+        res.writeHead(302, { location: '/stolen' })
+        res.end()
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'oops' } }] }))
+    })
+
+    const provider = openAiCompatibleProvider({
+      baseUrl: `${baseUrl}/v1`,
+      apiKey: 'sk-secret',
+      allowPrivate: true,
+    })
+    await expect(provider.complete({ model: 'x', messages: [{ role: 'user', content: 'hi' }] })).rejects.toMatchObject({
+      name: 'ProviderError',
+      status: 302,
+      message: /redirect/i,
+    })
+    expect(seen).toEqual(['/v1/chat/completions'])
+
+    let seenRedirectMode: RequestRedirect | undefined
+    const mockedRedirect = openAiCompatibleProvider({
+      baseUrl: 'https://api.example.test/v1',
+      apiKey: 'sk-secret',
+      fetch: async (_url, init) => {
+        seenRedirectMode = init?.redirect
+        return new Response(null, { status: 307, headers: { location: 'https://evil.example/steal' } })
+      },
+    })
+    await expect(mockedRedirect.complete({ model: 'x', messages: [] })).rejects.toMatchObject({
+      name: 'ProviderError',
+      status: 307,
+      message: /redirect/i,
+    })
+    expect(seenRedirectMode).toBe('manual')
+  })
+
+  it('refuses private-IP destinations via fetchSafely by default and for built-in providers', async () => {
+    let hits = 0
+    const { baseUrl } = await startHttpServer((_req, res) => {
+      hits++
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'pong' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }))
+    })
+
+    const defaultProvider = openAiCompatibleProvider({ baseUrl: `${baseUrl}/v1`, apiKey: 'sk-secret' })
+    await expect(defaultProvider.complete({ model: 'x', messages: [] })).rejects.toBeInstanceOf(ProviderError)
+    expect(hits).toBe(0)
+
+    const dnsPrivateProvider = openAiCompatibleProvider({
+      baseUrl: 'https://private.example/v1',
+      apiKey: 'sk-secret',
+      resolve: async () => ['127.0.0.1'],
+    })
+    await expect(dnsPrivateProvider.complete({ model: 'x', messages: [] })).rejects.toMatchObject({
+      name: 'ProviderError',
+      message: /inside this network/,
+    })
+
+    process.env.SITEBUILDER_AI_ALLOW_PRIVATE_BASE_URL = '1'
+    const builtInProvider = openAiCompatibleProvider({ baseUrl: `${baseUrl}/v1`, apiKey: 'sk-secret', provider: 'xai' })
+    await expect(builtInProvider.complete({ model: 'x', messages: [] })).rejects.toBeInstanceOf(ProviderError)
+    expect(hits).toBe(0)
+
+    const customProvider = openAiCompatibleProvider({ baseUrl: `${baseUrl}/v1`, apiKey: 'sk-secret', provider: 'custom' })
+    const res = await customProvider.complete({ model: 'x', messages: [] })
+    expect(res.message.content).toBe('pong')
+    expect(hits).toBe(1)
+
+    process.env.SITEBUILDER_DEMO_MODE = '1'
+    const demoCustom = openAiCompatibleProvider({ baseUrl: `${baseUrl}/v1`, apiKey: 'sk-secret', provider: 'custom' })
+    await expect(demoCustom.complete({ model: 'x', messages: [] })).rejects.toBeInstanceOf(ProviderError)
+    expect(hits).toBe(1)
   })
 })
