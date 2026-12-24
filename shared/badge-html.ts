@@ -196,7 +196,7 @@ export function sanitizeBadgeHtml(input: string): SanitizedBadge {
           out += render(node.children)
           continue
         }
-        if (node.attrs.target === '_blank' && !parts.some((p) => p.startsWith('rel='))) parts.push('rel="noopener noreferrer"')
+        if (parts.includes('target="_blank"') && !parts.some((p) => p.startsWith('rel='))) parts.push('rel="noopener noreferrer"')
       }
       if (node.tag === 'iframe') {
         const src = node.attrs.src

@@ -2,7 +2,7 @@
 // to. The cookie value is a random token; only its sha256 is stored. last_site_id is the site this session last opened.
 import { randomBytes } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { SESSION_IDLE_MS, SESSION_MAX_MS, sha256, verifyPassword } from '../auth'
+import { SESSION_IDLE_MS, SESSION_MAX_MS, sha256, verifyPassword, verifyPasswordAsync } from '../auth'
 
 export interface InstallIdentity { id: string; email: string; name: string; status: string; platformOperator: boolean }
 
@@ -21,6 +21,16 @@ export function checkInstallLogin(install: Database.Database, email: string, pas
     | { id: string; password_hash: string | null; status: string }
     | undefined
   const ok = verifyPassword(password, r?.password_hash ?? DUMMY)
+  if (!r || !ok || r.status !== 'active') return null
+  return row(install, 'id = ?', r.id)
+}
+
+/** Async password check for live HTTP auth paths. */
+export async function checkInstallLoginAsync(install: Database.Database, email: string, password: string): Promise<InstallIdentity | null> {
+  const r = install.prepare('SELECT id, password_hash, status FROM identities WHERE email = ?').get(email.trim().toLowerCase()) as
+    | { id: string; password_hash: string | null; status: string }
+    | undefined
+  const ok = await verifyPasswordAsync(password, r?.password_hash ?? DUMMY)
   if (!r || !ok || r.status !== 'active') return null
   return row(install, 'id = ?', r.id)
 }

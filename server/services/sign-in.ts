@@ -9,10 +9,10 @@ import { audit } from './audit'
 import { iso, type ServiceCtx } from './context'
 import { AppError } from './errors'
 import { accessOf } from './people-access'
-import { checkInstallLogin } from './multisite/install-sessions'
+import { checkInstallLogin, checkInstallLoginAsync } from './multisite/install-sessions'
 import { principalOnSite } from './multisite/principal'
 import { useMultisite } from './multisite/state'
-import { checkLogin } from './auth'
+import { checkLogin, checkLoginAsync } from './auth'
 import { inRequiredDomain, REQUIRED_SSO_LOGIN, refusePasswordLogin } from './oidc/required'
 import { SESSION_COOKIE, secureCookies } from '../utils/api'
 
@@ -39,6 +39,13 @@ export function passwordSignIn(ctx: ServiceCtx, email: string, password: string)
   return person
 }
 
+export async function passwordSignInAsync(ctx: ServiceCtx, email: string, password: string): Promise<SignedInPerson | null> {
+  const person = await findPersonAsync(ctx, email, password)
+  refusePasswordLogin(ctx, email)
+  if (!person && inRequiredDomain(ctx, email)) throw new AppError('unauthenticated', REQUIRED_SSO_LOGIN)
+  return person
+}
+
 export function findPerson(ctx: ServiceCtx, email: string, password: string): SignedInPerson | null {
   const install = useMultisite()?.install ?? maybeInstallOf(ctx)
   if (install) {
@@ -46,6 +53,16 @@ export function findPerson(ctx: ServiceCtx, email: string, password: string): Si
     return identity ? { id: identity.id, name: identity.name, email: identity.email } : null
   }
   const user = checkLogin(ctx, email, password)
+  return user ? { id: user.id, name: user.name, email: user.email } : null
+}
+
+export async function findPersonAsync(ctx: ServiceCtx, email: string, password: string): Promise<SignedInPerson | null> {
+  const install = useMultisite()?.install ?? maybeInstallOf(ctx)
+  if (install) {
+    const identity = await checkInstallLoginAsync(install, email, password)
+    return identity ? { id: identity.id, name: identity.name, email: identity.email } : null
+  }
+  const user = await checkLoginAsync(ctx, email, password)
   return user ? { id: user.id, name: user.name, email: user.email } : null
 }
 

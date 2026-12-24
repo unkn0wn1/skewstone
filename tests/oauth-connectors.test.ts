@@ -18,7 +18,7 @@ import { invoke, agentPrincipal, OPERATIONS } from '../server/services/agent/ope
 import { guiPrincipal } from '../server/services/agent/principal'
 import { getSite } from '../server/services/agent/gateway'
 import { authenticateAgent, updateAgentToken } from '../server/services/agent/tokens'
-import { tokenById } from '../server/services/agent/token-store'
+import { setToken, tokenById } from '../server/services/agent/token-store'
 import { regenerateAgentToken } from '../server/services/agent/user-tokens'
 import { setAgentsPaused } from '../server/services/agent/tokens'
 import { createAgentToken } from '../server/services/agent/tokens'
@@ -477,6 +477,44 @@ describe('OAuth connectors', () => {
     expect(ids.some((row) => row.client_id === 'old-unused')).toBe(false)
     expect(ids.some((row) => row.client_id === 'kept-because-connected')).toBe(true)
     expect(ids.length).toBeLessThanOrEqual(502)
+  })
+
+  it('rejects an expired refresh credential even when the parent token has not expired', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    const past = new Date(s.clock.now().getTime() - 1000).toISOString()
+    s.install.prepare("UPDATE oauth_credentials SET expires_at = ? WHERE kind = 'refresh'").run(past)
+    const expired = exchangeRefresh(s.install, { grant_type: 'refresh_token', refresh_token: String(flow.tokens.refresh_token), client_id: flow.clientId, resource: flow.resource }, s.clock.now(), () => s.ctx)
+    expect(asJson(expired).status).toBe(400)
+    expect(asJson(expired).body).toMatchObject({ error: 'invalid_grant' })
+  })
+
+  it('rejects a paused connection on refresh without rotating or revoking it', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    const token = s.install.prepare("SELECT id FROM agent_tokens WHERE kind = 'oauth'").get() as { id: string }
+    setToken(s.install, token.id, { status: 'paused', pausedReason: 'admin' })
+    const paused = exchangeRefresh(s.install, { grant_type: 'refresh_token', refresh_token: String(flow.tokens.refresh_token), client_id: flow.clientId, resource: flow.resource }, s.clock.now(), () => s.ctx)
+    expect(asJson(paused).status).toBe(400)
+    expect(asJson(paused).body).toMatchObject({ error: 'temporarily_unavailable' })
+    expect(tokenById(s.install, token.id)?.status).toBe('paused')
+    setToken(s.install, token.id, { status: 'active', pausedReason: null })
+    const resumed = exchangeRefresh(s.install, { grant_type: 'refresh_token', refresh_token: String(flow.tokens.refresh_token), client_id: flow.clientId, resource: flow.resource }, s.clock.now(), () => s.ctx)
+    expect(asJson(resumed).status).toBe(200)
+  })
+
+  it('enforces site scoping (usableOn) on refresh even when the owner has membership on the other site', async () => {
+    const s = setup()
+    const flow = await connect(s)
+    const other = secondSite(s)
+    const token = s.install.prepare("SELECT id FROM agent_tokens WHERE kind = 'oauth'").get() as { id: string }
+    setToken(s.install, token.id, { siteIds: [s.ctx.siteId] })
+    const open = (id: string) => (id === s.ctx.siteId ? s.ctx : id === other.id ? other.ctx : null)
+    const wrongSite = exchangeRefresh(s.install, { grant_type: 'refresh_token', refresh_token: String(flow.tokens.refresh_token), client_id: flow.clientId, resource: `${ORIGIN}/agent/s/canal/mcp` }, s.clock.now(), open)
+    expect(asJson(wrongSite).status).toBe(400)
+    expect(asJson(wrongSite).body).toMatchObject({ error: 'invalid_grant' })
+    const allowedSite = exchangeRefresh(s.install, { grant_type: 'refresh_token', refresh_token: String(flow.tokens.refresh_token), client_id: flow.clientId, resource: flow.resource }, s.clock.now(), open)
+    expect(asJson(allowedSite).status).toBe(200)
   })
 
   it('does not treat a deleted site as a resource', () => {

@@ -1,8 +1,27 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { jobs, memoryEntries } from '../server/db/schema'
-import { acceptInvite, checkLogin, createSession, createUser, decryptSecret, encryptSecret, getSecret, getSessionUser, hashPassword, setSecret, verifyPassword, SESSION_IDLE_MS } from '../server/services/auth'
+import { jobs, memoryEntries, users } from '../server/db/schema'
+import {
+  acceptInvite,
+  acceptInviteAsync,
+  checkLogin,
+  checkLoginAsync,
+  createAuthToken,
+  createSession,
+  createUser,
+  decryptSecret,
+  encryptSecret,
+  getSecret,
+  getSessionUser,
+  hashPassword,
+  hashPasswordAsync,
+  resetPasswordAsync,
+  setSecret,
+  verifyPassword,
+  verifyPasswordAsync,
+  SESSION_IDLE_MS,
+} from '../server/services/auth'
 import { enqueueJob, getJob, runJobsOnce, LEASE_MS, claimNextJob } from '../server/services/jobs'
 import { endAiTurn, runTool, startAiSession } from '../server/services/ai'
 import { createPage, getPage, listVersions } from '../server/services/pages'
@@ -43,11 +62,48 @@ describe('jobs', () => {
 })
 
 describe('auth', () => {
-  it('hashes and verifies passwords', async () => {
+  it('hashes and verifies passwords (sync and async)', async () => {
     const h = hashPassword('correct horse battery')
     expect(h.startsWith('scrypt$')).toBe(true)
     expect(verifyPassword('correct horse battery', h)).toBe(true)
     expect(verifyPassword('wrong', h)).toBe(false)
+    expect(await verifyPasswordAsync('correct horse battery', h)).toBe(true)
+    expect(await verifyPasswordAsync('wrong', h)).toBe(false)
+
+    const ha = await hashPasswordAsync('async horse battery')
+    expect(ha.startsWith('scrypt$16384$8$1$')).toBe(true)
+    expect(verifyPassword('async horse battery', ha)).toBe(true)
+    expect(await verifyPasswordAsync('async horse battery', ha)).toBe(true)
+    expect(await verifyPasswordAsync('wrong', ha)).toBe(false)
+  })
+
+  it('supports async login, invite acceptance, and password reset with atomic single-use tokens', async () => {
+    const s = setup()
+    const { inviteToken } = createUser(s.ctx, { email: 'async-new@example.org', name: 'Async', role: 'designer' })
+    const accepted = await acceptInviteAsync(s.ctx, inviteToken!, 'Async Person', 'a-much-longer-password')
+    expect(accepted.status).toBe('active')
+    expect((await checkLoginAsync(s.ctx, 'async-new@example.org', 'a-much-longer-password'))?.id).toBe(accepted.id)
+    expect(await checkLoginAsync(s.ctx, 'async-new@example.org', 'wrong-password-here')).toBeNull()
+    await expect(acceptInviteAsync(s.ctx, inviteToken!, 'Again', 'a-much-longer-password')).rejects.toThrow(/expired or was already used/)
+
+    const resetToken = createAuthToken(s.ctx, accepted.id, 'reset', 60_000)
+    await resetPasswordAsync(s.ctx, resetToken, 'brand-new-async-password')
+    expect((await checkLoginAsync(s.ctx, 'async-new@example.org', 'brand-new-async-password'))?.id).toBe(accepted.id)
+    await expect(resetPasswordAsync(s.ctx, resetToken, 'another-async-password')).rejects.toThrow(/expired or was already used/)
+  })
+
+  it('rolls back site.db user insert if the install.db write fails in createUser', () => {
+    const s = setup()
+    s.install.exec(`
+      CREATE TRIGGER fail_identity_insert BEFORE INSERT ON identities
+      WHEN NEW.email = 'boom@example.org'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated install db failure');
+      END;
+    `)
+    expect(() => createUser(s.ctx, { email: 'boom@example.org', name: 'Boom', role: 'designer' })).toThrow(/simulated install db failure/)
+    expect(s.ctx.db.select().from(users).where(eq(users.email, 'boom@example.org')).get()).toBeUndefined()
+    expect(s.install.prepare('SELECT 1 FROM identities WHERE email = ?').get('boom@example.org')).toBeUndefined()
   })
 
   it('logs in, keeps sessions alive, and expires idle ones', async () => {

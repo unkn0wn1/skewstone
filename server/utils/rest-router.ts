@@ -52,28 +52,52 @@ function compiledRoutes(door: RestDoor): Compiled[] {
   return list
 }
 
-export function matchRoute(door: RestDoor, method: string, path: string): RouteMatch {
+function bestMatches(door: RestDoor, path: string): { row: Compiled; found: RegExpExecArray; score: number }[] {
   const hits = compiledRoutes(door).flatMap((row) => {
     const found = row.re.exec(path)
     return found ? [{ row, found, score: specificity(row.route.path) }] : []
   })
-  if (hits.length === 0) return null
+  if (hits.length === 0) return []
   const top = Math.max(...hits.map((hit) => hit.score))
-  const best = hits.filter((hit) => hit.score === top)
+  return hits.filter((hit) => hit.score === top)
+}
+
+function decodeParam(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    throw new AppError('validation_failed', 'The address contains invalid percent-encoding.')
+  }
+}
+
+export function allowedMethods(door: RestDoor, path: string): string[] {
+  return [...new Set(bestMatches(door, path).map((hit) => hit.row.route.method))].sort()
+}
+
+export function matchRoute(door: RestDoor, method: string, path: string): RouteMatch {
+  const best = bestMatches(door, path)
+  if (best.length === 0) return null
   const hit = best.find((candidate) => candidate.row.route.method === method)
   if (!hit) return 'wrong-method'
-  const params = Object.fromEntries(hit.row.params.map((name, index) => [name, decodeURIComponent(hit.found[index + 1]!)]))
+  const params = Object.fromEntries(hit.row.params.map((name, index) => [name, decodeParam(hit.found[index + 1]!)]))
   return { name: hit.row.route.name, params }
 }
 
-function specFor(event: H3Event): string {
+function doorFor(event: H3Event): RestDoor {
   const path = event.path.split('?')[0] ?? ''
-  return openApiPath(path.startsWith('/api/') ? 'gui' : 'agent')
+  return path.startsWith('/api/') ? 'gui' : 'agent'
 }
 
-export function refuseWrongMethod(event: H3Event): never {
-  setResponseHeader(event, 'allow', 'GET, POST')
-  throw new AppError('validation_failed', `${event.method} is not how this address is used. Check the method in ${specFor(event)}.`)
+function specFor(event: H3Event): string {
+  return openApiPath(doorFor(event))
+}
+
+export function refuseWrongMethod(event: H3Event, door: RestDoor = doorFor(event), path?: string): { error: StructuredError } {
+  const pathname = path ?? doorPath(door, event.path.split('?')[0] ?? '')
+  const methods = allowedMethods(door, pathname)
+  if (methods.length) setResponseHeader(event, 'allow', methods.join(', '))
+  setResponseStatus(event, 405)
+  return restErrorBody(new AppError('validation_failed', `${event.method} is not how this address is used. Check the method in ${openApiPath(door)}.`))
 }
 
 export function missingOperation(event: H3Event, path: string): never {

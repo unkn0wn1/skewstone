@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import { audit } from '../audit'
 import type { ServiceCtx } from '../context'
 import { agentsPaused } from '../agent/tokens'
-import { setToken, tokenById } from '../agent/token-store'
+import { setToken, tokenById, usableOn } from '../agent/token-store'
 import { principalOnSite } from '../multisite/principal'
 import { appConnectionsOpen } from '../../repos/agent-settings'
 import { hashSecret, mintSecret, ACCESS_PREFIX, REFRESH_PREFIX } from './secrets'
@@ -56,8 +56,11 @@ export function exchangeCode(install: Database.Database, form: TokenForm, now: D
     markCode(install, code.id, { rejectedAt: now.toISOString() })
     return jsonError(400, 'invalid_grant', 'The code verifier does not match.')
   }
-  markCode(install, code.id, { exchangedAt: now.toISOString() })
-  return { type: 'json', status: 200, body: pair(install, code, code.resource, scopeOf(install, code.tokenId), now) }
+  const body = install.transaction(() => {
+    markCode(install, code.id, { exchangedAt: now.toISOString() })
+    return pair(install, code, code.resource, scopeOf(install, code.tokenId), now)
+  })()
+  return { type: 'json', status: 200, body }
 }
 
 function used(install: Database.Database, code: OAuthCredential, now: Date): OAuthOutcome {
@@ -71,21 +74,50 @@ function blocked(ctx: ServiceCtx | null): 'temporarily_unavailable' | 'invalid_g
   return null
 }
 
-export function exchangeRefresh(install: Database.Database, form: TokenForm, now: Date, openSite: (siteId: string) => ServiceCtx | null): OAuthOutcome {
-  const current = credentialByHash(install, hashSecret(form.refresh_token ?? ''))
-  if (!current || current.kind !== 'refresh' || !secretEqual(current.secretHash, hashSecret(form.refresh_token ?? ''))) return jsonError(400, 'invalid_grant', 'That refresh token is not valid.')
-  if (form.client_id !== current.clientId) return jsonError(400, 'invalid_client', 'The client does not match.')
-  const token = current.tokenId ? tokenById(install, current.tokenId) : null
-  if (!token || token.status === 'revoked' || (token.expiresAt && token.expiresAt <= now.toISOString())) return jsonError(400, 'invalid_grant', 'This connection is no longer valid.')
-  if (current.replacedBy) return reused(install, token.id, now, openSite(token.createdSiteId))
+function refreshTarget(
+  install: Database.Database,
+  token: NonNullable<ReturnType<typeof tokenById>>,
+  form: TokenForm,
+  openSite: (siteId: string) => ServiceCtx | null,
+): { resource: string } | OAuthOutcome {
   const target = form.resource ? resourceMatch(install, form.resource) : null
-  if (!target || !principalOnSite(install, token.ownerUserId, target.siteId)) return jsonError(400, 'invalid_grant', 'This person cannot open that site.')
+  if (!target || !usableOn(token, target.siteId) || !principalOnSite(install, token.ownerUserId, target.siteId)) return jsonError(400, 'invalid_grant', 'This person cannot open that site.')
   const why = blocked(openSite(target.siteId))
   if (why === 'temporarily_unavailable') return jsonError(400, 'temporarily_unavailable', 'App connections are paused for this site. Try again later.')
   if (why) return jsonError(400, 'invalid_grant', 'That site is not available.')
-  const issued = pair(install, current, target.resource, scopeOf(install, token.id), now)
-  const created = credentialByHash(install, hashSecret(String(issued.refresh_token)))
-  if (created) markRefreshReplaced(install, current.id, created.id)
+  return { resource: target.resource }
+}
+
+function validateRefresh(
+  install: Database.Database,
+  form: TokenForm,
+  now: Date,
+  openSite: (siteId: string) => ServiceCtx | null,
+): { current: OAuthCredential; tokenId: string; resource: string } | OAuthOutcome {
+  const secretHash = hashSecret(form.refresh_token ?? '')
+  const current = credentialByHash(install, secretHash)
+  if (!current || current.kind !== 'refresh' || !secretEqual(current.secretHash, secretHash)) return jsonError(400, 'invalid_grant', 'That refresh token is not valid.')
+  if (form.client_id !== current.clientId) return jsonError(400, 'invalid_client', 'The client does not match.')
+  const token = current.tokenId ? tokenById(install, current.tokenId) : null
+  const nowIso = now.toISOString()
+  if (!token || token.status === 'revoked' || (token.expiresAt && token.expiresAt <= nowIso)) return jsonError(400, 'invalid_grant', 'This connection is no longer valid.')
+  if (current.expiresAt <= nowIso) return jsonError(400, 'invalid_grant', 'That refresh token has expired.')
+  if (current.replacedBy) return reused(install, token.id, now, openSite(token.createdSiteId))
+  if (token.status === 'paused') return jsonError(400, 'temporarily_unavailable', 'This connection is paused. Try again later.')
+  const target = refreshTarget(install, token, form, openSite)
+  if ('type' in target) return target
+  return { current, tokenId: token.id, resource: target.resource }
+}
+
+export function exchangeRefresh(install: Database.Database, form: TokenForm, now: Date, openSite: (siteId: string) => ServiceCtx | null): OAuthOutcome {
+  const checked = validateRefresh(install, form, now, openSite)
+  if ('type' in checked) return checked
+  const issued = install.transaction(() => {
+    const next = pair(install, checked.current, checked.resource, scopeOf(install, checked.tokenId), now)
+    const created = credentialByHash(install, hashSecret(String(next.refresh_token)))
+    if (created) markRefreshReplaced(install, checked.current.id, created.id)
+    return next
+  })()
   return { type: 'json', status: 200, body: issued }
 }
 

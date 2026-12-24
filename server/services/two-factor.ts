@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import type Database from 'better-sqlite3'
 import { users } from '../db/schema'
 import { audit } from './audit'
-import { decryptSecret, encryptSecret, secretKeyFromEnv, verifyPassword } from './auth'
+import { decryptSecret, encryptSecret, secretKeyFromEnv, verifyPassword, verifyPasswordAsync } from './auth'
 import type { ActingAs, ServiceCtx } from './context'
 import { demoMode } from './demo-mode'
 import { AppError, forbidden, notFound } from './errors'
@@ -158,6 +158,20 @@ export function disableTotp(ctx: ServiceCtx, userId: string, input: { password?:
   if (blob?.secret) {
     const hash = passwordHashOf(ctx, userId)
     const passwordOk = !!input.password && !!hash && verifyPassword(input.password, hash)
+    const used = input.code ? consumeCode(blob, input.code, ctx.now()) : { step: null, recovery: false }
+    if (!passwordOk && used.step == null && !used.recovery) throw new AppError('unauthenticated', 'That password or code is not right.')
+  }
+  writeIdentity(ctx, userId, null)
+  audit(ctx, actorFor(ctx, userId), 'auth.totp_disabled', { type: 'user', id: userId })
+}
+
+export async function disableTotpAsync(ctx: ServiceCtx, userId: string, input: { password?: string; code?: string }): Promise<void> {
+  if (demoMode()) throw forbidden('The demo cannot change two-factor sign-in.')
+  const blob = open(readRaw(ctx, userId, activeStore(ctx)))
+  if (!blob?.secret && !blob?.pending) throw new AppError('invalid_state', 'Two-factor sign-in is already off.')
+  if (blob?.secret) {
+    const hash = passwordHashOf(ctx, userId)
+    const passwordOk = !!input.password && !!hash && (await verifyPasswordAsync(input.password, hash))
     const used = input.code ? consumeCode(blob, input.code, ctx.now()) : { step: null, recovery: false }
     if (!passwordOk && used.step == null && !used.recovery) throw new AppError('unauthenticated', 'That password or code is not right.')
   }

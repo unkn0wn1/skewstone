@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { demoLoginFailed, demoLoginLocked, demoLoginSucceeded } from '../../../services/demo-sandbox'
 import { demoMode } from '../../../services/demo-mode'
 import { AppError } from '../../../services/errors'
-import { openSession, passwordSignIn } from '../../../services/sign-in'
+import { openSession, passwordSignInAsync } from '../../../services/sign-in'
 import { twoFactorChallenge } from '../../../services/two-factor'
 import { defineApi, parseBody } from '../../../utils/api'
 import { clientIp } from '../../../utils/client-ip'
@@ -30,7 +30,7 @@ export default defineApi(async (event, ctx) => {
   if (!hit(`login:ip:${ip}`, limit * 2, 15 * 60_000) || (!demoMode() && !hit(`login:email:${email.toLowerCase()}`, limit, 15 * 60_000))) {
     throw new AppError('rate_limited', 'Too many sign-in attempts. Wait 15 minutes and try again.')
   }
-  const person = passwordSignIn(ctx, email, password)
+  const person = await passwordSignInAsync(ctx, email, password)
   if (!person) {
     if (demoMode()) demoLoginFailed(ip)
     throw new AppError('unauthenticated', "That email and password don't match.")

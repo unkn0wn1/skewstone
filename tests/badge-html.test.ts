@@ -38,6 +38,12 @@ describe('badge HTML sanitiser', () => {
     expect(isAllowedBadgeHost('evil.example')).toBe(false)
   })
 
+  it('always emits rel="noopener noreferrer" when target="_self" is rewritten to target="_blank"', () => {
+    const kept = sanitizeBadgeHtml('<a href="https://app.candid.org/profile/8069592" target="_self">Candid</a>')
+    expect(kept.html).toContain('target="_blank"')
+    expect(kept.html).toContain('rel="noopener noreferrer"')
+  })
+
   it('rejects javascript URLs and event handlers', () => {
     const kept = sanitizeBadgeHtml('<img src="javascript:alert(1)" alt="x" onerror="alert(1)"><a href="javascript:alert(1)">x</a>')
     expect(kept.html).toBe('x')
