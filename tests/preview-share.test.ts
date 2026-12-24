@@ -163,6 +163,15 @@ describe('dead links', () => {
     expect((await get('B'.repeat(43), undefined, '10.9.9.9')).status).toBe(429)
     expect((await get('B'.repeat(43), undefined, '10.9.9.8')).status).toBe(404)
   })
+
+  it('bounds miss tracking across more than 10,000 distinct addresses and still rate-limits active offenders', async () => {
+    for (let i = 0; i < 10_200; i++) {
+      const r = await get('bad', undefined, `198.51.${Math.floor(i / 256)}.${i % 256}`)
+      expect(r.status).toBe(404)
+    }
+    for (let i = 0; i < 30; i++) expect((await get('bad', undefined, '203.0.113.42')).status).toBe(404)
+    expect((await get('bad', undefined, '203.0.113.42')).status).toBe(429)
+  })
 })
 
 describe('an agent change with several pages and a site part', () => {

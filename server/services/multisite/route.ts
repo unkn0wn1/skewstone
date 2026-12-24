@@ -9,7 +9,7 @@ import { principalOnSite } from './principal'
 import { useMultisite, type Multisite } from './state'
 
 const SITE_ROUTE = /^\/(api\/v1|agent)\/s\/([a-z0-9-]{1,48})(\/[^?]*)?(\?.*)?$/
-const BUILDER_SITE_PAGE = /^\/s\/([a-z0-9-]{1,48})(\/|\?|$)/
+const BUILDER_SITE_PAGE = /^\/s\/([a-z0-9-]{1,48})(\/[^?]*)?(\?.*)?$/
 
 function rewrite(event: H3Event, path: string): void {
   ;(event as unknown as { _path: string })._path = path
@@ -51,6 +51,7 @@ export function routeSiteRequest(event: H3Event, sessionToken: string | null = n
   if (page && getRequestHeader(event, 'x-skewstone-surface') !== 'preview') {
     const site = siteBySlug(ms.install, page[1]!)
     if (site) remember(ms, site.id, sessionToken)
+    event.context.sitePagePath = page[2] || '/'
     rewrite(event, '/pages')
   }
 }

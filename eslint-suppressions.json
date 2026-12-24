@@ -1627,11 +1627,6 @@
       "count": 1
     }
   },
-  "shared/svg-sanitize.ts": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "shared/theme-css.ts": {
     "max-lines": {
       "count": 1

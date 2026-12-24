@@ -30,7 +30,14 @@ declare module 'css-tree' {
     remove(item: unknown): CssNode | null
   }
 
-  export function parse(source: string, options?: { positions?: boolean }): CssNode
+  export function parse(
+    source: string,
+    options?: {
+      positions?: boolean
+      context?: 'stylesheet' | 'declarationList'
+      onParseError?: (error: unknown) => void
+    },
+  ): CssNode
   export function generate(ast: CssNode): string
   export function walk(ast: CssNode, fn: (node: CssNode) => void): void
 }

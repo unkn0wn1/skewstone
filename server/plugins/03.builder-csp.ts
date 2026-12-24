@@ -40,7 +40,8 @@ export default defineNitroPlugin((nitro) => {
     const path = context.event.path ?? ''
     if (skipPath(path)) return
     const bare = path.split('?')[0] ?? ''
-    const previewFrames = bare === '/forms' || bare.startsWith('/forms/')
+    const pagePath = (context.event.context.sitePagePath as string | undefined) ?? bare
+    const previewFrames = pagePath === '/forms' || pagePath.startsWith('/forms/')
     const headers = (response.headers ??= {}) as Record<string, unknown>
     if (!headerValue(headers, 'content-type').toLowerCase().includes('text/html')) return
     try {
