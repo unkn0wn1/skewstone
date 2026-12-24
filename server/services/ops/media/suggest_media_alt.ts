@@ -11,6 +11,7 @@ export type SuggestMediaAltInput = z.infer<typeof suggestMediaAltInput>
 export const suggestMediaAlt = defineOperation<SuggestMediaAltInput>()({
   name: 'suggest_media_alt',
   effect: 'read',
+  demo: { deny: 'AI suggestions are turned off on the public demo.' },
   input: suggestMediaAltInput,
   right: { kind: 'ladder', action: 'media.upload' },
   audit: { action: 'ai.session_started', targetType: 'media' },

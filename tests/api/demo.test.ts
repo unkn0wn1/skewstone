@@ -415,7 +415,25 @@ describe('demo mode over HTTP', () => {
   it('refuses plugin installs and other locked mutations before the CSRF check', async () => {
     const jar = new Jar(demo.baseUrl)
     await jar.req('POST', '/api/v1/auth/login', loginBody(), { forwardedFor: '203.0.113.41' })
-    const paths = ['/api/v1/plugins', '/api/v1/plugins/repository/install', '/api/v1/ai/complete', '/api/v1/settings/ai', '/api/v1/settings/mail', '/api/v1/agent/tokens', '/api/v1/agent/webhook', '/api/v1/users', '/api/v1/backups', '/api/v1/settings/secrets/ai_api_key', '/api/v1/media/med_1/suggest-alt']
+    const paths = [
+      '/api/v1/plugins',
+      '/api/v1/plugins/repository/install',
+      '/api/v1/ai/complete',
+      '/api/v1/settings/ai',
+      '/api/v1/settings/mail',
+      '/api/v1/agent/tokens',
+      '/api/v1/agent/webhook',
+      '/api/v1/users',
+      '/api/v1/backups',
+      '/api/v1/settings/secrets/ai_api_key',
+      '/api/v1/media/med_1/suggest-alt',
+      '/api/v1/manage/install/mail/update',
+      '/api/v1/manage/install/mail/test',
+      '/api/v1/manage/install/sites/status',
+      '/api/v1/manage/people/membership',
+      '/api/v1/manage/people/deactivate',
+      '/api/v1/manage/users/reset-totp',
+    ]
     for (const path of paths) {
       const refused = await jar.req('POST', path, {}, { origin: null })
       expect(refused.status, path).toBe(403)
@@ -426,6 +444,18 @@ describe('demo mode over HTTP', () => {
     expect(install.body.error.message).toMatch(/Plugin installs/)
     const signed = new Jar(demo.baseUrl)
     await signed.req('POST', '/api/v1/auth/login', loginBody(), { forwardedFor: '203.0.113.40' })
+    for (const path of [
+      '/api/v1/manage/install/mail/update',
+      '/api/v1/manage/install/mail/test',
+      '/api/v1/manage/install/sites/status',
+      '/api/v1/manage/people/membership',
+      '/api/v1/manage/people/deactivate',
+      '/api/v1/manage/users/reset-totp',
+    ]) {
+      const refused = await signed.req('POST', path, { reason: 'Attempted demo bypass' }, { forwardedFor: '203.0.113.40' })
+      expect(refused.status, path).toBe(403)
+      expect(refused.body.error.code).toBe('forbidden')
+    }
     expect((await signed.req('PATCH', '/api/v1/settings', { primaryDomain: 'evil.example' })).status).toBe(403)
     expect((await signed.req('PATCH', '/api/v1/settings', { seo: { allowIndexing: true } })).status).toBe(403)
     expect((await signed.req('PATCH', '/api/v1/settings', { mail: { from: 'desk@example.org' } })).status).toBe(403)
@@ -433,6 +463,8 @@ describe('demo mode over HTTP', () => {
     const renamed = await signed.req('PATCH', '/api/v1/settings', { name: 'Riverside pantry desk' })
     expect(renamed.status).toBe(200)
     expect(renamed.body.name).toBe('Riverside pantry desk')
+    const brandEdit = await signed.req('POST', '/api/v1/manage/brand/edit', { set: { customCss: '/* demo */' }, reason: 'Testing allowed sandbox brand edit.' }, { forwardedFor: '203.0.113.40' })
+    expect(brandEdit.status, JSON.stringify(brandEdit.body)).toBe(200)
   })
 
   it('says the demo is full without evicting a sandbox seen in the last 10 minutes', async () => {

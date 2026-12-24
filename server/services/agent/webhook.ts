@@ -20,7 +20,7 @@ import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import { enqueueJob, type JobHandler } from '../jobs'
 import { recentNotificationsOfKind } from '../../repos/notifications'
-import { assertPublicDestination, checkPublicUrl, defaultResolver, type Resolver } from '../net-guard'
+import { checkPublicUrl, defaultResolver, fetchSafely, type Resolver } from '../net-guard'
 
 export const WEBHOOK_EVENTS = AGENT_WEBHOOK_EVENTS
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number] | 'test'
@@ -157,7 +157,6 @@ export function createWebhookHandler(deps: WebhookDeps = {}): JobHandler {
       if (payload.event !== 'test' && !w.events.includes(payload.event)) return { skipped: 'That alert was switched off.' }
       const allowPrivate = deps.allowPrivate ?? process.env.SITEBUILDER_AGENT_WEBHOOK_ALLOW_HTTP === '1'
       const url = checkWebhookUrl(w.url, { allowHttp: allowPrivate })
-      await assertPublicDestination(url, deps.resolve ?? defaultResolver, allowPrivate)
       const body = JSON.stringify(payload)
       const timestamp = String(Math.floor(ctx.now().getTime() / 1000))
       const headers: Record<string, string> = { 'content-type': 'application/json', 'user-agent': 'sitebuilder-agent-alerts/1', 'x-sitebuilder-event': payload.event, 'x-sitebuilder-delivery': job.id, 'x-sitebuilder-timestamp': timestamp }
@@ -165,7 +164,12 @@ export function createWebhookHandler(deps: WebhookDeps = {}): JobHandler {
         const secret = getSecret(ctx, secretKeyFromEnv(process.env.SITEBUILDER_SECRET_KEY), 'agent_webhook')
         if (secret) headers['x-sitebuilder-signature'] = signBody(secret, timestamp, body)
       }
-      const res = await (deps.fetch ?? fetch)(url, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(5000) })
+      const res = await fetchSafely(
+        url,
+        { method: 'POST', headers, body, signal: AbortSignal.timeout(5000) },
+        { fetch: deps.fetch, resolve: deps.resolve ?? defaultResolver, allowPrivate },
+      )
+      await res.body?.cancel().catch(() => {})
       if (res.status >= 300 && res.status < 400) throw new Error(`The alert address answered with a redirect (${res.status}). Redirects are not followed. Use the final address.`)
       if (!res.ok) throw new Error(`The alert address answered ${res.status}.`)
       return { delivered: true, status: res.status }

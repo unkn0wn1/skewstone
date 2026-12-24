@@ -3,6 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { decryptSecret, encryptSecret, secretKeyFromEnv } from './auth'
 import { audit } from './audit'
 import type { ActingAs, ServiceCtx } from './context'
+import { demoMode } from './demo-mode'
 import type { EmailMessage, Mailer } from './email'
 import { AppError } from './errors'
 import { builderOrigin, GMAIL_SCOPES, mailHttp, rfc822, type GmailTokens } from './gmail'
@@ -75,7 +76,12 @@ function readSecret(ctx: ServiceCtx, name: string): string | null {
   return stored ? decryptSecret(key, stored) : null
 }
 
+function refuseDemoMail(): void {
+  if (demoMode()) throw new AppError('forbidden', 'Mail settings are turned off on the public demo.')
+}
+
 function writeSecret(ctx: ServiceCtx, name: string, value: string): void {
+  refuseDemoMail()
   writeInstallSecret(installOf(ctx), name, encryptSecret(secretKey(), value))
 }
 
@@ -130,6 +136,7 @@ export function installWorkspaceDomain(ctx: ServiceCtx): string | null {
 }
 
 export function updateInstallMail(ctx: ServiceCtx, actor: ActingAs, patch: { from?: string | null; replyTo?: string | null; googleClientId?: string | null; googleClientSecret?: string; googleWorkspaceDomain?: string | null; disconnect?: boolean }): InstallMailView {
+  refuseDemoMail()
   if (patch.from !== undefined) putSetting(ctx, KEY_FROM, patch.from)
   if (patch.replyTo !== undefined) putSetting(ctx, KEY_REPLY, patch.replyTo)
   if (patch.googleClientId !== undefined) putSetting(ctx, KEY_CLIENT, patch.googleClientId)
@@ -183,6 +190,7 @@ function consumeOAuthState(ctx: ServiceCtx, nonce: string, userId: string): void
 }
 
 export function startInstallGoogleConnect(ctx: ServiceCtx, actor: ActingAs): { url: string } {
+  refuseDemoMail()
   const clientId = installGoogleClientId(ctx)
   if (!clientId) throw new AppError('not_set_up', 'Add a Google OAuth client id in Global, Mail first.')
   let key: Buffer
@@ -211,6 +219,7 @@ export function startInstallGoogleConnect(ctx: ServiceCtx, actor: ActingAs): { u
 }
 
 export async function finishInstallGoogleConnect(ctx: ServiceCtx, actor: ActingAs | undefined, input: { code?: string; state?: string; error?: string }): Promise<{ email: string }> {
+  refuseDemoMail()
   if (input.error) throw new AppError('validation_failed', 'Google sign-in was cancelled. You can try again from Global, Mail.')
   if (!input.code || !input.state) throw new AppError('validation_failed', 'That Google sign-in link is not valid. Start again from Global, Mail.')
   let key: Buffer
@@ -365,6 +374,7 @@ export function siteMailerLabel(ctx: ServiceCtx, siteConnected: boolean): string
 }
 
 export async function sendInstallTestEmail(ctx: ServiceCtx, actor: ActingAs, to?: string) {
+  refuseDemoMail()
   const mailer = installGmailMailer(ctx)
   if (!mailer) throw new AppError('not_set_up', 'Connect Google Workspace in Global, Mail before sending a test email.')
   const identity = findIdentity(installOf(ctx), actor.id)

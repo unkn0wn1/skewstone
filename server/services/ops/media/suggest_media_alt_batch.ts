@@ -11,6 +11,7 @@ export type SuggestMediaAltBatchInput = z.infer<typeof suggestMediaAltBatchInput
 export const suggestMediaAltBatch = defineOperation<SuggestMediaAltBatchInput>()({
   name: 'suggest_media_alt_batch',
   effect: 'read',
+  demo: { deny: 'AI suggestions are turned off on the public demo.' },
   input: suggestMediaAltBatchInput,
   right: { kind: 'ladder', action: 'media.upload' },
   audit: { action: 'ai.session_started', targetType: 'media' },

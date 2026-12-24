@@ -1,6 +1,8 @@
 // Server-side SVG sanitiser for media uploads. Scripts, event handlers, foreign
 // objects and external references are stripped. The result is served as image/svg+xml
 // with a tight Content-Security-Policy.
+import { sanitizeSvgCss, sanitizeSvgInlineStyle } from './css/sanitize'
+
 export const SVG_MAX_BYTES = 1024 * 1024
 export const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
@@ -56,24 +58,40 @@ export class SvgSanitiseError extends Error {
 const ATTR_RE = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 const TOKEN_RE = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<!DOCTYPE[\s\S]*?>|<\?[\s\S]*?\?>|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)([^>]*?)\s*(\/?)\s*>|([^<]+)/g
 
-function decodeAttr(value: string): string {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
+const NAMED_ENTITIES: Record<string, string> = {
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  amp: '&',
+}
+
+function decodeNumericEntity(digits: string, radix: 10 | 16, maxLen: number): string {
+  const trimmed = digits.replace(/^0+/, '')
+  if (!trimmed || trimmed.length > maxLen) return '\uFFFD'
+  const cp = Number.parseInt(trimmed, radix)
+  if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return '\uFFFD'
+  return String.fromCodePoint(cp)
+}
+
+function decodeXmlEntities(value: string): string {
+  return value.replace(/&(?:#[xX]([0-9a-fA-F]+)|#([0-9]+)|(quot|apos|lt|gt|amp));/g, (whole, hex?: string, dec?: string, named?: string) => {
+    if (hex !== undefined) return decodeNumericEntity(hex, 16, 6)
+    if (dec !== undefined) return decodeNumericEntity(dec, 10, 7)
+    return (named ? NAMED_ENTITIES[named] : undefined) ?? whole
+  })
 }
 
 function escapeAttr(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 }
 
-function isSafeStyle(value: string): boolean {
-  const v = value.toLowerCase()
-  if (v.includes('expression(') || v.includes('javascript:') || v.includes('@import') || v.includes('behavior:')) return false
-  if (/url\s*\(\s*['"]?\s*(https?:|\/\/|data:(?!image\/(?:png|jpeg|jpg|webp|gif)))/i.test(value)) return false
-  return true
+function sanitizeInlineStyle(value: string): string {
+  try {
+    return sanitizeSvgInlineStyle(value)
+  } catch {
+    return ''
+  }
 }
 
 function isSafeHref(tag: string, value: string): boolean {
@@ -87,6 +105,24 @@ function isSafeHref(tag: string, value: string): boolean {
   return false
 }
 
+function isAllowedAttrName(name: string): boolean {
+  if (name.startsWith('on')) return false
+  if (name.startsWith('xmlns:') && name !== 'xmlns:xlink' && name !== 'xmlns:svg') return false
+  return ALLOWED_ATTRS.has(name) || name === 'xmlns'
+}
+
+function formatAttr(name: string, tag: string, hasValue: boolean, rawValue: string): string | null {
+  const decoded = decodeXmlEntities(rawValue)
+  if (name === 'style') {
+    const cleanStyle = sanitizeInlineStyle(decoded)
+    return cleanStyle ? `style="${escapeAttr(cleanStyle)}"` : null
+  }
+  if (URL_ATTRS.has(name) && !isSafeHref(tag, decoded)) return null
+  if (/javascript:|vbscript:|data:text\/html/i.test(decoded)) return null
+  if (name === 'tabindex' && decoded.trim() !== '-1' && decoded.trim() !== '0') return null
+  return !hasValue && rawValue === '' ? name : `${name}="${escapeAttr(decoded)}"`
+}
+
 function parseAttrs(raw: string, tag: string): string {
   const out: string[] = []
   ATTR_RE.lastIndex = 0
@@ -96,23 +132,88 @@ function parseAttrs(raw: string, tag: string): string {
     const name = m[1]!.toLowerCase()
     if (seen.has(name)) continue
     seen.add(name)
-    if (name.startsWith('on')) continue
-    if (name.startsWith('xmlns:') && name !== 'xmlns:xlink' && name !== 'xmlns:svg') continue
-    if (!ALLOWED_ATTRS.has(name) && name !== 'xmlns') continue
-    const value = m[2] ?? m[3] ?? m[4] ?? ''
-    const decoded = decodeAttr(value)
-    if (name === 'style' && !isSafeStyle(decoded)) continue
-    if (URL_ATTRS.has(name) && !isSafeHref(tag, decoded)) continue
-    if (/javascript:|vbscript:|data:text\/html/i.test(decoded)) continue
-    if (name === 'tabindex' && decoded.trim() !== '-1' && decoded.trim() !== '0') continue
-    out.push(value === '' && m[2] === undefined && m[3] === undefined && m[4] === undefined ? name : `${name}="${escapeAttr(decoded)}"`)
+    if (!isAllowedAttrName(name)) continue
+    const hasValue = m[2] !== undefined || m[3] !== undefined || m[4] !== undefined
+    const formatted = formatAttr(name, tag, hasValue, m[2] ?? m[3] ?? m[4] ?? '')
+    if (formatted) out.push(formatted)
   }
   return out.length ? ' ' + out.join(' ') : ''
 }
 
 function sanitizeStyleText(css: string): string {
-  if (!isSafeStyle(css)) return ''
-  return css.replace(/@import[^;]+;?/gi, '')
+  const decoded = decodeXmlEntities(css)
+  try {
+    const clean = sanitizeSvgCss(decoded)
+    return clean.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  } catch {
+    return ''
+  }
+}
+
+const TEXT_TAGS = new Set(['title', 'desc', 'text', 'tspan', 'textpath'])
+
+interface ParseState {
+  out: string
+  depth: number
+  sawSvg: boolean
+  stack: string[]
+  skipStack: string[]
+  styleBuf: string
+}
+
+function isIgnoredToken(token: string): boolean {
+  return token.startsWith('<!--') || token.startsWith('<?') || token.startsWith('<!DOCTYPE') || token.startsWith('<![CDATA[')
+}
+
+function flushStyle(state: ParseState): void {
+  state.out += sanitizeStyleText(state.styleBuf)
+  state.styleBuf = ''
+}
+
+function handleCloseTag(state: ParseState, rawTag: string): void {
+  const tag = rawTag.toLowerCase()
+  if (state.skipStack.length > 0) {
+    const idx = state.skipStack.lastIndexOf(tag)
+    if (idx !== -1) state.skipStack.length = idx
+    return
+  }
+  if (!state.stack.length || state.stack[state.stack.length - 1] !== tag) return
+  if (tag === 'style') flushStyle(state)
+  state.stack.pop()
+  state.depth -= 1
+  state.out += `</${tag}>`
+}
+
+function shouldSkipTag(state: ParseState, tag: string): boolean {
+  if (!ALLOWED_TAGS.has(tag)) return true
+  if (tag === 'svg' && state.sawSvg && state.depth === 0) return true
+  return state.stack[state.stack.length - 1] === 'style'
+}
+
+function handleOpenTag(state: ParseState, m: RegExpExecArray): void {
+  const tag = m[2]!.toLowerCase()
+  const selfClosing = !!m[4] || m[0].trimEnd().endsWith('/>')
+  if (state.skipStack.length > 0 || shouldSkipTag(state, tag)) {
+    if (!selfClosing) state.skipStack.push(tag)
+    return
+  }
+  if (tag === 'svg') state.sawSvg = true
+  if (!state.sawSvg) return
+  const attrs = parseAttrs(m[3] ?? '', tag)
+  if (selfClosing) {
+    state.out += `<${tag}${attrs}/>`
+    return
+  }
+  state.stack.push(tag)
+  state.depth += 1
+  state.out += `<${tag}${attrs}>`
+}
+
+function handleText(state: ParseState, text: string): void {
+  if (state.skipStack.length > 0) return
+  const current = state.stack[state.stack.length - 1]
+  if (current === 'style') state.styleBuf += text
+  else if (current && TEXT_TAGS.has(current)) state.out += text.replace(/[<>]/g, '')
 }
 
 /** Return sanitised SVG markup, or throw if the file cannot be used. */
@@ -122,79 +223,28 @@ export function sanitizeSvg(input: string | Buffer): string {
   if (raw.includes('\u0000')) throw new SvgSanitiseError('That SVG could not be used.')
   const text = raw.replace(/^\uFEFF/, '')
   if (!looksLikeSvg(Buffer.from(text))) throw new SvgSanitiseError('That file is not a usable SVG.')
-  if (/<!ENTITY/i.test(text) || /<!DOCTYPE/i.test(text)) {
-    // Drop the doctype (and any entity declarations) before parsing tokens.
-  }
-  let out = ''
-  let depth = 0
-  let sawSvg = false
-  const stack: string[] = []
-  let skipping = 0
+
+  const state: ParseState = { out: '', depth: 0, sawSvg: false, stack: [], skipStack: [], styleBuf: '' }
   TOKEN_RE.lastIndex = 0
-  let m: RegExpExecArray | null
   const src = text.replace(/<!DOCTYPE[\s\S]*?>/gi, '').replace(/<\?xml[\s\S]*?\?>/i, '').trim()
+  let m: RegExpExecArray | null
   while ((m = TOKEN_RE.exec(src))) {
-    if (m[0].startsWith('<!--') || m[0].startsWith('<?') || m[0].startsWith('<!DOCTYPE') || m[0].startsWith('<![CDATA[')) {
-      continue
-    }
-    if (m[1]) {
-      const tag = m[1].toLowerCase()
-      if (skipping) {
-        if (ALLOWED_TAGS.has(tag) === false) {
-          /* still inside a skipped subtree */
-        }
-        skipping = Math.max(0, skipping - 1)
-        if (stack.length && stack[stack.length - 1] === tag) stack.pop()
-        continue
-      }
-      if (!stack.length) continue
-      if (stack[stack.length - 1] !== tag) continue
-      stack.pop()
-      depth -= 1
-      out += `</${tag}>`
-      continue
-    }
-    if (m[2]) {
-      const tag = m[2].toLowerCase()
-      const selfClosing = !!m[4] || m[0].trimEnd().endsWith('/>')
-      if (skipping) {
-        if (!selfClosing) skipping += 1
-        continue
-      }
-      if (!ALLOWED_TAGS.has(tag) || (tag === 'svg' && sawSvg && depth === 0)) {
-        if (!selfClosing) skipping += 1
-        continue
-      }
-      if (tag === 'svg') sawSvg = true
-      if (!sawSvg) continue
-      const attrs = parseAttrs(m[3] ?? '', tag)
-      if (selfClosing) {
-        out += `<${tag}${attrs}/>`
-      } else {
-        stack.push(tag)
-        depth += 1
-        out += `<${tag}${attrs}>`
-      }
-      continue
-    }
-    if (m[5] !== undefined) {
-      if (skipping) continue
-      const current = stack[stack.length - 1]
-      if (current === 'style') out += sanitizeStyleText(m[5])
-      else if (current === 'title' || current === 'desc' || current === 'text' || current === 'tspan' || current === 'textpath') {
-        out += m[5].replace(/[<>]/g, '')
-      }
-    }
+    if (isIgnoredToken(m[0])) continue
+    if (m[1]) handleCloseTag(state, m[1])
+    else if (m[2]) handleOpenTag(state, m)
+    else if (m[5] !== undefined) handleText(state, m[5])
   }
-  if (!sawSvg || !out.includes('<svg')) throw new SvgSanitiseError('That SVG could not be used.')
-  if (skipping || stack.length) {
-    while (stack.length) out += `</${stack.pop()}>`
+  if (!state.sawSvg || !state.out.includes('<svg')) throw new SvgSanitiseError('That SVG could not be used.')
+  while (state.stack.length) {
+    const open = state.stack.pop()!
+    if (open === 'style') flushStyle(state)
+    state.out += `</${open}>`
   }
   // Always emit a clean XML declaration-less svg with the svg namespace if missing.
-  if (!/\sxmlns=/.test(out.slice(0, 200))) {
-    out = out.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"')
+  if (!/\sxmlns=/.test(state.out.slice(0, 200))) {
+    state.out = state.out.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"')
   }
-  return out
+  return state.out
 }
 
 export function svgPublicName(id: string): string {

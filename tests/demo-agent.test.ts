@@ -45,9 +45,13 @@ describe('demo agent door', () => {
     process.env.SITEBUILDER_AGENT_GATEWAY = '1'
     delete process.env.SITEBUILDER_DEMO_AGENT_HOST
     expect(demoMutationRefusal('POST', '/api/v1/agent/tokens')).toMatch(/turned off/)
+    expect(demoMutationRefusal('POST', '/api/v1/manage/tokens/create')).toMatch(/turned off/)
+    expect(demoMutationRefusal('POST', '/api/v1/manage/agents/app-connections')).toMatch(/turned off/)
     process.env.SITEBUILDER_DEMO_AGENT_HOST = 'demo-agent.internal'
     expect(demoMutationRefusal('POST', '/api/v1/agent/tokens')).toBeNull()
     expect(demoMutationRefusal('DELETE', '/api/v1/agent/tokens/agt_1')).toBeNull()
+    expect(demoMutationRefusal('POST', '/api/v1/manage/tokens/create')).toBeNull()
+    expect(demoMutationRefusal('POST', '/api/v1/manage/agents/app-connections')).toBeNull()
     expect(demoMutationRefusal('PUT', '/api/v1/agent/webhook')).toMatch(/turned off/)
   })
 

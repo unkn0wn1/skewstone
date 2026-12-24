@@ -14,6 +14,7 @@ export type StartOidcSignInInput = z.infer<typeof startOidcSignInInput>
 export const startOidcSignInOp = defineOperation<StartOidcSignInInput>()({
   name: 'start_oidc_sign_in',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: startOidcSignInInput,
   right: { kind: 'public' },
   reversibility: { kind: 'none', reason: 'User-level. Starts a browser sign-in. The transaction expires in ten minutes.' },

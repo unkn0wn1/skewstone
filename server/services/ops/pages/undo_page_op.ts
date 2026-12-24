@@ -17,6 +17,7 @@ export type UndoPageOpInput = z.infer<typeof undoPageOpInput>
 export const undoPageOp = defineOperation<UndoPageOpInput>()({
   name: 'undo_page_op',
   effect: 'write',
+  demo: 'allow',
   input: undoPageOpInput,
   right: { kind: 'ladder', action: 'page.edit' },
   reversibility: { kind: 'undo', undo: 'draft' },

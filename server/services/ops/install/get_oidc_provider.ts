@@ -13,6 +13,7 @@ export type GetOidcProviderInput = z.infer<typeof getOidcProviderInput>
 export const getOidcProviderOp = defineOperation<GetOidcProviderInput>()({
   name: 'get_oidc_provider',
   effect: 'read',
+  demo: 'allow',
   input: getOidcProviderInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   audit: { action: 'oidc.provider_read', targetType: 'install' },

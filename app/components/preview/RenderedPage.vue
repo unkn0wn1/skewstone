@@ -62,10 +62,12 @@ const STYLE = `
 [data-block-id].sb-selected{outline:3px solid #2563eb !important;outline-offset:-3px}
 `
 
+let hostRo: ResizeObserver | null = null
 let observer: ResizeObserver | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
 let inFlight = false
 let again = false
+let unmounted = false
 /** CSS that was on the document when each frame's HTML was requested. */
 const frameCss: Map<string, string>[] = [new Map(), new Map()]
 let shownCss = new Map<string, string>()
@@ -111,16 +113,14 @@ function measureHost() {
 }
 
 async function render() {
-  if (inFlight) {
-    again = true
-    return
-  }
+  if (unmounted) return
+  if (inFlight) { again = true; return }
   inFlight = true
   try {
     const body = props.payload ? toRaw(props.payload) : { doc: toRaw(props.doc), pageId: props.pageId, path: props.path }
     const snapshot = cssSnapshot()
     const drawn = await postPreview(props.endpoint, body)
-    if (!drawn) return
+    if (unmounted || !drawn) return
     emit('meta', drawn.meta)
     const hidden = 1 - front.value
     frameCss[hidden] = snapshot
@@ -128,16 +128,14 @@ async function render() {
     if (frame) frame.srcdoc = drawn.html
   } finally {
     inFlight = false
-    if (again) {
-      again = false
-      void render()
-    }
+    if (again && !unmounted) { again = false; void render() }
   }
 }
 
 function schedule(delay = 250) {
+  if (unmounted) return
   if (timer) clearTimeout(timer)
-  timer = setTimeout(() => void render(), delay)
+  timer = setTimeout(() => { timer = null; void render() }, delay)
 }
 
 function docOf(i: number): Document | null {
@@ -261,7 +259,7 @@ function rootDarkTokens(doc: Document): { ink: string; paper: string; muted: str
 function onLoad(i: number) {
   const frame = frameEls[i]!.value
   const doc = docOf(i)
-  if (!frame?.srcdoc || !doc?.body) return
+  if (unmounted || !frame?.srcdoc || !doc?.body) return
   applySeeThroughHeader(doc)
   applyCanvasBlockCss(doc)
   const style = doc.createElement('style')
@@ -345,14 +343,15 @@ watch([width, viewportHeight], () =>
 
 onMounted(() => {
   measureHost()
-  const ro = new ResizeObserver(measureHost)
-  if (host.value) ro.observe(host.value)
-  onBeforeUnmount(() => {
-    ro.disconnect()
-    observer?.disconnect()
-    if (timer) clearTimeout(timer)
-  })
+  hostRo = new ResizeObserver(measureHost)
+  if (host.value) hostRo.observe(host.value)
   void render()
+})
+onBeforeUnmount(() => {
+  unmounted = true
+  hostRo?.disconnect()
+  observer?.disconnect()
+  if (timer) clearTimeout(timer)
 })
 </script>
 

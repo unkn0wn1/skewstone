@@ -19,6 +19,7 @@ export type ApplyPageOpsInput = z.infer<typeof applyPageOpsInput>
 export const applyPageOps = defineOperation<ApplyPageOpsInput>()({
   name: 'apply_page_ops',
   effect: 'write',
+  demo: 'allow',
   input: applyPageOpsInput,
   right: { kind: 'ladder', action: 'page.edit' },
   escalate: (_ctx, input) => (input.ops.some((op) => op.op === 'set_block_css') ? 'block.css' : null),

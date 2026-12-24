@@ -11,12 +11,13 @@ import { eq } from 'drizzle-orm'
 import { emptyPageDoc, type PageDoc } from '../../shared/page'
 import type { BannerDoc, FooterDoc, HeaderDoc, MenuDoc } from '../../shared/site-parts'
 import { pages, sites, type PreviewLinkPin } from '../db/schema'
-import { hit } from '../utils/rate-limit'
+import { BoundedRateLimiter, MAX_BUCKETS, hit } from '../utils/rate-limit'
 import type { ServiceCtx } from './context'
 import { previewAssetBody, previewCsp } from './draft-preview'
 import { HOSTED_FONT_DATA } from './fonts-data'
 import { mediaPaths } from './media'
 import { mediaDirOf } from './multisite/site-paths'
+import type { H3Event } from 'h3'
 import { previewLinkCtx } from './preview-link-sites'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { recordPreviewView, resolvePreviewLink, type PreviewLinkRow } from './preview-links'
@@ -289,18 +290,14 @@ export async function servePreviewRequest(ctx: ServiceCtx, req: ShareRequest): P
 }
 
 const MISS_LIMIT = 30
-const misses = new Map<string, { count: number; resetAt: number }>()
+const misses = new BoundedRateLimiter(MAX_BUCKETS)
 
 function tooManyMisses(ip: string, now: number): boolean {
-  const b = misses.get(ip)
-  return !!b && b.resetAt > now && b.count >= MISS_LIMIT
+  return misses.count(ip, now) >= MISS_LIMIT
 }
 
 function countMiss(ip: string, now: number) {
-  const b = misses.get(ip)
-  if (!b || b.resetAt <= now) misses.set(ip, { count: 1, resetAt: now + 60_000 })
-  else b.count++
-  if (misses.size > 10_000) for (const [k, v] of misses) if (v.resetAt <= now) misses.delete(k)
+  misses.hit(ip, MISS_LIMIT, 60_000, now)
 }
 
 /** Forget the per-address counters (tests). */
@@ -327,7 +324,7 @@ async function linkUsesMedia(ctx: ServiceCtx, share: ShareContext, entry: CacheE
 }
 
 /** The preview host's entry: find the link's site, then serve the request from that site and its media folder. */
-export async function servePreviewHostRequest(fallback: ServiceCtx, req: Omit<ShareRequest, 'mediaRoot'>): Promise<ShareResponse> {
-  const ctx = previewLinkCtx(fallback, req.rest)
+export async function servePreviewHostRequest(fallback: ServiceCtx, req: Omit<ShareRequest, 'mediaRoot'>, event?: H3Event): Promise<ShareResponse> {
+  const ctx = previewLinkCtx(fallback, req.rest, event)
   return servePreviewRequest(ctx, { ...req, mediaRoot: mediaDirOf(ctx) })
 }

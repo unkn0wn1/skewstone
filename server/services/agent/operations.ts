@@ -2389,17 +2389,18 @@ function snapshotAround(ctx: ServiceCtx, principal: Principal, defined: NonNulla
 }
 
 export function invoke(ctx: ServiceCtx, principal: Principal, name: string, raw: unknown): unknown {
-  const defined = definedOperation(name)
+  const legacy = OPERATION_BY_NAME.get(name)
+  const canonical = legacy?.name ?? name
+  const defined = definedOperation(canonical)
   if (defined) {
-    const legacy = OPERATION_BY_NAME.get(name)
     return invokeDefined(ctx, principal, defined, raw, {
       legacy,
-      decorate: (result, input) => decorateDefined(ctx, principal, name, legacy, input, result),
-      onBlocked: (agent, error) => noteBlocked(ctx, agent, name, error),
+      decorate: (result, input) => decorateDefined(ctx, principal, canonical, legacy, input, result),
+      onBlocked: (agent, error) => noteBlocked(ctx, agent, canonical, error),
       aroundExecute: snapshotAround(ctx, principal, defined, legacy),
     })
   }
-  const o = OPERATION_BY_NAME.get(name)
+  const o = legacy
   if (!o) throw new AppError('not_found', `There is no tool called "${name}". The tools are: ${OPERATIONS.map((x) => x.name).join(', ')}.`)
   // Non-token adapters: chat (session) and GUI (cookie session).
   if (!principal.tokenId) {

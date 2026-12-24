@@ -26,6 +26,7 @@ export type UpdateOidcProviderInput = z.infer<typeof updateOidcProviderInput>
 export const updateOidcProviderOp = defineOperation<UpdateOidcProviderInput>()({
   name: 'update_oidc_provider',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: updateOidcProviderInput,
   right: { kind: 'ladder', action: 'system.write', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'A credential and a user-level switch. Restore the previous values to reverse it.' },

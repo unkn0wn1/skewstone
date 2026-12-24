@@ -16,11 +16,15 @@ export default defineEventHandler(async (event) => {
   const ctx = onPreview ? useServiceCtx(event) : null
   const res = !ctx
     ? ENDED()
-    : await servePreviewHostRequest(ctx, {
-        rest,
-        page: typeof getQuery(event).page === 'string' ? (getQuery(event).page as string) : null,
-        ip: clientIp(event),
-      })
+    : await servePreviewHostRequest(
+        ctx,
+        {
+          rest,
+          page: typeof getQuery(event).page === 'string' ? (getQuery(event).page as string) : null,
+          ip: clientIp(event),
+        },
+        event,
+      )
   setResponseStatus(event, res.status)
   for (const [k, v] of Object.entries(res.headers)) setResponseHeader(event, k, v)
   return method === 'HEAD' ? '' : res.body

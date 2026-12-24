@@ -1,5 +1,6 @@
 // Users, passwords and sessions. See docs/15-security.md#the-builder.
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, scryptSync, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+import { promisify } from 'node:util'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { newId } from '../../shared/ids'
@@ -10,13 +11,14 @@ import { demoMode } from './demo-mode'
 import { AppError } from './errors'
 import { inTx, iso, type ServiceCtx } from './context'
 import { installOf, maybeInstallOf } from './install-db'
-import { checkInstallLogin, createInstallSession, installSessionIdentity, revokeInstallSession, revokeInstallSessionsFor } from './multisite/install-sessions'
+import { checkInstallLogin, checkInstallLoginAsync, createInstallSession, installSessionIdentity, revokeInstallSession, revokeInstallSessionsFor } from './multisite/install-sessions'
 import { writeAccess } from './people-access'
 import { notifySessionsRevoked } from './multisite/principal'
 import { refuseInvitePassword, refusePasswordResetToken, skipPasswordReset } from './oidc/required'
 
 // Passwords: scrypt from Node's crypto, no native add-on.
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 }
+const scryptAsync = promisify(scrypt) as (password: string | Buffer, salt: Buffer, keylen: number, options: ScryptOptions) => Promise<Buffer>
 const COMMON = new Set(['password1234', '123456789012', 'qwertyuiop12', 'iloveyou1234', 'administrator', 'changeme1234', 'letmein12345', 'welcome12345'])
 
 export const passwordSchema = z
@@ -25,18 +27,40 @@ export const passwordSchema = z
   .max(200)
   .refine((p) => !COMMON.has(p.toLowerCase()), { message: 'That password is too common. Pick another.' })
 
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16)
-  const hash = scryptSync(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p })
+function formatScrypt(salt: Buffer, hash: Buffer): string {
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${hash.toString('base64')}`
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+function parseScrypt(stored: string): { n: number; r: number; p: number; salt: Buffer; expected: Buffer } | null {
   const [scheme, n, r, p, saltB64, hashB64] = stored.split('$')
-  if (scheme !== 'scrypt' || !saltB64 || !hashB64) return false
-  const expected = Buffer.from(hashB64, 'base64')
-  const actual = scryptSync(password, Buffer.from(saltB64, 'base64'), expected.length, { N: Number(n), r: Number(r), p: Number(p) })
-  return actual.length === expected.length && timingSafeEqual(actual, expected)
+  if (scheme !== 'scrypt' || !saltB64 || !hashB64) return null
+  return { n: Number(n), r: Number(r), p: Number(p), salt: Buffer.from(saltB64, 'base64'), expected: Buffer.from(hashB64, 'base64') }
+}
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16)
+  const hash = scryptSync(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p })
+  return formatScrypt(salt, hash)
+}
+
+export async function hashPasswordAsync(password: string): Promise<string> {
+  const salt = randomBytes(16)
+  const hash = await scryptAsync(password, salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p })
+  return formatScrypt(salt, hash)
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const parsed = parseScrypt(stored)
+  if (!parsed) return false
+  const actual = scryptSync(password, parsed.salt, parsed.expected.length, { N: parsed.n, r: parsed.r, p: parsed.p })
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected)
+}
+
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const parsed = parseScrypt(stored)
+  if (!parsed) return false
+  const actual = await scryptAsync(password, parsed.salt, parsed.expected.length, { N: parsed.n, r: parsed.r, p: parsed.p })
+  return actual.length === parsed.expected.length && timingSafeEqual(actual, parsed.expected)
 }
 
 const DUMMY_HASH = hashPassword('not-a-real-password-just-for-timing')
@@ -77,13 +101,26 @@ export function createUser(
     status: input.password || input.active ? 'active' : 'invited',
     createdAt: iso(ctx),
   }
-  ctx.db.insert(users).values(user).run()
-  // The password lives on the identity. The site row is the stub.
-  install.prepare('INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, 0, ?, NULL)').run(user.id, email, user.name, passwordHash, user.status, user.createdAt)
-  // Access lives in install.db.
   const access = { role: input.role, isOperator: input.isOperator ?? false }
-  writeAccess(ctx, user.id, { ...access, status: user.status })
-  const inviteToken = input.password || input.active ? undefined : createAuthToken(ctx, user.id, 'invite', 7 * 24 * 60 * 60_000)
+  ctx.db.insert(users).values(user).run()
+  let inviteToken: string | undefined
+  try {
+    inviteToken = install.transaction(() => {
+      // The password lives on the identity. The site row is the stub.
+      install.prepare('INSERT INTO identities (id, email, name, password_hash, status, platform_operator, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, 0, ?, NULL)').run(user.id, email, user.name, passwordHash, user.status, user.createdAt)
+      // Access lives in install.db.
+      writeAccess(ctx, user.id, { ...access, status: user.status })
+      return input.password || input.active ? undefined : createAuthToken(ctx, user.id, 'invite', 7 * 24 * 60 * 60_000)
+    })()
+  } catch (error) {
+    // Compensating rollback so a failed install.db write leaves no orphaned site user row.
+    try {
+      ctx.db.delete(users).where(eq(users.id, user.id)).run()
+    } catch {
+      // Preserve the original failure.
+    }
+    throw error
+  }
   return { user: { ...user, ...access }, inviteToken }
 }
 
@@ -114,7 +151,8 @@ function assertTokenUsable(token: { purpose: string; expiresAt: string; usedAt: 
 function stampTokenUsed(ctx: ServiceCtx, raw: string): void {
   const install = maybeInstallOf(ctx)
   if (!install) return
-  install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(iso(ctx), sha256(raw))
+  const result = install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(iso(ctx), sha256(raw))
+  if (result.changes !== 1) throw new AppError('validation_failed', LINK_GONE)
 }
 
 export const LINK_GONE = 'This link has expired or was already used. Ask for a new one.'
@@ -126,23 +164,38 @@ export function checkInvite(ctx: ServiceCtx, raw: string): void {
   assertTokenUsable(installToken, 'invite', iso(ctx))
 }
 
+function applyAcceptInvite(ctx: ServiceCtx, raw: string, name: string, hashed: string): User {
+  const installToken = installAuthToken(ctx, raw)
+  if (!installToken) throw new AppError('validation_failed', LINK_GONE)
+  const trimmedName = name.trim()
+  const install = maybeInstallOf(ctx)
+  const run = () =>
+    inTx(ctx, () => {
+      assertTokenUsable(installToken, 'invite', iso(ctx))
+      stampTokenUsed(ctx, raw)
+      if (install) {
+        install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(trimmedName, hashed, installToken.identityId)
+        writeAccess(ctx, installToken.identityId, { status: 'active' })
+      }
+      ctx.db.update(users).set({ name: trimmedName, status: 'active' }).where(eq(users.id, installToken.identityId)).run()
+      return ctx.db.select().from(users).where(eq(users.id, installToken.identityId)).get()!
+    })
+  return install ? install.transaction(run)() : run()
+}
+
 export function acceptInvite(ctx: ServiceCtx, raw: string, name: string, password: string): User {
   refuseInvitePassword(ctx, raw)
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
-  const hashed = hashPassword(password)
-  const installToken = installAuthToken(ctx, raw)
-  if (!installToken) throw new AppError('validation_failed', LINK_GONE)
-  const accepted = inTx(ctx, () => {
-    assertTokenUsable(installToken, 'invite', iso(ctx))
-    stampTokenUsed(ctx, raw)
-    const install = maybeInstallOf(ctx)
-    if (install) install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashed, installToken.identityId)
-    ctx.db.update(users).set({ name: name.trim(), status: 'active' }).where(eq(users.id, installToken.identityId)).run()
-    return ctx.db.select().from(users).where(eq(users.id, installToken.identityId)).get()!
-  })
-  writeAccess(ctx, accepted.id, { status: 'active' })
-  return accepted
+  return applyAcceptInvite(ctx, raw, name, hashPassword(password))
+}
+
+export async function acceptInviteAsync(ctx: ServiceCtx, raw: string, name: string, password: string): Promise<User> {
+  refuseInvitePassword(ctx, raw)
+  const check = passwordSchema.safeParse(password)
+  if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
+  const hashed = await hashPasswordAsync(password)
+  return applyAcceptInvite(ctx, raw, name, hashed)
 }
 
 /**
@@ -155,20 +208,35 @@ export function requestPasswordReset(ctx: ServiceCtx, email: string): void {
   if (user && user.status === 'active') enqueueJob(ctx, 'send_email', { kind: 'reset', userId: user.id })
 }
 
-export function resetPassword(ctx: ServiceCtx, raw: string, password: string): void {
-  const check = passwordSchema.safeParse(password)
-  if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
-  const hashed = hashPassword(password)
+function applyResetPassword(ctx: ServiceCtx, raw: string, hashed: string): void {
   const installToken = installAuthToken(ctx, raw)
   if (!installToken) throw new AppError('validation_failed', LINK_GONE)
   refusePasswordResetToken(ctx, installToken.identityId)
-  inTx(ctx, () => {
+  const install = maybeInstallOf(ctx)
+  const run = () => {
     assertTokenUsable(installToken, 'reset', iso(ctx))
     stampTokenUsed(ctx, raw)
-    const install = maybeInstallOf(ctx)
-    if (install) install.prepare('UPDATE identities SET password_hash = ? WHERE id = ?').run(hashed, installToken.identityId)
-    revokeAllSessions(ctx, installToken.identityId)
-  })
+    if (install) {
+      install.prepare('UPDATE identities SET password_hash = ? WHERE id = ?').run(hashed, installToken.identityId)
+      revokeInstallSessionsFor(install, installToken.identityId)
+    }
+  }
+  if (install) install.transaction(run)()
+  else inTx(ctx, run)
+  notifySessionsRevoked(installToken.identityId)
+}
+
+export function resetPassword(ctx: ServiceCtx, raw: string, password: string): void {
+  const check = passwordSchema.safeParse(password)
+  if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
+  applyResetPassword(ctx, raw, hashPassword(password))
+}
+
+export async function resetPasswordAsync(ctx: ServiceCtx, raw: string, password: string): Promise<void> {
+  const check = passwordSchema.safeParse(password)
+  if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
+  const hashed = await hashPasswordAsync(password)
+  applyResetPassword(ctx, raw, hashed)
 }
 
 /** Returns the user on success. Always does the same amount of hashing work. Does not record the sign-in. */
@@ -179,6 +247,18 @@ export function checkLogin(ctx: ServiceCtx, email: string, password: string): Us
     return null
   }
   const identity = checkInstallLogin(install, email, password)
+  if (!identity) return null
+  return ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.id, identity.id))).get() ?? null
+}
+
+/** Async version of checkLogin for live HTTP auth paths. */
+export async function checkLoginAsync(ctx: ServiceCtx, email: string, password: string): Promise<User | null> {
+  const install = maybeInstallOf(ctx)
+  if (!install) {
+    await verifyPasswordAsync(password, DUMMY_HASH)
+    return null
+  }
+  const identity = await checkInstallLoginAsync(install, email, password)
   if (!identity) return null
   return ctx.db.select().from(users).where(and(eq(users.siteId, ctx.siteId), eq(users.id, identity.id))).get() ?? null
 }

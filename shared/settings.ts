@@ -168,7 +168,7 @@ export const siteSettingsSchema = z
         enabled: z.boolean().default(false),
         /** openai, xai, anthropic or custom — all talk the OpenAI-compatible chat API. */
         provider: z.enum(['openai', 'xai', 'anthropic', 'custom']).default('xai'),
-        /** Override the provider's default base URL (required for custom). */
+        /** Base URL for a custom OpenAI-compatible provider (only allowed when provider is custom). */
         baseUrl: z.string().trim().url().max(300).nullable().default(null),
         model: z.string().trim().min(1).max(120).default(DEFAULT_XAI_MODEL),
         /** Optional cheaper model for small jobs such as alt text. */
@@ -321,5 +321,6 @@ export function mergeSettings(current: SiteSettings, patch: Omit<SettingsPatch, 
 }
 
 function normaliseSettings(settings: SiteSettings): SiteSettings {
-  return { ...settings, ai: normaliseAiSettings(settings.ai) }
+  const ai = normaliseAiSettings(settings.ai)
+  return { ...settings, ai: ai.provider === 'custom' ? ai : { ...ai, baseUrl: null } }
 }

@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
       setResponseStatus(event, 404)
       return MISSING
     }
-    if (route === 'wrong-method') refuseWrongMethod(event)
+    if (route === 'wrong-method') return refuseWrongMethod(event, 'gui', path)
     return await runRest(event, guiPrincipal(requireActor(event)), useServiceCtx(event), route)
   } catch (error) {
     return restFailure(event, error)

@@ -33,7 +33,16 @@ const templateLabel = (key: string) => templates.value.find((t) => t.key === key
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 watch(search, () => {
   if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => void load(), 250)
+  searchTimer = setTimeout(() => {
+    searchTimer = null
+    void load()
+  }, 250)
+})
+onBeforeUnmount(() => {
+  if (searchTimer) {
+    clearTimeout(searchTimer)
+    searchTimer = null
+  }
 })
 function setState(value: string) {
   state.value = value

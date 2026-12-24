@@ -16,10 +16,10 @@ import { activeSites } from './site-pool'
 import type { SiteRuntime } from './site-runtime'
 import { mediaDir, siteRoot, tryDefaultRuntime } from '../utils/state'
 import { appVersion } from '../utils/backup-scope'
-import { ensureBackupScheduled } from './backup'
+import { ensureInstallBackupScheduled } from './backup'
 import { runningAppVersion } from './app-version'
 import { demoMode } from './demo-mode'
-import { queueUpgradeRerendersOnStart } from './upgrade-rerender'
+import { queueUpgradeRerender } from './upgrade-rerender'
 
 export { jobLanes } from './multisite/move-site'
 
@@ -58,20 +58,30 @@ export function buildHandlers(runtime?: SiteRuntime): JobHandlers {
  */
 export function queueUpgradeRerendersFromProcess(): number {
   if (demoMode()) return 0
+  const version = runningAppVersion()
   const ms = useMultisite()
-  const others: ServiceCtx[] = []
+  const seen = new Set<string>()
+  let queued = 0
   if (ms) {
     for (const site of activeSites(ms.install)) {
+      if (seen.has(site.id)) continue
+      seen.add(site.id)
       try {
-        others.push(ms.pool.get(site).ctx())
+        if (ms.pool.withSite(site, (rt) => queueUpgradeRerender(rt.ctx(), version))) queued += 1
       } catch (error) {
         console.error(JSON.stringify({ level: 'error', msg: 'upgrade re-render', siteId: site.id, error: error instanceof Error ? error.message : String(error) }))
       }
     }
   }
   const runtime = tryDefaultRuntime()
-  const legacy = runtime && !others.some((ctx) => ctx.siteId === runtime.siteId) ? runtime.ctx() : null
-  return queueUpgradeRerendersOnStart({ version: runningAppVersion(), legacy, others })
+  if (runtime && !seen.has(runtime.siteId)) {
+    try {
+      if (queueUpgradeRerender(runtime.ctx(), version)) queued += 1
+    } catch (error) {
+      console.error(JSON.stringify({ level: 'error', msg: 'upgrade re-render', siteId: runtime.siteId, error: error instanceof Error ? error.message : String(error) }))
+    }
+  }
+  return queued
 }
 
 /** Queue the first listing night when the site is live, then run due jobs. */
@@ -91,27 +101,24 @@ export async function drainReady(rt: SiteRuntime, handlers: JobHandlers, lanes?:
  * The daily backup is queued once, on the backup home, before the sites are drained.
  */
 export async function drainOtherSites(ms: Multisite, cache: Map<string, JobHandlers>, lanes?: Lane[]): Promise<void> {
-  const opened: ServiceCtx[] = []
-  const runtimes = new Map<string, ReturnType<Multisite['pool']['get']>>()
-  for (const site of activeSites(ms.install)) {
+  const sites = activeSites(ms.install)
+  if (sites.length > 0) {
     try {
-      const rt = ms.pool.get(site)
-      if (rt.pluginsReady) await rt.pluginsReady
-      runtimes.set(site.id, rt)
-      opened.push(rt.ctx())
+      ensureInstallBackupScheduled(ms, sites)
     } catch (error) {
-      console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: site.id, error: String(error) }))
+      console.error(JSON.stringify({ level: 'error', msg: 'worker', error: String(error) }))
     }
   }
-  if (opened[0]) ensureBackupScheduled(opened[0], opened[0].now(), opened.slice(1))
-  for (const ctx of opened) {
+  for (const site of sites) {
     try {
-      const rt = runtimes.get(ctx.siteId)
-      let h = cache.get(ctx.siteId)
-      if (!h) cache.set(ctx.siteId, (h = buildHandlers(rt)))
-      await drainSite(ctx, h, lanes)
+      await ms.pool.withSite(site, async (rt) => {
+        if (rt.pluginsReady) await rt.pluginsReady
+        let h = cache.get(site.id)
+        if (!h) cache.set(site.id, (h = buildHandlers(rt)))
+        await drainSite(rt.ctx(), h, lanes)
+      })
     } catch (error) {
-      console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: ctx.siteId, error: String(error) }))
+      console.error(JSON.stringify({ level: 'error', msg: 'worker', siteId: site.id, error: String(error) }))
     }
   }
 }

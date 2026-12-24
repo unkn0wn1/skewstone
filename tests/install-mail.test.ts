@@ -9,7 +9,7 @@ import { encryptSecret, secretKeyFromEnv, setSecret } from '../server/services/a
 import type { ActingAs } from '../server/services/context'
 import { resolveMailer } from '../server/services/email'
 import { setMailHttp, type MailHttp } from '../server/services/gmail'
-import { finishInstallGoogleConnect, startInstallGoogleConnect } from '../server/services/install-mail'
+import { finishInstallGoogleConnect, sendInstallTestEmail, startInstallGoogleConnect, updateInstallMail } from '../server/services/install-mail'
 import { inviteAndNotify } from '../server/services/site-admin'
 import { getSettings, updateSettings } from '../server/services/settings'
 import { writeInstallSecret } from '../server/repos/install-secrets'
@@ -221,5 +221,22 @@ describe('install mailer', () => {
     }))
     await expect(finishInstallGoogleConnect(s.ctx, operator, { code: 'auth-code', state })).rejects.toThrow(/not in example.org/)
     expect(s.install.prepare('SELECT name FROM install_secrets WHERE name = ?').get('gmail_oauth')).toBeFalsy()
+  })
+
+  it('refuses install mail mutations and test sends in demo mode', async () => {
+    const s = setup()
+    s.install.prepare('UPDATE identities SET platform_operator = 1 WHERE id = ?').run(s.admin.id)
+    const operator: ActingAs = { id: s.admin.id, role: 'admin', isOperator: true }
+    connectInstall(s, 'install@example.org')
+    env('SITEBUILDER_DEMO_MODE', '1')
+    expect(() => updateInstallMail(s.ctx, operator, { from: 'evil@example.org' })).toThrow(/Mail settings are turned off on the public demo/)
+    expect(() => updateInstallMail(s.ctx, operator, { googleClientSecret: 'secret' })).toThrow(/Mail settings are turned off on the public demo/)
+    expect(() => startInstallGoogleConnect(s.ctx, operator)).toThrow(/Mail settings are turned off on the public demo/)
+    await expect(finishInstallGoogleConnect(s.ctx, operator, { code: 'c', state: 's' })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(sendInstallTestEmail(s.ctx, operator, 'victim@example.org')).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'update_install_mail', { from: 'evil@example.org', reason: 'Trying to update mail.' }))).toBe('forbidden')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'send_install_mail_test', { to: 'victim@example.org', reason: 'Trying to send test.' }))).toBe('forbidden')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'start_install_mail_connect', { reason: 'Trying to connect.' }))).toBe('forbidden')
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'finish_install_mail_connect', { code: 'c', state: 's' }))).toBe('forbidden')
   })
 })

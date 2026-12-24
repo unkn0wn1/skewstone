@@ -18,6 +18,7 @@ test('New site offers a kit', async ({ page }) => {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Pages' })).toBeVisible({ timeout: 20_000 })
   await page.goto('/settings/sites')
   await expect(page).toHaveURL(/\/global\/sites/)
   await expect(page.getByRole('heading', { level: 2, name: 'New site' })).toBeVisible()

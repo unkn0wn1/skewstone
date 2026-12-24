@@ -12,6 +12,7 @@ export type GetPersonInput = z.infer<typeof getPersonInput>
 export const getPersonOp = defineOperation<GetPersonInput>()({
   name: 'get_person',
   effect: 'read',
+  demo: 'allow',
   input: getPersonInput,
   right: { kind: 'ladder', action: 'users.manage' },
   audit: { action: 'people.read', targetType: 'user' },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRenderer, defineComponent } from 'vue'
 import { ApiError, api } from '../app/utils/api'
 import { useBackups, type BackupRun, type BackupStatus, type BackupStored } from '../app/composables/useBackups'
 
@@ -394,5 +395,36 @@ describe('useBackups', () => {
     expect(screen.status.value).toEqual(cleared)
     expect(screen.loading.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('cancels the delayed reload timer when unmounted', async () => {
+    let screen!: ReturnType<typeof useBackups>
+    const { createApp } = createRenderer({
+      patchProp() {},
+      insert() {},
+      remove() {},
+      createElement: (tag) => ({ tag }),
+      createText: (text) => ({ text }),
+      createComment: (text) => ({ text }),
+      setText() {},
+      setElementText() {},
+      parentNode: () => null,
+      nextSibling: () => null,
+    })
+    const app = createApp(defineComponent({
+      setup() {
+        screen = useBackups()
+        return () => null
+      },
+    }))
+    app.mount({ tag: 'root' })
+
+    apiMock.mockResolvedValueOnce({ jobId: 'job_1' }).mockResolvedValueOnce(loaded)
+    await screen.backUpNow()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+
+    app.unmount()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(apiMock).toHaveBeenCalledTimes(1)
   })
 })

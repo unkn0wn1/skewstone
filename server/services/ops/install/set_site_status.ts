@@ -17,6 +17,7 @@ export type SetSiteStatusInput = z.infer<typeof setSiteStatusInput>
 export const setSiteStatus = defineOperation<SetSiteStatusInput>()({
   name: 'set_site_status',
   effect: 'write',
+  demo: { deny: 'Site status changes are turned off on the public demo.' },
   input: setSiteStatusInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'A user-level switch. Restore with set_site_status status active. Files are kept.' },

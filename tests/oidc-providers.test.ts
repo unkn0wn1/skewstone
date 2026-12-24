@@ -6,6 +6,7 @@ import { authenticateAgent, createAgentToken } from '../server/services/agent/to
 import { decryptSecret, secretKeyFromEnv } from '../server/services/auth'
 import type { ActingAs } from '../server/services/context'
 import { setOidcDiscoveryDeps } from '../server/services/oidc/discovery'
+import { testOidcDiscovery } from '../server/services/oidc/providers'
 import { callOperation, code } from './agent-helpers'
 import { setup } from './helpers'
 
@@ -163,7 +164,8 @@ describe('oidc providers', () => {
     env('SITEBUILDER_OIDC_ALLOW_PRIVATE', '1')
     const s = setup()
     const operator = operatorOf(s)
-    await expect(invoke(s.ctx, guiPrincipal(operator), 'test_oidc_provider', { issuer: 'https://127.0.0.1/realms/staff' })).rejects.toMatchObject({ code: 'validation_failed' })
+    expect(await code(() => invoke(s.ctx, guiPrincipal(operator), 'test_oidc_provider', { issuer: 'https://127.0.0.1/realms/staff' }))).toBe('forbidden')
+    await expect(testOidcDiscovery(s.ctx, { issuer: 'https://127.0.0.1/realms/staff' })).rejects.toMatchObject({ code: 'validation_failed' })
   })
 
   it('marks the Google issuer as requiring hd', async () => {

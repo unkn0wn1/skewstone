@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3'
 import { can, NO_CONTENT_ROLE, type Role } from '../../../shared/roles'
 import { newId } from '../../../shared/ids'
 import { audit } from '../audit'
-import { hashPassword, LINK_GONE, passwordSchema, sha256 } from '../auth'
+import { hashPassword, hashPasswordAsync, LINK_GONE, passwordSchema, sha256 } from '../auth'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden } from '../errors'
 import type { SitePool } from '../site-pool'
@@ -112,6 +112,17 @@ export function inviteCheckPasswordAllowed(ctx: ServiceCtx, raw: string): boolea
   return invitePasswordAllowed(ctx, raw)
 }
 
+function commitSiteInvite(install: Database.Database, token: SiteInviteToken, person: IdentityRow, name: string, hashed: string | null, now: Date): { id: string; name: string; email: string; siteSlug: string | null } {
+  install.transaction(() => {
+    const used = install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now.toISOString(), token.id)
+    if (used.changes !== 1) throw new AppError('validation_failed', LINK_GONE)
+    // Only an invited account takes a password here: an active one keeps its own (it already signs in elsewhere).
+    if (person.status === 'invited' && hashed !== null) install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashed, person.id)
+  })()
+  const site = install.prepare('SELECT slug FROM sites WHERE id = ?').get(token.site_id) as { slug: string } | undefined
+  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email, siteSlug: site?.slug ?? null }
+}
+
 /**
  * Accept an install.db invite: set the name and password, and switch the account on. Null if the token is not one of these.
  * `siteSlug` is the site the invite was for, so the page can send the person there after they sign in.
@@ -123,11 +134,17 @@ export function acceptSiteInvite(install: Database.Database, raw: string, name: 
   const { token, person } = found
   const check = passwordSchema.safeParse(password)
   if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
-  install.transaction(() => {
-    install.prepare('UPDATE auth_tokens SET used_at = ? WHERE id = ?').run(now.toISOString(), token.id)
-    // Only an invited account takes a password here: an active one keeps its own (it already signs in elsewhere).
-    if (person.status === 'invited') install.prepare("UPDATE identities SET name = ?, password_hash = ?, status = 'active' WHERE id = ?").run(name.trim(), hashPassword(password), person.id)
-  })()
-  const site = install.prepare('SELECT slug FROM sites WHERE id = ?').get(token.site_id) as { slug: string } | undefined
-  return { id: person.id, name: person.status === 'invited' ? name.trim() : person.name, email: person.email, siteSlug: site?.slug ?? null }
+  const hashed = person.status === 'invited' ? hashPassword(password) : null
+  return commitSiteInvite(install, token, person, name, hashed, now)
+}
+
+export async function acceptSiteInviteAsync(install: Database.Database, raw: string, name: string, password: string, now = new Date(), ctx?: ServiceCtx): Promise<{ id: string; name: string; email: string; siteSlug: string | null } | null> {
+  const found = usableSiteInvite(install, raw, now)
+  if (!found) return null
+  if (ctx) refuseInvitePassword(ctx, raw)
+  const { token, person } = found
+  const check = passwordSchema.safeParse(password)
+  if (!check.success) throw new AppError('validation_failed', check.error.issues[0]!.message, [{ path: 'password', message: check.error.issues[0]!.message }])
+  const hashed = person.status === 'invited' ? await hashPasswordAsync(password) : null
+  return commitSiteInvite(install, token, person, name, hashed, now)
 }

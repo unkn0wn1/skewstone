@@ -130,6 +130,7 @@ describe('demo agent door', () => {
   it('keeps tokens locked and the gateway closed when no private door is configured', async () => {
     const v = await signIn(closed, '203.0.113.90')
     expect((await v.req('POST', '/api/v1/agent/tokens', { name: 'Claude' })).status).toBe(403)
+    expect((await v.req('POST', '/api/v1/manage/agents/app-connections', { enabled: true, reason: 'Testing closed demo agent door.' })).status).toBe(403)
     const list = await v.req('GET', '/api/v1/agent/tokens')
     expect(list.body).toMatchObject({ gatewayEnabled: false, privateDoor: false, agentOrigin: null })
     expect((await raw(closed.baseUrl, 'POST', '/agent/mcp', { host: DOOR_HOST, body: {} })).status).toBe(404)
@@ -188,6 +189,51 @@ describe('demo agent door', () => {
     expect(fourth.status).toBe(400)
     // Webhooks still stay off: they would send requests out of the demo.
     expect((await a.req('PUT', '/api/v1/agent/webhook', { url: 'https://example.org/hook' })).status).toBe(403)
+
+    // Declarative demo policy blocks AI/install ops on MCP and Agent REST while allowing sandbox edits and preview_screenshot.
+    const mediaList = await a.req('GET', '/api/v1/media')
+    const firstMediaId = (mediaList.body.items as { id: string }[])[0]!.id
+    const suggested = await mcpCall(door.baseUrl, secret, 'tools/call', {
+      name: 'call_tool',
+      arguments: { name: 'suggest_media_alt', arguments: { media_id: firstMediaId, reason: 'Trying AI alt text in demo.' } },
+    })
+    expect(suggested.status).toBe(200)
+    expect(suggested.body.result?.isError).toBe(true)
+    expect(JSON.stringify(suggested.body.result)).toContain('AI suggestions are turned off on the public demo.')
+
+    const mailBypass = await raw(door.baseUrl, 'POST', '/agent/s/riverside-community-pantry/v1/manage/install/mail/update', {
+      host: DOOR_HOST,
+      headers: { authorization: `Bearer ${secret}` },
+      body: { from: 'evil@example.org', reason: 'Trying to alter install mail through agent REST.' },
+    })
+    expect(mailBypass.status).toBe(403)
+    expect(mailBypass.body.error.code).toBe('forbidden')
+
+    const altUpdated = await mcpCall(door.baseUrl, secret, 'tools/call', {
+      name: 'call_tool',
+      arguments: { name: 'set_alt_text', arguments: { media_id: firstMediaId, alt: 'Demo pantry crates.', reason: 'Testing allowed sandbox media write.' } },
+    })
+    expect(altUpdated.status).toBe(200)
+    expect(altUpdated.body.result?.isError).not.toBe(true)
+
+    // set_app_connections is allowed when the private demo agent door is configured.
+    const appConn = await a.req('POST', '/api/v1/manage/agents/app-connections', { enabled: true, reason: 'Testing open demo agent door.' })
+    expect(appConn.status, JSON.stringify(appConn.body)).toBe(200)
+
+    const homePage = (await a.req('GET', '/api/v1/pages')).body.items.find((p: { path: string }) => p.path === '/') as { id: string }
+    const shot = await mcpCall(door.baseUrl, secret, 'tools/call', {
+      name: 'call_tool',
+      arguments: { name: 'preview_screenshot', arguments: { page_id: homePage.id, device: 'desktop' } },
+    })
+    expect(shot.status).toBe(200)
+    const shotError = shot.body.result?.structuredContent?.error as { code?: string; message?: string } | undefined
+    // preview_screenshot stays allowed in demo mode. If Chromium cannot launch in a minimal container, it fails at launch (invalid_state), never forbidden.
+    if (shot.body.result?.isError) {
+      expect(shotError?.code, JSON.stringify(shot.body.result)).toBe('invalid_state')
+      expect(shotError?.message).toMatch(/browserType\.launch|Chromium|Executable/i)
+    } else {
+      expect((shot.body.result?.structuredContent?.images as { mime: string }[] | undefined)?.[0]?.mime).toBe('image/webp')
+    }
 
     // The token dies with the sandbox.
     expect((await a.req('POST', '/api/v1/demo/reset', {})).status).toBe(200)

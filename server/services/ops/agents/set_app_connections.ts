@@ -14,6 +14,7 @@ export type SetAppConnectionsInput = z.infer<typeof setAppConnectionsInput>
 export const setAppConnections = defineOperation<SetAppConnectionsInput>()({
   name: 'set_app_connections',
   effect: 'write',
+  demo: 'when_agent_door',
   input: setAppConnectionsInput,
   right: { kind: 'ladder', action: 'settings.manage' },
   reversibility: { kind: 'none', reason: 'A user-level switch. Turn it back on with the same operation. Connections are not deleted.' },

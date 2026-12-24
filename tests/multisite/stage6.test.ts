@@ -6,6 +6,10 @@ import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createEvent, type H3Event } from 'h3'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('nitropack/runtime', () => ({
+  defineNitroPlugin: (fn: unknown) => fn,
+}))
 import { loadMigrationsFromDir } from '../../server/db/migrations-fs'
 import { revokeAllSessions } from '../../server/services/auth'
 import { authenticateAgent, createAgentToken, setAgentsPaused } from '../../server/services/agent/tokens'
@@ -178,13 +182,60 @@ describe('one sign-in across sites (gates 4 and 11)', () => {
     expect(request('/api/v1/s/nowhere/pages', { token }).status).toBe(404)
   })
 
-  it('serves the builder app for /s/<slug> pages, but leaves preview-host /s/ links to the preview route', () => {
-    expect(request('/s/harbour/pages').event.path).toBe('/pages')
+  it('serves the builder app for /s/<slug> pages, but leaves preview-host /s/ links to the preview route', async () => {
+    const pagesReq = request('/s/harbour/pages')
+    expect(pagesReq.event.path).toBe('/pages')
+    expect(pagesReq.event.context.sitePagePath).toBe('/pages')
+
+    const formsReq = request('/s/harbour/forms')
+    expect(formsReq.event.path).toBe('/pages')
+    expect(formsReq.event.context.sitePagePath).toBe('/forms')
+
+    const formDetailReq = request('/s/harbour/forms/123?tab=embed')
+    expect(formDetailReq.event.path).toBe('/pages')
+    expect(formDetailReq.event.context.sitePagePath).toBe('/forms/123')
+
+    const rootReq = request('/s/harbour')
+    expect(rootReq.event.path).toBe('/pages')
+    expect(rootReq.event.context.sitePagePath).toBe('/')
+
     const res = { statusCode: 200 } as ServerResponse
     const preview = createEvent({ headers: { 'x-skewstone-surface': 'preview' }, url: '/s/abc123', method: 'GET', socket: {} } as unknown as IncomingMessage, res)
     routeSiteRequest(preview)
     siteMw(preview)
     expect(preview.path).toBe('/s/abc123')
+    expect(preview.context.sitePagePath).toBeUndefined()
+
+    // Production builder CSP honors sitePagePath so /s/<slug>/forms gets frame-src 'self' https:.
+    type RenderHook = (
+      response: { body?: unknown; headers?: Record<string, unknown> },
+      context: { event: H3Event },
+    ) => Promise<void>
+    let renderHook: RenderHook | undefined
+    const cspPlugin = (await import('../../server/plugins/03.builder-csp')).default as unknown as (nitro: {
+      hooks: { hook: (name: string, fn: RenderHook) => void }
+    }) => void
+    cspPlugin({
+      hooks: {
+        hook(name, fn) {
+          if (name === 'render:response') renderHook = fn
+        },
+      },
+    })
+    process.env.NODE_ENV = 'production'
+    const formsResp: { body: string; headers: Record<string, unknown> } = {
+      body: '<html><script>1</script></html>',
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }
+    await renderHook!(formsResp, { event: formsReq.event })
+    expect(String(formsResp.headers['content-security-policy'])).toContain("frame-src 'self' https:")
+
+    const pagesResp: { body: string; headers: Record<string, unknown> } = {
+      body: '<html><script>1</script></html>',
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }
+    await renderHook!(pagesResp, { event: pagesReq.event })
+    expect(String(pagesResp.headers['content-security-policy'])).toContain("frame-src 'self';")
   })
 
   it('writes under /api/v1/s/<slug> need the builder Origin', () => {

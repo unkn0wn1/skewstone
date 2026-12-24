@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { createRenderer, defineComponent, effectScope } from 'vue'
 import { ApiError, api } from '../app/utils/api'
 import { blockCatalog, setPluginCatalog } from '../app/utils/block-fields'
 import type { PluginCatalogBlock } from '../shared/blocks/fields'
@@ -53,6 +53,30 @@ const noteBlock: PluginCatalogBlock = {
 function screenOf(canEdit: () => unknown = () => true, askOverride: (message: string) => string | null = () => null, id: () => string = () => 'tpl_1') {
   const scope = effectScope()
   return scope.run(() => useTemplateEditor(id, canEdit, askOverride))!
+}
+
+function mountScreen(canEdit: () => unknown = () => true, askOverride: (message: string) => string | null = () => null, id: () => string = () => 'tpl_1') {
+  let result!: ReturnType<typeof useTemplateEditor>
+  const { createApp } = createRenderer({
+    patchProp() {},
+    insert() {},
+    remove() {},
+    createElement: (tag) => ({ tag }),
+    createText: (text) => ({ text }),
+    createComment: (text) => ({ text }),
+    setText() {},
+    setElementText() {},
+    parentNode: () => null,
+    nextSibling: () => null,
+  })
+  const app = createApp(defineComponent({
+    setup() {
+      result = useTemplateEditor(id, canEdit, askOverride)
+      return () => null
+    },
+  }))
+  app.mount({ tag: 'root' })
+  return { screen: result, unmount: () => app.unmount() }
 }
 
 afterEach(() => {
@@ -465,5 +489,69 @@ describe('useTemplateEditor', () => {
     expect(screen.submitting.value).toBe(false)
     expect(screen.loading.value).toBe(true)
     expect(screen.pack.value?.workflowState).toBe('published')
+  })
+
+  it('does not clobber newer local edits with a superseded save response, and runs a follow-up save with the updated revision', async () => {
+    apiMock.mockResolvedValueOnce(detail()).mockResolvedValueOnce({ blocks: [] })
+    const screen = screenOf()
+    await screen.load()
+    apiMock.mockReset()
+    vi.useFakeTimers()
+
+    const first = { ...rules, label: 'First edit' }
+    const second = { ...rules, label: 'Second edit' }
+    let resolveFirst: (value: { revision: number; doc: TemplateRules }) => void = () => {}
+    let resolveSecond: (value: { revision: number; doc: TemplateRules }) => void = () => {}
+    apiMock
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve }))
+
+    screen.doc.value = first
+    screen.queueSave()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/templates/tpl_1/ops', {
+      method: 'POST',
+      body: { baseRevision: 4, ops: [{ op: 'replace', doc: first }] },
+    })
+
+    // Local edit arrives while save #1 is in flight.
+    screen.doc.value = second
+    screen.queueSave()
+
+    resolveFirst({ revision: 5, doc: first })
+    await vi.waitFor(() => expect(apiMock).toHaveBeenCalledTimes(2))
+    // Must not clobber local edits or display saved prematurely.
+    expect(screen.doc.value).toEqual(second)
+    expect(screen.saveStatus.value).toBe('saving')
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/templates/tpl_1/ops', {
+      method: 'POST',
+      body: { baseRevision: 5, ops: [{ op: 'replace', doc: second }] },
+    })
+
+    resolveSecond({ revision: 6, doc: second })
+    await vi.waitFor(() => expect(screen.saveStatus.value).toBe('saved'))
+    expect(screen.doc.value).toEqual(second)
+    expect(screen.pack.value?.label).toBe('Second edit')
+  })
+
+  it('flushes pending edits on unmount', async () => {
+    apiMock.mockResolvedValueOnce(detail()).mockResolvedValueOnce({ blocks: [] })
+    const mounted = mountScreen()
+    await mounted.screen.load()
+    apiMock.mockReset()
+    vi.useFakeTimers()
+
+    const next = { ...rules, label: 'Saved on unmount' }
+    apiMock.mockResolvedValueOnce({ revision: 5, doc: next })
+    mounted.screen.doc.value = next
+    mounted.screen.queueSave()
+    mounted.unmount()
+
+    await vi.waitFor(() => expect(apiMock).toHaveBeenCalledTimes(1))
+    expect(apiMock).toHaveBeenCalledWith('/templates/tpl_1/ops', {
+      method: 'POST',
+      body: { baseRevision: 4, ops: [{ op: 'replace', doc: next }] },
+    })
   })
 })

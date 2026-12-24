@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultRegistry } from '../shared/blocks/registry'
 import { MAX_RULES, SECTION_CSS_MAX_BYTES, SITE_CSS_MAX_BYTES } from '../shared/css/limits'
-import { CssRejected, sanitizeCss } from '../shared/css/sanitize'
+import { CssRejected, sanitizeCss, sanitizeSvgCss, sanitizeSvgInlineStyle } from '../shared/css/sanitize'
 import { emptyPageDoc, migratePageDoc, validatePageDoc } from '../shared/page'
 import { richTextFromParagraphs } from '../shared/richtext'
 
@@ -203,5 +203,35 @@ describe('site @font-face', () => {
     expect(reject(`@font-face { src: url("${font}") } a { color: red } </style>`, 'site').message.toLowerCase()).toContain('</style>')
     expect(() => sanitizeCss(face, { scope: 'plugin', pluginType: 'hello-note/Note', mode: 'check' })).toThrow(/font-face/i)
     expect(() => sanitizeCss(face, { scope: 'type', blockType: 'Quote', mode: 'check' })).toThrow(/font-face/i)
+  })
+})
+
+describe('SVG CSS sanitiser', () => {
+  it('allows normal SVG rules and same-document #fragment url() while stripping comments', () => {
+    expect(sanitizeSvgCss('/* comment */ .a { fill: url(#grad-1); stroke: #000; }')).toBe('.a{fill:url(#grad-1);stroke:#000}')
+    expect(sanitizeSvgInlineStyle('fill: url("#clip_0"); opacity: 0.5;')).toBe('fill:url(#clip_0);opacity:0.5')
+  })
+
+  it('rejects all @-rules, external/data/media URLs, and escape/comment obfuscation', () => {
+    const bad = [
+      '@import url(https://evil.test/a.css);',
+      '@font-face { font-family: a; src: url(/media/med_00000000000000000000000001.woff2); }',
+      '@keyframes k { from { opacity: 0 } to { opacity: 1 } }',
+      '@media screen { rect { fill: red } }',
+      'rect { fill: url(https://evil.test/x.png); }',
+      'rect { fill: url(/media/med_00000000000000000000000001.webp); }',
+      'rect { fill: url(data:image/png;base64,iVBORw0KGgo=); }',
+      String.raw`rect { fill: \75rl(https://evil.test); }`,
+      String.raw`rect { fill: \75 rl("https://evil.test"); }`,
+      'rect { fill: u/**/rl(https://evil.test); }',
+      'rect { fill: u/**/rl("https://evil.test"); }',
+      'rect { width: expression(alert(1)); }',
+      'rect { fill: url(javascript:alert(1)); }',
+    ]
+    for (const css of bad) {
+      expect(() => sanitizeSvgCss(css), css).toThrow(CssRejected)
+    }
+    expect(() => sanitizeSvgInlineStyle(String.raw`fill: \75rl("https://evil.test")`)).toThrow(CssRejected)
+    expect(() => sanitizeSvgInlineStyle('fill: u/**/rl(https://evil.test)')).toThrow(CssRejected)
   })
 })

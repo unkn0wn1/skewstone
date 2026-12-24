@@ -1,3 +1,4 @@
+import { createRenderer, defineComponent } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CURATED_XAI_MODELS, PROVIDER_DEFAULT_MODELS } from '#shared/ai-models'
 import { ApiError, api } from '../app/utils/api'
@@ -387,17 +388,17 @@ describe('useAiSettings', () => {
     expect(screen.saving.value).toBe(false)
   })
 
-  it('saves a trimmed key and the caps, then refreshes the xAI model list', async () => {
-    let resolveKey: (value: unknown) => void = () => {}
+  it('saves settings before a trimmed key, sends baseUrl: null for non-custom providers, then refreshes the xAI model list', async () => {
+    let resolvePatch: (value: unknown) => void = () => {}
     apiMock
-      .mockReturnValueOnce(new Promise((resolve) => { resolveKey = resolve }))
+      .mockReturnValueOnce(new Promise((resolve) => { resolvePatch = resolve }))
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce(models('live', ['grok-4.7']))
     const screen = useAiSettings()
     screen.loading.value = false
     screen.enabled.value = true
     screen.provider.value = 'xai'
-    screen.baseUrl.value = '  https://api.x.ai/v1  '
+    screen.baseUrl.value = '  https://evil.example/v1  '
     screen.model.value = '  grok-4.7  '
     screen.smallModel.value = '  '
     screen.monthlyPounds.value = ' 12.5 '
@@ -413,17 +414,13 @@ describe('useAiSettings', () => {
     expect(screen.saved.value).toBe('')
     expect(screen.keySet.value).toBe(false)
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-live' } })
-
-    resolveKey({})
-    await pending
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings', {
+    expect(apiMock).toHaveBeenCalledWith('/settings', {
       method: 'PATCH',
       body: {
         ai: {
           enabled: true,
           provider: 'xai',
-          baseUrl: 'https://api.x.ai/v1',
+          baseUrl: null,
           model: 'grok-4.7',
           smallModel: null,
           monthlyCapPence: 1250,
@@ -432,6 +429,10 @@ describe('useAiSettings', () => {
         },
       },
     })
+
+    resolvePatch({})
+    await pending
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-live' } })
     expect(apiMock).toHaveBeenNthCalledWith(3, '/settings/ai/models')
     expect(screen.keySet.value).toBe(true)
     expect(screen.keyValue.value).toBe('')
@@ -439,6 +440,49 @@ describe('useAiSettings', () => {
     expect(screen.modelSource.value).toBe('live')
     expect(screen.error.value).toBe('')
     expect(screen.saving.value).toBe(false)
+  })
+
+  it('sends PATCH /settings before PUT /settings/secrets/ai_api_key when saving a custom baseUrl and new key together, and clears baseUrl when switching away from custom', async () => {
+    apiMock
+      .mockResolvedValueOnce({ secretsSet: { ai_api_key: false } })
+      .mockResolvedValueOnce({})
+    const screen = useAiSettings()
+    screen.provider.value = 'custom'
+    screen.baseUrl.value = '  https://custom.example.org/v1  '
+    screen.model.value = 'local-model'
+    screen.keySet.value = true
+    screen.keyValue.value = 'sk-new-custom'
+
+    await screen.save()
+    expect(apiMock).toHaveBeenCalledTimes(2)
+    expect(apiMock).toHaveBeenNthCalledWith(1, '/settings', {
+      method: 'PATCH',
+      body: {
+        ai: expect.objectContaining({
+          provider: 'custom',
+          baseUrl: 'https://custom.example.org/v1',
+          model: 'local-model',
+        }),
+      },
+    })
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-new-custom' } })
+    expect(screen.keySet.value).toBe(true)
+    expect(screen.keyValue.value).toBe('')
+
+    apiMock.mockResolvedValueOnce({ secretsSet: { ai_api_key: false } })
+    screen.onProviderChange('openai')
+    expect(screen.baseUrl.value).toBe('')
+    await screen.save()
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/settings', {
+      method: 'PATCH',
+      body: {
+        ai: expect.objectContaining({
+          provider: 'openai',
+          baseUrl: null,
+        }),
+      },
+    })
+    expect(screen.keySet.value).toBe(false)
   })
 
   it('skips the key and the model list when there is nothing new to store', async () => {
@@ -476,7 +520,7 @@ describe('useAiSettings', () => {
   })
 
   it('shows the server message when a save fails, and a plain line for anything else', async () => {
-    apiMock.mockRejectedValueOnce(new ApiError(422, 'invalid', 'That key was rejected.'))
+    apiMock.mockRejectedValueOnce(new ApiError(409, 'conflict', 'Settings changed.'))
     const screen = useAiSettings()
     screen.provider.value = 'openai'
     screen.model.value = 'gpt-4o'
@@ -484,25 +528,26 @@ describe('useAiSettings', () => {
     screen.keySet.value = false
     await screen.save()
     expect(apiMock).toHaveBeenCalledTimes(1)
-    expect(apiMock).toHaveBeenCalledWith('/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-bad' } })
-    expect(screen.error.value).toBe('That key was rejected.')
+    expect(apiMock).toHaveBeenCalledWith('/settings', expect.objectContaining({ method: 'PATCH' }))
+    expect(screen.error.value).toBe('Settings changed.')
     expect(screen.saved.value).toBe('')
     expect(screen.keySet.value).toBe(false)
     expect(screen.keyValue.value).toBe('sk-bad')
     expect(screen.saving.value).toBe(false)
 
-    apiMock.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError(409, 'conflict', 'Settings changed.'))
+    apiMock.mockResolvedValueOnce({}).mockRejectedValueOnce(new ApiError(422, 'invalid', 'That key was rejected.'))
     await screen.save()
-    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-bad' } })
-    expect(apiMock).toHaveBeenNthCalledWith(3, '/settings', expect.objectContaining({ method: 'PATCH' }))
-    expect(screen.keySet.value).toBe(true)
-    expect(screen.keyValue.value).toBe('')
-    expect(screen.error.value).toBe('Settings changed.')
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings', expect.objectContaining({ method: 'PATCH' }))
+    expect(apiMock).toHaveBeenNthCalledWith(3, '/settings/secrets/ai_api_key', { method: 'PUT', body: { value: 'sk-bad' } })
+    expect(screen.keySet.value).toBe(false)
+    expect(screen.keyValue.value).toBe('sk-bad')
+    expect(screen.error.value).toBe('That key was rejected.')
     expect(screen.saved.value).toBe('')
     expect(screen.saving.value).toBe(false)
 
     apiMock.mockRejectedValueOnce(new Error('offline'))
     screen.keyValue.value = ''
+    screen.keySet.value = true
     await screen.save()
     expect(screen.error.value).toBe('Could not save those settings.')
     expect(screen.saved.value).toBe('')
@@ -807,5 +852,55 @@ describe('useAiSettings', () => {
     expect(screen.xaiOauthConnected.value).toBe(true)
     expect(screen.saved.value).toBe('Saved.')
     expect(screen.xaiDisconnecting.value).toBe(false)
+  })
+
+  it('does not schedule another poll if unmounted while an xAI poll request is in flight', async () => {
+    vi.useFakeTimers()
+    let resolvePoll: (value: unknown) => void = () => {}
+    apiMock
+      .mockResolvedValueOnce(started)
+      .mockReturnValueOnce(new Promise((resolve) => { resolvePoll = resolve }))
+
+    let screen!: ReturnType<typeof useAiSettings>
+    const noop = () => {}
+    const { createApp } = createRenderer<Record<string, unknown>, Record<string, unknown>>({
+      patchProp: noop,
+      insert: noop,
+      remove: noop,
+      createElement: () => ({}),
+      createText: () => ({}),
+      createComment: () => ({}),
+      setText: noop,
+      setElementText: noop,
+      parentNode: () => null,
+      nextSibling: () => null,
+    })
+    const app = createApp(defineComponent({
+      setup() {
+        screen = useAiSettings()
+        return () => null
+      },
+    }))
+    app.mount({})
+
+    await screen.startXaiSignIn()
+    expect(apiMock).toHaveBeenCalledTimes(1)
+
+    // Advance timer to kick off the in-flight poll request.
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(apiMock).toHaveBeenCalledTimes(2)
+    expect(apiMock).toHaveBeenNthCalledWith(2, '/settings/ai/xai/poll', { method: 'POST', body: { pendingId: 'pend_1' } })
+
+    // Unmount while the poll request is still pending.
+    app.unmount()
+
+    // Now the in-flight poll resolves with status: 'pending'.
+    resolvePoll({ status: 'pending', interval: 1 })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    // Advancing timers must not trigger any further polls.
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(apiMock).toHaveBeenCalledTimes(2)
   })
 })

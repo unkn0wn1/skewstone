@@ -1,7 +1,9 @@
 // PR8: registry aliases resolve to the same Operation / handler as the canonical name.
 import { describe, expect, it } from 'vitest'
-import { OPERATION_BY_NAME, OPERATIONS, buildOperationByName } from '../server/services/agent/operations'
+import { OPERATION_BY_NAME, OPERATIONS, buildOperationByName, invoke } from '../server/services/agent/operations'
+import { guiPrincipal } from '../server/services/agent/principal'
 import { toolGroupOf } from '../server/services/agent/discovery'
+import { AppError } from '../server/services/errors'
 import { PUBLISH_ALL, world, type World, callOperation } from './agent-helpers'
 
 const call = (w: World, name: string, input: Record<string, unknown>) => callOperation(w.ctx, w.agent, name, input) as any
@@ -51,6 +53,34 @@ describe('operation aliases', () => {
     const viaCanonical = await call(w, 'list_components', { detail: 'summary' })
     const viaAlias = await call(w, 'list_blocks', { detail: 'summary' })
     expect(viaAlias.components).toEqual(viaCanonical.components)
+  })
+
+  it('routes an alias of a migrated operation through invokeDefined() and authorise()', async () => {
+    const w = await world(PUBLISH_ALL)
+    const canonical = OPERATION_BY_NAME.get('delete_media')!
+    const alias = 'remove_media_alias_test'
+    OPERATION_BY_NAME.set(alias, canonical)
+    const input = { media_id: 'med_missing', reason: 'Bin the unused photo.' }
+    try {
+      // Publisher lacks media.delete: authorise() rejects with forbidden rather than falling through to the legacy stub.
+      expect(() => invoke(w.ctx, guiPrincipal(w.publisher), alias, input)).toThrow(AppError)
+      try {
+        invoke(w.ctx, guiPrincipal(w.publisher), alias, input)
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError)
+        expect((error as AppError).code).toBe('forbidden')
+      }
+      // Admin passes authorise() and executes the defined operation (throwing not_found, not the legacy internal stub error).
+      try {
+        invoke(w.ctx, guiPrincipal(w.admin), alias, input)
+        expect.unreachable('expected not_found')
+      } catch (error) {
+        expect(error).toBeInstanceOf(AppError)
+        expect((error as AppError).code).toBe('not_found')
+      }
+    } finally {
+      OPERATION_BY_NAME.delete(alias)
+    }
   })
 
   it('groups get_job under content so a publisher can follow a publish they started', () => {

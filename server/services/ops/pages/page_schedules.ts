@@ -21,6 +21,7 @@ function schedule(ctx: Parameters<typeof parseScheduleAt>[0], principal: Princip
 export const schedulePagePublish = defineOperation<SchedulePublishInput>()({
   name: 'schedule_page_publish',
   effect: 'write',
+  demo: 'allow',
   input: schedulePublishInput,
   right: { kind: 'ladder', action: 'page.edit' },
   reversibility: { kind: 'undo', undo: 'snapshot' },
@@ -32,6 +33,7 @@ export const schedulePagePublish = defineOperation<SchedulePublishInput>()({
 export const schedulePageUnpublish = defineOperation<ScheduleUnpublishInput>()({
   name: 'schedule_page_unpublish',
   effect: 'write',
+  demo: 'allow',
   input: scheduleUnpublishInput,
   right: { kind: 'ladder', action: 'page.unpublish' },
   reversibility: { kind: 'undo', undo: 'snapshot' },
@@ -43,6 +45,7 @@ export const schedulePageUnpublish = defineOperation<ScheduleUnpublishInput>()({
 export const cancelPageSchedule = defineOperation<CancelScheduleInput>()({
   name: 'cancel_page_schedule',
   effect: 'write',
+  demo: 'allow',
   input: cancelScheduleInput,
   right: { kind: 'ladder', action: 'page.edit' },
   reversibility: { kind: 'undo', undo: 'snapshot' },
@@ -59,6 +62,7 @@ export const cancelPageSchedule = defineOperation<CancelScheduleInput>()({
 export const listPageSchedulesOp = defineOperation<ListSchedulesInput>()({
   name: 'list_page_schedules',
   effect: 'read',
+  demo: 'allow',
   input: listSchedulesInput,
   right: { kind: 'ladder', action: 'page.read' },
   audit: { action: 'schedule.listed', targetType: 'page' },

@@ -130,6 +130,11 @@ export function decodeCssEscapes(input: string, maxHex: number): string {
     }
     if (hex.length > 0) {
       out += codePointChar(Number.parseInt(hex, 16))
+      if (j < input.length) {
+        const ws = input[j]!
+        if (ws === '\r' && input[j + 1] === '\n') j += 2
+        else if (ws === ' ' || ws === '\t' || ws === '\n' || ws === '\r' || ws === '\f') j += 1
+      }
       i = j - 1
       continue
     }
@@ -473,4 +478,105 @@ export function sanitizeCss(source: string, options: SanitizeOptions): string {
     prefixSectionCss(ast, slug, { attribute: 'data-chrome-plugin', value: options.chromePluginId, keyframePrefix: slug })
   }
   return beltGenerated(generate(ast))
+}
+
+const SVG_FRAGMENT_URL = /^#[A-Za-z0-9_.:-]+$/
+
+function parseSvgCss(source: string, context: 'stylesheet' | 'declarationList'): CssNode {
+  try {
+    return parse(source, {
+      context,
+      positions: true,
+      onParseError(error) {
+        throw error
+      },
+    })
+  } catch (error) {
+    if (isSyntaxError(error)) throw new CssRejected(error.line, error.column, 'Could not parse the CSS.')
+    throw error
+  }
+}
+
+function assertSvgRaw(node: CssNode) {
+  const value = stringValue(node)
+  for (let maxHex = 1; maxHex <= 6; maxHex++) {
+    const decoded = decodeCssEscapes(value, maxHex)
+    const noComments = decoded.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\*|\*\//g, '')
+    if (rawUrlTokens(noComments).length > 0) {
+      const pos = locOf(node)
+      throw new CssRejected(pos.line, pos.column, 'External URLs are not allowed in SVG CSS.')
+    }
+    const flat = flatten(decoded)
+    if (flat.includes('url(') || flat.includes('expression(') || flat.includes('javascript:') || flat.includes('vbscript:')) {
+      const pos = locOf(node)
+      throw new CssRejected(pos.line, pos.column, 'Unsafe value is not allowed in SVG CSS.')
+    }
+  }
+}
+
+function assertSvgAst(ast: CssNode) {
+  let rules = 0
+  walk(ast, (node) => {
+    if (node.type === 'Rule') {
+      rules++
+      if (rules > MAX_RULES) throw new CssRejected(locOf(node).line, locOf(node).column, `Custom CSS can have at most ${MAX_RULES} rules.`)
+    }
+    if (node.type === 'Atrule') {
+      const pos = locOf(node)
+      throw new CssRejected(pos.line, pos.column, 'At-rules are not allowed in SVG CSS.')
+    }
+    if (node.type === 'Declaration' && typeof node.property === 'string') {
+      const prop = unescapeIdent(node.property).toLowerCase()
+      const pos = locOf(node)
+      if (prop === 'behavior') throw new CssRejected(pos.line, pos.column, 'The behavior property is not allowed.')
+      if (prop === '-moz-binding') throw new CssRejected(pos.line, pos.column, '-moz-binding is not allowed.')
+    }
+    if (node.type === 'Function' && typeof node.name === 'string') {
+      const name = unescapeIdent(node.name).toLowerCase()
+      const pos = locOf(node)
+      if (name === 'expression') throw new CssRejected(pos.line, pos.column, 'expression() is not allowed.')
+      if (name === 'url' || name === 'image-set' || name === '-webkit-image-set' || name === 'src') {
+        throw new CssRejected(pos.line, pos.column, 'Only same-document #fragment URLs are allowed in SVG CSS.')
+      }
+    }
+    if (node.type === 'Url') {
+      const url = stringValue(node).trim()
+      if (!SVG_FRAGMENT_URL.test(url)) {
+        const pos = locOf(node)
+        throw new CssRejected(pos.line, pos.column, 'Only same-document #fragment URLs are allowed in SVG CSS.')
+      }
+    }
+    if (node.type === 'String') {
+      const value = stringValue(node)
+      if (rawUrlTokens(value).length > 0) {
+        const pos = locOf(node)
+        throw new CssRejected(pos.line, pos.column, 'External URLs are not allowed in SVG CSS.')
+      }
+    }
+    if (node.type === 'Raw') assertSvgRaw(node)
+  })
+}
+
+function sanitizeSvgStyleSource(raw: string, context: 'stylesheet' | 'declarationList'): string {
+  if (!raw.trim()) return ''
+  if (utf8Bytes(raw) > SITE_CSS_MAX_BYTES) {
+    const shown = SITE_CSS_MAX_BYTES.toLocaleString('en-GB')
+    throw new CssRejected(1, 1, `Custom CSS is limited to ${shown} bytes.`)
+  }
+  assertNoRawAngle(raw)
+  const scanned = scanSource(raw, 'section')
+  if (scanned) throw new CssRejected(1, 1, scanned.message)
+  const ast = parseSvgCss(raw, context)
+  assertSvgAst(ast)
+  return beltGenerated(generate(ast))
+}
+
+/** Sanitize an SVG `<style>` stylesheet via css-tree: strips comments, rejects all at-rules and non-fragment URLs. */
+export function sanitizeSvgCss(raw: string): string {
+  return sanitizeSvgStyleSource(raw, 'stylesheet')
+}
+
+/** Sanitize an SVG inline `style="..."` declaration list with the same AST rules as `sanitizeSvgCss`. */
+export function sanitizeSvgInlineStyle(raw: string): string {
+  return sanitizeSvgStyleSource(raw, 'declarationList')
 }

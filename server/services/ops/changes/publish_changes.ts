@@ -15,6 +15,7 @@ export type PublishChangesInput = z.infer<typeof publishChangesInput>
 export const publishChangesOp = defineOperation<PublishChangesInput>()({
   name: 'publish_changes',
   effect: 'write',
+  demo: 'allow',
   input: publishChangesInput,
   right: { kind: 'ladder', action: 'page.edit' },
   reversibility: { kind: 'none', reason: 'Undo each change with undo_change. rollback_site restores the previous release.' },

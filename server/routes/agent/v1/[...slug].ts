@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     const ctx = useServiceCtx(event)
     const agent = signIn(event, ctx)
     const route = matchRoute('agent', event.method, path)
-    if (route === 'wrong-method') refuseWrongMethod(event)
+    if (route === 'wrong-method') return refuseWrongMethod(event, 'agent', path)
     if (!route) missingOperation(event, path)
     return await runRest(event, agentPrincipal(agent, 'rest'), ctx, route)
   } catch (error) {

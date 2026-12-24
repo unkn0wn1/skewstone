@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { importKitPictures } from '../utils/kit-import'
 import { cloneDraft } from '#shared/clone'
@@ -8,6 +8,7 @@ import type { WorkflowState } from '#shared/workflow'
 import { mediaFileUrl, type MediaItem } from '../utils/media'
 import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
 import { usePublishWatch, type PublishSnapshot, type PublishWatchResult } from './usePublishWatch'
+import { useAutosave, type UseAutosaveReturn } from './useAutosave'
 
 export interface BrandEditorPack {
   id: string
@@ -82,9 +83,9 @@ interface State {
   withdrawnNotice: Ref<string>
   publishNotice: Ref<string>
   afterPublish: (read: () => Promise<PublishSnapshot>, opts?: { timeoutMs?: number }) => Promise<PublishWatchResult>
-  timer: ReturnType<typeof setTimeout> | null
+  autosave: UseAutosaveReturn
+  pendingReason: string | null
   lastSaved: string
-  dirty: boolean
 }
 
 const REPLACE_BRAND = '/manage/brand/replace'
@@ -96,7 +97,7 @@ function brandSnapshot(value: BrandDoc) {
 
 function markClean(state: State, value: BrandDoc) {
   state.lastSaved = brandSnapshot(value)
-  state.dirty = false
+  state.autosave.reset()
 }
 
 async function previewBrandMedia(id: string): Promise<string | null> {
@@ -151,49 +152,60 @@ async function loadBrand(state: State, opts?: { quiet?: boolean }) {
 
 function scheduleBrandSave(state: State) {
   if (!state.canEdit()) return
-  state.dirty = true
   state.saveStatus.value = 'saving'
-  if (state.timer) clearTimeout(state.timer)
-  state.timer = setTimeout(() => { void flushBrand(state) }, 600)
+  state.autosave.schedule()
 }
 
-async function flushBrand(state: State, reason = AUTOSAVE_REASON) {
-  if (state.timer) {
-    clearTimeout(state.timer)
-    state.timer = null
+function createBrandAutosave(state: State): UseAutosaveReturn {
+  return useAutosave<{ result: BrandSave; sent: BrandDoc }>({
+    delayMs: 600,
+    canSave: () => {
+      if (!state.canEdit()) {
+        if (state.saveStatus.value === 'saving') state.saveStatus.value = 'saved'
+        return false
+      }
+      return true
+    },
+    async save() {
+      const reason = state.pendingReason ?? AUTOSAVE_REASON
+      state.pendingReason = null
+      const sent = cloneDraft(state.doc.value)
+      state.saveStatus.value = 'saving'
+      state.error.value = ''
+      const result = await api<BrandSave>(REPLACE_BRAND, {
+        method: 'POST',
+        body: { base_revision: state.revision.value, doc: sent, reason },
+      })
+      return { result, sent }
+    },
+    async onSaved({ result, sent }, { superseded }) {
+      state.revision.value = result.revision
+      state.warnings.value = result.warnings ?? []
+      state.lastSaved = brandSnapshot(sent)
+      if (!superseded) state.saveStatus.value = 'saved'
+      // Reload pack pointers so Submit knows there are changes, and so a
+      // withdrawn review is reflected before we leave the page.
+      const fresh = await api<BrandRefresh>('/brand')
+      state.pack.value = fresh.pack
+      state.review.value = fresh.review
+      state.warnings.value = fresh.checks?.warnings ?? state.warnings.value
+      if (result.reviewWithdrawn) {
+        state.withdrawnNotice.value = 'The draft changed after a publish was started. Publish it again when you are ready.'
+      }
+    },
+    onError(err) {
+      state.error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save the brand pack.'
+      state.saveStatus.value = 'error'
+    },
+  })
+}
+
+async function flushBrand(state: State, reason?: string) {
+  if (reason) state.pendingReason = reason
+  if (!state.autosave.dirty.value && state.lastSaved && brandSnapshot(state.doc.value) !== state.lastSaved) {
+    state.autosave.markDirty()
   }
-  if (!state.canEdit()) {
-    if (state.saveStatus.value === 'saving') state.saveStatus.value = 'saved'
-    return
-  }
-  if (!state.dirty && brandSnapshot(state.doc.value) === state.lastSaved) {
-    if (state.saveStatus.value === 'saving') state.saveStatus.value = 'saved'
-    return
-  }
-  state.saveStatus.value = 'saving'
-  state.error.value = ''
-  try {
-    const result = await api<BrandSave>(REPLACE_BRAND, {
-      method: 'POST',
-      body: { base_revision: state.revision.value, doc: cloneDraft(state.doc.value), reason },
-    })
-    state.revision.value = result.revision
-    state.warnings.value = result.warnings ?? []
-    markClean(state, state.doc.value)
-    state.saveStatus.value = 'saved'
-    // Reload pack pointers so Submit knows there are changes, and so a
-    // withdrawn review is reflected before we leave the page.
-    const fresh = await api<BrandRefresh>('/brand')
-    state.pack.value = fresh.pack
-    state.review.value = fresh.review
-    state.warnings.value = fresh.checks?.warnings ?? state.warnings.value
-    if (result.reviewWithdrawn) {
-      state.withdrawnNotice.value = 'The draft changed after a publish was started. Publish it again when you are ready.'
-    }
-  } catch (err) {
-    state.error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save the brand pack.'
-    state.saveStatus.value = 'error'
-  }
+  await state.autosave.flush()
 }
 
 async function openBrandKits(state: State) {
@@ -232,11 +244,12 @@ async function applyBrandKit(state: State) {
     doc.value = next
     const logoId = typeof next.logoMediaId === 'string' ? next.logoMediaId : null
     logoPreview.value = logoId ? await previewBrandMedia(logoId) : previousLogo
-    state.dirty = true
+    state.autosave.markDirty()
     await flushBrand(state, 'Applied a site kit in Brand and Design')
     if (saveStatus.value === 'error') {
       doc.value = previous
       logoPreview.value = previousLogo
+      if (brandSnapshot(doc.value) === state.lastSaved) state.autosave.reset()
       return
     }
     kitUndo.value = previous
@@ -263,11 +276,12 @@ async function undoBrandKit(state: State) {
   const currentLogo = state.logoPreview.value
   state.doc.value = back
   state.logoPreview.value = backLogo
-  state.dirty = true
+  state.autosave.markDirty()
   await flushBrand(state, 'Undid a site kit in Brand and Design')
   if (state.saveStatus.value === 'error') {
     state.doc.value = current
     state.logoPreview.value = currentLogo
+    if (brandSnapshot(state.doc.value) === state.lastSaved) state.autosave.reset()
     return
   }
   state.kitUndo.value = null
@@ -351,15 +365,11 @@ export function useBrandEditor(canEdit: () => unknown) {
   const state: State = {
     canEdit, pack, doc, revision, warnings, saveStatus, error, loading, submitting, showSubmit, submitNote,
     logoPreview, logoDarkPreview, showKits, kits, kitKey, kitApplying, kitUndo, kitUndoLogo, kitDefaults, kitDefaultsNote,
-    review, withdrawnNotice, publishNotice, afterPublish, timer: null, lastSaved: '', dirty: false,
+    review, withdrawnNotice, publishNotice, afterPublish, autosave: null as unknown as UseAutosaveReturn, pendingReason: null, lastSaved: '',
   }
-
-  onBeforeUnmount(() => {
-    if (state.timer) clearTimeout(state.timer)
-    // A flush of an unchanged draft used to withdraw a just-submitted review
-    // as soon as the admin left the page for Approvals.
-    if (state.dirty) void flushBrand(state)
-  })
+  // A flush of an unchanged draft used to withdraw a just-submitted review
+  // as soon as the admin left the page for Approvals; useAutosave only flushes when dirty.
+  state.autosave = createBrandAutosave(state)
 
   return {
     pack, doc, warnings, saveStatus, error, loading, submitting, showSubmit, submitNote,

@@ -15,6 +15,7 @@ export type DeleteOidcProviderInput = z.infer<typeof deleteOidcProviderInput>
 export const deleteOidcProviderOp = defineOperation<DeleteOidcProviderInput>()({
   name: 'delete_oidc_provider',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: deleteOidcProviderInput,
   right: { kind: 'ladder', action: 'system.write', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'A credential and a user-level switch. Create the provider again to reverse it. People keep their accounts.' },

@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3'
 import type { ServiceCtx } from '../context'
 import { installOf } from '../install-db'
 import { useMultisite } from '../multisite/state'
-import { activeSites } from '../site-pool'
+import { activeSites, pinSiteToEvent } from '../site-pool'
 import { installSessionDetail } from '../multisite/install-sessions'
 import { clientIp } from '../../utils/client-ip'
 import { hit } from '../../utils/rate-limit'
@@ -30,7 +30,7 @@ function openSite(event: H3Event, siteId: string): ServiceCtx | null {
   const ms = useMultisite()
   if (ms) {
     const site = activeSites(ms.install).find((item) => item.id === siteId)
-    return site ? ms.pool.get(site).ctx() : null
+    return site ? pinSiteToEvent(event, ms.pool, site).ctx() : null
   }
   const ctx = useServiceCtx(event)
   return ctx.siteId === siteId ? ctx : null

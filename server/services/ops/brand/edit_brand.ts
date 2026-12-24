@@ -25,6 +25,7 @@ function merged(current: Record<string, unknown>, set?: Record<string, unknown>,
 export const editBrand = defineOperation<EditBrandInput>()({
   name: 'edit_brand',
   effect: 'write',
+  demo: 'allow',
   input: editBrandInput,
   right: { kind: 'ladder', action: 'brand.edit' },
   reversibility: { kind: 'undo', undo: 'draft' },

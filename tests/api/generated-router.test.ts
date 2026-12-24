@@ -153,8 +153,8 @@ describe('each door serves only its operations', () => {
 
   it('answers the wrong method with the shared validation error', async () => {
     const wrong = await fetch(`${server.baseUrl}/api/v1/manage/media/delete`, { headers: { cookie: sessionCookie(editor), origin: server.baseUrl } })
-    expect(wrong.status).toBe(400)
-    expect(wrong.headers.get('allow')).toBe('GET, POST')
+    expect(wrong.status).toBe(405)
+    expect(wrong.headers.get('allow')).toBe('POST')
     const body = (await wrong.json()) as { error: { code: string; message: string } }
     expect(body.error.code).toBe('validation_failed')
     expect(body.error.message).toContain('/api/v1/openapi.json')

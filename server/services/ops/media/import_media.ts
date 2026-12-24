@@ -11,6 +11,7 @@ export type ImportMediaInput = z.infer<typeof importMediaInput>
 export const importMedia = defineOperation<ImportMediaInput>()({
   name: 'import_media',
   effect: 'write',
+  demo: 'allow',
   input: importMediaInput,
   right: { kind: 'ladder', action: 'media.upload' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

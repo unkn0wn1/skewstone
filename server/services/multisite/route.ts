@@ -3,13 +3,13 @@
 // site-routes plugin calls it ahead of the app handler. Middleware then puts the default site on everything else.
 import type { H3Event } from 'h3'
 import { getRequestHeader } from 'h3'
-import { siteBySlug } from '../site-pool'
+import { pinSiteToEvent, siteBySlug } from '../site-pool'
 import { installSessionDetail, rememberLastSite } from './install-sessions'
 import { principalOnSite } from './principal'
 import { useMultisite, type Multisite } from './state'
 
 const SITE_ROUTE = /^\/(api\/v1|agent)\/s\/([a-z0-9-]{1,48})(\/[^?]*)?(\?.*)?$/
-const BUILDER_SITE_PAGE = /^\/s\/([a-z0-9-]{1,48})(\/|\?|$)/
+const BUILDER_SITE_PAGE = /^\/s\/([a-z0-9-]{1,48})(\/[^?]*)?(\?.*)?$/
 
 function rewrite(event: H3Event, path: string): void {
   ;(event as unknown as { _path: string })._path = path
@@ -39,7 +39,7 @@ export function routeSiteRequest(event: H3Event, sessionToken: string | null = n
       event.context.siteMissing = true
       return
     }
-    event.context.site = ms.pool.get(site)
+    event.context.site = pinSiteToEvent(event, ms.pool, site)
     event.context.siteRoute = { slug: site.slug, siteId: site.id }
     remember(ms, site.id, sessionToken)
     rewrite(event, `/${m[1]}${m[3] ?? ''}${m[4] ?? ''}`)
@@ -51,6 +51,7 @@ export function routeSiteRequest(event: H3Event, sessionToken: string | null = n
   if (page && getRequestHeader(event, 'x-skewstone-surface') !== 'preview') {
     const site = siteBySlug(ms.install, page[1]!)
     if (site) remember(ms, site.id, sessionToken)
+    event.context.sitePagePath = page[2] || '/'
     rewrite(event, '/pages')
   }
 }

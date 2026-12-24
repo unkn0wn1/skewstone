@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { disableTotp } from '../../../../services/two-factor'
+import { disableTotpAsync } from '../../../../services/two-factor'
 import { defineApi, parseBody, requireActor } from '../../../../utils/api'
 
 const schema = z
@@ -11,6 +11,6 @@ const schema = z
 
 export default defineApi(async (event, ctx) => {
   const input = await parseBody(event, schema)
-  disableTotp(ctx, requireActor(event).id, input)
+  await disableTotpAsync(ctx, requireActor(event).id, input)
   return { ok: true }
 })

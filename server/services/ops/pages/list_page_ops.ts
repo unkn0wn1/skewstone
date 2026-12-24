@@ -15,6 +15,7 @@ export type ListPageOpsInput = z.infer<typeof listPageOpsInput>
 export const listPageOps = defineOperation<ListPageOpsInput>()({
   name: 'list_page_ops',
   effect: 'read',
+  demo: 'allow',
   input: listPageOpsInput,
   right: { kind: 'ladder', action: 'page.read' },
   // listOps writes no audit row. The field is the registry's label for this read.

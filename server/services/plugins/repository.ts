@@ -10,7 +10,7 @@ import { can } from '../../../shared/roles'
 import { audit } from '../audit'
 import type { ActingAs, ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
-import { assertPublicDestination, BlockedDestination, checkPublicUrl, defaultResolver, isPrivateAddress, readCapped, type Resolver } from '../net-guard'
+import { checkPublicUrl, defaultResolver, fetchSafely, isPrivateAddress, readCapped, type Resolver } from '../net-guard'
 import { installPluginArchive, type InstallResult } from './install'
 import { officialKeys } from './official-keys'
 
@@ -124,17 +124,14 @@ async function fetchFile(start: string, maxBytes: number, deps: FetchDeps): Prom
   let current = start
   for (let hop = 0; hop <= 2; hop++) {
     const checked = assertRepoUrl(current)
-    if (new URL(checked).protocol === 'https:') {
-      try {
-        await assertPublicDestination(checked, deps.resolve, false)
-      } catch (error) {
-        if (error instanceof BlockedDestination) fail('fetch', MSG_FETCH)
-        throw error
-      }
-    }
+    const allowPrivate = new URL(checked).protocol === 'http:'
     let res: Response
     try {
-      res = await deps.fetch(checked, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+      res = await fetchSafely(
+        checked,
+        { method: 'GET', signal: AbortSignal.timeout(10_000) },
+        { fetch: deps.fetch, resolve: deps.resolve, allowPrivate },
+      )
     } catch (error) {
       if (isTimeout(error)) fail('fetch', MSG_TIMEOUT)
       fail('fetch', MSG_FETCH)

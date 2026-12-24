@@ -158,8 +158,8 @@ describe('REST', () => {
   it('returns the standard error shape for unknown routes and wrong methods', async () => {
     expect((await rest('/nothing')).status).toBe(404)
     const wrong = await rest('/site', { method: 'POST', body: {} })
-    expect(wrong.status).toBe(400)
-    expect(wrong.headers.get('allow')).toBeTruthy()
+    expect(wrong.status).toBe(405)
+    expect(wrong.headers.get('allow')).toBe('GET')
   })
 })
 

@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { getCurrentInstance, onBeforeUnmount, ref, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { CHANGE_STATUS_LABELS, type AgentChangeItem } from '../utils/agents'
 import type { PageOption, SitePartDetail, SitePartListItem } from '../utils/site-parts'
@@ -37,50 +37,75 @@ export interface Preview {
   items: PreviewItem[]
 }
 
+const MAX_PUBLISH_POLLS = 150
+
+async function loadChangeSiteParts(pages: Ref<PageOption[]>, menus: Ref<Record<string, MenuDoc>>) {
+  const [pageData, partData] = await Promise.all([
+    api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'),
+    api<{ items: SitePartListItem[] }>('/site-parts'),
+  ])
+  pages.value = pageData.items
+  const loaded = await Promise.all(
+    partData.items
+      .filter((p) => p.kind === 'menu')
+      .map(async (p) => [p.key, (await api<SitePartDetail>(`/site-parts/${p.id}`)).doc as MenuDoc] as const),
+  )
+  menus.value = Object.fromEntries(loaded)
+}
+
 export function useAgentChange(id: () => string) {
   const data = ref<Preview | null>(null)
   const loading = ref(true)
   const error = ref('')
   const menus = ref<Record<string, MenuDoc>>({})
   const pages = ref<PageOption[]>([])
+  let pollTimer: ReturnType<typeof setTimeout> | null = null
+  let disposed = false
+  let pollCount = 0
+
+  function stopPolling() {
+    if (!pollTimer) return
+    clearTimeout(pollTimer)
+    pollTimer = null
+  }
+
+  function schedulePoll() {
+    if (disposed || pollCount >= MAX_PUBLISH_POLLS || typeof setTimeout !== 'function') return
+    stopPolling()
+    pollTimer = setTimeout(() => { pollTimer = null; void loadQuiet() }, 400)
+  }
+
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => { disposed = true; stopPolling() })
+  }
 
   async function load() {
+    stopPolling()
+    pollCount = 0
     loading.value = true
     error.value = ''
     try {
       data.value = await api<Preview>(`/agent/changes/${id()}/preview`)
-      if (data.value.items.some((i) => i.type === 'site_part')) {
-        const [pageData, partData] = await Promise.all([
-          api<{ items: PageOption[] }>('/pages?page=1&pageSize=100'),
-          api<{ items: SitePartListItem[] }>('/site-parts'),
-        ])
-        pages.value = pageData.items
-        const loaded = await Promise.all(
-          partData.items
-            .filter((p) => p.kind === 'menu')
-            .map(async (p) => [p.key, (await api<SitePartDetail>(`/site-parts/${p.id}`)).doc as MenuDoc] as const),
-        )
-        menus.value = Object.fromEntries(loaded)
-      }
+      if (data.value.items.some((i) => i.type === 'site_part')) await loadChangeSiteParts(pages, menus)
     } catch (err) {
       error.value = err instanceof ApiError ? err.message : 'Could not open this change.'
     } finally {
       loading.value = false
     }
-    if (data.value?.change.status === 'publishing' && typeof setTimeout === 'function') {
-      setTimeout(() => {
-        void loadQuiet()
-      }, 400)
-    }
+    if (!disposed && data.value?.change.status === 'publishing') schedulePoll()
   }
 
   async function loadQuiet() {
+    if (disposed || pollCount >= MAX_PUBLISH_POLLS) return
+    pollCount += 1
     try {
-      data.value = await api<Preview>(`/agent/changes/${id()}/preview`)
+      const next = await api<Preview>(`/agent/changes/${id()}/preview`)
+      if (disposed) return
+      data.value = next
     } catch {
       return
     }
-    if (data.value?.change.status === 'publishing') setTimeout(() => { void loadQuiet() }, 400)
+    if (!disposed && data.value?.change.status === 'publishing') schedulePoll()
   }
 
   async function publishThis() {

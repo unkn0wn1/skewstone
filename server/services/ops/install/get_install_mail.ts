@@ -11,6 +11,7 @@ export type GetInstallMailInput = z.infer<typeof getInstallMailInput>
 export const getInstallMailOp = defineOperation<GetInstallMailInput>()({
   name: 'get_install_mail',
   effect: 'read',
+  demo: 'allow',
   input: getInstallMailInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   audit: { action: 'install.mail_read', targetType: 'install' },

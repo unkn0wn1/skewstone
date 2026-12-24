@@ -1,9 +1,13 @@
 // Guards for any request the server makes to an address someone typed (agent alerts, photo imports).
 // HTTPS only, no credentials in the address, no private, loopback or link-local destinations. The resolved addresses
-// are checked again just before connecting, so a name that later points inside the network is refused. Callers must
-// not follow redirects without checking each hop again (see followSafely).
-import { promises as dns } from 'node:dns'
-import { isIP } from 'node:net'
+// are checked again at socket connect time via a pinned lookup callback, eliminating DNS rebinding TOCTOU. Callers
+// must not follow redirects without checking each hop again (see followSafely).
+import { promises as dns, type LookupAddress } from 'node:dns'
+import http, { type IncomingMessage, type OutgoingHttpHeaders } from 'node:http'
+import https from 'node:https'
+import { isIP, type LookupFunction } from 'node:net'
+import { Readable } from 'node:stream'
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { AppError } from './errors'
 
 /** The 16 bytes of an IPv6 address (any textual form, including a trailing dotted IPv4), or null. */
@@ -90,20 +94,270 @@ export async function assertPublicDestination(url: string, resolve: Resolver, al
   if (addresses.some(isPrivateAddress)) throw new BlockedDestination(`The host ${host} points inside this network, so nothing was fetched or sent.`)
 }
 
+const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
+
+function abortReason(signal: AbortSignal): unknown {
+  if (signal.reason !== undefined) return signal.reason
+  return new DOMException('The operation was aborted.', 'AbortError')
+}
+
+function asError(reason: unknown): Error {
+  return reason instanceof Error ? reason : new Error(String(reason))
+}
+
+function selectAddresses(hostname: string, raw: string[], allowPrivate: boolean, family?: number | string): LookupAddress[] {
+  if (!raw.length) throw new AppError('validation_failed', `The host ${hostname} did not resolve.`)
+  if (!allowPrivate && raw.some(isPrivateAddress)) {
+    throw new AppError('validation_failed', `The host ${hostname} points inside this network, so nothing was fetched or sent.`)
+  }
+  const wanted = family === 4 || family === 'IPv4' ? 4 : family === 6 || family === 'IPv6' ? 6 : 0
+  const entries: LookupAddress[] = []
+  for (const addr of raw) {
+    const kind = isIP(addr)
+    if (kind !== 4 && kind !== 6) continue
+    if (wanted && kind !== wanted) continue
+    entries.push({ address: addr, family: kind })
+  }
+  if (!entries.length) {
+    throw Object.assign(new Error(`No usable IP address found for ${hostname}.`), { code: 'ENOTFOUND' })
+  }
+  return entries
+}
+
+function createPinnedLookup(resolve: Resolver, allowPrivate: boolean): LookupFunction {
+  return (hostname, options, callback) => {
+    const host = hostname.replace(/^\[|\]$/g, '')
+    const lookupPromise = isIP(host) ? Promise.resolve([host]) : resolve(host)
+    lookupPromise.then(
+      (addresses) => {
+        try {
+          const entries = selectAddresses(host, addresses, allowPrivate, options?.family)
+          if (options?.all) callback(null, entries)
+          else callback(null, entries[0]!.address, entries[0]!.family)
+        } catch (err) {
+          callback(err as NodeJS.ErrnoException, '')
+        }
+      },
+      (err) => {
+        callback(err as NodeJS.ErrnoException, '')
+      },
+    )
+  }
+}
+
+async function prepareBody(body: BodyInit | null | undefined, headers: Headers): Promise<Buffer | NodeReadableStream<Uint8Array> | null> {
+  if (body == null) return null
+  if (typeof body === 'string') {
+    if (!headers.has('content-type')) headers.set('content-type', 'text/plain;charset=UTF-8')
+    return Buffer.from(body, 'utf8')
+  }
+  if (body instanceof URLSearchParams) {
+    if (!headers.has('content-type')) headers.set('content-type', 'application/x-www-form-urlencoded;charset=UTF-8')
+    return Buffer.from(body.toString(), 'utf8')
+  }
+  if (body instanceof ArrayBuffer) return Buffer.from(body)
+  if (ArrayBuffer.isView(body)) return Buffer.from(body.buffer, body.byteOffset, body.byteLength)
+  if (body instanceof Blob) {
+    if (body.type && !headers.has('content-type')) headers.set('content-type', body.type)
+    return Buffer.from(await body.arrayBuffer())
+  }
+  if (body instanceof ReadableStream) return body as unknown as NodeReadableStream<Uint8Array>
+  if (body instanceof FormData) {
+    const tmp = new Response(body)
+    const ct = tmp.headers.get('content-type')
+    if (ct && !headers.has('content-type')) headers.set('content-type', ct)
+    return Buffer.from(await tmp.arrayBuffer())
+  }
+  throw new TypeError('Unsupported request body type.')
+}
+
+function toOutgoingHeaders(headers: Headers, body: Buffer | NodeReadableStream<Uint8Array> | null): OutgoingHttpHeaders {
+  const out: OutgoingHttpHeaders = {}
+  for (const [key, value] of headers.entries()) out[key] = value
+  if (Buffer.isBuffer(body) && !headers.has('content-length') && !headers.has('transfer-encoding')) {
+    out['content-length'] = String(body.byteLength)
+  }
+  return out
+}
+
+function toResponse(incoming: IncomingMessage, method: string): Response {
+  const status = incoming.statusCode ?? 500
+  const statusText = incoming.statusMessage ?? ''
+  const headers = new Headers()
+  for (let i = 0; i < incoming.rawHeaders.length; i += 2) {
+    const name = incoming.rawHeaders[i]
+    const value = incoming.rawHeaders[i + 1]
+    if (name !== undefined && value !== undefined) headers.append(name, value)
+  }
+  if (method === 'HEAD' || NULL_BODY_STATUSES.has(status)) {
+    incoming.resume()
+    return new Response(null, { status, statusText, headers })
+  }
+  const stream = Readable.toWeb(incoming) as unknown as ReadableStream<Uint8Array>
+  return new Response(stream, { status, statusText, headers })
+}
+
+function sendBody(req: http.ClientRequest, body: Buffer | NodeReadableStream<Uint8Array> | null): void {
+  if (body === null) {
+    req.end()
+    return
+  }
+  if (Buffer.isBuffer(body)) {
+    req.end(body)
+    return
+  }
+  const nodeStream = Readable.fromWeb(body)
+  nodeStream.on('error', (err) => req.destroy(err))
+  nodeStream.pipe(req)
+}
+
+function dispatchPinned(
+  req: http.ClientRequest,
+  method: string,
+  body: Buffer | NodeReadableStream<Uint8Array> | null,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return new Promise<Response>((resolvePromise, rejectPromise) => {
+    let settled = false
+    let activeIncoming: IncomingMessage | null = null
+    const onAbort = () => {
+      const reason = abortReason(signal!)
+      const err = asError(reason)
+      if (!settled) {
+        settled = true
+        rejectPromise(reason)
+      }
+      activeIncoming?.destroy(err)
+      req.destroy(err)
+    }
+    const cleanupSignal = () => signal?.removeEventListener('abort', onAbort)
+    req.on('error', (err) => {
+      cleanupSignal()
+      if (!settled) {
+        settled = true
+        rejectPromise(err)
+      }
+    })
+    req.on('response', (incoming) => {
+      incoming.once('close', cleanupSignal)
+      if (signal?.aborted) {
+        incoming.resume()
+        onAbort()
+        return
+      }
+      if (settled) return
+      settled = true
+      try {
+        const res = toResponse(incoming, method)
+        if (res.body) activeIncoming = incoming
+        resolvePromise(res)
+      } catch (err) {
+        cleanupSignal()
+        incoming.destroy()
+        req.destroy()
+        rejectPromise(err)
+      }
+    })
+    if (signal) signal.addEventListener('abort', onAbort, { once: true })
+    sendBody(req, body)
+  })
+}
+
+async function pinnedRequest(checkedUrl: string, init: RequestInit, resolve: Resolver, allowPrivate: boolean): Promise<Response> {
+  const signal = init.signal ?? undefined
+  if (signal?.aborted) throw abortReason(signal)
+
+  const u = new URL(checkedUrl)
+  const cleanHost = u.hostname.replace(/^\[|\]$/g, '')
+  if (!allowPrivate && isIP(cleanHost) && isPrivateAddress(cleanHost)) {
+    throw new AppError('validation_failed', `The host ${cleanHost} points inside this network, so nothing was fetched or sent.`)
+  }
+
+  const method = (init.method ?? 'GET').toUpperCase()
+  const reqHeaders = new Headers(init.headers)
+  const body = method === 'GET' || method === 'HEAD' ? null : await prepareBody(init.body, reqHeaders)
+  if (signal?.aborted) throw abortReason(signal)
+
+  const isHttps = u.protocol === 'https:'
+  const options: http.RequestOptions = {
+    protocol: u.protocol,
+    hostname: cleanHost,
+    port: u.port ? Number(u.port) : isHttps ? 443 : 80,
+    path: `${u.pathname}${u.search}`,
+    method,
+    headers: toOutgoingHeaders(reqHeaders, body),
+    agent: false,
+    lookup: createPinnedLookup(resolve, allowPrivate),
+  }
+  const req = isHttps
+    ? https.request({ ...options, ...(isIP(cleanHost) ? {} : { servername: cleanHost }) })
+    : http.request(options)
+  return dispatchPinned(req, method, body, signal)
+}
+
+export interface FetchSafelyDeps {
+  fetch?: typeof fetch
+  resolve?: Resolver
+  allowPrivate?: boolean
+  urlOpts?: Omit<Parameters<typeof checkPublicUrl>[1], 'allowHttp'>
+}
+
+/**
+ * Send one SSRF-guarded HTTP(S) request without following redirects.
+ * Uses an IP-pinned node:http/node:https transport by default; when a custom deps.fetch is injected for tests,
+ * validates the destination and delegates to deps.fetch with redirect: 'manual'.
+ */
+export async function fetchSafely(
+  url: string,
+  init: RequestInit = {},
+  deps: FetchSafelyDeps = {},
+): Promise<Response> {
+  const allowPrivate = !!deps.allowPrivate
+  const resolve = deps.resolve ?? defaultResolver
+  const checked = checkPublicUrl(url, { ...deps.urlOpts, allowHttp: allowPrivate })
+  await assertPublicDestination(checked, resolve, allowPrivate)
+  if (deps.fetch && deps.fetch !== globalThis.fetch) {
+    return deps.fetch(checked, { ...init, redirect: 'manual' })
+  }
+  return pinnedRequest(checked, init, resolve, allowPrivate)
+}
+
+const CROSS_ORIGIN_STRIP_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie'])
+
+function stripSensitiveHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+  if (!headers) return undefined
+  const next: Record<string, string> = {}
+  for (const [key, value] of Object.entries(headers)) {
+    if (!CROSS_ORIGIN_STRIP_HEADERS.has(key.toLowerCase())) next[key] = value
+  }
+  return next
+}
+
 /**
  * GET an address, following at most `maxRedirects` redirects by hand and checking every hop like the first one.
  * Returns the final response (not yet read).
  */
-export async function followSafely(url: string, deps: { fetch: typeof fetch; resolve: Resolver; allowPrivate: boolean; maxRedirects?: number; timeoutMs?: number; headers?: Record<string, string> }): Promise<{ res: Response; finalUrl: string }> {
+export async function followSafely(
+  url: string,
+  deps: { fetch?: typeof fetch; resolve: Resolver; allowPrivate: boolean; maxRedirects?: number; timeoutMs?: number; headers?: Record<string, string> },
+): Promise<{ res: Response; finalUrl: string }> {
   let current = url
+  let headers = deps.headers
   for (let hop = 0; hop <= (deps.maxRedirects ?? 3); hop++) {
     const checked = checkPublicUrl(current, { allowHttp: deps.allowPrivate })
-    await assertPublicDestination(checked, deps.resolve, deps.allowPrivate)
-    const res = await deps.fetch(checked, { method: 'GET', redirect: 'manual', headers: deps.headers, signal: AbortSignal.timeout(deps.timeoutMs ?? 20_000) })
+    const res = await fetchSafely(
+      checked,
+      { method: 'GET', headers, signal: AbortSignal.timeout(deps.timeoutMs ?? 20_000) },
+      { fetch: deps.fetch, resolve: deps.resolve, allowPrivate: deps.allowPrivate },
+    )
     if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {})
       const loc = res.headers.get('location')
       if (!loc) throw new BlockedDestination(`The address answered with a redirect (${res.status}) but no new address.`)
-      current = new URL(loc, checked).toString()
+      const currentUrl = new URL(checked)
+      const nextUrl = new URL(loc, currentUrl)
+      if (nextUrl.origin !== currentUrl.origin) headers = stripSensitiveHeaders(headers)
+      current = nextUrl.toString()
       continue
     }
     return { res, finalUrl: checked }

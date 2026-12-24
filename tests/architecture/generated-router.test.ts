@@ -1,8 +1,11 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createEvent } from 'h3'
 import { describe, expect, it } from 'vitest'
 import { OPERATIONS } from '../../server/services/agent/operations'
 import { buildOpenApi } from '../../server/services/agent/openapi'
 import { acceptedRoutes, openApiPath, type RestDoor } from '../../server/services/agent/rest-routes'
-import { doorPath, matchRoute } from '../../server/utils/rest-router'
+import { AppError } from '../../server/services/errors'
+import { allowedMethods, doorPath, matchRoute, refuseWrongMethod } from '../../server/utils/rest-router'
 
 function concrete(path: string): string {
   return path.replace(/\{(\w+)\}/g, (_m, name: string) => `${name}_abc`)
@@ -67,6 +70,51 @@ describe('generated router', () => {
     expect(matchRoute('gui', 'POST', '/media/suggest-alt')).toMatchObject({ name: 'suggest_media_alt_batch' })
     expect(matchRoute('agent', 'POST', '/media/med_1/suggest-alt')).toMatchObject({ name: 'suggest_media_alt', params: { media_id: 'med_1' } })
     expect(matchRoute('agent', 'POST', '/media/med%2F1/alt')).toMatchObject({ name: 'set_alt_text', params: { media_id: 'med/1' } })
+  })
+
+  it('returns 400 validation_failed for malformed percent-encoding instead of leaking URIError', () => {
+    try {
+      matchRoute('agent', 'POST', '/media/%E0%A4%A/alt')
+      expect.unreachable('expected AppError')
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError)
+      expect((error as AppError).code).toBe('validation_failed')
+      expect((error as AppError).status).toBe(400)
+      expect((error as AppError).message).toContain('invalid percent-encoding')
+    }
+  })
+
+  it('returns 405 with the exact sorted Allow header for wrong methods', () => {
+    function callWrongMethod(method: string, url: string) {
+      const headers: Record<string, string> = {}
+      const res = {
+        statusCode: 200,
+        setHeader(name: string, value: string | number | readonly string[]) {
+          headers[name.toLowerCase()] = Array.isArray(value) ? value.join(', ') : String(value)
+        },
+        getHeader(name: string) {
+          return headers[name.toLowerCase()]
+        },
+      } as unknown as ServerResponse
+      const event = createEvent({ headers: {}, url, method, socket: {} } as unknown as IncomingMessage, res)
+      const body = refuseWrongMethod(event)
+      return { status: res.statusCode, allow: headers.allow, body }
+    }
+
+    const postOnly = callWrongMethod('GET', '/api/v1/manage/media/delete')
+    expect(postOnly.status).toBe(405)
+    expect(postOnly.allow).toBe('POST')
+    expect(postOnly.body.error.code).toBe('validation_failed')
+
+    const getOnly = callWrongMethod('POST', '/agent/v1/site')
+    expect(getOnly.status).toBe(405)
+    expect(getOnly.allow).toBe('GET')
+    expect(getOnly.body.error.code).toBe('validation_failed')
+
+    const both = callWrongMethod('DELETE', '/api/v1/gui/pages/ops')
+    expect(both.status).toBe(405)
+    expect(both.allow).toBe('GET, POST')
+    expect(allowedMethods('gui', '/gui/pages/ops')).toEqual(['GET', 'POST'])
   })
 
   it('keeps bearer security on the agent document only', () => {

@@ -1,3 +1,4 @@
+import { computed, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { PluginCatalogChrome } from '#shared/blocks/fields'
 import { api, ApiError } from '../utils/api'
 import { canPublish as stateAllowsSubmit } from '#shared/workflow'
@@ -7,9 +8,118 @@ import { sitePartSaveReason, type PageOption, type SitePartDetail, type SitePart
 import { cloneDraft } from '#shared/clone'
 import { useCapabilities } from './useCapabilities'
 import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
-import { usePublishWatch } from './usePublishWatch'
+import { usePublishWatch, type PublishSnapshot, type PublishWatchResult } from './usePublishWatch'
+import { useAutosave } from './useAutosave'
 
 export type PartSaveStatus = 'saved' | 'saving' | 'error' | 'conflict'
+
+interface SitePartSaveReply {
+  revision: number
+  doc: SitePartDoc
+  warnings: FieldIssue[]
+  reviewWithdrawn?: boolean
+}
+
+interface SitePartConflict {
+  message: string
+  current: { revision: number; doc: SitePartDoc }
+}
+
+interface SitePartSubmitDeps {
+  id: MaybeRefOrGetter<string>
+  detail: Ref<SitePartDetail | null>
+  conflict: Ref<SitePartConflict | null>
+  saveStatus: Ref<PartSaveStatus>
+  submitting: Ref<boolean>
+  error: Ref<string>
+  publishNotice: Ref<string>
+  afterPublish: (read: () => Promise<PublishSnapshot>, opts?: { timeoutMs?: number }) => Promise<PublishWatchResult>
+  flush: () => Promise<void>
+  load: () => Promise<void>
+}
+
+async function submitSitePart(deps: SitePartSubmitDeps, note?: string) {
+  await deps.flush()
+  if (deps.conflict.value || deps.saveStatus.value === 'error') return
+  deps.submitting.value = true
+  deps.error.value = ''
+  deps.publishNotice.value = ''
+  try {
+    const queued = await api(`/site-parts/${toValue(deps.id)}/publish`, { method: 'POST', body: note ? { note } : {} })
+    deps.publishNotice.value = noticeFromPublishReply(queued)
+    const result = await deps.afterPublish(async () => {
+      const data = await api<SitePartDetail>(`/site-parts/${toValue(deps.id)}`)
+      if (deps.detail.value) {
+        deps.detail.value.part.workflowState = data.part.workflowState
+        deps.detail.value.part.publishedVersionId = data.part.publishedVersionId
+        deps.detail.value.part.draftVersionId = data.part.draftVersionId
+      }
+      return {
+        workflowState: data.part.workflowState,
+        hasUnpublishedChanges: !!data.part.publishedVersionId && data.part.publishedVersionId !== data.part.draftVersionId,
+      }
+    }, { timeoutMs: publishWatchTimeoutMs(queued) })
+    // One full read once the job has left `approved`, so the draft matches what went live.
+    if (!result.timedOut && result.workflowState !== 'approved') {
+      deps.publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
+      await deps.load()
+    }
+  } catch (err) {
+    deps.error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
+  } finally {
+    deps.submitting.value = false
+  }
+}
+
+interface SitePartAutosaveDeps {
+  id: MaybeRefOrGetter<string>
+  detail: Ref<SitePartDetail | null>
+  part: Ref<SitePartDetail['part'] | null>
+  doc: Ref<SitePartDoc | null>
+  revision: Ref<number>
+  warnings: Ref<FieldIssue[]>
+  conflict: Ref<SitePartConflict | null>
+  saveStatus: Ref<PartSaveStatus>
+  error: Ref<string>
+}
+
+function createSitePartAutosave(deps: SitePartAutosaveDeps) {
+  return useAutosave<SitePartSaveReply>({
+    delayMs: 600,
+    canSave: () => Boolean(deps.doc.value && !deps.conflict.value),
+    save({ autosave: isAutosave }) {
+      const sending = cloneDraft(deps.doc.value!)
+      const base = deps.revision.value
+      deps.saveStatus.value = 'saving'
+      deps.error.value = ''
+      return api<SitePartSaveReply>(`/site-parts/${toValue(deps.id)}/ops`, {
+        method: 'POST',
+        body: { base_revision: base, ops: [{ op: 'replace', doc: sending }], reason: sitePartSaveReason(deps.part.value?.kind ?? 'part', deps.part.value?.label, isAutosave) },
+      })
+    },
+    onSaved(result, { superseded }) {
+      deps.revision.value = result.revision
+      deps.warnings.value = result.warnings ?? []
+      if (deps.detail.value) {
+        deps.detail.value.part.draftRevision = result.revision
+        if (result.reviewWithdrawn) deps.detail.value.part.workflowState = deps.detail.value.part.publishedVersionId ? 'published' : 'draft'
+      }
+      if (!superseded) deps.saveStatus.value = 'saved'
+    },
+    onError(err) {
+      if (err instanceof ApiError && err.code === 'conflict') {
+        const current = (err.details as { current?: { revision: number; doc: SitePartDoc } }).current
+        if (current) {
+          deps.conflict.value = { message: err.message, current }
+          deps.saveStatus.value = 'conflict'
+          return
+        }
+      }
+      deps.error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save this change.'
+      deps.saveStatus.value = 'error'
+    },
+  })
+}
 
 export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
   const capabilities = useCapabilities()
@@ -19,12 +129,9 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
   const saveStatus = ref<PartSaveStatus>('saved')
   const error = ref('')
   const warnings = ref<FieldIssue[]>([])
-  const conflict = ref<{ message: string; current: { revision: number; doc: SitePartDoc } } | null>(null)
+  const conflict = ref<SitePartConflict | null>(null)
   const submitting = ref(false)
-  const dirty = ref(false)
   const { notice: publishNotice, afterPublish } = usePublishWatch()
-  let timer: ReturnType<typeof setTimeout> | null = null
-  let inflight: Promise<void> | null = null
 
   const part = computed(() => detail.value?.part ?? null)
   const hasUnpublishedChanges = computed(() => {
@@ -37,6 +144,7 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     if (!stateAllowsSubmit(p.workflowState)) return false
     return p.draftVersionId !== p.publishedVersionId
   })
+  const autosave = createSitePartAutosave({ id, detail, part, doc, revision, warnings, conflict, saveStatus, error })
 
   async function load() {
     error.value = ''
@@ -45,124 +153,34 @@ export function useSitePartEditor(id: MaybeRefOrGetter<string>) {
     doc.value = cloneDraft(data.doc)
     revision.value = data.revision
     warnings.value = data.checks.warnings
-    dirty.value = false
+    autosave.reset()
     conflict.value = null
     saveStatus.value = 'saved'
   }
 
-  function scheduleSave() {
-    if (!doc.value || conflict.value) return
-    dirty.value = true
-    saveStatus.value = 'saving'
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => {
-      void flush(true)
-    }, 600)
-  }
-
-  async function flush(autosave = false) {
-    if (timer) {
-      clearTimeout(timer)
-      timer = null
-    }
-    if (inflight) await inflight
-    if (!doc.value || conflict.value || !dirty.value) return
-    const base = revision.value
-    saveStatus.value = 'saving'
-    error.value = ''
-    inflight = (async () => {
-      try {
-        const sending = cloneDraft(doc.value)
-        const result = await api<{ revision: number; doc: SitePartDoc; warnings: FieldIssue[]; reviewWithdrawn?: boolean }>(`/site-parts/${toValue(id)}/ops`, {
-          method: 'POST',
-          body: { base_revision: base, ops: [{ op: 'replace', doc: sending }], reason: sitePartSaveReason(part.value?.kind ?? 'part', part.value?.label, autosave) },
-        })
-        revision.value = result.revision
-        warnings.value = result.warnings ?? []
-        if (detail.value) {
-          detail.value.part.draftRevision = result.revision
-          if (result.reviewWithdrawn) detail.value.part.workflowState = detail.value.part.publishedVersionId ? 'published' : 'draft'
-        }
-        dirty.value = false
-        saveStatus.value = 'saved'
-      } catch (err) {
-        if (err instanceof ApiError && err.code === 'conflict') {
-          const current = (err.details as { current?: { revision: number; doc: SitePartDoc } }).current
-          if (current) {
-            conflict.value = { message: err.message, current }
-            saveStatus.value = 'conflict'
-            return
-          }
-        }
-        error.value = err instanceof ApiError ? err.message : err instanceof Error ? err.message : 'Could not save this change.'
-        saveStatus.value = 'error'
-      } finally {
-        inflight = null
-      }
-    })()
-    await inflight
-  }
-
-  function keepMine() {
+  const flush = (isAutosave = false) => autosave.flush({ autosave: isAutosave })
+  const keepMine = () => {
     if (!conflict.value) return
     revision.value = conflict.value.current.revision
     conflict.value = null
-    dirty.value = true
+    autosave.markDirty()
     void flush()
   }
-
-  function useTheirs() {
+  const useTheirs = () => {
     if (!conflict.value) return
     doc.value = cloneDraft(conflict.value.current.doc)
     revision.value = conflict.value.current.revision
     conflict.value = null
-    dirty.value = false
+    autosave.reset()
     saveStatus.value = 'saved'
   }
-
-  async function submit(note?: string) {
-    await flush()
-    if (conflict.value || saveStatus.value === 'error') return
-    submitting.value = true
-    error.value = ''
-    publishNotice.value = ''
-    try {
-      const queued = await api(`/site-parts/${toValue(id)}/publish`, { method: 'POST', body: note ? { note } : {} })
-      publishNotice.value = noticeFromPublishReply(queued)
-      const result = await afterPublish(async () => {
-        const data = await api<SitePartDetail>(`/site-parts/${toValue(id)}`)
-        if (detail.value) {
-          detail.value.part.workflowState = data.part.workflowState
-          detail.value.part.publishedVersionId = data.part.publishedVersionId
-          detail.value.part.draftVersionId = data.part.draftVersionId
-        }
-        return {
-          workflowState: data.part.workflowState,
-          hasUnpublishedChanges: !!data.part.publishedVersionId && data.part.publishedVersionId !== data.part.draftVersionId,
-        }
-      }, { timeoutMs: publishWatchTimeoutMs(queued) })
-      // One full read once the job has left `approved`, so the draft matches what went live.
-      if (!result.timedOut && result.workflowState !== 'approved') {
-        publishNotice.value = result.workflowState === 'published' ? 'Live' : ''
-        await load()
-      }
-    } catch (err) {
-      error.value = err instanceof ApiError ? err.message : 'Could not publish this.'
-    } finally {
-      submitting.value = false
-    }
-  }
-
-  function patch(next: SitePartDoc) {
+  const patch = (next: SitePartDoc) => {
     doc.value = next
-    scheduleSave()
+    if (!doc.value || conflict.value) return
+    saveStatus.value = 'saving'
+    autosave.schedule()
   }
-
-  onBeforeUnmount(() => {
-    if (timer) clearTimeout(timer)
-    void flush()
-  })
-
+  const submit = (note?: string) => submitSitePart({ id, detail, conflict, saveStatus, submitting, error, publishNotice, afterPublish, flush, load }, note)
   const canDesign = computed(() => capabilities.can('sitePart.edit'))
   const canContent = computed(() => capabilities.can('sitePart.content'))
 

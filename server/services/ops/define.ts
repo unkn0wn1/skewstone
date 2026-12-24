@@ -22,6 +22,9 @@ export type Right =
   | { kind: 'self'; target?: readonly TargetRule[] }
   | { kind: 'public'; target?: readonly TargetRule[] }
 
+/** Public demo policy. A write must choose one; a read defaults to `'allow'`. */
+export type DemoPolicy = 'allow' | { deny: string } | 'when_agent_door'
+
 type Fields<I> = {
   name: string
   input: z.ZodType<I>
@@ -42,7 +45,12 @@ type Fields<I> = {
 }
 
 /** A read has no reversibility and no undo. `?: never` makes declaring either a type error. */
-export type ReadOperation<I = unknown> = Fields<I> & { effect: 'read'; reversibility?: never; undo?: never }
+export type ReadOperation<I = unknown> = Fields<I> & {
+  effect: 'read'
+  demo?: DemoPolicy
+  reversibility?: never
+  undo?: never
+}
 
 /**
  * A write names how it is reversed. Written as a union so `reversibility.kind` narrows `undo`.
@@ -51,11 +59,12 @@ export type ReadOperation<I = unknown> = Fields<I> & { effect: 'read'; reversibi
 export type WriteOperation<I = unknown> =
   | (Fields<I> & {
       effect: 'write'
+      demo: DemoPolicy
       reversibility: { kind: 'undo'; undo: 'draft' | 'snapshot' }
       undo: (ctx: ServiceCtx, principal: Principal, input: I) => unknown
     })
-  | (Fields<I> & { effect: 'write'; reversibility: { kind: 'soft_delete'; graceDays: 30 } })
-  | (Fields<I> & { effect: 'write'; reversibility: { kind: 'none'; reason: string } })
+  | (Fields<I> & { effect: 'write'; demo: DemoPolicy; reversibility: { kind: 'soft_delete'; graceDays: 30 } })
+  | (Fields<I> & { effect: 'write'; demo: DemoPolicy; reversibility: { kind: 'none'; reason: string } })
 
 export type DefinedOperation<I = unknown> = ReadOperation<I> | WriteOperation<I>
 
