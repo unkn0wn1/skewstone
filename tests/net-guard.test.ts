@@ -294,4 +294,73 @@ describe('fetchSafely transport', () => {
       else process.env.SITEBUILDER_PLUGIN_REPO_URL = prevRepo
     }
   })
+
+  it('rejects cleanly instead of crashing when an upstream returns a non-Fetch HTTP status like 600', async () => {
+    const server = net.createServer((socket) => {
+      socket.once('data', () => {
+        socket.end('HTTP/1.1 600 Weird\r\nContent-Length: 0\r\n\r\n')
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    closers.push(() => new Promise<void>((resolve) => server.close(() => resolve())))
+    const { port } = server.address() as AddressInfo
+
+    await expect(
+      fetchSafely(`http://127.0.0.1:${port}/weird`, {}, { allowPrivate: true }),
+    ).rejects.toBeInstanceOf(RangeError)
+  })
+
+  it('followSafely strips credential headers across origins while keeping them on same-origin redirects', async () => {
+    const destHeaders: http.IncomingHttpHeaders[] = []
+    const dest = await startHttpServer((req, res) => {
+      destHeaders.push(req.headers)
+      res.writeHead(200)
+      res.end('cross-origin-ok')
+    })
+
+    const originHeaders: http.IncomingHttpHeaders[] = []
+    const origin = await startHttpServer((req, res) => {
+      originHeaders.push(req.headers)
+      if (req.url === '/hop1') {
+        res.writeHead(302, { location: '/hop2' })
+        res.end()
+        return
+      }
+      if (req.url === '/hop2') {
+        res.writeHead(302, { location: `${dest.baseUrl}/final` })
+        res.end()
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+
+    const { res, finalUrl } = await followSafely(`${origin.baseUrl}/hop1`, {
+      resolve: async () => ['127.0.0.1'],
+      allowPrivate: true,
+      headers: {
+        Authorization: 'Bearer secret-token',
+        'Proxy-Authorization': 'Basic proxy-secret',
+        Cookie: 'session=abc',
+        'X-Keep': 'yes',
+      },
+    })
+
+    expect(finalUrl).toBe(`${dest.baseUrl}/final`)
+    expect(await res.text()).toBe('cross-origin-ok')
+
+    // Same-origin hop (/hop1 -> /hop2) keeps all headers
+    expect(originHeaders).toHaveLength(2)
+    expect(originHeaders[1]!.authorization).toBe('Bearer secret-token')
+    expect(originHeaders[1]!['proxy-authorization']).toBe('Basic proxy-secret')
+    expect(originHeaders[1]!.cookie).toBe('session=abc')
+    expect(originHeaders[1]!['x-keep']).toBe('yes')
+
+    // Cross-origin hop (/hop2 -> dest/final) strips credential headers and keeps non-sensitive ones
+    expect(destHeaders).toHaveLength(1)
+    expect(destHeaders[0]!.authorization).toBeUndefined()
+    expect(destHeaders[0]!['proxy-authorization']).toBeUndefined()
+    expect(destHeaders[0]!.cookie).toBeUndefined()
+    expect(destHeaders[0]!['x-keep']).toBe('yes')
+  })
 })

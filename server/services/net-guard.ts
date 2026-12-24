@@ -211,6 +211,58 @@ function sendBody(req: http.ClientRequest, body: Buffer | NodeReadableStream<Uin
   nodeStream.pipe(req)
 }
 
+function dispatchPinned(
+  req: http.ClientRequest,
+  method: string,
+  body: Buffer | NodeReadableStream<Uint8Array> | null,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return new Promise<Response>((resolvePromise, rejectPromise) => {
+    let settled = false
+    let activeIncoming: IncomingMessage | null = null
+    const onAbort = () => {
+      const reason = abortReason(signal!)
+      const err = asError(reason)
+      if (!settled) {
+        settled = true
+        rejectPromise(reason)
+      }
+      activeIncoming?.destroy(err)
+      req.destroy(err)
+    }
+    const cleanupSignal = () => signal?.removeEventListener('abort', onAbort)
+    req.on('error', (err) => {
+      cleanupSignal()
+      if (!settled) {
+        settled = true
+        rejectPromise(err)
+      }
+    })
+    req.on('response', (incoming) => {
+      incoming.once('close', cleanupSignal)
+      if (signal?.aborted) {
+        incoming.resume()
+        onAbort()
+        return
+      }
+      if (settled) return
+      settled = true
+      try {
+        const res = toResponse(incoming, method)
+        if (res.body) activeIncoming = incoming
+        resolvePromise(res)
+      } catch (err) {
+        cleanupSignal()
+        incoming.destroy()
+        req.destroy()
+        rejectPromise(err)
+      }
+    })
+    if (signal) signal.addEventListener('abort', onAbort, { once: true })
+    sendBody(req, body)
+  })
+}
+
 async function pinnedRequest(checkedUrl: string, init: RequestInit, resolve: Resolver, allowPrivate: boolean): Promise<Response> {
   const signal = init.signal ?? undefined
   if (signal?.aborted) throw abortReason(signal)
@@ -227,67 +279,20 @@ async function pinnedRequest(checkedUrl: string, init: RequestInit, resolve: Res
   if (signal?.aborted) throw abortReason(signal)
 
   const isHttps = u.protocol === 'https:'
-  const port = u.port ? Number(u.port) : isHttps ? 443 : 80
   const options: http.RequestOptions = {
     protocol: u.protocol,
     hostname: cleanHost,
-    port,
+    port: u.port ? Number(u.port) : isHttps ? 443 : 80,
     path: `${u.pathname}${u.search}`,
     method,
     headers: toOutgoingHeaders(reqHeaders, body),
     agent: false,
     lookup: createPinnedLookup(resolve, allowPrivate),
   }
-
-  return await new Promise<Response>((resolvePromise, rejectPromise) => {
-    let settled = false
-    let activeIncoming: IncomingMessage | null = null
-
-    const onAbort = () => {
-      const reason = abortReason(signal!)
-      const err = asError(reason)
-      if (!settled) {
-        settled = true
-        rejectPromise(reason)
-      }
-      activeIncoming?.destroy(err)
-      req.destroy(err)
-    }
-
-    const cleanupSignal = () => {
-      signal?.removeEventListener('abort', onAbort)
-    }
-
-    const req = isHttps
-      ? https.request({ ...options, ...(isIP(cleanHost) ? {} : { servername: cleanHost }) })
-      : http.request(options)
-
-    req.on('error', (err) => {
-      cleanupSignal()
-      if (!settled) {
-        settled = true
-        rejectPromise(err)
-      }
-    })
-
-    req.on('response', (incoming) => {
-      incoming.once('close', cleanupSignal)
-      if (signal?.aborted) {
-        incoming.resume()
-        onAbort()
-        return
-      }
-      if (!settled) {
-        settled = true
-        const res = toResponse(incoming, method)
-        if (res.body) activeIncoming = incoming
-        resolvePromise(res)
-      }
-    })
-
-    if (signal) signal.addEventListener('abort', onAbort, { once: true })
-    sendBody(req, body)
-  })
+  const req = isHttps
+    ? https.request({ ...options, ...(isIP(cleanHost) ? {} : { servername: cleanHost }) })
+    : http.request(options)
+  return dispatchPinned(req, method, body, signal)
 }
 
 export interface FetchSafelyDeps {
@@ -317,6 +322,17 @@ export async function fetchSafely(
   return pinnedRequest(checked, init, resolve, allowPrivate)
 }
 
+const CROSS_ORIGIN_STRIP_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie'])
+
+function stripSensitiveHeaders(headers: Record<string, string> | undefined): Record<string, string> | undefined {
+  if (!headers) return undefined
+  const next: Record<string, string> = {}
+  for (const [key, value] of Object.entries(headers)) {
+    if (!CROSS_ORIGIN_STRIP_HEADERS.has(key.toLowerCase())) next[key] = value
+  }
+  return next
+}
+
 /**
  * GET an address, following at most `maxRedirects` redirects by hand and checking every hop like the first one.
  * Returns the final response (not yet read).
@@ -326,18 +342,22 @@ export async function followSafely(
   deps: { fetch?: typeof fetch; resolve: Resolver; allowPrivate: boolean; maxRedirects?: number; timeoutMs?: number; headers?: Record<string, string> },
 ): Promise<{ res: Response; finalUrl: string }> {
   let current = url
+  let headers = deps.headers
   for (let hop = 0; hop <= (deps.maxRedirects ?? 3); hop++) {
     const checked = checkPublicUrl(current, { allowHttp: deps.allowPrivate })
     const res = await fetchSafely(
       checked,
-      { method: 'GET', headers: deps.headers, signal: AbortSignal.timeout(deps.timeoutMs ?? 20_000) },
+      { method: 'GET', headers, signal: AbortSignal.timeout(deps.timeoutMs ?? 20_000) },
       { fetch: deps.fetch, resolve: deps.resolve, allowPrivate: deps.allowPrivate },
     )
     if (res.status >= 300 && res.status < 400) {
       await res.body?.cancel().catch(() => {})
       const loc = res.headers.get('location')
       if (!loc) throw new BlockedDestination(`The address answered with a redirect (${res.status}) but no new address.`)
-      current = new URL(loc, checked).toString()
+      const currentUrl = new URL(checked)
+      const nextUrl = new URL(loc, currentUrl)
+      if (nextUrl.origin !== currentUrl.origin) headers = stripSensitiveHeaders(headers)
+      current = nextUrl.toString()
       continue
     }
     return { res, finalUrl: checked }
