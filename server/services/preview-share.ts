@@ -17,6 +17,7 @@ import { previewAssetBody, previewCsp } from './draft-preview'
 import { HOSTED_FONT_DATA } from './fonts-data'
 import { mediaPaths } from './media'
 import { mediaDirOf } from './multisite/site-paths'
+import type { H3Event } from 'h3'
 import { previewLinkCtx } from './preview-link-sites'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { recordPreviewView, resolvePreviewLink, type PreviewLinkRow } from './preview-links'
@@ -327,7 +328,7 @@ async function linkUsesMedia(ctx: ServiceCtx, share: ShareContext, entry: CacheE
 }
 
 /** The preview host's entry: find the link's site, then serve the request from that site and its media folder. */
-export async function servePreviewHostRequest(fallback: ServiceCtx, req: Omit<ShareRequest, 'mediaRoot'>): Promise<ShareResponse> {
-  const ctx = previewLinkCtx(fallback, req.rest)
+export async function servePreviewHostRequest(fallback: ServiceCtx, req: Omit<ShareRequest, 'mediaRoot'>, event?: H3Event): Promise<ShareResponse> {
+  const ctx = previewLinkCtx(fallback, req.rest, event)
   return servePreviewRequest(ctx, { ...req, mediaRoot: mediaDirOf(ctx) })
 }

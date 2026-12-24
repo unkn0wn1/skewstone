@@ -14,7 +14,7 @@ import { enqueueJob, type JobHandler } from './jobs'
 import { maybeInstallOf } from './install-db'
 import { mediaPaths } from './media'
 import { v2SitePaths, type SitePaths } from './multisite/site-paths'
-import { useMultisite } from './multisite/state'
+import { useMultisite, type Multisite } from './multisite/state'
 import { activeSites, type PoolSite } from './site-pool'
 import { notify } from './notify'
 import { accessOf } from './people-access'
@@ -509,14 +509,16 @@ export function backupHome(install: Database.Database): PoolSite | null {
 
 export function requestBackup(ctx: ServiceCtx, actor: ActingAs): { jobId: string } {
   requireBackupRight(ctx, actor)
-  return { jobId: enqueueJob(backupContext(ctx), 'backup', { reason: 'manual' }, { createdBy: actor.id, maxAttempts: 1 }) }
+  return withBackupContext(ctx, (target) => ({
+    jobId: enqueueJob(target, 'backup', { reason: 'manual' }, { createdBy: actor.id, maxAttempts: 1 }),
+  }))
 }
 
-function backupContext(ctx: ServiceCtx): ServiceCtx {
+function withBackupContext<T>(ctx: ServiceCtx, fn: (target: ServiceCtx) => T): T {
   const ms = useMultisite()
   const home = ms ? backupHome(ms.install) : null
-  if (!ms || !home) return ctx
-  return ms.pool.get(home).ctx()
+  if (!ms || !home) return fn(ctx)
+  return ms.pool.withSite(home, (rt) => fn(rt.ctx()))
 }
 
 function backupRecently(ctx: ServiceCtx, now: Date): boolean {
@@ -534,9 +536,36 @@ function backupRecently(ctx: ServiceCtx, now: Date): boolean {
  */
 export function ensureBackupScheduled(ctx: ServiceCtx, now = ctx.now(), others: ServiceCtx[] = []): string | null {
   if (demoMode()) return null
-  const target = backupContext(ctx)
-  if ([target, ctx, ...others].some((c) => c.siteId && backupRecently(c, now))) return null
-  return enqueueJob(target, 'backup', { reason: 'schedule' }, { runAt: now, maxAttempts: 1 })
+  if ([ctx, ...others].some((c) => c.siteId && backupRecently(c, now))) return null
+  return withBackupContext(ctx, (target) => {
+    if (target.siteId !== ctx.siteId && target.siteId && backupRecently(target, now)) return null
+    return enqueueJob(target, 'backup', { reason: 'schedule' }, { runAt: now, maxAttempts: 1 })
+  })
+}
+
+/**
+ * Multisite variant of `ensureBackupScheduled` that checks one site at a time via `pool.withSite()` so it never
+ * holds more than one site runtime open simultaneously when an install has more sites than the pool cap.
+ */
+export function ensureInstallBackupScheduled(ms: Multisite, sites: PoolSite[], now = new Date()): string | null {
+  if (demoMode()) return null
+  const home = backupHome(ms.install)
+  if (!home) return null
+  const homeRecent = ms.pool.withSite(home, (rt) => backupRecently(rt.ctx(), now))
+  if (homeRecent) return null
+  for (const site of sites) {
+    if (site.id === home.id) continue
+    try {
+      if (ms.pool.withSite(site, (rt) => backupRecently(rt.ctx(), now))) return null
+    } catch {
+      // Ignore a site that cannot be opened here; the drain loop logs per-site errors.
+    }
+  }
+  return ms.pool.withSite(home, (rt) => {
+    const target = rt.ctx()
+    if (backupRecently(target, now)) return null
+    return enqueueJob(target, 'backup', { reason: 'schedule' }, { runAt: now, maxAttempts: 1 })
+  })
 }
 
 export function operatorsToNotify(ctx: ServiceCtx): string[] {

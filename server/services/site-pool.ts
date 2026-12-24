@@ -3,6 +3,7 @@
 // (never evicted) so the worker can drain it. Opening a site runs its migrations.
 import { existsSync, mkdirSync } from 'node:fs'
 import type Database from 'better-sqlite3'
+import type { H3Event } from 'h3'
 import { createDefaultRegistry } from '../../shared/blocks/registry'
 import { openDb } from '../db/client'
 import type { MigrationFile } from '../db/migrate'
@@ -16,6 +17,8 @@ export interface PoolSite { id: string; slug: string; storageRef: StorageRef; st
 
 export class SitePool {
   private open = new Map<string, SiteRuntime>()
+  private leases = new Map<string, number>()
+  private pendingClose = new Set<string>()
 
   constructor(
     private readonly opts: {
@@ -41,20 +44,32 @@ export class SitePool {
     if (this.opts.loadPlugins) ensureSitePlugins(rt)
   }
 
-  /** An already-open runtime, including the process file. Does not open or migrate. */
-  runtimeOf(siteId: string): SiteRuntime | null {
-    const current = this.opts.opened?.() ?? null
-    if (current?.siteId === siteId) return current
-    return this.open.get(siteId) ?? null
+  private closeEntry(siteId: string): void {
+    const rt = this.open.get(siteId)
+    if (!rt) return
+    rt.handle.sqlite.close()
+    this.open.delete(siteId)
+    this.pendingClose.delete(siteId)
   }
 
-  /** The runtime for a site row, opening (and migrating) it on first use. */
-  get(site: PoolSite): SiteRuntime {
+  private releaseLease(siteId: string): void {
+    const count = this.leases.get(siteId) ?? 0
+    if (count <= 0) return
+    if (count === 1) {
+      this.leases.delete(siteId)
+      if (this.pendingClose.has(siteId)) this.closeEntry(siteId)
+      if (this.open.size > this.opts.cap) this.evict()
+    } else {
+      this.leases.set(siteId, count - 1)
+    }
+  }
+
+  private openOrReuse(site: PoolSite, holdLease: boolean): { runtime: SiteRuntime; pooled: boolean } {
     // The process may already hold the moved site. A second connection would keep its own plugin registry.
     const current = this.opts.opened?.() ?? null
     if (current && current.siteId === site.id) {
       this.startPlugins(current)
-      return current
+      return { runtime: current, pooled: false }
     }
     // A classic row has no v2 file until the move copies it. Do not create an empty database in its place.
     if (site.storageRef === 'legacy' && !existsSync(v2SitePaths(this.opts.dataRoot, site.id).db)) {
@@ -64,8 +79,14 @@ export class SitePool {
     if (existing) {
       this.open.delete(site.id)
       this.open.set(site.id, existing)
-      this.startPlugins(existing)
-      return existing
+      if (holdLease) this.leases.set(site.id, (this.leases.get(site.id) ?? 0) + 1)
+      try {
+        this.startPlugins(existing)
+      } catch (err) {
+        if (holdLease) this.releaseLease(site.id)
+        throw err
+      }
+      return { runtime: existing, pooled: true }
     }
     const paths = v2SitePaths(this.opts.dataRoot, site.id)
     mkdirSync(paths.root, { recursive: true })
@@ -77,9 +98,59 @@ export class SitePool {
     if (this.opts.install) linkInstall(handle.db, this.opts.install)
     const rt = new SiteRuntime(site.id, paths, handle, createDefaultRegistry())
     this.open.set(site.id, rt)
-    this.evict()
-    if (this.open.has(site.id)) this.startPlugins(rt)
-    return rt
+    if (holdLease) this.leases.set(site.id, (this.leases.get(site.id) ?? 0) + 1)
+    this.evict(site.id)
+    try {
+      if (this.open.has(site.id)) this.startPlugins(rt)
+    } catch (err) {
+      if (holdLease) this.releaseLease(site.id)
+      throw err
+    }
+    return { runtime: rt, pooled: true }
+  }
+
+  /** An already-open runtime, including the process file. Does not open or migrate. */
+  runtimeOf(siteId: string): SiteRuntime | null {
+    const current = this.opts.opened?.() ?? null
+    if (current?.siteId === siteId) return current
+    return this.open.get(siteId) ?? null
+  }
+
+  /** The runtime for a site row, opening (and migrating) it on first use. */
+  get(site: PoolSite): SiteRuntime {
+    return this.openOrReuse(site, false).runtime
+  }
+
+  /** Acquire a pinned runtime for a site. Call `release()` (idempotent) when done so the pool can evict it. */
+  acquire(site: PoolSite): { runtime: SiteRuntime; release: () => void } {
+    const { runtime, pooled } = this.openOrReuse(site, true)
+    if (!pooled) return { runtime, release: () => {} }
+    let released = false
+    const release = () => {
+      if (released) return
+      released = true
+      this.releaseLease(site.id)
+    }
+    return { runtime, release }
+  }
+
+  /** Run sync or async work with a site pinned in the pool, releasing the lease once the work settles. */
+  withSite<T>(site: PoolSite, fn: (rt: SiteRuntime) => Promise<T>): Promise<T>
+  withSite<T>(site: PoolSite, fn: (rt: SiteRuntime) => T): T
+  withSite<T>(site: PoolSite, fn: (rt: SiteRuntime) => T | Promise<T>): T | Promise<T> {
+    const { runtime, release } = this.acquire(site)
+    let result: T | Promise<T>
+    try {
+      result = fn(runtime)
+    } catch (error) {
+      release()
+      throw error
+    }
+    if (result instanceof Promise || (typeof result === 'object' && result !== null && typeof (result as { then?: unknown }).then === 'function')) {
+      return Promise.resolve(result).finally(release)
+    }
+    release()
+    return result
   }
 
   size(): number {
@@ -90,27 +161,51 @@ export class SitePool {
     return this.open.has(siteId)
   }
 
-  /** Close the least recently used runtimes over the cap, skipping pinned ones. */
-  evict(): void {
+  /** Close the least recently used runtimes over the cap, skipping protected, leased and job-pinned ones. */
+  evict(protectId?: string): void {
     for (const [id, rt] of this.open) {
       if (this.open.size <= this.opts.cap) return
+      if (id === protectId) continue
+      if ((this.leases.get(id) ?? 0) > 0) continue
       if (this.opts.hasPendingJobs?.(rt)) continue
-      rt.handle.sqlite.close()
-      this.open.delete(id)
+      this.closeEntry(id)
     }
   }
 
   close(siteId: string): void {
-    const rt = this.open.get(siteId)
-    if (!rt) return
-    rt.handle.sqlite.close()
-    this.open.delete(siteId)
+    if (!this.open.has(siteId)) return
+    if ((this.leases.get(siteId) ?? 0) > 0) {
+      this.pendingClose.add(siteId)
+      return
+    }
+    this.closeEntry(siteId)
   }
 
   closeAll(): void {
     for (const rt of this.open.values()) rt.handle.sqlite.close()
     this.open.clear()
+    this.leases.clear()
+    this.pendingClose.clear()
   }
+}
+
+/** Pin a pooled site runtime for the lifetime of an HTTP response, falling back to `get()` for synthetic test events. */
+export function pinSiteToEvent(event: H3Event, pool: SitePool, site: PoolSite): SiteRuntime {
+  const res = event.node?.res
+  if (!res || typeof res.once !== 'function' || res.writableEnded || res.destroyed) {
+    return pool.get(site)
+  }
+  const { runtime, release } = pool.acquire(site)
+  const done = () => {
+    release()
+    if (typeof res.off === 'function') {
+      res.off('close', done)
+      res.off('finish', done)
+    }
+  }
+  res.once('close', done)
+  res.once('finish', done)
+  return runtime
 }
 
 /** Active sites from install.db, legacy first. */

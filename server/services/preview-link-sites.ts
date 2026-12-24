@@ -3,7 +3,8 @@
 // The index only picks the site. Whether the link still works is decided by resolvePreviewLink on that site, so revoked
 // and expired links can stay indexed and an undo that revives a link needs no index change.
 import { createHash } from 'node:crypto'
-import { activeSites } from './site-pool'
+import type { H3Event } from 'h3'
+import { activeSites, pinSiteToEvent } from './site-pool'
 import { useMultisite, type Multisite } from './multisite/state'
 import type { ServiceCtx } from './context'
 
@@ -23,7 +24,9 @@ export function backfillPreviewLinkSites(ms: Multisite): void {
   const insert = ms.install.prepare('INSERT OR IGNORE INTO preview_link_sites (secret_hash, site_id, link_id) VALUES (?, ?, ?)')
   for (const site of activeSites(ms.install)) {
     try {
-      const rows = ms.pool.get(site).handle.sqlite.prepare('SELECT id, secret_hash AS secretHash FROM preview_links').all() as LinkRow[]
+      const rows = ms.pool.withSite(site, (rt) =>
+        rt.handle.sqlite.prepare('SELECT id, secret_hash AS secretHash FROM preview_links').all() as LinkRow[],
+      )
       for (const row of rows) insert.run(row.secretHash, site.id, row.id)
     } catch (err) {
       console.error(JSON.stringify({ level: 'error', msg: 'preview link index backfill skipped a site', siteId: site.id, error: err instanceof Error ? err.message : String(err) }))
@@ -37,7 +40,7 @@ type LinkRow = { id: string; secretHash: string }
  * The context of the site a preview-host request's link belongs to. A secret the index does not know uses the
  * request's own site, so an unknown secret gets the same answer as before.
  */
-export function previewLinkCtx(fallback: ServiceCtx, rest: string): ServiceCtx {
+export function previewLinkCtx(fallback: ServiceCtx, rest: string, event?: H3Event): ServiceCtx {
   const ms = useMultisite()
   if (!ms) return fallback
   backfillPreviewLinkSites(ms)
@@ -47,7 +50,7 @@ export function previewLinkCtx(fallback: ServiceCtx, rest: string): ServiceCtx {
   if (!hit || hit.siteId === fallback.siteId) return fallback
   const site = activeSites(ms.install).find((s) => s.id === hit.siteId)
   if (!site) return fallback
-  return ms.pool.get(site).ctx()
+  return (event ? pinSiteToEvent(event, ms.pool, site) : ms.pool.get(site)).ctx()
 }
 
 /** The SHA-256 preview_links stores for a link secret; the index is keyed by the same hash, never the secret. */

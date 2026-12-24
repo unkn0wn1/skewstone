@@ -4,6 +4,7 @@
 // person can open, is refused on the agent door and is never aimed at the owner's last builder site. No credential
 // on several sites: 401 on the API, 410 on /agent/mcp. /agent/s/<slug>/mcp stays the address a connector should use.
 // A bearer that is not a usable one-site token does not choose a site. The agent door then answers 401 itself.
+import type { H3Event } from 'h3'
 import { sha256 } from '../auth'
 import { TOKEN_PREFIX } from '../agent/tokens'
 import { tokenByHash } from '../agent/token-store'
@@ -11,7 +12,7 @@ import { AppError } from '../errors'
 import { agentAliasRefusal, unprefixedAgentDoor, type AgentDoor } from './aliases'
 import { installSessionDetail, type InstallSessionDetail } from './install-sessions'
 import { aliasSlug } from './landing'
-import { activeSites, type PoolSite } from '../site-pool'
+import { activeSites, pinSiteToEvent, type PoolSite } from '../site-pool'
 import { useMultisite, type Multisite } from './state'
 
 const API = /^\/api\/v1(\/|$)/
@@ -34,9 +35,11 @@ export function notFoundSite(): { error: { code: string; message: string } } {
   return new AppError('not_found', 'That site was not found.').toBody()
 }
 
-/** Open the site a short address chose. Null when this process has no pool. */
-export function openResolvedSite(site: PoolSite) {
-  return useMultisite()?.pool.get(site) ?? null
+/** Open the site a short address chose, pinning it to the request when given. Null when this process has no pool. */
+export function openResolvedSite(site: PoolSite, event?: H3Event) {
+  const ms = useMultisite()
+  if (!ms) return null
+  return event ? pinSiteToEvent(event, ms.pool, site) : ms.pool.get(site)
 }
 
 function exampleSlug(active: PoolSite[], preferred: string[] | null): string | null {

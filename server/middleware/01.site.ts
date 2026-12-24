@@ -34,7 +34,7 @@ export default defineEventHandler((event) => {
     return decision.body
   }
   if (decision.kind === 'use') {
-    const runtime = openResolvedSite(decision.site)
+    const runtime = openResolvedSite(decision.site, event)
     if (runtime) event.context.site = runtime
     return
   }
