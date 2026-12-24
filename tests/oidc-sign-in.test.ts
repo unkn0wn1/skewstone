@@ -5,8 +5,10 @@ import { SignJWT, exportJWK, generateKeyPair, type CryptoKey } from 'jose'
 import { guiPrincipal, invoke } from '../server/services/agent/operations'
 import type { ActingAs } from '../server/services/context'
 import { setOidcDiscoveryDeps } from '../server/services/oidc/discovery'
+import { startOidcSignIn } from '../server/services/oidc/start'
 import { twoFactorChallenge, startTotp, confirmTotp } from '../server/services/two-factor'
 import { totpCode } from '../server/services/totp'
+import { code } from './agent-helpers'
 import { setup } from './helpers'
 
 const KEY = randomBytes(32).toString('base64')
@@ -320,7 +322,8 @@ describe('oidc sign-in', () => {
     expect(unknown.error).toBe('refused')
     expect(s.install.prepare("SELECT COUNT(*) AS n FROM identities WHERE email = 'nobody@example.org'").get()).toEqual({ n: 0 })
     env('SITEBUILDER_DEMO_MODE', '1')
-    await expect(invoke(s.ctx, ANON, 'start_oidc_sign_in', { provider: provider.id })).rejects.toMatchObject({ code: 'not_found' })
+    expect(await code(() => invoke(s.ctx, ANON, 'start_oidc_sign_in', { provider: provider.id }))).toBe('forbidden')
+    await expect(startOidcSignIn(s.ctx, { providerId: provider.id })).rejects.toMatchObject({ code: 'not_found' })
     const listed = invoke(s.ctx, ANON, 'list_oidc_login_providers', {}) as { providers: unknown[] }
     expect(listed.providers).toEqual([])
   })

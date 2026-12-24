@@ -22,6 +22,7 @@ export type UpdateInstallMailInput = z.infer<typeof updateInstallMailInput>
 export const updateInstallMailOp = defineOperation<UpdateInstallMailInput>()({
   name: 'update_install_mail',
   effect: 'write',
+  demo: { deny: 'Mail settings are turned off on the public demo.' },
   input: updateInstallMailInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'Mail settings are a credential and a user-level switch. Reconnect Google to restore sending.' },

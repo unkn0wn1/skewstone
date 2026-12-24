@@ -11,6 +11,7 @@ export type SetAltTextInput = z.infer<typeof setAltTextInput>
 export const setAltText = defineOperation<SetAltTextInput>()({
   name: 'set_alt_text',
   effect: 'write',
+  demo: 'allow',
   input: setAltTextInput,
   right: { kind: 'ladder', action: 'media.upload' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

@@ -11,6 +11,7 @@ export type ImportKitMediaInput = z.infer<typeof importKitMediaInput>
 export const importKitMedia = defineOperation<ImportKitMediaInput>()({
   name: 'import_kit_media',
   effect: 'write',
+  demo: 'allow',
   input: importKitMediaInput,
   right: { kind: 'ladder', action: 'media.upload' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

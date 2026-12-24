@@ -11,6 +11,7 @@ export type ListInstallSitesInput = z.infer<typeof listInstallSitesInput>
 export const listInstallSitesOp = defineOperation<ListInstallSitesInput>()({
   name: 'list_install_sites',
   effect: 'read',
+  demo: 'allow',
   input: listInstallSitesInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   audit: { action: 'install.sites_listed', targetType: 'install' },

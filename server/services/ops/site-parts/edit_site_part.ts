@@ -24,6 +24,7 @@ export type EditSitePartInput = z.infer<typeof editSitePartInput>
 export const editSitePart = defineOperation<EditSitePartInput>()({
   name: 'edit_site_part',
   effect: 'write',
+  demo: 'allow',
   input: editSitePartInput,
   right: { kind: 'ladder', action: 'sitePart.content' },
   escalate: (ctx, input) => {

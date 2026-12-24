@@ -14,6 +14,7 @@ export type FinishInstallMailConnectInput = z.infer<typeof finishInstallMailConn
 export const finishInstallMailConnectOp = defineOperation<FinishInstallMailConnectInput>()({
   name: 'finish_install_mail_connect',
   effect: 'write',
+  demo: { deny: 'Mail settings are turned off on the public demo.' },
   input: finishInstallMailConnectInput,
   right: { kind: 'public' },
   reversibility: { kind: 'none', reason: 'Stores a credential from Google OAuth. User-level. Disconnect with update_install_mail.' },

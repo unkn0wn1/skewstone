@@ -12,6 +12,7 @@ export type StartInstallMailConnectInput = z.infer<typeof startInstallMailConnec
 export const startInstallMailConnectOp = defineOperation<StartInstallMailConnectInput>()({
   name: 'start_install_mail_connect',
   effect: 'write',
+  demo: { deny: 'Mail settings are turned off on the public demo.' },
   input: startInstallMailConnectInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'Starts external OAuth; nothing is stored until a person completes sign-in. Credential, user-level.' },

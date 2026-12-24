@@ -17,6 +17,7 @@ export type UpdateEmbedInput = z.infer<typeof updateEmbedInput>
 export const updateEmbed = defineOperation<UpdateEmbedInput>()({
   name: 'update_embed',
   effect: 'write',
+  demo: 'allow',
   input: updateEmbedInput,
   right: { kind: 'ladder', action: 'embed.manage' },
   reversibility: { kind: 'undo', undo: 'snapshot' },

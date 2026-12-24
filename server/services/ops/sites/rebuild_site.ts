@@ -11,6 +11,7 @@ export type RebuildSiteInput = z.infer<typeof rebuildSiteInput>
 export const rebuildSite = defineOperation<RebuildSiteInput>()({
   name: 'rebuild_site',
   effect: 'write',
+  demo: 'allow',
   input: rebuildSiteInput,
   right: { kind: 'ladder', action: 'site.rollback' },
   // A new release of the same live versions. rollback_site points current back at the previous one.

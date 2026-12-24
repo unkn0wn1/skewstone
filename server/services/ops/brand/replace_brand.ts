@@ -17,6 +17,7 @@ export type ReplaceBrandInput = z.infer<typeof replaceBrandInput>
 export const replaceBrand = defineOperation<ReplaceBrandInput>()({
   name: 'replace_brand',
   effect: 'write',
+  demo: 'allow',
   input: replaceBrandInput,
   right: { kind: 'ladder', action: 'brand.edit' },
   reversibility: { kind: 'undo', undo: 'draft' },

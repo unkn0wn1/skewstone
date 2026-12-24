@@ -15,6 +15,7 @@ export type ResetUserTotpInput = z.infer<typeof resetUserTotpInput>
 export const resetUserTotpOp = defineOperation<ResetUserTotpInput>()({
   name: 'reset_user_totp',
   effect: 'write',
+  demo: { deny: 'Two-factor sign-in is turned off on the public demo.' },
   input: resetUserTotpInput,
   right: { kind: 'ladder', action: 'users.manage', target: [{ kind: 'not_self' }, { kind: 'access_invariants' }] },
   reversibility: { kind: 'none', reason: 'Security: TOTP reset is a credential change.' },

@@ -15,6 +15,7 @@ export type ReactivateAccountInput = z.infer<typeof reactivateAccountInput>
 export const reactivateAccountOp = defineOperation<ReactivateAccountInput>()({
   name: 'reactivate_account',
   effect: 'write',
+  demo: { deny: 'User changes are turned off on the public demo.' },
   input: reactivateAccountInput,
   right: { kind: 'ladder', action: 'users.manage', target: [{ kind: 'operator_only' }, { kind: 'access_invariants' }] },
   reversibility: { kind: 'none', reason: 'Access settings are user-level. Tokens stay paused until someone resumes them.' },

@@ -11,6 +11,7 @@ export type GetInstallStatusInput = z.infer<typeof getInstallStatusInput>
 export const getSystemStatus = defineOperation<GetInstallStatusInput>()({
   name: 'get_system_status',
   effect: 'read',
+  demo: 'allow',
   input: getInstallStatusInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   audit: { action: 'install.status_read', targetType: 'install' },

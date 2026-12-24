@@ -15,6 +15,7 @@ export type FinishOidcSignInInput = z.infer<typeof finishOidcSignInInput>
 export const finishOidcSignInOp = defineOperation<FinishOidcSignInInput>()({
   name: 'finish_oidc_sign_in',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: finishOidcSignInInput,
   right: { kind: 'public' },
   reversibility: { kind: 'none', reason: 'User-level. Opens a builder session from a checked ID token. Sign out ends it.' },

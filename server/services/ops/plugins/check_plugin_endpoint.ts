@@ -14,6 +14,7 @@ export type CheckPluginEndpointInput = z.infer<typeof checkPluginEndpointInput>
 export const checkPluginEndpoint = defineOperation<CheckPluginEndpointInput>()({
   name: 'check_plugin_endpoint',
   effect: 'read',
+  demo: 'allow',
   input: checkPluginEndpointInput,
   right: { kind: 'ladder', action: 'plugin.configure' },
   // The check writes nothing. The field is the registry's label for this read.

@@ -14,6 +14,7 @@ export type TestOidcProviderInput = z.infer<typeof testOidcProviderInput>
 export const testOidcProviderOp = defineOperation<TestOidcProviderInput>()({
   name: 'test_oidc_provider',
   effect: 'read',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: testOidcProviderInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   audit: { action: 'oidc.provider_tested', targetType: 'install' },

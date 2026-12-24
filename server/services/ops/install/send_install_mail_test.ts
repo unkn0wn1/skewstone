@@ -15,6 +15,7 @@ export type SendInstallMailTestInput = z.infer<typeof sendInstallMailTestInput>
 export const sendInstallMailTestOp = defineOperation<SendInstallMailTestInput>()({
   name: 'send_install_mail_test',
   effect: 'write',
+  demo: { deny: 'Mail settings are turned off on the public demo.' },
   input: sendInstallMailTestInput,
   right: { kind: 'ladder', action: 'system.read', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'External side effect: sending mail cannot be recalled. This is a credential check, user-level.' },

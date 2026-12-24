@@ -12,6 +12,7 @@ export type ListPeopleInput = z.infer<typeof listPeopleInput>
 export const listPeopleOp = defineOperation<ListPeopleInput>()({
   name: 'list_people',
   effect: 'read',
+  demo: 'allow',
   input: listPeopleInput,
   right: { kind: 'ladder', action: 'users.manage' },
   audit: { action: 'people.listed', targetType: 'install' },

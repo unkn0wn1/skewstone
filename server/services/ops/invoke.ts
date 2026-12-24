@@ -2,6 +2,8 @@
 import { isManageAction, manageDenial } from '../../../shared/agent/rules'
 import { contentDenialUnscoped } from '../agent/discovery'
 import type { ServiceCtx } from '../context'
+import { demoAgentConfigured } from '../demo-agent'
+import { demoMode } from '../demo-mode'
 import { AppError } from '../errors'
 import { requireAgentToken, type Principal } from '../agent/principal'
 import { violationGuard } from '../agent/changes'
@@ -27,6 +29,18 @@ type Hooks = {
 }
 
 const BLOCKED = ['rule_denied', 'forbidden'] as const
+const DEMO_AGENT_DOOR_REFUSAL = 'Agent tokens are turned off on the public demo.'
+
+function assertDemoAllowed(op: DefinedOperation<unknown>): void {
+  if (!demoMode()) return
+  const policy = op.demo ?? 'allow'
+  if (policy === 'allow') return
+  if (policy === 'when_agent_door') {
+    if (!demoAgentConfigured()) throw new AppError('forbidden', DEMO_AGENT_DOOR_REFUSAL)
+    return
+  }
+  throw new AppError('forbidden', policy.deny)
+}
 
 function onSurface(door: LegacyDoor, surface: string): boolean {
   return !door.surfaces || door.surfaces.includes(surface)
@@ -41,6 +55,7 @@ function denyRule(label: string, action: string, name: string, ruleId: string): 
 }
 
 function run(ctx: ServiceCtx, principal: Principal, op: DefinedOperation<unknown>, input: unknown, hooks: Hooks, agent?: SignedInAgent) {
+  assertDemoAllowed(op)
   authorise(principal, op, input, ctx)
   // After the right is checked, so a refusal does not look like a used-up publish budget.
   if (agent && op.effect !== 'read' && op.publishBudget) assertCanPublish(ctx, agent.token)

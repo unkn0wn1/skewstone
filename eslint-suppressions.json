@@ -910,11 +910,6 @@
       "count": 1
     }
   },
-  "server/services/demo-locks.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "server/services/demo-sandbox.ts": {
     "boundaries/element-types": {
       "count": 4

@@ -25,6 +25,7 @@ export type CreateOidcProviderInput = z.infer<typeof createOidcProviderInput>
 export const createOidcProviderOp = defineOperation<CreateOidcProviderInput>()({
   name: 'create_oidc_provider',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: createOidcProviderInput,
   right: { kind: 'ladder', action: 'system.write', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'A credential and a user-level switch. Delete or disable the provider to reverse it.' },

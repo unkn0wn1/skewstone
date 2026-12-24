@@ -377,13 +377,27 @@ describe('demo locks', () => {
       ['POST', '/api/v1/media/med_1/suggest-alt'],
       ['POST', '/api/v1/domains'],
       ['POST', '/api/v1/sites'],
+      ['POST', '/api/v1/manage/install/mail/update'],
+      ['POST', '/api/v1/manage/install/mail/test'],
+      ['POST', '/api/v1/manage/install/sites/status'],
+      ['POST', '/api/v1/manage/people/membership'],
+      ['POST', '/api/v1/manage/people/deactivate'],
+      ['POST', '/api/v1/manage/users/reset-totp'],
+      ['POST', '/api/v1/manage/oidc/create'],
+      ['POST', '/api/v1/manage/backups/create'],
+      ['POST', '/api/v1/manage/ai/test'],
+      ['POST', '/api/v1/manage/plugins/install'],
+      ['POST', '/api/v1/manage/tokens/create'],
     ]
     for (const [method, path] of refused) expect(demoMutationRefusal(method, path), `${method} ${path}`).toEqual(expect.any(String))
     expect(demoMutationRefusal('GET', '/api/v1/plugins')).toBeNull()
     expect(demoMutationRefusal('GET', '/api/v1/plugins/repository')).toBeNull()
+    expect(demoMutationRefusal('GET', '/api/v1/manage/install/mail')).toBeNull()
+    expect(demoMutationRefusal('GET', '/api/v1/manage/people')).toBeNull()
     expect(demoMutationRefusal('HEAD', '/api/v1/users')).toBeNull()
     expect(demoMutationRefusal('GET', '/api/v1/backups')).toBeNull()
     expect(demoMutationRefusal('POST', '/api/v1/pages')).toBeNull()
+    expect(demoMutationRefusal('POST', '/api/v1/manage/brand/edit')).toBeNull()
     expect(demoMutationRefusal('PATCH', '/api/v1/settings')).toBeNull()
   })
 })

@@ -10,6 +10,7 @@ export type ListAllTokensInput = z.infer<typeof listAllTokensInput>
 export const listAllTokensOp = defineOperation<ListAllTokensInput>()({
   name: 'list_all_tokens',
   effect: 'read',
+  demo: 'allow',
   input: listAllTokensInput,
   right: { kind: 'ladder', action: 'settings.manage', target: [{ kind: 'operator_only' }] },
   audit: { action: 'tokens.listed_all', targetType: 'install' },

@@ -10,6 +10,7 @@ export type ListOidcLoginProvidersInput = z.infer<typeof listOidcLoginProvidersI
 export const listOidcLoginProvidersOp = defineOperation<ListOidcLoginProvidersInput>()({
   name: 'list_oidc_login_providers',
   effect: 'read',
+  demo: 'allow',
   input: listOidcLoginProvidersInput,
   right: { kind: 'public' },
   audit: { action: 'oidc.login_providers_listed', targetType: 'install' },

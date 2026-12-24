@@ -15,6 +15,7 @@ export type SetOidcRequiredDomainsInput = z.infer<typeof setOidcRequiredDomainsI
 export const setOidcRequiredDomainsOp = defineOperation<SetOidcRequiredDomainsInput>()({
   name: 'set_oidc_required_domains',
   effect: 'write',
+  demo: { deny: 'Company sign-in is turned off on the public demo.' },
   input: setOidcRequiredDomainsInput,
   right: { kind: 'ladder', action: 'system.write', target: [{ kind: 'operator_only' }] },
   reversibility: { kind: 'none', reason: 'A user-level switch. Set the previous domain list to reverse it.' },

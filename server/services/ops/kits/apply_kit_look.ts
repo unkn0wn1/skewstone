@@ -41,6 +41,7 @@ function applyLook(ctx: ServiceCtx, principal: Principal, input: ApplyKitLookInp
 export const applyKitLook = defineOperation<ApplyKitLookInput>()({
   name: 'apply_kit_look',
   effect: 'write',
+  demo: 'allow',
   input: applyKitLookInput,
   right: { kind: 'ladder', action: 'brand.edit' },
   reversibility: { kind: 'undo', undo: 'draft' },

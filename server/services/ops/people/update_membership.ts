@@ -21,6 +21,7 @@ export type UpdateMembershipInput = z.infer<typeof updateMembershipInput>
 export const updateMembershipOp = defineOperation<UpdateMembershipInput>()({
   name: 'update_membership',
   effect: 'write',
+  demo: { deny: 'User changes are turned off on the public demo.' },
   input: updateMembershipInput,
   right: {
     kind: 'ladder',
