@@ -1,15 +1,26 @@
 import { z } from 'zod'
-import { renderDraftPreview } from '../../../services/draft-preview'
+import { renderDraftPreview, renderLivePreview } from '../../../services/draft-preview'
 import { PageMigrationError } from '../../../../shared/page'
 import { AppError } from '../../../services/errors'
 import { defineApi, parseBody, requireCan } from '../../../utils/api'
 
-// Draw a draft page with the publish renderer, for the editor canvas and the approval preview.
-const schema = z.object({ doc: z.unknown(), pageId: z.string().max(64).optional(), path: z.string().max(400).optional() })
+// Draw a draft or live published page with the publish renderer, for the editor canvas, Publisher Mode and approval preview.
+const schema = z.object({
+  mode: z.enum(['draft', 'live']).optional(),
+  doc: z.unknown().optional(),
+  pageId: z.string().max(64).optional(),
+  path: z.string().max(400).optional(),
+})
 
 export default defineApi(async (event, ctx) => {
   requireCan(event, 'page.read')
   const body = await parseBody(event, schema)
+  if (body.mode === 'live') {
+    if (!body.pageId) {
+      throw new AppError('validation_failed', 'Say which page to preview.', [{ path: 'pageId', message: 'Required for live preview.' }])
+    }
+    return await renderLivePreview(ctx, body.pageId)
+  }
   try {
     return await renderDraftPreview(ctx, body.doc, { pageId: body.pageId, path: body.path })
   } catch (error) {

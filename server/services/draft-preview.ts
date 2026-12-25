@@ -15,6 +15,7 @@ import { unpublishedBrand } from './brand'
 import { EMPTY_MANIFEST, currentRelease } from './publish'
 import { checkComponentCss, checkComponentDefaults, readComponentCss, readComponentDefaults } from './components'
 import { useMultisite } from './multisite/state'
+import { getPage } from './pages'
 import { attachPageCatalog, loadPageDoc, loadSiteRenderContext, renderPageHtml, type SiteRenderContext } from './render'
 import { requireSitePart, unpublishedSitePartVersions } from './site-parts'
 
@@ -73,6 +74,40 @@ export interface DraftPreviewRender {
   draftBrand: boolean
   /** Unpublished site parts drawn on this page, in a stable order. */
   draftSiteParts: string[]
+}
+
+export interface LivePreviewRender {
+  html: string | null
+  published: boolean
+  draftBrand: false
+  draftSiteParts: false
+}
+
+/**
+ * Draw the currently published version of a page for an in-builder srcdoc frame. Published static sites send
+ * X-Frame-Options: DENY, so Publisher Mode renders the published version here with published brand and site parts only.
+ */
+export async function renderLivePreview(ctx: ServiceCtx, pageId: string): Promise<LivePreviewRender> {
+  const { page } = getPage(ctx, pageId)
+  if (!page.publishedVersionId) {
+    return { html: null, published: false, draftBrand: false, draftSiteParts: false }
+  }
+  const doc = loadPageDoc(ctx, page.publishedVersionId)
+  const manifest = structuredClone(currentRelease(ctx)?.manifest ?? EMPTY_MANIFEST)
+  const path = manifest.pages[page.id]?.path ?? page.path
+  manifest.pages[page.id] = { ...(manifest.pages[page.id] ?? {}), versionId: page.publishedVersionId, path }
+  const site = loadSiteRenderContext(ctx, manifest)
+  attachPageCatalog(ctx, manifest, site, doc.blocks)
+  site.preview = true
+  site.componentCss = readComponentCss(ctx)
+  site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
+  const rendered = await renderPreviewPage({ doc, pageId: page.id, versionId: page.publishedVersionId, path, site })
+  return {
+    html: previewHtml(rendered.html, rendered.csp, previewMediaPrefix(ctx)),
+    published: true,
+    draftBrand: false,
+    draftSiteParts: false,
+  }
 }
 
 export async function renderDraftPreview(ctx: ServiceCtx, raw: unknown, opts: { pageId?: string; path?: string; brand?: BrandDoc; overlay?: ChangePreviewOverlay } = {}): Promise<DraftPreviewRender> {

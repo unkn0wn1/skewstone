@@ -4,12 +4,13 @@
 import { currentSiteSlug, stripSite } from '../../utils/site-scope'
 import { showSiteSwitcher, siteHomePath } from '../../utils/site-switcher'
 import { SETTINGS_AREAS } from '../../utils/settings-areas'
+import { writeWorkspaceMode } from '../../utils/workspace-mode'
 import type { IconName } from '../ui/Icon.vue'
 
 const props = defineProps<{ editor?: boolean }>()
 
 const route = useRoute()
-const { user, site, sites, alias, landing, logout } = useSession()
+const { user, site, sites, alias, landing, logout, defaultWorkspaceMode } = useSession()
 const capabilities = useCapabilities()
 // Switch site with a full load, so every cached list belongs to the site being shown.
 const currentSlug = computed(() => currentSiteSlug(route.path))
@@ -21,7 +22,13 @@ const currentSiteId = computed(() => {
 })
 function switchSite(event: Event) {
   const next = sites.value.find((s) => s.id === (event.target as HTMLSelectElement).value)
-  if (next) window.location.assign(siteHomePath(sites.value.length, next))
+  if (next) window.location.assign(siteHomePath(sites.value.length, next, defaultWorkspaceMode()))
+}
+function openPublisherMode() {
+  writeWorkspaceMode('publisher')
+  const match = /^\/pages\/([^/]+)$/.exec(stripSite(route.path))
+  const pageId = match && !['new-assistant', 'bin'].includes(match[1]!) ? match[1]! : null
+  void navigateTo(pageId ? { path: '/publisher', query: { page: pageId } } : '/publisher')
 }
 const { status: demoStatus, load: loadDemo } = useDemoStatus()
 // Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
@@ -105,7 +112,19 @@ const rail = computed(() => !!props.editor)
         <UiIcon name="menu" />
       </button>
       <span class="truncate font-semibold text-gray-900 dark:text-white">{{ site?.name ?? 'Site' }}</span>
-      <span v-if="pendingCount" class="ml-auto rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">{{ pendingCount }} waiting</span>
+      <div class="ml-auto flex items-center gap-2">
+        <span v-if="pendingCount" class="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">{{ pendingCount }} waiting</span>
+        <button
+          v-if="capabilities.can('page.read')"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+          data-testid="mobile-publisher-mode-toggle"
+          @click="openPublisherMode"
+        >
+          <UiIcon name="sparkles" :size="14" />
+          <span>Publisher Mode</span>
+        </button>
+      </div>
     </header>
 
     <!-- Sheet backdrop (phones) -->
@@ -132,6 +151,20 @@ const rail = computed(() => !!props.editor)
         </div>
         <button type="button" class="grid size-8 place-items-center rounded-lg text-gray-500 hover:bg-gray-100 lg:hidden dark:hover:bg-gray-800" aria-label="Close the menu" @click="sheetOpen = false">
           <UiIcon name="close" :size="18" />
+        </button>
+      </div>
+
+      <div v-if="capabilities.can('page.read')" class="px-3 pb-2" :class="rail ? 'lg:px-2' : ''">
+        <button
+          type="button"
+          title="Switch to Publisher Mode"
+          class="flex w-full items-center gap-2.5 rounded-lg border border-blue-200/90 bg-gradient-to-r from-blue-50 to-indigo-50/70 px-3 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:from-blue-100 hover:to-indigo-100/80 dark:border-blue-800/70 dark:from-blue-950/70 dark:to-indigo-950/60 dark:text-blue-300 dark:hover:border-blue-700"
+          :class="rail ? 'lg:justify-center lg:px-0' : ''"
+          data-testid="publisher-mode-toggle"
+          @click="openPublisherMode"
+        >
+          <UiIcon name="sparkles" :size="18" />
+          <span :class="rail ? 'lg:sr-only' : ''">Publisher Mode</span>
         </button>
       </div>
 

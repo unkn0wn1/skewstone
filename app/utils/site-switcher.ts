@@ -1,14 +1,14 @@
 // The site switcher stays hidden while the person can open fewer than two sites. With several sites, opening a site
 // uses /s/<slug> so the session remembers it. A plain path (/pages) is the short address: the last site, or the
 // landing site, and only stays put when that site is the first one.
+import { workspaceHomePath, type WorkspaceMode } from './workspace-mode'
 
 export function showSiteSwitcher(count: number): boolean {
   return count >= 2
 }
 
-export function siteHomePath(count: number, site: { slug: string }): string {
-  if (count < 2) return '/pages'
-  return `/s/${site.slug}/pages`
+export function siteHomePath(count: number, site: { slug: string }, mode: WorkspaceMode = 'classic'): string {
+  return workspaceHomePath(mode, count < 2 ? null : site.slug)
 }
 
 /** Global is install-wide and has no /s/<slug> route. */

@@ -1,6 +1,8 @@
+import type { Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { setDefaultSiteSlug } from '../utils/site-scope'
-import type { Capabilities } from '#shared/capabilities'
+import { readWorkspaceMode, resolveDefaultWorkspaceMode, workspaceHomePath, type WorkspaceMode } from '../utils/workspace-mode'
+import { holds, type Capabilities } from '#shared/capabilities'
 import type { Role } from '#shared/roles'
 
 export interface SessionUser {
@@ -24,49 +26,91 @@ export interface SessionSiteChoice {
   legacy: boolean
 }
 
+interface SessionRefs {
+  user: Ref<SessionUser | null>
+  site: Ref<SessionSite | null>
+  sites: Ref<SessionSiteChoice[]>
+  capabilities: Ref<Capabilities>
+  aiAvailable: Ref<boolean>
+  loaded: Ref<boolean>
+  landing: Ref<string | null>
+  alias: Ref<string | null>
+  noSitesMessage: Ref<string | null>
+}
+
+interface AuthMeResponse {
+  user: SessionUser
+  site: SessionSite | null
+  sites?: SessionSiteChoice[]
+  landing?: string | null
+  alias?: string | null
+  noSitesMessage?: string | null
+  capabilities: Capabilities
+  aiAvailable?: boolean
+}
+
+function resolveSessionMode(refs: SessionRefs): WorkspaceMode {
+  return resolveDefaultWorkspaceMode({
+    saved: readWorkspaceMode(),
+    aiAvailable: refs.aiAvailable.value,
+    canReadPages: holds(refs.capabilities.value, 'page.read'),
+  })
+}
+
+function resolveSessionHomePath(refs: SessionRefs): string {
+  if (refs.noSitesMessage.value) return '/no-sites'
+  const mode = resolveSessionMode(refs)
+  if (refs.sites.value.length < 2) return workspaceHomePath(mode)
+  const start = refs.sites.value.find((s) => s.slug === (refs.alias.value ?? refs.landing.value))
+  return !start || start.legacy ? workspaceHomePath(mode) : workspaceHomePath(mode, start.slug)
+}
+
+async function loadSession(refs: SessionRefs) {
+  try {
+    const data = await api<AuthMeResponse>('/auth/me')
+    refs.user.value = data.user
+    refs.site.value = data.site
+    refs.sites.value = data.sites ?? []
+    refs.capabilities.value = data.capabilities
+    refs.aiAvailable.value = data.aiAvailable === true
+    refs.landing.value = data.landing ?? null
+    refs.alias.value = data.alias ?? null
+    refs.noSitesMessage.value = data.noSitesMessage ?? null
+    // One site keeps plain /api/v1. Several sites pin the short address to the site this session opens.
+    const pin = refs.sites.value.length > 1
+      ? (refs.sites.value.find((s) => s.slug === refs.alias.value)?.slug ?? refs.sites.value.find((s) => s.legacy)?.slug ?? null)
+      : null
+    setDefaultSiteSlug(pin)
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) throw error
+    refs.user.value = null
+    refs.site.value = null
+    refs.capabilities.value = []
+    refs.aiAvailable.value = false
+    refs.noSitesMessage.value = null
+  } finally {
+    refs.loaded.value = true
+  }
+}
+
 export function useSession() {
-  const user = useState<SessionUser | null>('session-user', () => null)
-  const site = useState<SessionSite | null>('session-site', () => null)
-  const sites = useState<SessionSiteChoice[]>('session-sites', () => [])
-  const capabilities = useState<Capabilities>('session-capabilities', () => [])
-  const loaded = useState('session-loaded', () => false)
-  const landing = useState<string | null>('session-landing', () => null)
-  // The site a short address opens for this session (last site, else landing).
-  const alias = useState<string | null>('session-alias', () => null)
-  // Set by the server when the person is signed in but on no site yet.
-  const noSitesMessage = useState<string | null>('session-no-sites', () => null)
-
-  /** Where a signed-in person starts. One site, or the first site, is /pages. Any other site is /s/<slug>/pages. */
-  function homePath(): string {
-    if (noSitesMessage.value) return '/no-sites'
-    if (sites.value.length < 2) return '/pages'
-    const start = sites.value.find((s) => s.slug === (alias.value ?? landing.value))
-    return !start || start.legacy ? '/pages' : `/s/${start.slug}/pages`
+  const refs: SessionRefs = {
+    user: useState<SessionUser | null>('session-user', () => null),
+    site: useState<SessionSite | null>('session-site', () => null),
+    sites: useState<SessionSiteChoice[]>('session-sites', () => []),
+    capabilities: useState<Capabilities>('session-capabilities', () => []),
+    aiAvailable: useState<boolean>('session-ai-available', () => false),
+    loaded: useState('session-loaded', () => false),
+    landing: useState<string | null>('session-landing', () => null),
+    // The site a short address opens for this session (last site, else landing).
+    alias: useState<string | null>('session-alias', () => null),
+    // Set by the server when the person is signed in but on no site yet.
+    noSitesMessage: useState<string | null>('session-no-sites', () => null),
   }
 
-  async function load() {
-    try {
-      const data = await api<{ user: SessionUser; site: SessionSite | null; sites?: SessionSiteChoice[]; landing?: string | null; alias?: string | null; noSitesMessage?: string | null; capabilities: Capabilities }>('/auth/me')
-      user.value = data.user
-      site.value = data.site
-      sites.value = data.sites ?? []
-      capabilities.value = data.capabilities
-      landing.value = data.landing ?? null
-      alias.value = data.alias ?? null
-      noSitesMessage.value = data.noSitesMessage ?? null
-      // One site keeps plain /api/v1. Several sites pin the short address to the site this session opens.
-      const pin = sites.value.length > 1 ? (sites.value.find((s) => s.slug === alias.value)?.slug ?? sites.value.find((s) => s.legacy)?.slug ?? null) : null
-      setDefaultSiteSlug(pin)
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 401)) throw error
-      user.value = null
-      site.value = null
-      capabilities.value = []
-      noSitesMessage.value = null
-    } finally {
-      loaded.value = true
-    }
-  }
+  const defaultWorkspaceMode = () => resolveSessionMode(refs)
+  const homePath = () => resolveSessionHomePath(refs)
+  const load = () => loadSession(refs)
 
   async function login(email: string, password: string, turnstileToken?: string) {
     const data = await api<{ user?: SessionUser; site?: SessionSite; twoFactorRequired?: boolean; challenge?: string }>('/auth/login', {
@@ -85,17 +129,18 @@ export function useSession() {
 
   async function loginTotp(challenge: string, code: string) {
     const data = await api<{ user: SessionUser; site?: SessionSite }>('/auth/login/totp', { method: 'POST', body: { challenge, code } })
-    user.value = data.user
+    refs.user.value = data.user
     await load()
   }
 
   async function logout() {
     await api('/auth/logout', { method: 'POST', body: {} })
     setDefaultSiteSlug(null)
-    user.value = null
-    capabilities.value = []
+    refs.user.value = null
+    refs.capabilities.value = []
+    refs.aiAvailable.value = false
     await navigateTo('/login')
   }
 
-  return { user, site, sites, capabilities, loaded, load, login, loginTotp, logout, homePath, noSitesMessage, landing, alias }
+  return { ...refs, load, login, loginTotp, logout, homePath, defaultWorkspaceMode }
 }

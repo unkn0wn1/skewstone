@@ -1,5 +1,6 @@
 <script setup lang="ts">
-await navigateTo('/pages')
+const { homePath } = useSession()
+await navigateTo(homePath(), { replace: true })
 </script>
 
 <template>

@@ -1,5 +1,6 @@
 import { findSiteName } from '../repos/sites'
 import { findUser } from '../repos/users'
+import { resolveAi } from './ai-loop'
 import { guiPrincipal } from './agent/principal'
 import type { ActingAs, ServiceCtx } from './context'
 import { aliasSlug, landingSlug } from './multisite/landing'
@@ -14,6 +15,7 @@ export function authMe(ctx: ServiceCtx, actor: ActingAs, host: string | null | u
   const ms = useMultisite()
   const site = findSiteName(ctx.db, ctx.siteId)
   const { isOperator } = actor
+  const aiAvailable = site ? resolveAi(ctx).available : false
   return {
     user: { id: user.id, name: user.name, email: user.email, ...(accessOf(ctx, user.id) ?? { role: 'none' as const, isOperator: false }) },
     // The live link: install.db's primary address on a multisite install (a confirmed custom domain, else the built-in one).
@@ -25,5 +27,6 @@ export function authMe(ctx: ServiceCtx, actor: ActingAs, host: string | null | u
     // The site a short address (/pages, /api/v1, /agent/mcp) opens for this session.
     alias: ms ? aliasSlug(ms.install, actor.id, isOperator, host, ms.rootDomain, lastSiteId) : undefined,
     capabilities: capabilities(guiPrincipal(actor)),
+    aiAvailable,
   }
 }

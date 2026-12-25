@@ -39,5 +39,24 @@ describe('authMe', () => {
     const body = identitySession({ id: 'id_1', name: 'Pat', email: 'pat@example.org' }, 'charity.example')
     expect(body.user).toEqual({ id: 'id_1', name: 'Pat', email: 'pat@example.org', role: 'none', isOperator: false })
     expect(body.capabilities).toEqual([])
+    expect(body.aiAvailable).toBe(false)
+  })
+
+  it('exposes aiAvailable safely for publisher and admin roles without leaking secrets', () => {
+    const s = setup()
+    const prevMock = process.env.SITEBUILDER_AI_PROVIDER
+    try {
+      delete process.env.SITEBUILDER_AI_PROVIDER
+      expect(authMe(s.ctx, s.publisher, 'charity.example').aiAvailable).toBe(false)
+      expect(authMe(s.ctx, s.admin, 'charity.example').aiAvailable).toBe(false)
+
+      process.env.SITEBUILDER_AI_PROVIDER = 'mock'
+      s.ctx.db.update(sites).set({ settings: { ai: { enabled: true, provider: 'xai', model: 'grok-3' } } }).where(eq(sites.id, s.ctx.siteId)).run()
+      expect(authMe(s.ctx, s.publisher, 'charity.example').aiAvailable).toBe(true)
+      expect(authMe(s.ctx, s.admin, 'charity.example').aiAvailable).toBe(true)
+    } finally {
+      if (prevMock === undefined) delete process.env.SITEBUILDER_AI_PROVIDER
+      else process.env.SITEBUILDER_AI_PROVIDER = prevMock
+    }
   })
 })
