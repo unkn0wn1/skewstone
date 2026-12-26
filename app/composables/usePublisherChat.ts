@@ -1,7 +1,31 @@
-import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
 import { apiBase } from '../utils/site-scope'
-import type { AssistantNeedsYou, AssistantState, AssistantStatus } from './useAssistant'
+
+export type PublisherAssistantState =
+  | 'ready'
+  | 'thinking'
+  | 'working'
+  | 'checking'
+  | 'needs_you'
+  | 'done'
+  | 'stopped'
+  | 'limit'
+  | 'monthly'
+  | 'unavailable'
+  | 'off'
+
+export interface PublisherAssistantStatus {
+  enabled: boolean
+  available: boolean
+  reason: string
+  message: string | null
+}
+
+export interface PublisherNeedsYou {
+  tool: string
+  result: Record<string, unknown>
+}
 
 export interface PublisherChatLine {
   id: string
@@ -34,15 +58,16 @@ interface SseTurnState {
 
 interface ChatState {
   opts: PublisherChatOptions
-  status: Ref<AssistantStatus | null>
-  state: Ref<AssistantState>
+  status: Ref<PublisherAssistantStatus | null>
+  state: Ref<PublisherAssistantState>
   sessionId: Ref<string | null>
   lines: Ref<PublisherChatLine[]>
-  needsYou: Ref<AssistantNeedsYou | null>
+  needsYou: Ref<PublisherNeedsYou | null>
   draft: Ref<string>
   error: Ref<string>
   lineSeq: number
   streamGen: number
+  sessionPromise: Promise<string | null> | null
   activeController: AbortController | null
   activeReader: ReadableStreamDefaultReader<Uint8Array> | null
 }
@@ -74,12 +99,12 @@ function parseSseChunk(chunk: string): { event: string; data: Record<string, unk
   }
 }
 
-function mapFinishReason(reason: string): AssistantState {
+function mapFinishReason(reason: string): PublisherAssistantState {
   if (reason === 'limit' || reason === 'monthly' || reason === 'stopped' || reason === 'unavailable') return reason
   return 'done'
 }
 
-function isStreaming(state: AssistantState): boolean {
+function isStreaming(state: PublisherAssistantState): boolean {
   return state === 'thinking' || state === 'working' || state === 'checking'
 }
 
@@ -89,6 +114,7 @@ function pushLine(chat: ChatState, kind: PublisherChatLine['kind'], text: string
 
 function abortActiveStream(chat: ChatState) {
   chat.streamGen += 1
+  chat.sessionPromise = null
   chat.activeController?.abort()
   chat.activeController = null
   const reader = chat.activeReader
@@ -98,7 +124,7 @@ function abortActiveStream(chat: ChatState) {
 
 async function fetchStatus(chat: ChatState) {
   try {
-    chat.status.value = await api<AssistantStatus>('/ai/status')
+    chat.status.value = await api<PublisherAssistantStatus>('/ai/status')
     if (!chat.status.value.available) {
       chat.state.value = chat.status.value.reason === 'off' ? 'off' : chat.status.value.reason === 'monthly' ? 'monthly' : 'unavailable'
     } else if (chat.state.value === 'off' || chat.state.value === 'unavailable' || chat.state.value === 'monthly') {
@@ -128,14 +154,23 @@ async function loadSessionHistory(chat: ChatState, id: string, gen: number) {
 
 async function ensureSession(chat: ChatState, targetPageId: string, gen: number): Promise<string | null> {
   if (chat.sessionId.value) return chat.sessionId.value
-  const data = await api<{ session: { id: string } }>('/ai/sessions', {
-    method: 'POST',
-    body: { taskType: 'page_edit', targetId: targetPageId },
-  })
-  if (gen !== chat.streamGen) return null
-  chat.sessionId.value = data.session.id
-  await loadSessionHistory(chat, data.session.id, gen)
-  return chat.sessionId.value
+  if (chat.sessionPromise) return chat.sessionPromise
+  const pending = (async () => {
+    const data = await api<{ session: { id: string } }>('/ai/sessions', {
+      method: 'POST',
+      body: { taskType: 'page_edit', targetId: targetPageId },
+    })
+    if (gen !== chat.streamGen) return null
+    chat.sessionId.value = data.session.id
+    await loadSessionHistory(chat, data.session.id, gen)
+    return gen === chat.streamGen ? chat.sessionId.value : null
+  })()
+  chat.sessionPromise = pending
+  try {
+    return await pending
+  } finally {
+    if (chat.sessionPromise === pending) chat.sessionPromise = null
+  }
 }
 
 async function resetChatForPage(chat: ChatState, nextPageId: string | null) {
@@ -265,18 +300,25 @@ async function sendPrompt(chat: ChatState, text: string) {
   chat.needsYou.value = null
   chat.draft.value = ''
   const gen = chat.streamGen
-  pushLine(chat, 'user', trimmed)
   chat.state.value = 'thinking'
   let id: string | null = null
   try {
     id = await ensureSession(chat, targetId, gen)
   } catch (err) {
     if (gen !== chat.streamGen) return
+    chat.draft.value = trimmed
     chat.state.value = 'unavailable'
     chat.error.value = err instanceof ApiError ? err.message : "The assistant isn't available right now."
     return
   }
-  if (!id || gen !== chat.streamGen) return
+  if (!id || gen !== chat.streamGen) {
+    if (gen === chat.streamGen) {
+      chat.draft.value = trimmed
+      chat.state.value = 'ready'
+    }
+    return
+  }
+  pushLine(chat, 'user', trimmed)
   try {
     await readEventStream(chat, id, trimmed, gen)
   } catch (err) {
@@ -307,15 +349,16 @@ async function stopTurn(chat: ChatState) {
 export function usePublisherChat(opts: PublisherChatOptions) {
   const chat: ChatState = {
     opts,
-    status: ref<AssistantStatus | null>(null),
-    state: ref<AssistantState>('ready'),
+    status: ref<PublisherAssistantStatus | null>(null),
+    state: ref<PublisherAssistantState>('ready'),
     sessionId: ref<string | null>(null),
     lines: ref<PublisherChatLine[]>([]),
-    needsYou: ref<AssistantNeedsYou | null>(null),
+    needsYou: ref<PublisherNeedsYou | null>(null),
     draft: ref(''),
     error: ref(''),
     lineSeq: 0,
     streamGen: 0,
+    sessionPromise: null,
     activeController: null,
     activeReader: null,
   }
@@ -327,7 +370,7 @@ export function usePublisherChat(opts: PublisherChatOptions) {
     void resetChatForPage(chat, nextId)
   })
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     abortActiveStream(chat)
   })
 

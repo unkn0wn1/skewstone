@@ -37,6 +37,25 @@ const liveUrl = computed(() => {
   return `https://${props.primaryDomain}${pagePath}`
 })
 
+const liveFrame = ref<HTMLIFrameElement | null>(null)
+
+function onLiveFrameLoad() {
+  try {
+    const doc = liveFrame.value?.contentDocument
+    if (!doc?.body) return
+    doc.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element | null)?.closest('a[href]')) e.preventDefault()
+      },
+      true,
+    )
+    doc.addEventListener('submit', (e) => e.preventDefault(), true)
+  } catch {
+    /* cross-origin or detached frame */
+  }
+}
+
 const liveFrameWidthClass = computed(() => {
   if (props.viewport === 'mobile') return 'max-w-[390px] rounded-xl border border-builder-line shadow-xl'
   if (props.viewport === 'tablet') return 'max-w-[768px] rounded-xl border border-builder-line shadow-xl'
@@ -127,11 +146,13 @@ const liveFrameWidthClass = computed(() => {
         :class="liveFrameWidthClass"
       >
         <iframe
+          ref="liveFrame"
           :srcdoc="liveHtml"
           sandbox="allow-same-origin"
           title="Live published page preview"
           class="block h-full w-full border-0 bg-white"
           data-testid="live-preview-iframe"
+          @load="onLiveFrameLoad"
         />
       </div>
     </div>

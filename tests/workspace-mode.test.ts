@@ -6,6 +6,7 @@ import {
   workspaceHomePath,
   writeWorkspaceMode,
 } from '../app/utils/workspace-mode'
+import { plainPathTarget } from '../app/utils/site-switcher'
 
 describe('workspace mode smart default and helpers', () => {
   afterEach(() => {
@@ -33,6 +34,14 @@ describe('workspace mode smart default and helpers', () => {
     expect(workspaceHomePath('publisher', null)).toBe('/publisher')
     expect(workspaceHomePath('publisher', 'harbour')).toBe('/s/harbour/publisher')
     expect(workspaceHomePath('classic', 'harbour')).toBe('/s/harbour/pages')
+
+    const sites = [
+      { slug: 'riverside', legacy: true },
+      { slug: 'harbour', legacy: false },
+    ]
+    expect(plainPathTarget('/', false, sites, 'harbour', 'riverside', 'publisher')).toBe('/s/harbour/publisher')
+    expect(plainPathTarget('/', false, sites, 'harbour', 'riverside', 'classic')).toBe('/s/harbour/pages')
+    expect(plainPathTarget('/', false, sites, 'harbour', 'riverside')).toBe('/s/harbour/pages')
   })
 
   it('reads and writes localStorage safely and ignores storage errors or invalid values', () => {

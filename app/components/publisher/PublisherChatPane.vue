@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { AssistantNeedsYou, AssistantState } from '../../composables/useAssistant'
-import type { PublisherChatLine } from '../../composables/usePublisherChat'
+import type { PublisherAssistantState, PublisherChatLine, PublisherNeedsYou } from '../../composables/usePublisherChat'
 import type { PublisherPageDetail } from '../../composables/usePublisherWorkspace'
 
 const STARTER_PROMPTS = [
@@ -14,10 +13,10 @@ const props = defineProps<{
   activePage: PublisherPageDetail | null
   aiAvailable: boolean
   aiMessage: string | null
-  state: AssistantState
+  state: PublisherAssistantState
   streaming: boolean
   lines: PublisherChatLine[]
-  needsYou: AssistantNeedsYou | null
+  needsYou: PublisherNeedsYou | null
   draft: string
   error: string
   canManageSettings: boolean

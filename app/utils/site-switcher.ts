@@ -26,11 +26,18 @@ export function stayOnSiteTarget(fromSite: string | null, toHasSite: boolean, fu
 }
 
 /** Where a plain builder path should go, or null to stay. `fullPath` includes its query. */
-export function plainPathTarget(fullPath: string, hasSiteParam: boolean, sites: { slug: string; legacy: boolean }[], alias: string | null, landing: string | null): string | null {
+export function plainPathTarget(
+  fullPath: string,
+  hasSiteParam: boolean,
+  sites: { slug: string; legacy: boolean }[],
+  alias: string | null,
+  landing: string | null,
+  mode: WorkspaceMode = 'classic',
+): string | null {
   if (hasSiteParam || sites.length < 2) return null
   if (isGlobalPath(fullPath)) return null
   const start = sites.find((s) => s.slug === (alias ?? landing))
   if (!start || start.legacy) return null
-  const base = `/s/${start.slug}`
-  return `${base}${fullPath === '/' ? '/pages' : fullPath}`
+  if (fullPath === '/') return workspaceHomePath(mode, start.slug)
+  return `/s/${start.slug}${fullPath}`
 }

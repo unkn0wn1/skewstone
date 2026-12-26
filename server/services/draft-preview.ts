@@ -99,7 +99,6 @@ export async function renderLivePreview(ctx: ServiceCtx, pageId: string): Promis
   const site = loadSiteRenderContext(ctx, manifest)
   attachPageCatalog(ctx, manifest, site, doc.blocks)
   site.preview = true
-  site.componentCss = readComponentCss(ctx)
   site.tracking = { ga4: null, gtm: null, plausible: null, cookiebot: null }
   const rendered = await renderPreviewPage({ doc, pageId: page.id, versionId: page.publishedVersionId, path, site })
   return {

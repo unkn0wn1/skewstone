@@ -7,7 +7,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (to.path === '/invite') return
   // The glass design preview is a public page (no builder data on it).
   if (to.path === '/showcase') return
-  const { user, sites, loaded, load, homePath, noSitesMessage, alias, landing } = useSession()
+  const { user, sites, loaded, load, homePath, defaultWorkspaceMode, noSitesMessage, alias, landing } = useSession()
   if (!loaded.value) {
     try {
       await load()
@@ -30,6 +30,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
   if (to.path === '/no-sites') return navigateTo(homePath())
   // A plain path is the short address. When that site is not the first one, open it at /s/<slug> so the page matches.
-  const target = plainPathTarget(to.fullPath, typeof to.params.site === 'string', sites.value, alias.value, landing.value)
+  const target = plainPathTarget(to.fullPath, typeof to.params.site === 'string', sites.value, alias.value, landing.value, defaultWorkspaceMode())
   if (target) return navigateTo(target, { replace: true })
 })
