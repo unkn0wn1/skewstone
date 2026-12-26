@@ -45,6 +45,7 @@ function newState() {
     sessionPounds: ref('2'),
     requestPounds: ref('0.50'),
     monthUsedPounds: ref<number | null>(null),
+    aiAvailable: ref(false),
     xaiOauthEnabled: ref(false),
     xaiOauthConnected: ref(false),
     xaiOauthAccount: ref<string | null>(null),
@@ -87,6 +88,17 @@ async function loadModels(state: State) {
   }
 }
 
+async function refreshAiStatus(state: State) {
+  try {
+    const status = await api<{ available?: boolean; caps?: { monthUsedPence: number } }>('/ai/status')
+    state.monthUsedPounds.value = status.caps ? penceToPounds(status.caps.monthUsedPence) : null
+    state.aiAvailable.value = status.available === true
+  } catch {
+    state.monthUsedPounds.value = null
+    state.aiAvailable.value = false
+  }
+}
+
 async function load(state: State) {
   state.loading.value = true
   state.error.value = ''
@@ -110,14 +122,8 @@ async function load(state: State) {
   } catch (err) {
     state.error.value = err instanceof ApiError ? err.message : 'Could not load settings.'
   }
-  try {
-    const status = await api<{ caps: { monthUsedPence: number } }>('/ai/status')
-    state.monthUsedPounds.value = penceToPounds(status.caps.monthUsedPence)
-  } catch {
-    state.monthUsedPounds.value = null
-  } finally {
-    state.loading.value = false
-  }
+  await refreshAiStatus(state)
+  state.loading.value = false
 }
 
 function onProviderChange(state: State, value: string) {
@@ -337,6 +343,7 @@ export function useAiSettings() {
     sessionPounds: state.sessionPounds,
     requestPounds: state.requestPounds,
     monthUsedPounds: state.monthUsedPounds,
+    aiAvailable: state.aiAvailable,
     xaiOauthEnabled: state.xaiOauthEnabled,
     xaiOauthConnected: state.xaiOauthConnected,
     xaiOauthAccount: state.xaiOauthAccount,
@@ -347,6 +354,7 @@ export function useAiSettings() {
     xaiVerificationUriComplete: state.xaiVerificationUriComplete,
     xaiPollError: state.xaiPollError,
     load: () => load(state),
+    refreshStatus: () => refreshAiStatus(state),
     save: () => save(state),
     testConnection: () => testConnection(state),
     onProviderChange: (value: string) => onProviderChange(state, value),

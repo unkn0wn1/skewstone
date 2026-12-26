@@ -28,5 +28,6 @@ export function identitySession(who: SessionIdentity, host: string | null | unde
     landing: ms ? landingSlug(ms.install, who.id, false, host, ms.rootDomain) : null,
     alias: ms ? aliasSlug(ms.install, who.id, false, host, ms.rootDomain, lastSiteId) : null,
     capabilities,
+    aiAvailable: false,
   }
 }

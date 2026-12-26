@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a56db" />
+      <stop offset="100%" stop-color="#0f2f7a" />
+    </linearGradient>
+    <linearGradient id="stone" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dbeafe" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#93c5fd" />
+      <stop offset="100%" stop-color="#60a5fa" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="6" />
+  <polygon points="154,132 374,132 332,248 112,248" fill="url(#stone)" />
+  <polygon points="180,264 400,264 358,380 138,380" fill="url(#accent)" />
+  <polygon points="154,132 374,132 358,176 138,176" fill="#ffffff" fill-opacity="0.35" />
+</svg>

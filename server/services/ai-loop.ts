@@ -77,6 +77,16 @@ export interface ResolvedAi {
   monthCapMicros: number
 }
 
+export function isAiConfigured(ctx: ServiceCtx): boolean {
+  const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
+  const settings = readSettings(site?.settings).ai
+  if (!settings.enabled) return false
+  if (process.env.SITEBUILDER_AI_PROVIDER === 'mock') return true
+  if (!settings.model.trim()) return false
+  if (settings.provider === 'custom' && !defaultBaseUrl(settings.provider, settings.baseUrl)) return false
+  return hasAiCredentials(ctx, settings.provider)
+}
+
 export function resolveAi(ctx: ServiceCtx): ResolvedAi {
   const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
   const settings = readSettings(site?.settings).ai

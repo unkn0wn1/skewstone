@@ -35,6 +35,16 @@ export default defineNuxtConfig({
         lang: 'en',
       },
       title: 'Skewstone',
+      meta: [
+        { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#030712', media: '(prefers-color-scheme: dark)' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'Skewstone' },
+      ],
+      link: [
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
       script: [{ innerHTML: THEME_BOOTSTRAP_SCRIPT, tagPosition: 'head' }],
       // Vite's client moves page CSS (including the showcase Liquid Glass sheet) ahead of the
       // `css` array. Register the cascade first so utilities still beat Flowbite's reset.
@@ -55,6 +65,8 @@ export default defineNuxtConfig({
     '/**': { headers: { 'cache-control': 'private, no-store' } },
     '/_nuxt/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
     '/login': { ssr: false },
+    '/publisher': { ssr: false },
+    '/publisher/**': { ssr: false },
     '/pages/**': { ssr: false },
     '/site-parts/**': { ssr: false },
     '/media/**': { ssr: false },

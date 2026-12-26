@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { ACTION_NAMES, can } from '../shared/roles'
 import { sites, users } from '../server/db/schema'
+import { isAiConfigured, recordProviderFailure, resetAiCircuitBreaker } from '../server/services/ai-loop'
 import { authMe } from '../server/services/auth-me'
 import { identitySession } from '../server/services/multisite/identity-session'
 import { writeAccess } from '../server/services/people-access'
@@ -39,5 +40,39 @@ describe('authMe', () => {
     const body = identitySession({ id: 'id_1', name: 'Pat', email: 'pat@example.org' }, 'charity.example')
     expect(body.user).toEqual({ id: 'id_1', name: 'Pat', email: 'pat@example.org', role: 'none', isOperator: false })
     expect(body.capabilities).toEqual([])
+    expect(body.aiAvailable).toBe(false)
+  })
+
+  it('exposes aiAvailable safely for publisher and admin roles without leaking secrets', () => {
+    const s = setup()
+    const prevMock = process.env.SITEBUILDER_AI_PROVIDER
+    try {
+      delete process.env.SITEBUILDER_AI_PROVIDER
+      expect(authMe(s.ctx, s.publisher, 'charity.example').aiAvailable).toBe(false)
+      expect(authMe(s.ctx, s.admin, 'charity.example').aiAvailable).toBe(false)
+
+      process.env.SITEBUILDER_AI_PROVIDER = 'mock'
+      s.ctx.db.update(sites).set({ settings: { ai: { enabled: true, provider: 'xai', model: 'grok-3' } } }).where(eq(sites.id, s.ctx.siteId)).run()
+      expect(authMe(s.ctx, s.publisher, 'charity.example').aiAvailable).toBe(true)
+      expect(authMe(s.ctx, s.admin, 'charity.example').aiAvailable).toBe(true)
+
+      // A transient circuit-breaker pause must not flip /auth/me workspace default back to false.
+      const nowMs = s.clock.now().getTime()
+      recordProviderFailure(nowMs, s.ctx.siteId)
+      recordProviderFailure(nowMs, s.ctx.siteId)
+      recordProviderFailure(nowMs, s.ctx.siteId)
+      expect(isAiConfigured(s.ctx)).toBe(true)
+      expect(authMe(s.ctx, s.publisher, 'charity.example').aiAvailable).toBe(true)
+
+      // Without mock mode, missing model or missing credentials returns false.
+      delete process.env.SITEBUILDER_AI_PROVIDER
+      s.ctx.db.update(sites).set({ settings: { ai: { enabled: true, provider: 'custom', model: '', baseUrl: null } } }).where(eq(sites.id, s.ctx.siteId)).run()
+      expect(isAiConfigured(s.ctx)).toBe(false)
+      expect(authMe(s.ctx, s.admin, 'charity.example').aiAvailable).toBe(false)
+    } finally {
+      resetAiCircuitBreaker(s.ctx.siteId)
+      if (prevMock === undefined) delete process.env.SITEBUILDER_AI_PROVIDER
+      else process.env.SITEBUILDER_AI_PROVIDER = prevMock
+    }
   })
 })

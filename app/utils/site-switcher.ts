@@ -1,14 +1,14 @@
 // The site switcher stays hidden while the person can open fewer than two sites. With several sites, opening a site
 // uses /s/<slug> so the session remembers it. A plain path (/pages) is the short address: the last site, or the
 // landing site, and only stays put when that site is the first one.
+import { workspaceHomePath, type WorkspaceMode } from './workspace-mode'
 
 export function showSiteSwitcher(count: number): boolean {
   return count >= 2
 }
 
-export function siteHomePath(count: number, site: { slug: string }): string {
-  if (count < 2) return '/pages'
-  return `/s/${site.slug}/pages`
+export function siteHomePath(count: number, site: { slug: string }, mode: WorkspaceMode = 'classic'): string {
+  return workspaceHomePath(mode, count < 2 ? null : site.slug)
 }
 
 /** Global is install-wide and has no /s/<slug> route. */
@@ -26,11 +26,18 @@ export function stayOnSiteTarget(fromSite: string | null, toHasSite: boolean, fu
 }
 
 /** Where a plain builder path should go, or null to stay. `fullPath` includes its query. */
-export function plainPathTarget(fullPath: string, hasSiteParam: boolean, sites: { slug: string; legacy: boolean }[], alias: string | null, landing: string | null): string | null {
+export function plainPathTarget(
+  fullPath: string,
+  hasSiteParam: boolean,
+  sites: { slug: string; legacy: boolean }[],
+  alias: string | null,
+  landing: string | null,
+  mode: WorkspaceMode = 'classic',
+): string | null {
   if (hasSiteParam || sites.length < 2) return null
   if (isGlobalPath(fullPath)) return null
   const start = sites.find((s) => s.slug === (alias ?? landing))
   if (!start || start.legacy) return null
-  const base = `/s/${start.slug}`
-  return `${base}${fullPath === '/' ? '/pages' : fullPath}`
+  if (fullPath === '/') return workspaceHomePath(mode, start.slug)
+  return `/s/${start.slug}${fullPath}`
 }

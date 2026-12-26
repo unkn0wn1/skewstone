@@ -32,6 +32,7 @@ const {
   sessionPounds,
   requestPounds,
   monthUsedPounds,
+  aiAvailable,
   xaiOauthEnabled,
   xaiOauthConnected,
   xaiOauthAccount,
@@ -42,7 +43,8 @@ const {
   xaiVerificationUriComplete,
   xaiPollError,
   load,
-  save,
+  refreshStatus,
+  save: runSave,
   testConnection,
   onProviderChange,
   startXaiSignIn,
@@ -50,10 +52,27 @@ const {
   disconnectXai: runDisconnectXai,
 } = useAiSettings()
 
+const { load: refreshSession } = useSession()
+
+async function syncAvailability() {
+  await refreshStatus()
+  await refreshSession().catch(() => {})
+}
+
+async function save() {
+  await runSave()
+  if (!error.value) await syncAvailability()
+}
+
 async function disconnectXai() {
   if (!confirm('Disconnect xAI? The assistant will need an API key, or a new sign-in, before it can run.')) return
   await runDisconnectXai()
+  await syncAvailability()
 }
+
+watch(xaiOauthConnected, (connected, prev) => {
+  if (connected && !prev) void syncAvailability()
+})
 
 onMounted(load)
 </script>
@@ -76,6 +95,13 @@ onMounted(load)
     <p v-if="loading" class="text-gray-500 dark:text-gray-400">Loading settings…</p>
 
     <form v-else class="max-w-xl" @submit.prevent="save">
+      <div
+        v-if="!aiAvailable"
+        class="mb-5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200"
+        data-testid="publisher-mode-ai-hint"
+      >
+        Configure an AI provider key (OpenAI-compatible) or Sign in with xAI and switch the assistant on to unlock AI-first Publisher Mode by default.
+      </div>
       <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
       <FwbAlert v-else-if="saved" type="success" class="mb-4">{{ saved }}</FwbAlert>
       <FwbAlert v-if="testResult" type="success" class="mb-4">{{ testResult }}</FwbAlert>
