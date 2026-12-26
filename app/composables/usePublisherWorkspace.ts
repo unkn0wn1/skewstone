@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, type Ref } from 'vue'
 import type { FieldIssue } from '#shared/issues'
 import type { PageDoc } from '#shared/page'
 import { noticeFromPublishReply, publishWatchTimeoutMs } from '#shared/publish-status'
@@ -36,15 +36,14 @@ export interface PublisherUndoTurn {
   opIds: string[]
 }
 
-interface PageVersionEntry {
-  id: string
-  number: number
-  isDraft: boolean
+export interface PublisherWorkspaceOptions {
+  canEdit?: () => boolean
 }
 
 interface GetPagePayload {
   doc: PageDoc
   revision: number
+  template?: { key?: string }
   page: Omit<PublisherPageDetail, 'hasUnpublishedChanges'>
 }
 
@@ -63,7 +62,6 @@ interface WorkspaceState {
   liveLoading: Ref<boolean>
   liveError: Ref<string>
   turnUndoStack: Ref<PublisherUndoTurn[]>
-  hasRestorableVersion: Ref<boolean>
   undoing: Ref<boolean>
   undoError: Ref<string>
   publishing: Ref<boolean>
@@ -82,10 +80,38 @@ function toPageDetail(page: Omit<PublisherPageDetail, 'hasUnpublishedChanges'>):
   }
 }
 
+function toPageSummary(detail: PublisherPageDetail, templateKey = 'standard'): PublisherPageSummary {
+  return {
+    id: detail.id,
+    title: detail.title,
+    path: detail.path,
+    template: templateKey,
+    state: detail.workflowState,
+    hasUnpublishedChanges: detail.hasUnpublishedChanges,
+    updatedAt: '',
+  }
+}
+
 function chooseInitialPageId(items: PublisherPageSummary[], preferredId?: string | null): string | null {
-  if (preferredId && items.some((item) => item.id === preferredId)) return preferredId
+  if (preferredId && preferredId.trim()) return preferredId.trim()
   const home = items.find((item) => item.path === '/')
   return home?.id ?? items[0]?.id ?? null
+}
+
+function ensurePageInSelector(ws: WorkspaceState, detail: PublisherPageDetail, templateKey?: string) {
+  const index = ws.pages.value.findIndex((p) => p.id === detail.id)
+  if (index === -1) {
+    ws.pages.value = [...ws.pages.value, toPageSummary(detail, templateKey)]
+    return
+  }
+  const existing = ws.pages.value[index]!
+  ws.pages.value[index] = {
+    ...existing,
+    title: detail.title,
+    path: detail.path,
+    state: detail.workflowState,
+    hasUnpublishedChanges: detail.hasUnpublishedChanges,
+  }
 }
 
 async function fetchLivePreview(ws: WorkspaceState, pageId: string) {
@@ -107,30 +133,26 @@ async function fetchLivePreview(ws: WorkspaceState, pageId: string) {
   }
 }
 
-async function checkRestorableVersion(ws: WorkspaceState, pageId: string, draftVersionId: string | null) {
-  try {
-    const data = await api<{ items: PageVersionEntry[] }>(`/pages/${pageId}/versions`)
-    if (ws.disposed.value || ws.activePageId.value !== pageId) return
-    ws.hasRestorableVersion.value = data.items.some((v) => v.id !== draftVersionId && !v.isDraft)
-  } catch {
-    if (!ws.disposed.value) ws.hasRestorableVersion.value = false
-  }
-}
-
-async function fetchActivePage(ws: WorkspaceState, pageId: string) {
+async function fetchActivePage(ws: WorkspaceState, pageId: string): Promise<'ok' | 'not_found' | 'error'> {
   ws.pageLoading.value = true
   ws.workspaceError.value = ''
   try {
     const data = await api<GetPagePayload>(`/pages/${pageId}`)
-    if (ws.disposed.value || ws.activePageId.value !== pageId) return
+    if (ws.disposed.value || ws.activePageId.value !== pageId) return 'ok'
     const detail = toPageDetail(data.page)
     ws.activePage.value = detail
     ws.activeDoc.value = data.doc
-    void checkRestorableVersion(ws, pageId, detail.draftVersionId)
+    ensurePageInSelector(ws, detail, data.template?.key)
     if (ws.previewMode.value === 'live') void fetchLivePreview(ws, pageId)
+    return 'ok'
   } catch (err) {
-    if (ws.disposed.value) return
+    if (ws.disposed.value) return 'error'
+    if (err instanceof ApiError && err.status === 404) {
+      ws.workspaceError.value = err.message
+      return 'not_found'
+    }
     ws.workspaceError.value = err instanceof ApiError ? err.message : 'Could not load that page.'
+    return 'error'
   } finally {
     if (!ws.disposed.value) ws.pageLoading.value = false
   }
@@ -138,12 +160,20 @@ async function fetchActivePage(ws: WorkspaceState, pageId: string) {
 
 async function fetchPagesList(ws: WorkspaceState): Promise<PublisherPageSummary[]> {
   const data = await api<{ items: PublisherPageSummary[] }>('/pages?pageSize=100')
-  if (!ws.disposed.value) ws.pages.value = data.items
+  if (!ws.disposed.value) {
+    const active = ws.activePage.value
+    const items = data.items
+    if (active && !items.some((item) => item.id === active.id)) {
+      ws.pages.value = [...items, toPageSummary(active)]
+    } else {
+      ws.pages.value = items
+    }
+  }
   return data.items
 }
 
-async function selectWorkspacePage(ws: WorkspaceState, pageId: string) {
-  if (!pageId) return
+async function selectWorkspacePage(ws: WorkspaceState, pageId: string): Promise<'ok' | 'not_found' | 'error'> {
+  if (!pageId) return 'error'
   ws.turnUndoStack.value = []
   ws.undoError.value = ''
   ws.publishNotice.value = ''
@@ -154,7 +184,7 @@ async function selectWorkspacePage(ws: WorkspaceState, pageId: string) {
   ws.livePublished.value = false
   ws.liveError.value = ''
   ws.activePageId.value = pageId
-  await fetchActivePage(ws, pageId)
+  return await fetchActivePage(ws, pageId)
 }
 
 async function loadWorkspacePages(ws: WorkspaceState, preferredId?: string | null) {
@@ -163,11 +193,23 @@ async function loadWorkspacePages(ws: WorkspaceState, preferredId?: string | nul
   try {
     const items = await fetchPagesList(ws)
     const chosen = chooseInitialPageId(items, preferredId)
-    if (chosen) await selectWorkspacePage(ws, chosen)
-    else {
+    if (!chosen) {
       ws.activePageId.value = null
       ws.activePage.value = null
       ws.activeDoc.value = null
+      return
+    }
+    const status = await selectWorkspacePage(ws, chosen)
+    if (status === 'not_found' && preferredId && !items.some((item) => item.id === chosen)) {
+      const fallback = chooseInitialPageId(items, null)
+      if (fallback) {
+        ws.workspaceError.value = ''
+        await selectWorkspacePage(ws, fallback)
+      } else {
+        ws.activePageId.value = null
+        ws.activePage.value = null
+        ws.activeDoc.value = null
+      }
     }
   } catch (err) {
     ws.workspaceError.value = err instanceof ApiError ? err.message : 'Could not load pages.'
@@ -176,42 +218,36 @@ async function loadWorkspacePages(ws: WorkspaceState, preferredId?: string | nul
   }
 }
 
-async function restorePreviousVersion(ws: WorkspaceState, pageId: string) {
-  const data = await api<{ items: PageVersionEntry[] }>(`/pages/${pageId}/versions`)
-  const draftId = ws.activePage.value?.draftVersionId ?? null
-  const previous = data.items.find((v) => v.id !== draftId && !v.isDraft)
-  if (!previous) {
-    ws.hasRestorableVersion.value = false
-    ws.undoError.value = 'Nothing earlier to undo on this page.'
-    return
-  }
-  await api(`/pages/${pageId}/versions/${previous.id}/restore`, { method: 'POST', body: {} })
-  await fetchActivePage(ws, pageId)
-  await fetchPagesList(ws)
-}
-
 async function runUndo(ws: WorkspaceState) {
   const pageId = ws.activePageId.value
-  if (!pageId || ws.undoing.value) return
+  const stack = ws.turnUndoStack.value
+  if (!pageId || ws.undoing.value || stack.length === 0) return
   ws.undoing.value = true
   ws.undoError.value = ''
+  let anyUndone = false
   try {
-    const turn = ws.turnUndoStack.value.pop()
-    if (turn && turn.opIds.length > 0) {
-      for (const opId of [...turn.opIds].reverse()) {
-        await api('/gui/pages/undo', {
-          method: 'POST',
-          body: { page_id: pageId, op_id: opId, reason: 'Undone in Publisher Mode' },
-        })
-      }
-      await fetchActivePage(ws, pageId)
-      await fetchPagesList(ws)
-    } else {
-      await restorePreviousVersion(ws, pageId)
+    const topIndex = stack.length - 1
+    const turn = stack[topIndex]
+    if (!turn || turn.opIds.length === 0) {
+      stack.pop()
+      return
     }
+    for (let i = turn.opIds.length - 1; i >= 0; i--) {
+      const opId = turn.opIds[i]!
+      await api('/gui/pages/undo', {
+        method: 'POST',
+        body: { page_id: pageId, op_id: opId, reason: 'Undone in Publisher Mode' },
+      })
+      anyUndone = true
+      stack[topIndex] = { ...turn, opIds: turn.opIds.slice(0, i) }
+    }
+    stack.pop()
+    await fetchActivePage(ws, pageId)
+    await fetchPagesList(ws)
   } catch (err) {
     ws.undoError.value = err instanceof ApiError ? err.message : 'Could not undo the last change.'
     await fetchActivePage(ws, pageId)
+    if (anyUndone) await fetchPagesList(ws)
   } finally {
     if (!ws.disposed.value) ws.undoing.value = false
   }
@@ -302,7 +338,6 @@ function createWorkspaceState(publishNotice: Ref<string>): WorkspaceState {
     liveLoading: ref(false),
     liveError: ref(''),
     turnUndoStack: ref<PublisherUndoTurn[]>([]),
-    hasRestorableVersion: ref(false),
     undoing: ref(false),
     undoError: ref(''),
     publishing: ref(false),
@@ -315,22 +350,26 @@ function createWorkspaceState(publishNotice: Ref<string>): WorkspaceState {
   }
 }
 
-export function usePublisherWorkspace() {
+export function usePublisherWorkspace(opts: PublisherWorkspaceOptions = {}) {
   const { notice: publishNotice, afterPublish } = usePublishWatch()
   const ws = createWorkspaceState(publishNotice)
   const viewport = ref<Device>('desktop')
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     ws.disposed.value = true
   })
 
-  const canUndo = computed(() => !ws.undoing.value && (ws.turnUndoStack.value.length > 0 || ws.hasRestorableVersion.value))
+  const canUndo = computed(() => (opts.canEdit ? opts.canEdit() : true) && !ws.undoing.value && ws.turnUndoStack.value.length > 0)
   const canPublishPage = computed(() => {
     const page = ws.activePage.value
     if (!page || ws.publishing.value || !canPublish(page.workflowState)) return false
     return page.workflowState !== 'published' || page.hasUnpublishedChanges
   })
   const showPublishModal = computed(() => ws.canPublishAnyway.value && ws.publishIssues.value.length > 0)
+
+  const recordAiTurn = (label: string, opIds: string[]) => {
+    if (opIds.length > 0) ws.turnUndoStack.value.push({ label, opIds: [...opIds] })
+  }
 
   return {
     ...ws,
@@ -339,16 +378,15 @@ export function usePublisherWorkspace() {
     canPublishPage,
     showPublishModal,
     loadPages: (preferredId?: string | null) => loadWorkspacePages(ws, preferredId),
-    selectPage: (pageId: string) => selectWorkspacePage(ws, pageId),
-    reloadActivePage: () => (ws.activePageId.value ? fetchActivePage(ws, ws.activePageId.value) : Promise.resolve()),
+    selectPage: (pageId: string) => selectWorkspacePage(ws, pageId).then(() => undefined),
+    reloadActivePage: () => (ws.activePageId.value ? fetchActivePage(ws, ws.activePageId.value).then(() => undefined) : Promise.resolve()),
     refreshPagesList: () => fetchPagesList(ws).then(() => undefined, () => undefined),
     setPreviewMode: (mode: PreviewMode) => {
       ws.previewMode.value = mode
       if (mode === 'live' && ws.activePageId.value) void fetchLivePreview(ws, ws.activePageId.value)
     },
-    recordTurnUndo: (label: string, opIds: string[]) => {
-      if (opIds.length > 0) ws.turnUndoStack.value.push({ label, opIds })
-    },
+    recordAiTurn,
+    recordTurnUndo: recordAiTurn,
     undoLastChange: () => runUndo(ws),
     publishPage: (anyway = false) => runPublish(ws, afterPublish, anyway),
     closePublishModal: () => {

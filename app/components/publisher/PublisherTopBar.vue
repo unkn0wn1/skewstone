@@ -18,6 +18,7 @@ const props = defineProps<{
   undoing: boolean
   canPublish: boolean
   publishing: boolean
+  streaming: boolean
   user: SessionUser | null
 }>()
 
@@ -125,7 +126,8 @@ function onPageChange(event: Event) {
         v-if="canEdit"
         type="button"
         class="inline-flex items-center gap-1.5 rounded-lg border border-builder-line bg-builder-paper px-2.5 py-1.5 text-xs font-medium text-builder-ink transition hover:bg-builder-wash disabled:cursor-not-allowed disabled:opacity-45"
-        :disabled="!canUndo || undoing"
+        :disabled="!canUndo || undoing || streaming"
+        :title="streaming ? 'Wait for the assistant to finish' : undefined"
         data-testid="publisher-undo"
         @click="emit('undo')"
       >
@@ -137,7 +139,8 @@ function onPageChange(event: Event) {
         v-if="canEdit"
         type="button"
         class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45"
-        :disabled="!canPublish || publishing"
+        :disabled="!canPublish || publishing || streaming"
+        :title="streaming ? 'Wait for the assistant to finish' : undefined"
         data-testid="publisher-publish"
         @click="emit('publish')"
       >

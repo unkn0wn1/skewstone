@@ -1,40 +1,18 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { api, ApiError } from '../utils/api'
+import {
+  extractOpIds,
+  formatToolLabel,
+  isStreamingState,
+  mapFinishReason,
+  PAGE_MUTATING_TOOLS,
+  parseSseChunk,
+  type PublisherAssistantState,
+  type PublisherAssistantStatus,
+  type PublisherChatLine,
+  type PublisherNeedsYou,
+} from '../utils/publisher-chat'
 import { apiBase } from '../utils/site-scope'
-
-export type PublisherAssistantState =
-  | 'ready'
-  | 'thinking'
-  | 'working'
-  | 'checking'
-  | 'needs_you'
-  | 'done'
-  | 'stopped'
-  | 'limit'
-  | 'monthly'
-  | 'unavailable'
-  | 'off'
-
-export interface PublisherAssistantStatus {
-  enabled: boolean
-  available: boolean
-  reason: string
-  message: string | null
-}
-
-export interface PublisherNeedsYou {
-  tool: string
-  result: Record<string, unknown>
-}
-
-export interface PublisherChatLine {
-  id: string
-  kind: 'user' | 'assistant' | 'tool' | 'system'
-  text: string
-  tool?: string
-  done?: boolean
-  ok?: boolean
-}
 
 export interface PublisherChatOptions {
   pageId: Ref<string | null>
@@ -50,10 +28,11 @@ interface StoredMessage {
 
 interface SseTurnState {
   gen: number
+  targetPageId: string
   prompt: string
   assistant: string
   opIds: string[]
-  finished: boolean
+  committed: boolean
 }
 
 interface ChatState {
@@ -72,44 +51,20 @@ interface ChatState {
   activeReader: ReadableStreamDefaultReader<Uint8Array> | null
 }
 
-function formatToolLabel(tool: string): string {
-  const words = tool.replaceAll('_', ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-function extractOpIds(result: unknown): string[] {
-  if (!result || typeof result !== 'object') return []
-  const raw = (result as { opIds?: unknown }).opIds
-  if (!Array.isArray(raw)) return []
-  return raw.filter((id): id is string => typeof id === 'string' && id.length > 0)
-}
-
-function parseSseChunk(chunk: string): { event: string; data: Record<string, unknown> } | null {
-  const event = chunk.match(/^event: (\w+)/m)?.[1]
-  const dataLine = chunk
-    .split('\n')
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice(5).trim())
-    .join('')
-  if (!event || !dataLine) return null
-  try {
-    return { event, data: JSON.parse(dataLine) as Record<string, unknown> }
-  } catch {
-    return null
-  }
-}
-
-function mapFinishReason(reason: string): PublisherAssistantState {
-  if (reason === 'limit' || reason === 'monthly' || reason === 'stopped' || reason === 'unavailable') return reason
-  return 'done'
-}
-
-function isStreaming(state: PublisherAssistantState): boolean {
-  return state === 'thinking' || state === 'working' || state === 'checking'
-}
-
 function pushLine(chat: ChatState, kind: PublisherChatLine['kind'], text: string, id?: string, extra: Partial<PublisherChatLine> = {}) {
   chat.lines.value.push({ id: id ?? `pub_${++chat.lineSeq}`, kind, text, ...extra })
+}
+
+function cancelActiveServerTurn(chat: ChatState) {
+  const id = chat.sessionId.value
+  if (!isStreamingState(chat.state.value) || !id) return
+  void fetch(`${apiBase()}/ai/sessions/${id}/cancel`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endSession: false }),
+    keepalive: true,
+  }).catch(() => {})
 }
 
 function abortActiveStream(chat: ChatState) {
@@ -174,6 +129,7 @@ async function ensureSession(chat: ChatState, targetPageId: string, gen: number)
 }
 
 async function resetChatForPage(chat: ChatState, nextPageId: string | null) {
+  cancelActiveServerTurn(chat)
   abortActiveStream(chat)
   const gen = chat.streamGen
   chat.sessionId.value = null
@@ -187,6 +143,12 @@ async function resetChatForPage(chat: ChatState, nextPageId: string | null) {
   } catch {
     /* session will retry when sending a message */
   }
+}
+
+async function commitTurnOps(chat: ChatState, turn: SseTurnState) {
+  if (turn.committed) return
+  turn.committed = true
+  await chat.opts.onTurnCompleted(turn.prompt, [...turn.opIds])
 }
 
 function handleTextEvent(chat: ChatState, text: string, turn: SseTurnState) {
@@ -206,8 +168,11 @@ async function handleToolResultEvent(chat: ChatState, data: Record<string, unkno
     pending.ok = ok
   }
   if (!ok) return
-  turn.opIds.push(...extractOpIds(data.result))
-  await chat.opts.onPageMutated()
+  const opIds = extractOpIds(data.result)
+  if (opIds.length > 0) turn.opIds.push(...opIds)
+  if (opIds.length > 0 || PAGE_MUTATING_TOOLS.has(tool)) {
+    await chat.opts.onPageMutated()
+  }
 }
 
 async function handleSseEvent(chat: ChatState, evName: string, data: Record<string, unknown>, turn: SseTurnState) {
@@ -232,11 +197,10 @@ async function handleSseEvent(chat: ChatState, evName: string, data: Record<stri
     return
   }
   if (evName === 'finished') {
-    turn.finished = true
     chat.state.value = mapFinishReason(String(data.reason ?? 'done'))
     const message = typeof data.message === 'string' ? data.message : ''
     if (message && !turn.assistant.includes(message)) pushLine(chat, 'assistant', message)
-    await chat.opts.onTurnCompleted(turn.prompt, turn.opIds)
+    await commitTurnOps(chat, turn)
     return
   }
   if (evName === 'error') {
@@ -256,7 +220,7 @@ async function handleStreamErrorResponse(chat: ChatState, res: Response) {
   throw new Error(body?.error?.message ?? 'The assistant could not reply.')
 }
 
-async function readEventStream(chat: ChatState, id: string, trimmed: string, gen: number) {
+async function readEventStream(chat: ChatState, id: string, targetPageId: string, trimmed: string, gen: number) {
   const controller = new AbortController()
   chat.activeController = controller
   const res = await fetch(`${apiBase()}/ai/sessions/${id}/messages`, {
@@ -274,28 +238,32 @@ async function readEventStream(chat: ChatState, id: string, trimmed: string, gen
   const reader = res.body.getReader()
   chat.activeReader = reader
   const decoder = new TextDecoder()
-  const turn: SseTurnState = { gen, prompt: trimmed, assistant: '', opIds: [], finished: false }
+  const turn: SseTurnState = { gen, targetPageId, prompt: trimmed, assistant: '', opIds: [], committed: false }
   let buffer = ''
-  while (gen === chat.streamGen) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const chunks = buffer.split('\n\n')
-    buffer = chunks.pop() ?? ''
-    for (const chunk of chunks) {
-      const parsed = parseSseChunk(chunk)
-      if (parsed) await handleSseEvent(chat, parsed.event, parsed.data, turn)
+  try {
+    while (gen === chat.streamGen) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const chunks = buffer.split('\n\n')
+      buffer = chunks.pop() ?? ''
+      for (const chunk of chunks) {
+        const parsed = parseSseChunk(chunk)
+        if (parsed) await handleSseEvent(chat, parsed.event, parsed.data, turn)
+      }
+    }
+    if (gen === chat.streamGen && isStreamingState(chat.state.value)) chat.state.value = 'done'
+  } finally {
+    if (!turn.committed && turn.opIds.length > 0 && chat.opts.pageId.value === targetPageId) {
+      await commitTurnOps(chat, turn)
     }
   }
-  if (gen !== chat.streamGen) return
-  if (!turn.finished && turn.opIds.length > 0) await chat.opts.onTurnCompleted(turn.prompt, turn.opIds)
-  if (isStreaming(chat.state.value)) chat.state.value = 'done'
 }
 
 async function sendPrompt(chat: ChatState, text: string) {
   const trimmed = text.trim()
   const targetId = chat.opts.pageId.value
-  if (!trimmed || !targetId || !chat.status.value?.available || isStreaming(chat.state.value)) return
+  if (!trimmed || !targetId || !chat.status.value?.available || isStreamingState(chat.state.value)) return
   chat.error.value = ''
   chat.needsYou.value = null
   chat.draft.value = ''
@@ -320,7 +288,7 @@ async function sendPrompt(chat: ChatState, text: string) {
   }
   pushLine(chat, 'user', trimmed)
   try {
-    await readEventStream(chat, id, trimmed, gen)
+    await readEventStream(chat, id, targetId, trimmed, gen)
   } catch (err) {
     if (gen !== chat.streamGen || (err instanceof DOMException && err.name === 'AbortError')) return
     chat.state.value = 'unavailable'
@@ -343,7 +311,7 @@ async function stopTurn(chat: ChatState) {
     }
   }
   abortActiveStream(chat)
-  if (isStreaming(chat.state.value)) chat.state.value = 'stopped'
+  if (isStreamingState(chat.state.value)) chat.state.value = 'stopped'
 }
 
 export function usePublisherChat(opts: PublisherChatOptions) {
@@ -364,13 +332,14 @@ export function usePublisherChat(opts: PublisherChatOptions) {
   }
 
   const available = computed(() => chat.status.value?.available === true)
-  const streaming = computed(() => isStreaming(chat.state.value))
+  const streaming = computed(() => isStreamingState(chat.state.value))
 
   watch(opts.pageId, (nextId) => {
     void resetChatForPage(chat, nextId)
   })
 
   onScopeDispose(() => {
+    cancelActiveServerTurn(chat)
     abortActiveStream(chat)
   })
 

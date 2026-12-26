@@ -127,4 +127,144 @@ describe('usePublisherChat session initialization race safety', () => {
     expect(chat.error.value).toBe("The assistant isn't available right now.")
     scope.stop()
   })
+
+  it('skips onPageMutated for read-only tools and triggers it for op-returning or page-mutating tools', async () => {
+    apiMock.mockImplementation((path: string) => {
+      if (path === '/ai/status') return Promise.resolve({ enabled: true, available: true, reason: 'ready', message: null })
+      if (path === '/ai/sessions') return Promise.resolve({ session: { id: 'ses_ro' } })
+      if (path === '/ai/sessions/ses_ro') return Promise.resolve({ messages: [] })
+      return Promise.resolve({})
+    })
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        sseResponse([
+          { event: 'tool_started', data: { tool: 'get_page' } },
+          { event: 'tool_result', data: { tool: 'get_page', ok: true, result: { title: 'Home' } } },
+          { event: 'tool_started', data: { tool: 'run_checks' } },
+          { event: 'tool_result', data: { tool: 'run_checks', ok: true, result: { issues: [] } } },
+          { event: 'tool_started', data: { tool: 'update_props' } },
+          { event: 'tool_result', data: { tool: 'update_props', ok: true, result: { opIds: ['op_a'] } } },
+          { event: 'tool_started', data: { tool: 'set_seo' } },
+          { event: 'tool_result', data: { tool: 'set_seo', ok: true, result: {} } },
+          { event: 'finished', data: { reason: 'done', message: 'Done.' } },
+        ]),
+      ),
+    )
+
+    const scope = effectScope()
+    const onPageMutated = vi.fn().mockResolvedValue(undefined)
+    const onTurnCompleted = vi.fn().mockResolvedValue(undefined)
+    const pageId = ref<string | null>('pg_1')
+
+    const chat = scope.run(() => usePublisherChat({ pageId, onPageMutated, onTurnCompleted }))!
+    await chat.refreshStatus()
+    await chat.send('Check and update SEO')
+
+    expect(onPageMutated).toHaveBeenCalledTimes(2)
+    expect(onTurnCompleted).toHaveBeenCalledWith('Check and update SEO', ['op_a'])
+    scope.stop()
+  })
+
+  it('commits collected opIds on mid-stream network error so applied edits remain undoable', async () => {
+    apiMock.mockImplementation((path: string) => {
+      if (path === '/ai/status') return Promise.resolve({ enabled: true, available: true, reason: 'ready', message: null })
+      if (path === '/ai/sessions') return Promise.resolve({ session: { id: 'ses_err' } })
+      if (path === '/ai/sessions/ses_err') return Promise.resolve({ messages: [] })
+      return Promise.resolve({})
+    })
+
+    const chunk1 = new TextEncoder().encode(
+      `event: tool_result\ndata: ${JSON.stringify({ tool: 'update_props', ok: true, result: { opIds: ['op_1', 'op_2'] } })}\n\n`,
+    )
+    let step = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              if (step === 0) {
+                step += 1
+                controller.enqueue(chunk1)
+                return
+              }
+              controller.error(new Error('Stream disconnected'))
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+      ),
+    )
+
+    const scope = effectScope()
+    const onPageMutated = vi.fn().mockResolvedValue(undefined)
+    const onTurnCompleted = vi.fn().mockResolvedValue(undefined)
+    const pageId = ref<string | null>('pg_1')
+
+    const chat = scope.run(() => usePublisherChat({ pageId, onPageMutated, onTurnCompleted }))!
+    await chat.refreshStatus()
+    await chat.send('Edit and fail midway')
+
+    expect(onTurnCompleted).toHaveBeenCalledTimes(1)
+    expect(onTurnCompleted).toHaveBeenCalledWith('Edit and fail midway', ['op_1', 'op_2'])
+    expect(chat.error.value).toBe('Stream disconnected')
+    scope.stop()
+  })
+
+  it('sends keepalive cancel to server when resetForPage or scope.stop runs while streaming', async () => {
+    apiMock.mockImplementation((path: string) => {
+      if (path === '/ai/status') return Promise.resolve({ enabled: true, available: true, reason: 'ready', message: null })
+      if (path === '/ai/sessions') return Promise.resolve({ session: { id: 'ses_stream' } })
+      if (path === '/ai/sessions/ses_stream') return Promise.resolve({ messages: [] })
+      return Promise.resolve({})
+    })
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).endsWith('/cancel')) return Promise.resolve(new Response('{}', { status: 200 }))
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start() {
+              /* stays open to simulate an active streaming turn */
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const scope = effectScope()
+    const pageId = ref<string | null>('pg_1')
+    const chat = scope.run(() =>
+      usePublisherChat({
+        pageId,
+        onPageMutated: async () => {},
+        onTurnCompleted: async () => {},
+      }),
+    )!
+    await chat.refreshStatus()
+
+    const sendPromise = chat.send('Stream forever')
+    // Wait a tick for ensureSession and fetch('/messages') to start streaming.
+    for (let i = 0; i < 10 && !chat.sessionId.value; i++) await Promise.resolve()
+
+    await chat.resetForPage('pg_2')
+    await sendPromise
+
+    const cancelCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/ai/sessions/ses_stream/cancel'))
+    expect(cancelCalls).toHaveLength(1)
+    expect(cancelCalls[0]![1]).toMatchObject({ method: 'POST', keepalive: true })
+
+    // Also test scope.stop() while streaming.
+    const sendPromise2 = chat.send('Stream on pg_2')
+    for (let i = 0; i < 10 && !chat.sessionId.value; i++) await Promise.resolve()
+    scope.stop()
+    await sendPromise2
+
+    const cancelCallsAfterStop = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/ai/sessions/ses_stream/cancel'))
+    expect(cancelCallsAfterStop).toHaveLength(2)
+  })
 })

@@ -1,7 +1,7 @@
 import { createEventStream, defineEventHandler, setResponseStatus } from 'h3'
 import { z } from 'zod'
 import { getAiSession } from '../../../../../services/ai'
-import { resolveAi, runAiTurn, unavailableMessage } from '../../../../../services/ai-loop'
+import { requestAiCancel, resolveAi, runAiTurn, unavailableMessage } from '../../../../../services/ai-loop'
 import { AppError } from '../../../../../services/errors'
 import { param, parseBody, requireActor } from '../../../../../utils/api'
 import { useServiceCtx } from '../../../../../utils/state'
@@ -18,6 +18,9 @@ export default defineEventHandler(async (event) => {
     if (!resolved.available) throw new AppError('ai_unavailable', unavailableMessage(resolved.reason))
 
     const stream = createEventStream(event)
+    stream.onClosed(() => {
+      requestAiCancel(session.id)
+    })
     void (async () => {
       try {
         for await (const ev of runAiTurn(ctx, actor, session.id, text)) {

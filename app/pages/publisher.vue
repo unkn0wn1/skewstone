@@ -9,7 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const { user, site, sites, alias, landing, logout } = useSession()
 const capabilities = useCapabilities()
-const workspace = usePublisherWorkspace()
+const workspace = usePublisherWorkspace({ canEdit: () => capabilities.can('page.edit') })
 const mobileTab = ref<'chat' | 'preview'>('chat')
 
 const chat = usePublisherChat({
@@ -18,7 +18,7 @@ const chat = usePublisherChat({
     await workspace.reloadActivePage()
   },
   onTurnCompleted: async (label, opIds) => {
-    workspace.recordTurnUndo(label, opIds)
+    workspace.recordAiTurn(label, opIds)
     await workspace.reloadActivePage()
     await workspace.refreshPagesList()
   },
@@ -71,6 +71,7 @@ onMounted(async () => {
       :undoing="workspace.undoing.value"
       :can-publish="workspace.canPublishPage.value"
       :publishing="workspace.publishing.value"
+      :streaming="chat.streaming.value"
       :user="user"
       @switch-site="switchSite"
       @select-page="onSelectPage"

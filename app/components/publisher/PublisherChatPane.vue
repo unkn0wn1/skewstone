@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PublisherAssistantState, PublisherChatLine, PublisherNeedsYou } from '../../composables/usePublisherChat'
+import type { PublisherAssistantState, PublisherChatLine, PublisherNeedsYou } from '../../utils/publisher-chat'
 import type { PublisherPageDetail } from '../../composables/usePublisherWorkspace'
 
 const STARTER_PROMPTS = [

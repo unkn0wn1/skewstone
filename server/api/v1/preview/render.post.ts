@@ -15,13 +15,13 @@ const schema = z.object({
 export default defineApi(async (event, ctx) => {
   requireCan(event, 'page.read')
   const body = await parseBody(event, schema)
-  if (body.mode === 'live') {
-    if (!body.pageId) {
-      throw new AppError('validation_failed', 'Say which page to preview.', [{ path: 'pageId', message: 'Required for live preview.' }])
-    }
-    return await renderLivePreview(ctx, body.pageId)
-  }
   try {
+    if (body.mode === 'live') {
+      if (!body.pageId) {
+        throw new AppError('validation_failed', 'Say which page to preview.', [{ path: 'pageId', message: 'Required for live preview.' }])
+      }
+      return await renderLivePreview(ctx, body.pageId)
+    }
     return await renderDraftPreview(ctx, body.doc, { pageId: body.pageId, path: body.path })
   } catch (error) {
     if (error instanceof PageMigrationError) throw new AppError('validation_failed', error.message)
