@@ -24,11 +24,13 @@ function switchSite(event: Event) {
   const next = sites.value.find((s) => s.id === (event.target as HTMLSelectElement).value)
   if (next) window.location.assign(siteHomePath(sites.value.length, next, defaultWorkspaceMode()))
 }
-function openPublisherMode() {
-  writeWorkspaceMode('publisher')
+const publisherModeTarget = computed(() => {
   const match = /^\/pages\/([^/]+)$/.exec(stripSite(route.path))
   const pageId = match && !['new-assistant', 'bin'].includes(match[1]!) ? match[1]! : null
-  void navigateTo(pageId ? { path: '/publisher', query: { page: pageId } } : '/publisher')
+  return pageId ? { path: '/publisher', query: { page: pageId } } : '/publisher'
+})
+function rememberPublisherMode() {
+  writeWorkspaceMode('publisher')
 }
 const { status: demoStatus, load: loadDemo } = useDemoStatus()
 // Backups (ADR 0028): admins and operators see a banner when the last backup failed, was skipped, or is old.
@@ -114,16 +116,16 @@ const rail = computed(() => !!props.editor)
       <span class="truncate font-semibold text-gray-900 dark:text-white">{{ site?.name ?? 'Site' }}</span>
       <div class="ml-auto flex items-center gap-2">
         <span v-if="pendingCount" class="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">{{ pendingCount }} waiting</span>
-        <button
+        <NuxtLink
           v-if="capabilities.can('page.read')"
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+          :to="publisherModeTarget"
+          class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold whitespace-nowrap text-blue-700 no-underline transition hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
           data-testid="mobile-publisher-mode-toggle"
-          @click="openPublisherMode"
+          @click="rememberPublisherMode"
         >
           <UiIcon name="sparkles" :size="14" />
           <span>Publisher Mode</span>
-        </button>
+        </NuxtLink>
       </div>
     </header>
 
@@ -155,17 +157,17 @@ const rail = computed(() => !!props.editor)
       </div>
 
       <div v-if="capabilities.can('page.read')" class="px-3 pb-2" :class="rail ? 'lg:px-2' : ''">
-        <button
-          type="button"
+        <NuxtLink
+          :to="publisherModeTarget"
           title="Switch to Publisher Mode"
-          class="flex w-full items-center gap-2.5 rounded-lg border border-blue-200/90 bg-gradient-to-r from-blue-50 to-indigo-50/70 px-3 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:from-blue-100 hover:to-indigo-100/80 dark:border-blue-800/70 dark:from-blue-950/70 dark:to-indigo-950/60 dark:text-blue-300 dark:hover:border-blue-700"
+          class="flex w-full items-center gap-2.5 rounded-lg border border-blue-200/90 bg-gradient-to-r from-blue-50 to-indigo-50/70 px-3 py-2 text-sm font-semibold text-blue-700 no-underline transition hover:border-blue-300 hover:from-blue-100 hover:to-indigo-100/80 dark:border-blue-800/70 dark:from-blue-950/70 dark:to-indigo-950/60 dark:text-blue-300 dark:hover:border-blue-700"
           :class="rail ? 'lg:justify-center lg:px-0' : ''"
           data-testid="publisher-mode-toggle"
-          @click="openPublisherMode"
+          @click="rememberPublisherMode"
         >
           <UiIcon name="sparkles" :size="18" />
           <span :class="rail ? 'lg:sr-only' : ''">Publisher Mode</span>
-        </button>
+        </NuxtLink>
       </div>
 
       <nav aria-label="Builder" class="flex-1 px-3 pb-3" :class="rail ? 'lg:px-2' : ''">
