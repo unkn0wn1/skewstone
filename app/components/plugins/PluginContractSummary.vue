@@ -67,7 +67,7 @@ const detailHref = computed(() => `/settings/plugins/${encodeURIComponent(props.
             {{ ep.configuredUrl }}
           </p>
           <p v-else class="m-0 text-[11px] font-medium text-amber-800 dark:text-amber-300">
-            Not set yet. Configure in plugin settings.
+            Not configured yet.<template v-if="canConfigure"> Set it in plugin settings.</template>
           </p>
           <div v-if="ep.params.length" class="space-y-0.5">
             <p class="m-0 font-medium text-gray-600 dark:text-gray-400">Sends</p>

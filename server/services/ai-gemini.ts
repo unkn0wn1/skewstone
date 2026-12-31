@@ -1,6 +1,7 @@
 // Native Google Gemini API adapter implementing Skewstone's ModelProvider interface.
-// Uses x-goog-api-key header exclusively (never ?key= query params), supports thinkingConfig,
-// thought filtering, thoughtSignature round-tripping, schema sanitization, and multimodal vision.
+// Uses x-goog-api-key header exclusively (never ?key= query params), pins baseUrl to
+// https://generativelanguage.googleapis.com/(v1|v1beta), preserves functionCall.id & thoughtSignature,
+// filters thoughts, sanitizes tool schemas, and translates vision data URLs to inlineData.
 import { fetchSafely, type Resolver } from './net-guard'
 import {
   PROVIDER_BASE_URLS,
@@ -17,6 +18,8 @@ import {
 const DEFAULT_MAX_OUTPUT_TOKENS = 32_768
 const DATA_URL_RE = /^data:([a-zA-Z0-9.+/-]+);base64,([A-Za-z0-9+/=\s]+)$/
 const BLOCKED_FINISH_REASONS = new Set(['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'])
+const ALLOWED_GEMINI_HOST = 'generativelanguage.googleapis.com'
+const ALLOWED_GEMINI_PATHS = new Set(['/v1beta', '/v1'])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -25,6 +28,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function scrubSecret(message: string, secret: string): string {
   if (!secret) return message
   return message.split(secret).join('[redacted]')
+}
+
+/**
+ * Pin Gemini API baseUrl strictly to https://generativelanguage.googleapis.com/(v1beta|v1)
+ * with default HTTPS port (443), no userinfo, no query, and no hash. Prevents SSRF and key exfiltration.
+ */
+export function validateGeminiBaseUrl(raw?: string | null): string {
+  const input = (raw ?? PROVIDER_BASE_URLS.gemini).trim()
+  if (!input) return PROVIDER_BASE_URLS.gemini
+  let url: URL
+  try {
+    url = new URL(input)
+  } catch {
+    throw new ProviderError('Invalid Gemini base URL.')
+  }
+  const normPath = url.pathname.replace(/\/+$/, '')
+  if (
+    url.protocol !== 'https:'
+    || url.username !== ''
+    || url.password !== ''
+    || url.port !== ''
+    || url.hostname.toLowerCase() !== ALLOWED_GEMINI_HOST
+    || url.search !== ''
+    || url.hash !== ''
+    || !ALLOWED_GEMINI_PATHS.has(normPath)
+  ) {
+    throw new ProviderError('Gemini base URL must be https://generativelanguage.googleapis.com/v1beta or /v1.')
+  }
+  return `https://${ALLOWED_GEMINI_HOST}${normPath}`
 }
 
 /** Reject path traversal, query injection, whitespace and control characters in a model id. */
@@ -143,6 +175,15 @@ function parseJsonObject(raw: string): Record<string, unknown> {
   }
 }
 
+function serializeFunctionArgs(args: unknown): string {
+  if (isRecord(args)) return JSON.stringify(args)
+  if (typeof args === 'string') {
+    const parsed = parseJsonObject(args)
+    return JSON.stringify(parsed)
+  }
+  return '{}'
+}
+
 function parseToolResponse(content: ChatMessage['content']): Record<string, unknown> {
   if (typeof content !== 'string') return { result: content ?? null }
   try {
@@ -156,7 +197,7 @@ function parseToolResponse(content: ChatMessage['content']): Record<string, unkn
 function buildContents(messages: ChatMessage[]): { systemText: string; contents: { role: 'user' | 'model'; parts: Record<string, unknown>[] }[] } {
   const systemChunks: string[] = []
   const contents: { role: 'user' | 'model'; parts: Record<string, unknown>[] }[] = []
-  const callNames = new Map<string, string>()
+  const callInfo = new Map<string, { name: string; providerCallId?: string }>()
 
   const pushTurn = (role: 'user' | 'model', parts: Record<string, unknown>[]) => {
     if (!parts.length) return
@@ -179,9 +220,14 @@ function buildContents(messages: ChatMessage[]): { systemText: string; contents:
       case 'assistant': {
         const parts = contentParts(msg.content)
         for (const tc of msg.tool_calls ?? []) {
-          callNames.set(tc.id, tc.name)
+          const providerCallId = typeof tc.providerCallId === 'string' && tc.providerCallId ? tc.providerCallId : undefined
+          callInfo.set(tc.id, { name: tc.name, providerCallId })
           parts.push({
-            functionCall: { name: tc.name, args: parseJsonObject(tc.arguments) },
+            functionCall: {
+              ...(providerCallId ? { id: providerCallId } : {}),
+              name: tc.name,
+              args: parseJsonObject(tc.arguments),
+            },
             ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
           })
         }
@@ -189,8 +235,15 @@ function buildContents(messages: ChatMessage[]): { systemText: string; contents:
         break
       }
       case 'tool': {
-        const name = (msg.tool_call_id ? callNames.get(msg.tool_call_id) : undefined) ?? 'tool'
-        pushTurn('user', [{ functionResponse: { name, response: parseToolResponse(msg.content) } }])
+        const info = msg.tool_call_id ? callInfo.get(msg.tool_call_id) : undefined
+        const name = info?.name ?? 'tool'
+        pushTurn('user', [{
+          functionResponse: {
+            ...(info?.providerCallId ? { id: info.providerCallId } : {}),
+            name,
+            response: parseToolResponse(msg.content),
+          },
+        }])
         break
       }
     }
@@ -211,11 +264,15 @@ function extractGeminiParts(rawParts: unknown[]): { text: string; toolCalls: Too
     }
     if (typeof part.text === 'string' && part.text.length > 0) textParts.push(part.text)
     if (isRecord(part.functionCall) && typeof part.functionCall.name === 'string') {
+      const providerId = typeof part.functionCall.id === 'string' && part.functionCall.id.trim()
+        ? part.functionCall.id.trim()
+        : undefined
       const sig = typeof part.thoughtSignature === 'string' && part.thoughtSignature ? part.thoughtSignature : undefined
       toolCalls.push({
-        id: `call_${toolCalls.length + 1}`,
+        id: providerId ?? `call_${toolCalls.length + 1}`,
+        ...(providerId ? { providerCallId: providerId } : {}),
         name: part.functionCall.name,
-        arguments: JSON.stringify(isRecord(part.functionCall.args) ? part.functionCall.args : {}),
+        arguments: serializeFunctionArgs(part.functionCall.args),
         ...(sig ? { thoughtSignature: sig } : {}),
       })
     }
@@ -231,26 +288,29 @@ function parseGeminiUsage(raw: Record<string, unknown>): { tokensIn: number; tok
   }
 }
 
-function firstCandidate(raw: Record<string, unknown>, apiKey: string): Record<string, unknown> {
+function firstCandidate(raw: Record<string, unknown>, apiKey: string): { candidate: Record<string, unknown>; finishReason: string } {
   const promptFeedback = isRecord(raw.promptFeedback) ? raw.promptFeedback : null
   if (promptFeedback && typeof promptFeedback.blockReason === 'string' && promptFeedback.blockReason) {
     throw new ProviderError(scrubSecret(`Gemini blocked the request (${promptFeedback.blockReason}).`, apiKey))
   }
-  const first = Array.isArray(raw.candidates) && isRecord(raw.candidates[0]) ? raw.candidates[0] : null
-  if (!first) throw new ProviderError('The model provider sent an empty reply.')
-  const finishReason = typeof first.finishReason === 'string' ? first.finishReason : ''
+  const candidate = Array.isArray(raw.candidates) && isRecord(raw.candidates[0]) ? raw.candidates[0] : null
+  if (!candidate) throw new ProviderError('The model provider sent an empty reply.')
+  const finishReason = typeof candidate.finishReason === 'string' ? candidate.finishReason : ''
   if (BLOCKED_FINISH_REASONS.has(finishReason)) {
     throw new ProviderError(scrubSecret(`Gemini stopped the reply (${finishReason}).`, apiKey))
   }
-  return first
+  return { candidate, finishReason }
 }
 
 function parseGeminiResponse(raw: Record<string, unknown>, apiKey: string): ChatResult {
-  const first = firstCandidate(raw, apiKey)
-  const contentObj = isRecord(first.content) ? first.content : null
+  const { candidate, finishReason } = firstCandidate(raw, apiKey)
+  const contentObj = isRecord(candidate.content) ? candidate.content : null
   const rawParts = Array.isArray(contentObj?.parts) ? contentObj.parts : []
   const { text, toolCalls, sawThought } = extractGeminiParts(rawParts)
   if (!text && !toolCalls.length) {
+    if (finishReason === 'MAX_TOKENS') {
+      throw new ProviderError('Gemini reached its output token limit before producing a reply.')
+    }
     throw new ProviderError(sawThought ? 'Gemini returned only internal thinking with no reply.' : 'The model provider sent an empty reply.')
   }
   return {
@@ -270,11 +330,11 @@ export function geminiProvider(opts: {
   resolve?: Resolver
   timeoutMs?: number
 }): ModelProvider {
-  const baseUrl = (opts.baseUrl ?? PROVIDER_BASE_URLS.gemini).replace(/\/+$/, '')
   const useCustomFetch = opts.fetch !== undefined && opts.fetch !== globalThis.fetch
   const timeoutMs = opts.timeoutMs ?? 30_000
 
   async function complete(req: ChatRequest): Promise<ChatResult> {
+    const baseUrl = validateGeminiBaseUrl(opts.baseUrl)
     const model = validateGeminiModelId(req.model)
     const { systemText, contents } = buildContents(req.messages)
     const tools = buildTools(req.tools)

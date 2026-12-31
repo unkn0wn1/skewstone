@@ -155,9 +155,23 @@ async function load(state: State) {
   state.loading.value = false
 }
 
+const INVALID_GEMINI_MODEL_RE = /(\.\.|[/?#\s]|[\u0000-\u001F\u007F])/
+
+function isValidGeminiModelId(value: string): boolean {
+  const trimmed = value.trim()
+  return trimmed.length > 0 && !INVALID_GEMINI_MODEL_RE.test(trimmed)
+}
+
 function onProviderChange(state: State, value: string) {
+  const previous = state.provider.value
   const next = value as SiteSettings['ai']['provider']
-  if (!state.model.value.trim() || SWAPPABLE_MODELS.has(state.model.value)) {
+  const currentModel = state.model.value.trim()
+  const leavingGemini = previous === 'gemini' && (
+    state.geminiCustomMode.value
+    || state.geminiLiveIds.value.includes(currentModel)
+    || currentModel.toLowerCase().startsWith('gemini-')
+  )
+  if (!currentModel || SWAPPABLE_MODELS.has(state.model.value) || leavingGemini) {
     state.model.value = PROVIDER_DEFAULT_MODELS[next] ?? state.model.value
   }
   state.provider.value = next
@@ -184,11 +198,7 @@ function onGeminiModelSelect(state: State, value: string) {
   state.model.value = value
 }
 
-async function save(state: State) {
-  state.error.value = ''
-  state.saved.value = ''
-  state.testResult.value = ''
-  state.testError.value = ''
+function validateAiSave(state: State): { monthlyCapPence: number; sessionCapPence: number; requestCapPence: number } | string {
   let monthlyCapPence: number
   let sessionCapPence: number
   let requestCapPence: number
@@ -197,17 +207,31 @@ async function save(state: State) {
     sessionCapPence = poundsField(state.sessionPounds.value, 'The session cap')
     requestCapPence = poundsField(state.requestPounds.value, 'The request cap')
   } catch (err) {
-    state.error.value = err instanceof Error ? err.message : 'Check the caps and try again.'
-    return
+    return err instanceof Error ? err.message : 'Check the caps and try again.'
   }
   if (state.provider.value === 'custom' && !state.baseUrl.value.trim()) {
-    state.error.value = 'A custom provider needs a base URL, like http://localhost:11434/v1.'
-    return
+    return 'A custom provider needs a base URL, like http://localhost:11434/v1.'
   }
   if (!state.model.value.trim()) {
-    state.error.value = 'Choose a model.'
+    return state.provider.value === 'gemini' && state.geminiCustomMode.value ? 'Enter a custom Gemini model id.' : 'Choose a model.'
+  }
+  if (state.provider.value === 'gemini' && !isValidGeminiModelId(state.model.value)) {
+    return 'Enter a valid Gemini model id with no spaces, slashes, or query characters.'
+  }
+  return { monthlyCapPence, sessionCapPence, requestCapPence }
+}
+
+async function save(state: State) {
+  state.error.value = ''
+  state.saved.value = ''
+  state.testResult.value = ''
+  state.testError.value = ''
+  const checked = validateAiSave(state)
+  if (typeof checked === 'string') {
+    state.error.value = checked
     return
   }
+  const { monthlyCapPence, sessionCapPence, requestCapPence } = checked
   state.saving.value = true
   try {
     const nextBaseUrl = state.provider.value === 'custom' ? (state.baseUrl.value.trim() || null) : null
@@ -277,6 +301,10 @@ export function useAiSettings() {
     const known = new Set<string>([...CURATED_GEMINI_MODELS, ...geminiExtraLiveModels.value])
     return known.has(current) ? current : GEMINI_CUSTOM_SENTINEL
   })
+  const showGeminiCustomInput = computed(() => state.geminiCustomMode.value || geminiSelectValue.value === GEMINI_CUSTOM_SENTINEL)
+  const geminiModelInvalid = computed(() =>
+    state.provider.value === 'gemini' && showGeminiCustomInput.value && !isValidGeminiModelId(state.model.value),
+  )
   if (getCurrentInstance()) {
     onBeforeUnmount(() => {
       state.disposed = true
@@ -289,6 +317,8 @@ export function useAiSettings() {
     geminiRecommendedModels,
     geminiExtraLiveModels,
     geminiSelectValue,
+    showGeminiCustomInput,
+    geminiModelInvalid,
     load: () => load(state),
     refreshStatus: () => refreshAiStatus(state),
     save: () => save(state),

@@ -90,15 +90,12 @@ export function selectChatModels(ids: readonly string[], current?: string | null
   return out
 }
 
-/** Gemini chat ids merged with curated order first, then remaining live ids A to Z. */
-export function selectGeminiModels(ids: readonly string[], current?: string | null): string[] {
+/** Gemini chat ids merged with curated order first, then remaining live ids A to Z. Unlisted custom ids are NOT appended. */
+export function selectGeminiModels(ids: readonly string[]): string[] {
   const chat = [...new Set(ids.map(stripGeminiModelPrefix).filter((id) => id && isGeminiChatModelId(id)))]
   const curated = CURATED_GEMINI_MODELS.filter((id) => chat.includes(id))
   const rest = chat.filter((id) => !CURATED_GEMINI.has(id)).sort((a, b) => a.localeCompare(b))
-  const out = [...curated, ...rest]
-  const saved = current?.trim()
-  if (saved && !out.includes(saved)) out.push(saved)
-  return out
+  return [...curated, ...rest]
 }
 
 export function normaliseAiSettings<T extends { provider: AiProvider; model: string }>(ai: T): T {

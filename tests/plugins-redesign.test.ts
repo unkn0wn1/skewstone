@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { listPluginUsage } from '../server/repos/plugins'
@@ -5,7 +6,7 @@ import { chromeCatalog, pluginCatalog } from '../server/services/plugins/catalog
 import { installPluginArchive } from '../server/services/plugins/install'
 import { listPlugins, savePluginCss, savePluginSettings } from '../server/services/plugins/lifecycle'
 import { clearPluginRuntimes } from '../server/services/plugins/runtime'
-import { createPage, applyPageOps } from '../server/services/pages'
+import { applyPageOps, binPage, createPage } from '../server/services/pages'
 import { createSitePart, editSitePart, getSitePart } from '../server/services/site-parts'
 import { newId } from '../shared/ids'
 import { writeTarGz } from '../shared/plugins/archive'
@@ -42,6 +43,11 @@ describe('plugin labels, permissions and classification helpers', () => {
     expect(humanizeSettingKey('showSocial')).toBe('Show social')
     expect(humanizeSettingKey('badgesTitle')).toBe('Badges title')
     expect(humanizeSettingKey('apiUrl')).toBe('API link')
+    expect(humanizeSettingKey('ctaHref')).toBe('CTA link')
+    expect(humanizeSettingKey('showCss')).toBe('Show CSS')
+    expect(humanizeSettingKey('id')).toBe('ID')
+    expect(humanizeSettingKey('href')).toBe('Link')
+    expect(humanizeSettingKey('url')).toBe('URL')
     expect(humanizeSettingKey('custom_css_id')).toBe('Custom CSS ID')
     expect(settingFieldLabel({ key: 'ctaLabel', label: 'Primary CTA' })).toBe('Primary CTA')
     expect(settingFieldLabel({ key: 'ctaLabel' })).toBe('CTA label')
@@ -271,6 +277,31 @@ describe('plugin usage tracking, script sizes, chrome CSS and builder contracts'
       expect(headerChrome.pluginVersion).toBe('0.1.9')
       expect(headerChrome.endpoints).toEqual([])
       expect(headerChrome.scriptFiles).toEqual([])
+      // Saving a partial subset of settings preserves untouched keys (shallow merge) and updates endpoint configuredUrl
+      await savePluginSettings(s.ctx, s.admin, 'two-tier-header', { ctaLabel: 'Give now' })
+      const afterPartial = listPlugins(s.ctx, s.admin).plugins.find((p) => p.pluginId === 'two-tier-header')!
+      expect(afterPartial.settings.find((f) => f.key === 'showUtilityTab')?.value).toBe(true)
+      expect(afterPartial.settings.find((f) => f.key === 'ctaLabel')?.value).toBe('Give now')
+
+      await savePluginSettings(s.ctx, s.admin, 'sponsor-feed', { feedUrl: '/api/v2/sponsors' })
+      const refreshedFeedBlock = pluginCatalog(s.ctx.registry, s.ctx).find((b) => b.type === 'sponsor-feed/List')!
+      expect(refreshedFeedBlock.endpoints?.[0]?.configuredUrl).toBe('/api/v2/sponsors')
+
+      // Soft-deleted pages are excluded from listPluginUsage counts
+      const deletedPage = createPage(s.ctx, s.admin, { title: 'Binned sponsor page', slug: 'binned-sponsor', template: 'standard' })
+      applyPageOps(s.ctx, s.admin, deletedPage.page.id, deletedPage.page.draftRevision, [
+        { op: 'add_block', block: { id: newId('block'), type: 'sponsor-feed/List', props: { heading: 'Binned' } } },
+      ])
+      expect(listPluginUsage(s.ctx.db, s.ctx.siteId, ['sponsor-feed']).get('sponsor-feed')?.pageCount).toBe(2)
+      binPage(s.ctx, s.admin, deletedPage.page.id)
+      expect(listPluginUsage(s.ctx.db, s.ctx.siteId, ['sponsor-feed']).get('sponsor-feed')?.pageCount).toBe(1)
+
+      // PluginContractSummary uses no v-html and gates the settings link behind plugin.configure capability
+      const summarySrc = readFileSync(new URL('../app/components/plugins/PluginContractSummary.vue', import.meta.url), 'utf8')
+      expect(summarySrc).not.toContain('v-html')
+      expect(summarySrc).toContain("capabilities.can('plugin.configure')")
+      expect(summarySrc).toContain('v-if="canConfigure"')
+      expect(summarySrc).toContain('Not configured yet.')
     } finally {
       s.sqlite.close()
     }

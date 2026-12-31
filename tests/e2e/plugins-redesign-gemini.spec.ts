@@ -211,6 +211,11 @@ test.describe('plugins redesign, builder contracts and gemini AI settings', () =
     await expect(summary).toContainText('/plugins/aau-sponsor-catalogue/catalogue.js')
     await expect(summary).toContainText('https://www.animalaidunlimited.org')
 
+    // Nonexistent plugin detail URL shows a clean empty state with back link
+    await page.goto(`${base}/settings/plugins/does-not-exist`)
+    await expect(page.getByText('Plugin not found')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('plugins-back-link')).toBeVisible()
+
     // Site Parts inspector shows plugin contracts for active header plugin
     await page.goto(`${base}/site-parts/${headerPart.id}`)
     await expect(page.getByTestId('chrome-plugin-select').getByTestId('plugin-contract-summary')).toBeVisible({ timeout: 20_000 })
@@ -227,10 +232,19 @@ test.describe('plugins redesign, builder contracts and gemini AI settings', () =
     await expect(page.getByTestId('gemini-model-select')).toHaveValue('gemini-helium')
     await expect(page.getByTestId('gemini-billing-note')).toContainText('paid Google Cloud project')
 
+    // Selecting Custom model keeps the dropdown on __custom__ and reveals the input even while empty
     await page.getByTestId('gemini-model-select').selectOption('__custom__')
+    await expect(page.getByTestId('gemini-model-select')).toHaveValue('__custom__')
     await expect(page.getByTestId('gemini-custom-model-wrap')).toBeVisible()
-    await page.getByLabel('Custom model id').fill('gemini-4-neon')
+    await expect(page.getByLabel('Custom model id')).toHaveValue('')
+    await page.getByLabel('Custom model id').fill('gemini-custom-preview')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByText('Saved.')).toBeVisible({ timeout: 20_000 })
+
+    // Reloading preserves Custom model selection and custom model id
+    await page.reload()
+    await expect(page.getByTestId('gemini-model-select')).toHaveValue('__custom__', { timeout: 20_000 })
+    await expect(page.getByTestId('gemini-custom-model-wrap')).toBeVisible()
+    await expect(page.getByLabel('Custom model id')).toHaveValue('gemini-custom-preview')
   })
 })

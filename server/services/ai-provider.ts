@@ -10,6 +10,8 @@ export interface ToolCall {
   id: string
   name: string
   arguments: string
+  /** Optional provider-issued tool call id (e.g. Gemini 3/4/Helium functionCall.id). Omitted when synthesized locally. */
+  providerCallId?: string
   /** Optional provider-issued signature preserved across multi-step tool rounds (e.g. Gemini thoughtSignature). */
   thoughtSignature?: string
 }

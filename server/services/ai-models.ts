@@ -11,14 +11,14 @@ import {
 } from '../../shared/ai-models'
 import { readSettings, type SiteSettings } from '../../shared/settings'
 import { sites } from '../db/schema'
-import { PROVIDER_BASE_URLS } from './ai-provider'
+import { validateGeminiBaseUrl } from './ai-gemini'
 import { getSecret, secretKeyFromEnv, sha256 } from './auth'
 import type { ServiceCtx } from './context'
 import { isXaiOauthConnected, xaiOauthAccessToken } from './xai-oauth'
 
 const XAI_MODELS_URL = 'https://api.x.ai/v1/models'
-const GEMINI_MODELS_URL = `${PROVIDER_BASE_URLS.gemini}/models`
 const CACHE_MS = 60_000
+const GEMINI_MAX_PAGES = 5
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -52,8 +52,8 @@ function curatedXai(current: string): XaiModelList {
   return { source: 'curated', models: asModels(selectChatModels(CURATED_XAI_MODELS, current)) }
 }
 
-function curatedGemini(current: string | null): AiModelList {
-  return { source: 'curated', models: asModels(selectGeminiModels(CURATED_GEMINI_MODELS, current)) }
+function curatedGemini(): AiModelList {
+  return { source: 'curated', models: asModels(selectGeminiModels(CURATED_GEMINI_MODELS)) }
 }
 
 function idsFromBody(body: unknown): string[] | null {
@@ -67,10 +67,11 @@ function idsFromBody(body: unknown): string[] | null {
   return ids
 }
 
-function geminiIdsFromBody(body: unknown): string[] | null {
+function geminiPageFromBody(body: unknown): { ids: string[]; nextPageToken: string | null } | null {
   if (!body || typeof body !== 'object' || !Array.isArray((body as { models?: unknown }).models)) return null
+  const obj = body as { models: unknown[]; nextPageToken?: unknown }
   const ids: string[] = []
-  for (const row of (body as { models: unknown[] }).models) {
+  for (const row of obj.models) {
     if (!row || typeof row !== 'object') continue
     const item = row as { name?: unknown; supportedGenerationMethods?: unknown }
     if (typeof item.name !== 'string') continue
@@ -79,7 +80,8 @@ function geminiIdsFromBody(body: unknown): string[] | null {
     const clean = stripGeminiModelPrefix(item.name)
     if (isGeminiChatModelId(clean)) ids.push(clean)
   }
-  return ids
+  const nextPageToken = typeof obj.nextPageToken === 'string' && obj.nextPageToken.trim() ? obj.nextPageToken.trim() : null
+  return { ids, nextPageToken }
 }
 
 function storedApiKey(ctx: ServiceCtx): string | null {
@@ -111,7 +113,7 @@ export async function listXaiModels(ctx: ServiceCtx, opts: { fetch?: FetchFn; no
   if (!bearer) return curatedXai(ai.model)
 
   const now = opts.now ?? Date.now()
-  const key = `xai:${ctx.siteId}:${sha256(bearer).slice(0, 12)}`
+  const key = `xai:${ctx.siteId}:${sha256(bearer)}`
   const hit = cache.get(key)
   if (hit && now - hit.at < CACHE_MS) return { source: 'live', models: asModels(selectChatModels(hit.ids, ai.model)) }
 
@@ -132,39 +134,52 @@ export async function listXaiModels(ctx: ServiceCtx, opts: { fetch?: FetchFn; no
   }
 }
 
-export async function listGeminiModels(
-  ctx: ServiceCtx,
-  opts: { fetch?: FetchFn; now?: number; baseUrl?: string } = {},
-): Promise<AiModelList> {
-  const site = ctx.db.select({ settings: sites.settings }).from(sites).where(eq(sites.id, ctx.siteId)).get()
-  const ai = readSettings(site?.settings).ai
-  const current = ai.provider === 'gemini' ? ai.model : null
-  const apiKey = storedApiKey(ctx)
-  if (!apiKey) return curatedGemini(current)
-
-  const now = opts.now ?? Date.now()
-  const key = `gemini:${ctx.siteId}:${sha256(apiKey).slice(0, 12)}`
-  const hit = cache.get(key)
-  if (hit && now - hit.at < CACHE_MS) {
-    return { source: 'live', models: asModels(selectGeminiModels([...CURATED_GEMINI_MODELS, ...hit.ids], current)) }
-  }
-
-  try {
-    const fetchImpl = opts.fetch ?? fetch
-    const url = opts.baseUrl ? `${opts.baseUrl.replace(/\/+$/, '')}/models` : GEMINI_MODELS_URL
+async function fetchGeminiPages(baseUrl: string, apiKey: string, fetchImpl: FetchFn): Promise<string[] | null> {
+  const collected: string[] = []
+  let pageToken: string | null = null
+  for (let page = 0; page < GEMINI_MAX_PAGES; page++) {
+    const url = pageToken
+      ? `${baseUrl}/models?pageToken=${encodeURIComponent(pageToken)}`
+      : `${baseUrl}/models`
     const res = await fetchImpl(url, {
       redirect: 'error',
       headers: { 'x-goog-api-key': apiKey, accept: 'application/json' },
       signal: AbortSignal.timeout(4_000),
     })
-    if (!res.ok) return curatedGemini(current)
-    const ids = geminiIdsFromBody(await res.json())
-    if (!ids) return curatedGemini(current)
+    if (!res.ok) return null
+    const parsed = geminiPageFromBody(await res.json())
+    if (!parsed) return null
+    collected.push(...parsed.ids)
+    if (!parsed.nextPageToken) break
+    pageToken = parsed.nextPageToken
+  }
+  return collected
+}
+
+export async function listGeminiModels(
+  ctx: ServiceCtx,
+  opts: { fetch?: FetchFn; now?: number; baseUrl?: string } = {},
+): Promise<AiModelList> {
+  // Pin host/scheme before any cache lookup or network call (throws ProviderError with 0 fetches on SSRF/bad baseUrl).
+  const baseUrl = validateGeminiBaseUrl(opts.baseUrl)
+  const apiKey = storedApiKey(ctx)
+  if (!apiKey) return curatedGemini()
+
+  const now = opts.now ?? Date.now()
+  const key = `gemini:${ctx.siteId}:${sha256(`${apiKey}\0${baseUrl}`)}`
+  const hit = cache.get(key)
+  if (hit && now - hit.at < CACHE_MS) {
+    return { source: 'live', models: asModels(selectGeminiModels([...CURATED_GEMINI_MODELS, ...hit.ids])) }
+  }
+
+  try {
+    const ids = await fetchGeminiPages(baseUrl, apiKey, opts.fetch ?? fetch)
+    if (!ids) return curatedGemini()
     const merged = selectGeminiModels([...CURATED_GEMINI_MODELS, ...ids])
     cache.set(key, { at: now, ids: merged })
-    return { source: 'live', models: asModels(selectGeminiModels(merged, current)) }
+    return { source: 'live', models: asModels(merged) }
   } catch {
-    return curatedGemini(current)
+    return curatedGemini()
   }
 }
 

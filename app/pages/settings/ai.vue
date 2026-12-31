@@ -31,8 +31,9 @@ const {
   modelSource,
   geminiRecommendedModels,
   geminiExtraLiveModels,
-  geminiCustomMode,
   geminiSelectValue,
+  showGeminiCustomInput,
+  geminiModelInvalid,
   smallModel,
   monthlyPounds,
   sessionPounds,
@@ -157,7 +158,7 @@ onMounted(load)
             <option :value="GEMINI_CUSTOM_SENTINEL">Custom model…</option>
           </select>
         </label>
-        <div v-if="geminiCustomMode" data-testid="gemini-custom-model-wrap">
+        <div v-if="showGeminiCustomInput" data-testid="gemini-custom-model-wrap">
           <FwbInput
             v-model="model"
             label="Custom model id"
@@ -165,6 +166,9 @@ onMounted(load)
             input-class="font-mono"
             required
           />
+          <p v-if="geminiModelInvalid" data-testid="gemini-custom-model-error" class="mt-1 mb-0 text-xs text-red-600 dark:text-red-400">
+            Enter a valid Gemini model id (no spaces, slashes, or query characters).
+          </p>
         </div>
         <p v-if="modelSource === 'curated'" class="mt-1 mb-0 text-sm text-gray-500 dark:text-gray-400">
           Showing recommended Google Gemini models. A saved key also lists models available to your project.
