@@ -5,6 +5,7 @@ import { imageRef, linkRef } from '../blocks/define'
 import type { FieldIssue } from '../issues'
 import { richTextDoc } from '../richtext'
 import { PLUGIN_SETTINGS_MAX_FIELDS } from './limits'
+import { readSettingsFieldMeta, SETTINGS_META_KEYS } from './labels'
 
 const BANNED = new Set(['$ref', 'oneOf', 'allOf', 'not', 'pattern', 'format', 'additionalProperties'])
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]{0,40}$/
@@ -14,6 +15,8 @@ export type FieldType = 'string' | 'number' | 'boolean' | 'enum' | 'link' | 'ima
 export interface CompiledField {
   name: string
   type: FieldType
+  label?: string
+  help?: string
   children?: CompiledField[]
   /** Enum choices, in schema order. Set only when `type` is `enum`. */
   options?: string[]
@@ -130,14 +133,15 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     walk.issues.push({ path, message: 'This field type is not allowed.' })
     return null
   }
-  const allowed = ALLOWED[type] ?? []
-  const permitDefault = walk.mode === 'settings' || type === 'enum'
-  const keys = unknownKeys(node, permitDefault ? allowed : allowed.filter((key) => key !== 'default'), path)
-  if (keys.length) {
-    walk.issues.push(...keys)
-    return null
+  const base = ALLOWED[type] ?? []
+  const allowed = walk.mode === 'settings' ? [...base, ...SETTINGS_META_KEYS] : type === 'enum' ? base : base.filter((k) => k !== 'default')
+  const keys = unknownKeys(node, allowed, path)
+  if (keys.length) { walk.issues.push(...keys); return null }
+  const meta = walk.mode === 'settings' ? readSettingsFieldMeta(node, path, walk.issues) : {}
+  if (type === 'endpoint') {
+    const compiled = compileEndpointSetting(node, path, name, walk)
+    return compiled ? { schema: compiled.schema, field: { ...compiled.field, ...meta } } : null
   }
-  if (type === 'endpoint') return compileEndpointSetting(node, path, name, walk)
   if (walk.mode === 'settings' && !settingsTypeAllowed(type, walk)) {
     walk.issues.push({ path, message: settingsTypeMessage(walk) })
     return null
@@ -165,7 +169,7 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     if (minLen > 0) schema = (schema as z.ZodString).min(minLen, { message: minLen === 1 && required ? 'This is needed.' : `Use at least ${minLen} characters.` })
     schema = (schema as z.ZodString).max(max, { message: `Keep this under ${max} characters.` })
     const built = rememberDefault(node, path, schema, required, walk, name)
-    return built ? { schema: built, field: { name, type: 'string' } } : null
+    return built ? { schema: built, field: { name, type: 'string', ...meta } } : null
   }
 
   if (type === 'number') {
@@ -192,12 +196,12 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     if (typeof min === 'number') schema = (schema as z.ZodNumber).min(min, { message: `Use at least ${min}.` })
     if (typeof max === 'number') schema = (schema as z.ZodNumber).max(max, { message: `Keep this at or under ${max}.` })
     const built = rememberDefault(node, path, schema, required, walk, name)
-    return built ? { schema: built, field: { name, type: 'number' } } : null
+    return built ? { schema: built, field: { name, type: 'number', ...meta } } : null
   }
 
   if (type === 'boolean') {
     const built = rememberDefault(node, path, z.boolean({ message: 'Choose yes or no.' }), required, walk, name)
-    return built ? { schema: built, field: { name, type: 'boolean' } } : null
+    return built ? { schema: built, field: { name, type: 'boolean', ...meta } } : null
   }
 
   if (type === 'enum') {
@@ -225,14 +229,14 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
       return { schema, field: { name, type: 'enum', options: values } }
     }
     const built = rememberDefault(node, path, z.enum(tuple, { message: 'Choose one of the listed values.' }), required, walk, name)
-    return built ? { schema: built, field: { name, type: 'enum', options: values } } : null
+    return built ? { schema: built, field: { name, type: 'enum', options: values, ...meta } } : null
   }
 
   if (type === 'link' || type === 'image' || type === 'richtext') {
     const schema = type === 'link' ? linkRef : type === 'image' ? imageRef : richTextDoc
     if (type === 'image') walk.imagePaths.add(prefix ? `${prefix}.${name}` : name)
     if (walk.collectSettings && (type === 'image' || type === 'link')) walk.settingsFields.push({ key: name, schema, hasDefault: false })
-    return { schema: wrap(schema, required), field: { name, type } }
+    return { schema: wrap(schema, required), field: { name, type, ...meta } }
   }
 
   if (type === 'list') {
@@ -249,7 +253,7 @@ function compileField(node: unknown, path: string, depth: number, prefix: string
     if (!item) return null
     const items = z.array(item.schema).max(max, { message: `Use at most ${max} items.` })
     if (walk.collectSettings) walk.settingsFields.push({ key: name, schema: items, hasDefault: false })
-    return { schema: wrap(items, required), field: { name, type: 'list', children: item.fields } }
+    return { schema: wrap(items, required), field: { name, type: 'list', children: item.fields, ...meta } }
   }
 
   if (depth >= 4) {

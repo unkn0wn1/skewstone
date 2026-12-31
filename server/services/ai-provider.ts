@@ -10,6 +10,8 @@ export interface ToolCall {
   id: string
   name: string
   arguments: string
+  /** Optional provider-issued signature preserved across multi-step tool rounds (e.g. Gemini thoughtSignature). */
+  thoughtSignature?: string
 }
 
 export type ChatContentPart =
@@ -68,6 +70,7 @@ export const PROVIDER_BASE_URLS: Record<Exclude<SiteSettings['ai']['provider'], 
   openai: 'https://api.openai.com/v1',
   xai: 'https://api.x.ai/v1',
   anthropic: 'https://api.anthropic.com/v1',
+  gemini: 'https://generativelanguage.googleapis.com/v1beta',
 }
 
 export function allowPrivateAiBaseUrl(): boolean {

@@ -79,6 +79,10 @@ function pluginByType(type: string): PluginCatalogBlock | undefined {
   return pluginCatalogState.value.find((block) => block.type === type)
 }
 
+export function pluginCatalogEntry(type: string): PluginCatalogBlock | undefined {
+  return pluginByType(type)
+}
+
 export function pluginSample(type: string): Record<string, unknown> | undefined {
   return pluginByType(type)?.sample
 }

@@ -107,6 +107,7 @@ export interface PluginOrigin {
 export interface PluginManifest {
   id: string
   name: string
+  description?: string
   version: string
   sitebuilder: string
   permissions: PluginPermission[]
@@ -130,7 +131,7 @@ export interface ParsedManifest {
   origins: PluginOrigin[]
 }
 
-const TOP_KEYS = ['id', 'name', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'endpoints', 'migrations', 'slot', 'chrome']
+const TOP_KEYS = ['id', 'name', 'description', 'version', 'sitebuilder', 'permissions', 'csp', 'scripts', 'blocks', 'head', 'settings', 'endpoints', 'migrations', 'slot', 'chrome']
 const SCRIPT_SEGMENT = /^[A-Za-z0-9._~-]+$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -714,6 +715,9 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
   const slot = readSlot(raw.slot, issues)
   if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) issues.push({ path: 'id', message: 'Use a short name: a letter, then lowercase letters, numbers or hyphens.' })
   if (typeof raw.name !== 'string' || raw.name.trim().length < 1 || raw.name.length > 60) issues.push({ path: 'name', message: 'Keep the name under 60 characters.' })
+  if (raw.description !== undefined && (typeof raw.description !== 'string' || raw.description.length > 300)) {
+    issues.push({ path: 'description', message: 'Keep the description under 300 characters.' })
+  }
   if (typeof raw.version !== 'string' || !parseSemver(raw.version)) issues.push({ path: 'version', message: 'Use a version like 1.2.3.' })
   if (typeof raw.sitebuilder !== 'string' || !coreAcceptsRange(raw.sitebuilder)) issues.push({ path: 'sitebuilder', message: 'This plugin does not support this version of sitebuilder.' })
   else if (templatesUseNewSyntax(raw, files) && satisfiesCore(raw.sitebuilder, TEMPLATE_SYNTAX_PREVIOUS)) {
@@ -827,9 +831,11 @@ export function parseManifest(raw: unknown, files: ReadonlyMap<string, Buffer> |
     return { ok: false, issues: issues.slice(0, 50) }
   }
   const origins = collectOrigins(csp, head)
+  const description = typeof raw.description === 'string' && raw.description.trim() ? raw.description.trim() : undefined
   const manifest: PluginManifest = {
     id: raw.id,
     name: raw.name,
+    ...(description ? { description } : {}),
     version: raw.version,
     sitebuilder: raw.sitebuilder,
     permissions,

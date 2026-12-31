@@ -4,7 +4,9 @@ import type { InspectorTab, PageEditor } from '../../utils/page-editor'
 import type { FieldIssue } from '#shared/issues'
 import type { LiveCss } from '#shared/css/buffer'
 import { eachBlock } from '#shared/blocks/walk'
+import { pluginCatalogEntry } from '../../utils/block-fields'
 import CssEditor from '../css/CssEditor.vue'
+import PluginContractSummary from '../plugins/PluginContractSummary.vue'
 import ColumnsInspector from './ColumnsInspector.vue'
 import PageListInspector from './PageListInspector.vue'
 import RenderedPage from '../preview/RenderedPage.vue'
@@ -15,6 +17,16 @@ const props = withDefaults(defineProps<{ editor: PageEditor; issues?: FieldIssue
 
 const capabilities = useCapabilities()
 const canCss = computed(() => capabilities.can('block.css'))
+const selectedPluginBlock = computed(() => {
+  const type = props.editor.selected?.type
+  if (!type || !type.includes('/')) return null
+  return pluginCatalogEntry(type) ?? null
+})
+const selectedPluginId = computed(() => {
+  const type = props.editor.selected?.type
+  if (!type || !type.includes('/')) return null
+  return selectedPluginBlock.value?.pluginId ?? type.slice(0, type.indexOf('/'))
+})
 
 function onCssSave(css: string) {
   const id = props.editor.selected?.id
@@ -131,6 +143,17 @@ function selectedPath(): string {
           @update:model-value="onProps"
           @remove="editor.removeSection(editor.selected.id)"
         />
+        <div v-if="selectedPluginId && selectedPluginBlock" class="mt-5">
+          <PluginContractSummary
+            :plugin-id="selectedPluginId"
+            :plugin-name="selectedPluginBlock.pluginName"
+            :plugin-version="selectedPluginBlock.pluginVersion"
+            :endpoints="selectedPluginBlock.endpoints"
+            :scripts="selectedPluginBlock.scripts"
+            :script-files="selectedPluginBlock.scriptFiles"
+            :origins="selectedPluginBlock.origins"
+          />
+        </div>
         <details v-if="canCss" class="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700" data-testid="custom-css">
           <summary class="cursor-pointer text-sm font-medium text-gray-900 dark:text-gray-100">Custom CSS</summary>
           <CssEditor class="mt-3" scope="section" :section-id="editor.selected.id" :saved="editor.selected.css ?? ''" @save="onCssSave" @preview="onCssPreview">

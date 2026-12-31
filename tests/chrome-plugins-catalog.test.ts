@@ -124,6 +124,12 @@ describe('chrome plugin discovery', () => {
         version: '1.2.0',
         overHero: false,
         hasSettings: false,
+        pluginName: 'Harbour footer',
+        pluginVersion: '1.2.0',
+        endpoints: [],
+        scripts: [],
+        scriptFiles: [],
+        origins: [],
       },
       {
         pluginId: 'harbour-header',
@@ -133,6 +139,12 @@ describe('chrome plugin discovery', () => {
         version: '1.2.0',
         overHero: true,
         hasSettings: true,
+        pluginName: 'Harbour header',
+        pluginVersion: '1.2.0',
+        endpoints: [],
+        scripts: [],
+        scriptFiles: [],
+        origins: [],
       },
     ])
     expect(catalog.defaults).toBeTypeOf('object')

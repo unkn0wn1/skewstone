@@ -24,6 +24,16 @@ const BOOK: Record<string, { inPencePerMillion: number; outPencePerMillion: numb
   'gpt-4o-mini': { inPencePerMillion: 12, outPencePerMillion: 48 },
   'claude-sonnet-4-5': { inPencePerMillion: 240, outPencePerMillion: 1200 },
   'claude-3-5-sonnet': { inPencePerMillion: 240, outPencePerMillion: 1200 },
+  // Google Gemini models (estimates in pence per 1M tokens at ~80p/$).
+  'gemini-helium': { inPencePerMillion: 160, outPencePerMillion: 960 },
+  'gemini-4-hydrogen': { inPencePerMillion: 100, outPencePerMillion: 800 },
+  'gemini-4-neon': { inPencePerMillion: 160, outPencePerMillion: 960 },
+  'gemini-4-carbon': { inPencePerMillion: 40, outPencePerMillion: 240 },
+  'gemini-3.8-flash': { inPencePerMillion: 40, outPencePerMillion: 240 },
+  'gemini-3.6-flash': { inPencePerMillion: 40, outPencePerMillion: 240 },
+  'gemini-3.5-flash-lite': { inPencePerMillion: 20, outPencePerMillion: 120 },
+  'gemini-3.1-flash-lite': { inPencePerMillion: 20, outPencePerMillion: 120 },
+  'gemini-2.5-flash-lite': { inPencePerMillion: 8, outPencePerMillion: 32 },
 }
 
 export function priceFor(model: string): { inPencePerMillion: number; outPencePerMillion: number } {
