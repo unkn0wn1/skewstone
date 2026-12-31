@@ -9131,6 +9131,7 @@
                               "openai",
                               "xai",
                               "anthropic",
+                              "gemini",
                               "custom"
                             ]
                           },

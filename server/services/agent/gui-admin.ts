@@ -16,7 +16,7 @@ import { updateUser } from '../users'
 import { sendTestEmail } from '../email'
 import { disconnectGoogle, startGoogleConnect } from '../gmail'
 import { disconnectXaiOauth } from '../xai-oauth'
-import { listXaiModels } from '../ai-models'
+import { listAiModels } from '../ai-models'
 import { resetTotp } from '../two-factor'
 import { appConnectionsOpen } from '../../repos/agent-settings'
 import { installOf } from '../install-db'
@@ -102,7 +102,7 @@ export const GuiI = {
     })
     .strict(),
   testAiConnection: none,
-  listAiModels: none,
+  listAiModels: z.object({ provider: z.enum(['openai', 'xai', 'anthropic', 'gemini', 'custom']).optional() }).strict(),
   startGoogleMail: none,
   disconnectGoogleMail: none,
   disconnectXai: none,
@@ -178,9 +178,9 @@ export const GuiAdmin = {
     const { testAiConnection } = await import('../ai-loop')
     return testAiConnection(ctx)
   },
-  listAiModels: async (ctx: ServiceCtx, principal: Principal) => {
+  listAiModels: async (ctx: ServiceCtx, principal: Principal, input?: z.output<typeof GuiI.listAiModels>) => {
     need(principal, 'settings.manage', 'manage settings')
-    return listXaiModels(ctx)
+    return listAiModels(ctx, { provider: input?.provider })
   },
   startGoogleMail: (ctx: ServiceCtx, principal: Principal) => startGoogleConnect(ctx, principal.actor),
   disconnectGoogleMail: (ctx: ServiceCtx, principal: Principal) => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PluginCatalogChrome } from '#shared/blocks/fields'
 import { useCapabilities } from '../../composables/useCapabilities'
+import PluginContractSummary from '../plugins/PluginContractSummary.vue'
 
 const BUILTIN = '__builtin__'
 
@@ -67,6 +68,16 @@ function choose(value: unknown) {
         <UiIcon name="settings" :size="13" /> Plugin settings
       </NuxtLink>
     </div>
+    <PluginContractSummary
+      v-if="active"
+      :plugin-id="active.pluginId"
+      :plugin-name="active.pluginName ?? active.name"
+      :plugin-version="active.pluginVersion ?? active.version"
+      :endpoints="active.endpoints"
+      :scripts="active.scripts"
+      :script-files="active.scriptFiles"
+      :origins="active.origins"
+    />
     <div
       v-if="missing"
       class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-50"

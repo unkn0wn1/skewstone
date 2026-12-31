@@ -1,5 +1,6 @@
 // Field specs for section props schemas. Shared by the editor inspector and the plugin catalog API.
 import type { BlockDefinition } from './define'
+import type { PluginContractSummary } from '../plugins/contracts'
 
 export type FieldKind = 'text' | 'textarea' | 'enum' | 'boolean' | 'number' | 'image' | 'link' | 'media' | 'embed' | 'richtext' | 'list' | 'object' | 'unknown'
 
@@ -18,7 +19,7 @@ export interface FieldSpec {
 }
 
 /** One enabled plugin block, as GET /api/v1/plugins/catalog returns it. The client does not compile templates. */
-export interface PluginCatalogBlock {
+export interface PluginCatalogBlock extends Partial<PluginContractSummary> {
   type: string
   label: string
   category: BlockDefinition['category']
@@ -34,7 +35,7 @@ export interface PluginCatalogBlock {
 }
 
 /** Loaded header or footer plugin. version is the package version. hasSettings means the package declares a setting. */
-export interface PluginCatalogChrome {
+export interface PluginCatalogChrome extends Partial<Omit<PluginContractSummary, 'pluginId'>> {
   pluginId: string
   name: string
   slot: 'header' | 'footer'

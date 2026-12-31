@@ -166,8 +166,8 @@ export const siteSettingsSchema = z
     ai: z
       .object({
         enabled: z.boolean().default(false),
-        /** openai, xai, anthropic or custom — all talk the OpenAI-compatible chat API. */
-        provider: z.enum(['openai', 'xai', 'anthropic', 'custom']).default('xai'),
+        /** openai, xai, anthropic, gemini or custom. */
+        provider: z.enum(['openai', 'xai', 'anthropic', 'gemini', 'custom']).default('xai'),
         /** Base URL for a custom OpenAI-compatible provider (only allowed when provider is custom). */
         baseUrl: z.string().trim().url().max(300).nullable().default(null),
         model: z.string().trim().min(1).max(120).default(DEFAULT_XAI_MODEL),
@@ -260,7 +260,7 @@ export const settingsPatchObject = z
     ai: z
       .object({
         enabled: z.boolean(),
-        provider: z.enum(['openai', 'xai', 'anthropic', 'custom']),
+        provider: z.enum(['openai', 'xai', 'anthropic', 'gemini', 'custom']),
         baseUrl: z.string().trim().url().max(300).nullable(),
         model: z.string().trim().min(1).max(120),
         smallModel: z.string().trim().min(1).max(120).nullable(),

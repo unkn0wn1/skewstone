@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PROVIDER_DEFAULT_MODELS } from '#shared/ai-models'
 import SettingsNav from '../../components/settings/SettingsNav.vue'
+import { GEMINI_CUSTOM_SENTINEL } from '../../composables/useAiSettings'
 
 definePageMeta({ layout: 'builder' })
 
@@ -8,6 +9,7 @@ const PROVIDERS = [
   { value: 'xai', name: 'xAI' },
   { value: 'openai', name: 'OpenAI' },
   { value: 'anthropic', name: 'Anthropic' },
+  { value: 'gemini', name: 'Google Gemini' },
   { value: 'custom', name: 'Custom (OpenAI-compatible)' },
 ] as const
 
@@ -27,6 +29,11 @@ const {
   model,
   modelOptions,
   modelSource,
+  geminiRecommendedModels,
+  geminiExtraLiveModels,
+  geminiSelectValue,
+  showGeminiCustomInput,
+  geminiModelInvalid,
   smallModel,
   monthlyPounds,
   sessionPounds,
@@ -47,12 +54,19 @@ const {
   save: runSave,
   testConnection,
   onProviderChange,
+  onGeminiModelSelect,
   startXaiSignIn,
   cancelXaiSignIn,
   disconnectXai: runDisconnectXai,
 } = useAiSettings()
 
 const { load: refreshSession } = useSession()
+
+const apiKeyPlaceholder = computed(() => {
+  if (keySet.value) return 'A key is already saved. Enter a new one to replace it.'
+  if (provider.value === 'gemini') return 'Paste a key from Google AI Studio'
+  return 'Paste your API key'
+})
 
 async function syncAvailability() {
   await refreshStatus()
@@ -100,7 +114,7 @@ onMounted(load)
         class="mb-5 rounded-lg border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200"
         data-testid="publisher-mode-ai-hint"
       >
-        Configure an AI provider key (OpenAI-compatible) or Sign in with xAI and switch the assistant on to unlock AI-first Publisher Mode by default.
+        Configure an AI provider key or Sign in with xAI and switch the assistant on to unlock AI-first Publisher Mode by default.
       </div>
       <FwbAlert v-if="error" type="danger" class="mb-4">{{ error }}</FwbAlert>
       <FwbAlert v-else-if="saved" type="success" class="mb-4">{{ saved }}</FwbAlert>
@@ -125,14 +139,51 @@ onMounted(load)
         <FwbSelect :model-value="model" label="Model" :options="modelOptions" @update:model-value="model = String($event)" />
         <p v-if="modelSource === 'curated'" class="mt-1 text-sm text-gray-500 dark:text-gray-400">Showing the usual xAI models. A saved key lists the models on the account.</p>
       </div>
+
+      <div v-else-if="provider === 'gemini'" class="mb-4 space-y-2.5" data-testid="gemini-model-picker">
+        <label class="block text-sm font-medium text-gray-900 dark:text-white">
+          Model
+          <select
+            :value="geminiSelectValue"
+            data-testid="gemini-model-select"
+            class="mt-1.5 block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 dark:focus:border-blue-500 dark:focus:ring-blue-500"
+            @change="onGeminiModelSelect(($event.target as HTMLSelectElement).value)"
+          >
+            <optgroup label="Recommended">
+              <option v-for="id in geminiRecommendedModels" :key="id" :value="id">{{ id }}</option>
+            </optgroup>
+            <optgroup v-if="geminiExtraLiveModels.length" label="Available to your key">
+              <option v-for="id in geminiExtraLiveModels" :key="id" :value="id">{{ id }}</option>
+            </optgroup>
+            <option :value="GEMINI_CUSTOM_SENTINEL">Custom model…</option>
+          </select>
+        </label>
+        <div v-if="showGeminiCustomInput" data-testid="gemini-custom-model-wrap">
+          <FwbInput
+            v-model="model"
+            label="Custom model id"
+            placeholder="gemini-…"
+            input-class="font-mono"
+            required
+          />
+          <p v-if="geminiModelInvalid" data-testid="gemini-custom-model-error" class="mt-1 mb-0 text-xs text-red-600 dark:text-red-400">
+            Enter a valid Gemini model id (no spaces, slashes, or query characters).
+          </p>
+        </div>
+        <p v-if="modelSource === 'curated'" class="mt-1 mb-0 text-sm text-gray-500 dark:text-gray-400">
+          Showing recommended Google Gemini models. A saved key also lists models available to your project.
+        </p>
+      </div>
+
       <div v-else class="mb-4">
         <FwbInput v-model="model" label="Model" :placeholder="PROVIDER_DEFAULT_MODELS[provider] || 'Model id'" required />
       </div>
+
       <div class="mb-4">
         <FwbInput v-model="smallModel" label="Cheaper model (optional)" placeholder="For small jobs such as alt text" />
       </div>
 
-      <div v-if="xaiOauthEnabled" class="mb-6 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+      <div v-if="xaiOauthEnabled && provider === 'xai'" class="mb-6 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
         <h2 class="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-100">Sign in with xAI</h2>
         <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">
           Use your SuperGrok or X Premium+ subscription instead of pasting an API key. Cost caps still apply.
@@ -169,13 +220,20 @@ onMounted(load)
           v-model="keyValue"
           type="password"
           label="API key"
-          :placeholder="keySet ? 'A key is already saved. Enter a new one to replace it.' : 'Paste your API key'"
+          :placeholder="apiKeyPlaceholder"
           autocomplete="off"
         />
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          <template v-if="xaiOauthConnected">An API key is optional while you are signed in with xAI. It is used if sign-in stops working.</template>
+          <template v-if="xaiOauthConnected && provider === 'xai'">An API key is optional while you are signed in with xAI. It is used if sign-in stops working.</template>
           <template v-else-if="keySet">A key is already saved. It cannot be read back.</template>
           <template v-else>The key is write-only: after you save it, it cannot be read back.</template>
+        </p>
+        <p
+          v-if="provider === 'gemini'"
+          data-testid="gemini-billing-note"
+          class="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          Use a paid Google Cloud project. On the free tier, Google may use what's sent to improve its products.
         </p>
       </div>
 

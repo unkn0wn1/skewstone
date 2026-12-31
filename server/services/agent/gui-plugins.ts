@@ -100,6 +100,6 @@ export const GuiPlugins = {
   pluginCatalog: (ctx: ServiceCtx, principal: Principal) => {
     // Any signed-in builder user (catalog for the section picker).
     if (!principal.actor?.id) throw forbidden()
-    return { blocks: pluginCatalog(ctx.registry), chrome: chromeCatalog(ctx), defaults: readComponentDefaults(ctx) }
+    return { blocks: pluginCatalog(ctx.registry, ctx), chrome: chromeCatalog(ctx), defaults: readComponentDefaults(ctx) }
   },
 }

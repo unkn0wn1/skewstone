@@ -1,6 +1,7 @@
-// One list of model ids for every xAI-backed feature. Settings, the picker and pricing all read from here.
+// Model lists for AI providers. Settings, the picker and pricing all read from here.
 
 export const DEFAULT_XAI_MODEL = 'grok-4.7'
+export const DEFAULT_GEMINI_MODEL = 'gemini-helium'
 
 /** The previous xAI default. A saved copy of this, on provider xai, is read as DEFAULT_XAI_MODEL. */
 export const LEGACY_DEFAULT_MODELS = ['grok-4'] as const
@@ -9,6 +10,7 @@ export const PROVIDER_DEFAULT_MODELS = {
   xai: DEFAULT_XAI_MODEL,
   openai: 'gpt-4o',
   anthropic: 'claude-sonnet-4-5',
+  gemini: DEFAULT_GEMINI_MODEL,
   custom: '',
 } as const
 
@@ -25,11 +27,26 @@ export const CURATED_XAI_MODELS = [
   'grok-build-0.1',
 ] as const
 
+/** Curated Google Gemini chat models (verified 2026-12-30; deprecated 2.5 flash/pro/4-argon excluded). */
+export const CURATED_GEMINI_MODELS = [
+  'gemini-helium',
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
+  'gemini-4-carbon',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+] as const
+
 const LEGACY = new Set<string>(LEGACY_DEFAULT_MODELS)
-const CURATED = new Set<string>(CURATED_XAI_MODELS)
+const CURATED_XAI = new Set<string>(CURATED_XAI_MODELS)
+const CURATED_GEMINI = new Set<string>(CURATED_GEMINI_MODELS)
 
 /** Image, video, voice and embedding ids are not chat models. Vision chat ids (no "image" in the name) stay. */
 const NON_CHAT = /image|video|voice|audio|embed|tts|transcri|imagine/i
+const GEMINI_NON_CHAT = /embedding|aqa|tts|imagen|veo|robotics|computer-use|-image|-live|transcribe/i
 
 export function isLegacyDefaultModel(model: string): boolean {
   return LEGACY.has(model)
@@ -37,6 +54,15 @@ export function isLegacyDefaultModel(model: string): boolean {
 
 export function isChatModelId(id: string): boolean {
   return !NON_CHAT.test(id)
+}
+
+export function stripGeminiModelPrefix(id: string): string {
+  return id.trim().replace(/^models\//, '')
+}
+
+export function isGeminiChatModelId(id: string): boolean {
+  const clean = stripGeminiModelPrefix(id)
+  return clean.startsWith('gemini-') && !GEMINI_NON_CHAT.test(clean)
 }
 
 /**
@@ -57,11 +83,19 @@ export function resolveAiModel(provider: AiProvider, saved: string | null | unde
 export function selectChatModels(ids: readonly string[], current?: string | null): string[] {
   const chat = [...new Set(ids.map((id) => id.trim()).filter((id) => id && isChatModelId(id)))]
   const curated = CURATED_XAI_MODELS.filter((id) => chat.includes(id))
-  const rest = chat.filter((id) => !CURATED.has(id)).sort((a, b) => a.localeCompare(b))
+  const rest = chat.filter((id) => !CURATED_XAI.has(id)).sort((a, b) => a.localeCompare(b))
   const out = [...curated, ...rest]
   const saved = current?.trim()
   if (saved && !out.includes(saved)) out.push(saved)
   return out
+}
+
+/** Gemini chat ids merged with curated order first, then remaining live ids A to Z. Unlisted custom ids are NOT appended. */
+export function selectGeminiModels(ids: readonly string[]): string[] {
+  const chat = [...new Set(ids.map(stripGeminiModelPrefix).filter((id) => id && isGeminiChatModelId(id)))]
+  const curated = CURATED_GEMINI_MODELS.filter((id) => chat.includes(id))
+  const rest = chat.filter((id) => !CURATED_GEMINI.has(id)).sort((a, b) => a.localeCompare(b))
+  return [...curated, ...rest]
 }
 
 export function normaliseAiSettings<T extends { provider: AiProvider; model: string }>(ai: T): T {

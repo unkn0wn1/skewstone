@@ -158,7 +158,10 @@ describe('the GUI uses the same table', () => {
     // settings-areas.ts imports a .vue type, so it is read as text here.
     expect(readFileSync(new URL('../app/utils/settings-areas.ts', import.meta.url), 'utf8')).toMatch(/to: '\/settings\/plugins'[^}]*need: 'plugin\.configure'/)
     const page = readFileSync(new URL('../app/pages/settings/plugins/index.vue', import.meta.url), 'utf8')
-    expect(page).toContain('data-testid="plugin-css"')
+    const detail = readFileSync(new URL('../app/pages/settings/plugins/[id].vue', import.meta.url), 'utf8')
+    const cssComp = readFileSync(new URL('../app/components/settings/plugins/PluginCss.vue', import.meta.url), 'utf8')
+    expect(cssComp).toContain('data-testid="plugin-css"')
+    expect(detail).toContain('PluginCss')
     expect(page).toMatch(/v-if="actions\.install"/)
     const shell = readFileSync(new URL('../app/components/builder/AppShell.vue', import.meta.url), 'utf8')
     expect(shell).toContain('capabilities.canAny(SETTINGS_AREAS.map(')

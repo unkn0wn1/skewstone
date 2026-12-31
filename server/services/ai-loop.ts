@@ -6,6 +6,7 @@ import { sites } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { addAiUsage, appendAiMessage, cancelAiSession, chatToolsAvailable, endAiTurn, getAiSession, listAiMessages, monthCostMicros, runTool, type AiSession, type ToolResult } from './ai'
 import { buildTurnMessages, type ChatHistoryItem } from './ai-context'
+import { geminiProvider } from './ai-gemini'
 import { extraHeadersFor, mockProvider, openAiCompatibleProvider, PROVIDER_BASE_URLS, ProviderError, defaultBaseUrl, providerFromEnvMock, type ChatMessage, type ModelProvider } from './ai-provider'
 import { chatToolsFor } from './ai-tools-schema'
 import { getSecret, hasSecret, secretKeyFromEnv } from './auth'
@@ -151,6 +152,9 @@ export function resolveProvider(ctx: ServiceCtx, resolved: ResolvedAi, injected?
     key = null
   }
   if (!key) throw new AppError('ai_unavailable', unavailableMessage('no_key'))
+  if (resolved.settings.provider === 'gemini') {
+    return geminiProvider({ baseUrl, apiKey: key })
+  }
   return openAiCompatibleProvider({
     baseUrl,
     provider: resolved.settings.provider,

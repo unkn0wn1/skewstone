@@ -5,11 +5,13 @@ import { hasPrefix } from '../../../shared/ids'
 import { zodIssues, type FieldIssue } from '../../../shared/issues'
 import { checkEndpointReply, type PluginEndpoint } from '../../../shared/plugins/endpoint'
 import { cspOriginList, headLinkAllowed, headSettingName, type PluginManifest, type PluginOrigin } from '../../../shared/plugins/manifest'
-import { compileObjectSchema, type CompiledSchema } from '../../../shared/plugins/schema-subset'
+import { compileObjectSchema, type CompiledField, type CompiledSchema } from '../../../shared/plugins/schema-subset'
+import { pluginScriptSrc } from '../../../shared/plugins/script-src'
 import { decideTrust } from '../../../shared/plugins/signature'
 import { CssRejected, cssIssueMessage, PLUGIN_CSS_PAGE_MAX_BYTES, sanitizeCss } from '../../../shared/css/sanitize'
 import { can } from '../../../shared/roles'
 import { pluginFiles, pluginProposals, pluginSettings, plugins } from '../../db/schema'
+import { listPluginScriptSizes, listPluginUsage, type PluginUsage } from '../../repos/plugins'
 import { audit } from '../audit'
 import { inTx, iso, type ActingAs, type ServiceCtx } from '../context'
 import { AppError, forbidden, notFound } from '../errors'
@@ -29,12 +31,16 @@ export type TrustLabel = 'Official' | 'Self-installed'
 export interface PluginSettingItemField {
   key: string
   type: 'string' | 'number' | 'boolean' | 'enum' | 'image' | 'link'
+  label?: string
+  help?: string
   options?: string[]
 }
 
 export interface PluginSettingField {
   key: string
   type: 'string' | 'number' | 'boolean' | 'enum' | 'endpoint' | 'image' | 'link' | 'list'
+  label?: string
+  help?: string
   /** The backend name, when type is endpoint. */
   endpoint?: string
   options?: string[]
@@ -45,16 +51,25 @@ export interface PluginSettingField {
   value: unknown
 }
 
+export interface PluginScriptFile {
+  path: string
+  url: string
+  size: number
+}
+
 export interface PluginListItem {
   id: string
   pluginId: string
   name: string
+  description?: string
   version: string
   trust: TrustLabel
   permissions: string[]
   origins: PluginOrigin[]
   /** Archive paths of same-origin scripts this package ships. Empty when there are none. */
   scripts: string[]
+  /** Public URLs and stored byte sizes for each script file. */
+  scriptFiles: PluginScriptFile[]
   status: 'enabled' | 'disabled' | 'pending_owner'
   settings: PluginSettingField[]
   /** Backends this package declares. Empty when it declares none. */
@@ -65,6 +80,8 @@ export interface PluginListItem {
   slot: 'section' | 'header' | 'footer'
   /** The site's own CSS for this plugin's blocks, on top of the package's. Empty when there is none. */
   css: string
+  /** Pages and site parts currently referencing this plugin. */
+  usage: PluginUsage
 }
 
 export interface PluginProposalItem {
@@ -183,28 +200,41 @@ function storedAt(doc: Record<string, unknown>, key: string): { present: boolean
   return { present, value: present ? doc[key] : null }
 }
 
-function listItemFields(children: { name: string; type: string; options?: string[] }[]): PluginSettingItemField[] {
+function fieldMeta(node: Record<string, unknown>): { label?: string; help?: string } {
+  const label = typeof node.label === 'string' && node.label.trim() ? node.label.trim() : typeof node.title === 'string' && node.title.trim() ? node.title.trim() : undefined
+  const help = typeof node.help === 'string' && node.help.trim() ? node.help.trim() : typeof node.description === 'string' && node.description.trim() ? node.description.trim() : undefined
+  return { ...(label ? { label } : {}), ...(help ? { help } : {}) }
+}
+
+function listItemFields(children: CompiledField[]): PluginSettingItemField[] {
   const items: PluginSettingItemField[] = []
   for (const child of children) {
     if (child.type !== 'string' && child.type !== 'number' && child.type !== 'boolean' && child.type !== 'enum' && child.type !== 'image' && child.type !== 'link') continue
-    items.push({ key: child.name, type: child.type, ...(child.options ? { options: child.options } : {}) })
+    items.push({
+      key: child.name,
+      type: child.type,
+      ...(child.label ? { label: child.label } : {}),
+      ...(child.help ? { help: child.help } : {}),
+      ...(child.options ? { options: child.options } : {}),
+    })
   }
   return items
 }
 
-function oneSetting(field: { key: string; hasDefault: boolean; defaultValue?: unknown }, node: Record<string, unknown>, doc: Record<string, unknown>, children: { name: string; type: string; options?: string[] }[]): PluginSettingField | null {
+function oneSetting(field: { key: string; hasDefault: boolean; defaultValue?: unknown }, node: Record<string, unknown>, doc: Record<string, unknown>, children: CompiledField[]): PluginSettingField | null {
   const type = node.type
+  const meta = fieldMeta(node)
   const { present, value } = storedAt(doc, field.key)
-  if (type === 'endpoint' && typeof node.endpoint === 'string') return { key: field.key, type: 'endpoint', endpoint: node.endpoint, value }
-  if (type === 'image' || type === 'link') return { key: field.key, type, value }
+  if (type === 'endpoint' && typeof node.endpoint === 'string') return { key: field.key, type: 'endpoint', ...meta, endpoint: node.endpoint, value }
+  if (type === 'image' || type === 'link') return { key: field.key, type, ...meta, value }
   if (type === 'list') {
     const max = typeof node.max === 'number' ? node.max : undefined
-    return { key: field.key, type: 'list', ...(max === undefined ? {} : { max }), item: listItemFields(children), value: present ? value : [] }
+    return { key: field.key, type: 'list', ...meta, ...(max === undefined ? {} : { max }), item: listItemFields(children), value: present ? value : [] }
   }
   if (type !== 'string' && type !== 'number' && type !== 'boolean' && type !== 'enum') return null
   const options = type === 'enum' && Array.isArray(node.options) ? node.options.filter((item): item is string => typeof item === 'string') : undefined
   const fallback = field.hasDefault ? (field.defaultValue ?? null) : null
-  return { key: field.key, type, ...(options ? { options } : {}), value: present ? value : fallback }
+  return { key: field.key, type, ...meta, ...(options ? { options } : {}), value: present ? value : fallback }
 }
 
 function settingFields(manifest: PluginManifest, doc: Record<string, unknown>): PluginSettingField[] {
@@ -274,6 +304,20 @@ function requireConfigurer(actor: ActingAs): void {
   if (!can(actor, 'plugin.configure')) throw forbidden()
 }
 
+function blockLabelMap(rows: readonly PluginRow[]): Map<string, string> {
+  const labels = new Map<string, string>()
+  for (const row of rows) {
+    for (const block of asManifest(row).blocks ?? []) {
+      labels.set(`${row.pluginId}/${block.type}`, block.label || block.type)
+    }
+  }
+  return labels
+}
+
+function scriptFilesOf(pluginId: string, scripts: readonly string[], sizes: Map<string, number> | undefined): PluginScriptFile[] {
+  return scripts.map((path) => ({ path, url: pluginScriptSrc(pluginId, path), size: sizes?.get(path) ?? 0 }))
+}
+
 export function listPlugins(ctx: ServiceCtx, actor: ActingAs): { plugins: PluginListItem[]; proposals: PluginProposalItem[]; leftovers: { pluginId: string }[] } {
   requireConfigurer(actor)
   const installer = can(actor, 'plugin.install')
@@ -283,6 +327,8 @@ export function listPlugins(ctx: ServiceCtx, actor: ActingAs): { plugins: Plugin
   const docs = new Map(saved.map((row) => [row.pluginId, isRecord(row.doc) ? row.doc : {}]))
   const sheets = new Map(saved.map((row) => [row.pluginId, row.css ?? '']))
   const installed = new Set(rows.map((row) => row.pluginId))
+  const usageByPlugin = listPluginUsage(ctx.db, ctx.siteId, rows.map((row) => row.pluginId), blockLabelMap(rows))
+  const fileSizes = listPluginScriptSizes(ctx.db, ctx.siteId)
   const proposals = ctx.db
     .select()
     .from(pluginProposals)
@@ -294,22 +340,29 @@ export function listPlugins(ctx: ServiceCtx, actor: ActingAs): { plugins: Plugin
     .map((row) => ({ pluginId: row.pluginId }))
     .sort((a, b) => a.pluginId.localeCompare(b.pluginId))
   return {
-    plugins: rows.map((row) => ({
-      id: row.id,
-      pluginId: row.pluginId,
-      name: row.name,
-      version: row.version,
-      trust: trustLabel(row.trust),
-      permissions: row.permissionsJson,
-      origins: originsOf(row),
-      scripts: asManifest(row).scripts ?? [],
-      status: row.status,
-      settings: settingFields(asManifest(row), docs.get(row.pluginId) ?? {}),
-      endpoints: asManifest(row).endpoints ?? [],
-      blockTypes: asManifest(row).blocks.map((block) => `${row.pluginId}/${block.type}`),
-      slot: chromeSlot(asManifest(row).slot),
-      css: sheets.get(row.pluginId) ?? '',
-    })),
+    plugins: rows.map((row) => {
+      const manifest = asManifest(row)
+      const scripts = manifest.scripts ?? []
+      return {
+        id: row.id,
+        pluginId: row.pluginId,
+        name: row.name,
+        ...(manifest.description ? { description: manifest.description } : {}),
+        version: row.version,
+        trust: trustLabel(row.trust),
+        permissions: row.permissionsJson,
+        origins: originsOf(row),
+        scripts,
+        scriptFiles: scriptFilesOf(row.pluginId, scripts, fileSizes.get(row.pluginId)),
+        status: row.status,
+        settings: settingFields(manifest, docs.get(row.pluginId) ?? {}),
+        endpoints: manifest.endpoints ?? [],
+        blockTypes: manifest.blocks.map((block) => `${row.pluginId}/${block.type}`),
+        slot: chromeSlot(manifest.slot),
+        css: sheets.get(row.pluginId) ?? '',
+        usage: usageByPlugin.get(row.pluginId) ?? { pageCount: 0, sitePartCount: 0, pages: [], siteParts: [] },
+      }
+    }),
     // Proposals and left-behind data are install decisions: admin only.
     proposals: (installer ? proposals : []).map((row) => ({
       id: row.id,

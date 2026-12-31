@@ -162,7 +162,8 @@ test.describe('official plugin catalogue', () => {
     const base = server.baseUrl
     await signIn(page, base)
     await page.goto(`${base}/settings/plugins`)
-    const section = catalogue(page)
+    await page.getByTestId('add-plugin-btn').click()
+    const section = page.getByTestId('plugin-repo-section')
     await expect(section.getByRole('heading', { name: 'Add from the Skewstone repository' })).toBeVisible({ timeout: 20_000 })
     const gift = section.locator('article').filter({ hasText: 'gift-tiers' })
     await expect(gift).toContainText('Official')
@@ -173,9 +174,12 @@ test.describe('official plugin catalogue', () => {
     await expect(match).toContainText('Content hash')
     await match.getByRole('button', { name: 'Install' }).click()
     await expect(page.getByText('Installed and turned on.')).toBeVisible({ timeout: 20_000 })
-    const installed = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Match thermometer', exact: true }) })
+    await page.getByRole('button', { name: 'Close' }).click()
+    const row = page.getByTestId('plugin-row-match-thermometer')
     const shipped = JSON.parse(readFileSync(join(process.cwd(), 'plugins/official/match-thermometer/plugin.json'), 'utf8')) as { version: string }
-    await expect(installed).toContainText(`match-thermometer, version ${shipped.version}, Official`)
+    await expect(row).toContainText('Match thermometer')
+    await expect(row).toContainText(`v${shipped.version}`)
+    await expect(row).toContainText('Official')
 
     const templates = await apiJson(page, base, 'GET', '/templates')
     const items = templates.items as { id: string; key: string }[]
@@ -217,7 +221,8 @@ test.describe('official plugin catalogue', () => {
     const base = server.baseUrl
     await signIn(page, base)
     await page.goto(`${base}/settings/plugins`)
-    const section = catalogue(page)
+    await page.getByTestId('add-plugin-btn').click()
+    const section = page.getByTestId('plugin-repo-section')
     await expect(section.getByText('The repository index signature is not valid.')).toBeVisible({ timeout: 20_000 })
     await expect(section.getByRole('button', { name: 'Install' })).toHaveCount(0)
     await expect(section.getByText('Official')).toHaveCount(0)
